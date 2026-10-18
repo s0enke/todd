@@ -21,7 +21,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q12 | Cross-check / revert | ~~declared phase + `todd revert`~~ superseded by Q24: no declaration; undo = git or edit back |
 | Q13 | Red | Real red only: an assertion failure in a test that ran. Errors (syntax, import, missing symbol, crash, interrupted, zero tests) are not red |
 | Q14 | Scaffold | Allowed in red to reach an assertion failure. Scaffold = zero mutants (mutation tool in shadow copy, red test excluded), except a lone `return <literal>` or `throw` body. Green gate mutation-scans all prod lines since last green |
-| Q17 | Core rules | R1 test change ends red (assertion) or green-at-once with test-only diff + kills >= 1 mutant; R2 scaffold = zero mutants (except lone return-literal/throw); R3 green gate: changed prod lines covered, 0 survivors; R4 tests never lose assertions, no skip/only; R5 max 1 outer test may stay red, marked by path (e.g. tests/acceptance/**). Covers inner TDD, outside-in, walking skeleton, characterisation of legacy code. No legacy-debt baseline for now |
+| Q17 | Core rules | R1 test change ends red (assertion) or green-at-once with test-only diff + kills >= 1 mutant in lines UNCHANGED vs git HEAD (legacy only); R2 scaffold = zero mutants (except lone return-literal/throw); R3 green gate: prod lines changed vs git HEAD covered, 0 survivors (when: see Q33); R4 tests never lose assertions, no skip/only; R5 max 1 outer test may stay red, marked by path (e.g. tests/acceptance/**). Covers inner TDD, outside-in, walking skeleton, characterisation of legacy code. No legacy-debt baseline for now |
 | Q18 | Surviving/equivalent mutants | Agent must fix: sharpen test, tighten type (mutant -> CompileError via TS checker / PHPStan), or refactor first. No `todd accept` (PoC: rewrite removed the only equivalent mutant; revisit if benchmarks show unfixable cases) |
 | Q19 | Loops | A new/changed loop must run >= 2 times in at least one test (per-test coverage counters), else block "loop not demanded by a test". No path coverage |
 | Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: undo via git or hand over to human |
@@ -36,6 +36,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q27 | Mutants per line | All mutants on changed lines (deterministic; no sampling) |
 | Q30 | Fake-it scope | Fake-it (Q2) only when the BEFORE tree is red; new functions in refactor (extract method/class) are fine |
 | Q31 | Test + prod in one refactor | Agent: micro steps only (expand/contract, one side per step). Refactoring tools (e.g. Rector, Phpactor, ts-morph scripts) may change both in one step: allowed via `bash_write_prefixes`, checked green -> green + R3 |
+| Q33 | When R3 runs | Not per tool call. Checkpoints: start of each new red (test edit while tree is green), Stop/SubagentStop, git pre-commit, CI. Mid-cycle multi-file steps (extract class) work; unused leftovers caught at the next checkpoint |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
