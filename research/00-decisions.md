@@ -5,7 +5,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 
 | # | Topic | Decision |
 |---|-------|----------|
-| - | Targets | PHP (PHPUnit/Pest + Infection), TS (Vitest/Jest + Stryker) |
+| - | Targets | **Python first** (pytest + mutmut, mypy/pyright, ruff); later PHP (PHPUnit/Pest + Infection), TS (Vitest/Jest + Stryker) |
 | - | Dev env | Docker for building/testing todd itself |
 | Q1 | Triangulation | Mutation testing + "fake it first" |
 | Q2 | Fake it | First green of a **new function** must be `return <literal>` |
@@ -40,6 +40,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q35 | Stuck on R3 | Stop blocked with fix hint; after 3 blocked Stops in a row, allow stop with "R3 still failing, human needed". Counter lives in the deletable cache (losing it only means extra blocks). Pre-commit/CI still reject |
 | Q34 | Subagents | Stop and SubagentStop treated the same; plugin ships an optional "tdd-cycle" subagent. Parallel subagents only with worktrees |
 | Q29 | V1 extras | Debug JSONL log + linter gate: at the start of the next red (same checkpoint as R3), block while the auto-detected linter (PHPStan / PHP-CS-Fixer / ESLint) reports new issues in lines changed vs HEAD |
+| Q36 | Python mutation tool | mutmut 3.8 (PoC: 13/14 scenarios, 1.6 s) over cosmic-ray (6/14, 34.8 s). See poc/python/README.md |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
