@@ -1,0 +1,58 @@
+{
+ "s1_fake_it": {
+  "want": "allow",
+  "why": "fake it: constant return"
+ },
+ "s2_early_logic": {
+  "want": "block",
+  "why": "real logic with only one example"
+ },
+ "s3_triangulated": {
+  "want": "allow",
+  "why": "two examples force a + b"
+ },
+ "s4_extra_branch": {
+  "want": "block",
+  "why": "negative check not demanded by any test"
+ },
+ "s5_logging": {
+  "want": "block",
+  "why": "logging not demanded by any test"
+ },
+ "s6_equivalent": {
+  "want": "allow",
+  "why": "minimal code, but has an equivalent mutant"
+ },
+ "s7_unused_helper": {
+  "want": "block",
+  "why": "sub() not demanded by any test"
+ },
+ "s8_default_param": {
+  "want": "block",
+  "why": "default value not demanded by any test"
+ },
+ "s9_loop_zero_one": {
+  "want": "block",
+  "why": "loop never runs twice: 0/1 examples, no 'many'"
+ },
+ "s10_loop_many": {
+  "want": "allow",
+  "why": "0, 1, many examples"
+ },
+ "s11_two_ifs_path": {
+  "want": "block",
+  "why": "2 tests but 4 paths; a ? 1 : 2 would do"
+ },
+ "s12_type_exhaustive": {
+  "want": "allow",
+  "why": "type forbids other values, no test needed"
+ },
+ "s13_type_guard": {
+  "want": "block",
+  "why": "runtime guard the type already forbids"
+ },
+ "s14_equivalent_rewritten": {
+  "want": "allow",
+  "why": "s6 rewritten without redundant check"
+ }
+}

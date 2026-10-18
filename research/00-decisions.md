@@ -5,7 +5,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 
 | # | Topic | Decision |
 |---|-------|----------|
-| - | Targets | PHP (PHPUnit/Pest + Infection), TS (Vitest/Jest + Stryker) |
+| - | Targets | Go first, then Python (pytest + mutmut, mypy/pyright, ruff); later PHP (PHPUnit/Pest + Infection), TS (Vitest/Jest + Stryker) |
 | - | Dev env | Docker for building/testing todd itself |
 | Q1 | Triangulation | Mutation testing + "fake it first" |
 | Q2 | Fake it | First green of a **new function** must be `return <literal>` |
@@ -14,11 +14,40 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q5 | When tests run | After every tool call that changed a code file |
 | Q6 | Test vs prod files | Coverage + JUnit XML; path defaults as fallback |
 | Q7 | Red step | 1 new or 1 changed test, must fail, max 1 assertion, max 1 data row; changed test may not lose assertions |
-| Q8 | Violations | Layered: pre-deny Edit/Write (shadow copy), Bash allowlist, post snapshot diff + auto-revert, Stop check; protected config files |
+| Q8 | Violations | Layered: pre-deny Edit/Write (shadow copy), post snapshot diff + auto-revert to the pre-call snapshot, Stop check; protected config files |
 | Q9 | todd's own tests | Kata step scenarios + cheat scenarios in CI; live Claude runs as manual benchmark |
 | Q10 | Refactor | Prod refactor (tests frozen) and test refactor (prod frozen), separate steps |
-| Q11 | Phase | Agent declares it (`todd phase red|green|refactor`) |
-| Q12 | Cross-check | Declared phase must match diff; `todd revert [n]` to earlier verified snapshots |
-| - | Later | Characterisation tests mode |
+| Q11 | Phase | ~~Agent declares it~~ superseded by Q24: phase inferred from before-tree result + diff |
+| Q12 | Cross-check / revert | ~~declared phase + `todd revert`~~ superseded by Q24: no declaration; undo = git or edit back |
+| Q13 | Red | Real red only: an assertion failure in a test that ran. Errors (syntax, import, missing symbol, crash, interrupted, zero tests) are not red |
+| Q14 | Scaffold | Allowed in red to reach an assertion failure. Scaffold = zero mutants (mutation tool in shadow copy, red test excluded), except a lone `return <literal>` or `throw` body. Green gate mutation-scans all prod lines since last green |
+| Q17 | Core rules | R1 test change ends red (assertion) or green-at-once with test-only diff + kills >= 1 mutant in lines UNCHANGED vs git HEAD (legacy only); R2 scaffold = zero mutants (except lone return-literal/throw); R3 green gate: prod lines changed vs git HEAD covered, 0 survivors (when: see Q33); R4 tests never lose assertions, no skip/only; R5 max 1 outer test may stay red, marked by path (e.g. tests/acceptance/**). Covers inner TDD, outside-in, walking skeleton, characterisation of legacy code. No legacy-debt baseline for now |
+| Q18 | Surviving/equivalent mutants | Agent must fix: sharpen test, tighten type (mutant -> CompileError via TS checker / PHPStan), or refactor first. No `todd accept` (PoC: rewrite removed the only equivalent mutant; revisit if benchmarks show unfixable cases) |
+| Q19 | Loops | A new/changed loop must run >= 2 times in at least one test (per-test coverage counters), else block "loop not demanded by a test". No path coverage |
+| Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: undo via git or hand over to human |
+| Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
+| - | Red evidence | todd runs tests itself in PostToolUse, PreToolUse prod edit allowed only if the BEFORE tree is RED (assertion); results cached by tree hash |
+| Q22 | todd failures | Fail closed: DENY with an actionable message; human can set `enabled: false` in todd.yaml |
+| Q23 | Bash & other tools | No Bash allowlist or parser (command filtering = Claude Code permissions). File-system based: after every tool call, snapshot diff of code files. A code change made by a non-write tool (Bash, MCP...) = bypass -> revert + "use Edit/Write"; exceptions = command prefixes in todd.yaml (e.g. formatters) |
+| - | Principle | Core checks must not depend on the harness: they work on file-system snapshots only. Harness adapters (Claude plugin, later Codex/Copilot, git hook/CI) add triggers, pre-checks and bypass attribution |
+| Q25 | First trigger | Claude Code plugin first. Core stays harness-agnostic (`todd check <before> <after>`); later: `todd watch` (fsnotify), git gate (pre-commit/CI), maybe promotion model or FUSE |
+| Q24 | State | Stateless: every check = f(before tree, after tree). Only a deletable test-result cache keyed by tree hash, and a per-call snapshot (PreToolUse -> PostToolUse) for bypass detection. Concurrent sessions need no locks |
+| Q26 | Logging / "arid" code | No arid exceptions: logging etc. is mutated like any code and needs a test (unlike Google's arid nodes) |
+| Q27 | Mutants per line | All mutants on changed lines (deterministic; no sampling) |
+| Q30 | Fake-it scope | Fake-it (Q2) only when the BEFORE tree is red; new functions in refactor (extract method/class) are fine |
+| Q31 | Test + prod in one refactor | Agent: micro steps only (expand/contract, one side per step). Refactoring tools (e.g. Rector, Phpactor, ts-morph scripts) may change both in one step: allowed via `bash_write_prefixes`, checked green -> green + R3 |
+| Q33 | When R3 runs | Not per tool call. Checkpoints: start of each new red (test edit while tree is green), Stop/SubagentStop, git pre-commit, CI. Mid-cycle multi-file steps (extract class) work; unused leftovers caught at the next checkpoint |
+| Q35 | Stuck on R3 | Stop blocked with fix hint; after 3 blocked Stops in a row, allow stop with "R3 still failing, human needed". Counter lives in the deletable cache (losing it only means extra blocks). Pre-commit/CI still reject |
+| Q34 | Subagents | Stop and SubagentStop treated the same; plugin ships an optional "tdd-cycle" subagent. Parallel subagents only with worktrees |
+| Q29 | V1 extras | Debug JSONL log + linter gate: at the start of the next red (same checkpoint as R3), block while the auto-detected linter (PHPStan / PHP-CS-Fixer / ESLint) reports new issues in lines changed vs HEAD |
+| Q36 | Python mutation tool | mutmut 3.8 (PoC: 13/14 scenarios, 1.6 s) over cosmic-ray (6/14, 34.8 s). See poc/python/README.md |
+| Q37 | Loop rule for Python | Not needed: mutmut's `+=` -> `=` mutator catches loops run < 2 times (s9). Q19 stays for TS/PHP later |
+| Q38 | Language order | **Go first** (todd builds todd as early as possible), then Python. Go mutation tool decided by PoC (poc/go) |
+| Q28 | Config | Auto-detect everything (pyproject.toml/composer.json/package.json/go.mod -> runner, mutation tool, type checker, linter, test/outer paths, protected files). `todd.yaml` optional, overrides only (enabled, bash_write_prefixes, ...). `todd config` prints what was detected |
+| - | Dev env | Docker available (user in docker group); build/test todd in golang/python containers |
+| Q39 | Go mutation tool | go-mutesting (jonbaldie fork, `--git-diff-lines`): 10/12, 9.0 s. gremlins 8/12, gorgon 8/12 + false blocks. See poc/go/README.md |
+| Q40 | Refactoring tools | todd wraps deterministic tools: `todd refactor rename|extract-method|extract-variable|inline|move-method|extract-file` (Go: gopls; Python: rope). Tool-made changes may touch test + prod together. On deny, diff-based hints suggest the matching `todd refactor` op (rename, extract, move patterns) or micro steps |
+| - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
+| - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
-Open: Q13 what counts as "red" (assertion failure / any error / missing-symbol error).
+See also: probity-history.md, tdd-guard-history.md
