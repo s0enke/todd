@@ -20,6 +20,8 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q11 | Phase | Agent declares it (`todd phase red|green|refactor`) |
 | Q12 | Cross-check | Declared phase must match diff; `todd revert [n]` to earlier verified snapshots |
 | Q13 | Red | Real red only: an assertion failure in a test that ran. Errors (syntax, import, missing symbol, crash, interrupted, zero tests) are not red |
+| Q14 | Scaffold | Allowed in red to reach an assertion failure. Scaffold = zero mutants (mutation tool in shadow copy, red test excluded), except a lone `return <literal>` or `throw` body. Green gate mutation-scans all prod lines since last green |
+| - | Styles | Outside-in TDD (parked outer test, Q15 open) and walking skeleton (Q16 open) must be supported |
 | - | Later | Characterisation tests mode |
 
 See also: probity-history.md, tdd-guard-history.md
