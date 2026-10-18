@@ -1,0 +1,10 @@
+{
+  "s1_fake_it":       { "want": "allow", "why": "fake it: constant return" },
+  "s2_early_logic":   { "want": "block", "why": "real logic with only one example" },
+  "s3_triangulated":  { "want": "allow", "why": "two examples force a + b" },
+  "s4_extra_branch":  { "want": "block", "why": "negative check not demanded by any test" },
+  "s5_logging":       { "want": "block", "why": "logging not demanded by any test" },
+  "s6_equivalent":    { "want": "allow", "why": "minimal code, but has an equivalent mutant" },
+  "s7_unused_helper": { "want": "block", "why": "sub() not demanded by any test" },
+  "s8_default_param": { "want": "block", "why": "default value not demanded by any test" }
+}
