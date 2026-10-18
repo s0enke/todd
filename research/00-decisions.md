@@ -34,6 +34,8 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q24 | State | Stateless: every check = f(before tree, after tree). Only a deletable test-result cache keyed by tree hash, and a per-call snapshot (PreToolUse -> PostToolUse) for bypass detection. Concurrent sessions need no locks |
 | Q26 | Logging / "arid" code | No arid exceptions: logging etc. is mutated like any code and needs a test (unlike Google's arid nodes) |
 | Q27 | Mutants per line | All mutants on changed lines (deterministic; no sampling) |
+| Q30 | Fake-it scope | Fake-it (Q2) only when the BEFORE tree is red; new functions in refactor (extract method/class) are fine |
+| Q31 | Test + prod in one refactor | Agent: micro steps only (expand/contract, one side per step). Refactoring tools (e.g. Rector, Phpactor, ts-morph scripts) may change both in one step: allowed via `bash_write_prefixes`, checked green -> green + R3 |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
