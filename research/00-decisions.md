@@ -41,6 +41,8 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q34 | Subagents | Stop and SubagentStop treated the same; plugin ships an optional "tdd-cycle" subagent. Parallel subagents only with worktrees |
 | Q29 | V1 extras | Debug JSONL log + linter gate: at the start of the next red (same checkpoint as R3), block while the auto-detected linter (PHPStan / PHP-CS-Fixer / ESLint) reports new issues in lines changed vs HEAD |
 | Q36 | Python mutation tool | mutmut 3.8 (PoC: 13/14 scenarios, 1.6 s) over cosmic-ray (6/14, 34.8 s). See poc/python/README.md |
+| Q37 | Loop rule for Python | Not needed: mutmut's `+=` -> `=` mutator catches loops run < 2 times (s9). Q19 stays for TS/PHP later |
+| Q38 | Language order | Core + Python first, Go second; from then on todd is developed under todd (dogfooding). Go candidates: go-mutesting fork (--git-diff-lines), gorgon (-diff) |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
