@@ -28,7 +28,8 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
 | - | Red evidence | todd runs tests itself in PostToolUse, stores result keyed by snapshot hash; PreToolUse prod edit allowed only if state for current hash is RED (assertion) |
 | Q22 | todd failures | Fail closed: DENY with an actionable message; human can set `enabled: false` in todd.yaml |
-| Q23 | Bash & other tools | No Bash allowlist or parser (command filtering = Claude Code permissions). File-system based: after every tool call, snapshot diff of code files judged by the same rules; revert only on violation |
+| Q23 | Bash & other tools | No Bash allowlist or parser (command filtering = Claude Code permissions). File-system based: after every tool call, snapshot diff of code files. A code change made by a non-write tool (Bash, MCP...) = bypass -> revert + "use Edit/Write"; exceptions = command prefixes in todd.yaml (e.g. formatters) |
+| - | Principle | Core checks must not depend on the harness: they work on file-system snapshots only. Harness adapters (Claude plugin, later Codex/Copilot, git hook/CI) add triggers, pre-checks and bypass attribution |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
