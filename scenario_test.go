@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	toddBin = filepath.Join(dir, "todd")
-	if out, err := exec.Command("go", "build", "-o", toddBin, "./cmd/todd").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-buildvcs=false", "-o", toddBin, "./cmd/todd").CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "build todd: %v\n%s", err, out)
 		os.Exit(1)
 	}
