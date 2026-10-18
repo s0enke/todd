@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 func main() {
@@ -14,25 +15,48 @@ func main() {
 	}
 	json.NewDecoder(os.Stdin).Decode(&in)
 
-	if testFailed(in.Cwd) {
+	switch result, cause := classify(in.Cwd); result {
+	case red:
 		return // allow: empty stdout
+	case amber:
+		deny("tests are amber (" + cause + "), not red: make a test fail on an assertion before changing production code")
+	default:
+		deny("no failing test: write a failing test before changing production code")
 	}
-	deny("no failing test: write a failing test before changing production code")
 }
 
-// testFailed runs `go test -json ./...` in dir and reports whether a test failed.
-func testFailed(dir string) bool {
+type result int
+
+const (
+	pass result = iota + 1
+	red
+	amber
+)
+
+// classify runs `go test -json ./...` in dir. Red = a test failed on an
+// assertion; amber = tests broke some other way (cause says how).
+func classify(dir string) (result, string) {
 	cmd := exec.Command("go", "test", "-json", "./...")
 	cmd.Dir = dir
 	out, _ := cmd.Output()
+	failed := false
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	for sc.Scan() {
-		var ev struct{ Action, Test string }
-		if json.Unmarshal(sc.Bytes(), &ev) == nil && ev.Action == "fail" && ev.Test != "" {
-			return true
+		var ev struct{ Action, Test, Output string }
+		if json.Unmarshal(sc.Bytes(), &ev) != nil {
+			continue
+		}
+		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: ") {
+			return amber, "panic"
+		}
+		if ev.Action == "fail" && ev.Test != "" {
+			failed = true
 		}
 	}
-	return false
+	if failed {
+		return red, ""
+	}
+	return pass, ""
 }
 
 // deny writes a Claude PreToolUse deny decision. Exit code stays 0.

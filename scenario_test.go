@@ -161,3 +161,32 @@ func TestAdd(t *testing.T) {
 		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
 	}
 }
+
+// Amber: tests fail, but not on an assertion. Never unlocks production edits.
+func TestProdEditDeniedWhileAmber(t *testing.T) {
+	cases := map[string]string{
+		"panic": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	var m map[string]int
+	m["x"] = Add(2, 3)
+}
+`,
+	}
+	for name, testFile := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": testFile})
+
+			stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
+
+			if code != 0 {
+				t.Fatalf("exit code = %d, want 0", code)
+			}
+			if reason := denyReason(t, stdout); !strings.Contains(reason, name) {
+				t.Errorf("reason %q should name the cause %q", reason, name)
+			}
+		})
+	}
+}
