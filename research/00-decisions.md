@@ -38,6 +38,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q31 | Test + prod in one refactor | Agent: micro steps only (expand/contract, one side per step). Refactoring tools (e.g. Rector, Phpactor, ts-morph scripts) may change both in one step: allowed via `bash_write_prefixes`, checked green -> green + R3 |
 | Q33 | When R3 runs | Not per tool call. Checkpoints: start of each new red (test edit while tree is green), Stop/SubagentStop, git pre-commit, CI. Mid-cycle multi-file steps (extract class) work; unused leftovers caught at the next checkpoint |
 | Q35 | Stuck on R3 | Stop blocked with fix hint; after 3 blocked Stops in a row, allow stop with "R3 still failing, human needed". Counter lives in the deletable cache (losing it only means extra blocks). Pre-commit/CI still reject |
+| Q34 | Subagents | Stop and SubagentStop treated the same; plugin ships an optional "tdd-cycle" subagent. Parallel subagents only with worktrees |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
