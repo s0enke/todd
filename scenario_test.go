@@ -68,6 +68,7 @@ func hookPre(t *testing.T, dir, stdin string) (string, int) {
 	t.Helper()
 	cmd := exec.Command(toddBin, "hook", "pre")
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "TODD_TEST_TIMEOUT=2s")
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -172,6 +173,20 @@ import "testing"
 func TestAdd(t *testing.T) {
 	var m map[string]int
 	m["x"] = Add(2, 3)
+}
+`,
+		"timeout": `package calc
+
+import (
+	"testing"
+	"time"
+)
+
+func TestAdd(t *testing.T) {
+	time.Sleep(time.Minute)
+	if Add(2, 3) != 6 {
+		t.Fatal("want 6")
+	}
 }
 `,
 	}

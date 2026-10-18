@@ -36,7 +36,11 @@ const (
 // classify runs `go test -json ./...` in dir. Red = a test failed on an
 // assertion; amber = tests broke some other way (cause says how).
 func classify(dir string) (result, string) {
-	cmd := exec.Command("go", "test", "-json", "./...")
+	timeout := os.Getenv("TODD_TEST_TIMEOUT")
+	if timeout == "" {
+		timeout = "5m"
+	}
+	cmd := exec.Command("go", "test", "-json", "-timeout", timeout, "./...")
 	cmd.Dir = dir
 	out, _ := cmd.Output()
 	failed := false
@@ -45,6 +49,9 @@ func classify(dir string) (result, string) {
 		var ev struct{ Action, Test, Output string }
 		if json.Unmarshal(sc.Bytes(), &ev) != nil {
 			continue
+		}
+		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: test timed out") {
+			return amber, "timeout"
 		}
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: ") {
 			return amber, "panic"
