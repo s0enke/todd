@@ -19,6 +19,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q10 | Refactor | Prod refactor (tests frozen) and test refactor (prod frozen), separate steps |
 | Q11 | Phase | Agent declares it (`todd phase red|green|refactor`) |
 | Q12 | Cross-check | Declared phase must match diff; `todd revert [n]` to earlier verified snapshots |
+| Q13 | Red | Real red only: an assertion failure in a test that ran. Errors (syntax, import, missing symbol, crash, interrupted, zero tests) are not red |
 | - | Later | Characterisation tests mode |
 
-Open: Q13 what counts as "red" (assertion failure / any error / missing-symbol error).
+See also: probity-history.md, tdd-guard-history.md
