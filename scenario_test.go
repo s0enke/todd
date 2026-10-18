@@ -175,6 +175,18 @@ func TestAdd(t *testing.T) {
 	m["x"] = Add(2, 3)
 }
 `,
+		"compile": `package calc
+
+import "testing"
+
+func TestSub(t *testing.T) {
+	if Sub(3, 2) != 1 {
+		t.Fatal("want 1")
+	}
+}
+`,
+		"zero tests": `package calc
+`,
 		"timeout": `package calc
 
 import (

@@ -43,10 +43,10 @@ func classify(dir string) (result, string) {
 	cmd := exec.Command("go", "test", "-json", "-timeout", timeout, "./...")
 	cmd.Dir = dir
 	out, _ := cmd.Output()
-	failed := false
+	failed, ran := false, false
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	for sc.Scan() {
-		var ev struct{ Action, Test, Output string }
+		var ev struct{ Action, Test, Output, FailedBuild string }
 		if json.Unmarshal(sc.Bytes(), &ev) != nil {
 			continue
 		}
@@ -56,9 +56,18 @@ func classify(dir string) (result, string) {
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: ") {
 			return amber, "panic"
 		}
+		if ev.FailedBuild != "" {
+			return amber, "compile error"
+		}
+		if ev.Action == "run" {
+			ran = true
+		}
 		if ev.Action == "fail" && ev.Test != "" {
 			failed = true
 		}
+	}
+	if !ran {
+		return amber, "zero tests"
 	}
 	if failed {
 		return red, ""
