@@ -139,3 +139,25 @@ func TestAdd(t *testing.T) {
 		t.Errorf("reason %q should say there is no failing test", reason)
 	}
 }
+
+func TestProdEditAllowedWhenTestFailsOnAssertion(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 6 {
+		t.Fatal("want 6")
+	}
+}
+`,
+	})
+
+	stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
+
+	if code != 0 || stdout != "" {
+		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+	}
+}
