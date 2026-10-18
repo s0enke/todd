@@ -25,6 +25,8 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q18 | Surviving/equivalent mutants | Agent must fix: sharpen test, tighten type (mutant -> CompileError via TS checker / PHPStan), or refactor first. No `todd accept` (PoC: rewrite removed the only equivalent mutant; revisit if benchmarks show unfixable cases) |
 | Q19 | Loops | A new/changed loop must run >= 2 times in at least one test (per-test coverage counters), else block "loop not demanded by a test". No path coverage |
 | Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: `todd revert` or hand over to human |
+| Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
+| - | Red evidence | todd runs tests itself in PostToolUse, stores result keyed by snapshot hash; PreToolUse prod edit allowed only if state for current hash is RED (assertion) |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
