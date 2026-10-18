@@ -14,7 +14,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q5 | When tests run | After every tool call that changed a code file |
 | Q6 | Test vs prod files | Coverage + JUnit XML; path defaults as fallback |
 | Q7 | Red step | 1 new or 1 changed test, must fail, max 1 assertion, max 1 data row; changed test may not lose assertions |
-| Q8 | Violations | Layered: pre-deny Edit/Write (shadow copy), Bash allowlist, post snapshot diff + auto-revert, Stop check; protected config files |
+| Q8 | Violations | Layered: pre-deny Edit/Write (shadow copy), post snapshot diff + auto-revert, Stop check; protected config files |
 | Q9 | todd's own tests | Kata step scenarios + cheat scenarios in CI; live Claude runs as manual benchmark |
 | Q10 | Refactor | Prod refactor (tests frozen) and test refactor (prod frozen), separate steps |
 | Q11 | Phase | Agent declares it (`todd phase red|green|refactor`) |
@@ -28,6 +28,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
 | - | Red evidence | todd runs tests itself in PostToolUse, stores result keyed by snapshot hash; PreToolUse prod edit allowed only if state for current hash is RED (assertion) |
 | Q22 | todd failures | Fail closed: DENY with an actionable message; human can set `enabled: false` in todd.yaml |
+| Q23 | Bash & other tools | No Bash allowlist or parser (command filtering = Claude Code permissions). File-system based: after every tool call, snapshot diff of code files judged by the same rules; revert only on violation |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
