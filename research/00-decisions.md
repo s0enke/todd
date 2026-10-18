@@ -43,6 +43,8 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q36 | Python mutation tool | mutmut 3.8 (PoC: 13/14 scenarios, 1.6 s) over cosmic-ray (6/14, 34.8 s). See poc/python/README.md |
 | Q37 | Loop rule for Python | Not needed: mutmut's `+=` -> `=` mutator catches loops run < 2 times (s9). Q19 stays for TS/PHP later |
 | Q38 | Language order | Core + Python first, Go second; from then on todd is developed under todd (dogfooding). Go candidates: go-mutesting fork (--git-diff-lines), gorgon (-diff) |
+| Q28 | Config | Auto-detect everything (pyproject.toml/composer.json/package.json/go.mod -> runner, mutation tool, type checker, linter, test/outer paths, protected files). `todd.yaml` optional, overrides only (enabled, bash_write_prefixes, ...). `todd config` prints what was detected |
+| - | Dev env | Docker available (user in docker group); build/test todd in golang/python containers |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
