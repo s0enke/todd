@@ -64,11 +64,11 @@ func fixture(t *testing.T, files map[string]string) string {
 }
 
 // hookPre runs `todd hook pre` with the given stdin and returns stdout and exit code.
-func hookPre(t *testing.T, dir, stdin string) (string, int) {
+func hookPre(t *testing.T, dir, stdin string, env ...string) (string, int) {
 	t.Helper()
 	cmd := exec.Command(toddBin, "hook", "pre")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "TODD_TEST_TIMEOUT=2s")
+	cmd.Env = append(append(os.Environ(), "TODD_TEST_TIMEOUT=2s"), env...)
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -238,4 +238,42 @@ func TestAdd(t *testing.T) {
 	if code != 0 || stdout != "" {
 		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
 	}
+}
+
+// Fail closed: with a red test in place, broken input or a broken `go` must deny, not allow.
+func TestFailsClosed(t *testing.T) {
+	redTest := `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 6 {
+		t.Fatal("want 6")
+	}
+}
+`
+	t.Run("malformed hook input", func(t *testing.T) {
+		dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": redTest})
+
+		stdout, code := hookPre(t, dir, "{not json")
+
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0", code)
+		}
+		if reason := denyReason(t, stdout); !strings.Contains(reason, "hook input") {
+			t.Errorf("reason %q should say the hook input is invalid", reason)
+		}
+	})
+	t.Run("go test cannot run", func(t *testing.T) {
+		dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": redTest})
+
+		stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"), "PATH=")
+
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0", code)
+		}
+		if reason := denyReason(t, stdout); !strings.Contains(reason, "go test") {
+			t.Errorf("reason %q should say go test could not run", reason)
+		}
+	})
 }

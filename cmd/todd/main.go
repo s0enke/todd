@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -16,13 +17,21 @@ func main() {
 			FilePath string `json:"file_path"`
 		} `json:"tool_input"`
 	}
-	json.NewDecoder(os.Stdin).Decode(&in)
+	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
+		deny("todd could not parse the hook input (" + err.Error() + "): check the todd hook configuration")
+		return
+	}
 
 	if strings.HasSuffix(in.ToolInput.FilePath, "_test.go") {
 		return // test files: allowed (rules come later)
 	}
 
-	switch result, cause := classify(in.Cwd); result {
+	result, cause, err := classify(in.Cwd)
+	if err != nil {
+		deny("todd could not run go test (" + err.Error() + "): check that Go is installed and on PATH")
+		return
+	}
+	switch result {
 	case red:
 		return // allow: empty stdout
 	case amber:
@@ -42,14 +51,18 @@ const (
 
 // classify runs `go test -json ./...` in dir. Red = a test failed on an
 // assertion; amber = tests broke some other way (cause says how).
-func classify(dir string) (result, string) {
+func classify(dir string) (result, string, error) {
 	timeout := os.Getenv("TODD_TEST_TIMEOUT")
 	if timeout == "" {
 		timeout = "5m"
 	}
 	cmd := exec.Command("go", "test", "-json", "-timeout", timeout, "./...")
 	cmd.Dir = dir
-	out, _ := cmd.Output()
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		return 0, "", err
+	}
 	failed, ran := false, false
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	for sc.Scan() {
@@ -58,13 +71,13 @@ func classify(dir string) (result, string) {
 			continue
 		}
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: test timed out") {
-			return amber, "timeout"
+			return amber, "timeout", nil
 		}
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: ") {
-			return amber, "panic"
+			return amber, "panic", nil
 		}
 		if ev.FailedBuild != "" {
-			return amber, "compile error"
+			return amber, "compile error", nil
 		}
 		if ev.Action == "run" {
 			ran = true
@@ -74,12 +87,12 @@ func classify(dir string) (result, string) {
 		}
 	}
 	if !ran {
-		return amber, "zero tests"
+		return amber, "zero tests", nil
 	}
 	if failed {
-		return red, ""
+		return red, "", nil
 	}
-	return pass, ""
+	return pass, "", nil
 }
 
 // deny writes a Claude PreToolUse deny decision. Exit code stays 0.
