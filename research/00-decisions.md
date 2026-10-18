@@ -14,7 +14,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q5 | When tests run | After every tool call that changed a code file |
 | Q6 | Test vs prod files | Coverage + JUnit XML; path defaults as fallback |
 | Q7 | Red step | 1 new or 1 changed test, must fail, max 1 assertion, max 1 data row; changed test may not lose assertions |
-| Q8 | Violations | Layered: pre-deny Edit/Write (shadow copy), post snapshot diff + auto-revert, Stop check; protected config files |
+| Q8 | Violations | Layered: pre-deny Edit/Write (shadow copy), post snapshot diff + auto-revert to the pre-call snapshot, Stop check; protected config files |
 | Q9 | todd's own tests | Kata step scenarios + cheat scenarios in CI; live Claude runs as manual benchmark |
 | Q10 | Refactor | Prod refactor (tests frozen) and test refactor (prod frozen), separate steps |
 | Q11 | Phase | ~~Agent declares it~~ superseded by Q24: phase inferred from before-tree result + diff |
@@ -24,7 +24,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q17 | Core rules | R1 test change ends red (assertion) or green-at-once with test-only diff + kills >= 1 mutant; R2 scaffold = zero mutants (except lone return-literal/throw); R3 green gate: changed prod lines covered, 0 survivors; R4 tests never lose assertions, no skip/only; R5 max 1 outer test may stay red, marked by path (e.g. tests/acceptance/**). Covers inner TDD, outside-in, walking skeleton, characterisation of legacy code. No legacy-debt baseline for now |
 | Q18 | Surviving/equivalent mutants | Agent must fix: sharpen test, tighten type (mutant -> CompileError via TS checker / PHPStan), or refactor first. No `todd accept` (PoC: rewrite removed the only equivalent mutant; revisit if benchmarks show unfixable cases) |
 | Q19 | Loops | A new/changed loop must run >= 2 times in at least one test (per-test coverage counters), else block "loop not demanded by a test". No path coverage |
-| Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: `todd revert` or hand over to human |
+| Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: undo via git or hand over to human |
 | Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
 | - | Red evidence | todd runs tests itself in PostToolUse, PreToolUse prod edit allowed only if the BEFORE tree is RED (assertion); results cached by tree hash |
 | Q22 | todd failures | Fail closed: DENY with an actionable message; human can set `enabled: false` in todd.yaml |
