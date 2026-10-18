@@ -1,0 +1,141 @@
+package todd_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Scenario tests drive the real todd binary: a temp git repo with a Go
+// fixture project, Claude hook JSON on stdin, assertions on stdout + exit code.
+
+var toddBin string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "todd-bin")
+	if err != nil {
+		panic(err)
+	}
+	toddBin = filepath.Join(dir, "todd")
+	if out, err := exec.Command("go", "build", "-o", toddBin, "./cmd/todd").CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "build todd: %v\n%s", err, out)
+		os.Exit(1)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+const fixtureGoMod = "module example.com/calc\n\ngo 1.24\n"
+
+const prodAdd = `package calc
+
+func Add(a, b int) int { return a + b }
+`
+
+// fixture creates a committed git repo with go.mod plus the given files.
+func fixture(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	files["go.mod"] = fixtureGoMod
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"add", "."},
+		{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "fixture"},
+	} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	return dir
+}
+
+// hookPre runs `todd hook pre` with the given stdin and returns stdout and exit code.
+func hookPre(t *testing.T, dir, stdin string) (string, int) {
+	t.Helper()
+	cmd := exec.Command(toddBin, "hook", "pre")
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(stdin)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		t.Fatalf("run todd: %v", err)
+	}
+	return stdout.String(), cmd.ProcessState.ExitCode()
+}
+
+// editPayload is a Claude PreToolUse payload for an Edit of file (relative to dir).
+func editPayload(dir, file string) string {
+	b, _ := json.Marshal(map[string]any{
+		"session_id":      "s",
+		"cwd":             dir,
+		"hook_event_name": "PreToolUse",
+		"tool_name":       "Edit",
+		"tool_input": map[string]any{
+			"file_path":  filepath.Join(dir, file),
+			"old_string": "a + b",
+			"new_string": "a - b",
+		},
+	})
+	return string(b)
+}
+
+// denyReason parses a deny decision from stdout; fails the test if stdout is not a deny.
+func denyReason(t *testing.T, stdout string) string {
+	t.Helper()
+	var out struct {
+		HookSpecificOutput struct {
+			HookEventName            string `json:"hookEventName"`
+			PermissionDecision       string `json:"permissionDecision"`
+			PermissionDecisionReason string `json:"permissionDecisionReason"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil {
+		t.Fatalf("stdout is not deny JSON: %v\n%q", err, stdout)
+	}
+	h := out.HookSpecificOutput
+	if h.HookEventName != "PreToolUse" || h.PermissionDecision != "deny" || h.PermissionDecisionReason == "" {
+		t.Fatalf("not a deny decision: %q", stdout)
+	}
+	return h.PermissionDecisionReason
+}
+
+func TestProdEditDeniedWhileAllTestsPass(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`,
+	})
+
+	stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	if reason := denyReason(t, stdout); !strings.Contains(reason, "no failing test") {
+		t.Errorf("reason %q should say there is no failing test", reason)
+	}
+}
