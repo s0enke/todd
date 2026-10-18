@@ -1,0 +1,16 @@
+{
+ "testRunner": "vitest",
+ "mutate": [
+  "src/**/*.ts"
+ ],
+ "reporters": [
+  "json",
+  "clear-text"
+ ],
+ "coverageAnalysis": "perTest",
+ "tempDirName": ".stryker-tmp",
+ "checkers": [
+  "typescript"
+ ],
+ "tsconfigFile": "tsconfig.json"
+}
