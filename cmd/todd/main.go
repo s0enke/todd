@@ -11,9 +11,16 @@ import (
 
 func main() {
 	var in struct {
-		Cwd string `json:"cwd"`
+		Cwd       string `json:"cwd"`
+		ToolInput struct {
+			FilePath string `json:"file_path"`
+		} `json:"tool_input"`
 	}
 	json.NewDecoder(os.Stdin).Decode(&in)
+
+	if strings.HasSuffix(in.ToolInput.FilePath, "_test.go") {
+		return // test files: allowed (rules come later)
+	}
 
 	switch result, cause := classify(in.Cwd); result {
 	case red:

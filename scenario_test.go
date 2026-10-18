@@ -217,3 +217,25 @@ func TestAdd(t *testing.T) {
 		})
 	}
 }
+
+func TestTestFileEditAllowed(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`,
+	})
+
+	stdout, code := hookPre(t, dir, editPayload(dir, "calc_test.go"))
+
+	if code != 0 || stdout != "" {
+		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+	}
+}
