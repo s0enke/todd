@@ -17,20 +17,21 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q8 | Violations | Layered: pre-deny Edit/Write (shadow copy), post snapshot diff + auto-revert, Stop check; protected config files |
 | Q9 | todd's own tests | Kata step scenarios + cheat scenarios in CI; live Claude runs as manual benchmark |
 | Q10 | Refactor | Prod refactor (tests frozen) and test refactor (prod frozen), separate steps |
-| Q11 | Phase | Agent declares it (`todd phase red|green|refactor`) |
-| Q12 | Cross-check | Declared phase must match diff; `todd revert [n]` to earlier verified snapshots |
+| Q11 | Phase | ~~Agent declares it~~ superseded by Q24: phase inferred from before-tree result + diff |
+| Q12 | Cross-check / revert | ~~declared phase + `todd revert`~~ superseded by Q24: no declaration; undo = git or edit back |
 | Q13 | Red | Real red only: an assertion failure in a test that ran. Errors (syntax, import, missing symbol, crash, interrupted, zero tests) are not red |
 | Q14 | Scaffold | Allowed in red to reach an assertion failure. Scaffold = zero mutants (mutation tool in shadow copy, red test excluded), except a lone `return <literal>` or `throw` body. Green gate mutation-scans all prod lines since last green |
-| Q17 | Core rules | R1 test change ends red (assertion) or green-at-once with test-only diff + kills >= 1 mutant; R2 scaffold = zero mutants (except lone return-literal/throw); R3 green gate: changed prod lines covered, 0 survivors; R4 tests never lose assertions, no skip/only; R5 max 1 parked red (outer) test. Covers inner TDD, outside-in, walking skeleton, characterisation of legacy code. No legacy-debt baseline for now |
+| Q17 | Core rules | R1 test change ends red (assertion) or green-at-once with test-only diff + kills >= 1 mutant; R2 scaffold = zero mutants (except lone return-literal/throw); R3 green gate: changed prod lines covered, 0 survivors; R4 tests never lose assertions, no skip/only; R5 max 1 outer test may stay red, marked by path (e.g. tests/acceptance/**). Covers inner TDD, outside-in, walking skeleton, characterisation of legacy code. No legacy-debt baseline for now |
 | Q18 | Surviving/equivalent mutants | Agent must fix: sharpen test, tighten type (mutant -> CompileError via TS checker / PHPStan), or refactor first. No `todd accept` (PoC: rewrite removed the only equivalent mutant; revisit if benchmarks show unfixable cases) |
 | Q19 | Loops | A new/changed loop must run >= 2 times in at least one test (per-test coverage counters), else block "loop not demanded by a test". No path coverage |
 | Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: `todd revert` or hand over to human |
 | Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
-| - | Red evidence | todd runs tests itself in PostToolUse, stores result keyed by snapshot hash; PreToolUse prod edit allowed only if state for current hash is RED (assertion) |
+| - | Red evidence | todd runs tests itself in PostToolUse, PreToolUse prod edit allowed only if the BEFORE tree is RED (assertion); results cached by tree hash |
 | Q22 | todd failures | Fail closed: DENY with an actionable message; human can set `enabled: false` in todd.yaml |
 | Q23 | Bash & other tools | No Bash allowlist or parser (command filtering = Claude Code permissions). File-system based: after every tool call, snapshot diff of code files. A code change made by a non-write tool (Bash, MCP...) = bypass -> revert + "use Edit/Write"; exceptions = command prefixes in todd.yaml (e.g. formatters) |
 | - | Principle | Core checks must not depend on the harness: they work on file-system snapshots only. Harness adapters (Claude plugin, later Codex/Copilot, git hook/CI) add triggers, pre-checks and bypass attribution |
 | Q25 | First trigger | Claude Code plugin first. Core stays harness-agnostic (`todd check <before> <after>`); later: `todd watch` (fsnotify), git gate (pre-commit/CI), maybe promotion model or FUSE |
+| Q24 | State | Stateless: every check = f(before tree, after tree). Only a deletable test-result cache keyed by tree hash, and a per-call snapshot (PreToolUse -> PostToolUse) for bypass detection. Concurrent sessions need no locks |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
