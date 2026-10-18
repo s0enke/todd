@@ -43,3 +43,16 @@ So todd is "vacuity + mutation coverage" from model checking, applied to example
 - Test-Driven Synthesis: https://www.microsoft.com/en-us/research/publication/test-driven-synthesis/
 - Vacuity: https://cris.huji.ac.il/en/publications/sanity-checks-in-formal-verification/, https://www.springerprofessional.de/en/vacuity-in-testing/2958252
 - Clover: https://arxiv.org/pdf/2310.17807; AxDafny: https://arxiv.org/abs/2606.32007
+
+## Deep dive: Google's mutant suppression (TSE 2021, arXiv 2102.11378)
+- Only changed, covered lines are mutated. At most 1 mutant per line; max 7 reported per file.
+- **Arid nodes** (never mutated), 100+ hand-curated rules from developer feedback: logging (`LOG(INFO)`, `console.log`), memory/capacity calls, monitoring counters, time/deadline/sleep, tracing/debug asserts, pipeline-building code, no-op arithmetic, zero/null/float comparisons. Compound node is arid if all children are arid.
+- Other suppressed classes: uncompilable, equivalent (e.g. Java `size() == 0` -> `<= 0`, removing memoization), unproductive-but-killable, redundant.
+- Operators: AOR, LCR, ROR, UOI, SBR (statement block removal, ~68% of mutants). ABS dropped as unproductive.
+- Median mutants per change: 820 (all) -> 77 (1 per line) -> 7 (+ arid suppression).
+- Developer feedback "useful": ~15% early -> 82-89% after suppression rules.
+
+## Deep dive: TCR
+- Known problems: build/compile failure triggers revert (variant: build first, revert only on test failure); test code lost on revert (variant "relaxed TCR": revert only src).
+- Thoughtworks Radar (Nov 2025, Trial): TCR worth evaluating for GenAI-assisted workflows.
+- Sources: https://www.thoughtworks.com/radar/techniques/tcr-test-commit-revert, https://ar5iv.labs.arxiv.org/html/2102.11378
