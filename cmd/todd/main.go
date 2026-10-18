@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -96,12 +97,17 @@ func classify(dir string) (result, string, error) {
 }
 
 // deny writes a Claude PreToolUse deny decision. Exit code stays 0.
+// If stdout fails, exit 2 (blocking error) so the edit is still denied.
 func deny(reason string) {
-	json.NewEncoder(os.Stdout).Encode(map[string]any{
+	err := json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":            "PreToolUse",
 			"permissionDecision":       "deny",
 			"permissionDecisionReason": reason,
 		},
 	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, reason)
+		os.Exit(2)
+	}
 }
