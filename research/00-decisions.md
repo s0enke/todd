@@ -5,7 +5,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 
 | # | Topic | Decision |
 |---|-------|----------|
-| - | Targets | **Python first** (pytest + mutmut, mypy/pyright, ruff); later PHP (PHPUnit/Pest + Infection), TS (Vitest/Jest + Stryker) |
+| - | Targets | Go first, then Python (pytest + mutmut, mypy/pyright, ruff); later PHP (PHPUnit/Pest + Infection), TS (Vitest/Jest + Stryker) |
 | - | Dev env | Docker for building/testing todd itself |
 | Q1 | Triangulation | Mutation testing + "fake it first" |
 | Q2 | Fake it | First green of a **new function** must be `return <literal>` |
@@ -42,7 +42,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q29 | V1 extras | Debug JSONL log + linter gate: at the start of the next red (same checkpoint as R3), block while the auto-detected linter (PHPStan / PHP-CS-Fixer / ESLint) reports new issues in lines changed vs HEAD |
 | Q36 | Python mutation tool | mutmut 3.8 (PoC: 13/14 scenarios, 1.6 s) over cosmic-ray (6/14, 34.8 s). See poc/python/README.md |
 | Q37 | Loop rule for Python | Not needed: mutmut's `+=` -> `=` mutator catches loops run < 2 times (s9). Q19 stays for TS/PHP later |
-| Q38 | Language order | Core + Python first, Go second; from then on todd is developed under todd (dogfooding). Go candidates: go-mutesting fork (--git-diff-lines), gorgon (-diff) |
+| Q38 | Language order | **Go first** (todd builds todd as early as possible), then Python. Go mutation tool decided by PoC (poc/go) |
 | Q28 | Config | Auto-detect everything (pyproject.toml/composer.json/package.json/go.mod -> runner, mutation tool, type checker, linter, test/outer paths, protected files). `todd.yaml` optional, overrides only (enabled, bash_write_prefixes, ...). `todd config` prints what was detected |
 | - | Dev env | Docker available (user in docker group); build/test todd in golang/python containers |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
