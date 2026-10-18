@@ -45,6 +45,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q38 | Language order | **Go first** (todd builds todd as early as possible), then Python. Go mutation tool decided by PoC (poc/go) |
 | Q28 | Config | Auto-detect everything (pyproject.toml/composer.json/package.json/go.mod -> runner, mutation tool, type checker, linter, test/outer paths, protected files). `todd.yaml` optional, overrides only (enabled, bash_write_prefixes, ...). `todd config` prints what was detected |
 | - | Dev env | Docker available (user in docker group); build/test todd in golang/python containers |
+| Q39 | Go mutation tool | go-mutesting (jonbaldie fork, `--git-diff-lines`): 10/12, 9.0 s. gremlins 8/12, gorgon 8/12 + false blocks. See poc/go/README.md |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
