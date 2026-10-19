@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Scenario tests drive the real todd binary: a temp git repo with a Go
@@ -526,4 +527,45 @@ func TestAdd(t *testing.T) {
 			t.Errorf("reason %q should show the shell's 'not found'", reason)
 		}
 	})
+}
+
+// A test command that hangs outside go test (image pull, stuck docker) is
+// killed by todd and denied as amber timeout, before the hook timeout.
+func TestHungTestCommandKilled(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 6 {
+		t.Fatal("want 6")
+	}
+}
+`,
+	})
+	pidFile := filepath.Join(t.TempDir(), "pid")
+	hang := "TODD_EXEC=sleep 60 & echo $! > " + pidFile + "; wait;"
+
+	start := time.Now()
+	stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), hang)
+
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("took %s, want todd to give up well before the hook timeout", took)
+	}
+	if reason := denyReason(t, stdout); !strings.Contains(reason, "timeout") {
+		t.Errorf("reason %q should say timeout", reason)
+	}
+	pid, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Alive = /proc entry exists and is not a zombie (state Z): in a container
+	// the orphaned child may wait for a reaper that never comes.
+	if stat, err := os.ReadFile("/proc/" + strings.TrimSpace(string(pid)) + "/stat"); err == nil {
+		if f := strings.Fields(string(stat)); len(f) > 2 && f[2] != "Z" {
+			t.Errorf("child process %s still running (state %s)", f[0], f[2])
+		}
+	}
 }
