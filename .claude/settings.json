@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "todd": {
+      "source": { "source": "github", "repo": "s0enke/todd" }
+    }
+  },
+  "enabledPlugins": {
+    "todd@todd": true
+  },
+  "env": {
+    "TODD_EXEC": "docker compose run --rm -T go"
+  }
+}
