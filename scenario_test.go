@@ -816,3 +816,51 @@ func TestAdd(t *testing.T) {
 		}
 	})
 }
+
+// todd check judges one proposed file change, harness-free: the new content
+// comes on stdin, the verdict goes to stdout as JSON.
+func TestCheck(t *testing.T) {
+	test := func(cond string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif " + cond + " {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	green, red := test("Add(2, 3) != 5"), test("Add(2, 3) != 6")
+	for _, c := range []struct {
+		name, testFile, file, content, verdict, cause string
+	}{
+		{"production, tests green", green, "calc.go", prodAdd, "deny", "green"},
+		{"production, tests red", red, "calc.go", prodAdd, "allow", "red"},
+		{"test ends red", green, "calc_test.go", red, "allow", "red"},
+		{"test ends green", green, "calc_test.go", test("Add(3, 2) != 5"), "deny", "test-passes"},
+		{"test ends unscaffolded", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "unscaffolded"},
+		{"test ends amber", green, "calc_test.go", test("Add(2, 3) != {"), "deny", "amber/syntax-error"},
+		{"other file", green, "README.md", "# calc\n", "allow", "other"},
+		{"file outside the project", green, "../x.go", prodAdd, "deny", "todd-error"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
+
+			stdout, code := todd(t, dir, c.content, nil, "check", dir, c.file)
+
+			if code != 0 {
+				t.Fatalf("exit %d, stdout %q", code, stdout)
+			}
+			var got struct{ Verdict, Cause, Reason string }
+			dec := json.NewDecoder(strings.NewReader(stdout))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&got); err != nil || dec.More() {
+				t.Fatalf("stdout is not one verdict object (%v): %q", err, stdout)
+			}
+			if got.Verdict != c.verdict || got.Cause != c.cause {
+				t.Errorf("got %s %q, want %s %q", got.Verdict, got.Cause, c.verdict, c.cause)
+			}
+			if got.Verdict == "deny" && got.Reason == "" {
+				t.Error("deny without reason")
+			}
+			status := exec.Command("git", "status", "--porcelain", "--ignored")
+			status.Dir = dir
+			if out, err := status.Output(); err != nil || len(out) != 0 {
+				t.Errorf("project changed (%v):\n%s", err, out)
+			}
+		})
+	}
+}
