@@ -346,3 +346,32 @@ func TestUnknownCommandFails(t *testing.T) {
 		})
 	}
 }
+
+// A passing test that prints fake fail lines and fake JSON events must not
+// count as red: only framed go test events count.
+func TestForgedFailOutputIsNotRed(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import (
+	"fmt"
+	"testing"
+)
+
+func TestAdd(t *testing.T) {
+	fmt.Println("--- FAIL: TestAdd (0.00s)")
+	fmt.Println(` + "`" + `{"Action":"fail","Package":"example.com/calc","Test":"TestGhost"}` + "`" + `)
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`,
+	})
+
+	stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
+
+	if reason := denyReason(t, stdout); !strings.Contains(reason, "no failing test") {
+		t.Errorf("reason %q should say there is no failing test", reason)
+	}
+}

@@ -1,0 +1,30 @@
+// Package lang defines a language adapter: what todd needs to know about one
+// programming language.
+package lang
+
+// Kind is what a file is to todd.
+type Kind int
+
+const (
+	Production Kind = iota + 1
+	Test
+)
+
+// Result of a test run.
+type Result int
+
+const (
+	Green Result = iota + 1
+	Red          // a test failed on an assertion
+	Amber        // tests broke without an assertion failure
+)
+
+// Language is a language adapter.
+type Language interface {
+	// Classify says what the file at path is.
+	Classify(path string) Kind
+	// TestCommand runs all tests of a project, as argv.
+	TestCommand(timeout string) []string
+	// Parse reads the test command's stdout. cause says why a result is amber.
+	Parse(stdout []byte) (r Result, cause string)
+}
