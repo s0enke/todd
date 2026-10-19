@@ -15,10 +15,10 @@ const (
 type Result int
 
 const (
-	Green Result = iota + 1
-	Red          // a test failed on an assertion
-	Amber        // tests broke without an assertion failure
-	Unscaffolded // amber only because production code does not fit the test yet
+	Green        Result = iota + 1
+	Red                 // a test failed on an assertion
+	Amber               // tests broke without an assertion failure
+	Unscaffolded        // amber only because production code does not fit the test yet
 )
 
 // Analysis is a command todd runs after an amber test run to look closer.
