@@ -282,8 +282,8 @@ func TestAdd(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
-		if reason := denyReason(t, stdout); !strings.Contains(reason, "go test") {
-			t.Errorf("reason %q should say go test could not run", reason)
+		if reason := denyReason(t, stdout); !strings.Contains(reason, "go: not found") {
+			t.Errorf("reason %q should say go was not found", reason)
 		}
 	})
 }
@@ -471,5 +471,59 @@ func TestN(t *testing.T) {
 	t.Run("nested green module inside red project: deny", func(t *testing.T) {
 		stdout, _ := hookPre(t, red, payload(red, filepath.Join(red, "nested", "n.go")))
 		denyReason(t, stdout)
+	})
+}
+
+// TODD_EXEC is put in front of the test command (e.g. docker compose run).
+func TestExecPrefix(t *testing.T) {
+	// Fails on an assertion only when the prefix set the env var.
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import (
+	"os"
+	"testing"
+)
+
+func TestAdd(t *testing.T) {
+	if os.Getenv("VIA_PREFIX") == "1" && Add(2, 3) != 6 {
+		t.Fatal("want 6")
+	}
+}
+`,
+	})
+
+	t.Run("prefix is used", func(t *testing.T) {
+		stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC=env VIA_PREFIX=1")
+		if code != 0 || stdout != "" {
+			t.Fatalf("want allow (prefix made the test red), got exit %d stdout %q", code, stdout)
+		}
+	})
+	t.Run("no prefix: host", func(t *testing.T) {
+		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
+		if reason := denyReason(t, stdout); !strings.Contains(reason, "no failing test") {
+			t.Errorf("reason %q should say there is no failing test", reason)
+		}
+	})
+	for name, prefix := range map[string]string{
+		"failing prefix": "false",
+		"unknown prefix": "no-such-todd-command",
+	} {
+		t.Run(name, func(t *testing.T) {
+			stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC="+prefix)
+			reason := denyReason(t, stdout)
+			for _, want := range []string{"test command failed", "exit ", "TODD_EXEC"} {
+				if !strings.Contains(reason, want) {
+					t.Errorf("reason %q should contain %q", reason, want)
+				}
+			}
+		})
+	}
+	t.Run("stderr tail in reason", func(t *testing.T) {
+		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC=no-such-todd-command")
+		if reason := denyReason(t, stdout); !strings.Contains(reason, "not found") {
+			t.Errorf("reason %q should show the shell's 'not found'", reason)
+		}
 	})
 }

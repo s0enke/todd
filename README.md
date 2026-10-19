@@ -1,8 +1,10 @@
 # todd
 
-todd enforces strict TDD on AI coding agents, deterministically (no LLM judge).
+todd enforces strict TDD deterministically (no LLM judge). First harness: AI
+coding agents (Claude Code); IDEs, git hooks and CI later.
 Right now: Claude may change Go production code only while a test fails on an
-assertion. Compile errors, panics, timeouts and zero tests do not count.
+assertion. Compile errors, panics, timeouts and zero tests do not count. Docs,
+config and files outside a Go module are not gated.
 
 ## Install (Claude Code)
 
@@ -19,3 +21,15 @@ assertion. Compile errors, panics, timeouts and zero tests do not count.
    while all tests pass: the edit is denied with "no failing test".
 
 If `todd` is missing or crashes, the hook exits 2 and the edit is blocked.
+
+## Tests in Docker
+
+Set `TODD_EXEC` to a command prefix and todd runs every tool through it, from
+the project root (the folder with `go.mod`), e.g.
+
+    TODD_EXEC="docker compose run --rm -T go"
+
+The container's working directory must be the project root. Set it in the
+project's `.claude/settings.json` under `env`. If the command fails before any
+test runs (Docker unreachable, unknown service), todd denies with
+"test command failed (exit N): ..." and the last stderr lines.

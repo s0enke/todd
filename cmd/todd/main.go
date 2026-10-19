@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,6 +51,11 @@ func main() {
 	}
 
 	result, cause, err := runTests(language, loadConfig(), root)
+	var failed errTestCommand
+	if errors.As(err, &failed) {
+		deny(failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs")
+		return
+	}
 	if err != nil {
 		deny("todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH")
 		return
@@ -66,11 +72,12 @@ func main() {
 
 type config struct {
 	testTimeout string
+	execPrefix  string // put in front of every command todd runs; "" = host
 }
 
 // loadConfig is the one place config is read (later also from todd.yaml).
 func loadConfig() config {
-	c := config{testTimeout: os.Getenv("TODD_TEST_TIMEOUT")}
+	c := config{testTimeout: os.Getenv("TODD_TEST_TIMEOUT"), execPrefix: os.Getenv("TODD_EXEC")}
 	if c.testTimeout == "" {
 		c.testTimeout = "5m"
 	}
@@ -89,18 +96,52 @@ func projectRoot(file, manifest string) string {
 	}
 }
 
-// runTests runs the language's test command in dir and returns its result.
-func runTests(l lang.Language, c config, dir string) (lang.Result, string, error) {
+// errTestCommand: the test command exited non-zero and printed nothing on
+// stdout, so no tests ran (e.g. Docker unreachable).
+type errTestCommand struct {
+	exit   int
+	stderr string
+}
+
+func (e errTestCommand) Error() string {
+	return fmt.Sprintf("test command failed (exit %d): %s", e.exit, e.stderr)
+}
+
+// runTests runs the language's test command, behind the exec prefix, from
+// the project root and returns its result.
+func runTests(l lang.Language, c config, root string) (lang.Result, string, error) {
 	argv := l.TestCommand(c.testTimeout)
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir = dir
+	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
+	cmd := exec.Command("/bin/sh", "-c", line)
+	cmd.Dir = root
 	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
-		return 0, "", fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
+		return 0, "", fmt.Errorf("%s: %w", line, err)
+	}
+	if exit != nil && len(bytes.TrimSpace(out)) == 0 {
+		return 0, "", errTestCommand{exit.ExitCode(), tail(string(exit.Stderr), 3)}
 	}
 	r, cause := l.Parse(out)
 	return r, cause, nil
+}
+
+// shellQuote joins argv for sh, single-quoting every word.
+func shellQuote(argv []string) string {
+	q := make([]string, len(argv))
+	for i, a := range argv {
+		q[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+	}
+	return strings.Join(q, " ")
+}
+
+// tail returns the last n non-empty lines of s, joined by " | ".
+func tail(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, " | ")
 }
 
 // deny writes a Claude PreToolUse deny decision. Exit code stays 0.
