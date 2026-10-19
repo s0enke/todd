@@ -32,7 +32,7 @@ _Avoid_: source, impl, prod files (in prose)
 **Test file**:
 A code file holding tests (Go: `*_test.go`).
 
-Files that are neither (docs, config) are not gated.
+Files that are neither (docs, config) are not gated. Neither are files the language's toolchain does not build (Go: anything under a `testdata` folder).
 
 ## Project
 
@@ -44,6 +44,30 @@ _Avoid_: repo, workspace, cwd
 Everything todd knows about one language: test vs production files, project manifest, test command, result parsing (later mutation, coverage, linter). Built into todd.
 _Avoid_: plugin, driver, runner
 
+**Harness adapter**:
+Everything todd knows about one harness (Claude Code today; later other agents, git hooks, CI): when todd is called, what the change is, how a verdict is shown, and catching changes made around todd (e.g. shell writes).
+_Avoid_: plugin (that is how the Claude harness adapter ships), integration
+
 **Exec prefix**:
 The command todd puts in front of every tool it runs (tests, mutation, coverage, linters), e.g. `docker compose run --rm -T app`. Empty means the host.
 _Avoid_: runner, wrapper, container command
+
+## Proving todd
+
+**Scenario**:
+A named, language-neutral sequence of steps from a start state, each step with the verdict todd must give. One scenario covers every language it applies to (never one copy per language); a language that does not apply records why.
+_Avoid_: scenario test (for tests of todd's plumbing), case
+
+**Step**:
+One change in a scenario (a file edited, written or deleted) plus its expected verdict and the expected test result of the tree after it (a denied step leaves the tree as it was).
+
+**Verdict**:
+What todd decides about one step: allow or deny, always with a cause.
+
+**Cause**:
+The language-neutral reason for a verdict, from a fixed list (e.g. red, unscaffolded, green, amber/syntax-error, amber/panic). The same step gets the same cause in every language.
+_Avoid_: reason (that is the prose todd shows around the cause)
+
+**Fixture**:
+One language's concrete files for a scenario: the start tree and the change of each step.
+_Avoid_: example, sample
