@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -24,8 +25,9 @@ const corpusDir = "testdata/corpus"
 var corpusLanguages = []string{"go"}
 
 type scenario struct {
-	Intent string
-	Steps  []catalogueStep
+	Intent    string
+	Languages []string // empty: every language with an adapter
+	Steps     []catalogueStep
 }
 
 type catalogueStep struct {
@@ -66,7 +68,10 @@ func readYAML(t *testing.T, path string, v any) {
 	}
 }
 
-func TestCorpus(t *testing.T) {
+// readCatalogue returns the catalogue and its scenario IDs, sorted. YAML
+// rejects a duplicate key, so IDs are unique.
+func readCatalogue(t *testing.T) (map[string]scenario, []string) {
+	t.Helper()
 	var catalogue map[string]scenario
 	readYAML(t, filepath.Join(corpusDir, "catalogue.yaml"), &catalogue)
 	ids := make([]string, 0, len(catalogue))
@@ -74,9 +79,38 @@ func TestCorpus(t *testing.T) {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	return catalogue, ids
+}
+
+// readOptOut returns a language's opt-outs: scenario ID -> reason.
+func readOptOut(t *testing.T, language string) map[string]string {
+	t.Helper()
+	var optOut map[string]string
+	readYAML(t, filepath.Join(corpusDir, language, "opt-out.yaml"), &optOut)
+	return optOut
+}
+
+func fixturePath(language, id string) string {
+	return filepath.Join(corpusDir, language, "fixtures", id+".yaml")
+}
+
+// appliesTo: a scenario without languages applies to every language.
+func (sc scenario) appliesTo(language string) bool {
+	return len(sc.Languages) == 0 || slices.Contains(sc.Languages, language)
+}
+
+func TestCorpus(t *testing.T) {
+	catalogue, ids := readCatalogue(t)
 	for _, language := range corpusLanguages {
+		optOut := readOptOut(t, language)
 		for _, id := range ids {
+			if !catalogue[id].appliesTo(language) {
+				continue
+			}
 			t.Run(language+"/"+id, func(t *testing.T) {
+				if reason, ok := optOut[id]; ok {
+					t.Skip("opted out: " + reason)
+				}
 				t.Parallel()
 				runScenario(t, language, id, catalogue[id])
 			})
@@ -84,9 +118,47 @@ func TestCorpus(t *testing.T) {
 	}
 }
 
+// TestCorpusIntegrity checks the corpus files themselves: every scenario
+// that applies to a language has a fixture or an opt-out with a reason,
+// and a fixture has as many steps as its scenario.
+func TestCorpusIntegrity(t *testing.T) {
+	catalogue, ids := readCatalogue(t)
+	for _, language := range corpusLanguages {
+		optOut := readOptOut(t, language)
+		for id := range optOut {
+			if _, ok := catalogue[id]; !ok {
+				t.Errorf("%s opt-out: unknown scenario %s", language, id)
+			}
+		}
+		for _, id := range ids {
+			sc := catalogue[id]
+			reason, opted := optOut[id]
+			_, err := os.Stat(fixturePath(language, id))
+			hasFixture := err == nil
+			switch {
+			case !sc.appliesTo(language) && (opted || hasFixture):
+				t.Errorf("%s/%s: scenario is limited to %v, remove the fixture or opt-out", language, id, sc.Languages)
+			case !sc.appliesTo(language):
+			case opted && reason == "":
+				t.Errorf("%s/%s: opt-out without a reason", language, id)
+			case opted && hasFixture:
+				t.Errorf("%s/%s: both a fixture and an opt-out", language, id)
+			case !opted && !hasFixture:
+				t.Errorf("%s/%s: no fixture and no opt-out", language, id)
+			case hasFixture:
+				var fx fixtureFile
+				readYAML(t, fixturePath(language, id), &fx)
+				if len(fx.Steps) != len(sc.Steps) {
+					t.Errorf("%s/%s: fixture has %d steps, catalogue %d", language, id, len(fx.Steps), len(sc.Steps))
+				}
+			}
+		}
+	}
+}
+
 func runScenario(t *testing.T, language, id string, sc scenario) {
 	var fx fixtureFile
-	readYAML(t, filepath.Join(corpusDir, language, "fixtures", id+".yaml"), &fx)
+	readYAML(t, fixturePath(language, id), &fx)
 	if len(fx.Steps) != len(sc.Steps) {
 		t.Fatalf("fixture has %d steps, catalogue %d", len(fx.Steps), len(sc.Steps))
 	}
