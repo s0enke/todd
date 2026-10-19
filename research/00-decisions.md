@@ -1,16 +1,16 @@
 # todd – design decisions so far
 
-todd: a Go CLI that enforces strict TDD on AI coding agents **deterministically** (no LLM judge).
+todd: a Go CLI that enforces strict TDD **deterministically** (no LLM judge). First harness: AI coding agents; IDEs (#35), git hooks and CI later.
 Hooks ship as a Claude Code plugin that calls the CLI.
 
 | # | Topic | Decision |
 |---|-------|----------|
 | - | Targets | Go first, then Python (pytest + mutmut, mypy/pyright, ruff); later PHP (PHPUnit/Pest + Infection), TS (Vitest/Jest + Stryker) |
 | - | Dev env | Docker for building/testing todd itself |
-| Q1 | Triangulation | Mutation testing + "fake it first" |
-| Q2 | Fake it | First green of a **new function** must be `return <literal>` |
+| Q1 | Triangulation | Mutation testing ("fake it first" dropped, see Q2) |
+| Q2 | Fake it | ~~First green of a new function must be `return <literal>`~~ dropped 2026-10-19 (#6 closed): mutation is the gate, Obvious Implementation is allowed. Hardcoding test values: open rule R6 (independent oracle) |
 | Q3 | Seeing changes | PreToolUse gate + snapshot diff |
-| Q4 | Test results | todd runs tests itself, parses JUnit XML |
+| Q4 | Test results | todd runs tests itself, parses JUnit XML (default; Go parses `go test -json`, Q44) |
 | Q5 | When tests run | After every tool call that changed a code file |
 | Q6 | Test vs prod files | Coverage + JUnit XML; path defaults as fallback |
 | Q7 | Red step | 1 new or 1 changed test, must fail, max 1 assertion, max 1 data row; changed test may not lose assertions |
@@ -27,7 +27,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: undo via git or hand over to human |
 | Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
 | - | Red evidence | todd runs tests itself in PostToolUse, PreToolUse prod edit allowed only if the BEFORE tree is RED (assertion); results cached by tree hash |
-| Q22 | todd failures | Fail closed: DENY with an actionable message; human can set `enabled: false` in todd.yaml |
+| Q22 | todd failures | Fail closed: DENY with an actionable message; off switch for now `/plugin disable todd@todd` (Q42), later `enabled: false` in todd.yaml |
 | Q23 | Bash & other tools | No Bash allowlist or parser (command filtering = Claude Code permissions). File-system based: after every tool call, snapshot diff of code files. A code change made by a non-write tool (Bash, MCP...) = bypass -> revert + "use Edit/Write"; exceptions = command prefixes in todd.yaml (e.g. formatters) |
 | - | Principle | Core checks must not depend on the harness: they work on file-system snapshots only. Harness adapters (Claude plugin, later Codex/Copilot, git hook/CI) add triggers, pre-checks and bypass attribution |
 | Q25 | First trigger | Claude Code plugin first. Core stays harness-agnostic (`todd check <before> <after>`); later: `todd watch` (fsnotify), git gate (pre-commit/CI), maybe promotion model or FUSE |
@@ -47,6 +47,14 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | - | Dev env | Docker available (user in docker group); build/test todd in golang/python containers |
 | Q39 | Go mutation tool | go-mutesting (jonbaldie fork, `--git-diff-lines`): 10/12, 9.0 s. gremlins 8/12, gorgon 8/12 + false blocks. See poc/go/README.md |
 | Q40 | Refactoring tools | todd wraps deterministic tools: `todd refactor rename|extract-method|extract-variable|inline|move-method|extract-file` (Go: gopls; Python: rope). Tool-made changes may touch test + prod together. On deny, diff-based hints suggest the matching `todd refactor` op (rename, extract, move patterns) or micro steps |
+| Q41 | Exec prefix | Docker / docker compose are first class: one prefix (`TODD_EXEC`, e.g. `docker compose run --rm -T go`) in front of every command todd runs (tests, later mutation, coverage, linters). Run via `/bin/sh -c` from the project root; tools get root-relative paths, so the container's working dir must be the project root. Optional host/container path mapping comes with the first tool that reports absolute paths |
+| Q42 | Config source | Env vars now (`TODD_EXEC`, `TODD_TEST_TIMEOUT`), read in one place into one config object; `todd.yaml` plugs in behind it with Q28 (incl. write protection, Q20) |
+| Q43 | Language adapter | Built-in interface, one package per language (classify file, manifest, test command, parse result). No runtime plugins |
+| Q44 | Go test output | `go test -json` on stdout (no JUnit, no file path through the container). Test2json framing: printed `--- FAIL:` / fake JSON lines stay plain output, cannot forge red |
+| Q45 | Project root / gating | Nearest manifest (`go.mod`) above the edited file, never the session cwd. Only production code is gated; test files pass (rules later); other files and files outside any project pass through |
+| Q46 | Hung test command | Watchdog: own process group, SIGTERM at test timeout + 10 s, SIGKILL 3 s later, deny "amber (timeout)". Stays below the 600 s hook timeout. A killed `docker compose run` client can leave its container running |
+| Q47 | Test command failed | Non-zero exit with empty stdout = no tests ran: deny "test command failed (exit N): <stderr tail>" with a TODD_EXEC/Docker hint |
+| Q48 | Dogfood | The todd repo enables the plugin in committed `.claude/settings.json` with `TODD_EXEC=docker compose run --rm -T go`. Guard = binary from `main` (`make install` after each merge). False blocks -> issue labelled `false-block` |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
