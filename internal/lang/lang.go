@@ -21,6 +21,20 @@ const (
 	Unscaffolded        // amber only because production code does not fit the test yet
 )
 
+func (r Result) String() string {
+	switch r {
+	case Green:
+		return "green"
+	case Red:
+		return "red"
+	case Amber:
+		return "amber"
+	case Unscaffolded:
+		return "unscaffolded"
+	}
+	return ""
+}
+
 // Analysis is a command todd runs after an amber test run to look closer.
 // Files (relative path -> content) are written into the project root first,
 // so it only runs in a shadow copy.
