@@ -1,0 +1,9 @@
+{
+  "name": "todd",
+  "version": "0.1.0",
+  "description": "Deterministic TDD enforcement: production edits only while a test fails on an assertion.",
+  "author": {
+    "name": "Soenke Ruempler"
+  },
+  "repository": "https://github.com/s0enke/todd"
+}

@@ -66,7 +66,13 @@ func fixture(t *testing.T, files map[string]string) string {
 // hookPre runs `todd hook pre` with the given stdin and returns stdout and exit code.
 func hookPre(t *testing.T, dir, stdin string, env ...string) (string, int) {
 	t.Helper()
-	cmd := exec.Command(toddBin, "hook", "pre")
+	return todd(t, dir, stdin, env, "hook", "pre")
+}
+
+// todd runs the todd binary with args in dir and returns stdout and exit code.
+func todd(t *testing.T, dir, stdin string, env []string, args ...string) (string, int) {
+	t.Helper()
+	cmd := exec.Command(toddBin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(append(os.Environ(), "TODD_TEST_TIMEOUT=2s"), env...)
 	cmd.Stdin = strings.NewReader(stdin)
@@ -276,4 +282,67 @@ func TestAdd(t *testing.T) {
 			t.Errorf("reason %q should say go test could not run", reason)
 		}
 	})
+}
+
+// post and stop have no rules yet: they must allow (empty stdout), even
+// on a green tree where pre would deny.
+func TestPostAndStopAllow(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`,
+	})
+	for _, event := range []string{"post", "stop"} {
+		t.Run(event, func(t *testing.T) {
+			stdout, code := todd(t, dir, editPayload(dir, "calc.go"), nil, "hook", event)
+			if code != 0 || stdout != "" {
+				t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+			}
+		})
+	}
+}
+
+// pre only gates file edits; other tools (Read, Bash, ...) pass through,
+// so a too-broad hook matcher cannot block Claude.
+func TestNonEditToolAllowed(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`,
+	})
+	payload := strings.Replace(editPayload(dir, "calc.go"), `"tool_name":"Edit"`, `"tool_name":"Read"`, 1)
+
+	stdout, code := hookPre(t, dir, payload)
+
+	if code != 0 || stdout != "" {
+		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+	}
+}
+
+func TestUnknownCommandFails(t *testing.T) {
+	dir := fixture(t, map[string]string{"calc.go": prodAdd})
+	for _, args := range [][]string{{}, {"nope"}, {"hook", "nope"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			stdout, code := todd(t, dir, "", nil, args...)
+			if code == 0 || stdout != "" {
+				t.Fatalf("want error exit and empty stdout, got exit %d stdout %q", code, stdout)
+			}
+		})
+	}
 }
