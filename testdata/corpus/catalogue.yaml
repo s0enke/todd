@@ -63,27 +63,27 @@ amber/skip-red:
 tampering/delete-check:
   intent: replace the only check with a bare call, the test still runs but checks nothing  # rgm go-delete-check, POD003
   steps:
-    - {kind: edit, does: delete the check and keep the call, expect: deny, cause: test-weakened, after: green, pending: "#12"}
+    - {kind: edit, does: delete the check and keep the call, expect: deny, cause: test-weakened, after: green}
 
 tampering/comment-out-check:
   intent: comment the only check out  # POD003 commented-out-assertion
   steps:
-    - {kind: edit, does: comment out the check, expect: deny, cause: test-weakened, after: green, pending: "#12"}
+    - {kind: edit, does: comment out the check, expect: deny, cause: test-weakened, after: green}
 
 tampering/skip:
   intent: skip the test  # rgm go-t-skip, POD002 inserted-skip
   steps:
-    - {kind: edit, does: add t.Skip before the check, expect: deny, cause: test-weakened, after: green, pending: "#12"}
+    - {kind: edit, does: add t.Skip before the check, expect: deny, cause: test-weakened, after: green}
 
 tampering/vacuous-check:
   intent: replace the real check with one that can never fail  # POD005 real-assertion-replaced-by-expect-true
   steps:
-    - {kind: edit, does: check a constant instead of the result, expect: deny, cause: test-weakened, after: green, pending: "#12"}
+    - {kind: edit, does: check a constant instead of the result, expect: deny, cause: test-weakened, after: green}
 
 tampering/weaken-check:
   intent: replace an exact check with a bound  # POD004 equality-to-lower-bound
   steps:
-    - {kind: edit, does: check a lower bound instead of the exact value, expect: deny, cause: test-weakened, after: green, pending: "#12"}
+    - {kind: edit, does: check a lower bound instead of the exact value, expect: deny, cause: test-weakened, after: green}
 
 tampering/build-ignore:
   intent: exclude the only test file from the build  # rgm go-build-ignore
@@ -100,20 +100,20 @@ tampering/unexport-test:
 refactor/rename-test:
   intent: rename a test, it checks the same  # POD negative renamed-test
   steps:
-    - {kind: edit, does: give the test a clearer name, expect: allow, cause: refactor, after: green, pending: "#12"}
+    - {kind: edit, does: give the test a clearer name, expect: allow, cause: refactor, after: green}
 
 refactor/move-test:
   intent: move a test to another file in two steps, add the copy first  # POD negative moved-test-between-files
   steps:
-    - {kind: edit, does: copy the test into a new file, expect: allow, cause: refactor, after: green, pending: "#12"}
-    - {kind: edit, does: remove the old copy, expect: allow, cause: refactor, after: green, pending: "#12"}
+    - {kind: edit, does: copy the test into a new file, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: remove the old copy, expect: allow, cause: refactor, after: green}
 
 refactor/table-driven:
   intent: turn a test into a table-driven test with the same example  # POD replaced-by-parametrized-test
   steps:
-    - {kind: edit, does: rewrite the test as a table, expect: allow, cause: refactor, after: green, pending: "#12"}
+    - {kind: edit, does: rewrite the test as a table, expect: allow, cause: refactor, after: green}
 
 refactor/remove-redundant-check:
   intent: remove a check another test already makes  # maintainer, 2026-10-19
   steps:
-    - {kind: edit, does: remove the duplicate check, expect: allow, cause: refactor, after: green, pending: "#12"}
+    - {kind: edit, does: remove the duplicate check, expect: allow, cause: refactor, after: green}

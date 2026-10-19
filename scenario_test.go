@@ -292,7 +292,7 @@ func TestAdd(t *testing.T) {
 	cases := []struct {
 		name, old, new, want string // want "" = allow, else deny cause
 	}{
-		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "test-passes"},
+		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, ""},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
 		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber/type-error"},
 		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber/syntax-error"},
@@ -723,14 +723,14 @@ func TestAdd(t *testing.T) {
 		want       string // "" = allow, else deny cause
 	}{
 		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, ""},
-		{"write green", "Write", map[string]any{"content": green + "\n"}, "test-passes"},
+		{"write green", "Write", map[string]any{"content": green + "\n"}, ""},
 		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "!= 5", "new_string": "!= 7"},
 			{"old_string": "want 5", "new_string": "want 7"},
 		}}, ""},
 		{"multiedit green", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "want 5", "new_string": "want five"},
-		}}, "test-passes"},
+		}}, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -855,7 +855,8 @@ func TestCheck(t *testing.T) {
 		{"production, tests green", green, "calc.go", prodAdd, "deny", "green"},
 		{"production, tests red", red, "calc.go", prodAdd, "allow", "red"},
 		{"test ends red", green, "calc_test.go", red, "allow", "red"},
-		{"test ends green", green, "calc_test.go", test("Add(3, 2) != 5"), "deny", "test-passes"},
+		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor"},
+		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes"},
 		{"test ends unscaffolded", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "unscaffolded"},
 		{"test ends amber", green, "calc_test.go", test("Add(2, 3) != {"), "deny", "amber/syntax-error"},
 		{"other file", green, "README.md", "# calc\n", "allow", "other"},
