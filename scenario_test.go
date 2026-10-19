@@ -940,27 +940,68 @@ func TestRefactorHangingMutant(t *testing.T) {
 	}
 }
 
-// The mutation runs before and after a test edit run at the same time
-// (#12), so a refactor check waits for one mutation run, not two. The exec
-// prefix logs when each run starts and ends.
-func TestRefactorMutationRunsInParallel(t *testing.T) {
+// renameCheck runs `todd check` on a green -> green test refactor (TestAdd
+// renamed) with an exec prefix that runs onMutation (sh) in place of the
+// mutation tool; "$@" is the real command. It returns the verdict and how
+// long the check took.
+func renameCheck(t *testing.T, onMutation string, env ...string) (got struct{ Verdict, Cause, Reason string }, took time.Duration) {
+	t.Helper()
 	test := func(name string) string {
 		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
 	}
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test("TestAdd")})
-	tmp := t.TempDir()
-	log, prefix := filepath.Join(tmp, "runs.log"), filepath.Join(tmp, "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) echo start >> "+log+"; \"$@\"; rc=$?; echo end >> "+log+"; exit $rc ;;\nesac\nexec \"$@\"\n")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) "+onMutation+" ;;\nesac\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
+	env = append([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, env...)
 
+	start := time.Now()
 	stdout, code := todd(t, dir, test("TestAddTwoNumbers"), env, "check", dir, "calc_test.go")
+	took = time.Since(start)
 
-	var got struct{ Verdict, Cause string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Fatalf("want allow refactor, got exit %d stdout %q", code, stdout)
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	return got, took
+}
+
+// A mutation run that overruns TODD_MUTATION_TIMEOUT fails closed at the
+// limit itself, no grace on top (#12).
+func TestRefactorMutationOverrun(t *testing.T) {
+	got, took := renameCheck(t, "exec sleep 60", "TODD_MUTATION_TIMEOUT=3s")
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Errorf("got %s %q, want deny \"todd-error\"", got.Verdict, got.Cause)
+	}
+	if took > 9*time.Second {
+		t.Errorf("check took %v, want the mutation run stopped at TODD_MUTATION_TIMEOUT (3s)", took)
+	}
+}
+
+// A failing mutation tool fails closed with its own exit code and stderr,
+// not as an exec prefix problem (#12).
+func TestRefactorMutationToolFails(t *testing.T) {
+	got, _ := renameCheck(t, "echo go-mutesting-broke >&2; exit 3")
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Errorf("got %s %q, want deny \"todd-error\"", got.Verdict, got.Cause)
+	}
+	if !strings.Contains(got.Reason, "go-mutesting-broke") || strings.Contains(got.Reason, "TODD_EXEC") {
+		t.Errorf("reason %q should show the tool's stderr and not point to TODD_EXEC", got.Reason)
+	}
+}
+
+// The mutation runs before and after a test edit run at the same time
+// (#12), so a refactor check waits for one mutation run, not two. The exec
+// prefix logs when each run starts and ends.
+func TestRefactorMutationRunsInParallel(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "runs.log")
+	got, _ := renameCheck(t, "echo start >> "+log+"; \"$@\"; rc=$?; echo end >> "+log+"; exit $rc")
+
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
 	}
 	b, err := os.ReadFile(log)
 	if err != nil {

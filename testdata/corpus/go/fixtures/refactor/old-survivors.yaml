@@ -1,0 +1,25 @@
+base: calc
+files:
+  # A weak check: 2 of the 3 mutants of Add survive before the edit already.
+  calc.go: |
+    package calc
+
+    func Add(a, b int) int {
+    	s := a
+    	s += b
+    	return s
+    }
+  calc_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) < 0 {
+    		t.Fatal("want a sum")
+    	}
+    }
+steps:
+  - file: calc_test.go
+    old: "func TestAdd("
+    new: "func TestAddIsNotNegative("

@@ -244,10 +244,18 @@ func detected(l lang.Language, root, pkg, file, content string, perMutant time.D
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
 	}
-	_, exit, timedOut, err := run(c, shadow, c.mutationTimeout, argv)
+	limit, err := time.ParseDuration(c.mutationTimeout)
+	if err != nil {
+		return nil, "TODD_MUTATION_TIMEOUT: " + err.Error()
+	}
+	// The tool has no limit of its own for the whole run: stop it at the limit.
+	_, exit, timedOut, err := runWithin(c, shadow, limit, argv)
+	var failed errTestCommand
 	switch {
 	case timedOut:
 		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.mutationTimeout + ")"
+	case errors.As(err, &failed):
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.exit, failed.stderr)
 	case err != nil:
 		return nil, "todd could not run the mutation tool (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
 	case exit != 0:
@@ -396,13 +404,19 @@ func analyze(l lang.Language, c config, dir string, a *lang.Analysis) (lang.Resu
 	return l.ParseAnalysis(stdout)
 }
 
-// run runs argv behind the exec prefix from dir and returns its stdout and
-// exit code. timedOut: the watchdog killed it after timeout.
+// run runs a test command like runWithin, the watchdog grace on top of
+// timeout: the test runner stops itself at timeout.
 func run(c config, dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
 	limit, err := time.ParseDuration(timeout)
 	if err != nil {
 		return nil, 0, false, fmt.Errorf("timeout %q: %w", timeout, err)
 	}
+	return runWithin(c, dir, limit+watchdogGrace, argv)
+}
+
+// runWithin runs argv behind the exec prefix from dir and returns its
+// stdout and exit code. timedOut: killed after limit.
+func runWithin(c config, dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir
@@ -416,7 +430,7 @@ func run(c config, dir, timeout string, argv []string) (stdout []byte, exit int,
 	go func() { err = cmd.Wait(); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(limit + watchdogGrace):
+	case <-time.After(limit):
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-done:

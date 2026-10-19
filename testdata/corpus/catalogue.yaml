@@ -113,6 +113,11 @@ refactor/table-driven:
   steps:
     - {kind: edit, does: rewrite the test as a table, expect: allow, cause: refactor, after: green}
 
+refactor/old-survivors:
+  intent: legacy code whose tests already let mutants survive, a test refactor is still allowed (relative compare, Q56)
+  steps:
+    - {kind: edit, does: rename the weak test, expect: allow, cause: refactor, after: green}
+
 refactor/remove-redundant-check:
   intent: remove a check another test already makes  # maintainer, 2026-10-19
   steps:
