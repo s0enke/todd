@@ -156,6 +156,7 @@ func wantCause(t *testing.T, stdout, code string) string {
 }
 
 func TestProdEditDeniedWhileAllTestsPass(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -179,6 +180,7 @@ func TestAdd(t *testing.T) {
 }
 
 func TestProdEditAllowedWhenTestFailsOnAssertion(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -203,6 +205,7 @@ func TestAdd(t *testing.T) {
 // The Claude shim passes a production edit's new content on, so a scaffold
 // (#44) is judged by the tree it leaves. The scenarios are in the corpus.
 func TestScaffoldEditThroughHook(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -228,6 +231,7 @@ func TestSub(t *testing.T) {
 
 // Amber: tests fail, but not on an assertion. Never unlocks production edits.
 func TestProdEditDeniedWhileAmber(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"panic": `package calc
 
@@ -280,6 +284,7 @@ func TestAdd(t *testing.T) {
 
 // A test edit is checked in a shadow copy: it must lead to red.
 func TestTestEdit(t *testing.T) {
+	t.Parallel()
 	green := `package calc
 
 import "testing"
@@ -323,6 +328,7 @@ func TestAdd(t *testing.T) {
 
 // Fail closed: with a red test in place, broken input or a broken `go` must deny, not allow.
 func TestFailsClosed(t *testing.T) {
+	t.Parallel()
 	redTest := `package calc
 
 import "testing"
@@ -360,6 +366,7 @@ func TestAdd(t *testing.T) {
 // post and stop have no rules yet: they must allow (empty stdout), even
 // on a green tree where pre would deny.
 func TestPostAndStopAllow(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -386,6 +393,7 @@ func TestAdd(t *testing.T) {
 // pre only gates file edits; other tools (Read, Bash, ...) pass through,
 // so a too-broad hook matcher cannot block Claude.
 func TestNonEditToolAllowed(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -409,6 +417,7 @@ func TestAdd(t *testing.T) {
 }
 
 func TestUnknownCommandFails(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{"calc.go": prodAdd})
 	for _, args := range [][]string{{}, {"nope"}, {"hook", "nope"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -423,6 +432,7 @@ func TestUnknownCommandFails(t *testing.T) {
 // A passing test that prints fake fail lines and fake JSON events must not
 // count as red: only framed go test events count.
 func TestForgedFailOutputIsNotRed(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -450,6 +460,7 @@ func TestAdd(t *testing.T) {
 // Only production code needs red: docs/config edits and files outside any
 // project root pass through on a green tree.
 func TestNonCodeEditAllowed(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -482,6 +493,7 @@ func TestAdd(t *testing.T) {
 // todd judges the project root of the edited file, never the session cwd
 // (e.g. Claude runs in the main checkout, the edit is in a worktree).
 func TestJudgesProjectOfEditedFile(t *testing.T) {
+	t.Parallel()
 	green := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -543,6 +555,7 @@ func TestN(t *testing.T) {
 
 // TODD_EXEC is put in front of the test command (e.g. docker compose run).
 func TestExecPrefix(t *testing.T) {
+	t.Parallel()
 	// Fails on an assertion only when the prefix set the env var.
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
@@ -593,6 +606,7 @@ func TestAdd(t *testing.T) {
 // A test command that hangs outside go test (image pull, stuck docker) is
 // killed by todd and denied as amber timeout, before the hook timeout.
 func TestHungTestCommandKilled(t *testing.T) {
+	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
 		"calc_test.go": `package calc
@@ -632,6 +646,7 @@ func TestAdd(t *testing.T) {
 // The todd repo turns todd on with project hooks (live development, no
 // marketplace copy). They must stay identical to the plugin's hooks.
 func TestProjectHooksMatchPluginHooks(t *testing.T) {
+	t.Parallel()
 	read := func(path string) any {
 		t.Helper()
 		b, err := os.ReadFile(path)
@@ -658,6 +673,7 @@ func TestProjectHooksMatchPluginHooks(t *testing.T) {
 // A test that expects an error or panic and does not get it fails on its own
 // check: real red. (An unexpected panic is amber: see TestProdEditDeniedWhileAmber.)
 func TestExpectedErrorNotRaisedIsRed(t *testing.T) {
+	t.Parallel()
 	prod := `package calc
 
 func Parse(s string) (int, error) { return len(s), nil }
@@ -703,6 +719,7 @@ func TestPositivePanics(t *testing.T) {
 
 // Write and MultiEdit on a test file are checked like Edit.
 func TestTestWriteAndMultiEdit(t *testing.T) {
+	t.Parallel()
 	green := `package calc
 
 import "testing"
@@ -781,6 +798,7 @@ func wantResult(t *testing.T, stdout, result, cause string) {
 // todd result prints the test result of a project, classified as the hooks
 // do, without touching the project.
 func TestResult(t *testing.T) {
+	t.Parallel()
 	test := func(body string) string {
 		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n" + body + "\n}\n"
 	}
@@ -846,6 +864,7 @@ func TestAdd(t *testing.T) {
 // todd check judges one proposed file change, harness-free: the new content
 // comes on stdin, the verdict goes to stdout as JSON.
 func TestCheck(t *testing.T) {
+	t.Parallel()
 	test := func(cond string) string {
 		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif " + cond + " {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
 	}
@@ -895,6 +914,7 @@ func TestCheck(t *testing.T) {
 // Go's test cache works across shadow copies (#63): the tests of an
 // unchanged package are not run again, though every run gets a new path.
 func TestResultUsesTestCache(t *testing.T) {
+	t.Parallel()
 	slow := "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestSlow(t *testing.T) {\n\ttime.Sleep(3 * time.Second)\n}\n"
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": slow})
 	env := "TODD_TEST_TIMEOUT=60s"
@@ -919,6 +939,7 @@ func TestResultUsesTestCache(t *testing.T) {
 // follows how long the tests take (Stryker: 1.5x + 5s), not the test
 // timeout, so it ends well inside the whole mutation run.
 func TestRefactorHangingMutant(t *testing.T) {
+	t.Parallel()
 	prod := "package calc\n\n// Mul adds a n times: without i++ it loops forever.\nfunc Mul(a, n int) int {\n\ts := 0\n\ti := 0\n\tfor i < n {\n\t\ts += a\n\t\ti++\n\t}\n\treturn s\n}\n"
 	test := func(name string) string {
 		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n"
@@ -970,6 +991,7 @@ func renameCheck(t *testing.T, onMutation string, env ...string) (got struct{ Ve
 // A mutation run that overruns TODD_MUTATION_TIMEOUT fails closed at the
 // limit itself, no grace on top (#12).
 func TestRefactorMutationOverrun(t *testing.T) {
+	t.Parallel()
 	got, took := renameCheck(t, "exec sleep 60", "TODD_MUTATION_TIMEOUT=3s")
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" {
@@ -983,6 +1005,7 @@ func TestRefactorMutationOverrun(t *testing.T) {
 // A failing mutation tool fails closed with its own exit code and stderr,
 // not as an exec prefix problem (#12).
 func TestRefactorMutationToolFails(t *testing.T) {
+	t.Parallel()
 	got, _ := renameCheck(t, "echo go-mutesting-broke >&2; exit 3")
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" {
@@ -997,6 +1020,7 @@ func TestRefactorMutationToolFails(t *testing.T) {
 // (#12), so a refactor check waits for one mutation run, not two. The exec
 // prefix logs when each run starts and ends.
 func TestRefactorMutationRunsInParallel(t *testing.T) {
+	t.Parallel()
 	log := filepath.Join(t.TempDir(), "runs.log")
 	got, _ := renameCheck(t, "echo start >> "+log+"; \"$@\"; rc=$?; echo end >> "+log+"; exit $rc")
 
