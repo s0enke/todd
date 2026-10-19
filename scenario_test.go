@@ -262,6 +262,9 @@ func TestAdd(t *testing.T) {
 	}{
 		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "passes without new code"},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
+		{"ends amber", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber (compile error)"},
+		{"old string missing", "Add(9, 9)", "Add(1, 1)", "old_string not found"},
+		{"old string not unique", "5", "6", "not unique"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -669,6 +672,53 @@ func TestPositivePanics(t *testing.T) {
 			stdout, code := hookPre(t, dir, payload)
 			if code != 0 || stdout != "" {
 				t.Fatalf("want allow (red), got exit %d stdout %q", code, stdout)
+			}
+		})
+	}
+}
+
+// Write and MultiEdit on a test file are checked like Edit.
+func TestTestWriteAndMultiEdit(t *testing.T) {
+	green := `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`
+	payload := func(dir, tool string, input map[string]any) string {
+		input["file_path"] = filepath.Join(dir, "calc_test.go")
+		b, _ := json.Marshal(map[string]any{"cwd": dir, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input})
+		return string(b)
+	}
+	cases := []struct {
+		name, tool string
+		input      map[string]any
+		want       string // "" = allow
+	}{
+		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, ""},
+		{"write green", "Write", map[string]any{"content": green + "\n"}, "passes without new code"},
+		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
+			{"old_string": "!= 5", "new_string": "!= 7"},
+			{"old_string": "want 5", "new_string": "want 7"},
+		}}, ""},
+		{"multiedit green", "MultiEdit", map[string]any{"edits": []map[string]any{
+			{"old_string": "want 5", "new_string": "want five"},
+		}}, "passes without new code"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": green})
+			stdout, code := hookPre(t, dir, payload(dir, c.tool, c.input))
+			if c.want == "" {
+				if code != 0 || stdout != "" {
+					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+				}
+			} else if reason := denyReason(t, stdout); !strings.Contains(reason, c.want) {
+				t.Errorf("reason %q should contain %q", reason, c.want)
 			}
 		})
 	}

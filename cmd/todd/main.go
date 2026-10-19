@@ -51,7 +51,7 @@ func main() {
 		return // not in any project: allowed
 	}
 	if kind == lang.Test {
-		checkTestEdit(language, root, in.ToolInput)
+		checkTestEdit(language, root, in.ToolName, in.ToolInput)
 		return
 	}
 
@@ -71,7 +71,7 @@ func main() {
 
 // checkTestEdit applies a test edit in a shadow copy and allows it only if
 // the tests there end red.
-func checkTestEdit(l lang.Language, root string, in toolInput) {
+func checkTestEdit(l lang.Language, root, tool string, in toolInput) {
 	shadow, err := shadowCopy(root)
 	if err != nil {
 		deny("todd could not copy the project to check the test edit (" + err.Error() + ")")
@@ -85,13 +85,17 @@ func checkTestEdit(l lang.Language, root string, in toolInput) {
 	}
 	file := filepath.Join(shadow, rel)
 	before, err := os.ReadFile(file)
-	if err != nil {
+	if err != nil && (tool != "Write" || !errors.Is(err, os.ErrNotExist)) {
 		deny("todd could not read the edited test file (" + err.Error() + ")")
 		return
 	}
-	after, err := applyEdit(string(before), in)
+	after, err := applyTool(tool, string(before), in)
 	if err != nil {
 		deny("todd could not apply the edit (" + err.Error() + "): check the edit")
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		deny("todd could not write the shadow copy (" + err.Error() + ")")
 		return
 	}
 	if err := os.WriteFile(file, []byte(after), 0o644); err != nil {
