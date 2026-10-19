@@ -5,12 +5,19 @@ todd enforces strict TDD deterministically: every verdict follows from the proje
 ## Test results
 
 **Red**:
-At least one test ran and failed on an assertion. The only result that unlocks production edits.
+At least one test ran and failed on an assertion. The only result that unlocks production edits. A test that expects an error, exception or panic and does not get it fails on its own check: red. An error or panic the test did not expect is amber.
 _Avoid_: failing (too broad)
 
 **Amber**:
-Tests broke without an assertion failure: compile error, panic, timeout, or zero tests ran.
+Tests broke without an assertion failure: compile error, panic, timeout, or zero tests ran. The "unreal red".
 _Avoid_: red, error
+
+**Unscaffolded**:
+Amber only because the production code does not fit the test yet (a declaration the test uses is missing or has another signature). The only amber that allows production edits: scaffolding, until the tests are red.
+_Avoid_: missing symbol (that is one way a compiler shows it), compile red
+
+**Scaffold**:
+A production edit made while unscaffolded that only makes the test fit (declarations, trivial bodies such as a literal return). Must end red or still unscaffolded, never green.
 
 **Green**:
 Tests ran and all passed.

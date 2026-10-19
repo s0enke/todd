@@ -107,6 +107,22 @@ func editPayload(dir, file string) string {
 	return string(b)
 }
 
+// testEditPayload is a Claude PreToolUse payload for an Edit of file (relative to dir).
+func testEditPayload(dir, file, old, new string) string {
+	b, _ := json.Marshal(map[string]any{
+		"session_id":      "s",
+		"cwd":             dir,
+		"hook_event_name": "PreToolUse",
+		"tool_name":       "Edit",
+		"tool_input": map[string]any{
+			"file_path":  filepath.Join(dir, file),
+			"old_string": old,
+			"new_string": new,
+		},
+	})
+	return string(b)
+}
+
 // denyReason parses a deny decision from stdout; fails the test if stdout is not a deny.
 func denyReason(t *testing.T, stdout string) string {
 	t.Helper()
@@ -229,10 +245,9 @@ func TestAdd(t *testing.T) {
 	}
 }
 
-func TestTestFileEditAllowed(t *testing.T) {
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
+// A test edit is checked in a shadow copy: it must lead to red.
+func TestTestEdit(t *testing.T) {
+	green := `package calc
 
 import "testing"
 
@@ -241,13 +256,33 @@ func TestAdd(t *testing.T) {
 		t.Fatal("want 5")
 	}
 }
-`,
-	})
+`
+	cases := []struct {
+		name, old, new, want string // want "" = allow, else deny reason part
+	}{
+		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "passes without new code"},
+		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
+		{"ends amber", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber (compile error)"},
+		{"old string missing", "Add(9, 9)", "Add(1, 1)", "old_string not found"},
+		{"old string not unique", "5", "6", "not unique"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": green})
 
-	stdout, code := hookPre(t, dir, editPayload(dir, "calc_test.go"))
+			stdout, code := hookPre(t, dir, testEditPayload(dir, "calc_test.go", c.old, c.new))
 
-	if code != 0 || stdout != "" {
-		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+			if c.want == "" {
+				if code != 0 || stdout != "" {
+					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+				}
+			} else if reason := denyReason(t, stdout); !strings.Contains(reason, c.want) {
+				t.Errorf("reason %q should contain %q", reason, c.want)
+			}
+			if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.go")); string(b) != green {
+				t.Errorf("the check changed the working tree:\n%s", b)
+			}
+		})
 	}
 }
 
@@ -593,5 +628,98 @@ func TestProjectHooksMatchPluginHooks(t *testing.T) {
 	q, _ := json.Marshal(project)
 	if string(p) != string(q) {
 		t.Errorf("hooks differ:\nplugin:  %s\nproject: %s", p, q)
+	}
+}
+
+// A test that expects an error or panic and does not get it fails on its own
+// check: real red. (An unexpected panic is amber: see TestProdEditDeniedWhileAmber.)
+func TestExpectedErrorNotRaisedIsRed(t *testing.T) {
+	prod := `package calc
+
+func Parse(s string) (int, error) { return len(s), nil }
+
+func Positive(n int) int { return n }
+`
+	cases := map[string]string{
+		"error not returned": `package calc
+
+import "testing"
+
+func TestParseEmpty(t *testing.T) {
+	if _, err := Parse(""); err == nil {
+		t.Fatal("want error for empty input")
+	}
+}
+`,
+		"panic not raised": `package calc
+
+import "testing"
+
+func TestPositivePanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("want panic for negative input")
+		}
+	}()
+	Positive(-1)
+}
+`,
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prod, "calc_test.go": test})
+			payload := testEditPayload(dir, "calc.go", "return len(s), nil", "return 0, nil")
+			stdout, code := hookPre(t, dir, payload)
+			if code != 0 || stdout != "" {
+				t.Fatalf("want allow (red), got exit %d stdout %q", code, stdout)
+			}
+		})
+	}
+}
+
+// Write and MultiEdit on a test file are checked like Edit.
+func TestTestWriteAndMultiEdit(t *testing.T) {
+	green := `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`
+	payload := func(dir, tool string, input map[string]any) string {
+		input["file_path"] = filepath.Join(dir, "calc_test.go")
+		b, _ := json.Marshal(map[string]any{"cwd": dir, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input})
+		return string(b)
+	}
+	cases := []struct {
+		name, tool string
+		input      map[string]any
+		want       string // "" = allow
+	}{
+		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, ""},
+		{"write green", "Write", map[string]any{"content": green + "\n"}, "passes without new code"},
+		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
+			{"old_string": "!= 5", "new_string": "!= 7"},
+			{"old_string": "want 5", "new_string": "want 7"},
+		}}, ""},
+		{"multiedit green", "MultiEdit", map[string]any{"edits": []map[string]any{
+			{"old_string": "want 5", "new_string": "want five"},
+		}}, "passes without new code"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": green})
+			stdout, code := hookPre(t, dir, payload(dir, c.tool, c.input))
+			if c.want == "" {
+				if code != 0 || stdout != "" {
+					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+				}
+			} else if reason := denyReason(t, stdout); !strings.Contains(reason, c.want) {
+				t.Errorf("reason %q should contain %q", reason, c.want)
+			}
+		})
 	}
 }
