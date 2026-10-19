@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -292,7 +293,7 @@ func TestAdd(t *testing.T) {
 	cases := []struct {
 		name, old, new, want string // want "" = allow, else deny cause
 	}{
-		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "test-passes"},
+		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, ""},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
 		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber/type-error"},
 		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber/syntax-error"},
@@ -723,14 +724,14 @@ func TestAdd(t *testing.T) {
 		want       string // "" = allow, else deny cause
 	}{
 		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, ""},
-		{"write green", "Write", map[string]any{"content": green + "\n"}, "test-passes"},
+		{"write green", "Write", map[string]any{"content": green + "\n"}, ""},
 		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "!= 5", "new_string": "!= 7"},
 			{"old_string": "want 5", "new_string": "want 7"},
 		}}, ""},
 		{"multiedit green", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "want 5", "new_string": "want five"},
-		}}, "test-passes"},
+		}}, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -855,7 +856,8 @@ func TestCheck(t *testing.T) {
 		{"production, tests green", green, "calc.go", prodAdd, "deny", "green"},
 		{"production, tests red", red, "calc.go", prodAdd, "allow", "red"},
 		{"test ends red", green, "calc_test.go", red, "allow", "red"},
-		{"test ends green", green, "calc_test.go", test("Add(3, 2) != 5"), "deny", "test-passes"},
+		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor"},
+		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes"},
 		{"test ends unscaffolded", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "unscaffolded"},
 		{"test ends amber", green, "calc_test.go", test("Add(2, 3) != {"), "deny", "amber/syntax-error"},
 		{"other file", green, "README.md", "# calc\n", "allow", "other"},
@@ -910,5 +912,102 @@ func TestResultUsesTestCache(t *testing.T) {
 	wantResult(t, stdout, "green", "")
 	if took > 2*time.Second {
 		t.Errorf("second run took %v, want the cached result (the test sleeps 3s)", took)
+	}
+}
+
+// A mutant that makes the tests hang counts as detected (#12). Its timeout
+// follows how long the tests take (Stryker: 1.5x + 5s), not the test
+// timeout, so it ends well inside the whole mutation run.
+func TestRefactorHangingMutant(t *testing.T) {
+	prod := "package calc\n\n// Mul adds a n times: without i++ it loops forever.\nfunc Mul(a, n int) int {\n\ts := 0\n\ti := 0\n\tfor i < n {\n\t\ts += a\n\t\ti++\n\t}\n\treturn s\n}\n"
+	test := func(name string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{"calc.go": prod, "calc_test.go": test("TestMul")})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=40s"}
+
+	stdout, code := todd(t, dir, test("TestMulByAdding"), env, "check", dir, "calc_test.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("todd check output %q: %v", stdout, err)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// renameCheck runs `todd check` on a green -> green test refactor (TestAdd
+// renamed) with an exec prefix that runs onMutation (sh) in place of the
+// mutation tool; "$@" is the real command. It returns the verdict and how
+// long the check took.
+func renameCheck(t *testing.T, onMutation string, env ...string) (got struct{ Verdict, Cause, Reason string }, took time.Duration) {
+	t.Helper()
+	test := func(name string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test("TestAdd")})
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) "+onMutation+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env = append([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, env...)
+
+	start := time.Now()
+	stdout, code := todd(t, dir, test("TestAddTwoNumbers"), env, "check", dir, "calc_test.go")
+	took = time.Since(start)
+
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	return got, took
+}
+
+// A mutation run that overruns TODD_MUTATION_TIMEOUT fails closed at the
+// limit itself, no grace on top (#12).
+func TestRefactorMutationOverrun(t *testing.T) {
+	got, took := renameCheck(t, "exec sleep 60", "TODD_MUTATION_TIMEOUT=3s")
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Errorf("got %s %q, want deny \"todd-error\"", got.Verdict, got.Cause)
+	}
+	if took > 9*time.Second {
+		t.Errorf("check took %v, want the mutation run stopped at TODD_MUTATION_TIMEOUT (3s)", took)
+	}
+}
+
+// A failing mutation tool fails closed with its own exit code and stderr,
+// not as an exec prefix problem (#12).
+func TestRefactorMutationToolFails(t *testing.T) {
+	got, _ := renameCheck(t, "echo go-mutesting-broke >&2; exit 3")
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Errorf("got %s %q, want deny \"todd-error\"", got.Verdict, got.Cause)
+	}
+	if !strings.Contains(got.Reason, "go-mutesting-broke") || strings.Contains(got.Reason, "TODD_EXEC") {
+		t.Errorf("reason %q should show the tool's stderr and not point to TODD_EXEC", got.Reason)
+	}
+}
+
+// The mutation runs before and after a test edit run at the same time
+// (#12), so a refactor check waits for one mutation run, not two. The exec
+// prefix logs when each run starts and ends.
+func TestRefactorMutationRunsInParallel(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "runs.log")
+	got, _ := renameCheck(t, "echo start >> "+log+"; \"$@\"; rc=$?; echo end >> "+log+"; exit $rc")
+
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Fields(string(b)); !slices.Equal(got, []string{"start", "start", "end", "end"}) {
+		t.Errorf("mutation runs %v, want both started before either ended", got)
 	}
 }

@@ -2,6 +2,8 @@
 // programming language.
 package lang
 
+import "time"
+
 // Kind is what a file is to todd.
 type Kind int
 
@@ -43,6 +45,15 @@ type Analysis struct {
 	Argv  []string
 }
 
+// Mutant is one small change to production code, as the mutation tool
+// reports it. Equal fields: the same mutant in two runs.
+type Mutant struct {
+	File    string
+	Line    int
+	Mutator string
+	Diff    string
+}
+
 // Language is a language adapter.
 type Language interface {
 	// Classify says what the file at path is.
@@ -60,4 +71,10 @@ type Language interface {
 	Analysis(testStdout []byte) *Analysis
 	// ParseAnalysis reads the analysis' stdout.
 	ParseAnalysis(stdout []byte) (r Result, cause string, err error)
+	// Mutation runs mutation testing on the production files of the package
+	// in dir (relative to the project root), each mutant's tests with this
+	// timeout. It writes its report to the file report (relative to the root).
+	Mutation(dir string, timeout time.Duration) (argv []string, report string)
+	// ParseMutation reads the report: the mutants the tests detected.
+	ParseMutation(report []byte) ([]Mutant, error)
 }

@@ -23,6 +23,10 @@ A production edit made while unscaffolded that only makes the test fit (declarat
 Tests ran and all passed.
 _Avoid_: pass (in prose)
 
+**Refactor step**:
+A step that keeps the tests green before and after and changes only test code or only production code.
+_Avoid_: cleanup, refactoring phase (todd never declares phases)
+
 ## Code
 
 **Production code**:
@@ -33,6 +37,18 @@ _Avoid_: source, impl, prod files (in prose)
 A code file holding tests (Go: `*_test.go`).
 
 Files that are neither (docs, config) are not gated.
+
+## Mutation
+
+**Mutant**:
+A small change to production code (e.g. `+` to `-`) that the tests should notice.
+
+**Detected**:
+A mutant is detected when the tests fail or time out with it in place.
+_Avoid_: killed (go-mutesting's word for failing only)
+
+**Weakened test**:
+A test change after which a mutant that was detected before is no longer detected.
 
 ## Project
 

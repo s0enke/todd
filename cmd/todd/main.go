@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -134,28 +135,40 @@ func checkScaffold(l lang.Language, root, file, content string) verdict {
 	return denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal")
 }
 
+// shadowWith copies root to a new shadow copy, with file set to content
+// unless file is "". The caller removes it.
+func shadowWith(root, file, content string) (shadow, problem string) {
+	shadow, err := shadowCopy(root)
+	if err != nil {
+		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
+	}
+	if file != "" {
+		path := filepath.Join(shadow, file)
+		err := os.MkdirAll(filepath.Dir(path), 0o755)
+		if err == nil {
+			err = os.WriteFile(path, []byte(content), 0o644)
+		}
+		if err != nil {
+			_ = os.RemoveAll(shadow)
+			return "", "todd could not write the shadow copy (" + err.Error() + ")"
+		}
+	}
+	return shadow, ""
+}
+
 // shadowResult runs the tests in a shadow copy of root, with file set to
 // content unless file is "". The project is never changed.
 func shadowResult(l lang.Language, root, file, content string) (r lang.Result, cause, problem string) {
-	shadow, err := shadowCopy(root)
-	if err != nil {
-		return 0, "", "todd could not copy the project to run the tests (" + err.Error() + ")"
+	shadow, problem := shadowWith(root, file, content)
+	if problem != "" {
+		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	if file != "" {
-		path := filepath.Join(shadow, file)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return 0, "", "todd could not write the shadow copy (" + err.Error() + ")"
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			return 0, "", "todd could not write the shadow copy (" + err.Error() + ")"
-		}
-	}
 	return testResult(l, shadow, true)
 }
 
-// checkTest applies a test change in a shadow copy and allows it only if
-// the tests there end red or unscaffolded.
+// checkTest applies a test change in a shadow copy and allows it if the
+// tests there end red or unscaffolded, or pass as a refactor step.
 func checkTest(l lang.Language, root, file, content string) verdict {
 	result, cause, problem := shadowResult(l, root, file, content)
 	switch {
@@ -168,7 +181,99 @@ func checkTest(l lang.Language, root, file, content string) verdict {
 	case result == lang.Amber:
 		return denied("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
 	}
-	return denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
+	return checkRefactor(l, root, file, content)
+}
+
+// checkRefactor judges a test edit after which the tests pass (#12): a
+// refactor step if they passed before too and still detect every mutant
+// they detected before (production files of the test file's package).
+func checkRefactor(l lang.Language, root, file, content string) verdict {
+	start := time.Now()
+	before, _, problem := shadowResult(l, root, "", "")
+	switch {
+	case problem != "":
+		return denied("todd-error", problem)
+	case before != lang.Green:
+		return denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
+	}
+	// A mutant's tests may take this long, then it counts as detected
+	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
+	perMutant := time.Since(start)*3/2 + 5*time.Second
+	pkg := filepath.Dir(file)
+	type mutationRun struct {
+		detected map[lang.Mutant]bool
+		problem  string
+	}
+	previous := make(chan mutationRun, 1) // before the edit, alongside the run after it
+	go func() {
+		set, problem := detected(l, root, pkg, "", "", perMutant)
+		previous <- mutationRun{set, problem}
+	}()
+	now, problem := detected(l, root, pkg, file, content, perMutant)
+	was := <-previous
+	for _, p := range []string{was.problem, problem} {
+		if p != "" {
+			return denied("todd-error", p)
+		}
+	}
+	var lost []string
+	for m := range was.detected {
+		if !now[m] {
+			lost = append(lost, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
+		}
+	}
+	if len(lost) > 0 {
+		sort.Strings(lost)
+		return denied("test-weakened", "after this test edit the tests no longer detect "+strings.Join(lost, ", ")+": keep the checks that detected these mutants")
+	}
+	return allow("refactor")
+}
+
+// detected runs the mutation tool on the production files of package pkg
+// in a shadow copy of root (file set to content unless file is "") and
+// returns the mutants the tests detect, each mutant's tests given perMutant.
+func detected(l lang.Language, root, pkg, file, content string, perMutant time.Duration) (map[lang.Mutant]bool, string) {
+	shadow, problem := shadowWith(root, file, content)
+	if problem != "" {
+		return nil, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	c := loadConfig()
+	argv, report := l.Mutation(pkg, perMutant)
+	path := filepath.Join(shadow, report)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
+	}
+	limit, err := time.ParseDuration(c.mutationTimeout)
+	if err != nil {
+		return nil, "TODD_MUTATION_TIMEOUT: " + err.Error()
+	}
+	// The tool has no limit of its own for the whole run: stop it at the limit.
+	_, exit, timedOut, err := runWithin(c, shadow, limit, argv)
+	var failed errTestCommand
+	switch {
+	case timedOut:
+		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.mutationTimeout + ")"
+	case errors.As(err, &failed):
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.exit, failed.stderr)
+	case err != nil:
+		return nil, "todd could not run the mutation tool (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
+	case exit != 0:
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d)", exit)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "todd could not read the mutation report (" + err.Error() + ")"
+	}
+	mutants, err := l.ParseMutation(b)
+	if err != nil {
+		return nil, "todd could not read the mutation report (" + err.Error() + ")"
+	}
+	set := map[lang.Mutant]bool{}
+	for _, m := range mutants {
+		set[m] = true
+	}
+	return set, ""
 }
 
 // testResult runs the tests in dir. In a shadow copy it also analyses an
@@ -213,15 +318,23 @@ func printResult(l lang.Language, dir string) {
 }
 
 type config struct {
-	testTimeout string
-	execPrefix  string // put in front of every command todd runs; "" = host
+	testTimeout     string
+	mutationTimeout string // the whole mutation run
+	execPrefix      string // put in front of every command todd runs; "" = host
 }
 
 // loadConfig is the one place config is read (later also from todd.yaml).
 func loadConfig() config {
-	c := config{testTimeout: os.Getenv("TODD_TEST_TIMEOUT"), execPrefix: os.Getenv("TODD_EXEC")}
+	c := config{
+		testTimeout:     os.Getenv("TODD_TEST_TIMEOUT"),
+		mutationTimeout: os.Getenv("TODD_MUTATION_TIMEOUT"),
+		execPrefix:      os.Getenv("TODD_EXEC"),
+	}
 	if c.testTimeout == "" {
 		c.testTimeout = "5m"
+	}
+	if c.mutationTimeout == "" {
+		c.mutationTimeout = "4m"
 	}
 	return c
 }
@@ -249,8 +362,8 @@ func (e errTestCommand) Error() string {
 	return fmt.Sprintf("test command failed (exit %d): %s", e.exit, e.stderr)
 }
 
-// Watchdog: todd kills the test command this long after the test timeout,
-// so a hang outside the test runner never reaches the hook timeout.
+// Watchdog: todd kills a command this long after its timeout, so a hang
+// outside the test runner never reaches the hook timeout.
 const (
 	watchdogGrace = 10 * time.Second
 	killGrace     = 3 * time.Second // SIGTERM, then SIGKILL
@@ -259,7 +372,7 @@ const (
 // runTests runs the language's test command, behind the exec prefix, from
 // the project root and returns its result and stdout.
 func runTests(l lang.Language, c config, root string) (lang.Result, string, []byte, error) {
-	stdout, timedOut, err := run(c, root, l.TestCommand(c.testTimeout))
+	stdout, _, timedOut, err := run(c, root, c.testTimeout, l.TestCommand(c.testTimeout))
 	if timedOut {
 		return lang.Amber, "timeout", nil, nil
 	}
@@ -281,7 +394,7 @@ func analyze(l lang.Language, c config, dir string, a *lang.Analysis) (lang.Resu
 			return 0, "", err
 		}
 	}
-	stdout, timedOut, err := run(c, dir, a.Argv)
+	stdout, _, timedOut, err := run(c, dir, c.testTimeout, a.Argv)
 	if timedOut {
 		return lang.Amber, "timeout", nil
 	}
@@ -291,13 +404,19 @@ func analyze(l lang.Language, c config, dir string, a *lang.Analysis) (lang.Resu
 	return l.ParseAnalysis(stdout)
 }
 
-// run runs argv behind the exec prefix from dir and returns its stdout.
-// timedOut: the watchdog killed it.
-func run(c config, dir string, argv []string) (stdout []byte, timedOut bool, err error) {
-	timeout, err := time.ParseDuration(c.testTimeout)
+// run runs a test command like runWithin, the watchdog grace on top of
+// timeout: the test runner stops itself at timeout.
+func run(c config, dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	limit, err := time.ParseDuration(timeout)
 	if err != nil {
-		return nil, false, fmt.Errorf("TODD_TEST_TIMEOUT: %w", err)
+		return nil, 0, false, fmt.Errorf("timeout %q: %w", timeout, err)
 	}
+	return runWithin(c, dir, limit+watchdogGrace, argv)
+}
+
+// runWithin runs argv behind the exec prefix from dir and returns its
+// stdout and exit code. timedOut: killed after limit.
+func runWithin(c config, dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir
@@ -305,13 +424,13 @@ func run(c config, dir string, argv []string) (stdout []byte, timedOut bool, err
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Start(); err != nil {
-		return nil, false, fmt.Errorf("%s: %w", line, err)
+		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
 	}
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(timeout + watchdogGrace):
+	case <-time.After(limit):
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-done:
@@ -319,16 +438,19 @@ func run(c config, dir string, argv []string) (stdout []byte, timedOut bool, err
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 			<-done
 		}
-		return nil, true, nil
+		return nil, 0, true, nil
 	}
-	var exit *exec.ExitError
-	if err != nil && !errors.As(err, &exit) {
-		return nil, false, fmt.Errorf("%s: %w", line, err)
+	var failed *exec.ExitError
+	if err != nil && !errors.As(err, &failed) {
+		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
 	}
-	if exit != nil && len(bytes.TrimSpace(out.Bytes())) == 0 {
-		return nil, false, errTestCommand{exit.ExitCode(), tail(stderr.String(), 3)}
+	if failed == nil {
+		return out.Bytes(), 0, false, nil
 	}
-	return out.Bytes(), false, nil
+	if len(bytes.TrimSpace(out.Bytes())) == 0 {
+		return nil, 0, false, errTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
+	}
+	return out.Bytes(), failed.ExitCode(), false, nil
 }
 
 // shellQuote joins argv for sh, single-quoting every word.
