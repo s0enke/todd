@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -107,22 +109,52 @@ func (e errTestCommand) Error() string {
 	return fmt.Sprintf("test command failed (exit %d): %s", e.exit, e.stderr)
 }
 
+// Watchdog: todd kills the test command this long after the test timeout,
+// so a hang outside the test runner never reaches the hook timeout.
+const (
+	watchdogGrace = 10 * time.Second
+	killGrace     = 3 * time.Second // SIGTERM, then SIGKILL
+)
+
 // runTests runs the language's test command, behind the exec prefix, from
 // the project root and returns its result.
 func runTests(l lang.Language, c config, root string) (lang.Result, string, error) {
+	timeout, err := time.ParseDuration(c.testTimeout)
+	if err != nil {
+		return 0, "", fmt.Errorf("TODD_TEST_TIMEOUT: %w", err)
+	}
 	argv := l.TestCommand(c.testTimeout)
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = root
-	out, err := cmd.Output()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Start(); err != nil {
+		return 0, "", fmt.Errorf("%s: %w", line, err)
+	}
+	done := make(chan struct{})
+	go func() { err = cmd.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(timeout + watchdogGrace):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+		select {
+		case <-done:
+		case <-time.After(killGrace):
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			<-done
+		}
+		return lang.Amber, "timeout", nil
+	}
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
 		return 0, "", fmt.Errorf("%s: %w", line, err)
 	}
-	if exit != nil && len(bytes.TrimSpace(out)) == 0 {
-		return 0, "", errTestCommand{exit.ExitCode(), tail(string(exit.Stderr), 3)}
+	if exit != nil && len(bytes.TrimSpace(stdout.Bytes())) == 0 {
+		return 0, "", errTestCommand{exit.ExitCode(), tail(stderr.String(), 3)}
 	}
-	r, cause := l.Parse(out)
+	r, cause := l.Parse(stdout.Bytes())
 	return r, cause, nil
 }
 
