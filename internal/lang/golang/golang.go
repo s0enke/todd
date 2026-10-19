@@ -99,8 +99,11 @@ func (Go) ParseAnalysis(stdout []byte) (lang.Result, string, error) {
 		return 0, "", err
 	}
 	for _, e := range out.Errors {
-		if e.Kind != "missing" {
-			return lang.Amber, "compile error", nil
+		switch e.Kind {
+		case "syntax":
+			return lang.Amber, "syntax error", nil
+		case "other":
+			return lang.Amber, "type error", nil
 		}
 	}
 	if len(out.Errors) == 0 {
