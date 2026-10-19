@@ -889,3 +889,26 @@ func TestCheck(t *testing.T) {
 		})
 	}
 }
+
+// Go's test cache works across shadow copies (#63): the tests of an
+// unchanged package are not run again, though every run gets a new path.
+func TestResultUsesTestCache(t *testing.T) {
+	slow := "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestSlow(t *testing.T) {\n\ttime.Sleep(3 * time.Second)\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": slow})
+	env := "TODD_TEST_TIMEOUT=60s"
+	if _, stderr, code := toddResult(t, dir, env); code != 0 {
+		t.Fatalf("first run: exit %d, stderr %q", code, stderr)
+	}
+
+	start := time.Now()
+	stdout, stderr, code := toddResult(t, dir, env)
+	took := time.Since(start)
+
+	if code != 0 {
+		t.Fatalf("second run: exit %d, stderr %q", code, stderr)
+	}
+	wantResult(t, stdout, "green", "")
+	if took > 2*time.Second {
+		t.Errorf("second run took %v, want the cached result (the test sleeps 3s)", took)
+	}
+}
