@@ -32,7 +32,7 @@ _Avoid_: source, impl, prod files (in prose)
 **Test file**:
 A code file holding tests (Go: `*_test.go`).
 
-Files that are neither (docs, config) are not gated. Neither are files the language's toolchain does not build (Go: anything under a `testdata` folder).
+Files that are neither (docs, config) are not gated.
 
 ## Project
 
