@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: calc_test.go
+    old: "\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"
+    new: "\tfor _, c := range []struct{ a, b, want int }{\n\t\t{2, 3, 5},\n\t} {\n\t\tif Add(c.a, c.b) != c.want {\n\t\t\tt.Fatalf(\"Add(%d, %d) != %d\", c.a, c.b, c.want)\n\t\t}\n\t}\n"

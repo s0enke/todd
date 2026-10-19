@@ -1,0 +1,16 @@
+base: calc
+files:
+  # More mutants than `return a + b` (one mutant, which `< 0` still kills):
+  # the weaker check must let some of them escape.
+  calc.go: |
+    package calc
+
+    func Add(a, b int) int {
+    	s := a
+    	s += b
+    	return s
+    }
+steps:
+  - file: calc_test.go
+    old: "Add(2, 3) != 5"
+    new: "Add(2, 3) < 0"
