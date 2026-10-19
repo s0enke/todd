@@ -27,10 +27,8 @@ func main() {
 	}
 
 	var in struct {
-		ToolName  string `json:"tool_name"`
-		ToolInput struct {
-			FilePath string `json:"file_path"`
-		} `json:"tool_input"`
+		ToolName  string    `json:"tool_name"`
+		ToolInput toolInput `json:"tool_input"`
 	}
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
 		deny("todd could not parse the hook input (" + err.Error() + "): check the todd hook configuration")
@@ -44,22 +42,21 @@ func main() {
 	}
 
 	var language lang.Language = golang.Go{}
-	if language.Classify(in.ToolInput.FilePath) != lang.Production {
-		return // test files (rules come later) and non-code files: allowed
+	kind := language.Classify(in.ToolInput.FilePath)
+	if kind == lang.Other {
+		return // docs, config: allowed
 	}
 	root := projectRoot(in.ToolInput.FilePath, language.Manifest())
 	if root == "" {
 		return // not in any project: allowed
 	}
-
-	result, cause, err := runTests(language, loadConfig(), root)
-	var failed errTestCommand
-	if errors.As(err, &failed) {
-		deny(failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs")
+	if kind == lang.Test {
+		checkTestEdit(language, root, in.ToolInput)
 		return
 	}
-	if err != nil {
-		deny("todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH")
+
+	result, cause, ok := testsOrDeny(language, root)
+	if !ok {
 		return
 	}
 	switch result {
@@ -70,6 +67,65 @@ func main() {
 	default:
 		deny("no failing test: write a failing test before changing production code")
 	}
+}
+
+// checkTestEdit applies a test edit in a shadow copy and allows it only if
+// the tests there end red.
+func checkTestEdit(l lang.Language, root string, in toolInput) {
+	shadow, err := shadowCopy(root)
+	if err != nil {
+		deny("todd could not copy the project to check the test edit (" + err.Error() + ")")
+		return
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	rel, err := filepath.Rel(root, in.FilePath)
+	if err != nil {
+		deny("todd could not place the edited file in the project (" + err.Error() + ")")
+		return
+	}
+	file := filepath.Join(shadow, rel)
+	before, err := os.ReadFile(file)
+	if err != nil {
+		deny("todd could not read the edited test file (" + err.Error() + ")")
+		return
+	}
+	after, err := applyEdit(string(before), in)
+	if err != nil {
+		deny("todd could not apply the edit (" + err.Error() + "): check the edit")
+		return
+	}
+	if err := os.WriteFile(file, []byte(after), 0o644); err != nil {
+		deny("todd could not write the shadow copy (" + err.Error() + ")")
+		return
+	}
+	result, cause, ok := testsOrDeny(l, shadow)
+	if !ok {
+		return
+	}
+	switch result {
+	case lang.Red:
+		return // allow
+	case lang.Amber:
+		deny("after this test edit the tests are amber (" + cause + "), not red: the new test must fail on an assertion")
+	default:
+		deny("test passes without new code: a new or changed test must fail on an assertion first")
+	}
+}
+
+// testsOrDeny runs the tests in dir. On a test command problem it writes the
+// deny and returns ok=false.
+func testsOrDeny(l lang.Language, dir string) (lang.Result, string, bool) {
+	result, cause, err := runTests(l, loadConfig(), dir)
+	var failed errTestCommand
+	if errors.As(err, &failed) {
+		deny(failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs")
+		return 0, "", false
+	}
+	if err != nil {
+		deny("todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH")
+		return 0, "", false
+	}
+	return result, cause, true
 }
 
 type config struct {

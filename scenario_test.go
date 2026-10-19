@@ -107,6 +107,22 @@ func editPayload(dir, file string) string {
 	return string(b)
 }
 
+// testEditPayload is a Claude PreToolUse payload for an Edit of file (relative to dir).
+func testEditPayload(dir, file, old, new string) string {
+	b, _ := json.Marshal(map[string]any{
+		"session_id":      "s",
+		"cwd":             dir,
+		"hook_event_name": "PreToolUse",
+		"tool_name":       "Edit",
+		"tool_input": map[string]any{
+			"file_path":  filepath.Join(dir, file),
+			"old_string": old,
+			"new_string": new,
+		},
+	})
+	return string(b)
+}
+
 // denyReason parses a deny decision from stdout; fails the test if stdout is not a deny.
 func denyReason(t *testing.T, stdout string) string {
 	t.Helper()
@@ -229,10 +245,9 @@ func TestAdd(t *testing.T) {
 	}
 }
 
-func TestTestFileEditAllowed(t *testing.T) {
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
+// A test edit is checked in a shadow copy: it must lead to red.
+func TestTestEdit(t *testing.T) {
+	green := `package calc
 
 import "testing"
 
@@ -241,13 +256,30 @@ func TestAdd(t *testing.T) {
 		t.Fatal("want 5")
 	}
 }
-`,
-	})
+`
+	cases := []struct {
+		name, old, new, want string // want "" = allow, else deny reason part
+	}{
+		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "passes without new code"},
+		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": green})
 
-	stdout, code := hookPre(t, dir, editPayload(dir, "calc_test.go"))
+			stdout, code := hookPre(t, dir, testEditPayload(dir, "calc_test.go", c.old, c.new))
 
-	if code != 0 || stdout != "" {
-		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+			if c.want == "" {
+				if code != 0 || stdout != "" {
+					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+				}
+			} else if reason := denyReason(t, stdout); !strings.Contains(reason, c.want) {
+				t.Errorf("reason %q should contain %q", reason, c.want)
+			}
+			if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.go")); string(b) != green {
+				t.Errorf("the check changed the working tree:\n%s", b)
+			}
+		})
 	}
 }
 

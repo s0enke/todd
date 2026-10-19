@@ -55,6 +55,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q46 | Hung test command | Watchdog: own process group, SIGTERM at test timeout + 10 s, SIGKILL 3 s later, deny "amber (timeout)". Stays below the 600 s hook timeout. A killed `docker compose run` client can leave its container running |
 | Q47 | Test command failed | Non-zero exit with empty stdout = no tests ran: deny "test command failed (exit N): <stderr tail>" with a TODD_EXEC/Docker hint |
 | Q48 | Dogfood | The todd repo uses project hooks in committed `.claude/settings.json` (identical to the plugin's hooks.json, checked by a test; no marketplace, so changes apply live) with `TODD_EXEC=docker compose run --rm -T go`. Off switch for maintainers: `disableAllHooks` in settings.local.json. Guard = binary from `main` (`make install` after each merge). False blocks -> issue labelled `false-block` |
+| Q49 | Deterministic sources | Golden rule: grep/regex/string matching on tool output is the last resort. Prefer exit codes, structured output, error codes, AST/type info. Text matching only with the maintainer's OK, recorded as debt. Debt today: Go adapter detects panic/timeout via `panic: ` output prefixes |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
