@@ -2,9 +2,13 @@ VULN        := golang.org/x/vuln/cmd/govulncheck@v1.9.0
 COMPOSE     := docker compose run --rm -T
 INSTALL_DIR ?= $(HOME)/.local/bin
 
-.PHONY: test lint vuln check install volume
+.PHONY: test corpus lint vuln check install volume
 test: volume
 	$(COMPOSE) go go test -count=1 ./...
+
+# The scenario corpus alone; one scenario: RUN=go/unscaffolded/missing-function
+corpus: volume
+	$(COMPOSE) go go test -count=1 -v -run 'TestCorpus/$(RUN)' .
 
 lint: volume
 	$(COMPOSE) lint golangci-lint run ./...
