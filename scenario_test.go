@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -936,5 +937,36 @@ func TestRefactorHangingMutant(t *testing.T) {
 	}
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// The mutation runs before and after a test edit run at the same time
+// (#12), so a refactor check waits for one mutation run, not two. The exec
+// prefix logs when each run starts and ends.
+func TestRefactorMutationRunsInParallel(t *testing.T) {
+	test := func(name string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test("TestAdd")})
+	tmp := t.TempDir()
+	log, prefix := filepath.Join(tmp, "runs.log"), filepath.Join(tmp, "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) echo start >> "+log+"; \"$@\"; rc=$?; echo end >> "+log+"; exit $rc ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
+
+	stdout, code := todd(t, dir, test("TestAddTwoNumbers"), env, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("want allow refactor, got exit %d stdout %q", code, stdout)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Fields(string(b)); !slices.Equal(got, []string{"start", "start", "end", "end"}) {
+		t.Errorf("mutation runs %v, want both started before either ended", got)
 	}
 }

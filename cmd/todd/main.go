@@ -200,16 +200,24 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
 	perMutant := time.Since(start)*3/2 + 5*time.Second
 	pkg := filepath.Dir(file)
-	was, problem := detected(l, root, pkg, "", "", perMutant)
-	if problem != "" {
-		return denied("todd-error", problem)
+	type mutationRun struct {
+		detected map[lang.Mutant]bool
+		problem  string
 	}
+	previous := make(chan mutationRun, 1) // before the edit, alongside the run after it
+	go func() {
+		set, problem := detected(l, root, pkg, "", "", perMutant)
+		previous <- mutationRun{set, problem}
+	}()
 	now, problem := detected(l, root, pkg, file, content, perMutant)
-	if problem != "" {
-		return denied("todd-error", problem)
+	was := <-previous
+	for _, p := range []string{was.problem, problem} {
+		if p != "" {
+			return denied("todd-error", p)
+		}
 	}
 	var lost []string
-	for m := range was {
+	for m := range was.detected {
 		if !now[m] {
 			lost = append(lost, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
 		}
