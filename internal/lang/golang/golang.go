@@ -26,8 +26,10 @@ func (Go) Classify(path string) lang.Kind {
 
 func (Go) Manifest() string { return "go.mod" }
 
+// TestCommand: -trimpath keeps Go's test cache valid across shadow copies
+// at new paths, so unchanged packages are not tested again (#63).
 func (Go) TestCommand(timeout string) []string {
-	return []string{"go", "test", "-json", "-timeout", timeout, "./..."}
+	return []string{"go", "test", "-json", "-trimpath", "-timeout", timeout, "./..."}
 }
 
 // Parse reads `go test -json` events. Only framed events count, so a test
