@@ -10,8 +10,10 @@ a test fails on an assertion. Docs, config and test files are not gated.
    Otherwise todd denies every Go edit with "test command failed … docker.sock".
 2. Install the guard binary: `make install` (builds in Docker into `~/.local/bin/todd`).
 3. Open the repo in Claude Code and trust it. The committed `.claude/settings.json`
-   adds the todd marketplace, enables `todd@todd` and sets
-   `TODD_EXEC=docker compose run --rm -T go`, so tests run in the compose `go` service.
+   holds todd's hooks (the same as the plugin's `hooks/hooks.json`, a test keeps
+   them identical) and sets `TODD_EXEC=docker compose run --rm -T go`, so tests
+   run in the compose `go` service. No plugin install: hook changes apply on the
+   next Claude start.
 
 ## Daily work
 
@@ -29,15 +31,14 @@ a test fails on an assertion. Docs, config and test files are not gated.
 - If the block is wrong (a legitimate TDD step was denied), file an issue with
   the label `false-block`: the edit (tool + file), the tree state, todd's
   reason, and why it is wrong.
-- To keep working: `/plugin disable todd@todd`, then `/plugin enable todd@todd`
-  once fixed.
+- To keep working: put `"disableAllHooks": true` in your (gitignored)
+  `.claude/settings.local.json` and restart Claude; remove it once fixed.
 
 ## Known caveats
 
 - When todd's watchdog kills a hung `docker compose run`, the container may keep
   running. Remove it with `docker compose down` or `docker ps` + `docker rm -f`.
 - Bash writes (`sed`, `echo >`) are not gated yet (planned: bypass detection).
-- Do not load the plugin from the repo you edit (`claude --plugin-dir .`):
-  Claude Code then treats every repo file as a protected plugin file and
-  refuses edits. Use the marketplace install (committed settings) or point
-  `--plugin-dir` at another checkout.
+- Do not also install the todd plugin for this repo: the hooks would run twice.
+  Do not load it from the repo you edit (`claude --plugin-dir .`) either: Claude
+  Code then treats every repo file as a protected plugin file and refuses edits.

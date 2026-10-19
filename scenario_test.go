@@ -569,3 +569,29 @@ func TestAdd(t *testing.T) {
 		}
 	}
 }
+
+// The todd repo turns todd on with project hooks (live development, no
+// marketplace copy). They must stay identical to the plugin's hooks.
+func TestProjectHooksMatchPluginHooks(t *testing.T) {
+	read := func(path string) any {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var v struct{ Hooks any }
+		if err := json.Unmarshal(b, &v); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		if v.Hooks == nil {
+			t.Fatalf("%s has no hooks", path)
+		}
+		return v.Hooks
+	}
+	plugin, project := read("hooks/hooks.json"), read(".claude/settings.json")
+	p, _ := json.Marshal(plugin)
+	q, _ := json.Marshal(project)
+	if string(p) != string(q) {
+		t.Errorf("hooks differ:\nplugin:  %s\nproject: %s", p, q)
+	}
+}

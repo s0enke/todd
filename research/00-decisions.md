@@ -27,7 +27,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q20 | Human-only | Everything human-only lives in `todd.yaml` (on/off, rules, exceptions), write-protected for the agent; human edits it in the editor. Stuck agent: undo via git or hand over to human |
 | Q21 | Time targets | Tests after each change < 5 s (affected test file), mutation on red->green < 30 s (changed lines). Targets only, never block on time. Measured: vitest 1 file 1.7 s, stryker 1 file 11.9 s (+TS checker 17.6 s) |
 | - | Red evidence | todd runs tests itself in PostToolUse, PreToolUse prod edit allowed only if the BEFORE tree is RED (assertion); results cached by tree hash |
-| Q22 | todd failures | Fail closed: DENY with an actionable message; off switch for now `/plugin disable todd@todd` (Q42), later `enabled: false` in todd.yaml |
+| Q22 | todd failures | Fail closed: DENY with an actionable message; off switch for now `/plugin disable todd@todd` (plugin users) or `disableAllHooks` (Q42, Q48), later `enabled: false` in todd.yaml |
 | Q23 | Bash & other tools | No Bash allowlist or parser (command filtering = Claude Code permissions). File-system based: after every tool call, snapshot diff of code files. A code change made by a non-write tool (Bash, MCP...) = bypass -> revert + "use Edit/Write"; exceptions = command prefixes in todd.yaml (e.g. formatters) |
 | - | Principle | Core checks must not depend on the harness: they work on file-system snapshots only. Harness adapters (Claude plugin, later Codex/Copilot, git hook/CI) add triggers, pre-checks and bypass attribution |
 | Q25 | First trigger | Claude Code plugin first. Core stays harness-agnostic (`todd check <before> <after>`); later: `todd watch` (fsnotify), git gate (pre-commit/CI), maybe promotion model or FUSE |
@@ -54,7 +54,7 @@ Hooks ship as a Claude Code plugin that calls the CLI.
 | Q45 | Project root / gating | Nearest manifest (`go.mod`) above the edited file, never the session cwd. Only production code is gated; test files pass (rules later); other files and files outside any project pass through |
 | Q46 | Hung test command | Watchdog: own process group, SIGTERM at test timeout + 10 s, SIGKILL 3 s later, deny "amber (timeout)". Stays below the 600 s hook timeout. A killed `docker compose run` client can leave its container running |
 | Q47 | Test command failed | Non-zero exit with empty stdout = no tests ran: deny "test command failed (exit N): <stderr tail>" with a TODD_EXEC/Docker hint |
-| Q48 | Dogfood | The todd repo enables the plugin in committed `.claude/settings.json` with `TODD_EXEC=docker compose run --rm -T go`. Guard = binary from `main` (`make install` after each merge). False blocks -> issue labelled `false-block` |
+| Q48 | Dogfood | The todd repo uses project hooks in committed `.claude/settings.json` (identical to the plugin's hooks.json, checked by a test; no marketplace, so changes apply live) with `TODD_EXEC=docker compose run --rm -T go`. Off switch for maintainers: `disableAllHooks` in settings.local.json. Guard = binary from `main` (`make install` after each merge). False blocks -> issue labelled `false-block` |
 | - | Static analysis | Switch `static_analysis: on|off` (Stryker typescript-checker, Infection --static-analysis-tool=phpstan) |
 | - | PoC | poc/mutation: 10/14 scenarios; gaps: 1-example logic (s2, covered by fake-it), loops 0/1 (s9), paths (s11) |
 
