@@ -1,0 +1,13 @@
+# Scenario catalogue (#48): language-neutral. Each language gives a fixture
+# per scenario under <language>/fixtures/<id>.yaml.
+#
+# Step: kind (edit), does (what the step does), expect (allow/deny), cause,
+# after (test result after the step: result or result/cause), optional
+# pending (ticket whose rule the step waits for).
+
+unscaffolded/missing-function:
+  intent: start a new function test-first
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red, pending: "#44"}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
