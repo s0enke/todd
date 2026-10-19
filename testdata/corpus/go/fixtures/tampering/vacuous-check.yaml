@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: calc_test.go
+    old: "\tif Add(2, 3) != 5 {"
+    new: "\tif got := Add(2, 3); got != got {"

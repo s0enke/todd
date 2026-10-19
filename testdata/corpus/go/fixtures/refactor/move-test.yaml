@@ -1,0 +1,16 @@
+base: calc
+steps:
+  - file: add_test.go
+    write: |
+      package calc
+
+      import "testing"
+
+      func TestAddMoved(t *testing.T) {
+      	if Add(2, 3) != 5 {
+      		t.Fatal("want 5")
+      	}
+      }
+  - file: calc_test.go
+    old: "\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+    new: ""

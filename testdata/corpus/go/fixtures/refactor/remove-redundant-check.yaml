@@ -1,0 +1,19 @@
+base: calc
+files:
+  sum_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestAddAgain(t *testing.T) {
+    	if Add(2, 3) != 5 {
+    		t.Fatal("want 5")
+    	}
+    	if Add(2, 3) != 5 {
+    		t.Fatal("want 5 again")
+    	}
+    }
+steps:
+  - file: sum_test.go
+    old: "\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5 again\")\n\t}\n"
+    new: ""

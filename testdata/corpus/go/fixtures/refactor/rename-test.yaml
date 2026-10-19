@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: calc_test.go
+    old: "func TestAdd("
+    new: "func TestAddTwoNumbers("
