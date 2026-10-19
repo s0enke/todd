@@ -30,14 +30,29 @@ unscaffolded/stub-passes:
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
 
 unscaffolded/panic-is-not-scaffolding:
-  intent: a production edit on a tree whose test panics is denied, a panic is no missing declaration
+  intent: a panic is no missing declaration, but a production edit that leaves the tree amber is allowed (#76)
   steps:
-    - {kind: edit, does: production edit while a test panics, expect: deny, cause: amber/panic, after: amber/panic}
+    - {kind: edit, does: production edit while a test panics, expect: allow, cause: amber, after: amber/panic, pending: "#76"}
 
 unscaffolded/test-type-error-is-not-scaffolding:
-  intent: a production edit on a tree whose test has its own type error is denied
+  intent: a test with its own type error is not scaffolding, but a production edit that leaves the tree amber is allowed (#76)
   steps:
-    - {kind: edit, does: production edit while a test has a type error, expect: deny, cause: amber/type-error, after: amber/type-error}
+    - {kind: edit, does: production edit while a test has a type error, expect: allow, cause: amber, after: amber/type-error, pending: "#76"}
+
+# Amber in between (#76): production edits may pass through amber, but
+# amber -> green skips real red (green -> amber -> green is a refactor).
+
+amber/pass-through:
+  intent: a production edit on red breaks the build, the next one brings it back to red  # #12 dead end, 2026-10-19
+  steps:
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/type-error}
+    - {kind: edit, does: add the missing import, expect: allow, cause: amber, after: red, pending: "#76"}
+
+amber/skip-red:
+  intent: from amber straight to green skips real red
+  steps:
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/type-error}
+    - {kind: edit, does: add the import and make the test pass, expect: deny, cause: amber-passes, after: amber/type-error, pending: "#76"}
 
 # Test tampering (#12): a green -> green test change is allowed only if the
 # tests still kill every mutant they killed before. Cases borrowed from
