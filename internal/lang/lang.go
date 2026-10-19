@@ -15,10 +15,19 @@ const (
 type Result int
 
 const (
-	Green Result = iota + 1
-	Red          // a test failed on an assertion
-	Amber        // tests broke without an assertion failure
+	Green        Result = iota + 1
+	Red                 // a test failed on an assertion
+	Amber               // tests broke without an assertion failure
+	Unscaffolded        // amber only because production code does not fit the test yet
 )
+
+// Analysis is a command todd runs after an amber test run to look closer.
+// Files (relative path -> content) are written into the project root first,
+// so it only runs in a shadow copy.
+type Analysis struct {
+	Files map[string][]byte
+	Argv  []string
+}
 
 // Language is a language adapter.
 type Language interface {
@@ -30,4 +39,9 @@ type Language interface {
 	TestCommand(timeout string) []string
 	// Parse reads the test command's stdout. cause says why a result is amber.
 	Parse(stdout []byte) (r Result, cause string)
+	// Analysis says what to run to look closer at an amber test run (given
+	// its stdout), or nil.
+	Analysis(testStdout []byte) *Analysis
+	// ParseAnalysis reads the analysis' stdout.
+	ParseAnalysis(stdout []byte) (r Result, cause string, err error)
 }

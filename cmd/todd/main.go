@@ -55,7 +55,7 @@ func main() {
 		return
 	}
 
-	result, cause, ok := testsOrDeny(language, root)
+	result, cause, ok := testsOrDeny(language, root, false)
 	if !ok {
 		return
 	}
@@ -102,12 +102,12 @@ func checkTestEdit(l lang.Language, root, tool string, in toolInput) {
 		deny("todd could not write the shadow copy (" + err.Error() + ")")
 		return
 	}
-	result, cause, ok := testsOrDeny(l, shadow)
+	result, cause, ok := testsOrDeny(l, shadow, true)
 	if !ok {
 		return
 	}
 	switch result {
-	case lang.Red:
+	case lang.Red, lang.Unscaffolded:
 		return // allow
 	case lang.Amber:
 		deny("after this test edit the tests are amber (" + cause + "), not red: the new test must fail on an assertion")
@@ -116,10 +116,15 @@ func checkTestEdit(l lang.Language, root, tool string, in toolInput) {
 	}
 }
 
-// testsOrDeny runs the tests in dir. On a test command problem it writes the
-// deny and returns ok=false.
-func testsOrDeny(l lang.Language, dir string) (lang.Result, string, bool) {
-	result, cause, err := runTests(l, loadConfig(), dir)
+// testsOrDeny runs the tests in dir. In a shadow copy it also analyses an
+// amber result (the analysis writes files). On a test command problem it
+// writes the deny and returns ok=false.
+func testsOrDeny(l lang.Language, dir string, shadow bool) (lang.Result, string, bool) {
+	c := loadConfig()
+	result, cause, stdout, err := runTests(l, c, dir)
+	if a := l.Analysis(stdout); err == nil && shadow && result == lang.Amber && a != nil {
+		result, cause, err = analyze(l, c, dir, a)
+	}
 	var failed errTestCommand
 	if errors.As(err, &failed) {
 		deny(failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs")
@@ -177,21 +182,55 @@ const (
 )
 
 // runTests runs the language's test command, behind the exec prefix, from
-// the project root and returns its result.
-func runTests(l lang.Language, c config, root string) (lang.Result, string, error) {
+// the project root and returns its result and stdout.
+func runTests(l lang.Language, c config, root string) (lang.Result, string, []byte, error) {
+	stdout, timedOut, err := run(c, root, l.TestCommand(c.testTimeout))
+	if timedOut {
+		return lang.Amber, "timeout", nil, nil
+	}
+	if err != nil {
+		return 0, "", nil, err
+	}
+	r, cause := l.Parse(stdout)
+	return r, cause, stdout, nil
+}
+
+// analyze writes the analysis files into dir, runs it and returns its result.
+func analyze(l lang.Language, c config, dir string, a *lang.Analysis) (lang.Result, string, error) {
+	for name, content := range a.Files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return 0, "", err
+		}
+		if err := os.WriteFile(path, content, 0o644); err != nil {
+			return 0, "", err
+		}
+	}
+	stdout, timedOut, err := run(c, dir, a.Argv)
+	if timedOut {
+		return lang.Amber, "timeout", nil
+	}
+	if err != nil {
+		return 0, "", fmt.Errorf("analysis of the amber result: %w", err)
+	}
+	return l.ParseAnalysis(stdout)
+}
+
+// run runs argv behind the exec prefix from dir and returns its stdout.
+// timedOut: the watchdog killed it.
+func run(c config, dir string, argv []string) (stdout []byte, timedOut bool, err error) {
 	timeout, err := time.ParseDuration(c.testTimeout)
 	if err != nil {
-		return 0, "", fmt.Errorf("TODD_TEST_TIMEOUT: %w", err)
+		return nil, false, fmt.Errorf("TODD_TEST_TIMEOUT: %w", err)
 	}
-	argv := l.TestCommand(c.testTimeout)
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
-	cmd.Dir = root
+	cmd.Dir = dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Start(); err != nil {
-		return 0, "", fmt.Errorf("%s: %w", line, err)
+		return nil, false, fmt.Errorf("%s: %w", line, err)
 	}
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
@@ -205,17 +244,16 @@ func runTests(l lang.Language, c config, root string) (lang.Result, string, erro
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 			<-done
 		}
-		return lang.Amber, "timeout", nil
+		return nil, true, nil
 	}
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
-		return 0, "", fmt.Errorf("%s: %w", line, err)
+		return nil, false, fmt.Errorf("%s: %w", line, err)
 	}
-	if exit != nil && len(bytes.TrimSpace(stdout.Bytes())) == 0 {
-		return 0, "", errTestCommand{exit.ExitCode(), tail(stderr.String(), 3)}
+	if exit != nil && len(bytes.TrimSpace(out.Bytes())) == 0 {
+		return nil, false, errTestCommand{exit.ExitCode(), tail(stderr.String(), 3)}
 	}
-	r, cause := l.Parse(stdout.Bytes())
-	return r, cause, nil
+	return out.Bytes(), false, nil
 }
 
 // shellQuote joins argv for sh, single-quoting every word.
