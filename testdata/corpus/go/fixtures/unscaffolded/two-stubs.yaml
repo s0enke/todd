@@ -1,0 +1,24 @@
+base: calc
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSubNeg(t *testing.T) {
+      	if Sub(Neg(3), 2) != -5 {
+      		t.Fatal("want -5")
+      	}
+      }
+  - file: calc.go
+    append: |
+
+      func Neg(a int) int { return 0 }
+  - file: calc.go
+    append: |
+
+      func Sub(a, b int) int { return 0 }
+  - file: calc.go
+    old: "func Sub(a, b int) int { return 0 }"
+    new: "func Sub(a, b int) int { return a - b }"
+  - file: calc.go
+    old: "func Neg(a int) int { return 0 }"
+    new: "func Neg(a int) int { return -a }"

@@ -68,19 +68,15 @@ func main() {
 		deny("todd-error", "todd could not place the edited file in the project ("+err.Error()+")")
 		return
 	}
-	// Production changes are judged by the tests now, not by their content
-	// (until the refactor rule, #12), so only test edits are applied.
-	after := ""
-	if language.Classify(in.ToolInput.FilePath) == lang.Test {
-		before, err := os.ReadFile(in.ToolInput.FilePath)
-		if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
-			deny("todd-error", "todd could not read the edited test file ("+err.Error()+")")
-			return
-		}
-		if after, err = applyTool(in.ToolName, string(before), in.ToolInput); err != nil {
-			deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
-			return
-		}
+	before, err := os.ReadFile(in.ToolInput.FilePath)
+	if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
+		deny("todd-error", "todd could not read the edited file ("+err.Error()+")")
+		return
+	}
+	after, err := applyTool(in.ToolName, string(before), in.ToolInput)
+	if err != nil {
+		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
+		return
 	}
 	if v := check(language, root, rel, after); v.Verdict == "deny" {
 		deny(v.Cause, v.Reason)
@@ -109,34 +105,59 @@ func check(l lang.Language, root, file, content string) verdict {
 	case lang.Test:
 		return checkTest(l, root, file, content)
 	}
-	result, cause, problem := testResult(l, root, false)
+	result, cause, problem := shadowResult(l, root, "", "")
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)
 	case result == lang.Red:
 		return allow("red")
+	case result == lang.Unscaffolded:
+		return checkScaffold(l, root, file, content)
 	case result == lang.Amber:
 		return denied("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
 	}
 	return denied("green", "no failing test: write a failing test before changing production code")
 }
 
+// checkScaffold judges a production edit on an unscaffolded tree (#44): it
+// is allowed if the tests end red or still unscaffolded.
+func checkScaffold(l lang.Language, root, file, content string) verdict {
+	result, cause, problem := shadowResult(l, root, file, content)
+	switch {
+	case problem != "":
+		return denied("todd-error", problem)
+	case result == lang.Red, result == lang.Unscaffolded:
+		return allow("unscaffolded")
+	case result == lang.Amber:
+		return denied("amber/"+cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use")
+	}
+	return denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal")
+}
+
+// shadowResult runs the tests in a shadow copy of root, with file set to
+// content unless file is "". The project is never changed.
+func shadowResult(l lang.Language, root, file, content string) (r lang.Result, cause, problem string) {
+	shadow, err := shadowCopy(root)
+	if err != nil {
+		return 0, "", "todd could not copy the project to run the tests (" + err.Error() + ")"
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	if file != "" {
+		path := filepath.Join(shadow, file)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return 0, "", "todd could not write the shadow copy (" + err.Error() + ")"
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			return 0, "", "todd could not write the shadow copy (" + err.Error() + ")"
+		}
+	}
+	return testResult(l, shadow, true)
+}
+
 // checkTest applies a test change in a shadow copy and allows it only if
 // the tests there end red or unscaffolded.
 func checkTest(l lang.Language, root, file, content string) verdict {
-	shadow, err := shadowCopy(root)
-	if err != nil {
-		return denied("todd-error", "todd could not copy the project to check the test edit ("+err.Error()+")")
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	path := filepath.Join(shadow, file)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return denied("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
-	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		return denied("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
-	}
-	result, cause, problem := testResult(l, shadow, true)
+	result, cause, problem := shadowResult(l, root, file, content)
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)

@@ -199,6 +199,32 @@ func TestAdd(t *testing.T) {
 	}
 }
 
+// The Claude shim passes a production edit's new content on, so a scaffold
+// (#44) is judged by the tree it leaves. The scenarios are in the corpus.
+func TestScaffoldEditThroughHook(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestSub(t *testing.T) {
+	if Sub(3, 2) != 1 {
+		t.Fatal("want 1")
+	}
+}
+`,
+	})
+
+	stdout, code := hookPre(t, dir, testEditPayload(dir, "calc.go",
+		"func Add(a, b int) int { return a + b }",
+		"func Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 0 }"))
+
+	if code != 0 || stdout != "" {
+		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+	}
+}
+
 // Amber: tests fail, but not on an assertion. Never unlocks production edits.
 func TestProdEditDeniedWhileAmber(t *testing.T) {
 	cases := map[string]string{
@@ -211,14 +237,13 @@ func TestAdd(t *testing.T) {
 	m["x"] = Add(2, 3)
 }
 `,
-		"compile-error": `package calc
+		"type-error": `package calc
 
 import "testing"
 
-func TestSub(t *testing.T) {
-	if Sub(3, 2) != 1 {
-		t.Fatal("want 1")
-	}
+func TestAdd(t *testing.T) {
+	var s string = Add(2, 3)
+	_ = s
 }
 `,
 		"zero-tests": `package calc
@@ -482,13 +507,13 @@ func TestAdd(t *testing.T) {
 }
 `,
 		"nested/go.mod": "module example.com/nested\n\ngo 1.24\n",
-		"nested/n.go":   "package nested\n\nfunc N() int { return 1 }\n",
+		"nested/n.go":   "package nested\n\nfunc N(a, b int) int { return a + b }\n",
 		"nested/n_test.go": `package nested
 
 import "testing"
 
 func TestN(t *testing.T) {
-	if N() != 1 {
+	if N(1, 0) != 1 {
 		t.Fatal("want 1")
 	}
 }

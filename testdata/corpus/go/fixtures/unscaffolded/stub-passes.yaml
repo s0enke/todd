@@ -1,0 +1,21 @@
+base: calc
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(3, 3) != 0 {
+      		t.Fatal("want 0")
+      	}
+      }
+  - file: calc.go
+    append: |
+
+      func Sub(a, b int) int { return 0 }
+  - file: calc.go
+    append: |
+
+      func Sub(a, b int) int { return 7 }
+  - file: calc.go
+    old: "return 7"
+    new: "return a - b"
