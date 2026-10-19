@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -41,8 +42,11 @@ func main() {
 	}
 
 	var language lang.Language = golang.Go{}
-	if language.Classify(in.ToolInput.FilePath) == lang.Test {
-		return // test files: allowed (rules come later)
+	if language.Classify(in.ToolInput.FilePath) != lang.Production {
+		return // test files (rules come later) and non-code files: allowed
+	}
+	if projectRoot(in.ToolInput.FilePath, language.Manifest()) == "" {
+		return // not in any project: allowed
 	}
 
 	result, cause, err := runTests(language, loadConfig(), in.Cwd)
@@ -71,6 +75,18 @@ func loadConfig() config {
 		c.testTimeout = "5m"
 	}
 	return c
+}
+
+// projectRoot is the nearest folder above file holding manifest, or "".
+func projectRoot(file, manifest string) string {
+	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, manifest)); err == nil {
+			return dir
+		}
+		if dir == filepath.Dir(dir) {
+			return ""
+		}
+	}
 }
 
 // runTests runs the language's test command in dir and returns its result.

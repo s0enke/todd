@@ -8,6 +8,7 @@ type Kind int
 const (
 	Production Kind = iota + 1
 	Test
+	Other // neither (docs, config): not gated
 )
 
 // Result of a test run.
@@ -23,6 +24,8 @@ const (
 type Language interface {
 	// Classify says what the file at path is.
 	Classify(path string) Kind
+	// Manifest is the file that marks a project root (e.g. go.mod).
+	Manifest() string
 	// TestCommand runs all tests of a project, as argv.
 	TestCommand(timeout string) []string
 	// Parse reads the test command's stdout. cause says why a result is amber.

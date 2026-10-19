@@ -14,11 +14,16 @@ import (
 type Go struct{}
 
 func (Go) Classify(path string) lang.Kind {
-	if strings.HasSuffix(path, "_test.go") {
+	switch {
+	case strings.HasSuffix(path, "_test.go"):
 		return lang.Test
+	case strings.HasSuffix(path, ".go"):
+		return lang.Production
 	}
-	return lang.Production
+	return lang.Other
 }
+
+func (Go) Manifest() string { return "go.mod" }
 
 func (Go) TestCommand(timeout string) []string {
 	return []string{"go", "test", "-json", "-timeout", timeout, "./..."}
