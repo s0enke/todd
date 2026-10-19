@@ -1,18 +1,26 @@
-GO_IMAGE   := golang:1.24-bookworm
-LINT_IMAGE := golangci/golangci-lint:v2.15.0
-VULN       := golang.org/x/vuln/cmd/govulncheck@v1.9.0
-RUN        := docker run --rm -e GOTOOLCHAIN=auto -e GOCACHE=/go/cache \
-              -v $(CURDIR):/w -v todd-go:/go -w /w
-DOCKER     := $(RUN) $(GO_IMAGE)
+VULN        := golang.org/x/vuln/cmd/govulncheck@v1.9.0
+COMPOSE     := docker compose run --rm -T
+INSTALL_DIR ?= $(HOME)/.local/bin
 
-.PHONY: test lint vuln check
-test:
-	$(DOCKER) go test -count=1 ./...
+.PHONY: test lint vuln check install volume
+test: volume
+	$(COMPOSE) go go test -count=1 ./...
 
-lint:
-	$(RUN) $(LINT_IMAGE) golangci-lint run ./...
+lint: volume
+	$(COMPOSE) lint golangci-lint run ./...
 
-vuln:
-	$(DOCKER) go run $(VULN) ./...
+vuln: volume
+	$(COMPOSE) go go run $(VULN) ./...
 
 check: lint vuln test
+
+# Builds todd in Docker and installs it for the Claude plugin hooks.
+# The binary streams out via stdout, so no root-owned file lands in the tree.
+install: volume
+	mkdir -p $(INSTALL_DIR)
+	$(COMPOSE) go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd.new
+	chmod 755 $(INSTALL_DIR)/todd.new
+	mv $(INSTALL_DIR)/todd.new $(INSTALL_DIR)/todd
+
+volume:
+	@docker volume create todd-go >/dev/null
