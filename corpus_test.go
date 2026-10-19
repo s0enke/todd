@@ -21,6 +21,10 @@ import (
 
 const corpusDir = "testdata/corpus"
 
+// corpusEnv overrides the helpers' short test timeout: scenarios run in
+// parallel and compile cold, which takes longer than 2s on small CI runners.
+var corpusEnv = []string{"TODD_TEST_TIMEOUT=60s"}
+
 // corpusLanguages are the languages with an adapter.
 var corpusLanguages = []string{"go"}
 
@@ -177,7 +181,7 @@ func runScenario(t *testing.T, language, id string, sc scenario) {
 		content := applyChange(t, dir, ch)
 		before := snapshot(t, dir)
 
-		stdout, code := todd(t, dir, content, nil, "check", dir, ch.File)
+		stdout, code := todd(t, dir, content, corpusEnv, "check", dir, ch.File)
 		if code != 0 {
 			t.Fatalf("step %d: todd check exit %d: %q", i+1, code, stdout)
 		}
@@ -232,7 +236,7 @@ func applyChange(t *testing.T, dir string, ch change) string {
 
 func resultAfter(t *testing.T, dir string) string {
 	t.Helper()
-	stdout, stderr, code := toddResult(t, dir)
+	stdout, stderr, code := toddResult(t, dir, corpusEnv...)
 	if code != 0 {
 		t.Fatalf("todd result exit %d: %s", code, stderr)
 	}

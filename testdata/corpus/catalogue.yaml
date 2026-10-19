@@ -9,5 +9,32 @@ unscaffolded/missing-function:
   intent: start a new function test-first
   steps:
     - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red, pending: "#44"}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+
+unscaffolded/two-stubs:
+  intent: outside-in, a test that needs two missing functions is scaffolded one stub at a time
+  steps:
+    - {kind: edit, does: test calls two missing functions, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: stub the inner function, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: stub the outer function, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: implement the outer function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the inner function, expect: allow, cause: red, after: green}
+
+unscaffolded/stub-passes:
+  intent: a stub that already makes the test pass is not scaffolding, it skips red
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: stub returns the expected value, expect: deny, cause: scaffold-passes, after: unscaffolded}
+    - {kind: edit, does: stub returns another literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+
+unscaffolded/panic-is-not-scaffolding:
+  intent: a production edit on a tree whose test panics is denied, a panic is no missing declaration
+  steps:
+    - {kind: edit, does: production edit while a test panics, expect: deny, cause: amber/panic, after: amber/panic}
+
+unscaffolded/test-type-error-is-not-scaffolding:
+  intent: a production edit on a tree whose test has its own type error is denied
+  steps:
+    - {kind: edit, does: production edit while a test has a type error, expect: deny, cause: amber/type-error, after: amber/type-error}
