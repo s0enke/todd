@@ -913,3 +913,28 @@ func TestResultUsesTestCache(t *testing.T) {
 		t.Errorf("second run took %v, want the cached result (the test sleeps 3s)", took)
 	}
 }
+
+// A mutant that makes the tests hang counts as detected (#12). Its timeout
+// follows how long the tests take (Stryker: 1.5x + 5s), not the test
+// timeout, so it ends well inside the whole mutation run.
+func TestRefactorHangingMutant(t *testing.T) {
+	prod := "package calc\n\n// Mul adds a n times: without i++ it loops forever.\nfunc Mul(a, n int) int {\n\ts := 0\n\ti := 0\n\tfor i < n {\n\t\ts += a\n\t\ti++\n\t}\n\treturn s\n}\n"
+	test := func(name string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{"calc.go": prod, "calc_test.go": test("TestMul")})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=40s"}
+
+	stdout, code := todd(t, dir, test("TestMulByAdding"), env, "check", dir, "calc_test.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("todd check output %q: %v", stdout, err)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+}

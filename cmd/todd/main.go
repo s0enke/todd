@@ -188,6 +188,7 @@ func checkTest(l lang.Language, root, file, content string) verdict {
 // refactor step if they passed before too and still detect every mutant
 // they detected before (production files of the test file's package).
 func checkRefactor(l lang.Language, root, file, content string) verdict {
+	start := time.Now()
 	before, _, problem := shadowResult(l, root, "", "")
 	switch {
 	case problem != "":
@@ -195,12 +196,15 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	case before != lang.Green:
 		return denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
 	}
+	// A mutant's tests may take this long, then it counts as detected
+	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
+	perMutant := time.Since(start)*3/2 + 5*time.Second
 	pkg := filepath.Dir(file)
-	was, problem := detected(l, root, pkg, "", "")
+	was, problem := detected(l, root, pkg, "", "", perMutant)
 	if problem != "" {
 		return denied("todd-error", problem)
 	}
-	now, problem := detected(l, root, pkg, file, content)
+	now, problem := detected(l, root, pkg, file, content, perMutant)
 	if problem != "" {
 		return denied("todd-error", problem)
 	}
@@ -219,19 +223,15 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 
 // detected runs the mutation tool on the production files of package pkg
 // in a shadow copy of root (file set to content unless file is "") and
-// returns the mutants the tests detect.
-func detected(l lang.Language, root, pkg, file, content string) (map[lang.Mutant]bool, string) {
+// returns the mutants the tests detect, each mutant's tests given perMutant.
+func detected(l lang.Language, root, pkg, file, content string, perMutant time.Duration) (map[lang.Mutant]bool, string) {
 	shadow, problem := shadowWith(root, file, content)
 	if problem != "" {
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c := loadConfig()
-	timeout, err := time.ParseDuration(c.testTimeout)
-	if err != nil {
-		return nil, "TODD_TEST_TIMEOUT: " + err.Error()
-	}
-	argv, report := l.Mutation(pkg, timeout)
+	argv, report := l.Mutation(pkg, perMutant)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
