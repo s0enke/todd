@@ -1,2 +1,4 @@
 /tmp/
 .claude/settings.local.json
+# roborev snapshots
+/.roborev/
