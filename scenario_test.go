@@ -45,7 +45,11 @@ func fixture(t *testing.T, files map[string]string) string {
 	dir := t.TempDir()
 	files["go.mod"] = fixtureGoMod
 	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -406,4 +410,66 @@ func TestAdd(t *testing.T) {
 			}
 		})
 	}
+}
+
+// todd judges the project root of the edited file, never the session cwd
+// (e.g. Claude runs in the main checkout, the edit is in a worktree).
+func TestJudgesProjectOfEditedFile(t *testing.T) {
+	green := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`,
+	})
+	red := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 6 {
+		t.Fatal("want 6")
+	}
+}
+`,
+		"nested/go.mod": "module example.com/nested\n\ngo 1.24\n",
+		"nested/n.go":   "package nested\n\nfunc N() int { return 1 }\n",
+		"nested/n_test.go": `package nested
+
+import "testing"
+
+func TestN(t *testing.T) {
+	if N() != 1 {
+		t.Fatal("want 1")
+	}
+}
+`,
+	})
+	// payload with session cwd and an edited file that may live elsewhere
+	payload := func(cwd, file string) string {
+		return strings.Replace(editPayload(cwd, "calc.go"), filepath.Join(cwd, "calc.go"), file, 1)
+	}
+
+	t.Run("cwd green, edited project red: allow", func(t *testing.T) {
+		stdout, code := hookPre(t, green, payload(green, filepath.Join(red, "calc.go")))
+		if code != 0 || stdout != "" {
+			t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+		}
+	})
+	t.Run("cwd red, edited project green: deny", func(t *testing.T) {
+		stdout, _ := hookPre(t, red, payload(red, filepath.Join(green, "calc.go")))
+		denyReason(t, stdout)
+	})
+	t.Run("nested green module inside red project: deny", func(t *testing.T) {
+		stdout, _ := hookPre(t, red, payload(red, filepath.Join(red, "nested", "n.go")))
+		denyReason(t, stdout)
+	})
 }
