@@ -1,0 +1,21 @@
+# Toolchain for todd: make, CI and todd itself (TODD_EXEC) run through it.
+x-go: &go
+  working_dir: /w
+  volumes:
+    - .:/w
+    - todd-go:/go
+  environment:
+    GOTOOLCHAIN: auto
+    GOCACHE: /go/cache
+
+services:
+  go:
+    <<: *go
+    image: golang:1.24-bookworm
+  lint:
+    <<: *go
+    image: golangci/golangci-lint:v2.15.0
+
+volumes:
+  todd-go: # shared Go cache, reused by every worktree; created by make
+    external: true
