@@ -17,12 +17,16 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "result" {
+		printResult(golang.Go{}, os.Args[2])
+		return
+	}
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
 	case "hook post", "hook stop":
 		return // no rules yet: allow
 	default:
-		fmt.Fprintln(os.Stderr, "usage: todd hook pre|post|stop  (Claude hook JSON on stdin)")
+		fmt.Fprintln(os.Stderr, "usage: todd hook pre|post|stop  (Claude hook JSON on stdin)\n       todd result <dir>  (test result as JSON)")
 		os.Exit(2)
 	}
 
@@ -116,10 +120,21 @@ func checkTestEdit(l lang.Language, root, tool string, in toolInput) {
 	}
 }
 
-// testsOrDeny runs the tests in dir. In a shadow copy it also analyses an
-// amber result (the analysis writes files). On a test command problem it
-// writes the deny and returns ok=false.
+// testsOrDeny runs the tests in dir (see testResult). On a test command
+// problem it writes the deny and returns ok=false.
 func testsOrDeny(l lang.Language, dir string, shadow bool) (lang.Result, string, bool) {
+	result, cause, problem := testResult(l, dir, shadow)
+	if problem != "" {
+		deny("todd-error", problem)
+		return 0, "", false
+	}
+	return result, cause, true
+}
+
+// testResult runs the tests in dir. In a shadow copy it also analyses an
+// amber result (the analysis writes files). problem says why the tests
+// could not run, or is "".
+func testResult(l lang.Language, dir string, shadow bool) (r lang.Result, cause, problem string) {
 	c := loadConfig()
 	result, cause, stdout, err := runTests(l, c, dir)
 	if a := l.Analysis(stdout); err == nil && shadow && result == lang.Amber && a != nil {
@@ -127,14 +142,34 @@ func testsOrDeny(l lang.Language, dir string, shadow bool) (lang.Result, string,
 	}
 	var failed errTestCommand
 	if errors.As(err, &failed) {
-		deny("todd-error", failed.Error()+": check TODD_EXEC and that Docker or the toolchain runs")
-		return 0, "", false
+		return 0, "", failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"
 	}
 	if err != nil {
-		deny("todd-error", "todd could not run the tests ("+err.Error()+"): check that the toolchain is installed and on PATH")
-		return 0, "", false
+		return 0, "", "todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH"
 	}
-	return result, cause, true
+	return result, cause, ""
+}
+
+// printResult prints the test result of the project at dir as JSON. The
+// tests run in a shadow copy, so the analysis never touches the project.
+// A problem goes to stderr as the hook's reason, exit 1.
+func printResult(l lang.Language, dir string) {
+	problem := ""
+	shadow, err := shadowCopy(dir)
+	if err != nil {
+		problem = "todd could not copy the project (" + err.Error() + ")"
+	} else {
+		var r lang.Result
+		var cause string
+		r, cause, problem = testResult(l, shadow, true)
+		_ = os.RemoveAll(shadow)
+		if problem == "" {
+			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"result": r.String(), "cause": cause})
+			return
+		}
+	}
+	fmt.Fprintln(os.Stderr, "todd-error: "+problem)
+	os.Exit(1)
 }
 
 type config struct {

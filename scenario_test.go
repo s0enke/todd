@@ -721,3 +721,98 @@ func TestAdd(t *testing.T) {
 		})
 	}
 }
+
+// toddResult runs `todd result <dir>` and returns stdout, stderr and exit code.
+func toddResult(t *testing.T, dir string, env ...string) (string, string, int) {
+	t.Helper()
+	cmd := exec.Command(toddBin, "result", dir)
+	cmd.Env = append(append(os.Environ(), "TODD_TEST_TIMEOUT=2s"), env...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		t.Fatalf("run todd: %v", err)
+	}
+	return stdout.String(), stderr.String(), cmd.ProcessState.ExitCode()
+}
+
+// wantResult fails the test unless stdout is exactly one JSON object with
+// the given result and cause.
+func wantResult(t *testing.T, stdout, result, cause string) {
+	t.Helper()
+	var got struct{ Result, Cause string }
+	dec := json.NewDecoder(strings.NewReader(stdout))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&got); err != nil || dec.More() {
+		t.Fatalf("stdout is not one result object (%v): %q", err, stdout)
+	}
+	if got.Result != result || got.Cause != cause {
+		t.Errorf("got result %q cause %q, want %q %q", got.Result, got.Cause, result, cause)
+	}
+}
+
+// todd result prints the test result of a project, classified as the hooks
+// do, without touching the project.
+func TestResult(t *testing.T) {
+	test := func(body string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n" + body + "\n}\n"
+	}
+	for _, c := range []struct{ name, testFile, result, cause string }{
+		{"green", test(`if Add(2, 3) != 5 { t.Fatal("want 5") }`), "green", ""},
+		{"red", test(`if Add(2, 3) != 6 { t.Fatal("want 6") }`), "red", ""},
+		{"unscaffolded", test(`if Sub(3, 2) != 1 { t.Fatal("want 1") }`), "unscaffolded", ""},
+		{"type error", test(`if Add(2, 3) != "5" { t.Fatal("want 5") }`), "amber", "type-error"},
+		{"syntax error", test(`if Add(2, 3) != { t.Fatal("want 5") }`), "amber", "syntax-error"},
+		{"panic", test(`var m map[string]int; m["x"] = Add(2, 3)`), "amber", "panic"},
+		{"zero tests", "package calc\n", "amber", "zero-tests"},
+		{"timeout", "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestAdd(t *testing.T) { time.Sleep(time.Minute) }\n", "amber", "timeout"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
+
+			stdout, stderr, code := toddResult(t, dir)
+
+			if code != 0 {
+				t.Fatalf("exit %d, stderr %q", code, stderr)
+			}
+			wantResult(t, stdout, c.result, c.cause)
+			status := exec.Command("git", "status", "--porcelain", "--ignored")
+			status.Dir = dir
+			if out, err := status.Output(); err != nil || len(out) != 0 {
+				t.Errorf("project changed (%v):\n%s", err, out)
+			}
+		})
+	}
+
+	// Red only when the prefix set the env var.
+	viaPrefix := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": `package calc
+
+import (
+	"os"
+	"testing"
+)
+
+func TestAdd(t *testing.T) {
+	if os.Getenv("VIA_PREFIX") == "1" && Add(2, 3) != 6 {
+		t.Fatal("want 6")
+	}
+}
+`})
+	t.Run("through the exec prefix", func(t *testing.T) {
+		stdout, stderr, code := toddResult(t, viaPrefix, "TODD_EXEC=env VIA_PREFIX=1")
+		if code != 0 {
+			t.Fatalf("exit %d, stderr %q", code, stderr)
+		}
+		wantResult(t, stdout, "red", "")
+	})
+	t.Run("exec prefix fails", func(t *testing.T) {
+		stdout, stderr, code := toddResult(t, viaPrefix, "TODD_EXEC=false")
+		if code == 0 || stdout != "" {
+			t.Fatalf("want error exit and empty stdout, got exit %d stdout %q", code, stdout)
+		}
+		if !strings.HasPrefix(stderr, "todd-error: ") || !strings.Contains(stderr, "TODD_EXEC") {
+			t.Errorf("stderr %q should be the hook's todd-error reason", stderr)
+		}
+	})
+}
