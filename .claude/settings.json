@@ -1,6 +1,6 @@
 {
   "env": {
-    "TODD_EXEC": "docker compose run --rm -T go"
+    "TODD_EXEC": "docker compose -p todd-shadow run --rm -T go"
   },
   "hooks": {
     "PreToolUse": [
