@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,12 +22,20 @@ func main() {
 		printResult(golang.Go{}, os.Args[2])
 		return
 	}
+	if len(os.Args) == 4 && os.Args[1] == "check" {
+		v := denied("todd-error", "todd could not read the new content from stdin")
+		if content, err := io.ReadAll(os.Stdin); err == nil {
+			v = check(golang.Go{}, os.Args[2], os.Args[3], string(content))
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(v)
+		return
+	}
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
 	case "hook post", "hook stop":
 		return // no rules yet: allow
 	default:
-		fmt.Fprintln(os.Stderr, "usage: todd hook pre|post|stop  (Claude hook JSON on stdin)\n       todd result <dir>  (test result as JSON)")
+		fmt.Fprintln(os.Stderr, "usage: todd hook pre|post|stop  (Claude hook JSON on stdin)\n       todd result <dir>  (test result as JSON)\n       todd check <dir> <file>  (new content on stdin; verdict as JSON)")
 		os.Exit(2)
 	}
 
@@ -45,90 +54,100 @@ func main() {
 		return // not a file edit: allowed
 	}
 
+	// Claude shim: turn the edit into file + new content, then ask the core.
 	var language lang.Language = golang.Go{}
-	kind := language.Classify(in.ToolInput.FilePath)
-	if kind == lang.Other {
+	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return // docs, config: allowed
 	}
 	root := projectRoot(in.ToolInput.FilePath, language.Manifest())
 	if root == "" {
 		return // not in any project: allowed
 	}
-	if kind == lang.Test {
-		checkTestEdit(language, root, in.ToolName, in.ToolInput)
-		return
-	}
-
-	result, cause, ok := testsOrDeny(language, root, false)
-	if !ok {
-		return
-	}
-	switch result {
-	case lang.Red:
-		return // allow: empty stdout
-	case lang.Amber:
-		deny("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
-	default:
-		deny("green", "no failing test: write a failing test before changing production code")
-	}
-}
-
-// checkTestEdit applies a test edit in a shadow copy and allows it only if
-// the tests there end red.
-func checkTestEdit(l lang.Language, root, tool string, in toolInput) {
-	shadow, err := shadowCopy(root)
-	if err != nil {
-		deny("todd-error", "todd could not copy the project to check the test edit ("+err.Error()+")")
-		return
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	rel, err := filepath.Rel(root, in.FilePath)
+	rel, err := filepath.Rel(root, in.ToolInput.FilePath)
 	if err != nil {
 		deny("todd-error", "todd could not place the edited file in the project ("+err.Error()+")")
 		return
 	}
-	file := filepath.Join(shadow, rel)
-	before, err := os.ReadFile(file)
-	if err != nil && (tool != "Write" || !errors.Is(err, os.ErrNotExist)) {
-		deny("todd-error", "todd could not read the edited test file ("+err.Error()+")")
-		return
+	// Production changes are judged by the tests now, not by their content
+	// (until the refactor rule, #12), so only test edits are applied.
+	after := ""
+	if language.Classify(in.ToolInput.FilePath) == lang.Test {
+		before, err := os.ReadFile(in.ToolInput.FilePath)
+		if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
+			deny("todd-error", "todd could not read the edited test file ("+err.Error()+")")
+			return
+		}
+		if after, err = applyTool(in.ToolName, string(before), in.ToolInput); err != nil {
+			deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
+			return
+		}
 	}
-	after, err := applyTool(tool, string(before), in)
-	if err != nil {
-		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
-		return
-	}
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		deny("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
-		return
-	}
-	if err := os.WriteFile(file, []byte(after), 0o644); err != nil {
-		deny("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
-		return
-	}
-	result, cause, ok := testsOrDeny(l, shadow, true)
-	if !ok {
-		return
-	}
-	switch result {
-	case lang.Red, lang.Unscaffolded:
-		return // allow
-	case lang.Amber:
-		deny("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
-	default:
-		deny("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
+	if v := check(language, root, rel, after); v.Verdict == "deny" {
+		deny(v.Cause, v.Reason)
 	}
 }
 
-// testsOrDeny runs the tests in dir (see testResult). On a test command
-// problem it writes the deny and returns ok=false.
-func testsOrDeny(l lang.Language, dir string, shadow bool) (lang.Result, string, bool) {
-	result, cause, problem := testResult(l, dir, shadow)
-	if problem != "" {
-		deny("todd-error", problem)
-		return 0, "", false
+// verdict is todd's decision on one proposed file change.
+type verdict struct {
+	Verdict string `json:"verdict"` // allow or deny
+	Cause   string `json:"cause"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+func allow(cause string) verdict          { return verdict{"allow", cause, ""} }
+func denied(cause, reason string) verdict { return verdict{"deny", cause, reason} }
+
+// check is todd's harness-free core: may file (relative to the project
+// root) get this new content? The project is never changed.
+func check(l lang.Language, root, file, content string) verdict {
+	if !filepath.IsLocal(file) {
+		return denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
-	return result, cause, true
+	switch l.Classify(file) {
+	case lang.Other:
+		return allow("other")
+	case lang.Test:
+		return checkTest(l, root, file, content)
+	}
+	result, cause, problem := testResult(l, root, false)
+	switch {
+	case problem != "":
+		return denied("todd-error", problem)
+	case result == lang.Red:
+		return allow("red")
+	case result == lang.Amber:
+		return denied("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
+	}
+	return denied("green", "no failing test: write a failing test before changing production code")
+}
+
+// checkTest applies a test change in a shadow copy and allows it only if
+// the tests there end red or unscaffolded.
+func checkTest(l lang.Language, root, file, content string) verdict {
+	shadow, err := shadowCopy(root)
+	if err != nil {
+		return denied("todd-error", "todd could not copy the project to check the test edit ("+err.Error()+")")
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	path := filepath.Join(shadow, file)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return denied("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return denied("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
+	}
+	result, cause, problem := testResult(l, shadow, true)
+	switch {
+	case problem != "":
+		return denied("todd-error", problem)
+	case result == lang.Red:
+		return allow("red")
+	case result == lang.Unscaffolded:
+		return allow("unscaffolded")
+	case result == lang.Amber:
+		return denied("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
+	}
+	return denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
 }
 
 // testResult runs the tests in dir. In a shadow copy it also analyses an
