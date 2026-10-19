@@ -11,7 +11,7 @@ a test fails on an assertion. Docs, config and test files are not gated.
 2. Install the guard binary: `make install` (builds in Docker into `~/.local/bin/todd`).
 3. Open the repo in Claude Code and trust it. The committed `.claude/settings.json`
    holds todd's hooks (the same as the plugin's `hooks/hooks.json`, a test keeps
-   them identical) and sets `TODD_EXEC=docker compose run --rm -T go`, so tests
+   them identical) and sets `TODD_EXEC=docker compose -p todd-shadow run --rm -T go`, so tests
    run in the compose `go` service. No plugin install: hook changes apply on the
    next Claude start.
 

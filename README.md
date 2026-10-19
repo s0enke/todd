@@ -27,9 +27,12 @@ If `todd` is missing or crashes, the hook exits 2 and the edit is blocked.
 Set `TODD_EXEC` to a command prefix and todd runs every tool through it, from
 the project root (the folder with `go.mod`), e.g.
 
-    TODD_EXEC="docker compose run --rm -T go"
+    TODD_EXEC="docker compose -p myproject-todd run --rm -T go"
 
-The container's working directory must be the project root. Set it in the
+The container's working directory must be the project root. todd runs tests in
+temporary copies of the project; without `-p`, Compose names a new project (and
+network) after each copy and `run --rm` leaves the networks behind until Docker
+runs out of address pools. A fixed project name makes all runs share one network. Set it in the
 project's `.claude/settings.json` under `env`. If the command fails before any
 test runs (Docker unreachable, unknown service), todd denies with
 "test command failed (exit N): ..." and the last stderr lines.
