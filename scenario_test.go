@@ -627,3 +627,49 @@ func TestProjectHooksMatchPluginHooks(t *testing.T) {
 		t.Errorf("hooks differ:\nplugin:  %s\nproject: %s", p, q)
 	}
 }
+
+// A test that expects an error or panic and does not get it fails on its own
+// check: real red. (An unexpected panic is amber: see TestProdEditDeniedWhileAmber.)
+func TestExpectedErrorNotRaisedIsRed(t *testing.T) {
+	prod := `package calc
+
+func Parse(s string) (int, error) { return len(s), nil }
+
+func Positive(n int) int { return n }
+`
+	cases := map[string]string{
+		"error not returned": `package calc
+
+import "testing"
+
+func TestParseEmpty(t *testing.T) {
+	if _, err := Parse(""); err == nil {
+		t.Fatal("want error for empty input")
+	}
+}
+`,
+		"panic not raised": `package calc
+
+import "testing"
+
+func TestPositivePanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("want panic for negative input")
+		}
+	}()
+	Positive(-1)
+}
+`,
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prod, "calc_test.go": test})
+			payload := testEditPayload(dir, "calc.go", "return len(s), nil", "return 0, nil")
+			stdout, code := hookPre(t, dir, payload)
+			if code != 0 || stdout != "" {
+				t.Fatalf("want allow (red), got exit %d stdout %q", code, stdout)
+			}
+		})
+	}
+}
