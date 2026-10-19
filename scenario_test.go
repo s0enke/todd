@@ -375,3 +375,35 @@ func TestAdd(t *testing.T) {
 		t.Errorf("reason %q should say there is no failing test", reason)
 	}
 }
+
+// Only production code needs red: docs/config edits and files outside any
+// project root pass through on a green tree.
+func TestNonCodeEditAllowed(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		t.Fatal("want 5")
+	}
+}
+`,
+	})
+	outside := t.TempDir() // no go.mod above it
+	for name, file := range map[string]string{
+		"markdown":        filepath.Join(dir, "README.md"),
+		"yaml":            filepath.Join(dir, "config.yaml"),
+		"outside project": filepath.Join(outside, "notes.go"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			payload := strings.Replace(editPayload(dir, "calc.go"), filepath.Join(dir, "calc.go"), file, 1)
+			stdout, code := hookPre(t, dir, payload)
+			if code != 0 || stdout != "" {
+				t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+			}
+		})
+	}
+}
