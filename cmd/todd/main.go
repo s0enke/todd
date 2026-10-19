@@ -31,7 +31,7 @@ func main() {
 		ToolInput toolInput `json:"tool_input"`
 	}
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
-		deny("todd could not parse the hook input (" + err.Error() + "): check the todd hook configuration")
+		deny("todd-error", "todd could not parse the hook input ("+err.Error()+"): check the todd hook configuration")
 		return
 	}
 
@@ -63,9 +63,9 @@ func main() {
 	case lang.Red:
 		return // allow: empty stdout
 	case lang.Amber:
-		deny("tests are amber (" + cause + "), not red: make a test fail on an assertion before changing production code")
+		deny("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
 	default:
-		deny("no failing test: write a failing test before changing production code")
+		deny("green", "no failing test: write a failing test before changing production code")
 	}
 }
 
@@ -74,32 +74,32 @@ func main() {
 func checkTestEdit(l lang.Language, root, tool string, in toolInput) {
 	shadow, err := shadowCopy(root)
 	if err != nil {
-		deny("todd could not copy the project to check the test edit (" + err.Error() + ")")
+		deny("todd-error", "todd could not copy the project to check the test edit ("+err.Error()+")")
 		return
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	rel, err := filepath.Rel(root, in.FilePath)
 	if err != nil {
-		deny("todd could not place the edited file in the project (" + err.Error() + ")")
+		deny("todd-error", "todd could not place the edited file in the project ("+err.Error()+")")
 		return
 	}
 	file := filepath.Join(shadow, rel)
 	before, err := os.ReadFile(file)
 	if err != nil && (tool != "Write" || !errors.Is(err, os.ErrNotExist)) {
-		deny("todd could not read the edited test file (" + err.Error() + ")")
+		deny("todd-error", "todd could not read the edited test file ("+err.Error()+")")
 		return
 	}
 	after, err := applyTool(tool, string(before), in)
 	if err != nil {
-		deny("todd could not apply the edit (" + err.Error() + "): check the edit")
+		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		deny("todd could not write the shadow copy (" + err.Error() + ")")
+		deny("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
 		return
 	}
 	if err := os.WriteFile(file, []byte(after), 0o644); err != nil {
-		deny("todd could not write the shadow copy (" + err.Error() + ")")
+		deny("todd-error", "todd could not write the shadow copy ("+err.Error()+")")
 		return
 	}
 	result, cause, ok := testsOrDeny(l, shadow, true)
@@ -110,9 +110,9 @@ func checkTestEdit(l lang.Language, root, tool string, in toolInput) {
 	case lang.Red, lang.Unscaffolded:
 		return // allow
 	case lang.Amber:
-		deny("after this test edit the tests are amber (" + cause + "), not red: the new test must fail on an assertion")
+		deny("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
 	default:
-		deny("test passes without new code: a new or changed test must fail on an assertion first")
+		deny("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
 	}
 }
 
@@ -127,11 +127,11 @@ func testsOrDeny(l lang.Language, dir string, shadow bool) (lang.Result, string,
 	}
 	var failed errTestCommand
 	if errors.As(err, &failed) {
-		deny(failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs")
+		deny("todd-error", failed.Error()+": check TODD_EXEC and that Docker or the toolchain runs")
 		return 0, "", false
 	}
 	if err != nil {
-		deny("todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH")
+		deny("todd-error", "todd could not run the tests ("+err.Error()+"): check that the toolchain is installed and on PATH")
 		return 0, "", false
 	}
 	return result, cause, true
@@ -274,9 +274,11 @@ func tail(s string, n int) string {
 	return strings.Join(lines, " | ")
 }
 
-// deny writes a Claude PreToolUse deny decision. Exit code stays 0.
+// deny writes a Claude PreToolUse deny decision. The reason starts with the
+// cause code, so tools compare the code, never the prose. Exit code stays 0.
 // If stdout fails, exit 2 (blocking error) so the edit is still denied.
-func deny(reason string) {
+func deny(cause, prose string) {
+	reason := cause + ": " + prose
 	err := json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":            "PreToolUse",

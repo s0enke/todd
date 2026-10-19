@@ -143,6 +143,17 @@ func denyReason(t *testing.T, stdout string) string {
 	return h.PermissionDecisionReason
 }
 
+// wantCause fails the test unless stdout is a deny whose reason starts with
+// the cause code. It returns the reason.
+func wantCause(t *testing.T, stdout, code string) string {
+	t.Helper()
+	reason := denyReason(t, stdout)
+	if !strings.HasPrefix(reason, code+": ") {
+		t.Errorf("reason %q should start with cause %q", reason, code)
+	}
+	return reason
+}
+
 func TestProdEditDeniedWhileAllTestsPass(t *testing.T) {
 	dir := fixture(t, map[string]string{
 		"calc.go": prodAdd,
@@ -163,9 +174,7 @@ func TestAdd(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	if reason := denyReason(t, stdout); !strings.Contains(reason, "no failing test") {
-		t.Errorf("reason %q should say there is no failing test", reason)
-	}
+	wantCause(t, stdout, "green")
 }
 
 func TestProdEditAllowedWhenTestFailsOnAssertion(t *testing.T) {
@@ -202,7 +211,7 @@ func TestAdd(t *testing.T) {
 	m["x"] = Add(2, 3)
 }
 `,
-		"compile": `package calc
+		"compile-error": `package calc
 
 import "testing"
 
@@ -212,7 +221,7 @@ func TestSub(t *testing.T) {
 	}
 }
 `,
-		"zero tests": `package calc
+		"zero-tests": `package calc
 `,
 		"timeout": `package calc
 
@@ -238,9 +247,7 @@ func TestAdd(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("exit code = %d, want 0", code)
 			}
-			if reason := denyReason(t, stdout); !strings.Contains(reason, name) {
-				t.Errorf("reason %q should name the cause %q", reason, name)
-			}
+			wantCause(t, stdout, "amber/"+name)
 		})
 	}
 }
@@ -258,15 +265,15 @@ func TestAdd(t *testing.T) {
 }
 `
 	cases := []struct {
-		name, old, new, want string // want "" = allow, else deny reason part
+		name, old, new, want string // want "" = allow, else deny cause
 	}{
-		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "passes without new code"},
+		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "test-passes"},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
-		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber (type error)"},
-		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber (syntax error)"},
+		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber/type-error"},
+		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber/syntax-error"},
 		{"ends unscaffolded: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", ""},
-		{"old string missing", "Add(9, 9)", "Add(1, 1)", "old_string not found"},
-		{"old string not unique", "5", "6", "not unique"},
+		{"old string missing", "Add(9, 9)", "Add(1, 1)", "edit-not-applicable"},
+		{"old string not unique", "5", "6", "edit-not-applicable"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -278,8 +285,8 @@ func TestAdd(t *testing.T) {
 				if code != 0 || stdout != "" {
 					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
 				}
-			} else if reason := denyReason(t, stdout); !strings.Contains(reason, c.want) {
-				t.Errorf("reason %q should contain %q", reason, c.want)
+			} else {
+				wantCause(t, stdout, c.want)
 			}
 			if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.go")); string(b) != green {
 				t.Errorf("the check changed the working tree:\n%s", b)
@@ -308,9 +315,7 @@ func TestAdd(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
-		if reason := denyReason(t, stdout); !strings.Contains(reason, "hook input") {
-			t.Errorf("reason %q should say the hook input is invalid", reason)
-		}
+		wantCause(t, stdout, "todd-error")
 	})
 	t.Run("go test cannot run", func(t *testing.T) {
 		dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": redTest})
@@ -320,7 +325,7 @@ func TestAdd(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
-		if reason := denyReason(t, stdout); !strings.Contains(reason, "go: not found") {
+		if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "go: not found") {
 			t.Errorf("reason %q should say go was not found", reason)
 		}
 	})
@@ -413,9 +418,7 @@ func TestAdd(t *testing.T) {
 
 	stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
 
-	if reason := denyReason(t, stdout); !strings.Contains(reason, "no failing test") {
-		t.Errorf("reason %q should say there is no failing test", reason)
-	}
+	wantCause(t, stdout, "green")
 }
 
 // Only production code needs red: docs/config edits and files outside any
@@ -504,11 +507,11 @@ func TestN(t *testing.T) {
 	})
 	t.Run("cwd red, edited project green: deny", func(t *testing.T) {
 		stdout, _ := hookPre(t, red, payload(red, filepath.Join(green, "calc.go")))
-		denyReason(t, stdout)
+		wantCause(t, stdout, "green")
 	})
 	t.Run("nested green module inside red project: deny", func(t *testing.T) {
 		stdout, _ := hookPre(t, red, payload(red, filepath.Join(red, "nested", "n.go")))
-		denyReason(t, stdout)
+		wantCause(t, stdout, "green")
 	})
 }
 
@@ -540,9 +543,7 @@ func TestAdd(t *testing.T) {
 	})
 	t.Run("no prefix: host", func(t *testing.T) {
 		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
-		if reason := denyReason(t, stdout); !strings.Contains(reason, "no failing test") {
-			t.Errorf("reason %q should say there is no failing test", reason)
-		}
+		wantCause(t, stdout, "green")
 	})
 	for name, prefix := range map[string]string{
 		"failing prefix": "false",
@@ -550,17 +551,14 @@ func TestAdd(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC="+prefix)
-			reason := denyReason(t, stdout)
-			for _, want := range []string{"test command failed", "exit ", "TODD_EXEC"} {
-				if !strings.Contains(reason, want) {
-					t.Errorf("reason %q should contain %q", reason, want)
-				}
+			if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "TODD_EXEC") {
+				t.Errorf("reason %q should point to TODD_EXEC", reason)
 			}
 		})
 	}
 	t.Run("stderr tail in reason", func(t *testing.T) {
 		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC=no-such-todd-command")
-		if reason := denyReason(t, stdout); !strings.Contains(reason, "not found") {
+		if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "not found") {
 			t.Errorf("reason %q should show the shell's 'not found'", reason)
 		}
 	})
@@ -591,9 +589,7 @@ func TestAdd(t *testing.T) {
 	if took := time.Since(start); took > 30*time.Second {
 		t.Errorf("took %s, want todd to give up well before the hook timeout", took)
 	}
-	if reason := denyReason(t, stdout); !strings.Contains(reason, "timeout") {
-		t.Errorf("reason %q should say timeout", reason)
-	}
+	wantCause(t, stdout, "amber/timeout")
 	pid, err := os.ReadFile(pidFile)
 	if err != nil {
 		t.Fatal(err)
@@ -699,17 +695,17 @@ func TestAdd(t *testing.T) {
 	cases := []struct {
 		name, tool string
 		input      map[string]any
-		want       string // "" = allow
+		want       string // "" = allow, else deny cause
 	}{
 		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, ""},
-		{"write green", "Write", map[string]any{"content": green + "\n"}, "passes without new code"},
+		{"write green", "Write", map[string]any{"content": green + "\n"}, "test-passes"},
 		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "!= 5", "new_string": "!= 7"},
 			{"old_string": "want 5", "new_string": "want 7"},
 		}}, ""},
 		{"multiedit green", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "want 5", "new_string": "want five"},
-		}}, "passes without new code"},
+		}}, "test-passes"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -719,8 +715,8 @@ func TestAdd(t *testing.T) {
 				if code != 0 || stdout != "" {
 					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
 				}
-			} else if reason := denyReason(t, stdout); !strings.Contains(reason, c.want) {
-				t.Errorf("reason %q should contain %q", reason, c.want)
+			} else {
+				wantCause(t, stdout, c.want)
 			}
 		})
 	}

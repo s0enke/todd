@@ -37,7 +37,9 @@ type Language interface {
 	Manifest() string
 	// TestCommand runs all tests of a project, as argv.
 	TestCommand(timeout string) []string
-	// Parse reads the test command's stdout. cause says why a result is amber.
+	// Parse reads the test command's stdout. cause says why a result is amber,
+	// as a code from the fixed list (e.g. "syntax-error"; deny reasons show it
+	// as "amber/syntax-error").
 	Parse(stdout []byte) (r Result, cause string)
 	// Analysis says what to run to look closer at an amber test run (given
 	// its stdout), or nil.

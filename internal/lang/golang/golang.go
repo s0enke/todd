@@ -65,9 +65,9 @@ func scan(stdout []byte) (r lang.Result, cause string, failedBuilds []string) {
 	}
 	switch {
 	case len(failedBuilds) > 0:
-		return lang.Amber, "compile error", failedBuilds
+		return lang.Amber, "compile-error", failedBuilds
 	case !ran:
-		return lang.Amber, "zero tests", nil
+		return lang.Amber, "zero-tests", nil
 	case failed:
 		return lang.Red, "", nil
 	}
@@ -101,13 +101,13 @@ func (Go) ParseAnalysis(stdout []byte) (lang.Result, string, error) {
 	for _, e := range out.Errors {
 		switch e.Kind {
 		case "syntax":
-			return lang.Amber, "syntax error", nil
+			return lang.Amber, "syntax-error", nil
 		case "other":
-			return lang.Amber, "type error", nil
+			return lang.Amber, "type-error", nil
 		}
 	}
 	if len(out.Errors) == 0 {
-		return lang.Amber, "compile error", nil
+		return lang.Amber, "compile-error", nil
 	}
 	return lang.Unscaffolded, "", nil
 }
