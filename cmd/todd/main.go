@@ -24,7 +24,6 @@ func main() {
 	}
 
 	var in struct {
-		Cwd       string `json:"cwd"`
 		ToolName  string `json:"tool_name"`
 		ToolInput struct {
 			FilePath string `json:"file_path"`
@@ -45,11 +44,12 @@ func main() {
 	if language.Classify(in.ToolInput.FilePath) != lang.Production {
 		return // test files (rules come later) and non-code files: allowed
 	}
-	if projectRoot(in.ToolInput.FilePath, language.Manifest()) == "" {
+	root := projectRoot(in.ToolInput.FilePath, language.Manifest())
+	if root == "" {
 		return // not in any project: allowed
 	}
 
-	result, cause, err := runTests(language, loadConfig(), in.Cwd)
+	result, cause, err := runTests(language, loadConfig(), root)
 	if err != nil {
 		deny("todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH")
 		return
