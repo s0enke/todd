@@ -263,6 +263,7 @@ func TestAdd(t *testing.T) {
 		{"ends green", `t.Fatal("want 5")`, `t.Fatal("want five")`, "passes without new code"},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
 		{"ends amber", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber (compile error)"},
+		{"ends unscaffolded: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", ""},
 		{"old string missing", "Add(9, 9)", "Add(1, 1)", "old_string not found"},
 		{"old string not unique", "5", "6", "not unique"},
 	}
