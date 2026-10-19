@@ -200,6 +200,17 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
 	perMutant := time.Since(start)*3/2 + 5*time.Second
 	pkg := filepath.Dir(file)
+	entries, err := os.ReadDir(filepath.Join(root, pkg))
+	if err != nil {
+		return denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
+	}
+	production := false
+	for _, e := range entries {
+		production = production || (!e.IsDir() && l.Classify(e.Name()) == lang.Production)
+	}
+	if !production {
+		return denied("no-production-code", "the package of "+file+" has no production code, so no mutants show whether this edit weakens the tests (cross-package tests: #74): test refactors here are not judged yet")
+	}
 	type mutationRun struct {
 		detected map[lang.Mutant]bool
 		problem  string
