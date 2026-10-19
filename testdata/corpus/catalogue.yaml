@@ -118,6 +118,11 @@ refactor/old-survivors:
   steps:
     - {kind: edit, does: rename the weak test, expect: allow, cause: refactor, after: green}
 
+refactor/test-only-package:
+  intent: a test refactor in a package without production code cannot be judged by mutants (cross-package tests, #74), so it is denied  # todd's own suite, 2026-10-19
+  steps:
+    - {kind: edit, does: rename a test in a test-only package, expect: deny, cause: no-production-code, after: green}
+
 refactor/remove-redundant-check:
   intent: remove a check another test already makes  # maintainer, 2026-10-19
   steps:

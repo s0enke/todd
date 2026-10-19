@@ -1,0 +1,21 @@
+base: calc
+files:
+  # Tests calc from outside, like an end-to-end suite: e2e has no production files.
+  e2e/e2e_test.go: |
+    package e2e
+
+    import (
+    	"testing"
+
+    	"example.com/calc"
+    )
+
+    func TestAdd(t *testing.T) {
+    	if calc.Add(2, 3) != 5 {
+    		t.Fatal("want 5")
+    	}
+    }
+steps:
+  - file: e2e/e2e_test.go
+    old: "func TestAdd("
+    new: "func TestAddFromOutside("
