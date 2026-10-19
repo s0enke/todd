@@ -1,0 +1,35 @@
+{
+  "description": "todd: every hook calls the todd binary. `|| exit 2` makes a missing or crashed todd block (fail closed).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "todd hook pre || exit 2", "timeout": 600 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "todd hook post || exit 2", "timeout": 600 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "todd hook stop || exit 2", "timeout": 600 }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "todd hook stop || exit 2", "timeout": 600 }
+        ]
+      }
+    ]
+  }
+}

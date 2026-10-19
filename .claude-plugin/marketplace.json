@@ -1,0 +1,16 @@
+{
+  "name": "todd",
+  "owner": {
+    "name": "Soenke Ruempler"
+  },
+  "metadata": {
+    "description": "todd: deterministic TDD enforcement for AI coding agents."
+  },
+  "plugins": [
+    {
+      "name": "todd",
+      "source": "./",
+      "description": "Deterministic TDD enforcement: production edits only while a test fails on an assertion."
+    }
+  ]
+}

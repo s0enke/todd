@@ -12,8 +12,18 @@ import (
 )
 
 func main() {
+	switch strings.Join(os.Args[1:], " ") {
+	case "hook pre":
+	case "hook post", "hook stop":
+		return // no rules yet: allow
+	default:
+		fmt.Fprintln(os.Stderr, "usage: todd hook pre|post|stop  (Claude hook JSON on stdin)")
+		os.Exit(2)
+	}
+
 	var in struct {
 		Cwd       string `json:"cwd"`
+		ToolName  string `json:"tool_name"`
 		ToolInput struct {
 			FilePath string `json:"file_path"`
 		} `json:"tool_input"`
@@ -21,6 +31,12 @@ func main() {
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
 		deny("todd could not parse the hook input (" + err.Error() + "): check the todd hook configuration")
 		return
+	}
+
+	switch in.ToolName {
+	case "Edit", "Write", "MultiEdit", "NotebookEdit":
+	default:
+		return // not a file edit: allowed
 	}
 
 	if strings.HasSuffix(in.ToolInput.FilePath, "_test.go") {
