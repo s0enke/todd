@@ -71,8 +71,10 @@ type Language interface {
 	Analysis(testStdout []byte) *Analysis
 	// ParseAnalysis reads the analysis' stdout.
 	ParseAnalysis(stdout []byte) (r Result, cause string, err error)
-	// TestsIn names the tests a test file with this content declares.
-	TestsIn(src []byte) ([]string, error)
+	// Tests maps the tests a test file with this content declares to their
+	// source in a fixed form, so two versions of a test compare equal if
+	// only its formatting or comments changed.
+	Tests(src []byte) (map[string]string, error)
 	// NonTests prints everything in a test file but its tests (helpers,
 	// setup), so two versions compare equal if only tests changed.
 	NonTests(src []byte) (string, error)

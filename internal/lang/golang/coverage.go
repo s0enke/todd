@@ -14,17 +14,23 @@ import (
 	"strings"
 )
 
-// TestsIn names the top-level Test functions of a _test.go file, except
-// TestMain.
-func (Go) TestsIn(src []byte) ([]string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), "", src, parser.SkipObjectResolution)
+// Tests maps the top-level Test functions of a _test.go file (except
+// TestMain) to their source text, doc comment (directives) included.
+func (Go) Tests(src []byte) (map[string]string, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
 	if err != nil {
 		return nil, err
 	}
-	var tests []string
+	tests := map[string]string{}
 	for _, d := range f.Decls {
 		if isTest(d) {
-			tests = append(tests, d.(*ast.FuncDecl).Name.Name)
+			fn := d.(*ast.FuncDecl)
+			start := fn.Pos()
+			if fn.Doc != nil {
+				start = fn.Doc.Pos()
+			}
+			tests[fn.Name.Name] = string(src[fset.Position(start).Offset:fset.Position(fn.End()).Offset])
 		}
 	}
 	return tests, nil
