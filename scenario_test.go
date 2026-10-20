@@ -229,8 +229,10 @@ func TestSub(t *testing.T) {
 	}
 }
 
-// Amber: tests fail, but not on an assertion. Never unlocks production edits.
-func TestProdEditDeniedWhileAmber(t *testing.T) {
+// Amber: tests fail, but not on an assertion. Broken code (panic, type
+// error) lets production edits pass through (#76); zero tests or a timeout
+// never unlock them: no test can say red.
+func TestProdEditWhileAmber(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
 		"panic": `package calc
@@ -277,7 +279,14 @@ func TestAdd(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("exit code = %d, want 0", code)
 			}
-			wantCause(t, stdout, "amber/"+name)
+			switch name {
+			case "panic", "type-error":
+				if stdout != "" {
+					t.Errorf("want allow, got %q", stdout)
+				}
+			default:
+				wantCause(t, stdout, "amber/"+name)
+			}
 		})
 	}
 }
