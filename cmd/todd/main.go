@@ -232,7 +232,7 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	if !production {
 		return denied("no-production-code", "the package of "+file+" has no production code, so no mutants show whether this edit weakens the tests (cross-package tests: #74): test refactors here are not judged yet")
 	}
-	funcs, problem := covered(l, root, pkg, file)
+	funcs, problem := covered(l, root, pkg, file, content)
 	if problem != "" {
 		return denied("todd-error", problem)
 	}
@@ -267,14 +267,26 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 
 // covered names the functions of package pkg that the tests of file (its
 // content before the edit) run (#81), or nil for the whole package: a new
-// file, no tests in it, or nothing covered.
-func covered(l lang.Language, root, pkg, file string) (funcs []string, problem string) {
+// file, an edit to more than its tests (helpers other tests may use), no
+// tests in it, or nothing covered.
+func covered(l lang.Language, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ""
 	}
 	if err != nil {
 		return nil, "todd could not read " + file + " (" + err.Error() + ")"
+	}
+	was, err := l.NonTests(old)
+	if err != nil {
+		return nil, "todd could not read " + file + " (" + err.Error() + ")"
+	}
+	now, err := l.NonTests([]byte(content))
+	if err != nil {
+		return nil, "todd could not read the new " + file + " (" + err.Error() + ")"
+	}
+	if was != now {
+		return nil, ""
 	}
 	tests, err := l.TestsIn(old)
 	if err != nil {

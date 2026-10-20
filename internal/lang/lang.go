@@ -73,6 +73,9 @@ type Language interface {
 	ParseAnalysis(stdout []byte) (r Result, cause string, err error)
 	// TestsIn names the tests a test file with this content declares.
 	TestsIn(src []byte) ([]string, error)
+	// NonTests prints everything in a test file but its tests (helpers,
+	// setup), so two versions compare equal if only tests changed.
+	NonTests(src []byte) (string, error)
 	// Coverage runs the named tests of the package in dir (relative to the
 	// project root) with coverage. It writes its profile to the file
 	// profile (relative to the root).

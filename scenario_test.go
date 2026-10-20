@@ -1065,6 +1065,31 @@ func TestRefactorMutationRunsInParallel(t *testing.T) {
 	}
 }
 
+// A test edit that changes more than Test functions (here a helper other
+// test files use) is judged on the whole package (#81): TestSub no longer
+// checks anything, though the edited file's own tests cover only Add.
+func TestRefactorOfSharedHelperMutatesWholePackage(t *testing.T) {
+	t.Parallel()
+	helper := "func check(t *testing.T, got, want int) {\n\tt.Helper()\n\tif got != want {\n\t\tt.Fatalf(\"got %d, want %d\", got, want)\n\t}\n}\n"
+	dir := fixture(t, map[string]string{
+		"add.go":      prodAdd,
+		"sub.go":      "package calc\n\nfunc Sub(a, b int) int { return a - b }\n",
+		"add_test.go": "package calc\n\nimport \"testing\"\n\n" + helper + "\nfunc TestAdd(t *testing.T) {\n\tcheck(t, Add(2, 3), 5)\n}\n",
+		"sub_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tcheck(t, Sub(3, 2), 1)\n}\n",
+	})
+	edited := "package calc\n\nimport \"testing\"\n\nfunc check(t *testing.T, got, want int) {}\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+
+	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "add_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "test-weakened" {
+		t.Errorf("got %s %q (reason %q), want deny \"test-weakened\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A test refactor mutates only the code the edited file's tests cover
 // (#81), not every production file of the package. The exec prefix
 // appends each mutation report to a log.

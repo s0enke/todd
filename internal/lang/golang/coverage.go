@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/parser"
+	"go/printer"
 	"go/token"
 	"path/filepath"
 	"sort"
@@ -22,12 +23,39 @@ func (Go) TestsIn(src []byte) ([]string, error) {
 	}
 	var tests []string
 	for _, d := range f.Decls {
-		fn, ok := d.(*ast.FuncDecl)
-		if ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain" {
-			tests = append(tests, fn.Name.Name)
+		if isTest(d) {
+			tests = append(tests, d.(*ast.FuncDecl).Name.Name)
 		}
 	}
 	return tests, nil
+}
+
+func isTest(d ast.Decl) bool {
+	fn, ok := d.(*ast.FuncDecl)
+	return ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain"
+}
+
+// NonTests prints everything in a _test.go file but its Test functions
+// (package, imports, helpers, TestMain), one declaration after the other,
+// without comments.
+func (Go) NonTests(src []byte) (string, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString("package " + f.Name.Name + "\n")
+	for _, d := range f.Decls {
+		if isTest(d) {
+			continue
+		}
+		if err := printer.Fprint(&b, fset, d); err != nil {
+			return "", err
+		}
+		b.WriteString("\n")
+	}
+	return b.String(), nil
 }
 
 // Coverage runs the named tests of the package in dir with a coverprofile.
