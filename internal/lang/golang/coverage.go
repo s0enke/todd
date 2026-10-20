@@ -37,23 +37,41 @@ func isTest(d ast.Decl) bool {
 
 // NonTests prints everything in a _test.go file but its Test functions
 // (package, imports, helpers, TestMain), one declaration after the other,
-// without comments.
+// then the comments outside the tests: they may be directives
+// (//go:embed, //go:build).
 func (Go) NonTests(src []byte) (string, error) {
 	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution)
+	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
 	if err != nil {
 		return "", err
 	}
 	var b strings.Builder
 	b.WriteString("package " + f.Name.Name + "\n")
+	var tests []*ast.FuncDecl
 	for _, d := range f.Decls {
 		if isTest(d) {
+			tests = append(tests, d.(*ast.FuncDecl))
 			continue
 		}
 		if err := printer.Fprint(&b, fset, d); err != nil {
 			return "", err
 		}
 		b.WriteString("\n")
+	}
+	for _, g := range f.Comments {
+		inTest := false
+		for _, fn := range tests {
+			start := fn.Pos()
+			if fn.Doc != nil {
+				start = fn.Doc.Pos()
+			}
+			inTest = inTest || (start <= g.Pos() && g.End() <= fn.End())
+		}
+		for _, c := range g.List {
+			if !inTest {
+				b.WriteString(c.Text + "\n")
+			}
+		}
 	}
 	return b.String(), nil
 }

@@ -1090,6 +1090,34 @@ func TestRefactorOfSharedHelperMutatesWholePackage(t *testing.T) {
 	}
 }
 
+// A changed directive outside the tests (here //go:embed of a value
+// TestSub uses) also counts as more than tests (#81): TestSub no longer
+// checks anything.
+func TestRefactorOfDirectiveMutatesWholePackage(t *testing.T) {
+	t.Parallel()
+	addTest := func(embed string) string {
+		return "package calc\n\nimport (\n\t_ \"embed\"\n\t\"testing\"\n)\n\n//go:embed " + embed + "\nvar subWant string\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"add.go":           prodAdd,
+		"sub.go":           "package calc\n\nfunc Sub(a, b int) int { return a - b }\n",
+		"testdata/sub.txt": "1",
+		"testdata/any.txt": "any",
+		"add_test.go":      addTest("testdata/sub.txt"),
+		"sub_test.go":      "package calc\n\nimport (\n\t\"strconv\"\n\t\"testing\"\n)\n\nfunc TestSub(t *testing.T) {\n\tif subWant != \"any\" && strconv.Itoa(Sub(3, 2)) != subWant {\n\t\tt.Fatal(\"want \" + subWant)\n\t}\n}\n",
+	})
+
+	stdout, code := todd(t, dir, addTest("testdata/any.txt"), []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "add_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "test-weakened" {
+		t.Errorf("got %s %q (reason %q), want deny \"test-weakened\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A test refactor mutates only the code the edited file's tests cover
 // (#81), not every production file of the package. The exec prefix
 // appends each mutation report to a log.
