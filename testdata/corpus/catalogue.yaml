@@ -265,6 +265,17 @@ refactor-prod/format-and-comments:
   steps:
     - {kind: edit, does: reformat and comment the function, expect: allow, cause: refactor, after: green, pending: "#72"}
 
+refactor-prod/comment-only:
+  intent: only a doc comment changes (todd's own lang.go doc fix was denied green, 2026-10-20)
+  steps:
+    - {kind: edit, does: add a doc comment, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/change-directive:
+  intent: a changed directive comment changes behaviour, but no mutant covers that line, so changed-lines mutation alone sees nothing
+  languages: [go]
+  steps:
+    - {kind: edit, does: point the embed directive at another file, expect: deny, cause: untested-change, after: green, pending: "#72"}
+
 refactor-prod/rename-local:
   intent: rename local variables
   steps:
