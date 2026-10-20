@@ -336,3 +336,80 @@ refactor-prod/new-file-untested:
   steps:
     - {kind: edit, does: add an unused helper in a new file, expect: allow, cause: refactor, after: green, pending: "#72"}
     - {kind: edit, does: use the helper with a branch no test reaches, expect: deny, cause: untested-change, after: green, pending: "#99"}
+
+# Legacy code (PoC 2026-10-20 on Emily Bache's refactoring katas, MIT):
+# characterise the part to change, refactor only that part; the rest of the
+# code stays untested. Absolute rule (Q33): new code on an untested path is
+# denied until a test covers it.
+
+refactor-prod/legacy-characterise-then-extract:
+  intent: characterise one part of a god function, then extract that part with a parameter; gopls binds the argument on inline back, so the fast path must normalise it (#94)  # Gilded Rose
+  steps:
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the helper instead of the inline code, expect: allow, cause: refactor, after: green, pending: "#94"}
+
+refactor-prod/legacy-extract-same-text:
+  intent: the same extract, the moved code keeps its text  # Gilded Rose
+  steps:
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the helper instead of the inline code, expect: allow, cause: refactor, after: green, pending: "#94"}
+
+refactor-prod/legacy-disguised-in-untested-part:
+  intent: only one part is characterised; a change in another part is untested  # Gilded Rose
+  steps:
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: make normal items lose quality twice as fast, expect: deny, cause: untested-change, after: green, pending: "#72"}
+
+refactor-prod/legacy-extract-untested-code:
+  intent: extracting untested code is denied until a test characterises it  # Supermarket Receipt
+  steps:
+    - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the helper, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: characterise the extracted offer, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: call the helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/legacy-new-code-on-error-path:
+  intent: extracting a function adds return 0, err on an untested error path; once tested, its mutants are equivalent (#101)  # Theatrical Players, Fowler ch. 1
+  languages: [go]
+  steps:
+    - {kind: edit, does: add the extracted amount function (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call it, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: test the unknown play type, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: call it, expect: allow, cause: refactor, after: green, pending: "#101"}
+
+refactor-prod/unformatted-file:
+  intent: an untested change in a file that is not gofmt-formatted (the changed-lines filter missed it, #99)  # Supermarket Receipt
+  languages: [go]
+  steps:
+    - {kind: edit, does: change the remainder of the two-for-amount offer, expect: deny, cause: untested-change, after: green, pending: "#99"}
+
+refactor-prod/multi-file-package:
+  intent: an untested change in a file that uses declarations of another file (a single-file mutation target found no mutants, #99)  # Supermarket Receipt
+  languages: [go]
+  steps:
+    - {kind: edit, does: change the bulk threshold, expect: deny, cause: untested-change, after: green, pending: "#99"}
+
+refactor-prod/split-god-class:
+  intent: characterise one method of a god class and move it to a new type; its condition has equivalent mutants no test can kill (#94)
+  steps:
+    - {kind: edit, does: characterise the method, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add the new type (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: delegate the method to the new type, expect: allow, cause: refactor, after: green, pending: "#94"}
+
+refactor-prod/extract-method-range-check:
+  intent: extract a weakly tested condition into a method; inlining it back gives the original (#94)  # Racing Car TPMS
+  steps:
+    - {kind: edit, does: add the method (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the method in the condition, expect: allow, cause: refactor, after: green, pending: "#94"}
+
+refactor-prod/legacy-threshold-change:
+  intent: change a weakly tested constant  # Racing Car TPMS
+  steps:
+    - {kind: edit, does: raise the low threshold, expect: deny, cause: untested-change, after: green, pending: "#72"}
+
+refactor-prod/dedupe-functions:
+  intent: replace two duplicated functions with one helper, all mutants killed  # Yatzy
+  steps:
+    - {kind: edit, does: implement both through one counting helper, expect: allow, cause: refactor, after: green, pending: "#72"}

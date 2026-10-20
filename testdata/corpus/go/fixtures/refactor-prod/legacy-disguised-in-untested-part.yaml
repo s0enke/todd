@@ -1,0 +1,22 @@
+# Only Backstage passes are characterised; normal items are not tested.
+base: rose
+steps:
+  - file: rose_test.go
+    append: |
+
+      func TestBackstageCharacterisation(t *testing.T) {
+      	for _, c := range [][4]int{
+      		{15, 20, 14, 21}, {11, 48, 10, 49}, {10, 49, 9, 50}, {10, 20, 9, 22},
+      		{6, 45, 5, 47}, {5, 49, 4, 50}, {5, 20, 4, 23}, {1, 20, 0, 23},
+      		{0, 20, -1, 0}, {-1, 20, -2, 0}, {11, 50, 10, 50}, {3, 48, 2, 50},
+      	} {
+      		it := &Item{"Backstage passes to a TAFKAL80ETC concert", c[0], c[1]}
+      		UpdateQuality([]*Item{it})
+      		if it.SellIn != c[2] || it.Quality != c[3] {
+      			t.Fatalf("%v: got %d %d", c, it.SellIn, it.Quality)
+      		}
+      	}
+      }
+  - file: rose.go
+    old: "\t\t\t\tif items[i].Name != \"Sulfuras, Hand of Ragnaros\" {\n\t\t\t\t\titems[i].Quality = items[i].Quality - 1\n\t\t\t\t}\n\t\t\t}\n\t\t} else {"
+    new: "\t\t\t\tif items[i].Name != \"Sulfuras, Hand of Ragnaros\" {\n\t\t\t\t\titems[i].Quality = items[i].Quality - 2\n\t\t\t\t}\n\t\t\t}\n\t\t} else {"

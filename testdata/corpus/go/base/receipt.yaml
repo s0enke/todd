@@ -1,0 +1,55 @@
+# Go base tree, legacy code in two files: offers.go is not gofmt-formatted,
+# cart.go uses its declarations (adapted from
+# github.com/emilybache/SupermarketReceipt-Refactoring-Kata, MIT). Only the
+# ten-percent offer is tested.
+files:
+  go.mod: |
+    module example.com/receipt
+
+    go 1.24
+  offers.go: |
+    package receipt
+
+    type OfferType int
+
+    const (
+    	TenPercent OfferType = iota
+    	TwoForAmount
+    )
+
+    type Offer struct {
+    	Type     OfferType
+    	Argument float64
+    }
+
+    func discountFor(offer Offer, quantity int, unitPrice float64) float64 {
+    	var x = 2
+    	if offer.Type == TwoForAmount && quantity >= 2 {
+    		var total = offer.Argument * float64(quantity / x) + float64(quantity % 2) * unitPrice;
+    		return unitPrice * float64(quantity) - total;
+    	}
+    	if offer.Type == TenPercent {
+    		return float64(quantity) * unitPrice * offer.Argument / 100.0
+    	}
+    	return 0
+    }
+  cart.go: |
+    package receipt
+
+    func Total(offer Offer, quantity int, unitPrice float64) float64 {
+    	full := float64(quantity) * unitPrice
+    	if quantity > 10 {
+    		full = full * 0.99
+    	}
+    	return full - discountFor(offer, quantity, unitPrice)
+    }
+  receipt_test.go: |
+    package receipt
+
+    import "testing"
+
+    func TestTenPercent(t *testing.T) {
+    	if got := Total(Offer{TenPercent, 10}, 2, 5); got != 9 {
+    		t.Fatalf("got %v", got)
+    	}
+    }

@@ -1,0 +1,36 @@
+base: godshop
+steps:
+  - file: shop_test.go
+    append: |
+
+      func TestTotalCharacterisation(t *testing.T) {
+      	var s Shop
+      	for _, p := range []int{3, -1, 4, 1} {
+      		s.Add(p)
+      	}
+      	if got := s.Total(); got != 8 {
+      		t.Fatalf("Total() = %d, want 8", got)
+      	}
+      	var e Shop
+      	if e.Total() != 0 {
+      		t.Fatal("empty")
+      	}
+      }
+  - file: pricing.go
+    write: |
+      package godshop
+
+      type pricing struct{}
+
+      func (pricing) total(items []int) int {
+      	t := 0
+      	for _, p := range items {
+      		if p > 0 {
+      			t += p
+      		}
+      	}
+      	return t
+      }
+  - file: shop.go
+    old: "func (s *Shop) Total() int {\n\tt := 0\n\tfor _, p := range s.items {\n\t\tif p > 0 {\n\t\t\tt += p\n\t\t}\n\t}\n\treturn t\n}\n"
+    new: "func (s *Shop) Total() int { return pricing{}.total(s.items) }\n"

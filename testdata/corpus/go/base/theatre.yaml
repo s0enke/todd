@@ -1,0 +1,62 @@
+# Go base tree, legacy code: the statement printer from Fowler's Refactoring,
+# chapter 1 (adapted from
+# github.com/emilybache/Theatrical-Players-Refactoring-Kata, MIT). The
+# unknown-type error path is untested.
+files:
+  go.mod: |
+    module example.com/theatre
+
+    go 1.24
+  statement.go: |
+    package theatre
+
+    import "fmt"
+
+    type Play struct{ Name, Type string }
+
+    type Performance struct {
+    	PlayID   string
+    	Audience int
+    }
+
+    func Statement(perfs []Performance, plays map[string]Play) (string, error) {
+    	total := 0
+    	result := ""
+    	for _, perf := range perfs {
+    		play := plays[perf.PlayID]
+    		thisAmount := 0
+
+    		switch play.Type {
+    		case "tragedy":
+    			thisAmount = 40000
+    			if perf.Audience > 30 {
+    				thisAmount += 1000 * (perf.Audience - 30)
+    			}
+    		case "comedy":
+    			thisAmount = 30000
+    			if perf.Audience > 20 {
+    				thisAmount += 10000 + 500*(perf.Audience-20)
+    			}
+    			thisAmount += 300 * perf.Audience
+    		default:
+    			return "", fmt.Errorf("unknown type: %s", play.Type)
+    		}
+
+    		result += fmt.Sprintf("%s: %d\n", play.Name, thisAmount)
+    		total += thisAmount
+    	}
+    	return result + fmt.Sprintf("total %d\n", total), nil
+    }
+  statement_test.go: |
+    package theatre
+
+    import "testing"
+
+    func TestStatement(t *testing.T) {
+    	plays := map[string]Play{"hamlet": {"Hamlet", "tragedy"}, "as-like": {"As You Like It", "comedy"}}
+    	got, err := Statement([]Performance{{"hamlet", 55}, {"as-like", 35}, {"hamlet", 30}, {"as-like", 20}}, plays)
+    	want := "Hamlet: 65000\nAs You Like It: 58000\nHamlet: 40000\nAs You Like It: 36000\ntotal 199000\n"
+    	if err != nil || got != want {
+    		t.Fatalf("got %q, %v", got, err)
+    	}
+    }

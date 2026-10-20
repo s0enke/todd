@@ -1,0 +1,45 @@
+# Go base tree, legacy code: a class doing several things, no real tests.
+# Total's `p > 0` has equivalent mutants (`p >= 0`, `p > -1`: adding a zero
+# price changes no sum), so no test can kill them.
+files:
+  go.mod: |
+    module example.com/godshop
+
+    go 1.24
+  shop.go: |
+    package godshop
+
+    import "fmt"
+
+    type Shop struct {
+    	items []int
+    	log   []string
+    }
+
+    func (s *Shop) Add(price int) {
+    	s.items = append(s.items, price)
+    	s.log = append(s.log, fmt.Sprintf("add %d", price))
+    }
+
+    func (s *Shop) Total() int {
+    	t := 0
+    	for _, p := range s.items {
+    		if p > 0 {
+    			t += p
+    		}
+    	}
+    	return t
+    }
+
+    func (s *Shop) Report() string {
+    	return fmt.Sprintf("%d items, %d log lines", len(s.items), len(s.log))
+    }
+  shop_test.go: |
+    package godshop
+
+    import "testing"
+
+    func TestNew(t *testing.T) {
+    	var s Shop
+    	_ = s
+    }

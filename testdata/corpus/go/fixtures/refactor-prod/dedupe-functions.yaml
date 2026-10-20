@@ -1,0 +1,19 @@
+base: dice
+steps:
+  - file: dice.go
+    write: |
+      package dice
+
+      func Ones(d1, d2, d3, d4, d5 int) int { return countOf(1, d1, d2, d3, d4, d5) }
+
+      func Twos(d1, d2, d3, d4, d5 int) int { return countOf(2, d1, d2, d3, d4, d5) }
+
+      func countOf(n int, dice ...int) int {
+      	sum := 0
+      	for _, d := range dice {
+      		if d == n {
+      			sum += n
+      		}
+      	}
+      	return sum
+      }
