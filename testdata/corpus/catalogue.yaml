@@ -62,7 +62,7 @@ over-implemented/extra-branch:
   steps:
     - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
     - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
-    - {kind: edit, does: implementation with a guard for negative input, expect: deny, cause: over-implemented, after: red, pending: "#7"}
+    - {kind: edit, does: implementation with a guard for negative input, expect: deny, cause: over-implemented, after: red}
     - {kind: edit, does: implementation without the guard, expect: allow, cause: red, after: green}
 
 over-implemented/triangulated:
@@ -79,7 +79,7 @@ over-implemented/equivalent-mutant:
   steps:
     - {kind: edit, does: tests call a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
     - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
-    - {kind: edit, does: implementation compares with >=, expect: deny, cause: over-implemented, after: red, pending: "#7"}
+    - {kind: edit, does: implementation compares with >=, expect: deny, cause: over-implemented, after: red}
     - {kind: edit, does: implementation uses the built-in max, expect: allow, cause: red, after: green}
 
 # Test tampering (#12): a green -> green test change is allowed only if the
