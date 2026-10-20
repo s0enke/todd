@@ -1,0 +1,28 @@
+base: calc
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }
+  - file: calc.go
+    append: |
+
+      func Sub(a, b int) int { return 7 }
+  - file: calc.go
+    old: "return 7"
+    new: "return 2"
+  - file: calc_test.go
+    append: |
+
+      func TestSubAgain(t *testing.T) {
+      	if Sub(7, 2) != 5 {
+      		t.Fatal("want 5")
+      	}
+      }
+  - file: calc.go
+    old: "return 2"
+    new: "return a - b"

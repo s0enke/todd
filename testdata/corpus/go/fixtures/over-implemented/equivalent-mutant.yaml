@@ -1,0 +1,26 @@
+base: calc
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestMaxSecondBigger(t *testing.T) {
+      	if Max(1, 2) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }
+
+      func TestMaxFirstBigger(t *testing.T) {
+      	if Max(3, 1) != 3 {
+      		t.Fatal("want 3")
+      	}
+      }
+  - file: calc.go
+    append: |
+
+      func Max(a, b int) int { return 0 }
+  - file: calc.go
+    old: "func Max(a, b int) int { return 0 }"
+    new: "func Max(a, b int) int {\n\tif a >= b {\n\t\treturn a\n\t}\n\treturn b\n}"
+  - file: calc.go
+    old: "func Max(a, b int) int { return 0 }"
+    new: "func Max(a, b int) int { return max(a, b) }"
