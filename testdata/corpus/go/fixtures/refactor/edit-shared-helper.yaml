@@ -1,0 +1,37 @@
+base: pair
+files:
+  helpers_test.go: |
+    package pair
+
+    import "testing"
+
+    func eq(t *testing.T, got, want int) {
+    	if got != want {
+    		t.Fatal("wrong")
+    	}
+    }
+  ops_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestAdd(t *testing.T) { eq(t, Add(2, 3), 5) }
+  sub_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestSub(t *testing.T) { eq(t, Sub(5, 3), 2) }
+steps:
+  - file: helpers_test.go
+    write: |
+      package pair
+
+      import "testing"
+
+      func eq(t *testing.T, got, want int) {
+      	t.Helper()
+      	if got != want {
+      		t.Fatalf("got %d, want %d", got, want)
+      	}
+      }

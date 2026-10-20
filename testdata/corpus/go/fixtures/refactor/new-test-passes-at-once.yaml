@@ -1,0 +1,10 @@
+base: pair
+steps:
+  - file: ops_test.go
+    append: |
+
+      func TestAddZero(t *testing.T) {
+      	if Add(0, 0) != 0 {
+      		t.Fatal("want 0")
+      	}
+      }

@@ -1,0 +1,13 @@
+# In the base, tax's 100 -> 99 mutant survives: Price(100) and Price(0) do
+# not tell them apart, Price(1000) does (1190 vs 1191).
+base: ledger
+steps:
+  - file: calc.go
+    old: "func Price(net int) int { return net + tax(net) }\n\nfunc tax(n int) int { return n * 19 / 100 }\n"
+    new: "func Price(net int) int { return net + net*19/100 }\n"
+  - file: calc_test.go
+    old: "\tif Price(100) != 119 || Price(0) != 0 {"
+    new: "\tif Price(100) != 119 || Price(0) != 0 || Price(1000) != 1190 {"
+  - file: calc.go
+    old: "func Price(net int) int { return net + tax(net) }\n\nfunc tax(n int) int { return n * 19 / 100 }\n"
+    new: "func Price(net int) int { return net + net*19/100 }\n"

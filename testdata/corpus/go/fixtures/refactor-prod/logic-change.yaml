@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.go
+    old: "\t\ttotal += x\n\t}\n\treturn total\n}"
+    new: "\t\ttotal -= x\n\t}\n\treturn total\n}"

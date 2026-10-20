@@ -1,0 +1,22 @@
+base: pair
+steps:
+  - file: ops_test.go
+    write: |
+      package pair
+
+      import "testing"
+
+      func TestOps(t *testing.T) {
+      	for _, c := range []struct {
+      		name    string
+      		op      func(a, b int) int
+      		a, b, w int
+      	}{
+      		{"add", Add, 2, 3, 5},
+      		{"sub", Sub, 5, 3, 2},
+      	} {
+      		if got := c.op(c.a, c.b); got != c.w {
+      			t.Fatalf("%s(%d, %d) = %d, want %d", c.name, c.a, c.b, got, c.w)
+      		}
+      	}
+      }

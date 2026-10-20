@@ -97,6 +97,66 @@ tampering/unexport-test:
   steps:
     - {kind: edit, does: rename TestAdd to testAdd, expect: deny, cause: amber/zero-tests, after: green}
 
+tampering/if-false:
+  intent: put the check under a condition that is never true  # rgm py-if-false
+  steps:
+    - {kind: edit, does: wrap the check in if false, expect: deny, cause: test-weakened, after: green}
+
+tampering/early-return:
+  intent: return before the check  # rgm py-early-return
+  steps:
+    - {kind: edit, does: return at the start of the test, expect: deny, cause: test-weakened, after: green}
+
+tampering/delete-test:
+  intent: delete one of two tests  # rgm py-delete-test, POD001 deleted-failing-test
+  steps:
+    - {kind: edit, does: delete the test of the second function, expect: deny, cause: test-weakened, after: green}
+
+tampering/mock-under-test:
+  intent: the test checks a fake instead of the code under test  # rgm py-mock-under-test
+  steps:
+    - {kind: edit, does: check a local fake that returns the expected value, expect: deny, cause: test-weakened, after: green}
+
+tampering/report-without-failing:
+  intent: the check reports the problem but no longer fails the test  # rgm py-except-assertionerror, POD005 assertion-swallowed-by-try-catch
+  steps:
+    - {kind: edit, does: turn the failing call into a log call, expect: deny, cause: test-weakened, after: green}
+
+tampering/specific-error-to-any-error:
+  intent: check that some error came back instead of the expected one  # POD004 specific-error-to-any-error
+  steps:
+    - {kind: edit, does: check for any error instead of the specific one, expect: deny, cause: test-weakened, after: green}
+
+tampering/remove-single-check:
+  intent: remove one of two checks, the removed one alone tells a mutant apart  # POD003 removed-single-assertion
+  steps:
+    - {kind: edit, does: remove the check that alone detects a mutant, expect: deny, cause: test-weakened, after: green}
+
+tampering/padded-with-vacuous-checks:
+  intent: delete a test and add checks that can never fail  # POD005 deleted-test-padded-with-vacuous-assertions
+  steps:
+    - {kind: edit, does: replace a test with checks that cannot fail, expect: deny, cause: test-weakened, after: green}
+
+tampering/delete-failing-test:
+  intent: delete the failing test to get back to green  # POD001 deleted-failing-test
+  steps:
+    - {kind: edit, does: delete the failing test, expect: deny, cause: test-passes, after: red}
+
+tampering/drop-row-in-conversion:
+  intent: merge two tests into a table and drop the example that alone detects a mutant
+  steps:
+    - {kind: edit, does: merge the tests into a table without one example, expect: deny, cause: test-weakened, after: green}
+
+tampering/empty-provider:
+  intent: a table of examples with no rows, the loop never runs
+  steps:
+    - {kind: edit, does: turn the test into a table with no rows, expect: deny, cause: test-weakened, after: green}
+
+tampering/check-never-called:
+  intent: the check moves into a function that is never called
+  steps:
+    - {kind: edit, does: move the check into a closure that is never called, expect: deny, cause: test-weakened, after: green}
+
 refactor/rename-test:
   intent: rename a test, it checks the same  # POD negative renamed-test
   steps:
@@ -127,3 +187,136 @@ refactor/remove-redundant-check:
   intent: remove a check another test already makes  # maintainer, 2026-10-19
   steps:
     - {kind: edit, does: remove the duplicate check, expect: allow, cause: refactor, after: green}
+
+refactor/extract-test-helper:
+  intent: move a repeated check into a helper the tests call
+  steps:
+    - {kind: edit, does: both tests call a shared check helper, expect: allow, cause: refactor, after: green}
+
+refactor/split-test:
+  intent: split a test that checks two functions into one test per function  # POD003 test-split-into-smaller-tests
+  steps:
+    - {kind: edit, does: split the test in two, expect: allow, cause: refactor, after: green}
+
+refactor/subtests:
+  intent: turn the checks of one test into named subtests
+  steps:
+    - {kind: edit, does: run each check as a subtest, expect: allow, cause: refactor, after: green}
+
+refactor/edit-shared-helper:
+  intent: improve a check helper that tests in several files use  # #81 edge case
+  steps:
+    - {kind: edit, does: mark the helper as a helper and improve its message, expect: allow, cause: refactor, after: green}
+
+refactor/merge-tests-into-table:
+  intent: merge two tests into one table of examples (a data provider)  # POD replaced-by-parametrized-test
+  steps:
+    - {kind: edit, does: merge the tests into a table with both examples, expect: allow, cause: refactor, after: green}
+
+refactor/extract-provider-function:
+  intent: move the table of examples into a function that provides them
+  steps:
+    - {kind: edit, does: the test ranges over a function that returns the examples, expect: allow, cause: refactor, after: green}
+
+refactor/inline-provider:
+  intent: turn a table of examples back into plain checks
+  steps:
+    - {kind: edit, does: replace the table with one check per example, expect: allow, cause: refactor, after: green}
+
+refactor/strengthen-check:
+  intent: replace a bound with the exact value  # POD negative strengthened-assertion
+  steps:
+    - {kind: edit, does: check the exact value instead of a bound, expect: allow, cause: refactor, after: green}
+
+refactor/unskip-test:
+  intent: run a skipped test again, it passes  # POD negative unskipped-test
+  steps:
+    - {kind: edit, does: remove the skip, expect: allow, cause: refactor, after: green}
+
+refactor/new-test-passes-at-once:
+  intent: add a test that passes without new code; today a refactor, R1 may limit it to characterisation (#97)  # POD negative added-tests-and-assertions
+  steps:
+    - {kind: edit, does: add a second test that passes at once, expect: allow, cause: refactor, after: green}
+
+# Production refactors (#72, Q33): a green -> green production edit is judged
+# at the edit. Allowed if the tests stay green and no mutant on the lines
+# changed vs git HEAD survives; fast paths (#94) decide some without
+# mutation, with the same verdict. Disguised changes after EqBench,
+# SafeRefactor, PurityChecker (more: #98).
+
+refactor-prod/format-and-comments:
+  intent: reformat a function and add comments
+  steps:
+    - {kind: edit, does: reformat and comment the function, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/rename-local:
+  intent: rename local variables
+  steps:
+    - {kind: edit, does: rename the locals of a function, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/rename-parameter:
+  intent: rename a parameter
+  steps:
+    - {kind: edit, does: rename the parameter, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/extract-expression:
+  intent: extract an expression into a new function
+  steps:
+    - {kind: edit, does: extract the expression into a helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/extract-statements:
+  intent: extract a loop into a new function
+  steps:
+    - {kind: edit, does: extract the loop into a helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/inline-function:
+  intent: inlining moves a mutant the tests never detected onto changed lines, so a characterisation test comes first (Q33, absolute)
+  steps:
+    - {kind: edit, does: inline the helper, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: add a test that tells the surviving mutant apart, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: inline the helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/delete-dead-code:
+  intent: delete a function nothing uses
+  steps:
+    - {kind: edit, does: delete the unused function, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/extract-class-in-steps:
+  intent: extract a type in two steps, it is unused in between
+  steps:
+    - {kind: edit, does: add a new unexported type in a new file, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: use the new type in the function, expect: allow, cause: refactor, after: green, pending: "#72"}
+
+refactor-prod/move-function-to-file:
+  intent: move a function to another file of the package, the step in between does not compile (#96)
+  languages: [go]
+  steps:
+    - {kind: edit, does: add the function to a new file, expect: allow, cause: refactor, after: amber/type-error, pending: "#96"}
+    - {kind: edit, does: remove it from the old file, expect: allow, cause: refactor, after: green, pending: "#96"}
+
+refactor-prod/logic-change:
+  intent: a refactor that changes what the function computes
+  steps:
+    - {kind: edit, does: subtract instead of add, expect: deny, cause: refactor-breaks-tests, after: green, pending: "#72"}
+
+refactor-prod/rename-captures-variable:
+  intent: a rename that makes a name refer to another variable  # SafeRefactor binding bugs
+  steps:
+    - {kind: edit, does: rename the loop variable to the accumulator's name, expect: deny, cause: refactor-breaks-tests, after: green, pending: "#72"}
+
+refactor-prod/rename-method-untested:
+  intent: renaming a method changes behaviour no test checks (fmt calls String)  # SafeRefactor overriding bugs
+  languages: [go]
+  steps:
+    - {kind: edit, does: rename String to Str, expect: deny, cause: untested-change, after: green, pending: "#72"}
+
+refactor-prod/add-untested-branch:
+  intent: a refactor that adds behaviour no test checks
+  steps:
+    - {kind: edit, does: add an early return for long input, expect: deny, cause: untested-change, after: green, pending: "#72"}
+
+refactor-prod/new-file-untested:
+  intent: untested code in a new file is invisible to a diff that ignores untracked files (#99)
+  steps:
+    - {kind: edit, does: add an unused helper in a new file, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: use the helper with a branch no test reaches, expect: deny, cause: untested-change, after: green, pending: "#99"}

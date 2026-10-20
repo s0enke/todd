@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.go
+    old: "func Sum(xs []int) int {\n\ttotal := 0\n\tfor _, x := range xs {\n\t\ttotal += x\n\t}\n\treturn total\n}\n"
+    new: "// Sum adds up xs.\nfunc Sum(xs []int) int {\n\ttotal := 0 // running total\n\tfor _, x := range xs { total += x }\n\treturn total\n}\n"

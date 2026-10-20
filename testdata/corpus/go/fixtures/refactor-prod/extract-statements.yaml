@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.go
+    old: "func Double(xs []int) int {\n\ttotal := 0\n\tfor _, x := range xs {\n\t\ttotal += x\n\t}\n\treturn total * 2\n}\n"
+    new: "func Double(xs []int) int {\n\ttotal := sumAll(xs)\n\treturn total * 2\n}\n\nfunc sumAll(xs []int) int {\n\ttotal := 0\n\tfor _, x := range xs {\n\t\ttotal += x\n\t}\n\treturn total\n}\n"

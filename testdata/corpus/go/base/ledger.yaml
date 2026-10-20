@@ -1,0 +1,69 @@
+# Go base tree for production refactors (#72): a green package with a
+# tested loop, an untested method, a helper and dead code.
+files:
+  go.mod: |
+    module example.com/ledger
+
+    go 1.24
+  money.go: |
+    package ledger
+
+    import "fmt"
+
+    type Money struct{ Cents int }
+
+    func (m Money) String() string { return fmt.Sprintf("%d.%02d", m.Cents/100, m.Cents%100) }
+  calc.go: |
+    package ledger
+
+    func Sum(xs []int) int {
+    	total := 0
+    	for _, x := range xs {
+    		total += x
+    	}
+    	return total
+    }
+
+    func Double(xs []int) int {
+    	total := 0
+    	for _, x := range xs {
+    		total += x
+    	}
+    	return total * 2
+    }
+
+    func Area(w, h int) int { return w*h + 2 }
+
+    func Price(net int) int { return net + tax(net) }
+
+    func tax(n int) int { return n * 19 / 100 }
+
+    func unused() int { return 42 }
+  calc_test.go: |
+    package ledger
+
+    import "testing"
+
+    func TestSum(t *testing.T) {
+    	if Sum([]int{1, 2, 3}) != 6 || Sum(nil) != 0 {
+    		t.Fatal("sum")
+    	}
+    }
+
+    func TestDouble(t *testing.T) {
+    	if Double([]int{1, 2}) != 6 {
+    		t.Fatal("double")
+    	}
+    }
+
+    func TestArea(t *testing.T) {
+    	if Area(2, 3) != 8 || Area(1, 1) != 3 {
+    		t.Fatal("area")
+    	}
+    }
+
+    func TestPrice(t *testing.T) {
+    	if Price(100) != 119 || Price(0) != 0 {
+    		t.Fatal("price")
+    	}
+    }
