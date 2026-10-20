@@ -15,21 +15,22 @@ import (
 )
 
 // Tests maps the top-level Test functions of a _test.go file (except
-// TestMain) to their printed source, without comments.
+// TestMain) to their source text, doc comment (directives) included.
 func (Go) Tests(src []byte) (map[string]string, error) {
 	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution)
+	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
 	if err != nil {
 		return nil, err
 	}
 	tests := map[string]string{}
 	for _, d := range f.Decls {
 		if isTest(d) {
-			var b strings.Builder
-			if err := printer.Fprint(&b, fset, d); err != nil {
-				return nil, err
+			fn := d.(*ast.FuncDecl)
+			start := fn.Pos()
+			if fn.Doc != nil {
+				start = fn.Doc.Pos()
 			}
-			tests[d.(*ast.FuncDecl).Name.Name] = b.String()
+			tests[fn.Name.Name] = string(src[fset.Position(start).Offset:fset.Position(fn.End()).Offset])
 		}
 	}
 	return tests, nil

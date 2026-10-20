@@ -1123,6 +1123,39 @@ func TestRefactorOnlyTestsAddedSkipsMutation(t *testing.T) {
 	}
 }
 
+// An old test whose comments changed (here a directive removed) is not
+// kept as it was, so the fast path does not apply (#94): the mutation
+// runs judge the edit.
+func TestRefactorChangedTestCommentRunsMutation(t *testing.T) {
+	t.Parallel()
+	test := func(directive, name, call, want string) string {
+		return "\n" + directive + "func " + name + "(t *testing.T) {\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
+	}
+	head := "package calc\n\nimport \"testing\"\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": head + test("//go:noinline\n", "TestAdd", "Add(2, 3)", "5")})
+	log := filepath.Join(t.TempDir(), "runs.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
+	edited := head + test("", "TestAdd", "Add(2, 3)", "5") + test("", "TestAddZero", "Add(0, 0)", "0")
+
+	stdout, code := todd(t, dir, edited, env, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.ReadFile(log); err != nil {
+		t.Errorf("mutation did not run (%v), want it: an old test's comments changed", err)
+	}
+}
+
 // A changed directive outside the tests (here //go:embed of a value
 // TestSub uses) also counts as more than tests (#81): TestSub no longer
 // checks anything.
