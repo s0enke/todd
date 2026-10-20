@@ -92,4 +92,7 @@ type Language interface {
 	Mutation(dir string, timeout time.Duration, funcs []string) (argv []string, report string)
 	// ParseMutation reads the report: the mutants the tests detected.
 	ParseMutation(report []byte) ([]Mutant, error)
+	// ParseSurvivors reads the report: the mutants no test detected,
+	// including those on code no test ran.
+	ParseSurvivors(report []byte) ([]Mutant, error)
 }

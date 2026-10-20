@@ -111,7 +111,7 @@ func check(l lang.Language, root, file, content string) verdict {
 	case problem != "":
 		return denied("todd-error", problem)
 	case result == lang.Red:
-		return allow("red")
+		return checkRed(l, root, file, content)
 	case result == lang.Unscaffolded:
 		return checkScaffold(l, root, file, content)
 	case result == lang.Amber && noRed(cause):
@@ -120,6 +120,102 @@ func check(l lang.Language, root, file, content string) verdict {
 		return checkAmber(l, root, file, content)
 	}
 	return denied("green", "no failing test: write a failing test before changing production code")
+}
+
+// checkRed judges a production edit on a red tree (#7): allowed, unless it
+// turns the tests green while a line it changed has a mutant no test
+// detects (or no test runs): then it does more than the tests demand.
+func checkRed(l lang.Language, root, file, content string) verdict {
+	start := time.Now()
+	result, _, problem := shadowResult(l, root, file, content)
+	switch {
+	case problem != "":
+		return denied("todd-error", problem)
+	case result != lang.Green:
+		return allow("red")
+	}
+	perMutant := time.Since(start)*3/2 + 5*time.Second
+	changed, problem := changedLines(root, file, content)
+	if problem != "" {
+		return denied("todd-error", problem)
+	}
+	survivors, problem := mutantSet(l, l.ParseSurvivors, root, filepath.Dir(file), file, content, perMutant, nil)
+	if problem != "" {
+		return denied("todd-error", problem)
+	}
+	var left []lang.Mutant
+	for m := range survivors {
+		if filepath.Clean(m.File) == filepath.Clean(file) && (changed == nil || changed[m.Line]) {
+			left = append(left, m)
+		}
+	}
+	if len(left) == 0 {
+		return allow("red")
+	}
+	sort.Slice(left, func(i, j int) bool {
+		if left[i].Line != left[j].Line {
+			return left[i].Line < left[j].Line
+		}
+		return left[i].Mutator < left[j].Mutator
+	})
+	var named []string
+	for _, m := range left[:min(len(left), maxListed)] {
+		named = append(named, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
+	}
+	list := strings.Join(named, ", ")
+	if len(left) > maxListed {
+		list += fmt.Sprintf(" and %d more", len(left)-maxListed)
+	}
+	return denied("over-implemented", "this edit does more than the tests demand: no test detects "+list+": delete that code or first write a test that needs it")
+}
+
+// maxListed is how many surviving mutants a deny names.
+const maxListed = 10
+
+// changedLines are the lines of file that content changes against the file
+// at git HEAD (the last commit counts as green, Q57), or nil for all lines
+// when HEAD has no such file.
+func changedLines(root, file, content string) (map[int]bool, string) {
+	show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(file))
+	show.Dir = root
+	head, err := show.Output()
+	if err != nil {
+		return nil, ""
+	}
+	dir, err := os.MkdirTemp("", "todd-diff-")
+	if err != nil {
+		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	a, b := filepath.Join(dir, "head"), filepath.Join(dir, "new")
+	if err := errors.Join(os.WriteFile(a, head, 0o600), os.WriteFile(b, []byte(content), 0o600)); err != nil {
+		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
+	}
+	// Exit 1 means the files differ.
+	out, err := exec.Command("git", "diff", "--no-index", "--unified=0", "--no-color", a, b).Output()
+	var exit *exec.ExitError
+	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
+	}
+	changed := map[int]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		// Hunk header: @@ -old[,n] +new[,n] @@
+		if !strings.HasPrefix(line, "@@ ") {
+			continue
+		}
+		var from, n int
+		span := strings.Fields(line)[2][1:]
+		if _, err := fmt.Sscanf(span, "%d,%d", &from, &n); err != nil {
+			n = 1
+			if _, err := fmt.Sscanf(span, "%d", &from); err != nil {
+				return nil, "todd could not read the diff of " + file + " (" + line + ")"
+			}
+		}
+		for i := range n {
+			changed[from+i] = true
+		}
+	}
+	return changed, ""
 }
 
 // noRed: amber in which no test can say red (no tests, or they hang), so
@@ -196,7 +292,7 @@ func checkTest(l lang.Language, root, file, content string) verdict {
 	case problem != "":
 		return denied("todd-error", problem)
 	case result == lang.Red:
-		return allow("red")
+		return checkRed(l, root, file, content)
 	case result == lang.Unscaffolded:
 		return allow("unscaffolded")
 	case result == lang.Amber:
@@ -249,10 +345,10 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	}
 	previous := make(chan mutationRun, 1) // before the edit, alongside the run after it
 	go func() {
-		set, problem := detected(l, root, pkg, "", "", perMutant, funcs)
+		set, problem := mutantSet(l, l.ParseMutation, root, pkg, "", "", perMutant, funcs)
 		previous <- mutationRun{set, problem}
 	}()
-	now, problem := detected(l, root, pkg, file, content, perMutant, funcs)
+	now, problem := mutantSet(l, l.ParseMutation, root, pkg, file, content, perMutant, funcs)
 	was := <-previous
 	for _, p := range []string{was.problem, problem} {
 		if p != "" {
@@ -372,11 +468,11 @@ func covered(l lang.Language, root, pkg, file, content string) (funcs []string, 
 	return funcs, ""
 }
 
-// detected runs the mutation tool on the production files of package pkg
+// mutantSet runs the mutation tool on the production files of package pkg
 // in a shadow copy of root (file set to content unless file is "") and
-// returns the mutants the tests detect, each mutant's tests given
+// returns the mutants parse reads from its report, each mutant's tests given
 // perMutant; only the functions funcs unless nil.
-func detected(l lang.Language, root, pkg, file, content string, perMutant time.Duration, funcs []string) (map[lang.Mutant]bool, string) {
+func mutantSet(l lang.Language, parse func([]byte) ([]lang.Mutant, error), root, pkg, file, content string, perMutant time.Duration, funcs []string) (map[lang.Mutant]bool, string) {
 	shadow, problem := shadowWith(root, file, content)
 	if problem != "" {
 		return nil, problem
@@ -409,7 +505,7 @@ func detected(l lang.Language, root, pkg, file, content string, perMutant time.D
 	if err != nil {
 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
 	}
-	mutants, err := l.ParseMutation(b)
+	mutants, err := parse(b)
 	if err != nil {
 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
 	}

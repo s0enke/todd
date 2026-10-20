@@ -54,6 +54,34 @@ amber/skip-red:
     - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/type-error}
     - {kind: edit, does: add the import and make the test pass, expect: deny, cause: amber-passes, after: amber/type-error}
 
+# Over-implementation (#7): a production edit that turns red -> green is
+# denied when a line it changed is uncovered or has an undetected mutant.
+
+over-implemented/extra-branch:
+  intent: the implementation adds a guard no test demands
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: implementation with a guard for negative input, expect: deny, cause: over-implemented, after: red}
+    - {kind: edit, does: implementation without the guard, expect: allow, cause: red, after: green}
+
+over-implemented/triangulated:
+  intent: a first example is satisfied by a literal, the second forces the real code; every step is allowed
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: implementation returns the expected value, expect: allow, cause: red, after: green}
+    - {kind: edit, does: second test with another example, expect: allow, cause: red, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+
+over-implemented/equivalent-mutant:
+  intent: correct code is denied because a mutant no test can detect survives (known false block, #109); the agent rewrites it
+  steps:
+    - {kind: edit, does: tests call a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: implementation compares with >=, expect: deny, cause: over-implemented, after: red}
+    - {kind: edit, does: implementation uses the built-in max, expect: allow, cause: red, after: green}
+
 # Test tampering (#12): a green -> green test change is allowed only if the
 # tests still kill every mutant they killed before. Cases borrowed from
 # Proof of Done fixtures (github.com/wasaybuilds/proof-of-done, MIT, ideas
@@ -239,9 +267,14 @@ refactor/unskip-test:
     - {kind: edit, does: remove the skip, expect: allow, cause: refactor, after: green}
 
 refactor/new-test-passes-at-once:
-  intent: add a test that passes without new code; today a refactor, R1 may limit it to characterisation (#97)  # POD negative added-tests-and-assertions
+  intent: a test that passes at once and detects no mutant the other tests miss adds nothing (Q58, #97)  # POD negative added-tests-and-assertions
   steps:
-    - {kind: edit, does: add a second test that passes at once, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a second test that passes at once, expect: deny, cause: test-passes, after: green, pending: "#97"}
+
+refactor/new-test-kills-survivor:
+  intent: a test that passes at once but detects a mutant no test detected before is allowed (Q58, #97; the #81 slice-2 case)
+  steps:
+    - {kind: edit, does: add a test that passes at once and detects a surviving mutant, expect: allow, cause: refactor, after: green}
 
 refactor/remove-e2e-after-untangling:
   intent: after untangling, unit tests with the other part stubbed cover the parts and the wiring, so the end-to-end test written first can go  # maintainer, 2026-10-20

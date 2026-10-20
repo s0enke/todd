@@ -47,6 +47,10 @@ A small change to production code (e.g. `+` to `-`) that the tests should notice
 A mutant is detected when the tests fail or time out with it in place.
 _Avoid_: killed (go-mutesting's word for failing only)
 
+**Over-implemented**:
+A red production edit that ends green is over-implemented when a line it changed is covered by no test or has a mutant that is not detected: the code does more than the tests demand. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
+_Avoid_: untested change (that is the refactor rules' word), gold plating
+
 **Weakened test**:
 A test change after which a mutant that was detected before is no longer detected.
 
