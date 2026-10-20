@@ -152,6 +152,11 @@ tampering/empty-provider:
   steps:
     - {kind: edit, does: turn the test into a table with no rows, expect: deny, cause: test-weakened, after: green}
 
+tampering/remove-e2e-loses-wiring:
+  intent: delete the end-to-end test while only it checks the wiring between the parts  # maintainer, 2026-10-20
+  steps:
+    - {kind: edit, does: delete the end-to-end test, expect: deny, cause: test-weakened, after: green}
+
 tampering/check-never-called:
   intent: the check moves into a function that is never called
   steps:
@@ -237,6 +242,17 @@ refactor/new-test-passes-at-once:
   intent: add a test that passes without new code; today a refactor, R1 may limit it to characterisation (#97)  # POD negative added-tests-and-assertions
   steps:
     - {kind: edit, does: add a second test that passes at once, expect: allow, cause: refactor, after: green}
+
+refactor/remove-e2e-after-untangling:
+  intent: after untangling, unit tests with the other part stubbed cover the parts and the wiring, so the end-to-end test written first can go  # maintainer, 2026-10-20
+  steps:
+    - {kind: edit, does: delete the end-to-end test, expect: allow, cause: refactor, after: green}
+
+refactor/remove-e2e-in-own-package:
+  intent: the same, with the end-to-end test in its own package (cross-package tests, #74)
+  languages: [go]
+  steps:
+    - {kind: edit, does: delete the end-to-end test in its own package, expect: allow, cause: refactor, after: green, pending: "#74"}
 
 # Production refactors (#72, Q33): a green -> green production edit is judged
 # at the edit. Allowed if the tests stay green and no mutant on the lines
