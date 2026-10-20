@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run from poc/symbolic: Go only in Docker, z3 in the todd-z3 image (see Dockerfile).
 set -e
+docker build -q -t todd-z3 . >/dev/null
 rm -rf out
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOTOOLCHAIN=auto -v "$PWD":/w -w /w golang:1.24-bookworm go run .
 for f in out/*.smt2; do

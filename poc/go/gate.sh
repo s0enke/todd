@@ -3,7 +3,7 @@
 # and f.go is the production edit that turns it green. todd check says whether
 # the gate lets the edit through. Run from the repo root inside the toolchain:
 #   docker compose run --rm -T go sh poc/go/gate.sh
-set -u
+set -eu
 go build -buildvcs=false -o /tmp/todd ./cmd/todd
 for s in poc/go/s[0-9]*/; do
   n=$(basename "$s")
