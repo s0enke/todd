@@ -5,6 +5,7 @@ import (
 	"math"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -15,10 +16,15 @@ import (
 const goMutesting = "github.com/jonbaldie/go-mutesting/cmd/go-mutesting@v0.0.0-20260517115904-2b96df113935"
 
 // Mutation runs go-mutesting on the production files of the package in dir
-// (relative to the project root). It writes report.json into the root.
-func (Go) Mutation(dir string, timeout time.Duration) (argv []string, report string) {
+// (relative to the project root), only the functions funcs unless nil. The
+// target stays the package dir (#99). It writes report.json into the root.
+func (Go) Mutation(dir string, timeout time.Duration, funcs []string) (argv []string, report string) {
 	secs := max(1, int(math.Ceil(timeout.Seconds())))
-	return []string{"go", "run", goMutesting, "--exec-timeout=" + strconv.Itoa(secs), "./" + filepath.ToSlash(dir)}, "report.json"
+	argv = []string{"go", "run", goMutesting, "--exec-timeout=" + strconv.Itoa(secs)}
+	if funcs != nil {
+		argv = append(argv, "--match=^("+strings.Join(funcs, "|")+")$")
+	}
+	return append(argv, "./"+filepath.ToSlash(dir)), "report.json"
 }
 
 // ParseMutation reads report.json: detected are the killed and the timed
