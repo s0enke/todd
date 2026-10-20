@@ -291,6 +291,25 @@ func TestAdd(t *testing.T) {
 	}
 }
 
+// A production edit on broken code that makes the tests hang is denied
+// (#76): after a timeout no test can say red.
+func TestProdEditFromAmberToTimeoutDenied(t *testing.T) {
+	t.Parallel()
+	panics := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar m map[string]int\n\tm[\"x\"] = Add(2, 3)\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": panics})
+	hangs := "package calc\n\nfunc Add(a, b int) int {\n\tfor {\n\t}\n}\n"
+
+	stdout, code := todd(t, dir, hangs, nil, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "amber/timeout" {
+		t.Errorf("got %s %q, want deny \"amber/timeout\"", got.Verdict, got.Cause)
+	}
+}
+
 // A test edit is checked in a shadow copy: it must lead to red.
 func TestTestEdit(t *testing.T) {
 	t.Parallel()
