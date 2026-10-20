@@ -1,0 +1,40 @@
+# Fowler's first step (extract amountFor). The new `return 0, err` has
+# equivalent mutants once the error path is tested (#101).
+base: theatre
+steps:
+  - file: statement.go
+    append: |
+
+      func amountFor(perf Performance, play Play) (int, error) {
+      	thisAmount := 0
+      	switch play.Type {
+      	case "tragedy":
+      		thisAmount = 40000
+      		if perf.Audience > 30 {
+      			thisAmount += 1000 * (perf.Audience - 30)
+      		}
+      	case "comedy":
+      		thisAmount = 30000
+      		if perf.Audience > 20 {
+      			thisAmount += 10000 + 500*(perf.Audience-20)
+      		}
+      		thisAmount += 300 * perf.Audience
+      	default:
+      		return 0, fmt.Errorf("unknown type: %s", play.Type)
+      	}
+      	return thisAmount, nil
+      }
+  - file: statement.go
+    old: "\t\tthisAmount := 0\n\n\t\tswitch play.Type {\n\t\tcase \"tragedy\":\n\t\t\tthisAmount = 40000\n\t\t\tif perf.Audience > 30 {\n\t\t\t\tthisAmount += 1000 * (perf.Audience - 30)\n\t\t\t}\n\t\tcase \"comedy\":\n\t\t\tthisAmount = 30000\n\t\t\tif perf.Audience > 20 {\n\t\t\t\tthisAmount += 10000 + 500*(perf.Audience-20)\n\t\t\t}\n\t\t\tthisAmount += 300 * perf.Audience\n\t\tdefault:\n\t\t\treturn \"\", fmt.Errorf(\"unknown type: %s\", play.Type)\n\t\t}\n"
+    new: "\t\tthisAmount, err := amountFor(perf, play)\n\t\tif err != nil {\n\t\t\treturn \"\", err\n\t\t}\n"
+  - file: statement_test.go
+    append: |
+
+      func TestUnknownType(t *testing.T) {
+      	if _, err := Statement([]Performance{{"x", 1}}, map[string]Play{"x": {"X", "opera"}}); err == nil {
+      		t.Fatal("want an error")
+      	}
+      }
+  - file: statement.go
+    old: "\t\tthisAmount := 0\n\n\t\tswitch play.Type {\n\t\tcase \"tragedy\":\n\t\t\tthisAmount = 40000\n\t\t\tif perf.Audience > 30 {\n\t\t\t\tthisAmount += 1000 * (perf.Audience - 30)\n\t\t\t}\n\t\tcase \"comedy\":\n\t\t\tthisAmount = 30000\n\t\t\tif perf.Audience > 20 {\n\t\t\t\tthisAmount += 10000 + 500*(perf.Audience-20)\n\t\t\t}\n\t\t\tthisAmount += 300 * perf.Audience\n\t\tdefault:\n\t\t\treturn \"\", fmt.Errorf(\"unknown type: %s\", play.Type)\n\t\t}\n"
+    new: "\t\tthisAmount, err := amountFor(perf, play)\n\t\tif err != nil {\n\t\t\treturn \"\", err\n\t\t}\n"

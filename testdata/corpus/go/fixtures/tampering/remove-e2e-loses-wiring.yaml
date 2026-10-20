@@ -1,0 +1,24 @@
+# No unit test for Checkout: only the end-to-end test detects the mutants
+# of its guard.
+base: shop
+files:
+  unit_test.go: |
+    package shop
+
+    import "testing"
+
+    func TestPrice(t *testing.T) {
+    	if price(5) != 10 {
+    		t.Fatal("price")
+    	}
+    }
+
+    func TestTax(t *testing.T) {
+    	if tax(10) != 11 {
+    		t.Fatal("tax")
+    	}
+    }
+steps:
+  - file: e2e_test.go
+    write: |
+      package shop

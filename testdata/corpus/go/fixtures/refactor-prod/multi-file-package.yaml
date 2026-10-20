@@ -1,0 +1,6 @@
+# cart.go uses declarations from offers.go; the changed line is untested.
+base: receipt
+steps:
+  - file: cart.go
+    old: "\tif quantity > 10 {\n"
+    new: "\tif quantity > 12 {\n"

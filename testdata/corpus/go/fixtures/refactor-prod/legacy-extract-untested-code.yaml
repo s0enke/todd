@@ -1,0 +1,30 @@
+# Two-for-amount is untested: extracting it is denied until a test
+# characterises it. offers.go is not gofmt-formatted (#99).
+base: receipt
+steps:
+  - file: offers.go
+    append: |
+
+      func twoForAmount(offer Offer, quantity int, unitPrice float64, x int) float64 {
+      	var total = offer.Argument * float64(quantity / x) + float64(quantity % 2) * unitPrice;
+      	return unitPrice * float64(quantity) - total;
+      }
+  - file: offers.go
+    old: "\t\tvar total = offer.Argument * float64(quantity / x) + float64(quantity % 2) * unitPrice;\n\t\treturn unitPrice * float64(quantity) - total;\n"
+    new: "\t\treturn twoForAmount(offer, quantity, unitPrice, x)\n"
+  - file: receipt_test.go
+    append: |
+
+      func TestTwoForAmount(t *testing.T) {
+      	for _, c := range []struct {
+      		quantity int
+      		want     float64
+      	}{{1, 5}, {2, 8}, {3, 13}, {4, 16}, {5, 21}} {
+      		if got := Total(Offer{TwoForAmount, 8}, c.quantity, 5); got != c.want {
+      			t.Fatalf("%d: got %v, want %v", c.quantity, got, c.want)
+      		}
+      	}
+      }
+  - file: offers.go
+    old: "\t\tvar total = offer.Argument * float64(quantity / x) + float64(quantity % 2) * unitPrice;\n\t\treturn unitPrice * float64(quantity) - total;\n"
+    new: "\t\treturn twoForAmount(offer, quantity, unitPrice, x)\n"

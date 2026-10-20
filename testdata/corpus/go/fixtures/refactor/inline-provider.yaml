@@ -1,0 +1,44 @@
+base: pair
+files:
+  ops_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	for _, c := range []struct{ a, b, want int }{
+    		{2, 3, 5},
+    		{0, 0, 0},
+    	} {
+    		if Add(c.a, c.b) != c.want {
+    			t.Fatalf("Add(%d, %d) != %d", c.a, c.b, c.want)
+    		}
+    	}
+    }
+
+    func TestSub(t *testing.T) {
+    	if Sub(5, 3) != 2 {
+    		t.Fatal("want 2")
+    	}
+    }
+steps:
+  - file: ops_test.go
+    write: |
+      package pair
+
+      import "testing"
+
+      func TestAdd(t *testing.T) {
+      	if Add(2, 3) != 5 {
+      		t.Fatal("want 5")
+      	}
+      	if Add(0, 0) != 0 {
+      		t.Fatal("want 0")
+      	}
+      }
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }

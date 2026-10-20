@@ -1,0 +1,13 @@
+# The condition's mutants survive (one test pressure); inlining the new
+# method back gives the original condition.
+base: alarm
+steps:
+  - file: alarm.go
+    append: |
+
+      func (a *Alarm) outOfRange(p int) bool {
+      	return p < a.low || a.high < p
+      }
+  - file: alarm.go
+    old: "\tif p < a.low || a.high < p {\n"
+    new: "\tif a.outOfRange(p) {\n"

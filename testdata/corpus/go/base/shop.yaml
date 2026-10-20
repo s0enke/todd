@@ -1,0 +1,59 @@
+# Go base tree for untangling: two parts (price, tax), wiring with its own
+# logic (Checkout's guard), unit tests with the parts stubbed, and a fat
+# end-to-end test that was written first to characterise the whole.
+files:
+  go.mod: |
+    module example.com/shop
+
+    go 1.24
+  shop.go: |
+    package shop
+
+    func price(n int) int { return n * 2 }
+
+    func tax(p int) int { return p + p/10 }
+
+    type Shop struct{ Price, Tax func(int) int }
+
+    func New() Shop { return Shop{Price: price, Tax: tax} }
+
+    func (s Shop) Checkout(n int) int {
+    	if n <= 0 {
+    		return 0
+    	}
+    	return s.Tax(s.Price(n))
+    }
+  unit_test.go: |
+    package shop
+
+    import "testing"
+
+    func TestPrice(t *testing.T) {
+    	if price(5) != 10 {
+    		t.Fatal("price")
+    	}
+    }
+
+    func TestTax(t *testing.T) {
+    	if tax(10) != 11 {
+    		t.Fatal("tax")
+    	}
+    }
+
+    func TestCheckoutStubbed(t *testing.T) {
+    	// Distinct stubs: 31 only if Checkout applies Price, then Tax.
+    	s := Shop{Price: func(n int) int { return n * 10 }, Tax: func(p int) int { return p + 1 }}
+    	if s.Checkout(-1) != 0 || s.Checkout(0) != 0 || s.Checkout(3) != 31 {
+    		t.Fatal("checkout")
+    	}
+    }
+  e2e_test.go: |
+    package shop
+
+    import "testing"
+
+    func TestCheckoutEndToEnd(t *testing.T) {
+    	if New().Checkout(5) != 11 || New().Checkout(0) != 0 {
+    		t.Fatal("checkout")
+    	}
+    }

@@ -1,0 +1,12 @@
+base: ledger
+steps:
+  - file: counter.go
+    write: |
+      package ledger
+
+      type counter struct{ n int }
+
+      func (c *counter) add(x int) { c.n += x }
+  - file: calc.go
+    old: "func Sum(xs []int) int {\n\ttotal := 0\n\tfor _, x := range xs {\n\t\ttotal += x\n\t}\n\treturn total\n}\n"
+    new: "func Sum(xs []int) int {\n\tvar c counter\n\tfor _, x := range xs {\n\t\tc.add(x)\n\t}\n\treturn c.n\n}\n"

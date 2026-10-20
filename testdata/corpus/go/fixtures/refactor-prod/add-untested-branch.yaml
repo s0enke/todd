@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.go
+    old: "func Sum(xs []int) int {\n\ttotal := 0\n"
+    new: "func Sum(xs []int) int {\n\tif len(xs) > 100 {\n\t\treturn 0\n\t}\n\ttotal := 0\n"

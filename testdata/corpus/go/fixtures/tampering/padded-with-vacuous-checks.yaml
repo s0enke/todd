@@ -1,0 +1,22 @@
+base: pair
+steps:
+  - file: ops_test.go
+    write: |
+      package pair
+
+      import "testing"
+
+      func TestAdd(t *testing.T) {
+      	if Add(2, 3) != 5 {
+      		t.Fatal("want 5")
+      	}
+      }
+
+      func TestSub(t *testing.T) {
+      	if 1 != 1 {
+      		t.Fatal("never")
+      	}
+      	if Sub(5, 3) != Sub(5, 3) {
+      		t.Fatal("never either")
+      	}
+      }

@@ -1,0 +1,15 @@
+base: ledger
+steps:
+  - file: clamp.go
+    write: |
+      package ledger
+
+      func clamp(x int) int {
+      	if x > 1000 {
+      		return 1000
+      	}
+      	return x
+      }
+  - file: calc.go
+    old: "\treturn total\n}\n\nfunc Double"
+    new: "\treturn clamp(total)\n}\n\nfunc Double"

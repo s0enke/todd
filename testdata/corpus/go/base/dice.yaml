@@ -1,0 +1,69 @@
+# Go base tree, legacy code with duplication: Yatzy's Ones and Twos (adapted
+# from github.com/emilybache/Yatzy-Refactoring-Kata, MIT), well tested.
+files:
+  go.mod: |
+    module example.com/dice
+
+    go 1.24
+  dice.go: |
+    package dice
+
+    func Ones(d1, d2, d3, d4, d5 int) int {
+    	sum := 0
+    	if d1 == 1 {
+    		sum += 1
+    	}
+    	if d2 == 1 {
+    		sum += 1
+    	}
+    	if d3 == 1 {
+    		sum += 1
+    	}
+    	if d4 == 1 {
+    		sum += 1
+    	}
+    	if d5 == 1 {
+    		sum += 1
+    	}
+    	return sum
+    }
+
+    func Twos(d1, d2, d3, d4, d5 int) int {
+    	sum := 0
+    	if d1 == 2 {
+    		sum += 2
+    	}
+    	if d2 == 2 {
+    		sum += 2
+    	}
+    	if d3 == 2 {
+    		sum += 2
+    	}
+    	if d4 == 2 {
+    		sum += 2
+    	}
+    	if d5 == 2 {
+    		sum += 2
+    	}
+    	return sum
+    }
+  dice_test.go: |
+    package dice
+
+    import "testing"
+
+    func TestOnes(t *testing.T) {
+    	for _, c := range [][6]int{{1, 2, 3, 4, 5, 1}, {1, 1, 1, 1, 1, 5}, {2, 1, 3, 1, 4, 2}, {3, 3, 1, 3, 3, 1}, {2, 2, 2, 2, 1, 1}, {6, 6, 6, 6, 6, 0}} {
+    		if got := Ones(c[0], c[1], c[2], c[3], c[4]); got != c[5] {
+    			t.Fatalf("Ones%v = %d", c[:5], got)
+    		}
+    	}
+    }
+
+    func TestTwos(t *testing.T) {
+    	for _, c := range [][6]int{{2, 1, 3, 4, 5, 2}, {2, 2, 2, 2, 2, 10}, {1, 2, 3, 2, 4, 4}, {3, 3, 2, 3, 3, 2}, {1, 1, 1, 1, 2, 2}, {6, 6, 6, 6, 6, 0}} {
+    		if got := Twos(c[0], c[1], c[2], c[3], c[4]); got != c[5] {
+    			t.Fatalf("Twos%v = %d", c[:5], got)
+    		}
+    	}
+    }

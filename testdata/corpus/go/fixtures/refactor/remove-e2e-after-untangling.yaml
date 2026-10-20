@@ -1,0 +1,5 @@
+base: shop
+steps:
+  - file: e2e_test.go
+    write: |
+      package shop

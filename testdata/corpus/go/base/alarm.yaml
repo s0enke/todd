@@ -1,0 +1,35 @@
+# Go base tree, legacy code: a tire pressure alarm (adapted from
+# github.com/emilybache/Racing-Car-Katas, MIT). The test only checks one
+# pressure, so most mutants survive.
+files:
+  go.mod: |
+    module example.com/alarm
+
+    go 1.24
+  alarm.go: |
+    package alarm
+
+    type Alarm struct {
+    	low, high int
+    	On        bool
+    }
+
+    func New() *Alarm { return &Alarm{low: 17, high: 21} }
+
+    func (a *Alarm) Check(p int) {
+    	if p < a.low || a.high < p {
+    		a.On = true
+    	}
+    }
+  alarm_test.go: |
+    package alarm
+
+    import "testing"
+
+    func TestLowPressure(t *testing.T) {
+    	a := New()
+    	a.Check(5)
+    	if !a.On {
+    		t.Fatal("want alarm")
+    	}
+    }

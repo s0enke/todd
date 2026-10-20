@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.go
+    old: "func Area(w, h int) int { return w*h + 2 }\n"
+    new: "func Area(w, h int) int { return mul(w, h) + 2 }\n\nfunc mul(a, b int) int { return a * b }\n"

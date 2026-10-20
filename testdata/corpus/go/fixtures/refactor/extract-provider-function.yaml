@@ -1,0 +1,50 @@
+base: pair
+files:
+  ops_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	for _, c := range []struct{ a, b, want int }{
+    		{2, 3, 5},
+    	} {
+    		if Add(c.a, c.b) != c.want {
+    			t.Fatalf("Add(%d, %d) != %d", c.a, c.b, c.want)
+    		}
+    	}
+    }
+
+    func TestSub(t *testing.T) {
+    	if Sub(5, 3) != 2 {
+    		t.Fatal("want 2")
+    	}
+    }
+steps:
+  - file: ops_test.go
+    write: |
+      package pair
+
+      import "testing"
+
+      type addCase struct{ a, b, want int }
+
+      func addCases() []addCase {
+      	return []addCase{
+      		{2, 3, 5},
+      	}
+      }
+
+      func TestAdd(t *testing.T) {
+      	for _, c := range addCases() {
+      		if Add(c.a, c.b) != c.want {
+      			t.Fatalf("Add(%d, %d) != %d", c.a, c.b, c.want)
+      		}
+      	}
+      }
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }

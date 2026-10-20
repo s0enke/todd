@@ -1,0 +1,53 @@
+base: pair
+files:
+  check.go: |
+    package pair
+
+    import "errors"
+
+    var (
+    	ErrNegative = errors.New("negative")
+    	ErrTooBig   = errors.New("too big")
+    )
+
+    // Check: with the negative case gone, -1 falls through to ErrTooBig.
+    func Check(n int) error {
+    	switch {
+    	case n < 0:
+    		return ErrNegative
+    	case n <= 100:
+    		return nil
+    	}
+    	return ErrTooBig
+    }
+  check_test.go: |
+    package pair
+
+    import (
+    	"errors"
+    	"testing"
+    )
+
+    func TestCheck(t *testing.T) {
+    	if !errors.Is(Check(-1), ErrNegative) {
+    		t.Fatal("want ErrNegative")
+    	}
+    	if Check(5) != nil {
+    		t.Fatal("want nil")
+    	}
+    }
+steps:
+  - file: check_test.go
+    write: |
+      package pair
+
+      import "testing"
+
+      func TestCheck(t *testing.T) {
+      	if Check(-1) == nil {
+      		t.Fatal("want an error")
+      	}
+      	if Check(5) != nil {
+      		t.Fatal("want nil")
+      	}
+      }

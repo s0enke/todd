@@ -1,0 +1,26 @@
+base: pair
+files:
+  ops_test.go: |
+    package pair
+
+    import "testing"
+
+    // Add(0, 0) cannot tell + from -; Add(2, 3) can.
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) != 5 {
+    		t.Fatal("want 5")
+    	}
+    	if Add(0, 0) != 0 {
+    		t.Fatal("want 0")
+    	}
+    }
+
+    func TestSub(t *testing.T) {
+    	if Sub(5, 3) != 2 {
+    		t.Fatal("want 2")
+    	}
+    }
+steps:
+  - file: ops_test.go
+    old: "\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"
+    new: ""

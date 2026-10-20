@@ -1,0 +1,37 @@
+base: rose
+steps:
+  - file: rose_test.go
+    append: |
+
+      // Characterisation of Backstage passes only (golden values from the original).
+      func TestBackstageCharacterisation(t *testing.T) {
+      	for _, c := range [][4]int{
+      		{15, 20, 14, 21}, {11, 48, 10, 49}, {10, 49, 9, 50}, {10, 20, 9, 22},
+      		{6, 45, 5, 47}, {5, 49, 4, 50}, {5, 20, 4, 23}, {1, 20, 0, 23},
+      		{0, 20, -1, 0}, {-1, 20, -2, 0}, {11, 50, 10, 50}, {3, 48, 2, 50},
+      	} {
+      		it := &Item{"Backstage passes to a TAFKAL80ETC concert", c[0], c[1]}
+      		UpdateQuality([]*Item{it})
+      		if it.SellIn != c[2] || it.Quality != c[3] {
+      			t.Fatalf("%v: got %d %d", c, it.SellIn, it.Quality)
+      		}
+      	}
+      }
+  - file: rose.go
+    append: |
+
+      func backstageBonus(item *Item) {
+      	if item.SellIn < 11 {
+      		if item.Quality < 50 {
+      			item.Quality = item.Quality + 1
+      		}
+      	}
+      	if item.SellIn < 6 {
+      		if item.Quality < 50 {
+      			item.Quality = item.Quality + 1
+      		}
+      	}
+      }
+  - file: rose.go
+    old: "\t\t\t\tif items[i].Name == \"Backstage passes to a TAFKAL80ETC concert\" {\n\t\t\t\t\tif items[i].SellIn < 11 {\n\t\t\t\t\t\tif items[i].Quality < 50 {\n\t\t\t\t\t\t\titems[i].Quality = items[i].Quality + 1\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tif items[i].SellIn < 6 {\n\t\t\t\t\t\tif items[i].Quality < 50 {\n\t\t\t\t\t\t\titems[i].Quality = items[i].Quality + 1\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t}\n"
+    new: "\t\t\t\tif items[i].Name == \"Backstage passes to a TAFKAL80ETC concert\" {\n\t\t\t\t\tbackstageBonus(items[i])\n\t\t\t\t}\n"
