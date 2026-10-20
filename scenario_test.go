@@ -1237,3 +1237,31 @@ func TestRefactorMutatesOnlyCoveredCode(t *testing.T) {
 		t.Errorf("mutated files %v, want only add.go (the edited tests cover only Add)", slices.Sorted(maps.Keys(mutated)))
 	}
 }
+
+// The deny names at most ten surviving mutants and counts the rest (#7).
+func TestOverImplementedListsAtMostTenSurvivors(t *testing.T) {
+	t.Parallel()
+	stub := "package calc\n\nfunc Add(a, b int) int { return 0 }\n"
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	impl := "package calc\n\nvar hits int\n\nfunc Add(a, b int) int {\n" + strings.Repeat("\thits++\n", 12) + "\treturn a + b\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": stub, "calc_test.go": test})
+
+	stdout, code := todd(t, dir, impl, nil, "check", dir, "calc.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Cause != "over-implemented" {
+		t.Fatalf("got %s %q, want over-implemented", got.Verdict, got.Cause)
+	}
+	if n := strings.Count(got.Reason, "calc.go:"); n != 10 {
+		t.Errorf("reason names %d mutants, want 10: %q", n, got.Reason)
+	}
+	if !strings.Contains(got.Reason, " more") {
+		t.Errorf("reason does not count the rest: %q", got.Reason)
+	}
+}

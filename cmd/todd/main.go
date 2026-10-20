@@ -143,18 +143,34 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 	if problem != "" {
 		return denied("todd-error", problem)
 	}
-	var left []string
+	var left []lang.Mutant
 	for m := range survivors {
 		if filepath.Clean(m.File) == filepath.Clean(file) && (changed == nil || changed[m.Line]) {
-			left = append(left, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
+			left = append(left, m)
 		}
 	}
 	if len(left) == 0 {
 		return allow("red")
 	}
-	sort.Strings(left)
-	return denied("over-implemented", "this edit does more than the tests demand: no test detects "+strings.Join(left, ", ")+": delete that code or first write a test that needs it")
+	sort.Slice(left, func(i, j int) bool {
+		if left[i].Line != left[j].Line {
+			return left[i].Line < left[j].Line
+		}
+		return left[i].Mutator < left[j].Mutator
+	})
+	var named []string
+	for _, m := range left[:min(len(left), maxListed)] {
+		named = append(named, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
+	}
+	list := strings.Join(named, ", ")
+	if len(left) > maxListed {
+		list += fmt.Sprintf(" and %d more", len(left)-maxListed)
+	}
+	return denied("over-implemented", "this edit does more than the tests demand: no test detects "+list+": delete that code or first write a test that needs it")
 }
+
+// maxListed is how many surviving mutants a deny names.
+const maxListed = 10
 
 // changedLines are the lines of file that content changes against the file
 // at git HEAD (the last commit counts as green, Q57), or nil for all lines
