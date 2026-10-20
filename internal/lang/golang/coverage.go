@@ -1,0 +1,90 @@
+package golang
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// TestsIn names the top-level Test functions of a _test.go file, except
+// TestMain.
+func (Go) TestsIn(src []byte) ([]string, error) {
+	f, err := parser.ParseFile(token.NewFileSet(), "", src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	var tests []string
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain" {
+			tests = append(tests, fn.Name.Name)
+		}
+	}
+	return tests, nil
+}
+
+// Coverage runs the named tests of the package in dir with a coverprofile.
+func (Go) Coverage(dir string, tests []string) (argv []string, profile string) {
+	const out = ".todd-cover.out"
+	return []string{"go", "test", "-run", "^(" + strings.Join(tests, "|") + ")$", "-coverprofile=" + out, "./" + filepath.ToSlash(dir)}, out
+}
+
+// Covered reads a coverprofile (lines "file:l.c,l.c stmts count") and maps
+// every block that ran to the function around it, from the package's
+// sources under root.
+func (Go) Covered(root, dir string, profile []byte) ([]string, error) {
+	fset := token.NewFileSet()
+	files := map[string]*ast.File{}
+	names := map[string]bool{}
+	sc := bufio.NewScanner(bytes.NewReader(profile))
+	for sc.Scan() {
+		line := sc.Text()
+		if strings.HasPrefix(line, "mode:") || line == "" {
+			continue
+		}
+		colon := strings.LastIndex(line, ":")
+		if colon < 0 {
+			return nil, fmt.Errorf("coverprofile line %q", line)
+		}
+		fields := strings.Fields(line[colon+1:])
+		if len(fields) != 3 {
+			return nil, fmt.Errorf("coverprofile line %q", line)
+		}
+		if fields[2] == "0" {
+			continue
+		}
+		start, _, _ := strings.Cut(fields[0], ".")
+		n, err := strconv.Atoi(start)
+		if err != nil {
+			return nil, fmt.Errorf("coverprofile line %q: %w", line, err)
+		}
+		// The profile names files by import path; all are in this package.
+		name := filepath.Base(line[:colon])
+		f, ok := files[name]
+		if !ok {
+			f, err = parser.ParseFile(fset, filepath.Join(root, dir, name), nil, parser.SkipObjectResolution)
+			if err != nil {
+				return nil, err
+			}
+			files[name] = f
+		}
+		for _, d := range f.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fset.Position(fn.Pos()).Line <= n && n <= fset.Position(fn.End()).Line {
+				names[fn.Name.Name] = true
+			}
+		}
+	}
+	funcs := make([]string, 0, len(names))
+	for name := range names {
+		funcs = append(funcs, name)
+	}
+	sort.Strings(funcs)
+	return funcs, nil
+}

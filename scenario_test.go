@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1061,5 +1062,59 @@ func TestRefactorMutationRunsInParallel(t *testing.T) {
 	}
 	if got := strings.Fields(string(b)); !slices.Equal(got, []string{"start", "start", "end", "end"}) {
 		t.Errorf("mutation runs %v, want both started before either ended", got)
+	}
+}
+
+// A test refactor mutates only the code the edited file's tests cover
+// (#81), not every production file of the package. The exec prefix
+// appends each mutation report to a log.
+func TestRefactorMutatesOnlyCoveredCode(t *testing.T) {
+	t.Parallel()
+	test := func(name, call, want string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"add.go":      prodAdd,
+		"sub.go":      "package calc\n\nfunc Sub(a, b int) int { return a - b }\n",
+		"add_test.go": test("TestAdd", "Add(2, 3)", "5"),
+		"sub_test.go": test("TestSub", "Sub(3, 2)", "1"),
+	})
+	log := filepath.Join(t.TempDir(), "reports.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) \"$@\"; rc=$?; cat report.json >> "+log+"; exit $rc ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
+
+	stdout, code := todd(t, dir, test("TestAddTwoNumbers", "Add(2, 3)", "5"), env, "check", dir, "add_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mutated := map[string]bool{}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	for dec.More() {
+		type entry struct {
+			Mutator struct{ OriginalFilePath string }
+		}
+		var r struct{ Killed, Escaped, Timeouted, Errored []entry }
+		if err := dec.Decode(&r); err != nil {
+			t.Fatalf("mutation report: %v", err)
+		}
+		for _, e := range slices.Concat(r.Killed, r.Escaped, r.Timeouted, r.Errored) {
+			mutated[filepath.Base(e.Mutator.OriginalFilePath)] = true
+		}
+	}
+	if !maps.Equal(mutated, map[string]bool{"add.go": true}) {
+		t.Errorf("mutated files %v, want only add.go (the edited tests cover only Add)", slices.Sorted(maps.Keys(mutated)))
 	}
 }

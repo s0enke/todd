@@ -71,10 +71,20 @@ type Language interface {
 	Analysis(testStdout []byte) *Analysis
 	// ParseAnalysis reads the analysis' stdout.
 	ParseAnalysis(stdout []byte) (r Result, cause string, err error)
+	// TestsIn names the tests a test file with this content declares.
+	TestsIn(src []byte) ([]string, error)
+	// Coverage runs the named tests of the package in dir (relative to the
+	// project root) with coverage. It writes its profile to the file
+	// profile (relative to the root).
+	Coverage(dir string, tests []string) (argv []string, profile string)
+	// Covered reads the profile: the functions of the package in dir (under
+	// root) that the tests ran.
+	Covered(root, dir string, profile []byte) ([]string, error)
 	// Mutation runs mutation testing on the production files of the package
 	// in dir (relative to the project root), each mutant's tests with this
-	// timeout. It writes its report to the file report (relative to the root).
-	Mutation(dir string, timeout time.Duration) (argv []string, report string)
+	// timeout; only the functions funcs unless funcs is nil. It writes its
+	// report to the file report (relative to the root).
+	Mutation(dir string, timeout time.Duration, funcs []string) (argv []string, report string)
 	// ParseMutation reads the report: the mutants the tests detected.
 	ParseMutation(report []byte) ([]Mutant, error)
 }
