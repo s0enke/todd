@@ -59,7 +59,8 @@ for sc in /t/rp/sc/*/; do
       else
         go run $M --git-diff-lines --git-diff-base=HEAD --exec-timeout=10 $files > /tmp/mut.txt 2>&1
         k=$(grep -o '[0-9]* killed' /tmp/mut.txt | cut -d' ' -f1); e=$(grep -o '[0-9]* escaped' /tmp/mut.txt | cut -d' ' -f1)
-        if [ -z "$k" ]; then verdict="allow refactor"; stage="mutation (0 mutants)"
+        # No summary means the tool failed (it prints one even for 0 mutants): fail closed.
+        if [ -z "$k" ] || [ -z "$e" ]; then verdict="deny todd-error"; stage="mutation run failed"
         elif [ "$e" -gt 0 ]; then verdict="deny untested-change"; stage="mutation ($k killed, $e escaped)"
         else verdict="allow refactor"; stage="mutation ($k killed)"; fi
       fi
