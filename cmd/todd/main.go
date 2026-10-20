@@ -114,10 +114,31 @@ func check(l lang.Language, root, file, content string) verdict {
 		return allow("red")
 	case result == lang.Unscaffolded:
 		return checkScaffold(l, root, file, content)
-	case result == lang.Amber:
+	case result == lang.Amber && noRed(cause):
 		return denied("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
+	case result == lang.Amber:
+		return checkAmber(l, root, file, content)
 	}
 	return denied("green", "no failing test: write a failing test before changing production code")
+}
+
+// noRed: amber in which no test can say red (no tests, or they hang), so
+// production edits may not pass through it (#76).
+func noRed(cause string) bool { return cause == "zero-tests" || cause == "timeout" }
+
+// checkAmber judges a production edit on an amber tree (#76): it may pass
+// through amber from broken code, but not end green, which skips red.
+func checkAmber(l lang.Language, root, file, content string) verdict {
+	result, cause, problem := shadowResult(l, root, file, content)
+	switch {
+	case problem != "":
+		return denied("todd-error", problem)
+	case result == lang.Green:
+		return denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass")
+	case result == lang.Amber && noRed(cause):
+		return denied("amber/"+cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion")
+	}
+	return allow("amber")
 }
 
 // checkScaffold judges a production edit on an unscaffolded tree (#44): it

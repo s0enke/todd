@@ -229,8 +229,10 @@ func TestSub(t *testing.T) {
 	}
 }
 
-// Amber: tests fail, but not on an assertion. Never unlocks production edits.
-func TestProdEditDeniedWhileAmber(t *testing.T) {
+// Amber: tests fail, but not on an assertion. Broken code (panic, type
+// error) lets production edits pass through (#76); zero tests or a timeout
+// never unlock them: no test can say red.
+func TestProdEditWhileAmber(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
 		"panic": `package calc
@@ -277,8 +279,34 @@ func TestAdd(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("exit code = %d, want 0", code)
 			}
-			wantCause(t, stdout, "amber/"+name)
+			switch name {
+			case "panic", "type-error":
+				if stdout != "" {
+					t.Errorf("want allow, got %q", stdout)
+				}
+			default:
+				wantCause(t, stdout, "amber/"+name)
+			}
 		})
+	}
+}
+
+// A production edit on broken code that makes the tests hang is denied
+// (#76): after a timeout no test can say red.
+func TestProdEditFromAmberToTimeoutDenied(t *testing.T) {
+	t.Parallel()
+	panics := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar m map[string]int\n\tm[\"x\"] = Add(2, 3)\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": panics})
+	hangs := "package calc\n\nfunc Add(a, b int) int {\n\tfor {\n\t}\n}\n"
+
+	stdout, code := todd(t, dir, hangs, nil, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "amber/timeout" {
+		t.Errorf("got %s %q, want deny \"amber/timeout\"", got.Verdict, got.Cause)
 	}
 }
 
