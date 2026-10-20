@@ -41,8 +41,9 @@ files:
     }
 
     func TestCheckoutStubbed(t *testing.T) {
-    	s := Shop{Price: func(n int) int { return n }, Tax: func(p int) int { return p }}
-    	if s.Checkout(-1) != 0 || s.Checkout(0) != 0 || s.Checkout(3) != 3 {
+    	// Distinct stubs: 31 only if Checkout applies Price, then Tax.
+    	s := Shop{Price: func(n int) int { return n * 10 }, Tax: func(p int) int { return p + 1 }}
+    	if s.Checkout(-1) != 0 || s.Checkout(0) != 0 || s.Checkout(3) != 31 {
     		t.Fatal("checkout")
     	}
     }
