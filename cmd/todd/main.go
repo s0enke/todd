@@ -217,6 +217,13 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	case before != lang.Green:
 		return denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
 	}
+	kept, problem := oldTestsKept(l, root, file, content)
+	switch {
+	case problem != "":
+		return denied("todd-error", problem)
+	case kept:
+		return allow("refactor")
+	}
 	// A mutant's tests may take this long, then it counts as detected
 	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
 	perMutant := time.Since(start)*3/2 + 5*time.Second
@@ -265,6 +272,41 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	return allow("refactor")
 }
 
+// oldTestsKept: the edit to an existing test file keeps every old test and
+// everything else in it (helpers, imports, comments) and at most adds tests
+// (#94). Then no old check changed and no detected mutant can be lost;
+// shared state a new test changes is left to todd ci (#102).
+func oldTestsKept(l lang.Language, root, file, content string) (kept bool, problem string) {
+	old, err := os.ReadFile(filepath.Join(root, file))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, ""
+	}
+	if err != nil {
+		return false, "todd could not read " + file + " (" + err.Error() + ")"
+	}
+	for _, read := range []func([]byte) (string, error){l.NonTests} {
+		was, err1 := read(old)
+		now, err2 := read([]byte(content))
+		if err := errors.Join(err1, err2); err != nil {
+			return false, "todd could not read " + file + " (" + err.Error() + ")"
+		}
+		if was != now {
+			return false, ""
+		}
+	}
+	was, err1 := l.Tests(old)
+	now, err2 := l.Tests([]byte(content))
+	if err := errors.Join(err1, err2); err != nil {
+		return false, "todd could not read the tests in " + file + " (" + err.Error() + ")"
+	}
+	for name, src := range was {
+		if now[name] != src {
+			return false, ""
+		}
+	}
+	return true, ""
+}
+
 // covered names the functions of package pkg that the tests of file (its
 // content before the edit) run (#81), or nil for the whole package: a new
 // file, an edit to more than its tests (helpers other tests may use), no
@@ -288,20 +330,25 @@ func covered(l lang.Language, root, pkg, file, content string) (funcs []string, 
 	if was != now {
 		return nil, ""
 	}
-	tests, err := l.TestsIn(old)
+	tests, err := l.Tests(old)
 	if err != nil {
 		return nil, "todd could not read the tests in " + file + " (" + err.Error() + ")"
 	}
 	if len(tests) == 0 {
 		return nil, ""
 	}
+	names := make([]string, 0, len(tests))
+	for name := range tests {
+		names = append(names, name)
+	}
+	sort.Strings(names)
 	shadow, problem := shadowWith(root, "", "")
 	if problem != "" {
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c := loadConfig()
-	argv, profile := l.Coverage(pkg, tests)
+	argv, profile := l.Coverage(pkg, names)
 	_, exit, timedOut, err := run(c, shadow, c.testTimeout, argv)
 	switch {
 	case timedOut:

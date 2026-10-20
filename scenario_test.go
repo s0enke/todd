@@ -1090,6 +1090,39 @@ func TestRefactorOfSharedHelperMutatesWholePackage(t *testing.T) {
 	}
 }
 
+// A test edit that only adds tests to an existing file (old tests, helpers
+// and comments unchanged) is a refactor without a mutation run (#94): no
+// old check changed, so no detected mutant can be lost (shared state
+// aside, left to todd ci, #102). The exec prefix logs every mutation run.
+func TestRefactorOnlyTestsAddedSkipsMutation(t *testing.T) {
+	t.Parallel()
+	test := func(name, call, want string) string {
+		return "\nfunc " + name + "(t *testing.T) {\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
+	}
+	old := "package calc\n\nimport \"testing\"\n" + test("TestAdd", "Add(2, 3)", "5")
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": old})
+	log := filepath.Join(t.TempDir(), "runs.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
+
+	stdout, code := todd(t, dir, old+test("TestAddZero", "Add(0, 0)", "0"), env, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if b, err := os.ReadFile(log); err == nil {
+		t.Errorf("mutation ran %d times, want none: only a test was added", strings.Count(string(b), "mutation"))
+	}
+}
+
 // A changed directive outside the tests (here //go:embed of a value
 // TestSub uses) also counts as more than tests (#81): TestSub no longer
 // checks anything.
