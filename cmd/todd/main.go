@@ -151,7 +151,7 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 	}
 	left, problem = survivingAllTests(l, root, file, content, left)
 	if problem != "" {
-		return denied("todd-error", problem)
+		return denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
 	}
 	if len(left) == 0 {
 		return allow("red")

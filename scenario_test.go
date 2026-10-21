@@ -1241,3 +1241,35 @@ func TestOverImplementedListsAtMostTenSurvivors(t *testing.T) {
 		t.Errorf("reason does not count the rest: %q", got.Reason)
 	}
 }
+
+// A survivor's second pass against the whole test run (#118) that cannot
+// run is a todd error, never an allow: the runs before it worked, so this
+// should not happen.
+func TestOverImplementedSecondPassFails(t *testing.T) {
+	t.Parallel()
+	neg := func(body string) string {
+		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
+	}
+	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
+	// Breaks a test run only when the copy holds mutago's mutant 0 + a,
+	// which only the second pass writes into it.
+	breaker := "if grep -q '0 + a' cmd/neg/main.go; then exit 1; fi\nexec \"$@\"\n"
+	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "breaker.sh": breaker})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breaker.sh"}
+
+	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Fatalf("got %s %q, want deny \"todd-error\" (reason %q)", got.Verdict, got.Cause, got.Reason)
+	}
+	if !strings.Contains(got.Reason, "should not happen") {
+		t.Errorf("reason %q should say the second pass failing should not happen", got.Reason)
+	}
+}
