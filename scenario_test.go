@@ -1001,7 +1001,7 @@ func renameCheck(t *testing.T, onMutation string, env ...string) (got struct{ Ve
 	}
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test("TestAdd")})
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) "+onMutation+" ;;\nesac\nexec \"$@\"\n")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) "+onMutation+" ;;\nesac\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -1103,7 +1103,7 @@ func TestRefactorOnlyTestsAddedSkipsMutation(t *testing.T) {
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": old})
 	log := filepath.Join(t.TempDir(), "runs.log")
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -1135,7 +1135,7 @@ func TestRefactorChangedTestCommentRunsMutation(t *testing.T) {
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": head + test("//go:noinline\n", "TestAdd", "Add(2, 3)", "5")})
 	log := filepath.Join(t.TempDir(), "runs.log")
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -1200,7 +1200,7 @@ func TestRefactorMutatesOnlyCoveredCode(t *testing.T) {
 	})
 	log := filepath.Join(t.TempDir(), "reports.log")
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*go-mutesting*) \"$@\"; rc=$?; cat report.json >> "+log+"; exit $rc ;;\nesac\nexec \"$@\"\n")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) \"$@\"; rc=$?; cat report.json >> "+log+"; exit $rc ;;\nesac\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}
