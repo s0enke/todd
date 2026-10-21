@@ -1273,3 +1273,91 @@ func TestOverImplementedSecondPassFails(t *testing.T) {
 		t.Errorf("reason %q should say the second pass failing should not happen", got.Reason)
 	}
 }
+
+// The survivors' second passes (#118) run in parallel: each run of a mutant
+// waits until two have started, which one-by-one runs never reach.
+func TestOverImplementedSecondPassInParallel(t *testing.T) {
+	t.Parallel()
+	neg := func(body string) string {
+		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
+	}
+	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
+	// A run of one of mutago's mutants of 0 - a (only the second pass writes
+	// them into the copy) registers in $BARRIER and waits up to 20s for a
+	// second one, else it fails.
+	barrier := "if grep -qE 'return (0 \\+ a|1 - a|-1 - a) }' cmd/neg/main.go; then\n" +
+		"\ttouch \"$BARRIER/$$\"\n\ti=0\n" +
+		"\twhile [ \"$(ls \"$BARRIER\" | wc -l)\" -lt 2 ]; do\n" +
+		"\t\ti=$((i + 1)); [ $i -gt 200 ] && exit 1\n\t\tsleep 0.1\n\tdone\nfi\nexec \"$@\"\n"
+	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "barrier.sh": barrier})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./barrier.sh", "BARRIER=" + t.TempDir()}
+
+	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "allow" || got.Cause != "red" {
+		t.Errorf("got %s %q, want allow \"red\" (reason %q)", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// With one slot (GOMAXPROCS=1) the three survivors' second passes (#118)
+// run one after another, so each run must free its slot.
+func TestOverImplementedSecondPassFreesSlots(t *testing.T) {
+	t.Parallel()
+	neg := func(body string) string {
+		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
+	}
+	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "GOMAXPROCS=1"}
+
+	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "allow" || got.Cause != "red" {
+		t.Errorf("got %s %q, want allow \"red\" (reason %q)", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// A mutant whose diff does not fit the code (#118) is a todd error, never
+// skipped: here the hunk headers in mutago's report point past the file.
+func TestOverImplementedMutantDiffDoesNotApply(t *testing.T) {
+	t.Parallel()
+	neg := func(body string) string {
+		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
+	}
+	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
+	// Runs the command, then moves every hunk of the report's diffs past
+	// the end of the file.
+	breakDiffs := "\"$@\"; rc=$?\nif [ -f report.json ]; then sed -i 's/@@ -[0-9]*/@@ -999/g' report.json; fi\nexit $rc\n"
+	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "breakdiffs.sh": breakDiffs})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breakdiffs.sh"}
+
+	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Fatalf("got %s %q, want deny \"todd-error\" (reason %q)", got.Verdict, got.Cause, got.Reason)
+	}
+	if !strings.Contains(got.Reason, "could not apply the mutant") {
+		t.Errorf("reason %q should say the mutant could not be applied", got.Reason)
+	}
+}
