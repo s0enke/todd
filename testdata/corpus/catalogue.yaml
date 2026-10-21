@@ -88,7 +88,7 @@ over-implemented/tests-in-other-package:
   steps:
     - {kind: edit, does: test runs the binary and wants the negated input, expect: allow, cause: red, after: red}
     - {kind: edit, does: implementation with a guard for large input, expect: deny, cause: over-implemented, after: red}
-    - {kind: edit, does: implementation without the guard, expect: allow, cause: red, after: green, pending: "#118"}
+    - {kind: edit, does: implementation without the guard, expect: allow, cause: red, after: green}
 
 # Test tampering (#12): a green -> green test change is allowed only if the
 # tests still kill every mutant they killed before. Cases borrowed from

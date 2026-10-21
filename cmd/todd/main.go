@@ -149,6 +149,10 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 			left = append(left, m)
 		}
 	}
+	left, problem = survivingAllTests(l, root, file, content, left)
+	if problem != "" {
+		return denied("todd-error", problem)
+	}
 	if len(left) == 0 {
 		return allow("red")
 	}
@@ -216,6 +220,66 @@ func changedLines(root, file, content string) (map[int]bool, string) {
 		}
 	}
 	return changed, ""
+}
+
+// survivingAllTests keeps the mutants of file that the project's whole test
+// run does not detect either. Mutation runs only the tests of the mutated
+// package; tests elsewhere, e.g. of a binary they build, may detect a
+// mutant (#118).
+func survivingAllTests(l lang.Language, root, file, content string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	var left []lang.Mutant
+	for _, m := range mutants {
+		mutated, err := applyDiff(content, m.Diff)
+		if err != nil {
+			return nil, fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+		}
+		result, _, problem := shadowResult(l, root, file, mutated)
+		if problem != "" {
+			return nil, problem
+		}
+		if result == lang.Green {
+			left = append(left, m)
+		}
+	}
+	return left, ""
+}
+
+// applyDiff applies a unified diff (a mutant's diff) to src. Context and
+// removed lines must match src.
+func applyDiff(src, diff string) (string, error) {
+	lines := strings.SplitAfter(src, "\n")
+	var out []string
+	next, inHunk := 0, false // next: first line of src not yet used
+	for _, d := range strings.SplitAfter(diff, "\n") {
+		switch {
+		case strings.HasPrefix(d, "@@ "):
+			// Hunk header: @@ -old[,n] +new[,n] @@
+			var from int
+			if _, err := fmt.Sscanf(strings.Fields(d)[1], "-%d", &from); err != nil {
+				return "", fmt.Errorf("hunk header %q", d)
+			}
+			start := max(from-1, 0)
+			if start < next || start > len(lines) {
+				return "", fmt.Errorf("hunk out of place: %q", d)
+			}
+			out = append(out, lines[next:start]...)
+			next, inHunk = start, true
+		case !inHunk || d == "":
+		case d[0] == '+':
+			out = append(out, d[1:])
+		case d[0] == ' ' || d[0] == '-':
+			if next >= len(lines) || lines[next] != d[1:] {
+				return "", fmt.Errorf("line %d does not match the diff", next+1)
+			}
+			if d[0] == ' ' {
+				out = append(out, lines[next])
+			}
+			next++
+		default:
+			return "", fmt.Errorf("unsupported diff line %q", d)
+		}
+	}
+	return strings.Join(append(out, lines[next:]...), ""), nil
 }
 
 // noRed: amber in which no test can say red (no tests, or they hang), so
