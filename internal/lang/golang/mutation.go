@@ -11,16 +11,22 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// goMutesting is the pinned mutation tool. It needs Go >= 1.25.5
-// (GOTOOLCHAIN=auto fetches it).
-const goMutesting = "github.com/jonbaldie/go-mutesting/cmd/go-mutesting@v0.0.0-20260517115904-2b96df113935"
+// mutago is the pinned mutation tool (#124). It needs Go >= 1.26.6
+// (GOTOOLCHAIN=auto fetches it) and CGO_ENABLED=0 to build on linux/arm64.
+const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 
-// Mutation runs go-mutesting on the production files of the package in dir
+// mutagoRun writes mutago's config, then runs mutago with the arguments that
+// follow. The config writes report.json, mutates files without tests and
+// with build tags too (mutago skips both by default) and enables only the
+// mutators of the go-mutesting todd used before (mutago's others: #125).
+const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\n' > .todd-mutago.yaml && CGO_ENABLED=0 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
+
+// Mutation runs mutago on the production files of the package in dir
 // (relative to the project root), only the functions funcs unless nil. The
 // target stays the package dir (#99). It writes report.json into the root.
 func (Go) Mutation(dir string, timeout time.Duration, funcs []string) (argv []string, reportFile string) {
 	secs := max(1, int(math.Ceil(timeout.Seconds())))
-	argv = []string{"go", "run", goMutesting, "--exec-timeout=" + strconv.Itoa(secs)}
+	argv = []string{"sh", "-c", mutagoRun, "sh", "--exec-timeout=" + strconv.Itoa(secs)}
 	if funcs != nil {
 		argv = append(argv, "--match=^("+strings.Join(funcs, "|")+")$")
 	}
@@ -28,7 +34,7 @@ func (Go) Mutation(dir string, timeout time.Duration, funcs []string) (argv []st
 }
 
 // report is the part of report.json todd reads.
-type report struct{ Killed, Timeouted, Escaped, NotCovered []entry }
+type report struct{ Killed, Escaped, NotCovered []entry }
 
 type entry struct {
 	Mutator struct {
@@ -54,14 +60,14 @@ func mutants(entries ...[]entry) []lang.Mutant {
 	return out
 }
 
-// ParseMutation reads report.json: detected are the killed and the timed
-// out mutants.
+// ParseMutation reads report.json: detected are the killed mutants (mutago
+// counts a timed out mutant as killed).
 func (Go) ParseMutation(data []byte) ([]lang.Mutant, error) {
 	var r report
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, err
 	}
-	return mutants(r.Killed, r.Timeouted), nil
+	return mutants(r.Killed), nil
 }
 
 // ParseSurvivors reads report.json: the escaped mutants and those on code
