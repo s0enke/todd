@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -225,19 +227,34 @@ func changedLines(root, file, content string) (map[int]bool, string) {
 // survivingAllTests keeps the mutants of file that the project's whole test
 // run does not detect either. Mutation runs only the tests of the mutated
 // package; tests elsewhere, e.g. of a binary they build, may detect a
-// mutant (#118).
+// mutant (#118). At most GOMAXPROCS runs at a time (default: one per CPU).
 func survivingAllTests(l lang.Language, root, file, content string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	survives := make([]bool, len(mutants))
+	problems := make([]string, len(mutants))
+	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
+	var wg sync.WaitGroup
+	for i, m := range mutants {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			mutated, err := applyDiff(content, m.Diff)
+			if err != nil {
+				problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+				return
+			}
+			result, _, problem := shadowResult(l, root, file, mutated)
+			problems[i], survives[i] = problem, result == lang.Green
+		}()
+	}
+	wg.Wait()
 	var left []lang.Mutant
-	for _, m := range mutants {
-		mutated, err := applyDiff(content, m.Diff)
-		if err != nil {
-			return nil, fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+	for i, m := range mutants {
+		if problems[i] != "" {
+			return nil, problems[i]
 		}
-		result, _, problem := shadowResult(l, root, file, mutated)
-		if problem != "" {
-			return nil, problem
-		}
-		if result == lang.Green {
+		if survives[i] {
 			left = append(left, m)
 		}
 	}
