@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -108,7 +109,7 @@ func check(l lang.Language, root, file, content string) verdict {
 	case lang.Test:
 		return checkTest(l, root, file, content)
 	}
-	result, cause, problem := shadowResult(l, root, "", "")
+	result, cause, problem := shadowResult(l, root, nil)
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)
@@ -129,7 +130,7 @@ func check(l lang.Language, root, file, content string) verdict {
 // detects (or no test runs): then it does more than the tests demand.
 func checkRed(l lang.Language, root, file, content string) verdict {
 	start := time.Now()
-	result, _, problem := shadowResult(l, root, file, content)
+	result, _, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)
@@ -137,21 +138,32 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 		return allow("red")
 	}
 	perMutant := time.Since(start)*3/2 + 5*time.Second
-	changed, problem := changedLines(root, file, content)
-	if problem != "" {
-		return denied("todd-error", problem)
-	}
-	survivors, problem := mutantSet(l, l.ParseSurvivors, root, filepath.Dir(file), file, content, perMutant, nil)
-	if problem != "" {
-		return denied("todd-error", problem)
+	// Every production file changed since HEAD, not only this one: the
+	// others may have changed while the tests stayed red (#134).
+	files := changedProduction(l, root, file, content)
+	lines := map[string]map[int]bool{}
+	pkgs := map[string]bool{}
+	for f, c := range files {
+		changed, problem := changedLines(root, f, c)
+		if problem != "" {
+			return denied("todd-error", problem)
+		}
+		lines[f], pkgs[filepath.Dir(f)] = changed, true
 	}
 	var left []lang.Mutant
-	for m := range survivors {
-		if filepath.Clean(m.File) == filepath.Clean(file) && (changed == nil || changed[m.Line]) {
-			left = append(left, m)
+	for pkg := range pkgs {
+		survivors, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, nil)
+		if problem != "" {
+			return denied("todd-error", problem)
+		}
+		for m := range survivors {
+			changed, ok := lines[filepath.Clean(m.File)]
+			if ok && (changed == nil || changed[m.Line]) {
+				left = append(left, m)
+			}
 		}
 	}
-	left, problem = survivingAllTests(l, root, file, content, left)
+	left, problem = survivingAllTests(l, root, files, left)
 	if problem != "" {
 		return denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
 	}
@@ -177,6 +189,34 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 
 // maxListed is how many surviving mutants a deny names.
 const maxListed = 10
+
+// changedProduction maps each production file that differs from git HEAD
+// or is new and not ignored (as on disk; without git or a HEAD: none) to its
+// content, and file to the new content.
+func changedProduction(l lang.Language, root, file, content string) map[string]string {
+	var out []byte
+	for _, args := range [][]string{
+		{"diff", "--name-only", "--relative", "-z", "HEAD"},
+		{"ls-files", "--others", "--exclude-standard", "-z"},
+	} {
+		git := exec.Command("git", args...)
+		git.Dir = root
+		names, _ := git.Output()
+		out = append(out, names...)
+	}
+	files := map[string]string{}
+	for _, name := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
+		name = filepath.FromSlash(name)
+		if l.Classify(name) != lang.Production {
+			continue
+		}
+		if b, err := os.ReadFile(filepath.Join(root, name)); err == nil {
+			files[name] = string(b)
+		}
+	}
+	files[filepath.Clean(file)] = content
+	return files
+}
 
 // changedLines are the lines of file that content changes against the file
 // at git HEAD (the last commit counts as green, Q57), or nil for all lines
@@ -224,11 +264,12 @@ func changedLines(root, file, content string) (map[int]bool, string) {
 	return changed, ""
 }
 
-// survivingAllTests keeps the mutants of file that the project's whole test
-// run does not detect either. Mutation runs only the tests of the mutated
+// survivingAllTests keeps the mutants that the project's whole test run
+// does not detect either, with files (path -> content) in place and each
+// mutant applied to its file. Mutation runs only the tests of the mutated
 // package; tests elsewhere, e.g. of a binary they build, may detect a
 // mutant (#118). At most GOMAXPROCS runs at a time (default: one per CPU).
-func survivingAllTests(l lang.Language, root, file, content string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+func survivingAllTests(l lang.Language, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
@@ -239,12 +280,14 @@ func survivingAllTests(l lang.Language, root, file, content string, mutants []la
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			mutated, err := applyDiff(content, m.Diff)
+			mutated, err := applyDiff(files[filepath.Clean(m.File)], m.Diff)
 			if err != nil {
 				problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
 				return
 			}
-			result, _, problem := shadowResult(l, root, file, mutated)
+			set := maps.Clone(files)
+			set[filepath.Clean(m.File)] = mutated
+			result, _, problem := shadowResult(l, root, set)
 			problems[i], survives[i] = problem, result == lang.Green
 		}()
 	}
@@ -306,7 +349,7 @@ func noRed(cause string) bool { return cause == "zero-tests" || cause == "timeou
 // checkAmber judges a production edit on an amber tree (#76): it may pass
 // through amber from broken code, but not end green, which skips red.
 func checkAmber(l lang.Language, root, file, content string) verdict {
-	result, cause, problem := shadowResult(l, root, file, content)
+	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)
@@ -321,7 +364,7 @@ func checkAmber(l lang.Language, root, file, content string) verdict {
 // checkScaffold judges a production edit on an unscaffolded tree (#44): it
 // is allowed if the tests end red or still unscaffolded.
 func checkScaffold(l lang.Language, root, file, content string) verdict {
-	result, cause, problem := shadowResult(l, root, file, content)
+	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)
@@ -333,14 +376,14 @@ func checkScaffold(l lang.Language, root, file, content string) verdict {
 	return denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal")
 }
 
-// shadowWith copies root to a new shadow copy, with file set to content
-// unless file is "". The caller removes it.
-func shadowWith(root, file, content string) (shadow, problem string) {
+// shadowWith copies root to a new shadow copy, with each of files (relative
+// path -> content) set. The caller removes it.
+func shadowWith(root string, files map[string]string) (shadow, problem string) {
 	shadow, err := shadowCopy(root)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
-	if file != "" {
+	for file, content := range files {
 		path := filepath.Join(shadow, file)
 		err := os.MkdirAll(filepath.Dir(path), 0o755)
 		if err == nil {
@@ -354,10 +397,10 @@ func shadowWith(root, file, content string) (shadow, problem string) {
 	return shadow, ""
 }
 
-// shadowResult runs the tests in a shadow copy of root, with file set to
-// content unless file is "". The project is never changed.
-func shadowResult(l lang.Language, root, file, content string) (r lang.Result, cause, problem string) {
-	shadow, problem := shadowWith(root, file, content)
+// shadowResult runs the tests in a shadow copy of root, with files (relative
+// path -> content) set. The project is never changed.
+func shadowResult(l lang.Language, root string, files map[string]string) (r lang.Result, cause, problem string) {
+	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return 0, "", problem
 	}
@@ -368,7 +411,7 @@ func shadowResult(l lang.Language, root, file, content string) (r lang.Result, c
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or unscaffolded, or pass as a refactor step.
 func checkTest(l lang.Language, root, file, content string) verdict {
-	result, cause, problem := shadowResult(l, root, file, content)
+	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)
@@ -387,7 +430,7 @@ func checkTest(l lang.Language, root, file, content string) verdict {
 // they detected before (production files of the test file's package).
 func checkRefactor(l lang.Language, root, file, content string) verdict {
 	start := time.Now()
-	before, _, problem := shadowResult(l, root, "", "")
+	before, _, problem := shadowResult(l, root, nil)
 	switch {
 	case problem != "":
 		return denied("todd-error", problem)
@@ -426,10 +469,10 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	}
 	previous := make(chan mutationRun, 1) // before the edit, alongside the run after it
 	go func() {
-		set, problem := mutantSet(l, l.ParseMutation, root, pkg, "", "", perMutant, funcs)
+		set, problem := mutantSet(l, l.ParseMutation, root, pkg, nil, perMutant, funcs)
 		previous <- mutationRun{set, problem}
 	}()
-	now, problem := mutantSet(l, l.ParseMutation, root, pkg, file, content, perMutant, funcs)
+	now, problem := mutantSet(l, l.ParseMutation, root, pkg, map[string]string{file: content}, perMutant, funcs)
 	was := <-previous
 	for _, p := range []string{was.problem, problem} {
 		if p != "" {
@@ -519,7 +562,7 @@ func covered(l lang.Language, root, pkg, file, content string) (funcs []string, 
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	shadow, problem := shadowWith(root, "", "")
+	shadow, problem := shadowWith(root, nil)
 	if problem != "" {
 		return nil, problem
 	}
@@ -550,11 +593,11 @@ func covered(l lang.Language, root, pkg, file, content string) (funcs []string, 
 }
 
 // mutantSet runs the mutation tool on the production files of package pkg
-// in a shadow copy of root (file set to content unless file is "") and
-// returns the mutants parse reads from its report, each mutant's tests given
-// perMutant; only the functions funcs unless nil.
-func mutantSet(l lang.Language, parse func([]byte) ([]lang.Mutant, error), root, pkg, file, content string, perMutant time.Duration, funcs []string) (map[lang.Mutant]bool, string) {
-	shadow, problem := shadowWith(root, file, content)
+// in a shadow copy of root (with files set) and returns the mutants parse
+// reads from its report, each mutant's tests given perMutant; only the
+// functions funcs unless nil.
+func mutantSet(l lang.Language, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, perMutant time.Duration, funcs []string) (map[lang.Mutant]bool, string) {
+	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return nil, problem
 	}

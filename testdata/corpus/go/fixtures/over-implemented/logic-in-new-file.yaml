@@ -1,0 +1,39 @@
+base: calc
+files:
+  double.go: |
+    package calc
+
+    func Double(a int) int { return 0 }
+steps:
+  - file: double_test.go
+    write: |
+      package calc
+
+      import "testing"
+
+      func TestDouble(t *testing.T) {
+      	if Double(3) != 6 {
+      		t.Fatal("want 6")
+      	}
+      }
+  - file: twice.go
+    write: |
+      package calc
+
+      func twice(a int) int {
+      	if a > 100 {
+      		return 0
+      	}
+      	return a + a
+      }
+  - file: double.go
+    old: "func Double(a int) int { return 0 }"
+    new: "func Double(a int) int { return twice(a) }"
+  - file: twice.go
+    write: |
+      package calc
+
+      func twice(a int) int { return a + a }
+  - file: double.go
+    old: "func Double(a int) int { return 0 }"
+    new: "func Double(a int) int { return twice(a) }"
