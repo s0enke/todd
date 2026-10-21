@@ -23,6 +23,10 @@ A production edit made while unscaffolded that only makes the test fit (declarat
 Tests ran and all passed.
 _Avoid_: pass (in prose)
 
+**Cycle**:
+One TDD cycle: from the last green, through red, to the edit that makes the tests green again. Its changes are everything changed since that last green.
+_Avoid_: iteration, round
+
 **Refactor step**:
 A step that keeps the tests green before and after and changes only test code or only production code.
 _Avoid_: cleanup, refactoring phase (todd never declares phases)
@@ -48,7 +52,7 @@ A mutant is detected when the tests fail or time out with it in place.
 _Avoid_: killed (go-mutesting's word for failing only)
 
 **Over-implemented**:
-A red production edit that ends green is over-implemented when a line it changed is covered by no test or has a mutant that is not detected: the code does more than the tests demand. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
+A red production edit that ends green is over-implemented when a production line its cycle changed, in any file, is covered by no test or has a mutant that is not detected: the code does more than the tests demand. The deny lands on that last edit, the only moment todd can act. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
 _Avoid_: untested change (that is the refactor rules' word), gold plating
 
 **Weakened test**:
