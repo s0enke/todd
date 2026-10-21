@@ -1,0 +1,42 @@
+base: calc
+files:
+  cmd/neg/main.go: |
+    package main
+
+    import (
+    	"fmt"
+    	"os"
+    	"strconv"
+    )
+
+    func neg(a int) int { return 0 }
+
+    func main() {
+    	a, _ := strconv.Atoi(os.Args[1])
+    	fmt.Println(neg(a))
+    }
+steps:
+  - file: neg_test.go
+    write: |
+      package calc
+
+      import (
+      	"os/exec"
+      	"testing"
+      )
+
+      func TestNegBinary(t *testing.T) {
+      	out, err := exec.Command("go", "run", "./cmd/neg", "3").Output()
+      	if err != nil {
+      		t.Fatal(err)
+      	}
+      	if string(out) != "-3\n" {
+      		t.Fatalf("got %q, want -3", out)
+      	}
+      }
+  - file: cmd/neg/main.go
+    old: "func neg(a int) int { return 0 }"
+    new: "func neg(a int) int {\n\tif a > 100 {\n\t\treturn 0\n\t}\n\treturn 0 - a\n}"
+  - file: cmd/neg/main.go
+    old: "func neg(a int) int { return 0 }"
+    new: "func neg(a int) int { return 0 - a }"
