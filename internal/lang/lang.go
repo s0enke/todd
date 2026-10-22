@@ -37,12 +37,31 @@ func (r Result) String() string {
 	return ""
 }
 
-// Analysis is a command todd runs after an amber test run to look closer.
-// Files (relative path -> content) are written into the project root first,
-// so it only runs in a shadow copy.
+// Analysis is a helper command todd runs, e.g. after an amber test run to
+// look closer. Files (relative path -> content) are written into the project
+// root first, so it only runs in a shadow copy.
 type Analysis struct {
 	Files map[string][]byte
 	Argv  []string
+}
+
+// CoverageMap is the code each test unit ran, and the files the project
+// embeds: copies of those may run where coverage cannot see them.
+type CoverageMap struct {
+	Units    []Unit
+	Embedded []string
+}
+
+// Unit is one test that runs alone, and the code it ran.
+type Unit struct {
+	Package, Test string
+	Ran           []Block
+}
+
+// Block is lines From..To of File (relative to the project root).
+type Block struct {
+	File     string
+	From, To int
 }
 
 // Mutant is one small change to production code, as the mutation tool
@@ -95,4 +114,12 @@ type Language interface {
 	// ParseSurvivors reads the report: the mutants no test detected,
 	// including those on code no test ran.
 	ParseSurvivors(report []byte) ([]Mutant, error)
+	// Units runs each test unit of the project alone with coverage, tests
+	// in other packages and binaries the tests run included (#118).
+	Units(timeout string) *Analysis
+	// ParseUnits reads its stdout: each unit and the code it ran, and the
+	// embedded files.
+	ParseUnits(stdout []byte) (CoverageMap, error)
+	// UnitsCommand runs only these units, like TestCommand.
+	UnitsCommand(timeout string, units []Unit) []string
 }

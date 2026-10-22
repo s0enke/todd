@@ -1,0 +1,55 @@
+base: calc
+files:
+  cmd/neg/main.go: |
+    package main
+
+    import (
+    	"fmt"
+    	"os"
+    	"strconv"
+    )
+
+    func neg(a int) int { return 0 }
+
+    func main() {
+    	a, _ := strconv.Atoi(os.Args[1])
+    	fmt.Println(neg(a))
+    }
+  neg.go: |
+    package calc
+
+    import _ "embed"
+
+    // NegSrc is cmd/neg as source, to run elsewhere.
+    //
+    //go:embed cmd/neg/main.go
+    var NegSrc []byte
+steps:
+  - file: neg_test.go
+    write: |
+      package calc
+
+      import (
+      	"os"
+      	"os/exec"
+      	"path/filepath"
+      	"strings"
+      	"testing"
+      )
+
+      func TestNegCopy(t *testing.T) {
+      	src := filepath.Join(t.TempDir(), "main.go")
+      	if err := os.WriteFile(src, NegSrc, 0o644); err != nil {
+      		t.Fatal(err)
+      	}
+      	out, err := exec.Command("go", "run", src, "3").Output()
+      	if err != nil {
+      		t.Fatal(err)
+      	}
+      	if got := strings.TrimSpace(string(out)); got != "-3" {
+      		t.Fatalf("got %s, want -3", got)
+      	}
+      }
+  - file: cmd/neg/main.go
+    old: "func neg(a int) int { return 0 }"
+    new: "func neg(a int) int { return 0 - a }"

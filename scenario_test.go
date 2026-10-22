@@ -1274,6 +1274,36 @@ func TestOverImplementedSecondPassFails(t *testing.T) {
 	}
 }
 
+// The coverage map that picks a survivor's tests (#118) cannot be built:
+// todd says so instead of judging the survivors without it.
+func TestOverImplementedCoverageMapFails(t *testing.T) {
+	t.Parallel()
+	neg := func(body string) string {
+		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
+	}
+	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
+	// Fails only the run that builds the coverage map.
+	breaker := "if [ -d .todd-units ]; then echo map broken >&2; exit 1; fi\nexec \"$@\"\n"
+	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "breaker.sh": breaker})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breaker.sh"}
+
+	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Fatalf("got %s %q, want deny \"todd-error\" (reason %q)", got.Verdict, got.Cause, got.Reason)
+	}
+	if !strings.Contains(got.Reason, "map broken") {
+		t.Errorf("reason %q should carry the map run's error", got.Reason)
+	}
+}
+
 // The survivors' second passes (#118) run in parallel: each run of a mutant
 // waits until two have started, which one-by-one runs never reach.
 func TestOverImplementedSecondPassInParallel(t *testing.T) {

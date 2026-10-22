@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -163,7 +164,9 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 			}
 		}
 	}
-	left, problem = survivingAllTests(l, root, files, left)
+	if len(left) != 0 {
+		left, problem = survivingAllTests(l, root, files, left)
+	}
 	if problem != "" {
 		return denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
 	}
@@ -264,12 +267,19 @@ func changedLines(root, file, content string) (map[int]bool, string) {
 	return changed, ""
 }
 
-// survivingAllTests keeps the mutants that the project's whole test run
-// does not detect either, with files (path -> content) in place and each
-// mutant applied to its file. Mutation runs only the tests of the mutated
-// package; tests elsewhere, e.g. of a binary they build, may detect a
-// mutant (#118). At most GOMAXPROCS runs at a time (default: one per CPU).
+// survivingAllTests keeps the mutants that the project's tests do not
+// detect either, with files (path -> content) in place and each mutant
+// applied to its file. Mutation runs only the tests of the mutated package;
+// tests elsewhere, e.g. of a binary they build, may detect a mutant (#118).
+// Each mutant meets only the tests that ran its line; a line no test ran
+// survives without a run. A mutant in an embedded file meets all tests: a
+// copy of it may run where coverage cannot see. At most GOMAXPROCS runs at
+// a time (default: one per CPU).
 func survivingAllTests(l lang.Language, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	cov, problem := testUnits(l, root, files)
+	if problem != "" {
+		return nil, problem
+	}
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
@@ -278,6 +288,14 @@ func survivingAllTests(l lang.Language, root string, files map[string]string, mu
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			covering := coveringUnits(cov.Units, m)
+			switch {
+			case slices.Contains(cov.Embedded, filepath.Clean(m.File)):
+				covering = nil // all tests
+			case len(covering) == 0:
+				survives[i] = true
+				return
+			}
 			slots <- struct{}{}
 			defer func() { <-slots }()
 			mutated, err := applyDiff(files[filepath.Clean(m.File)], m.Diff)
@@ -287,7 +305,7 @@ func survivingAllTests(l lang.Language, root string, files map[string]string, mu
 			}
 			set := maps.Clone(files)
 			set[filepath.Clean(m.File)] = mutated
-			result, _, problem := shadowResult(l, root, set)
+			result, _, problem := unitsResult(l, root, set, covering)
 			problems[i], survives[i] = problem, result == lang.Green
 		}()
 	}
@@ -302,6 +320,40 @@ func survivingAllTests(l lang.Language, root string, files map[string]string, mu
 		}
 	}
 	return left, ""
+}
+
+// testUnits runs each test unit alone with coverage in a shadow copy of
+// root (with files set) and returns the code each one ran. Any failure is
+// one problem: the map is all or nothing.
+func testUnits(l lang.Language, root string, files map[string]string) (lang.CoverageMap, string) {
+	shadow, problem := shadowWith(root, files)
+	if problem != "" {
+		return lang.CoverageMap{}, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	c := loadConfig()
+	a := l.Units(c.testTimeout)
+	werr := writeFiles(shadow, a.Files)
+	stdout, _, _, err := run(c, shadow, c.testTimeout, a.Argv)
+	cov, perr := l.ParseUnits(stdout)
+	if err := errors.Join(werr, err, perr); err != nil {
+		return lang.CoverageMap{}, "todd could not build the coverage map (" + err.Error() + ")"
+	}
+	return cov, ""
+}
+
+// coveringUnits are the units that ran the line of mutant m.
+func coveringUnits(units []lang.Unit, m lang.Mutant) []lang.Unit {
+	var out []lang.Unit
+	for _, u := range units {
+		for _, b := range u.Ran {
+			if filepath.Clean(b.File) == filepath.Clean(m.File) && b.From <= m.Line && m.Line <= b.To {
+				out = append(out, u)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // applyDiff applies a unified diff (a mutant's diff) to src. Context and
@@ -400,12 +452,17 @@ func shadowWith(root string, files map[string]string) (shadow, problem string) {
 // shadowResult runs the tests in a shadow copy of root, with files (relative
 // path -> content) set. The project is never changed.
 func shadowResult(l lang.Language, root string, files map[string]string) (r lang.Result, cause, problem string) {
+	return unitsResult(l, root, files, nil)
+}
+
+// unitsResult is shadowResult for only these test units, or all if nil.
+func unitsResult(l lang.Language, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause, problem string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	return testResult(l, shadow, true)
+	return testResult(l, shadow, true, units)
 }
 
 // checkTest applies a test change in a shadow copy and allows it if the
@@ -640,12 +697,12 @@ func mutantSet(l lang.Language, parse func([]byte) ([]lang.Mutant, error), root,
 	return set, ""
 }
 
-// testResult runs the tests in dir. In a shadow copy it also analyses an
-// amber result (the analysis writes files). problem says why the tests
-// could not run, or is "".
-func testResult(l lang.Language, dir string, shadow bool) (r lang.Result, cause, problem string) {
+// testResult runs the tests in dir (only units unless nil). In a shadow
+// copy it also analyses an amber result (the analysis writes files).
+// problem says why the tests could not run, or is "".
+func testResult(l lang.Language, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause, problem string) {
 	c := loadConfig()
-	result, cause, stdout, err := runTests(l, c, dir)
+	result, cause, stdout, err := runTests(l, c, dir, units)
 	if a := l.Analysis(stdout); err == nil && shadow && result == lang.Amber && a != nil {
 		result, cause, err = analyze(l, c, dir, a)
 	}
@@ -670,7 +727,7 @@ func printResult(l lang.Language, dir string) {
 	} else {
 		var r lang.Result
 		var cause string
-		r, cause, problem = testResult(l, shadow, true)
+		r, cause, problem = testResult(l, shadow, true, nil)
 		_ = os.RemoveAll(shadow)
 		if problem == "" {
 			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"result": r.String(), "cause": cause})
@@ -733,10 +790,15 @@ const (
 	killGrace     = 3 * time.Second // SIGTERM, then SIGKILL
 )
 
-// runTests runs the language's test command, behind the exec prefix, from
-// the project root and returns its result and stdout.
-func runTests(l lang.Language, c config, root string) (lang.Result, string, []byte, error) {
-	stdout, _, timedOut, err := run(c, root, c.testTimeout, l.TestCommand(c.testTimeout))
+// runTests runs the language's test command (only units unless nil),
+// behind the exec prefix, from the project root and returns its result and
+// stdout.
+func runTests(l lang.Language, c config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
+	argv := l.TestCommand(c.testTimeout)
+	if units != nil {
+		argv = l.UnitsCommand(c.testTimeout, units)
+	}
+	stdout, _, timedOut, err := run(c, root, c.testTimeout, argv)
 	if timedOut {
 		return lang.Amber, "timeout", nil, nil
 	}
@@ -749,14 +811,8 @@ func runTests(l lang.Language, c config, root string) (lang.Result, string, []by
 
 // analyze writes the analysis files into dir, runs it and returns its result.
 func analyze(l lang.Language, c config, dir string, a *lang.Analysis) (lang.Result, string, error) {
-	for name, content := range a.Files {
-		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return 0, "", err
-		}
-		if err := os.WriteFile(path, content, 0o644); err != nil {
-			return 0, "", err
-		}
+	if err := writeFiles(dir, a.Files); err != nil {
+		return 0, "", err
 	}
 	stdout, _, timedOut, err := run(c, dir, c.testTimeout, a.Argv)
 	if timedOut {
@@ -766,6 +822,20 @@ func analyze(l lang.Language, c config, dir string, a *lang.Analysis) (lang.Resu
 		return 0, "", fmt.Errorf("analysis of the amber result: %w", err)
 	}
 	return l.ParseAnalysis(stdout)
+}
+
+// writeFiles writes files (relative path -> content) into dir.
+func writeFiles(dir string, files map[string][]byte) error {
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, content, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // run runs a test command like runWithin, the watchdog grace on top of

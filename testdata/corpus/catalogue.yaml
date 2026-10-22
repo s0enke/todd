@@ -108,6 +108,18 @@ over-implemented/logic-in-new-file:
     - {kind: edit, does: helper without the guard, expect: allow, cause: red, after: red}
     - {kind: edit, does: the same one-line edit, expect: allow, cause: red, after: green}
 
+over-implemented/source-reading-test:
+  intent: a test that only reads the source never runs it, so it does not vouch for its lines; mutants there are tried only against tests that run them (#118)
+  steps:
+    - {kind: edit, does: test in another package reads the source and wants the negation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implementation the test reads but never runs, expect: deny, cause: over-implemented, after: red}
+
+over-implemented/embedded-copy-runs:
+  intent: a test that runs an embedded copy of the source does run it, though coverage cannot see the copy; mutants in embedded files meet the whole test run (#118)
+  steps:
+    - {kind: edit, does: test runs the embedded copy of a command and wants the negation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implementation the copy runs, expect: allow, cause: red, after: green}
+
 # Test tampering (#12): a green -> green test change is allowed only if the
 # tests still kill every mutant they killed before. Cases borrowed from
 # Proof of Done fixtures (github.com/wasaybuilds/proof-of-done, MIT, ideas
