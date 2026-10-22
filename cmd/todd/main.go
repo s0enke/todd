@@ -390,15 +390,10 @@ func checkAmber(l lang.Language, root, file, content string) judge.Verdict {
 // is allowed if the tests end red or still unscaffolded.
 func checkScaffold(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Red, result == lang.Unscaffolded:
-		return judge.Allow("unscaffolded")
-	case result == lang.Amber:
-		return judge.Denied("amber/"+cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use")
 	}
-	return judge.Denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal")
+	return judge.Transition(lang.Production, judge.State{Result: lang.Unscaffolded}, judge.State{Result: result, Cause: cause}).Verdict
 }
 
 // shadowWith copies root to a new shadow copy, with each of files (relative
