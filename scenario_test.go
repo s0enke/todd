@@ -992,6 +992,35 @@ func TestRefactorFirstTestsInPackage(t *testing.T) {
 	}
 }
 
+// The over-implemented gate mutates only the functions that hold changed
+// lines (Q33: --match on changed functions, never the whole package): in a
+// package with slow tests a whole-package run overruns the limit (#139).
+// The exec prefix lets mutago run only with --match; without it, it hangs.
+func TestOverImplementedMutatesChangedFuncsOnly(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
+	})
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*--match=*) ;;\n*mutago*) exec sleep 60 ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=30s", "TODD_EXEC=" + prefix}
+	green := "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n"
+
+	stdout, code := todd(t, dir, green, env, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "red" {
+		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // renameCheck runs `todd check` on a green -> green test refactor (TestAdd
 // renamed) with an exec prefix that runs onMutation (sh) in place of the
 // mutation tool; "$@" is the real command. It returns the verdict and how
