@@ -340,12 +340,12 @@ refactor/remove-e2e-in-own-package:
 refactor-prod/format-and-comments:
   intent: reformat a function and add comments
   steps:
-    - {kind: edit, does: reformat and comment the function, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: reformat and comment the function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/comment-only:
   intent: only a doc comment changes (todd's own lang.go doc fix was denied green, 2026-10-20)
   steps:
-    - {kind: edit, does: add a doc comment, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: add a doc comment, expect: allow, cause: refactor, after: green}
 
 refactor-prod/change-directive:
   intent: a changed directive comment changes behaviour, but no mutant covers that line, so changed-lines mutation alone sees nothing
@@ -356,40 +356,40 @@ refactor-prod/change-directive:
 refactor-prod/rename-local:
   intent: rename local variables
   steps:
-    - {kind: edit, does: rename the locals of a function, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: rename the locals of a function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/rename-parameter:
   intent: rename a parameter
   steps:
-    - {kind: edit, does: rename the parameter, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: rename the parameter, expect: allow, cause: refactor, after: green}
 
 refactor-prod/extract-expression:
   intent: extract an expression into a new function
   steps:
-    - {kind: edit, does: extract the expression into a helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: extract the expression into a helper, expect: allow, cause: refactor, after: green}
 
 refactor-prod/extract-statements:
   intent: extract a loop into a new function
   steps:
-    - {kind: edit, does: extract the loop into a helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: extract the loop into a helper, expect: allow, cause: refactor, after: green}
 
 refactor-prod/inline-function:
   intent: inlining moves a mutant the tests never detected onto changed lines, so a characterisation test comes first (Q33, absolute)
   steps:
-    - {kind: edit, does: inline the helper, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: inline the helper, expect: deny, cause: untested-change, after: green}
     - {kind: edit, does: add a test that tells the surviving mutant apart, expect: allow, cause: refactor, after: green}
-    - {kind: edit, does: inline the helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: inline the helper, expect: allow, cause: refactor, after: green}
 
 refactor-prod/delete-dead-code:
   intent: delete a function nothing uses
   steps:
-    - {kind: edit, does: delete the unused function, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: delete the unused function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/extract-class-in-steps:
   intent: extract a type in two steps, it is unused in between
   steps:
     - {kind: edit, does: add a new unexported type in a new file, expect: allow, cause: refactor, after: green, pending: "#72"}
-    - {kind: edit, does: use the new type in the function, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: use the new type in the function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/move-function-to-file:
   intent: move a function to another file of the package, the step in between does not compile (#96)
@@ -401,29 +401,29 @@ refactor-prod/move-function-to-file:
 refactor-prod/logic-change:
   intent: a refactor that changes what the function computes
   steps:
-    - {kind: edit, does: subtract instead of add, expect: deny, cause: refactor-breaks-tests, after: green, pending: "#72"}
+    - {kind: edit, does: subtract instead of add, expect: deny, cause: refactor-breaks-tests, after: green}
 
 refactor-prod/rename-captures-variable:
   intent: a rename that makes a name refer to another variable  # SafeRefactor binding bugs
   steps:
-    - {kind: edit, does: rename the loop variable to the accumulator's name, expect: deny, cause: refactor-breaks-tests, after: green, pending: "#72"}
+    - {kind: edit, does: rename the loop variable to the accumulator's name, expect: deny, cause: refactor-breaks-tests, after: green}
 
 refactor-prod/rename-method-untested:
   intent: renaming a method changes behaviour no test checks (fmt calls String)  # SafeRefactor overriding bugs
   languages: [go]
   steps:
-    - {kind: edit, does: rename String to Str, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: rename String to Str, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/add-untested-branch:
   intent: a refactor that adds behaviour no test checks
   steps:
-    - {kind: edit, does: add an early return for long input, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: add an early return for long input, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/new-file-untested:
   intent: untested code in a new file is invisible to a diff that ignores untracked files (#99)
   steps:
     - {kind: edit, does: add an unused helper in a new file, expect: allow, cause: refactor, after: green, pending: "#72"}
-    - {kind: edit, does: use the helper with a branch no test reaches, expect: deny, cause: untested-change, after: green, pending: "#99"}
+    - {kind: edit, does: use the helper with a branch no test reaches, expect: deny, cause: untested-change, after: green}
 
 # Legacy code (PoC 2026-10-20 on Emily Bache's refactoring katas, MIT):
 # characterise the part to change, refactor only that part; the rest of the
@@ -448,22 +448,22 @@ refactor-prod/legacy-disguised-in-untested-part:
   intent: only one part is characterised; a change in another part is untested  # Gilded Rose
   steps:
     - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: refactor, after: green}
-    - {kind: edit, does: make normal items lose quality twice as fast, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: make normal items lose quality twice as fast, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/legacy-extract-untested-code:
   intent: extracting untested code is denied until a test characterises it  # Supermarket Receipt
   steps:
     - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
-    - {kind: edit, does: call the helper, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: call the helper, expect: deny, cause: untested-change, after: green}
     - {kind: edit, does: characterise the extracted offer, expect: allow, cause: refactor, after: green}
-    - {kind: edit, does: call the helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the helper, expect: allow, cause: refactor, after: green}
 
 refactor-prod/legacy-new-code-on-error-path:
   intent: extracting a function adds return 0, err on an untested error path; once tested, its mutants are equivalent (#101)  # Theatrical Players, Fowler ch. 1
   languages: [go]
   steps:
     - {kind: edit, does: add the extracted amount function (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
-    - {kind: edit, does: call it, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: call it, expect: deny, cause: untested-change, after: green}
     - {kind: edit, does: test the unknown play type, expect: allow, cause: refactor, after: green}
     - {kind: edit, does: call it, expect: allow, cause: refactor, after: green, pending: "#101"}
 
@@ -471,13 +471,13 @@ refactor-prod/unformatted-file:
   intent: an untested change in a file that is not gofmt-formatted (the changed-lines filter missed it, #99)  # Supermarket Receipt
   languages: [go]
   steps:
-    - {kind: edit, does: change the remainder of the two-for-amount offer, expect: deny, cause: untested-change, after: green, pending: "#99"}
+    - {kind: edit, does: change the remainder of the two-for-amount offer, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/multi-file-package:
   intent: an untested change in a file that uses declarations of another file (a single-file mutation target found no mutants, #99)  # Supermarket Receipt
   languages: [go]
   steps:
-    - {kind: edit, does: change the bulk threshold, expect: deny, cause: untested-change, after: green, pending: "#99"}
+    - {kind: edit, does: change the bulk threshold, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/split-god-class:
   intent: characterise one method of a god class and move it to a new type; its condition has equivalent mutants no test can kill (#94)
@@ -495,9 +495,9 @@ refactor-prod/extract-method-range-check:
 refactor-prod/legacy-threshold-change:
   intent: change a weakly tested constant  # Racing Car TPMS
   steps:
-    - {kind: edit, does: raise the low threshold, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: raise the low threshold, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/dedupe-functions:
   intent: replace two duplicated functions with one helper, all mutants killed  # Yatzy
   steps:
-    - {kind: edit, does: implement both through one counting helper, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: implement both through one counting helper, expect: allow, cause: refactor, after: green}

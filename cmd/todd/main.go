@@ -106,7 +106,7 @@ func check(l lang.Language, root, file, content string) judge.Verdict {
 	case problem != "":
 		return judge.Denied("todd-error", problem)
 	case result == lang.Red:
-		return checkRed(l, root, file, content)
+		return checkRed(l, root, file, content, false)
 	case result == lang.Unscaffolded:
 		return checkScaffold(l, root, file, content)
 	case result == lang.Amber && noRed(cause):
@@ -114,18 +114,20 @@ func check(l lang.Language, root, file, content string) judge.Verdict {
 	case result == lang.Amber:
 		return checkAmber(l, root, file, content)
 	}
-	return judge.Denied("green", "no failing test: write a failing test before changing production code")
+	return checkRed(l, root, file, content, true)
 }
 
 // checkRed judges a production edit on a red tree (#7): allowed, unless it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(l lang.Language, root, file, content string) judge.Verdict {
+func checkRed(l lang.Language, root, file, content string, green bool) judge.Verdict {
 	start := time.Now()
 	result, _, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
 		return judge.Denied("todd-error", problem)
+	case result != lang.Green && green:
+		return judge.Denied("refactor-breaks-tests", "after this edit the tests are not green: a refactor must keep them passing")
 	case result != lang.Green:
 		return judge.Allow("red")
 	}
@@ -160,6 +162,9 @@ func checkRed(l lang.Language, root, file, content string) judge.Verdict {
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
+	}
+	if green {
+		return judge.Refactor(left)
 	}
 	return judge.OverImplemented(left)
 }
@@ -413,7 +418,7 @@ func checkTest(l lang.Language, root, file, content string) judge.Verdict {
 	case problem != "":
 		return judge.Denied("todd-error", problem)
 	case result == lang.Red:
-		return checkRed(l, root, file, content)
+		return checkRed(l, root, file, content, false)
 	case result == lang.Unscaffolded:
 		return judge.Allow("unscaffolded")
 	case result == lang.Amber:
