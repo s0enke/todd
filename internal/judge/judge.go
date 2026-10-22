@@ -1,8 +1,9 @@
 package judge
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -40,11 +41,8 @@ func Refactor(left []lang.Mutant) Verdict {
 
 // listed names the first MaxListed of left, in line order.
 func listed(left []lang.Mutant) string {
-	sort.Slice(left, func(i, j int) bool {
-		if left[i].Line != left[j].Line {
-			return left[i].Line < left[j].Line
-		}
-		return left[i].Mutator < left[j].Mutator
+	slices.SortFunc(left, func(a, b lang.Mutant) int {
+		return cmp.Or(cmp.Compare(a.Line, b.Line), cmp.Compare(a.Mutator, b.Mutator))
 	})
 	var named []string
 	for _, m := range left[:min(len(left), MaxListed)] {
