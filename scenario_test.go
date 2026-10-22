@@ -966,6 +966,32 @@ func TestRefactorHangingMutant(t *testing.T) {
 	}
 }
 
+// First tests in a package without tests: the old tests detected no mutant
+// there, so none can be lost and no mutation run is needed (#139). The 1ns
+// mutation limit fails any run that still starts.
+func TestRefactorFirstTestsInPackage(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"neg/neg.go":   "package neg\n\nfunc Neg(a int) int { return -a }\n",
+	})
+	test := "package neg\n\nimport \"testing\"\n\nfunc TestNeg(t *testing.T) {\n\tif Neg(2) != -2 {\n\t\tt.Fatal(\"want -2\")\n\t}\n}\n"
+
+	stdout, code := todd(t, dir, test, []string{"TODD_MUTATION_TIMEOUT=1ns"}, "check", dir, "neg/neg_test.go")
+
+	if code != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("todd check output %q: %v", stdout, err)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // renameCheck runs `todd check` on a green -> green test refactor (TestAdd
 // renamed) with an exec prefix that runs onMutation (sh) in place of the
 // mutation tool; "$@" is the real command. It returns the verdict and how
