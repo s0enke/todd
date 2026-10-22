@@ -102,16 +102,18 @@ func check(l lang.Language, root, file, content string) judge.Verdict {
 		return checkTest(l, root, file, content)
 	}
 	result, cause, problem := shadowResult(l, root, nil)
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Red:
+	}
+	if o := judge.Transition(lang.Production, judge.State{Result: result, Cause: cause}, judge.State{}); o.Next == judge.Final {
+		return o.Verdict
+	}
+	switch result {
+	case lang.Red:
 		return checkRed(l, root, file, content, false)
-	case result == lang.Unscaffolded:
+	case lang.Unscaffolded:
 		return checkScaffold(l, root, file, content)
-	case result == lang.Amber && noRed(cause):
-		return judge.Denied("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
-	case result == lang.Amber:
+	case lang.Amber:
 		return checkAmber(l, root, file, content)
 	}
 	return checkRed(l, root, file, content, true)
