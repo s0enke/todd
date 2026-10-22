@@ -445,15 +445,11 @@ func unitsResult(l lang.Language, root string, files map[string]string, units []
 // tests there end red or unscaffolded, or pass as a refactor step.
 func checkTest(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Red:
-		return checkRed(l, root, file, content, false)
-	case result == lang.Unscaffolded:
-		return judge.Allow("unscaffolded")
-	case result == lang.Amber:
-		return judge.Denied("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
+	}
+	if o := judge.Transition(lang.Test, judge.State{}, judge.State{Result: result, Cause: cause}); o.Next == judge.Final {
+		return o.Verdict
 	}
 	return checkRefactor(l, root, file, content)
 }
