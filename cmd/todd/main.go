@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 )
@@ -28,7 +29,7 @@ func main() {
 		return
 	}
 	if len(os.Args) == 4 && os.Args[1] == "check" {
-		v := denied("todd-error", "todd could not read the new content from stdin")
+		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			v = check(golang.Go{}, os.Args[2], os.Args[3], string(content))
 		}
@@ -88,55 +89,45 @@ func main() {
 	}
 }
 
-// verdict is todd's decision on one proposed file change.
-type verdict struct {
-	Verdict string `json:"verdict"` // allow or deny
-	Cause   string `json:"cause"`
-	Reason  string `json:"reason,omitempty"`
-}
-
-func allow(cause string) verdict          { return verdict{"allow", cause, ""} }
-func denied(cause, reason string) verdict { return verdict{"deny", cause, reason} }
-
 // check is todd's harness-free core: may file (relative to the project
 // root) get this new content? The project is never changed.
-func check(l lang.Language, root, file, content string) verdict {
+func check(l lang.Language, root, file, content string) judge.Verdict {
 	if !filepath.IsLocal(file) {
-		return denied("todd-error", "the file "+file+" is not inside the project "+root)
+		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
 	switch l.Classify(file) {
 	case lang.Other:
-		return allow("other")
+		return judge.Allow("other")
 	case lang.Test:
 		return checkTest(l, root, file, content)
 	}
 	result, cause, problem := shadowResult(l, root, nil)
 	switch {
 	case problem != "":
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	case result == lang.Red:
 		return checkRed(l, root, file, content)
 	case result == lang.Unscaffolded:
 		return checkScaffold(l, root, file, content)
 	case result == lang.Amber && noRed(cause):
-		return denied("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
+		return judge.Denied("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
 	case result == lang.Amber:
 		return checkAmber(l, root, file, content)
 	}
-	return denied("green", "no failing test: write a failing test before changing production code")
+	return judge.Denied("green", "no failing test: write a failing test before changing production code")
 }
 
 // checkRed judges a production edit on a red tree (#7): allowed, unless it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(l lang.Language, root, file, content string) verdict {
+func checkRed(l lang.Language, root, file, content string) judge.Verdict {
 	start := time.Now()
 	result, _, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	case result != lang.Green:
-		return allow("red")
+		return judge.Allow("red")
 	}
 	perMutant := time.Since(start)*3/2 + 5*time.Second
 	// Every production file changed since HEAD, not only this one: the
@@ -147,7 +138,7 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 	for f, c := range files {
 		changed, problem := changedLines(root, f, c)
 		if problem != "" {
-			return denied("todd-error", problem)
+			return judge.Denied("todd-error", problem)
 		}
 		lines[f], pkgs[filepath.Dir(f)] = changed, true
 	}
@@ -155,7 +146,7 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 	for pkg := range pkgs {
 		survivors, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, nil)
 		if problem != "" {
-			return denied("todd-error", problem)
+			return judge.Denied("todd-error", problem)
 		}
 		for m := range survivors {
 			changed, ok := lines[filepath.Clean(m.File)]
@@ -168,30 +159,10 @@ func checkRed(l lang.Language, root, file, content string) verdict {
 		left, problem = survivingAllTests(l, root, files, left)
 	}
 	if problem != "" {
-		return denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
+		return judge.Denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
 	}
-	if len(left) == 0 {
-		return allow("red")
-	}
-	sort.Slice(left, func(i, j int) bool {
-		if left[i].Line != left[j].Line {
-			return left[i].Line < left[j].Line
-		}
-		return left[i].Mutator < left[j].Mutator
-	})
-	var named []string
-	for _, m := range left[:min(len(left), maxListed)] {
-		named = append(named, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
-	}
-	list := strings.Join(named, ", ")
-	if len(left) > maxListed {
-		list += fmt.Sprintf(" and %d more", len(left)-maxListed)
-	}
-	return denied("over-implemented", "this edit does more than the tests demand: no test detects "+list+": delete that code or first write a test that needs it")
+	return judge.OverImplemented(left)
 }
-
-// maxListed is how many surviving mutants a deny names.
-const maxListed = 10
 
 // changedProduction maps each production file that differs from git HEAD
 // or is new and not ignored (as on disk; without git or a HEAD: none) to its
@@ -298,7 +269,7 @@ func survivingAllTests(l lang.Language, root string, files map[string]string, mu
 			}
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			mutated, err := applyDiff(files[filepath.Clean(m.File)], m.Diff)
+			mutated, err := judge.ApplyDiff(files[filepath.Clean(m.File)], m.Diff)
 			if err != nil {
 				problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
 				return
@@ -363,76 +334,38 @@ func ranLine(blocks []lang.Block, m lang.Mutant) bool {
 	return false
 }
 
-// applyDiff applies a unified diff (a mutant's diff) to src. Context and
-// removed lines must match src.
-func applyDiff(src, diff string) (string, error) {
-	lines := strings.SplitAfter(src, "\n")
-	var out []string
-	next, inHunk := 0, false // next: first line of src not yet used
-	for _, d := range strings.SplitAfter(diff, "\n") {
-		switch {
-		case strings.HasPrefix(d, "@@ "):
-			// Hunk header: @@ -old[,n] +new[,n] @@
-			var from int
-			if _, err := fmt.Sscanf(strings.Fields(d)[1], "-%d", &from); err != nil {
-				return "", fmt.Errorf("hunk header %q", d)
-			}
-			start := max(from-1, 0)
-			if start < next || start > len(lines) {
-				return "", fmt.Errorf("hunk out of place: %q", d)
-			}
-			out = append(out, lines[next:start]...)
-			next, inHunk = start, true
-		case !inHunk || d == "":
-		case d[0] == '+':
-			out = append(out, d[1:])
-		case d[0] == ' ' || d[0] == '-':
-			if next >= len(lines) || lines[next] != d[1:] {
-				return "", fmt.Errorf("line %d does not match the diff", next+1)
-			}
-			if d[0] == ' ' {
-				out = append(out, lines[next])
-			}
-			next++
-		default:
-			return "", fmt.Errorf("unsupported diff line %q", d)
-		}
-	}
-	return strings.Join(append(out, lines[next:]...), ""), nil
-}
-
 // noRed: amber in which no test can say red (no tests, or they hang), so
 // production edits may not pass through it (#76).
 func noRed(cause string) bool { return cause == "zero-tests" || cause == "timeout" }
 
 // checkAmber judges a production edit on an amber tree (#76): it may pass
 // through amber from broken code, but not end green, which skips red.
-func checkAmber(l lang.Language, root, file, content string) verdict {
+func checkAmber(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	case result == lang.Green:
-		return denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass")
+		return judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass")
 	case result == lang.Amber && noRed(cause):
-		return denied("amber/"+cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion")
+		return judge.Denied("amber/"+cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion")
 	}
-	return allow("amber")
+	return judge.Allow("amber")
 }
 
 // checkScaffold judges a production edit on an unscaffolded tree (#44): it
 // is allowed if the tests end red or still unscaffolded.
-func checkScaffold(l lang.Language, root, file, content string) verdict {
+func checkScaffold(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	case result == lang.Red, result == lang.Unscaffolded:
-		return allow("unscaffolded")
+		return judge.Allow("unscaffolded")
 	case result == lang.Amber:
-		return denied("amber/"+cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use")
+		return judge.Denied("amber/"+cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use")
 	}
-	return denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal")
+	return judge.Denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal")
 }
 
 // shadowWith copies root to a new shadow copy, with each of files (relative
@@ -474,17 +407,17 @@ func unitsResult(l lang.Language, root string, files map[string]string, units []
 
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or unscaffolded, or pass as a refactor step.
-func checkTest(l lang.Language, root, file, content string) verdict {
+func checkTest(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
 	switch {
 	case problem != "":
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	case result == lang.Red:
 		return checkRed(l, root, file, content)
 	case result == lang.Unscaffolded:
-		return allow("unscaffolded")
+		return judge.Allow("unscaffolded")
 	case result == lang.Amber:
-		return denied("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
+		return judge.Denied("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
 	}
 	return checkRefactor(l, root, file, content)
 }
@@ -492,21 +425,21 @@ func checkTest(l lang.Language, root, file, content string) verdict {
 // checkRefactor judges a test edit after which the tests pass (#12): a
 // refactor step if they passed before too and still detect every mutant
 // they detected before (production files of the test file's package).
-func checkRefactor(l lang.Language, root, file, content string) verdict {
+func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 	start := time.Now()
 	before, _, problem := shadowResult(l, root, nil)
 	switch {
 	case problem != "":
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	case before != lang.Green:
-		return denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
+		return judge.Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
 	}
 	kept, problem := oldTestsKept(l, root, file, content)
 	switch {
 	case problem != "":
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	case kept:
-		return allow("refactor")
+		return judge.Allow("refactor")
 	}
 	// A mutant's tests may take this long, then it counts as detected
 	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
@@ -514,18 +447,18 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	pkg := filepath.Dir(file)
 	entries, err := os.ReadDir(filepath.Join(root, pkg))
 	if err != nil {
-		return denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
+		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
 	}
 	production := false
 	for _, e := range entries {
 		production = production || (!e.IsDir() && l.Classify(e.Name()) == lang.Production)
 	}
 	if !production {
-		return denied("no-production-code", "the package of "+file+" has no production code, so no mutants show whether this edit weakens the tests (cross-package tests: #74): test refactors here are not judged yet")
+		return judge.Denied("no-production-code", "the package of "+file+" has no production code, so no mutants show whether this edit weakens the tests (cross-package tests: #74): test refactors here are not judged yet")
 	}
 	funcs, problem := covered(l, root, pkg, file, content)
 	if problem != "" {
-		return denied("todd-error", problem)
+		return judge.Denied("todd-error", problem)
 	}
 	type mutationRun struct {
 		detected map[lang.Mutant]bool
@@ -540,7 +473,7 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	was := <-previous
 	for _, p := range []string{was.problem, problem} {
 		if p != "" {
-			return denied("todd-error", p)
+			return judge.Denied("todd-error", p)
 		}
 	}
 	var lost []string
@@ -551,9 +484,9 @@ func checkRefactor(l lang.Language, root, file, content string) verdict {
 	}
 	if len(lost) > 0 {
 		sort.Strings(lost)
-		return denied("test-weakened", "after this test edit the tests no longer detect "+strings.Join(lost, ", ")+": keep the checks that detected these mutants")
+		return judge.Denied("test-weakened", "after this test edit the tests no longer detect "+strings.Join(lost, ", ")+": keep the checks that detected these mutants")
 	}
-	return allow("refactor")
+	return judge.Allow("refactor")
 }
 
 // oldTestsKept: the edit to an existing test file keeps every old test and
