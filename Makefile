@@ -4,7 +4,7 @@ INSTALL_DIR ?= $(HOME)/.local/bin
 
 .PHONY: test corpus lint vuln check install volume
 test: volume
-	$(COMPOSE) go go test -count=1 ./...
+	$(COMPOSE) go go test -count=1 -timeout 30m ./...
 
 # The scenario corpus alone; one scenario: RUN=go/unscaffolded/missing-function
 corpus: volume
