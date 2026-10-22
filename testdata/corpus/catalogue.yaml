@@ -54,6 +54,12 @@ amber/skip-red:
     - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/type-error}
     - {kind: edit, does: add the import and make the test pass, expect: deny, cause: amber-passes, after: amber/type-error}
 
+amber/clean-panic-unseen:
+  intent: red and amber come from the dirty tests, so a committed test that panics is not seen until a full run (#151, accepted blind spot)
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion while a committed test panics, expect: allow, cause: red, after: amber/panic}
+    - {kind: edit, does: implement it, expect: allow, cause: red, after: amber/panic}
+
 # Over-implementation (#7): a production edit that turns red -> green is
 # denied when a line it changed is uncovered or has an undetected mutant.
 

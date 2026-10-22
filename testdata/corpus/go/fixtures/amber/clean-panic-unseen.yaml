@@ -1,0 +1,27 @@
+base: calc
+files:
+  sub.go: |
+    package calc
+
+    func Sub(a, b int) int { return 0 }
+  boom_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestBoom(t *testing.T) {
+    	var m map[string]int
+    	m["x"] = Add(2, 3)
+    }
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }
+  - file: sub.go
+    old: "return 0"
+    new: "return a - b"
