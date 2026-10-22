@@ -135,18 +135,25 @@ func checkRed(l lang.Language, root, file, content string, green bool) judge.Ver
 	// Every production file changed since HEAD, not only this one: the
 	// others may have changed while the tests stayed red (#134).
 	files := changedProduction(l, root, file, content)
+	// Only the functions that hold changed lines are mutated (Q33).
 	lines := map[string]map[int]bool{}
-	pkgs := map[string]bool{}
+	pkgs := map[string][]string{}
+	whole := map[string]bool{}
 	for f, c := range files {
 		changed, problem := changedLines(root, f, c)
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
-		lines[f], pkgs[filepath.Dir(f)] = changed, true
+		names, _ := l.ChangedFuncs([]byte(c), changed) // unreadable: nil, the whole package
+		pkg := filepath.Dir(f)
+		lines[f], pkgs[pkg], whole[pkg] = changed, append(pkgs[pkg], names...), whole[pkg] || names == nil
 	}
 	var left []lang.Mutant
-	for pkg := range pkgs {
-		survivors, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, nil)
+	for pkg, names := range pkgs {
+		if whole[pkg] {
+			names = nil
+		}
+		survivors, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, names)
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}

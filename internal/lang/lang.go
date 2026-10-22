@@ -105,6 +105,9 @@ type Language interface {
 	// Covered reads the profile: the functions of the package in dir (under
 	// root) that the tests ran.
 	Covered(root, dir string, profile []byte) ([]string, error)
+	// ChangedFuncs names the functions of src that hold a changed line, or
+	// nil for the whole package (new file, change outside any function).
+	ChangedFuncs(src []byte, changed map[int]bool) ([]string, error)
 	// Mutation runs mutation testing on the production files of the package
 	// in dir (relative to the project root), each mutant's tests with this
 	// timeout; only the functions funcs unless funcs is nil. It writes its
