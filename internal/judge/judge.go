@@ -26,6 +26,20 @@ func OverImplemented(left []lang.Mutant) Verdict {
 	if len(left) == 0 {
 		return Allow("red")
 	}
+	return Denied("over-implemented", "this edit does more than the tests demand: no test detects "+listed(left)+": delete that code or first write a test that needs it")
+}
+
+// Refactor judges a production edit on a green tree that keeps the tests
+// green (#72): left are the mutants no test detects on changed lines.
+func Refactor(left []lang.Mutant) Verdict {
+	if len(left) == 0 {
+		return Allow("refactor")
+	}
+	return Denied("untested-change", "no test detects "+listed(left)+": first write a test that tells the change apart")
+}
+
+// listed names the first MaxListed of left, in line order.
+func listed(left []lang.Mutant) string {
 	sort.Slice(left, func(i, j int) bool {
 		if left[i].Line != left[j].Line {
 			return left[i].Line < left[j].Line
@@ -40,7 +54,7 @@ func OverImplemented(left []lang.Mutant) Verdict {
 	if len(left) > MaxListed {
 		list += fmt.Sprintf(" and %d more", len(left)-MaxListed)
 	}
-	return Denied("over-implemented", "this edit does more than the tests demand: no test detects "+list+": delete that code or first write a test that needs it")
+	return list
 }
 
 // ApplyDiff applies a unified diff (a mutant's diff) to src. Context and

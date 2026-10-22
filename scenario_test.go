@@ -177,7 +177,7 @@ func TestAdd(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	wantCause(t, stdout, "green")
+	wantCause(t, stdout, "refactor-breaks-tests")
 }
 
 func TestProdEditAllowedWhenTestFailsOnAssertion(t *testing.T) {
@@ -483,7 +483,7 @@ func TestAdd(t *testing.T) {
 
 	stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
 
-	wantCause(t, stdout, "green")
+	wantCause(t, stdout, "refactor-breaks-tests")
 }
 
 // Only production code needs red: docs/config edits and files outside any
@@ -574,11 +574,11 @@ func TestN(t *testing.T) {
 	})
 	t.Run("cwd red, edited project green: deny", func(t *testing.T) {
 		stdout, _ := hookPre(t, red, payload(red, filepath.Join(green, "calc.go")))
-		wantCause(t, stdout, "green")
+		wantCause(t, stdout, "refactor-breaks-tests")
 	})
 	t.Run("nested green module inside red project: deny", func(t *testing.T) {
 		stdout, _ := hookPre(t, red, payload(red, filepath.Join(red, "nested", "n.go")))
-		wantCause(t, stdout, "green")
+		wantCause(t, stdout, "untested-change")
 	})
 }
 
@@ -611,7 +611,7 @@ func TestAdd(t *testing.T) {
 	})
 	t.Run("no prefix: host", func(t *testing.T) {
 		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
-		wantCause(t, stdout, "green")
+		wantCause(t, stdout, "untested-change")
 	})
 	for name, prefix := range map[string]string{
 		"failing prefix": "false",
@@ -901,7 +901,7 @@ func TestCheck(t *testing.T) {
 	for _, c := range []struct {
 		name, testFile, file, content, verdict, cause string
 	}{
-		{"production, tests green", green, "calc.go", prodAdd, "deny", "green"},
+		{"production unchanged, tests green", green, "calc.go", prodAdd, "allow", "refactor"},
 		{"production, tests red", red, "calc.go", prodAdd, "allow", "red"},
 		{"test ends red", green, "calc_test.go", red, "allow", "red"},
 		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor"},

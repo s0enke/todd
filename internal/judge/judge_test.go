@@ -33,3 +33,18 @@ func TestOverImplemented(t *testing.T) {
 		t.Errorf("reason %q should list %d survivors, then %q", reason, MaxListed, last)
 	}
 }
+
+func TestRefactor(t *testing.T) {
+	if got := Refactor(nil); got != Allow("refactor") {
+		t.Errorf("no survivors: got %+v, want allow refactor", got)
+	}
+
+	got := Refactor([]lang.Mutant{
+		{File: "a.go", Line: 9, Mutator: "branch/if"},
+		{File: "a.go", Line: 3, Mutator: "arithmetic/base"},
+	})
+	want := "no test detects a.go:3 arithmetic/base, a.go:9 branch/if: "
+	if got.Verdict != "deny" || got.Cause != "untested-change" || !strings.Contains(got.Reason, want) {
+		t.Errorf("got %+v, want deny untested-change listing %q", got, want)
+	}
+}
