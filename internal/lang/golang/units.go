@@ -44,3 +44,9 @@ func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
 	argv := []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "-run", run}
 	return append(argv, slices.Compact(pkgs)...)
 }
+
+// NamedTestsCommand is TestCommand for only the tests of these names.
+func (Go) NamedTestsCommand(timeout string, tests []string) []string {
+	run := "^(" + strings.Join(tests, "|") + ")$"
+	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "-run", run, "./..."}
+}

@@ -126,4 +126,7 @@ type Language interface {
 	ParseUnits(stdout []byte) (CoverageMap, error)
 	// UnitsCommand runs only these units, like TestCommand.
 	UnitsCommand(timeout string, units []Unit) []string
+	// NamedTestsCommand builds every package, like TestCommand, but runs
+	// only the tests with these names, in any package (none if empty).
+	NamedTestsCommand(timeout string, tests []string) []string
 }

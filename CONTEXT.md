@@ -40,6 +40,10 @@ _Avoid_: source, impl, prod files (in prose)
 **Test file**:
 A code file holding tests (Go: `*_test.go`).
 
+**Dirty test**:
+A test in a test file changed since the last green, new test files included. Only green needs every test; red and amber are told from the dirty tests.
+_Avoid_: changed test (the test itself may be unchanged, its file is not), new test
+
 Files that are neither (docs, config) are not gated.
 
 ## Mutation

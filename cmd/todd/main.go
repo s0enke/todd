@@ -180,6 +180,28 @@ func checkRed(l lang.Language, root, file, content string, green bool) judge.Ver
 // or is new and not ignored (as on disk; without git or a HEAD: none) to its
 // content, and file to the new content.
 func changedProduction(l lang.Language, root, file, content string) map[string]string {
+	files := changedFiles(l, root, lang.Production)
+	files[filepath.Clean(file)] = content
+	return files
+}
+
+// dirtyTests names the tests in every test file that differs from git HEAD
+// or is new (Q59), with files (relative path -> content) set.
+func dirtyTests(l lang.Language, root string, files map[string]string) []string {
+	changed := changedFiles(l, root, lang.Test)
+	maps.Copy(changed, files)
+	var names []string
+	for _, content := range changed {
+		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
+		names = slices.AppendSeq(names, maps.Keys(tests))
+	}
+	return names
+}
+
+// changedFiles maps each file of this kind that differs from git HEAD or is
+// new and not ignored (as on disk; without git or a HEAD: none) to its
+// content.
+func changedFiles(l lang.Language, root string, kind lang.Kind) map[string]string {
 	var out []byte
 	for _, args := range [][]string{
 		{"diff", "--name-only", "--relative", "-z", "HEAD"},
@@ -193,14 +215,13 @@ func changedProduction(l lang.Language, root, file, content string) map[string]s
 	files := map[string]string{}
 	for _, name := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
 		name = filepath.FromSlash(name)
-		if l.Classify(name) != lang.Production {
+		if l.Classify(name) != kind {
 			continue
 		}
 		if b, err := os.ReadFile(filepath.Join(root, name)); err == nil {
 			files[name] = string(b)
 		}
 	}
-	files[filepath.Clean(file)] = content
 	return files
 }
 
@@ -402,9 +423,20 @@ func shadowWith(root string, files map[string]string) (shadow, problem string) {
 }
 
 // shadowResult runs the tests in a shadow copy of root, with files (relative
-// path -> content) set. The project is never changed.
+// path -> content) set. The project is never changed. Only green needs every
+// test (Q59): red from the dirty tests is the answer.
 func shadowResult(l lang.Language, root string, files map[string]string) (r lang.Result, cause, problem string) {
-	return unitsResult(l, root, files, nil)
+	shadow, problem := shadowWith(root, files)
+	if problem != "" {
+		return 0, "", problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	c := loadConfig()
+	stdout, _, _, _ := run(c, shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, dirtyTests(l, root, files)))
+	if r, cause := l.Parse(stdout); r == lang.Red {
+		return r, cause, ""
+	}
+	return testResult(l, shadow, true, nil)
 }
 
 // unitsResult is shadowResult for only these test units, or all if nil.
