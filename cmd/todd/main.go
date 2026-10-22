@@ -375,15 +375,10 @@ func noRed(cause string) bool { return cause == "zero-tests" || cause == "timeou
 // through amber from broken code, but not end green, which skips red.
 func checkAmber(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Green:
-		return judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass")
-	case result == lang.Amber && noRed(cause):
-		return judge.Denied("amber/"+cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion")
 	}
-	return judge.Allow("amber")
+	return judge.Transition(lang.Production, judge.State{Result: lang.Amber}, judge.State{Result: result, Cause: cause}).Verdict
 }
 
 // checkScaffold judges a production edit on an unscaffolded tree (#44): it
