@@ -459,12 +459,12 @@ func checkTest(l lang.Language, root, file, content string) judge.Verdict {
 // they detected before (production files of the test file's package).
 func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 	start := time.Now()
-	before, _, problem := shadowResult(l, root, nil)
-	switch {
-	case problem != "":
+	before, cause, problem := shadowResult(l, root, nil)
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case before != lang.Green:
-		return judge.Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
+	}
+	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, judge.State{Result: lang.Green}); o.Next == judge.Final {
+		return o.Verdict
 	}
 	kept, problem := oldTestsKept(l, root, file, content)
 	switch {
