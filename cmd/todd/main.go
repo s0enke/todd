@@ -454,12 +454,17 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 	if err != nil {
 		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
 	}
-	production := false
+	production, tested := false, false
 	for _, e := range entries {
 		production = production || (!e.IsDir() && l.Classify(e.Name()) == lang.Production)
+		tested = tested || l.Classify(e.Name()) == lang.Test
 	}
 	if !production {
 		return judge.Denied("no-production-code", "the package of "+file+" has no production code, so no mutants show whether this edit weakens the tests (cross-package tests: #74): test refactors here are not judged yet")
+	}
+	if !tested {
+		// No tests before the edit: they detected no mutant, none is lost.
+		return judge.Allow("refactor")
 	}
 	funcs, problem := covered(l, root, pkg, file, content)
 	if problem != "" {
