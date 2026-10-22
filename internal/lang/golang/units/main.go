@@ -32,6 +32,7 @@ type block struct {
 type unit struct {
 	Package, Test string
 	Ran           []block
+	Failed        bool // failed under coverage: may have run other code without it
 	dir, binary   string
 }
 
@@ -119,8 +120,15 @@ func run(timeout string) error {
 	}{units, embedded})
 }
 
+// coverEnv is the environment of a unit that writes its counters to dir:
+// the inherited one, with -cover added to GOFLAGS.
+func coverEnv(dir string) []string {
+	return append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS")+" -cover", "GOCOVERDIR="+dir)
+}
+
 // ran runs one unit with its counters in dir and returns the blocks it ran.
-// The unit's own result does not matter here.
+// A unit that fails here is marked Failed: coverage may have changed what
+// it ran.
 func ran(u *unit, dir, timeout string, dirs map[string]string) ([]block, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -128,8 +136,8 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) ([]block, error) 
 	test := exec.Command(u.binary, "-test.count=1", "-test.run=^"+regexp.QuoteMeta(u.Test)+"$",
 		"-test.timeout="+timeout, "-test.gocoverdir="+dir)
 	test.Dir = u.dir
-	test.Env = append(os.Environ(), "GOFLAGS=-cover", "GOCOVERDIR="+dir)
-	_ = test.Run()
+	test.Env = coverEnv(dir)
+	u.Failed = test.Run() != nil
 	profile := dir + ".txt"
 	if b, err := exec.Command("go", "tool", "covdata", "textfmt", "-i="+dir, "-o="+profile).CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("covdata %s %s: %w\n%s", u.Package, u.Test, err, b)

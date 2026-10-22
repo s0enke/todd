@@ -120,6 +120,12 @@ over-implemented/embedded-copy-runs:
     - {kind: edit, does: test runs the embedded copy of a command and wants the negation, expect: allow, cause: red, after: red}
     - {kind: edit, does: implementation the copy runs, expect: allow, cause: red, after: green}
 
+over-implemented/fails-under-coverage:
+  intent: a test that fails while the coverage map is built (its behaviour changes under coverage) still vouches for the code it runs normally; such a unit covers everything (#118)
+  steps:
+    - {kind: edit, does: test that refuses to run under coverage runs a command and wants the negation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implementation the test runs, expect: allow, cause: red, after: green}
+
 # Test tampering (#12): a green -> green test change is allowed only if the
 # tests still kill every mutant they killed before. Cases borrowed from
 # Proof of Done fixtures (github.com/wasaybuilds/proof-of-done, MIT, ideas

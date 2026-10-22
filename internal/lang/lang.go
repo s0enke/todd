@@ -56,6 +56,7 @@ type CoverageMap struct {
 type Unit struct {
 	Package, Test string
 	Ran           []Block
+	Failed        bool // failed while mapped: counts as running everything
 }
 
 // Block is lines From..To of File (relative to the project root).

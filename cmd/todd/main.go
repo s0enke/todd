@@ -346,14 +346,21 @@ func testUnits(l lang.Language, root string, files map[string]string) (lang.Cove
 func coveringUnits(units []lang.Unit, m lang.Mutant) []lang.Unit {
 	var out []lang.Unit
 	for _, u := range units {
-		for _, b := range u.Ran {
-			if filepath.Clean(b.File) == filepath.Clean(m.File) && b.From <= m.Line && m.Line <= b.To {
-				out = append(out, u)
-				break
-			}
+		if u.Failed || ranLine(u.Ran, m) {
+			out = append(out, u)
 		}
 	}
 	return out
+}
+
+// ranLine says whether blocks hold the line of mutant m.
+func ranLine(blocks []lang.Block, m lang.Mutant) bool {
+	for _, b := range blocks {
+		if filepath.Clean(b.File) == filepath.Clean(m.File) && b.From <= m.Line && m.Line <= b.To {
+			return true
+		}
+	}
+	return false
 }
 
 // applyDiff applies a unified diff (a mutant's diff) to src. Context and
