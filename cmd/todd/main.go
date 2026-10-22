@@ -122,14 +122,16 @@ func check(l lang.Language, root, file, content string) judge.Verdict {
 // detects (or no test runs): then it does more than the tests demand.
 func checkRed(l lang.Language, root, file, content string, green bool) judge.Verdict {
 	start := time.Now()
-	result, _, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result != lang.Green && green:
-		return judge.Denied("refactor-breaks-tests", "after this edit the tests are not green: a refactor must keep them passing")
-	case result != lang.Green:
-		return judge.Allow("red")
+	}
+	before := judge.State{Result: lang.Red}
+	if green {
+		before.Result = lang.Green
+	}
+	if o := judge.Transition(lang.Production, before, judge.State{Result: result, Cause: cause}); o.Next == judge.Final {
+		return o.Verdict
 	}
 	perMutant := time.Since(start)*3/2 + 5*time.Second
 	// Every production file changed since HEAD, not only this one: the
