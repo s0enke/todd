@@ -10,6 +10,12 @@
 - **todd guards this repo.** Production code changes need a red test first (see
   CONTRIBUTING.md). Work test-first through the scenario tests (the todd binary
   is the seam).
+- **Deterministic refactoring tools are preferred.** Prefer gopls (pinned
+  release) for renames, extracts and inlines; rf (`rsc.io/rf`, pinned commit, no
+  releases) only for what gopls can't do from the CLI, like moves between
+  packages. Run them in Docker. Their type-checked output
+  may land outside the guard; run `go test ./...` once afterwards and name the tool
+  and script in the commit.
 - Glossary: CONTEXT.md. Decisions: research/00-decisions.md.
 - Commits: the human is the sole author. No `Co-Authored-By`, `Claude-Session`
   or "Generated with Claude Code" lines.
