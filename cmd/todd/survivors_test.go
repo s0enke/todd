@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"gopkg.in/yaml.v3"
 )
@@ -74,19 +75,22 @@ func TestOverImplementedSurvivors(t *testing.T) {
 // leave on production lines changed since HEAD, with file set to content.
 func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content string) int {
 	t.Helper()
-	files := changedProduction(l, root, file, content)
+	scope, problem := cycle.ScopeOf(l, root, file, content)
+	if problem != "" {
+		t.Fatal(problem)
+	}
 	n := 0
-	for f, c := range files {
-		changed, problem := changedLines(root, f, c)
-		if problem != "" {
-			t.Fatal(problem)
+	for pkg, target := range scope.Packages {
+		names := target.Funcs
+		if target.Whole {
+			names = nil
 		}
-		survivors, problem := mutantSet(l, l.ParseSurvivors, root, filepath.Dir(f), map[string]string{file: content}, 30*time.Second, nil)
+		survivors, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, 30*time.Second, names)
 		if problem != "" {
 			t.Fatal(problem)
 		}
 		for m := range survivors {
-			if filepath.Clean(m.File) == f && (changed == nil || changed[m.Line]) {
+			if changed, ok := scope.Lines[filepath.Clean(m.File)]; ok && (changed == nil || changed[m.Line]) {
 				n++
 			}
 		}
