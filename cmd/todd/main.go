@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -138,13 +139,13 @@ func checkRed(l lang.Language, root, file, content string, green bool) judge.Ver
 	perMutant := time.Since(start)*3/2 + 5*time.Second
 	// Every production file changed since HEAD, not only this one: the
 	// others may have changed while the tests stayed red (#134).
-	files := changedProduction(l, root, file, content)
+	files := cycle.ChangedProduction(l, root, file, content)
 	// Only the functions that hold changed lines are mutated (Q33).
 	lines := map[string]map[int]bool{}
 	pkgs := map[string][]string{}
 	whole := map[string]bool{}
 	for f, c := range files {
-		changed, problem := changedLines(root, f, c)
+		changed, problem := cycle.ChangedLines(root, f, c)
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
@@ -180,19 +181,10 @@ func checkRed(l lang.Language, root, file, content string, green bool) judge.Ver
 	return judge.OverImplemented(left)
 }
 
-// changedProduction maps each production file that differs from git HEAD
-// or is new and not ignored (as on disk; without git or a HEAD: none) to its
-// content, and file to the new content.
-func changedProduction(l lang.Language, root, file, content string) map[string]string {
-	files := changedFiles(l, root, lang.Production)
-	files[filepath.Clean(file)] = content
-	return files
-}
-
 // dirtyTests names the tests in every test file that differs from git HEAD
 // or is new (Q59), with files (relative path -> content) set.
 func dirtyTests(l lang.Language, root string, files map[string]string) []string {
-	changed := changedFiles(l, root, lang.Test)
+	changed := cycle.ChangedFiles(l, root, lang.Test)
 	maps.Copy(changed, files)
 	var names []string
 	for _, content := range changed {
@@ -200,79 +192,6 @@ func dirtyTests(l lang.Language, root string, files map[string]string) []string 
 		names = slices.AppendSeq(names, maps.Keys(tests))
 	}
 	return names
-}
-
-// changedFiles maps each file of this kind that differs from git HEAD or is
-// new and not ignored (as on disk; without git or a HEAD: none) to its
-// content.
-func changedFiles(l lang.Language, root string, kind lang.Kind) map[string]string {
-	var out []byte
-	for _, args := range [][]string{
-		{"diff", "--name-only", "--relative", "-z", "HEAD"},
-		{"ls-files", "--others", "--exclude-standard", "-z"},
-	} {
-		git := exec.Command("git", args...)
-		git.Dir = root
-		names, _ := git.Output()
-		out = append(out, names...)
-	}
-	files := map[string]string{}
-	for _, name := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
-		name = filepath.FromSlash(name)
-		if l.Classify(name) != kind {
-			continue
-		}
-		if b, err := os.ReadFile(filepath.Join(root, name)); err == nil {
-			files[name] = string(b)
-		}
-	}
-	return files
-}
-
-// changedLines are the lines of file that content changes against the file
-// at git HEAD (the last commit counts as green, Q57), or nil for all lines
-// when HEAD has no such file.
-func changedLines(root, file, content string) (map[int]bool, string) {
-	show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(file))
-	show.Dir = root
-	head, err := show.Output()
-	if err != nil {
-		return nil, ""
-	}
-	dir, err := os.MkdirTemp("", "todd-diff-")
-	if err != nil {
-		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
-	}
-	defer func() { _ = os.RemoveAll(dir) }()
-	a, b := filepath.Join(dir, "head"), filepath.Join(dir, "new")
-	if err := errors.Join(os.WriteFile(a, head, 0o600), os.WriteFile(b, []byte(content), 0o600)); err != nil {
-		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
-	}
-	// Exit 1 means the files differ.
-	out, err := exec.Command("git", "diff", "--no-index", "--unified=0", "--no-color", a, b).Output()
-	var exit *exec.ExitError
-	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
-		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
-	}
-	changed := map[int]bool{}
-	for _, line := range strings.Split(string(out), "\n") {
-		// Hunk header: @@ -old[,n] +new[,n] @@
-		if !strings.HasPrefix(line, "@@ ") {
-			continue
-		}
-		var from, n int
-		span := strings.Fields(line)[2][1:]
-		if _, err := fmt.Sscanf(span, "%d,%d", &from, &n); err != nil {
-			n = 1
-			if _, err := fmt.Sscanf(span, "%d", &from); err != nil {
-				return nil, "todd could not read the diff of " + file + " (" + line + ")"
-			}
-		}
-		for i := range n {
-			changed[from+i] = true
-		}
-	}
-	return changed, ""
 }
 
 // survivingAllTests keeps the mutants that the project's tests do not

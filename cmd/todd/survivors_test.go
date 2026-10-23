@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"gopkg.in/yaml.v3"
 )
@@ -74,10 +75,10 @@ func TestOverImplementedSurvivors(t *testing.T) {
 // leave on production lines changed since HEAD, with file set to content.
 func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content string) int {
 	t.Helper()
-	files := changedProduction(l, root, file, content)
+	files := cycle.ChangedProduction(l, root, file, content)
 	n := 0
 	for f, c := range files {
-		changed, problem := changedLines(root, f, c)
+		changed, problem := cycle.ChangedLines(root, f, c)
 		if problem != "" {
 			t.Fatal(problem)
 		}
