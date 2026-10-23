@@ -1461,6 +1461,77 @@ func TestCalc(t *testing.T) {
 	}
 }
 
+// The coverage map is cached (#145): a later check re-runs only the tests
+// that ran a function whose body changed since the map was built.
+func TestCoverageMapRerunsOnlyTestsOfChangedFuncs(t *testing.T) {
+	t.Parallel()
+	test := func(name, call, want string) string {
+		return `package calc
+
+import (
+	"os"
+	"testing"
+)
+
+func ` + name + `(t *testing.T) {
+	if os.Getenv("GOCOVERDIR") != "" { // a map build
+		f, err := os.OpenFile(os.Getenv("MARKS"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err := f.WriteString(t.Name() + "\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ` + call + ` != ` + want + ` {
+		t.Fatal("want ` + want + `")
+	}
+}
+`
+	}
+	calc := func(add, sub string) string {
+		return "package calc\n\nvar hits int\n\nfunc Add(a, b int) int {\n" + add + "}\n\nfunc Sub(a, b int) int {\n" + sub + "}\n"
+	}
+	// One file: the cache must tell its functions apart.
+	add := calc("\thits++\n\treturn a + b\n", "\treturn a - b\n")
+	dir := fixture(t, map[string]string{
+		"calc.go":     calc("\treturn 0\n", "\treturn a - b\n"),
+		"add_test.go": test("TestAdd", "Add(2, 3)", "5"),
+		"sub_test.go": test("TestSub", "Sub(3, 2)", "1"),
+	})
+	marks := filepath.Join(t.TempDir(), "marks")
+	env := []string{"TODD_TEST_TIMEOUT=60s", "MARKS=" + marks, "XDG_CACHE_HOME=" + t.TempDir()}
+	built := func() []string {
+		t.Helper()
+		b, err := os.ReadFile(marks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(marks); err != nil {
+			t.Fatal(err)
+		}
+		return slices.Sorted(slices.Values(strings.Fields(string(b))))
+	}
+
+	// Each check has a survivor (hits++), so each needs the map.
+	if stdout, code := todd(t, dir, add, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "over-implemented") {
+		t.Fatalf("check 1: exit %d, stdout %q", code, stdout)
+	}
+	if got := built(); !slices.Equal(got, []string{"TestAdd", "TestSub"}) {
+		t.Fatalf("check 1 map ran %v, want both tests", got)
+	}
+	write(t, filepath.Join(dir, "calc.go"), add)
+	sub := calc("\thits++\n\treturn a + b\n", "\thits++\n\treturn a - b\n")
+	if stdout, code := todd(t, dir, sub, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "untested-change") {
+		t.Fatalf("check 2: exit %d, stdout %q", code, stdout)
+	}
+
+	if got := built(); !slices.Equal(got, []string{"TestSub"}) {
+		t.Errorf("check 2 map ran %v, want only TestSub (only Sub's body changed)", got)
+	}
+}
+
 // The survivors' second passes (#118) run in parallel: each run of a mutant
 // waits until two have started, which one-by-one runs never reach.
 func TestOverImplementedSecondPassInParallel(t *testing.T) {

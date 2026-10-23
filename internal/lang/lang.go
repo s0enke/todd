@@ -65,6 +65,19 @@ type Block struct {
 	From, To int
 }
 
+// Shape is a source file in a form free of positions and formatting: a hash
+// of its skeleton (all but function bodies) and its functions by key.
+type Shape struct {
+	Skeleton string
+	Funcs    map[string]Func
+}
+
+// Func is a function's lines and a hash of its body.
+type Func struct {
+	Body     string
+	From, To int
+}
+
 // Mutant is one small change to production code, as the mutation tool
 // reports it. Equal fields: the same mutant in two runs.
 type Mutant struct {
@@ -119,8 +132,11 @@ type Language interface {
 	// including those on code no test ran.
 	ParseSurvivors(report []byte) ([]Mutant, error)
 	// Units runs each test unit of the project alone with coverage, tests
-	// in other packages and binaries the tests run included (#118).
-	Units(timeout string) *Analysis
+	// in other packages and binaries the tests run included (#118); only
+	// these units unless only is nil (#145).
+	Units(timeout string, only []Unit) *Analysis
+	// Shape is a production file's source without positions and formatting.
+	Shape(src []byte) (Shape, error)
 	// ParseUnits reads its stdout: each unit and the code it ran, and the
 	// embedded files.
 	ParseUnits(stdout []byte) (CoverageMap, error)
