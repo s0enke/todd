@@ -371,10 +371,6 @@ func ranLine(blocks []lang.Block, m lang.Mutant) bool {
 	return false
 }
 
-// noRed: amber in which no test can say red (no tests, or they hang), so
-// production edits may not pass through it (#76).
-func noRed(cause string) bool { return cause == "zero-tests" || cause == "timeout" }
-
 // checkAmber judges a production edit on an amber tree (#76): it may pass
 // through amber from broken code, but not end green, which skips red.
 func checkAmber(l lang.Language, root, file, content string) judge.Verdict {
