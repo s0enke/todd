@@ -19,7 +19,7 @@ func (Go) Units(timeout string) *lang.Analysis {
 	const file = ".todd-units/main.go"
 	return &lang.Analysis{
 		Files: map[string][]byte{file: unitsSrc},
-		Argv:  []string{"go", "run", "./" + file, timeout},
+		Argv:  trimpath("go", "run", "./"+file, timeout),
 	}
 }
 
