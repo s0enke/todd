@@ -102,16 +102,18 @@ func check(l lang.Language, root, file, content string) judge.Verdict {
 		return checkTest(l, root, file, content)
 	}
 	result, cause, problem := shadowResult(l, root, nil)
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Red:
+	}
+	if o := judge.Transition(lang.Production, judge.State{Result: result, Cause: cause}, judge.State{}); o.Next == judge.Final {
+		return o.Verdict
+	}
+	switch result {
+	case lang.Red:
 		return checkRed(l, root, file, content, false)
-	case result == lang.Unscaffolded:
+	case lang.Unscaffolded:
 		return checkScaffold(l, root, file, content)
-	case result == lang.Amber && noRed(cause):
-		return judge.Denied("amber/"+cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code")
-	case result == lang.Amber:
+	case lang.Amber:
 		return checkAmber(l, root, file, content)
 	}
 	return checkRed(l, root, file, content, true)
@@ -122,14 +124,16 @@ func check(l lang.Language, root, file, content string) judge.Verdict {
 // detects (or no test runs): then it does more than the tests demand.
 func checkRed(l lang.Language, root, file, content string, green bool) judge.Verdict {
 	start := time.Now()
-	result, _, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result != lang.Green && green:
-		return judge.Denied("refactor-breaks-tests", "after this edit the tests are not green: a refactor must keep them passing")
-	case result != lang.Green:
-		return judge.Allow("red")
+	}
+	before := judge.State{Result: lang.Red}
+	if green {
+		before.Result = lang.Green
+	}
+	if o := judge.Transition(lang.Production, before, judge.State{Result: result, Cause: cause}); o.Next == judge.Final {
+		return o.Verdict
 	}
 	perMutant := time.Since(start)*3/2 + 5*time.Second
 	// Every production file changed since HEAD, not only this one: the
@@ -367,38 +371,24 @@ func ranLine(blocks []lang.Block, m lang.Mutant) bool {
 	return false
 }
 
-// noRed: amber in which no test can say red (no tests, or they hang), so
-// production edits may not pass through it (#76).
-func noRed(cause string) bool { return cause == "zero-tests" || cause == "timeout" }
-
 // checkAmber judges a production edit on an amber tree (#76): it may pass
 // through amber from broken code, but not end green, which skips red.
 func checkAmber(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Green:
-		return judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass")
-	case result == lang.Amber && noRed(cause):
-		return judge.Denied("amber/"+cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion")
 	}
-	return judge.Allow("amber")
+	return judge.Transition(lang.Production, judge.State{Result: lang.Amber}, judge.State{Result: result, Cause: cause}).Verdict
 }
 
 // checkScaffold judges a production edit on an unscaffolded tree (#44): it
 // is allowed if the tests end red or still unscaffolded.
 func checkScaffold(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Red, result == lang.Unscaffolded:
-		return judge.Allow("unscaffolded")
-	case result == lang.Amber:
-		return judge.Denied("amber/"+cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use")
 	}
-	return judge.Denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal")
+	return judge.Transition(lang.Production, judge.State{Result: lang.Unscaffolded}, judge.State{Result: result, Cause: cause}).Verdict
 }
 
 // shadowWith copies root to a new shadow copy, with each of files (relative
@@ -453,15 +443,11 @@ func unitsResult(l lang.Language, root string, files map[string]string, units []
 // tests there end red or unscaffolded, or pass as a refactor step.
 func checkTest(l lang.Language, root, file, content string) judge.Verdict {
 	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
-	switch {
-	case problem != "":
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case result == lang.Red:
-		return checkRed(l, root, file, content, false)
-	case result == lang.Unscaffolded:
-		return judge.Allow("unscaffolded")
-	case result == lang.Amber:
-		return judge.Denied("amber/"+cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion")
+	}
+	if o := judge.Transition(lang.Test, judge.State{}, judge.State{Result: result, Cause: cause}); o.Next == judge.Final {
+		return o.Verdict
 	}
 	return checkRefactor(l, root, file, content)
 }
@@ -471,12 +457,12 @@ func checkTest(l lang.Language, root, file, content string) judge.Verdict {
 // they detected before (production files of the test file's package).
 func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 	start := time.Now()
-	before, _, problem := shadowResult(l, root, nil)
-	switch {
-	case problem != "":
+	before, cause, problem := shadowResult(l, root, nil)
+	if problem != "" {
 		return judge.Denied("todd-error", problem)
-	case before != lang.Green:
-		return judge.Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first")
+	}
+	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, judge.State{Result: lang.Green}); o.Next == judge.Final {
+		return o.Verdict
 	}
 	kept, problem := oldTestsKept(l, root, file, content)
 	switch {

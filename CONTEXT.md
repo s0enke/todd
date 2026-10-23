@@ -23,6 +23,10 @@ A production edit made while unscaffolded that only makes the test fit (declarat
 Tests ran and all passed.
 _Avoid_: pass (in prose)
 
+**Transition**:
+The move an edit makes from the test result before it (the tree as it is) to the result after it (the tree with the edit). Every verdict judges one transition. A result todd did not need for the verdict stays not run.
+_Avoid_: state change, step (that is a scenario's word)
+
 **Cycle**:
 One TDD cycle: from the last green, through red, to the edit that makes the tests green again. Its changes are everything changed since that last green.
 _Avoid_: iteration, round

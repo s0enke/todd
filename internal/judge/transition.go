@@ -1,0 +1,97 @@
+package judge
+
+import "github.com/s0enke/todd/internal/lang"
+
+// State is a test result as Transition reads it; the zero State is not run.
+type State struct {
+	Result lang.Result
+	Cause  string // why the result is amber
+}
+
+// Next is what Transition asks for after it.
+type Next int
+
+const (
+	Final Next = iota // Verdict is the answer
+	RunBefore
+	RunAfter
+	OverImplementedGate
+	RefactorCheck
+	TestRefactorCheck
+)
+
+// Outcome of Transition: a Verdict when Next is Final.
+type Outcome struct {
+	Next    Next
+	Verdict Verdict
+}
+
+// Transition holds every rule that picks a verdict from the test results
+// before and after an edit to a file of this kind (Q60).
+func Transition(kind lang.Kind, before, after State) Outcome {
+	if kind == lang.Test {
+		return testEdit(before, after)
+	}
+	switch {
+	case before.Result == 0:
+		return Outcome{Next: RunBefore}
+	case noRed(before.Cause):
+		return final(Denied("amber/"+before.Cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code"))
+	case after.Result == 0:
+		return Outcome{Next: RunAfter}
+	}
+	switch before.Result {
+	case lang.Red:
+		if after.Result == lang.Green {
+			return Outcome{Next: OverImplementedGate}
+		}
+		return final(Allow("red"))
+	case lang.Unscaffolded:
+		switch after.Result {
+		case lang.Red, lang.Unscaffolded:
+			return final(Allow("unscaffolded"))
+		case lang.Amber:
+			return final(Denied("amber/"+after.Cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use"))
+		}
+		return final(Denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal"))
+	case lang.Amber:
+		switch {
+		case after.Result == lang.Green:
+			return final(Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"))
+		case noRed(after.Cause):
+			return final(Denied("amber/"+after.Cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion"))
+		}
+		return final(Allow("amber"))
+	}
+	if after.Result != lang.Green {
+		return final(Denied("refactor-breaks-tests", "after this edit the tests are not green: a refactor must keep them passing"))
+	}
+	return Outcome{Next: RefactorCheck}
+}
+
+// testEdit: the result after the edit first, the one before only for green.
+func testEdit(before, after State) Outcome {
+	switch after.Result {
+	case 0:
+		return Outcome{Next: RunAfter}
+	case lang.Red:
+		return final(Allow("red"))
+	case lang.Unscaffolded:
+		return final(Allow("unscaffolded"))
+	case lang.Amber:
+		return final(Denied("amber/"+after.Cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion"))
+	}
+	switch before.Result {
+	case 0:
+		return Outcome{Next: RunBefore}
+	case lang.Green:
+		return Outcome{Next: TestRefactorCheck}
+	}
+	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"))
+}
+
+func final(v Verdict) Outcome { return Outcome{Verdict: v} }
+
+// noRed: amber in which no test can say red (no tests, or they hang), so
+// production edits may not pass through it (#76).
+func noRed(cause string) bool { return cause == "zero-tests" || cause == "timeout" }
