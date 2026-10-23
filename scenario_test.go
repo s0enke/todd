@@ -81,7 +81,9 @@ func todd(t *testing.T, dir, stdin string, env []string, args ...string) (string
 	t.Helper()
 	cmd := exec.Command(toddBin, args...)
 	cmd.Dir = dir
-	cmd.Env = append(append(os.Environ(), "TODD_TEST_TIMEOUT=2s"), env...)
+	// GOFLAGS cleared: the coverage map sets -cover for binaries tests build
+	// (toddBin is one), never for the tools todd runs on a fixture (#166).
+	cmd.Env = append(append(os.Environ(), "TODD_TEST_TIMEOUT=2s", "GOFLAGS="), env...)
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -798,7 +800,9 @@ func TestAdd(t *testing.T) {
 func toddResult(t *testing.T, dir string, env ...string) (string, string, int) {
 	t.Helper()
 	cmd := exec.Command(toddBin, "result", dir)
-	cmd.Env = append(append(os.Environ(), "TODD_TEST_TIMEOUT=2s"), env...)
+	// GOFLAGS cleared: the coverage map sets -cover for binaries tests build
+	// (toddBin is one), never for the tools todd runs on a fixture (#166).
+	cmd.Env = append(append(os.Environ(), "TODD_TEST_TIMEOUT=2s", "GOFLAGS="), env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
