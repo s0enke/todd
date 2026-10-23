@@ -741,6 +741,8 @@ func runWithin(c config, dir string, limit time.Duration, argv []string) (stdout
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir
+	// Never the caller's coverage dir: todd may itself run under coverage (#171).
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") })
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr

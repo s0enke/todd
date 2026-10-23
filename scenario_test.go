@@ -894,6 +894,32 @@ func TestAdd(t *testing.T) {
 	})
 }
 
+// The tools todd runs do not get the GOCOVERDIR of todd's caller, e.g. the
+// coverage map of todd's own suite (#171).
+func TestToolsRunWithoutCallersGOCOVERDIR(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": `package calc
+
+import (
+	"os"
+	"testing"
+)
+
+func TestAdd(t *testing.T) {
+	if os.Getenv("GOCOVERDIR") != "" {
+		t.Fatal("GOCOVERDIR reached the tests")
+	}
+}
+`})
+
+	stdout, stderr, code := toddResult(t, dir, "TODD_EXEC=", "GOCOVERDIR="+t.TempDir())
+
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	wantResult(t, stdout, "green", "")
+}
+
 // todd check judges one proposed file change, harness-free: the new content
 // comes on stdin, the verdict goes to stdout as JSON.
 func TestCheck(t *testing.T) {
