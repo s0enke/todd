@@ -40,7 +40,11 @@ func ScopeOf(l lang.Language, root, file, content string) (Scope, string) {
 			names, _ := l.ChangedFuncs([]byte(files[f]), changed) // unreadable: nil, the whole package
 			pkg := filepath.Dir(f)
 			t := s.Packages[pkg]
-			s.Packages[pkg] = Target{Funcs: append(t.Funcs, names...), Whole: t.Whole || names == nil}
+			t = Target{Funcs: append(t.Funcs, names...), Whole: t.Whole || names == nil}
+			if t.Whole {
+				t.Funcs = nil // every function
+			}
+			s.Packages[pkg] = t
 		}
 	}
 	return s, ""
