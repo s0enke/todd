@@ -7,11 +7,6 @@
   `research/00-decisions.md`.
 - **Docker / docker compose are first class.** Never assume a toolchain on the
   host; todd runs tools through the exec prefix (`TODD_EXEC`).
-- **Runs go to the guard host by default.** `TODD_EXEC` from `.claude/settings.local.json`
-  sends the guard, manual `todd check` and own test runs to the guard host (more CPUs and
-  memory than this box): run `$TODD_EXEC go test ./...`, never a local
-  `docker compose` or `docker run`. Local Docker only when the guard host is unreachable,
-  and say so.
 - **todd guards this repo.** Production code changes need a red test first (see
   CONTRIBUTING.md). Work test-first through the scenario tests (the todd binary
   is the seam).
