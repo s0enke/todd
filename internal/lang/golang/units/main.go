@@ -12,6 +12,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,6 +20,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +36,7 @@ type unit struct {
 	Ran           []block
 	Failed        bool // failed under coverage: may have run other code without it
 	dir, binary   string
+	sets          []string // its data sets: direct subtests that ran
 }
 
 func main() {
@@ -96,6 +99,35 @@ func run(timeout string) error {
 		}
 	}
 
+	if err := runAll(units, filepath.Join(tmp, "u"), timeout, dirs); err != nil {
+		return err
+	}
+	// A test with data sets (direct subtests) is its data sets, each run
+	// alone (#156). They run the test's own code too: parents run.
+	var sets, all []*unit
+	for _, u := range units {
+		if len(u.sets) == 0 {
+			all = append(all, u)
+			continue
+		}
+		for _, name := range u.sets {
+			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary}
+			sets = append(sets, s)
+			all = append(all, s)
+		}
+	}
+	if err := runAll(sets, filepath.Join(tmp, "s"), timeout, dirs); err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(struct {
+		Units    []*unit
+		Embedded []string
+	}{all, embedded})
+}
+
+// runAll runs units, each alone and at most one per CPU at a time, with the
+// counters of unit i in dir<i>.
+func runAll(units []*unit, dir, timeout string, dirs map[string]string) error {
 	errs := make([]error, len(units))
 	slots := make(chan struct{}, runtime.NumCPU())
 	var wg sync.WaitGroup
@@ -105,19 +137,45 @@ func run(timeout string) error {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			u.Ran, errs[i] = ran(u, filepath.Join(tmp, "u"+strconv.Itoa(i)), timeout, dirs)
+			errs[i] = ran(u, dir+strconv.Itoa(i), timeout, dirs)
 		}()
 	}
 	wg.Wait()
-	for _, err := range errs {
-		if err != nil {
-			return err
+	return errors.Join(errs...)
+}
+
+// runPattern is a -test.run pattern for exactly the test named name: Go
+// matches the pattern's parts, split at "/", against the name's levels.
+func runPattern(name string) string {
+	parts := strings.Split(name, "/")
+	for i, p := range parts {
+		parts[i] = "^" + regexp.QuoteMeta(p) + "$"
+	}
+	return strings.Join(parts, "/")
+}
+
+// direct are the direct subtests of parent among the tests named: a name
+// with "/" in it, t.Run("a/b"), is one level unless parent/a ran too.
+func direct(parent string, names map[string]bool) []string {
+	var out []string
+	for name := range names {
+		rest, ok := strings.CutPrefix(name, parent+"/")
+		if !ok {
+			continue
+		}
+		nested := false
+		for i, c := range rest {
+			if c == '/' && names[parent+"/"+rest[:i]] {
+				nested = true
+				break
+			}
+		}
+		if !nested {
+			out = append(out, name)
 		}
 	}
-	return json.NewEncoder(os.Stdout).Encode(struct {
-		Units    []*unit
-		Embedded []string
-	}{units, embedded})
+	slices.Sort(out)
+	return out
 }
 
 // coverEnv is the environment of a unit that writes its counters to dir:
@@ -126,18 +184,44 @@ func coverEnv(dir string) []string {
 	return append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS")+" -cover", "GOCOVERDIR="+dir)
 }
 
-// ran runs one unit with its counters in dir and returns the blocks it ran.
-// A unit that fails here is marked Failed: coverage may have changed what
-// it ran.
-func ran(u *unit, dir, timeout string, dirs map[string]string) ([]block, error) {
+// ran runs one unit with its counters in dir and sets the blocks it ran and
+// its data sets. A unit that fails here is marked Failed: coverage may have
+// changed what it ran.
+func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, err
+		return err
 	}
-	test := exec.Command(u.binary, "-test.count=1", "-test.run=^"+regexp.QuoteMeta(u.Test)+"$",
+	var out bytes.Buffer
+	test := exec.Command(u.binary, "-test.v=test2json", "-test.count=1", "-test.run="+runPattern(u.Test),
 		"-test.timeout="+timeout, "-test.gocoverdir="+dir)
 	test.Dir = u.dir
 	test.Env = coverEnv(dir)
+	test.Stdout = &out
 	u.Failed = test.Run() != nil
+	conv := exec.Command("go", "tool", "test2json")
+	conv.Stdin = &out
+	events, err := conv.Output()
+	if err != nil {
+		return fmt.Errorf("test2json %s %s: %w", u.Package, u.Test, err)
+	}
+	names := map[string]bool{}
+	dec := json.NewDecoder(bytes.NewReader(events))
+	for dec.More() {
+		var e struct{ Action, Test string }
+		if err := dec.Decode(&e); err != nil {
+			return fmt.Errorf("test2json %s %s: %w", u.Package, u.Test, err)
+		}
+		if e.Action == "run" {
+			names[e.Test] = true
+		}
+	}
+	u.sets = direct(u.Test, names)
+	u.Ran, err = blocks(u, dir, dirs)
+	return err
+}
+
+// blocks reads the counters in dir: the blocks unit u ran.
+func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
 	profile := dir + ".txt"
 	if b, err := exec.Command("go", "tool", "covdata", "textfmt", "-i="+dir, "-o="+profile).CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("covdata %s %s: %w\n%s", u.Package, u.Test, err, b)

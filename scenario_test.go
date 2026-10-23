@@ -1389,6 +1389,78 @@ func TestOverImplementedCoverageMapFails(t *testing.T) {
 	}
 }
 
+// A survivor's second pass runs only the data sets (direct subtests) that
+// ran its line, not the whole test (#156).
+func TestOverImplementedSecondPassRunsCoveringDataSetsOnly(t *testing.T) {
+	t.Parallel()
+	stub := "package calc\n\nfunc Add(a, b int) int { return 0 }\n\nfunc Sub(a, b int) int { return a - b }\n"
+	impl := "package calc\n\nvar hits int\n\nfunc Add(a, b int) int {\n\thits++\n\treturn a + b\n}\n\nfunc Sub(a, b int) int { return a - b }\n"
+	test := `package calc
+
+import (
+	"os"
+	"testing"
+)
+
+// mark logs the data set's name when the copy holds a mutant.
+func mark(t *testing.T) {
+	if os.Getenv("MUTANT_RUN") == "" {
+		return
+	}
+	f, err := os.OpenFile(os.Getenv("MARKS"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(t.Name() + "\n"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCalc(t *testing.T) {
+	t.Run("add", func(t *testing.T) {
+		mark(t)
+		if Add(2, 3) != 5 {
+			t.Fatal("want 5")
+		}
+	})
+	t.Run("sub", func(t *testing.T) {
+		mark(t)
+		if Sub(3, 2) != 1 {
+			t.Fatal("want 1")
+		}
+	})
+}
+`
+	dir := fixture(t, map[string]string{"calc.go": stub, "calc_test.go": test})
+	marks := filepath.Join(t.TempDir(), "marks")
+	// A mutant of hits++ is in the copy only during the second pass.
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\nif grep -q 'var hits' calc.go && ! grep -q 'hits++' calc.go; then export MUTANT_RUN=1; fi\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "MARKS=" + marks}
+
+	stdout, code := todd(t, dir, impl, env, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Cause != "over-implemented" {
+		t.Fatalf("got %s %q (reason %q), want over-implemented", got.Verdict, got.Cause, got.Reason)
+	}
+	b, err := os.ReadFile(marks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran := slices.Compact(slices.Sorted(slices.Values(strings.Fields(string(b)))))
+	if !slices.Equal(ran, []string{"TestCalc/add"}) {
+		t.Errorf("second pass ran %v, want only TestCalc/add (only it runs Add)", ran)
+	}
+}
+
 // The survivors' second passes (#118) run in parallel: each run of a mutant
 // waits until two have started, which one-by-one runs never reach.
 func TestOverImplementedSecondPassInParallel(t *testing.T) {
