@@ -33,6 +33,12 @@ func (Go) TestCommand(timeout string) []string {
 	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "./..."}
 }
 
+// trimpath runs argv with -trimpath in GOFLAGS, so the go builds it starts,
+// child builds included, hit the build cache like TestCommand (#138).
+func trimpath(argv ...string) []string {
+	return append([]string{"sh", "-c", `GOFLAGS="-trimpath $GOFLAGS" exec "$@"`, "sh"}, argv...)
+}
+
 // Parse reads `go test -json` events. Only framed events count, so a test
 // cannot forge a failure by printing one.
 func (Go) Parse(stdout []byte) (lang.Result, string) {

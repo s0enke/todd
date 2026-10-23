@@ -85,7 +85,7 @@ func (Go) NonTests(src []byte) (string, error) {
 // Coverage runs the named tests of the package in dir with a coverprofile.
 func (Go) Coverage(dir string, tests []string) (argv []string, profile string) {
 	const out = ".todd-cover.out"
-	return []string{"go", "test", "-run", "^(" + strings.Join(tests, "|") + ")$", "-coverprofile=" + out, "./" + filepath.ToSlash(dir)}, out
+	return trimpath("go", "test", "-run", "^("+strings.Join(tests, "|")+")$", "-coverprofile="+out, "./"+filepath.ToSlash(dir)), out
 }
 
 // Covered reads a coverprofile (lines "file:l.c,l.c stmts count") and maps
