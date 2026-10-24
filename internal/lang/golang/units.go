@@ -41,40 +41,52 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 }
 
 // UnitsCommand is TestCommand for only these tests and data sets. Go matches
-// -run level by level ("/"), so each level allows the names any unit has
-// there, up to the shortest data set's depth. Extra tests may run (a test of the
-// same name in another listed package, a data set of the same name in
-// another test, all data sets below that depth), which only costs time.
+// -run level by level ("/"), so one pattern for units of different depths
+// runs more than they are (#183): the top-level units share one go test,
+// each test with data sets gets its own, cut at its shallowest data set.
+// The patterns are arguments of the script, never quoted into it. Extra
+// tests may still run (a test of the same name in another listed package,
+// data sets below a cut), which only costs time.
 func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
 	var pkgs []string
-	var levels [][]string
+	groups := map[string][][]string{} // test with data sets -> their levels; "" -> top-level units
 	for _, u := range units {
 		pkgs = append(pkgs, u.Package)
-		levels = append(levels, strings.Split(u.Test, "/"))
-	}
-	// A top-level unit has no data sets (else it would be them): deeper
-	// levels cut nothing from it, so only data sets set the depth.
-	depth := 1
-	for _, l := range levels {
-		if len(l) > 1 && (depth == 1 || len(l) < depth) {
-			depth = len(l)
+		l := strings.Split(u.Test, "/")
+		key := ""
+		if len(l) > 1 {
+			key = l[0]
 		}
+		groups[key] = append(groups[key], l)
+	}
+	var runs []string
+	for _, levels := range groups {
+		runs = append(runs, levelPattern(levels))
+	}
+	slices.Sort(runs)
+	slices.Sort(pkgs)
+	script := `st=0; for r; do go test -json -trimpath -count=1 -timeout ` + timeout + ` -run "$r" ` +
+		strings.Join(slices.Compact(pkgs), " ") + ` || st=$?; done; exit $st`
+	return append([]string{"sh", "-c", script, "sh"}, runs...)
+}
+
+// levelPattern is a -run pattern for these test names (split at "/"): each
+// level allows the names any of them has there, down to the shallowest.
+func levelPattern(levels [][]string) string {
+	depth := len(levels[0])
+	for _, l := range levels {
+		depth = min(depth, len(l))
 	}
 	parts := make([]string, depth)
 	for i := range parts {
 		var names []string
 		for _, l := range levels {
-			if i < len(l) {
-				names = append(names, regexp.QuoteMeta(l[i]))
-			}
+			names = append(names, regexp.QuoteMeta(l[i]))
 		}
 		slices.Sort(names)
 		parts[i] = "^(" + strings.Join(slices.Compact(names), "|") + ")$"
 	}
-	slices.Sort(pkgs)
-	run := strings.Join(parts, "/")
-	argv := []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "-run", run}
-	return append(argv, slices.Compact(pkgs)...)
+	return strings.Join(parts, "/")
 }
 
 // NamedTestsCommand is TestCommand for only the tests of these names.
