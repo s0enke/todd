@@ -30,6 +30,15 @@ func TestMain(m *testing.M) {
 		fmt.Fprintf(os.Stderr, "build todd: %v\n%s", err, out)
 		os.Exit(1)
 	}
+	// The corpus runs the check in-process (#174), in parallel: its env is
+	// set once here. GOFLAGS is cleared only now, so the coverage map's
+	// -cover still reaches the binary built above, never the tools the
+	// check runs on a fixture (#166).
+	for k, v := range map[string]string{"TODD_TEST_TIMEOUT": "60s", "GOFLAGS": ""} {
+		if err := os.Setenv(k, v); err != nil {
+			panic(err)
+		}
+	}
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)

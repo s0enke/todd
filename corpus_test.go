@@ -11,13 +11,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/lang/golang"
 	"gopkg.in/yaml.v3"
 )
 
 // The scenario corpus (#48): a language-neutral catalogue of scenarios under
 // testdata/corpus, and per language a fixture with the concrete files. Each
-// scenario runs in its own temp git repo; every step is judged by
-// `todd check` and the test result after it read by `todd result`.
+// scenario runs in its own temp git repo; every step is judged by the check
+// itself, in-process (#174), and the test result after it read by
+// `todd result`.
 
 const corpusDir = "testdata/corpus"
 
@@ -181,14 +184,7 @@ func runScenario(t *testing.T, language, id string, sc scenario) {
 		content := applyChange(t, dir, ch)
 		before := snapshot(t, dir)
 
-		stdout, code := todd(t, dir, content, corpusEnv, "check", dir, ch.File)
-		if code != 0 {
-			t.Fatalf("step %d: todd check exit %d: %q", i+1, code, stdout)
-		}
-		var got struct{ Verdict, Cause, Reason string }
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-			t.Fatalf("step %d: todd check output %q: %v", i+1, stdout, err)
-		}
+		got := check.Check(golang.Go{}, dir, ch.File, content)
 		if after := snapshot(t, dir); !maps.Equal(before, after) {
 			t.Errorf("step %d (%s): todd check changed the tree", i+1, step.Does)
 		}
