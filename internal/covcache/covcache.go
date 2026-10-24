@@ -8,8 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -114,25 +117,38 @@ func Save(root string, c Cache) error {
 }
 
 // Stale says which units of c must run again for the code in now, or all:
-// rebuild the whole map. Only a change to function bodies keeps the map:
-// the units that ran a changed body run again. Any other change (a file
-// added, removed or changed outside function bodies, a function added,
-// removed or renamed) rebuilds it.
+// rebuild the whole map. A changed function body re-runs the units that ran
+// it. A test or other file changed, added or removed re-runs its package
+// whole (a unit with Test ""): the package of its dir, or of the nearest dir
+// above. Any other change (a production file added or removed or changed
+// outside function bodies, a function added, removed or renamed, a file in
+// no package) rebuilds the map.
 func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
-	if len(now.Files) != len(c.Tree.Files) {
-		return nil, true
+	paths := map[string]bool{}
+	for p := range now.Files {
+		paths[p] = true
 	}
+	for p := range c.Tree.Files {
+		paths[p] = true
+	}
+	whole := map[string]bool{}
 	var changed []lang.Block // the changed bodies, in the cached tree's lines
-	for path, h := range now.Files {
-		old, ok := c.Tree.Files[path]
-		if !ok {
-			return nil, true
-		}
-		if old == h {
+	for _, path := range slices.Sorted(maps.Keys(paths)) {
+		old, inOld := c.Tree.Files[path]
+		h, inNow := now.Files[path]
+		if inOld && inNow && old == h {
 			continue
 		}
 		was, ok := c.Tree.Shapes[path]
 		is, ok2 := now.Shapes[path]
+		if !ok && !ok2 {
+			pkg, found := packageOf(c.Map.Packages, path)
+			if !found {
+				return nil, true
+			}
+			whole[pkg] = true
+			continue
+		}
 		if !ok || !ok2 || was.Skeleton != is.Skeleton || len(was.Funcs) != len(is.Funcs) {
 			return nil, true
 		}
@@ -147,11 +163,31 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 		}
 	}
 	for _, u := range c.Map.Units {
-		if ranAny(u.Ran, changed) {
+		if !whole[u.Package] && ranAny(u.Ran, changed) {
 			stale = append(stale, u)
 		}
 	}
+	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
+		stale = append(stale, lang.Unit{Package: pkg})
+	}
 	return stale, false
+}
+
+// packageOf is the package whose dir (in pkgs: package -> dir) holds file,
+// or the nearest dir above it.
+func packageOf(pkgs map[string]string, file string) (string, bool) {
+	byDir := map[string]string{}
+	for pkg, dir := range pkgs {
+		byDir[dir] = pkg
+	}
+	for dir := path.Dir(file); ; dir = path.Dir(dir) {
+		if pkg, ok := byDir[dir]; ok {
+			return pkg, true
+		}
+		if dir == "." {
+			return "", false
+		}
+	}
 }
 
 // ranAny says whether a block of ran lies in one of funcs.
@@ -166,15 +202,16 @@ func ranAny(ran, funcs []lang.Block) bool {
 	return false
 }
 
-// Merge is old with the units of rerun in place of those of the same name.
-func Merge(old, rerun lang.CoverageMap) lang.CoverageMap {
+// Merge is old with the units of rerun in place of those of the same name,
+// and in place of all units of the packages re-run whole.
+func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	fresh := map[[2]string]bool{}
 	for _, u := range rerun.Units {
 		fresh[[2]string{u.Package, u.Test}] = true
 	}
 	m := lang.CoverageMap{Embedded: old.Embedded}
 	for _, u := range old.Units {
-		if !fresh[[2]string{u.Package, u.Test}] {
+		if !fresh[[2]string{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)
 		}
 	}

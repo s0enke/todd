@@ -12,11 +12,11 @@ import (
 )
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
-// TestSub ran Sub.
+// TestSub ran Sub. Package calc/sub lives in sub.
 func cached() Cache {
 	return Cache{
 		Tree: Tree{
-			Files: map[string]string{"calc.go": "h1", "calc_test.go": "t1", "README": "r1"},
+			Files: map[string]string{"calc.go": "h1", "calc_test.go": "t1", "README": "r1", "sub/sub_test.go": "u1"},
 			Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s1", Funcs: map[string]lang.Func{
 				"Add": {Body: "add1", From: 3, To: 5},
 				"Sub": {Body: "sub1", From: 7, To: 9},
@@ -25,7 +25,7 @@ func cached() Cache {
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
 			{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}},
-		}},
+		}, Packages: map[string]string{"calc": ".", "calc/sub": "sub"}},
 	}
 }
 
@@ -40,15 +40,41 @@ func TestStale(t *testing.T) {
 		{"Sub's body", func(n *Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
-		}, []string{"TestSub"}, false},
+		}, []string{"calc:TestSub"}, false},
 		{"skeleton", func(n *Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: n.Shapes["calc.go"].Funcs}
 		}, nil, true},
-		{"test file", func(n *Tree) { n.Files["calc_test.go"] = "t2" }, nil, true},
-		{"other file", func(n *Tree) { n.Files["README"] = "r2" }, nil, true},
-		{"new file", func(n *Tree) { n.Files["data.txt"] = "d1" }, nil, true},
-		{"file gone", func(n *Tree) { delete(n.Files, "README") }, nil, true},
+		// Tests and other files: the package of their dir (the longest
+		// match) re-runs whole (Test "").
+		{"test file", func(n *Tree) { n.Files["calc_test.go"] = "t2" }, []string{"calc:"}, false},
+		{"other file", func(n *Tree) { n.Files["README"] = "r2" }, []string{"calc:"}, false},
+		{"new file", func(n *Tree) { n.Files["data.txt"] = "d1" }, []string{"calc:"}, false},
+		{"file gone", func(n *Tree) { delete(n.Files, "README") }, []string{"calc:"}, false},
+		{"file of a package below", func(n *Tree) { n.Files["sub/sub_test.go"] = "u2" }, []string{"calc/sub:"}, false},
+		{"file below a package", func(n *Tree) { n.Files["sub/testdata/in.txt"] = "i1" }, []string{"calc/sub:"}, false},
+		{"files of two packages", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			n.Files["sub/sub_test.go"] = "u2"
+		}, []string{"calc:", "calc/sub:"}, false},
+		{"test file and body of one package", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			n.Files["calc.go"] = "h2"
+			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
+		}, []string{"calc:"}, false},
+		{"new production file", func(n *Tree) {
+			n.Files["mul.go"] = "m1"
+			n.Shapes["mul.go"] = lang.Shape{} // even one with nothing in it
+		}, nil, true},
+		{"production file gone", func(n *Tree) {
+			delete(n.Files, "calc.go")
+			delete(n.Shapes, "calc.go")
+		}, nil, true},
+		{"func renamed", func(n *Tree) {
+			n.Files["calc.go"] = "h2"
+			delete(n.Shapes["calc.go"].Funcs, "Sub")
+			n.Shapes["calc.go"].Funcs["Minus"] = lang.Func{Body: "sub1", From: 7, To: 9}
+		}, nil, true},
 		{"new func", func(n *Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Mul"] = lang.Func{Body: "mul1", From: 11, To: 13}
@@ -61,12 +87,24 @@ func TestStale(t *testing.T) {
 			stale, all := Stale(old, now)
 			var got []string
 			for _, u := range stale {
-				got = append(got, u.Test)
+				got = append(got, u.Package+":"+u.Test)
 			}
 			if all != c.all || !slices.Equal(got, c.stale) {
 				t.Errorf("got %v all=%v, want %v all=%v", got, all, c.stale, c.all)
 			}
 		})
+	}
+}
+
+// A file in no package's dir (the root holds none) rebuilds the map.
+func TestStaleFileInNoPackage(t *testing.T) {
+	old := cached()
+	old.Map.Packages = map[string]string{"calc/sub": "sub"}
+	now := cached().Tree
+	now.Files["README"] = "r2"
+
+	if _, all := Stale(old, now); !all {
+		t.Error("not all stale")
 	}
 }
 
@@ -138,7 +176,24 @@ func TestMerge(t *testing.T) {
 		ran[u.Test] = u.Ran
 	}
 	want := map[string][]lang.Block{"TestAdd": {{File: "calc.go", From: 4, To: 4}}, "TestSub": {{File: "calc.go", From: 9, To: 9}}}
-	if !maps.EqualFunc(ran, want, slices.Equal) {
-		t.Errorf("got %v, want %v", ran, want)
+	if !maps.EqualFunc(ran, want, slices.Equal) || len(got.Units) != 2 {
+		t.Errorf("got %v, want %v", got.Units, want)
+	}
+}
+
+// A package re-run whole drops its old units: a test gone from it is gone
+// from the map.
+func TestMergeWholePackage(t *testing.T) {
+	old := cached().Map
+	rerun := lang.CoverageMap{Units: []lang.Unit{{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}}}}
+
+	got := Merge(old, rerun, "calc")
+
+	var tests []string
+	for _, u := range got.Units {
+		tests = append(tests, u.Test)
+	}
+	if !slices.Equal(tests, []string{"TestAdd"}) {
+		t.Errorf("got %v, want [TestAdd]", tests)
 	}
 }

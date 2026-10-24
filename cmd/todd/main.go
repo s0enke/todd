@@ -277,7 +277,13 @@ func testUnits(l lang.Language, root string, files map[string]string) (lang.Cove
 		return lang.CoverageMap{}, "todd could not build the coverage map (" + err.Error() + ")"
 	}
 	if only != nil {
-		cov = covcache.Merge(cached.Map, cov)
+		var whole []string // packages re-run whole
+		for _, u := range only {
+			if u.Test == "" {
+				whole = append(whole, u.Package)
+			}
+		}
+		cov = covcache.Merge(cached.Map, cov, whole...)
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	return cov, ""

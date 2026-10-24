@@ -1495,10 +1495,13 @@ func ` + name + `(t *testing.T) {
 	}
 	// One file: the cache must tell its functions apart.
 	add := calc("\thits++\n\treturn a + b\n", "\treturn a - b\n")
+	other := func(src string) string { return strings.Replace(src, "package calc", "package other", 1) }
 	dir := fixture(t, map[string]string{
-		"calc.go":     calc("\treturn 0\n", "\treturn a - b\n"),
-		"add_test.go": test("TestAdd", "Add(2, 3)", "5"),
-		"sub_test.go": test("TestSub", "Sub(3, 2)", "1"),
+		"calc.go":             calc("\treturn 0\n", "\treturn a - b\n"),
+		"add_test.go":         test("TestAdd", "Add(2, 3)", "5"),
+		"sub_test.go":         test("TestSub", "Sub(3, 2)", "1"),
+		"other/other.go":      "package other\n\nfunc One() int { return 1 }\n",
+		"other/other_test.go": other(test("TestOne", "One()", "1")),
 	})
 	marks := filepath.Join(t.TempDir(), "marks")
 	env := []string{"TODD_TEST_TIMEOUT=60s", "MARKS=" + marks, "XDG_CACHE_HOME=" + t.TempDir()}
@@ -1518,17 +1521,19 @@ func ` + name + `(t *testing.T) {
 	if stdout, code := todd(t, dir, add, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "over-implemented") {
 		t.Fatalf("check 1: exit %d, stdout %q", code, stdout)
 	}
-	if got := built(); !slices.Equal(got, []string{"TestAdd", "TestSub"}) {
-		t.Fatalf("check 1 map ran %v, want both tests", got)
+	if got := built(); !slices.Equal(got, []string{"TestAdd", "TestOne", "TestSub"}) {
+		t.Fatalf("check 1 map ran %v, want all tests", got)
 	}
 	write(t, filepath.Join(dir, "calc.go"), add)
+	// A new test file: its package re-runs whole, the new test included.
+	write(t, filepath.Join(dir, "other", "two_test.go"), other(test("TestTwo", "One()+One()", "2")))
 	sub := calc("\thits++\n\treturn a + b\n", "\thits++\n\treturn a - b\n")
 	if stdout, code := todd(t, dir, sub, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "untested-change") {
 		t.Fatalf("check 2: exit %d, stdout %q", code, stdout)
 	}
 
-	if got := built(); !slices.Equal(got, []string{"TestSub"}) {
-		t.Errorf("check 2 map ran %v, want only TestSub (only Sub's body changed)", got)
+	if got := built(); !slices.Equal(got, []string{"TestOne", "TestSub", "TestTwo"}) {
+		t.Errorf("check 2 map ran %v, want TestSub (Sub's body changed) and package other's tests (a test file came)", got)
 	}
 }
 

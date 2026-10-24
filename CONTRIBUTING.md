@@ -24,6 +24,20 @@ a test fails on an assertion. Docs, config and test files are not gated.
 - Work in git worktrees; todd judges the project of the edited file, not the
   session's folder.
 
+## Changes across files
+
+todd judges one edit at a time, so every step must keep the tree green or move
+it from red to green. Two shapes need care:
+
+- Changing a signature used in other files (no tool adds a parameter: gopls
+  only removes or moves them): widen, use, tighten. First add the parameter
+  so old calls still compile (e.g. variadic, unused): a refactor. Then a red
+  test calls the new form and an edit makes it pass. Last, tighten it when
+  every caller uses it (gopls removes unused parameters).
+- New code that needs a new import: Go rejects an unused import, so code and
+  import must land in one edit (write the whole file), or the tree goes
+  amber and todd denies the edit that fixes it.
+
 ## When todd blocks you
 
 - First check the reason: it says what todd saw (no failing test, amber cause,

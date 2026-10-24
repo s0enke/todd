@@ -50,6 +50,7 @@ type Analysis struct {
 type CoverageMap struct {
 	Units    []Unit
 	Embedded []string
+	Packages map[string]string // package -> its dir, relative to the root
 }
 
 // Unit is one test that runs alone, and the code it ran.

@@ -60,7 +60,8 @@ func run(timeout string) error {
 	if err != nil {
 		return fmt.Errorf("go list: %w", err)
 	}
-	// Only these tests and data sets, by package, if todd lists them (#145).
+	// Only these tests and data sets, by package, if todd lists them (#145);
+	// a package listed with test "" runs whole.
 	var only map[string][]string
 	if b, err := os.ReadFile(".todd-units/only.json"); err == nil {
 		var names []struct{ Package, Test string }
@@ -107,7 +108,7 @@ func run(timeout string) error {
 			return fmt.Errorf("%s -test.list: %w", p.ImportPath, err)
 		}
 		for _, name := range strings.Fields(string(names)) {
-			if only == nil || slices.Contains(only[p.ImportPath], name) {
+			if only == nil || slices.Contains(only[p.ImportPath], name) || slices.Contains(only[p.ImportPath], "") {
 				units = append(units, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
 			}
 		}
@@ -141,7 +142,8 @@ func run(timeout string) error {
 	return json.NewEncoder(os.Stdout).Encode(struct {
 		Units    []*unit
 		Embedded []string
-	}{all, embedded})
+		Packages map[string]string
+	}{all, embedded, dirs})
 }
 
 // runAll runs units, each alone and at most one per CPU at a time, with the
