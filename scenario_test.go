@@ -1115,10 +1115,10 @@ func TestRefactorMutationToolFails(t *testing.T) {
 	}
 }
 
-// The mutation runs before and after a test edit run at the same time
-// (#12), so a refactor check waits for one mutation run, not two. The exec
+// A test refactor needs one mutation run, not two (#185): each mutant runs
+// the new tests, and the old tests only if the new ones miss it. The exec
 // prefix logs when each run starts and ends.
-func TestRefactorMutationRunsInParallel(t *testing.T) {
+func TestRefactorOneMutationRun(t *testing.T) {
 	t.Parallel()
 	log := filepath.Join(t.TempDir(), "runs.log")
 	got, _ := renameCheck(t, "echo start >> "+log+"; \"$@\"; rc=$?; echo end >> "+log+"; exit $rc")
@@ -1130,8 +1130,8 @@ func TestRefactorMutationRunsInParallel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Fields(string(b)); !slices.Equal(got, []string{"start", "start", "end", "end"}) {
-		t.Errorf("mutation runs %v, want both started before either ended", got)
+	if got := strings.Fields(string(b)); !slices.Equal(got, []string{"start", "end"}) {
+		t.Errorf("mutation runs %v, want one", got)
 	}
 }
 
