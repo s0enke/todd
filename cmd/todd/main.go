@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -244,21 +245,47 @@ func survivingAllTests(l lang.Language, root string, files map[string]string, mu
 
 // testUnits runs each test unit alone with coverage in a shadow copy of
 // root (with files set) and returns the code each one ran. Any failure is
-// one problem: the map is all or nothing.
+// one problem: the map is all or nothing. The map is cached (#145): only
+// the units the changes since the cached map may affect run again.
 func testUnits(l lang.Language, root string, files map[string]string) (lang.CoverageMap, string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return lang.CoverageMap{}, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
+	now, err := covcache.Scan(shadow, l)
+	if err != nil {
+		return lang.CoverageMap{}, "todd could not read the shadow copy (" + err.Error() + ")"
+	}
+	cached, ok := covcache.Load(root)
+	var only []lang.Unit
+	if ok {
+		stale, all := covcache.Stale(cached, now)
+		if !all && len(stale) == 0 {
+			return cached.Map, ""
+		}
+		if !all {
+			only = stale
+		}
+	}
 	c := loadConfig()
-	a := l.Units(c.testTimeout)
+	a := l.Units(c.testTimeout, only)
 	werr := writeFiles(shadow, a.Files)
 	stdout, _, _, err := run(c, shadow, c.testTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
 	if err := errors.Join(werr, err, perr); err != nil {
 		return lang.CoverageMap{}, "todd could not build the coverage map (" + err.Error() + ")"
 	}
+	if only != nil {
+		var whole []string // packages re-run whole
+		for _, u := range only {
+			if u.Test == "" {
+				whole = append(whole, u.Package)
+			}
+		}
+		cov = covcache.Merge(cached.Map, cov, whole...)
+	}
+	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	return cov, ""
 }
 

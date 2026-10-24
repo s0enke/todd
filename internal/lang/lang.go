@@ -50,6 +50,7 @@ type Analysis struct {
 type CoverageMap struct {
 	Units    []Unit
 	Embedded []string
+	Packages map[string]string // package -> its dir, relative to the root
 }
 
 // Unit is one test that runs alone, and the code it ran.
@@ -62,6 +63,19 @@ type Unit struct {
 // Block is lines From..To of File (relative to the project root).
 type Block struct {
 	File     string
+	From, To int
+}
+
+// Shape is a source file in a form free of positions and formatting: a hash
+// of its skeleton (all but function bodies) and its functions by key.
+type Shape struct {
+	Skeleton string
+	Funcs    map[string]Func
+}
+
+// Func is a function's lines and a hash of its body.
+type Func struct {
+	Body     string
 	From, To int
 }
 
@@ -119,8 +133,11 @@ type Language interface {
 	// including those on code no test ran.
 	ParseSurvivors(report []byte) ([]Mutant, error)
 	// Units runs each test unit of the project alone with coverage, tests
-	// in other packages and binaries the tests run included (#118).
-	Units(timeout string) *Analysis
+	// in other packages and binaries the tests run included (#118); only
+	// these units unless only is nil (#145).
+	Units(timeout string, only []Unit) *Analysis
+	// Shape is a production file's source without positions and formatting.
+	Shape(src []byte) (Shape, error)
 	// ParseUnits reads its stdout: each unit and the code it ran, and the
 	// embedded files.
 	ParseUnits(stdout []byte) (CoverageMap, error)

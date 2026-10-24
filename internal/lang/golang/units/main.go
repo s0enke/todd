@@ -60,8 +60,21 @@ func run(timeout string) error {
 	if err != nil {
 		return fmt.Errorf("go list: %w", err)
 	}
+	// Only these tests and data sets, by package, if todd lists them (#145);
+	// a package listed with test "" runs whole.
+	var only map[string][]string
+	if b, err := os.ReadFile(".todd-units/only.json"); err == nil {
+		var names []struct{ Package, Test string }
+		if err := json.Unmarshal(b, &names); err != nil {
+			return fmt.Errorf("only.json: %w", err)
+		}
+		only = map[string][]string{}
+		for _, n := range names {
+			only[n.Package] = append(only[n.Package], n.Test)
+		}
+	}
 	dirs := map[string]string{} // import path -> dir relative to root
-	var units []*unit
+	var units, listed []*unit   // listed: data sets todd named
 	var embedded []string
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for i := 0; dec.More(); i++ {
@@ -80,7 +93,7 @@ func run(timeout string) error {
 		for _, f := range p.EmbedFiles {
 			embedded = append(embedded, path.Join(filepath.ToSlash(rel), f))
 		}
-		if len(p.TestGoFiles)+len(p.XTestGoFiles) == 0 {
+		if len(p.TestGoFiles)+len(p.XTestGoFiles) == 0 || only != nil && only[p.ImportPath] == nil {
 			continue
 		}
 		binary := filepath.Join(tmp, strconv.Itoa(i)+".test")
@@ -95,7 +108,14 @@ func run(timeout string) error {
 			return fmt.Errorf("%s -test.list: %w", p.ImportPath, err)
 		}
 		for _, name := range strings.Fields(string(names)) {
-			units = append(units, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+			if only == nil || slices.Contains(only[p.ImportPath], name) || slices.Contains(only[p.ImportPath], "") {
+				units = append(units, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+			}
+		}
+		for _, name := range only[p.ImportPath] {
+			if strings.Contains(name, "/") {
+				listed = append(listed, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+			}
 		}
 	}
 
@@ -104,7 +124,7 @@ func run(timeout string) error {
 	}
 	// A test with data sets (direct subtests) is its data sets, each run
 	// alone (#156). They run the test's own code too: parents run.
-	var sets, all []*unit
+	sets, all := slices.Clone(listed), slices.Clone(listed)
 	for _, u := range units {
 		if len(u.sets) == 0 {
 			all = append(all, u)
@@ -122,7 +142,8 @@ func run(timeout string) error {
 	return json.NewEncoder(os.Stdout).Encode(struct {
 		Units    []*unit
 		Embedded []string
-	}{all, embedded})
+		Packages map[string]string
+	}{all, embedded, dirs})
 }
 
 // runAll runs units, each alone and at most one per CPU at a time, with the
