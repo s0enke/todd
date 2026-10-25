@@ -1294,6 +1294,32 @@ func TestProdRefactorRunsOnlyAffectedTests(t *testing.T) {
 	}
 }
 
+// A production change no test is affected by is green without a run
+// (#194): no test ran lib.Mul, so TestAdd does not run again. It leaves a
+// marker file when it runs without coverage. Mul's change stays untested.
+func TestProdChangeNoTestRanRunsNoTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"lib/lib.go":   "package lib\n\nfunc Mul(a, b int) int { return a * b }\n",
+		"calc_test.go": "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "add-ran")
+
+	stdout, code := todd(t, dir, "package lib\n\nfunc Mul(a, b int) int { return b * a }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "lib/lib.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "untested-change" {
+		t.Errorf("got %s %q (reason %q), want deny \"untested-change\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestAdd ran, want no test: none ran Mul")
+	}
+}
+
 // A new method may run with no changed caller, through an interface
 // (Q66): the map cannot answer, so the tests of the packages importing the
 // changed one run, here TestOther, which ran no code of calc; TestThird,

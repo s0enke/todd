@@ -333,13 +333,17 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 		}
 		return r, cause, ""
 	}
-	return testResult(l, c, shadow, true, affectedUnits(l, c, root, shadow))
+	units := affectedUnits(l, c, root, shadow)
+	if units != nil && len(units) == 0 {
+		return lang.Green, "", "" // no affected test (#194)
+	}
+	return testResult(l, c, shadow, true, units)
 }
 
 // affectedUnits are the units of root's cached coverage map that the code in
 // shadow may affect, and every test of the packages whose tests build a
-// package the map cannot answer for (ADR 0007, #194, Q66); nil for all: no
-// usable map or package list.
+// package the map cannot answer for (ADR 0007, #194, Q66); empty for none,
+// nil for all: no usable map or package list.
 func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 	cached, ok := covcache.Load(root)
 	if !ok {
@@ -349,7 +353,11 @@ func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 	if err != nil {
 		return nil
 	}
-	stale, _ := covcache.Stale(cached, now)
+	stale, all := covcache.Stale(cached, now)
+	if all {
+		return nil
+	}
+	stale = append([]lang.Unit{}, stale...) // none is not all
 	fallback := covcache.Fallback(cached, now)
 	if len(fallback) == 0 {
 		return stale
