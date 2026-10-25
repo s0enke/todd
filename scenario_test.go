@@ -1267,6 +1267,33 @@ func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
 	}
 }
 
+// A production change runs only the affected tests (ADR 0007, #194): the
+// tests of another package that never ran the changed function never run.
+// Its test leaves a marker file when it runs without coverage (the map's
+// own runs have coverage).
+func TestProdRefactorRunsOnlyAffectedTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+
+	stdout, code := todd(t, dir, "package calc\n\nfunc Add(a, b int) int { return b + a }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want only the tests the change of Add affects")
+	}
+}
+
 // The per-mutant timeout of a test refactor is timed on the tests the
 // mutants run, the edited package's (#187). Timed on fewer, the slow
 // sibling test here outlasts it: the mutation run fails (todd-error)

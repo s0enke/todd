@@ -333,7 +333,22 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 		}
 		return r, cause, ""
 	}
-	return testResult(l, c, shadow, true, nil)
+	return testResult(l, c, shadow, true, affectedUnits(l, root, shadow))
+}
+
+// affectedUnits are the units of root's cached coverage map that the code in
+// shadow may affect (ADR 0007, #194), or nil for all: no usable map.
+func affectedUnits(l lang.Language, root, shadow string) []lang.Unit {
+	cached, ok := covcache.Load(root)
+	if !ok {
+		return nil
+	}
+	now, err := covcache.Scan(shadow, l)
+	if err != nil {
+		return nil
+	}
+	stale, _ := covcache.Stale(cached, now)
+	return stale
 }
 
 // beforeResult is the test result of root before an edit. A clean tree is
