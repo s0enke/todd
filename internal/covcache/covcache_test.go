@@ -143,6 +143,33 @@ func TestScan(t *testing.T) {
 	}
 }
 
+// A symlink is recorded by its target, not read: one to a directory (a
+// Python venv's lib64 -> lib) cannot be read as a file.
+func TestScanSymlink(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "lib", "x.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("lib", filepath.Join(root, "lib64")); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Scan(root, golang.Go{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files := slices.Sorted(maps.Keys(got.Files)); !slices.Equal(files, []string{"lib/x.txt", "lib64"}) {
+		t.Errorf("files %v", files)
+	}
+	if got.Files["lib64"] == got.Files["lib/x.txt"] || got.Files["lib64"] == "" {
+		t.Errorf("hashes %v", got.Files)
+	}
+}
+
 // The cache lives in the user's cache dir, one per project root.
 func TestSaveLoad(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())

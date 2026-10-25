@@ -50,6 +50,12 @@ func Scan(root string, l Shaper) (Tree, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if d.Type()&fs.ModeSymlink != 0 { // by its target: it may be a directory
+			target, err := os.Readlink(path)
+			sum := sha256.Sum256([]byte("symlink " + target))
+			t.Files[rel] = hex.EncodeToString(sum[:])
+			return err
+		}
 		b, err := os.ReadFile(path)
 		if err != nil {
 			return err
