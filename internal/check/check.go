@@ -2,6 +2,7 @@ package check
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -682,22 +683,38 @@ func testResult(l lang.Language, c Config, dir string, shadow bool, units []lang
 
 type Config struct {
 	testTimeout     string
-	mutationTimeout string // the whole mutation run
-	execPrefix      string // put in front of every command todd runs; "" = host
+	mutationTimeout string   // the whole mutation run
+	execPrefix      string   // put in front of every command todd runs; "" = host
+	env             []string // KEY=VALUE added to every command todd runs
 }
 
-// LoadConfig is the one place config is read (later also from todd.yaml).
+// LoadConfig reads the config from the process env (later also from
+// todd.yaml).
 func LoadConfig() Config {
-	c := Config{
-		testTimeout:     os.Getenv("TODD_TEST_TIMEOUT"),
-		mutationTimeout: os.Getenv("TODD_MUTATION_TIMEOUT"),
-		execPrefix:      os.Getenv("TODD_EXEC"),
-	}
-	if c.testTimeout == "" {
-		c.testTimeout = "5m"
-	}
-	if c.mutationTimeout == "" {
-		c.mutationTimeout = "4m"
+	return ConfigFrom([]string{
+		"TODD_TEST_TIMEOUT=" + os.Getenv("TODD_TEST_TIMEOUT"),
+		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
+		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
+	})
+}
+
+// ConfigFrom builds the config from KEY=VALUE pairs as an env holds them
+// (#174): TODD_* set the config (empty = default), every other pair goes
+// to each command todd runs.
+func ConfigFrom(kvs []string) Config {
+	c := Config{testTimeout: "5m", mutationTimeout: "4m"}
+	for _, kv := range kvs {
+		k, v, _ := strings.Cut(kv, "=")
+		switch k {
+		case "TODD_TEST_TIMEOUT":
+			c.testTimeout = cmp.Or(v, c.testTimeout)
+		case "TODD_MUTATION_TIMEOUT":
+			c.mutationTimeout = cmp.Or(v, c.mutationTimeout)
+		case "TODD_EXEC":
+			c.execPrefix = v
+		default:
+			c.env = append(c.env, kv)
+		}
 	}
 	return c
 }
@@ -784,7 +801,7 @@ func runWithin(c Config, dir string, limit time.Duration, argv []string) (stdout
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir
 	// Never the caller's coverage dir: todd may itself run under coverage (#171).
-	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") })
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
