@@ -1,8 +1,11 @@
 package golang
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
+	"errors"
+	"io"
 	"regexp"
 	"slices"
 	"strings"
@@ -48,10 +51,14 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // tests may still run (a test of the same name in another listed package,
 // data sets below a cut), which only costs time.
 func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
-	var pkgs []string
+	var pkgs, runs []string
 	groups := map[string][][]string{} // test with data sets -> their levels; "" -> top-level units
 	for _, u := range units {
 		pkgs = append(pkgs, u.Package)
+		if u.Test == "" { // the whole package: "" matches every test
+			runs = append(runs, "")
+			continue
+		}
 		l := strings.Split(u.Test, "/")
 		key := ""
 		if len(l) > 1 {
@@ -59,11 +66,11 @@ func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
 		}
 		groups[key] = append(groups[key], l)
 	}
-	var runs []string
 	for _, levels := range groups {
 		runs = append(runs, levelPattern(levels))
 	}
 	slices.Sort(runs)
+	runs = slices.Compact(runs)
 	slices.Sort(pkgs)
 	script := `st=0; for r; do go test -json -trimpath -count=1 -timeout ` + timeout + ` -run "$r" ` +
 		strings.Join(slices.Compact(pkgs), " ") + ` || st=$?; done; exit $st`
@@ -87,6 +94,45 @@ func levelPattern(levels [][]string) string {
 		parts[i] = "^(" + strings.Join(slices.Compact(names), "|") + ")$"
 	}
 	return strings.Join(parts, "/")
+}
+
+// DepsCommand lists every package of the module with its dependencies.
+func (Go) DepsCommand() []string {
+	return []string{"go", "list", "-e", "-deps", "-json", "./..."}
+}
+
+// ParseDeps reads go list's JSON stream. The module's own packages are those
+// the pattern matched; a test import of one is matched too, and listed.
+func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
+	type pkg struct {
+		ImportPath                             string
+		Match, Deps, TestImports, XTestImports []string
+	}
+	all := map[string]pkg{}
+	d := json.NewDecoder(bytes.NewReader(stdout))
+	for {
+		var p pkg
+		err := d.Decode(&p)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		all[p.ImportPath] = p
+	}
+	out := map[string][]string{}
+	for name, p := range all {
+		if len(p.Match) == 0 {
+			continue
+		}
+		deps := append([]string{name}, p.Deps...)
+		for _, i := range slices.Concat(p.TestImports, p.XTestImports) {
+			deps = append(append(deps, i), all[i].Deps...)
+		}
+		out[name] = deps
+	}
+	return out, nil
 }
 
 // NamedTestsCommand is TestCommand for only the tests of these names.

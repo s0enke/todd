@@ -147,4 +147,9 @@ type Language interface {
 	// NamedTestsCommand builds every package, like TestCommand, but runs
 	// only the tests with these names, in any package (none if empty).
 	NamedTestsCommand(timeout string, tests []string) []string
+	// DepsCommand lists the project's packages and their dependencies.
+	DepsCommand() []string
+	// ParseDeps reads its stdout: each package of the project -> the
+	// packages its tests build with, itself included.
+	ParseDeps(stdout []byte) (map[string][]string, error)
 }

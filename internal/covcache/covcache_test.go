@@ -118,6 +118,17 @@ func TestStale(t *testing.T) {
 }
 
 // A file in no package's dir (the root holds none) rebuilds the map.
+// A change the map cannot answer names its package: its importers' tests
+// run (Q66).
+func TestFallback(t *testing.T) {
+	now := cached().Tree
+	now.Files["calc.go"] = "h2"
+	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: now.Shapes["calc.go"].Funcs}
+	if got := Fallback(cached(), now); !slices.Equal(got, []string{"calc"}) {
+		t.Errorf("got %v, want [calc]", got)
+	}
+}
+
 func TestStaleFileInNoPackage(t *testing.T) {
 	old := cached()
 	old.Map.Packages = map[string]string{"calc/sub": "sub"}

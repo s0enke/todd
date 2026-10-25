@@ -1294,6 +1294,40 @@ func TestProdRefactorRunsOnlyAffectedTests(t *testing.T) {
 	}
 }
 
+// A new method may run with no changed caller, through an interface
+// (Q66): the map cannot answer, so the tests of the packages importing the
+// changed one run, here TestOther, which ran no code of calc; TestThird,
+// which does not import calc, does not. Each leaves a marker file when it
+// runs without coverage.
+func TestProdNewMethodRunsImportersTests(t *testing.T) {
+	t.Parallel()
+	marker := func(pkg, test, imports, use, env string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"os\"\n\t\"testing\"\n" + imports + ")\n\nfunc " + test + "(t *testing.T) {\n" + use + "\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"" + env + "\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":             "package calc\n\ntype Num int\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": marker("other", "TestOther", "\t\"fmt\"\n\n\t\"example.com/calc\"\n", "\t_ = fmt.Sprint(calc.Num(5))\n", "TODD_MARK"),
+		"third/third_test.go": marker("third", "TestThird", "", "", "TODD_MARK_THIRD"),
+	})
+	tmp := t.TempDir()
+	mark, third := filepath.Join(tmp, "other-ran"), filepath.Join(tmp, "third-ran")
+	edited := "package calc\n\ntype Num int\n\nfunc (n Num) String() string { return \"num\" }\n\nfunc Add(a, b int) int { return a + b }\n"
+
+	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark, "TODD_MARK_THIRD=" + third}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err != nil {
+		t.Error("TestOther did not run, want the tests of the packages importing calc")
+	}
+	if _, err := os.Stat(third); err == nil {
+		t.Error("TestThird ran, want only the tests of the packages importing calc")
+	}
+}
+
 // The per-mutant timeout of a test refactor is timed on the tests the
 // mutants run, the edited package's (#187). Timed on fewer, the slow
 // sibling test here outlasts it: the mutation run fails (todd-error)

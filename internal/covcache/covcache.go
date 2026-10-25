@@ -134,6 +134,25 @@ func Save(root string, c Cache) error {
 // package, or a new package whose path cannot be told, rebuilds the map
 // (#192).
 func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
+	whole, dirs, changed, all := changes(c, now)
+	if all {
+		return nil, true
+	}
+	for _, u := range c.Map.Units {
+		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs)) {
+			stale = append(stale, u)
+		}
+	}
+	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
+		stale = append(stale, lang.Unit{Package: pkg})
+	}
+	return stale, false
+}
+
+// changes compares the tree of c with now: the packages to re-run whole,
+// the package dirs changed outside function bodies, and the changed bodies
+// (in the cached tree's lines); all: rebuild the map.
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -141,9 +160,7 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole := map[string]bool{}
-	dirs := map[string]bool{} // package dirs changed outside function bodies
-	var changed []lang.Block  // the changed bodies, in the cached tree's lines
+	whole, dirs = map[string]bool{}, map[string]bool{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -156,14 +173,14 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 		case !ok && !ok2:
 			pkg, found := packageOf(c.Map.Packages, p)
 			if !found {
-				return nil, true
+				return nil, nil, nil, true
 			}
 			whole[pkg] = true
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
 				if !found {
-					return nil, true
+					return nil, nil, nil, true
 				}
 				whole[pkg] = true
 			}
@@ -185,15 +202,22 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 			}
 		}
 	}
-	for _, u := range c.Map.Units {
-		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs)) {
-			stale = append(stale, u)
+	return whole, dirs, changed, false
+}
+
+// Fallback names the packages of now whose change the map of c cannot
+// answer: outside functions, a new implicit function, a production file gone
+// (ADR 0007, Q66). Their importers' tests are affected.
+func Fallback(c Cache, now Tree) []string {
+	_, dirs, _, _ := changes(c, now)
+	var pkgs []string
+	for pkg, dir := range c.Map.Packages {
+		if dirs[dir] {
+			pkgs = append(pkgs, pkg)
 		}
 	}
-	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
-		stale = append(stale, lang.Unit{Package: pkg})
-	}
-	return stale, false
+	slices.Sort(pkgs)
+	return pkgs
 }
 
 // packageOf is the package whose dir (in pkgs: package -> dir) holds file,
