@@ -8,8 +8,9 @@
 - **Docker / docker compose are first class.** Never assume a toolchain on the
   host; todd runs tools through the exec prefix (`TODD_EXEC`).
 - **todd guards this repo.** Production code changes need a red test first (see
-  CONTRIBUTING.md). Work test-first through the scenario tests (the todd binary
-  is the seam).
+  CONTRIBUTING.md). Work test-first through the scenario tests: `todd check`
+  runs in-process (`check.Check`, real tools); only the hook, the CLI and
+  `todd result` go through the todd binary (Q65).
 - **Deterministic refactoring tools are preferred.** Prefer gopls (pinned
   release) for renames, extracts and inlines; rf (`rsc.io/rf`, pinned commit, no
   releases) only for what gopls can't do from the CLI, like moves between
