@@ -1686,8 +1686,8 @@ func ` + name + `(t *testing.T) {
 	if stdout, code := todd(t, dir, add, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "over-implemented") {
 		t.Fatalf("check 1: exit %d, stdout %q", code, stdout)
 	}
-	if got := built(); !slices.Equal(got, []string{"TestAdd", "TestOne", "TestSub"}) {
-		t.Fatalf("check 1 map ran %v, want all tests", got)
+	if got := built(); !slices.Equal(got, []string{"TestAdd", "TestAdd", "TestOne", "TestSub"}) {
+		t.Fatalf("check 1 maps ran %v, want all tests (the clean tree's map, #193), then TestAdd again (Add changed)", got)
 	}
 	write(t, filepath.Join(dir, "calc.go"), add)
 	// A new test file: its package re-runs whole, the new test included.
