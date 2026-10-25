@@ -223,6 +223,59 @@ func TestMerge(t *testing.T) {
 	}
 }
 
+// Merge keeps the packages, and adds the ones the re-run found (#211):
+// without them a changed test file rebuilds the whole map.
+func TestMergeKeepsPackages(t *testing.T) {
+	old := cached().Map
+	rerun := lang.CoverageMap{Packages: map[string]string{"calc/two": "two"}}
+
+	got := Merge(old, rerun)
+
+	want := map[string]string{"calc": ".", "calc/sub": "sub", "calc/two": "two"}
+	if !maps.Equal(got.Packages, want) {
+		t.Errorf("got %v, want %v", got.Packages, want)
+	}
+}
+
+// Moved puts each unit's blocks on the lines of the new tree (#211): Add
+// grew a line, so Sub and what TestSub ran moved down one.
+func TestMoved(t *testing.T) {
+	c := cached()
+	// All of Sub, from its first line to its last, and a line between the
+	// functions, which no function holds.
+	edges := []lang.Block{{File: "calc.go", From: 7, To: 9}, {File: "calc.go", From: 6, To: 6}}
+	c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc", Test: "TestEdges", Ran: edges})
+	// A line came above Add, so Add and Sub both moved down one.
+	is := Tree{Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s2", Funcs: map[string]lang.Func{
+		"Add": {Body: "add1", From: 4, To: 6},
+		"Sub": {Body: "sub1", From: 8, To: 10},
+	}}}}
+
+	got := Moved(c.Map, c.Tree, is)
+
+	ran := map[string][]lang.Block{}
+	for _, u := range got.Units {
+		ran[u.Test] = u.Ran
+	}
+	want := map[string][]lang.Block{
+		"TestAdd":   {{File: "calc.go", From: 5, To: 5}},
+		"TestSub":   {{File: "calc.go", From: 9, To: 9}},
+		"TestEdges": {{File: "calc.go", From: 8, To: 10}, {File: "calc.go", From: 6, To: 6}},
+	}
+	if !maps.EqualFunc(ran, want, slices.Equal) || len(got.Units) != 3 || !maps.Equal(got.Packages, c.Map.Packages) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if c.Map.Units[1].Ran[0].From != 8 {
+		t.Errorf("Moved changed its input: TestSub ran %v", c.Map.Units[1].Ran)
+	}
+
+	// A removed function's blocks stay: its units re-run anyway.
+	delete(is.Shapes["calc.go"].Funcs, "Add")
+	if got := Moved(c.Map, c.Tree, is); !slices.Equal(got.Units[0].Ran, c.Map.Units[0].Ran) {
+		t.Errorf("Add removed: TestAdd ran %v, want %v", got.Units[0].Ran, c.Map.Units[0].Ran)
+	}
+}
+
 // A package re-run whole drops its old units: a test gone from it is gone
 // from the map.
 func TestMergeWholePackage(t *testing.T) {
