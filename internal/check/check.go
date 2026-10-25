@@ -316,10 +316,65 @@ func shadowResult(l lang.Language, root string, files map[string]string) (r lang
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c := loadConfig()
 	stdout, _, _, _ := run(c, shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, dirtyTests(l, root, files)))
-	if r, cause := l.Parse(stdout); r == lang.Red {
+	if r, cause := l.Parse(stdout); r == lang.Red || r == lang.Green && testOnly(l, root, files) {
 		return r, cause, ""
 	}
 	return testResult(l, shadow, true, nil)
+}
+
+// testOnly: no production file differs from git HEAD, with files set. Then
+// the dirty tests are the affected tests (ADR 0007, #187).
+func testOnly(l lang.Language, root string, files map[string]string) bool {
+	for f := range files {
+		if l.Classify(f) == lang.Production {
+			return false
+		}
+	}
+	return len(cycle.ChangedFiles(l, root, lang.Production)) == 0
+}
+
+// packageTests names the tests in the test files of the package in dir
+// (relative to root), as they are on disk.
+func packageTests(l lang.Language, root, dir string) ([]string, string) {
+	entries, err := os.ReadDir(filepath.Join(root, dir))
+	if err != nil {
+		return nil, "todd could not list the package " + dir + " (" + err.Error() + ")"
+	}
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() || l.Classify(e.Name()) != lang.Test {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(root, dir, e.Name()))
+		if err != nil {
+			return nil, "todd could not read " + e.Name() + " (" + err.Error() + ")"
+		}
+		tests, err := l.Tests(src)
+		if err != nil {
+			return nil, "todd could not read the tests in " + e.Name() + " (" + err.Error() + ")"
+		}
+		names = slices.AppendSeq(names, maps.Keys(tests))
+	}
+	return names, ""
+}
+
+// namedResult runs only the tests of these names in a shadow copy of root.
+func namedResult(l lang.Language, root string, names []string) (r lang.Result, cause, problem string) {
+	shadow, problem := shadowWith(root, nil)
+	if problem != "" {
+		return 0, "", problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	c := loadConfig()
+	stdout, _, timedOut, err := run(c, shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, names))
+	if timedOut {
+		return lang.Amber, "timeout", ""
+	}
+	if err != nil {
+		return 0, "", "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
+	}
+	r, cause = l.Parse(stdout)
+	return r, cause, ""
 }
 
 // unitsResult is shadowResult for only these test units, or all if nil.
@@ -349,8 +404,26 @@ func checkTest(l lang.Language, root, file, content string) judge.Verdict {
 // refactor step if they passed before too and still detect every mutant
 // they detected before (production files of the test file's package).
 func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
+	pkg := filepath.Dir(file)
 	start := time.Now()
-	before, cause, problem := shadowResult(l, root, nil)
+	var before lang.Result
+	var cause, problem string
+	if testOnly(l, root, nil) {
+		// The package's tests, old version: they include the dirty tests and
+		// are what the mutants run, so they also time the per-mutant timeout.
+		var names []string
+		names, problem = packageTests(l, root, pkg)
+		names = append(names, dirtyTests(l, root, nil)...)
+		switch {
+		case problem != "":
+		case len(names) == 0: // no affected test: green without a run
+			before = lang.Green
+		default:
+			before, cause, problem = namedResult(l, root, names)
+		}
+	} else {
+		before, cause, problem = shadowResult(l, root, nil)
+	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -367,7 +440,6 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 	// A mutant's tests may take this long, then it counts as detected
 	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
 	perMutant := time.Since(start)*3/2 + 5*time.Second
-	pkg := filepath.Dir(file)
 	entries, err := os.ReadDir(filepath.Join(root, pkg))
 	if err != nil {
 		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")

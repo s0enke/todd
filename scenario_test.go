@@ -1135,6 +1135,59 @@ func TestRefactorOneMutationRun(t *testing.T) {
 	}
 }
 
+// A test refactor with no production change runs only the affected tests
+// (ADR 0007, #187): the tests of another package never run. Its test
+// leaves a marker file when it runs.
+func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
+	t.Parallel()
+	test := func(name string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"calc_test.go":        test("TestAdd"),
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+
+	stdout, code := todd(t, dir, test("TestAddTwoNumbers"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want only the tests a test-only edit affects")
+	}
+}
+
+// The per-mutant timeout of a test refactor is timed on the tests the
+// mutants run, the edited package's (#187): a slow sibling test there
+// must not make every mutant time out (timed out = detected), which would
+// let this weakened test pass as a refactor.
+func TestTestRefactorTimesMutantsOnPackageTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"slow_test.go": "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestSlow(t *testing.T) { time.Sleep(10 * time.Second) }\n",
+	})
+	weakened := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n"
+
+	stdout, code := todd(t, dir, weakened, []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "test-weakened" {
+		t.Errorf("got %s %q (reason %q), want deny \"test-weakened\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A test edit that changes more than Test functions (here a helper other
 // test files use) is judged on the whole package (#81): TestSub no longer
 // checks anything, though the edited file's own tests cover only Add.
