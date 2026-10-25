@@ -24,7 +24,7 @@ Every affected test ran and passed. CI's green is every test.
 _Avoid_: pass (in prose)
 
 **Affected test**:
-A test a change may break: a dirty test, a test in a package that imports a changed package, or a test that ran a function the change touches (code outside any function: every test that ran its package).
+A test a change may break: a dirty test, or a test that ran a function the change touches at the last green. Where no test ran the changed code (a new function, code outside any function), every test in a package that imports the changed package.
 _Avoid_: related test, impacted test
 
 **Transition**:

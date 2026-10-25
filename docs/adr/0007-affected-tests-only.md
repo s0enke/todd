@@ -1,14 +1,19 @@
 # todd runs only the affected tests; CI runs them all
 
-todd runs as few tests as it can, by default, so every check stays fast; it never runs the full suite. A test is affected by a change if it is a dirty test (in a test file changed since the last green), lives in a package that imports a changed package (directly or not), or ran a changed function in the coverage map (function level, as the map's cache invalidates: an inserted line has no old line, but its function has; code outside any function counts as the whole package). Each source covers a blind spot of another: the import graph misses tests that build and run a binary (todd's own scenario tests), the coverage map has nothing yet on new code, and new or changed tests are dirty. A missed test (one that would have failed) is accepted: CI runs every test, and its red shows the miss. This finishes the move [0006](0006-only-green-needs-every-test.md) started: green no longer falls back to the full suite. For a test-only edit, before and after are the old and the new version of the dirty tests, seconds instead of a full suite each (86 s on todd, 2026-10-24).
+todd runs as few tests as it can, by default, so every check stays fast; it never runs the full suite. A test is affected by a change if it is a dirty test (in a test file changed since the last green), or ran a changed function in the coverage map of the last green (function level, as the map's cache invalidates: an inserted line has no old line, but its function has). Where the map cannot answer (a new function no test ran, code outside any function, no map yet), every test in a package that imports the changed package (directly or not) is affected instead. The import graph only knows packages, so used always it would select nearly every test of todd's root package for any change in `internal/check`; as the fallback it keeps the map's precision. A missed test (one that would have failed) is accepted: CI runs every test, and its red shows the miss. This finishes the move [0006](0006-only-green-needs-every-test.md) started: green no longer falls back to the full suite. For a test-only edit, before and after are the old and the new version of the dirty tests, seconds instead of a full suite each (86 s on todd, 2026-10-24).
+
+"Since the last green" is since git HEAD for now: committed counts as green (Q57, CI checks it), and #136 replaces HEAD with a recorded last green. The coverage map is the map of HEAD: refreshed once per new commit (incrementally, by the map's cache), then used without a refresh by every check until the next commit.
 
 ## Considered Options
 
 - **Full suite for green** (0006, Q59): exact, but about 85 s per green check on todd, twice in a test refactor check.
 - **Remember green trees** (#136): skips repeated full runs of the same tree; still one full run per new tree, and an exact whole-tree key (`research/test-result-cache.md`, `poc/green-record`).
-- **Only one source of "affected"**: import graph or coverage map alone; each has a blind spot the other covers.
+- **Import graph and coverage map always together**: the import graph swamps the map's precision (above).
+- **Only this edit's changes**: fewer tests, but on a red tree earlier edits of the cycle would never be checked again.
+- **Refresh the map before each check**: exact, but a coverage run on every check.
 
 ## Consequences
 
 - todd's green means "the affected tests pass", not "every test passes". A test outside the selection that the change breaks is first seen in CI.
-- Coverage misses a test whose child processes are not instrumented, and the import graph misses tests that reach code only through a built binary; a test missed by both is a CI-only failure.
+- The map of HEAD is stale only for tests changed since HEAD (they are dirty) and calls added since HEAD (their caller changed); a test that reaches changed code only through an uninstrumented child process is a CI-only failure.
+- A committed test that turned red without a change (not self-contained) cannot be fixed yet: #191.
