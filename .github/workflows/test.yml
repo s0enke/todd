@@ -6,3 +6,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make check
+  # A PR branch is rebased onto main, never has main merged into it (the
+  # PR itself merges with a merge commit). GitHub Pro would enforce this.
+  no-merge-commits:
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, macOS]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          BASE: origin/${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          merges=$(git rev-list --merges "$BASE..$HEAD")
+          if [ -n "$merges" ]; then
+            echo "The PR branch has merge commits; rebase it onto $BASE instead:"
+            git log --oneline --merges "$BASE..$HEAD"
+            exit 1
+          fi
