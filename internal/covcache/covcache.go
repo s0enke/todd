@@ -178,6 +178,11 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 					changed = append(changed, lang.Block{File: p, From: f.From, To: f.To})
 				}
 			}
+			for k, g := range is.Funcs {
+				if _, ok := was.Funcs[k]; !ok && g.Implicit {
+					dirs[path.Dir(p)] = true
+				}
+			}
 		}
 	}
 	for _, u := range c.Map.Units {

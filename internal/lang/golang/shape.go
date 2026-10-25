@@ -16,8 +16,9 @@ import (
 
 // Shape is src without positions and formatting (#145). A function's key is
 // its receiver's type and its name ("C.Sub"); the n-th init is "init#n".
-// The skeleton is the package clause, every declaration but function bodies
-// (comments left out), and the //go: directives.
+// A function's hash covers its signature and body. The skeleton is the
+// package clause, every declaration but functions (comments left out), and
+// the //go: directives.
 func (Go) Shape(src []byte) (lang.Shape, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
@@ -38,15 +39,11 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 			continue
 		}
 		var body bytes.Buffer
-		if err := format.Node(&body, fset, fn.Body); err != nil {
+		decl := *fn
+		decl.Doc = nil
+		if err := format.Node(&body, fset, &decl); err != nil {
 			return lang.Shape{}, err
 		}
-		sig := *fn
-		sig.Body, sig.Doc = nil, nil
-		if err := format.Node(&skeleton, fset, &sig); err != nil {
-			return lang.Shape{}, err
-		}
-		skeleton.WriteString("\n")
 		key := fn.Name.Name
 		if fn.Recv != nil {
 			key = recvType(fn.Recv.List[0].Type) + "." + key
@@ -55,7 +52,7 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 			key = "init#" + strconv.Itoa(inits)
 			inits++
 		}
-		s.Funcs[key] = lang.Func{Body: hash(body.Bytes()), From: fset.Position(fn.Pos()).Line, To: fset.Position(fn.End()).Line}
+		s.Funcs[key] = lang.Func{Body: hash(body.Bytes()), From: fset.Position(fn.Pos()).Line, To: fset.Position(fn.End()).Line, Implicit: fn.Recv != nil || fn.Name.Name == "init"}
 	}
 	for _, g := range f.Comments {
 		for _, c := range g.List {

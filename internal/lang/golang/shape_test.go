@@ -45,14 +45,15 @@ func shape(t *testing.T, src string) lang.Shape {
 
 func TestShapeFuncs(t *testing.T) {
 	got := shape(t, shapeSrc).Funcs
-	want := map[string][2]int{"init#0": {8, 8}, "init#1": {10, 10}, "Join": {13, 15}, "C.Sub": {19, 21}, "L.Len": {25, 25}}
+	// Methods and inits may run with no call that names them: Implicit.
+	want := map[string]lang.Func{"init#0": {From: 8, To: 8, Implicit: true}, "init#1": {From: 10, To: 10, Implicit: true}, "Join": {From: 13, To: 15}, "C.Sub": {From: 19, To: 21, Implicit: true}, "L.Len": {From: 25, To: 25, Implicit: true}}
 	if len(got) != len(want) {
 		t.Fatalf("funcs %v, want keys of %v", got, want)
 	}
-	for k, lines := range want {
+	for k, w := range want {
 		f, ok := got[k]
-		if !ok || f.From != lines[0] || f.To != lines[1] {
-			t.Errorf("%s: got %+v (found %v), want lines %v", k, f, ok, lines)
+		if !ok || f.From != w.From || f.To != w.To || f.Implicit != w.Implicit {
+			t.Errorf("%s: got %+v (found %v), want lines %d-%d, implicit %v", k, f, ok, w.From, w.To, w.Implicit)
 		}
 	}
 }
@@ -68,7 +69,7 @@ func TestShapeCompare(t *testing.T) {
 		{"body formatting", "return a - b", "return a -   b // c", false, nil},
 		{"line shift", "type C struct{}", "type C struct{}\n\n", false, nil},
 		{"doc comment", "// Join joins.", "// Join joins two.", false, nil},
-		{"signature", "Sub(a, b int) int", "Sub(a, b int64) int", true, nil},
+		{"signature", "Sub(a, b int) int", "Sub(a, b int64) int", false, []string{"C.Sub"}},
 		{"directive", "//go:embed data.txt", "//go:embed other.txt", true, nil},
 		{"var", "var data string", "var data = \"x\"", true, nil},
 		{"import", `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", true, nil},

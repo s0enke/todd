@@ -73,6 +73,12 @@ func TestStale(t *testing.T) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Mul"] = lang.Func{Body: "mul1", From: 11, To: 13}
 		}, nil, false},
+		// New code that may run with no changed caller (a method through an
+		// interface, an init): like a skeleton change (#194).
+		{"new implicit func", func(n *Tree) {
+			n.Files["calc.go"] = "h2"
+			n.Shapes["calc.go"].Funcs["C.String"] = lang.Func{Body: "str1", From: 11, To: 13, Implicit: true}
+		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
 		// Gone code: the units that ran it; a whole file also takes its
 		// types and vars, like a skeleton change.
 		{"func gone", func(n *Tree) {

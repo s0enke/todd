@@ -67,16 +67,17 @@ type Block struct {
 }
 
 // Shape is a source file in a form free of positions and formatting: a hash
-// of its skeleton (all but function bodies) and its functions by key.
+// of its skeleton (all but functions) and its functions by key.
 type Shape struct {
 	Skeleton string
 	Funcs    map[string]Func
 }
 
-// Func is a function's lines and a hash of its body.
+// Func is a function's lines and a hash of its signature and body.
 type Func struct {
 	Body     string
 	From, To int
+	Implicit bool // may run with no call that names it: a method (through an interface), an init
 }
 
 // Mutant is one small change to production code, as the mutation tool
