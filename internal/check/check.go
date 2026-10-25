@@ -388,25 +388,47 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	type mutationRun struct {
-		detected map[lang.Mutant]bool
-		problem  string
+	// The tests after the edit first (#185): a mutant they detect is not
+	// lost, so the tests before it run only on the functions holding the
+	// rest, if any.
+	missed, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, funcs)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
 	}
-	previous := make(chan mutationRun, 1) // before the edit, alongside the run after it
-	go func() {
-		set, problem := mutantSet(l, l.ParseMutation, root, pkg, nil, perMutant, funcs)
-		previous <- mutationRun{set, problem}
-	}()
-	now, problem := mutantSet(l, l.ParseMutation, root, pkg, map[string]string{file: content}, perMutant, funcs)
-	was := <-previous
-	for _, p := range []string{was.problem, problem} {
-		if p != "" {
-			return judge.Denied("todd-error", p)
+	if len(missed) == 0 {
+		return judge.Allow("refactor")
+	}
+	lines := map[string]map[int]bool{} // file -> lines of missed mutants
+	for m := range missed {
+		f := filepath.Clean(m.File)
+		if lines[f] == nil {
+			lines[f] = map[int]bool{}
 		}
+		lines[f][m.Line] = true
+	}
+	var holding []string
+	for f, ls := range lines {
+		src, err := os.ReadFile(filepath.Join(root, f))
+		if err != nil {
+			return judge.Denied("todd-error", "todd could not read "+f+" ("+err.Error()+")")
+		}
+		names, err := l.ChangedFuncs(src, ls)
+		if err != nil {
+			return judge.Denied("todd-error", "todd could not read "+f+" ("+err.Error()+")")
+		}
+		if names == nil { // a mutant outside any function: the whole package
+			holding = nil
+			break
+		}
+		holding = append(holding, names...)
+	}
+	was, problem := mutantSet(l, l.ParseMutation, root, pkg, nil, perMutant, holding)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
 	}
 	var lost []string
-	for m := range was.detected {
-		if !now[m] {
+	for m := range missed {
+		if was[m] {
 			lost = append(lost, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
 		}
 	}
