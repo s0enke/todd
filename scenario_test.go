@@ -13,10 +13,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/lang/golang"
 )
 
-// Scenario tests drive the real todd binary: a temp git repo with a Go
-// fixture project, Claude hook JSON on stdin, assertions on stdout + exit code.
+// Scenario tests run todd on a temp git repo with a Go fixture project.
+// `todd check` runs in-process (#174), with the real tools; the hook, the
+// CLI and `todd result` go through the real todd binary.
 
 var toddBin string
 
@@ -85,8 +89,24 @@ func hookPre(t *testing.T, dir, stdin string, env ...string) (string, int) {
 	return todd(t, dir, stdin, env, "hook", "pre")
 }
 
-// todd runs the todd binary with args in dir and returns stdout and exit code.
+// todd runs todd with args in dir and returns stdout and exit code: `check`
+// in-process, with its own config from env (#174), the rest via the binary.
 func todd(t *testing.T, dir, stdin string, env []string, args ...string) (string, int) {
+	t.Helper()
+	if len(args) == 3 && args[0] == "check" {
+		c := check.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=2s"}, env...))
+		b, err := json.Marshal(check.Check(golang.Go{}, c, args[1], args[2], stdin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b) + "\n", 0
+	}
+	return toddExec(t, dir, stdin, env, args...)
+}
+
+// toddExec runs the todd binary with args in dir and returns stdout and exit
+// code.
+func toddExec(t *testing.T, dir, stdin string, env []string, args ...string) (string, int) {
 	t.Helper()
 	cmd := exec.Command(toddBin, args...)
 	cmd.Dir = dir
@@ -980,7 +1000,7 @@ func TestCheck(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
 
-			stdout, code := todd(t, dir, c.content, nil, "check", dir, c.file)
+			stdout, code := toddExec(t, dir, c.content, nil, "check", dir, c.file)
 
 			if code != 0 {
 				t.Fatalf("exit %d, stdout %q", code, stdout)
