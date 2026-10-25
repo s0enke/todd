@@ -184,7 +184,7 @@ func runScenario(t *testing.T, language, id string, sc scenario) {
 		content := applyChange(t, dir, ch)
 		before := snapshot(t, dir)
 
-		got := check.Check(golang.Go{}, dir, ch.File, content)
+		got := check.Check(golang.Go{}, check.LoadConfig(), dir, ch.File, content)
 		if after := snapshot(t, dir); !maps.Equal(before, after) {
 			t.Errorf("step %d (%s): todd check changed the tree", i+1, step.Does)
 		}

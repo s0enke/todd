@@ -17,13 +17,13 @@ import (
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "result" {
-		check.PrintResult(golang.Go{}, os.Args[2])
+		check.PrintResult(golang.Go{}, check.LoadConfig(), os.Args[2])
 		return
 	}
 	if len(os.Args) == 4 && os.Args[1] == "check" {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
-			v = check.Check(golang.Go{}, os.Args[2], os.Args[3], string(content))
+			v = check.Check(golang.Go{}, check.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
@@ -76,7 +76,7 @@ func main() {
 		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
 		return
 	}
-	if v := check.Check(language, root, rel, after); v.Verdict == "deny" {
+	if v := check.Check(language, check.LoadConfig(), root, rel, after); v.Verdict == "deny" {
 		deny(v.Cause, v.Reason)
 	}
 }

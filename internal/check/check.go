@@ -2,6 +2,7 @@ package check
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,7 +26,7 @@ import (
 
 // Check is todd's harness-free core: may file (relative to the project
 // root) get this new content? The project is never changed.
-func Check(l lang.Language, root, file, content string) judge.Verdict {
+func Check(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
@@ -33,9 +34,9 @@ func Check(l lang.Language, root, file, content string) judge.Verdict {
 	case lang.Other:
 		return judge.Allow("other")
 	case lang.Test:
-		return checkTest(l, root, file, content)
+		return checkTest(l, c, root, file, content)
 	}
-	result, cause, problem := shadowResult(l, root, nil)
+	result, cause, problem := shadowResult(l, c, root, nil)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -44,19 +45,19 @@ func Check(l lang.Language, root, file, content string) judge.Verdict {
 	}
 	switch result {
 	case lang.Red:
-		return checkRed(l, root, file, content, false)
+		return checkRed(l, c, root, file, content, false)
 	case lang.Unscaffolded:
-		return checkScaffold(l, root, file, content)
+		return checkScaffold(l, c, root, file, content)
 	case lang.Amber:
-		return checkAmber(l, root, file, content)
+		return checkAmber(l, c, root, file, content)
 	}
-	return checkRed(l, root, file, content, true)
+	return checkRed(l, c, root, file, content, true)
 }
 
 // PrintResult prints the test result of the project at dir as JSON. The
 // tests run in a shadow copy, so the analysis never touches the project.
 // A problem goes to stderr as the hook's reason, exit 1.
-func PrintResult(l lang.Language, dir string) {
+func PrintResult(l lang.Language, c Config, dir string) {
 	problem := ""
 	shadow, err := shadowCopy(dir)
 	if err != nil {
@@ -64,7 +65,7 @@ func PrintResult(l lang.Language, dir string) {
 	} else {
 		var r lang.Result
 		var cause string
-		r, cause, problem = testResult(l, shadow, true, nil)
+		r, cause, problem = testResult(l, c, shadow, true, nil)
 		_ = os.RemoveAll(shadow)
 		if problem == "" {
 			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"result": r.String(), "cause": cause})
@@ -78,9 +79,9 @@ func PrintResult(l lang.Language, dir string) {
 // checkRed judges a production edit on a red tree (#7): allowed, unless it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(l lang.Language, root, file, content string, green bool) judge.Verdict {
+func checkRed(l lang.Language, c Config, root, file, content string, green bool) judge.Verdict {
 	start := time.Now()
-	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
+	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -106,7 +107,7 @@ func checkRed(l lang.Language, root, file, content string, green bool) judge.Ver
 		if t.Whole {
 			names = nil
 		}
-		survivors, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, names)
+		survivors, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, names)
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
@@ -118,7 +119,7 @@ func checkRed(l lang.Language, root, file, content string, green bool) judge.Ver
 		}
 	}
 	if len(left) != 0 {
-		left, problem = survivingAllTests(l, root, files, left)
+		left, problem = survivingAllTests(l, c, root, files, left)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
@@ -150,8 +151,8 @@ func dirtyTests(l lang.Language, root string, files map[string]string) []string 
 // survives without a run. A mutant in an embedded file meets all tests: a
 // copy of it may run where coverage cannot see. At most GOMAXPROCS runs at
 // a time (default: one per CPU).
-func survivingAllTests(l lang.Language, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
-	cov, problem := testUnits(l, root, files)
+func survivingAllTests(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	cov, problem := testUnits(l, c, root, files)
 	if problem != "" {
 		return nil, problem
 	}
@@ -180,7 +181,7 @@ func survivingAllTests(l lang.Language, root string, files map[string]string, mu
 			}
 			set := maps.Clone(files)
 			set[filepath.Clean(m.File)] = mutated
-			result, _, problem := unitsResult(l, root, set, covering)
+			result, _, problem := unitsResult(l, c, root, set, covering)
 			problems[i], survives[i] = problem, result == lang.Green
 		}()
 	}
@@ -201,7 +202,7 @@ func survivingAllTests(l lang.Language, root string, files map[string]string, mu
 // root (with files set) and returns the code each one ran. Any failure is
 // one problem: the map is all or nothing. The map is cached (#145): only
 // the units the changes since the cached map may affect run again.
-func testUnits(l lang.Language, root string, files map[string]string) (lang.CoverageMap, string) {
+func testUnits(l lang.Language, c Config, root string, files map[string]string) (lang.CoverageMap, string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return lang.CoverageMap{}, problem
@@ -222,7 +223,6 @@ func testUnits(l lang.Language, root string, files map[string]string) (lang.Cove
 			only = stale
 		}
 	}
-	c := loadConfig()
 	a := l.Units(c.testTimeout, only)
 	werr := writeFiles(shadow, a.Files)
 	stdout, _, _, err := run(c, shadow, c.testTimeout, a.Argv)
@@ -266,8 +266,8 @@ func ranLine(blocks []lang.Block, m lang.Mutant) bool {
 
 // checkAmber judges a production edit on an amber tree (#76): it may pass
 // through amber from broken code, but not end green, which skips red.
-func checkAmber(l lang.Language, root, file, content string) judge.Verdict {
-	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
+func checkAmber(l lang.Language, c Config, root, file, content string) judge.Verdict {
+	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -276,8 +276,8 @@ func checkAmber(l lang.Language, root, file, content string) judge.Verdict {
 
 // checkScaffold judges a production edit on an unscaffolded tree (#44): it
 // is allowed if the tests end red or still unscaffolded.
-func checkScaffold(l lang.Language, root, file, content string) judge.Verdict {
-	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
+func checkScaffold(l lang.Language, c Config, root, file, content string) judge.Verdict {
+	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -308,13 +308,12 @@ func shadowWith(root string, files map[string]string) (shadow, problem string) {
 // shadowResult runs the tests in a shadow copy of root, with files (relative
 // path -> content) set. The project is never changed. Only green needs every
 // test (Q59): red from the dirty tests is the answer.
-func shadowResult(l lang.Language, root string, files map[string]string) (r lang.Result, cause, problem string) {
+func shadowResult(l lang.Language, c Config, root string, files map[string]string) (r lang.Result, cause, problem string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	c := loadConfig()
 	stdout, _, _, _ := run(c, shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, dirtyTests(l, root, files)))
 	if r, cause := l.Parse(stdout); r == lang.Red || r == lang.Green && testOnly(l, root, files) {
 		return r, cause, ""
@@ -327,7 +326,7 @@ func shadowResult(l lang.Language, root string, files map[string]string) (r lang
 		}
 		return r, cause, ""
 	}
-	return testResult(l, shadow, true, nil)
+	return testResult(l, c, shadow, true, nil)
 }
 
 // testOnly: no production file differs from git HEAD, with files set. Then
@@ -367,13 +366,12 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 }
 
 // namedResult runs only the tests of these names in a shadow copy of root.
-func namedResult(l lang.Language, root string, names []string) (r lang.Result, cause, problem string) {
+func namedResult(l lang.Language, c Config, root string, names []string) (r lang.Result, cause, problem string) {
 	shadow, problem := shadowWith(root, nil)
 	if problem != "" {
 		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	c := loadConfig()
 	stdout, _, timedOut, err := run(c, shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, names))
 	if timedOut {
 		return lang.Amber, "timeout", ""
@@ -386,32 +384,32 @@ func namedResult(l lang.Language, root string, names []string) (r lang.Result, c
 }
 
 // unitsResult is shadowResult for only these test units, or all if nil.
-func unitsResult(l lang.Language, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause, problem string) {
+func unitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause, problem string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	return testResult(l, shadow, true, units)
+	return testResult(l, c, shadow, true, units)
 }
 
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or unscaffolded, or pass as a refactor step.
-func checkTest(l lang.Language, root, file, content string) judge.Verdict {
-	result, cause, problem := shadowResult(l, root, map[string]string{file: content})
+func checkTest(l lang.Language, c Config, root, file, content string) judge.Verdict {
+	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	if o := judge.Transition(lang.Test, judge.State{}, judge.State{Result: result, Cause: cause}); o.Next == judge.Final {
 		return o.Verdict
 	}
-	return checkRefactor(l, root, file, content)
+	return checkRefactor(l, c, root, file, content)
 }
 
 // checkRefactor judges a test edit after which the tests pass (#12): a
 // refactor step if they passed before too and still detect every mutant
 // they detected before (production files of the test file's package).
-func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
+func checkRefactor(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	pkg := filepath.Dir(file)
 	start := time.Now()
 	var before lang.Result
@@ -427,10 +425,10 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 		case len(names) == 0: // no affected test: green without a run
 			before = lang.Green
 		default:
-			before, cause, problem = namedResult(l, root, names)
+			before, cause, problem = namedResult(l, c, root, names)
 		}
 	} else {
-		before, cause, problem = shadowResult(l, root, nil)
+		before, cause, problem = shadowResult(l, c, root, nil)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -438,7 +436,7 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, judge.State{Result: lang.Green}); o.Next == judge.Final {
 		return o.Verdict
 	}
-	kept, problem := oldTestsKept(l, root, file, content)
+	kept, problem := oldTestsKept(l, c, root, file, content)
 	switch {
 	case problem != "":
 		return judge.Denied("todd-error", problem)
@@ -464,14 +462,14 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 		// No tests before the edit: they detected no mutant, none is lost.
 		return judge.Allow("refactor")
 	}
-	funcs, problem := covered(l, root, pkg, file, content)
+	funcs, problem := covered(l, c, root, pkg, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so the tests before it run only on the functions holding the
 	// rest, if any.
-	missed, problem := mutantSet(l, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, funcs)
+	missed, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, funcs)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -502,7 +500,7 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 		}
 		holding = append(holding, names...)
 	}
-	was, problem := mutantSet(l, l.ParseMutation, root, pkg, nil, perMutant, holding)
+	was, problem := mutantSet(l, c, l.ParseMutation, root, pkg, nil, perMutant, holding)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -523,7 +521,7 @@ func checkRefactor(l lang.Language, root, file, content string) judge.Verdict {
 // everything else in it (helpers, imports, comments) and at most adds tests
 // (#94). Then no old check changed and no detected mutant can be lost;
 // shared state a new test changes is left to todd ci (#102).
-func oldTestsKept(l lang.Language, root, file, content string) (kept bool, problem string) {
+func oldTestsKept(l lang.Language, c Config, root, file, content string) (kept bool, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
 		return false, ""
@@ -558,7 +556,7 @@ func oldTestsKept(l lang.Language, root, file, content string) (kept bool, probl
 // content before the edit) run (#81), or nil for the whole package: a new
 // file, an edit to more than its tests (helpers other tests may use), no
 // tests in it, or nothing covered.
-func covered(l lang.Language, root, pkg, file, content string) (funcs []string, problem string) {
+func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ""
@@ -594,7 +592,6 @@ func covered(l lang.Language, root, pkg, file, content string) (funcs []string, 
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	c := loadConfig()
 	argv, profile := l.Coverage(pkg, names)
 	_, exit, timedOut, err := run(c, shadow, c.testTimeout, argv)
 	switch {
@@ -623,13 +620,12 @@ func covered(l lang.Language, root, pkg, file, content string) (funcs []string, 
 // in a shadow copy of root (with files set) and returns the mutants parse
 // reads from its report, each mutant's tests given perMutant; only the
 // functions funcs unless nil.
-func mutantSet(l lang.Language, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, perMutant time.Duration, funcs []string) (map[lang.Mutant]bool, string) {
+func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, perMutant time.Duration, funcs []string) (map[lang.Mutant]bool, string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	c := loadConfig()
 	argv, report := l.Mutation(pkg, perMutant, funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -670,8 +666,7 @@ func mutantSet(l lang.Language, parse func([]byte) ([]lang.Mutant, error), root,
 // testResult runs the tests in dir (only units unless nil). In a shadow
 // copy it also analyses an amber result (the analysis writes files).
 // problem says why the tests could not run, or is "".
-func testResult(l lang.Language, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause, problem string) {
-	c := loadConfig()
+func testResult(l lang.Language, c Config, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause, problem string) {
 	result, cause, stdout, err := runTests(l, c, dir, units)
 	if a := l.Analysis(stdout); err == nil && shadow && result == lang.Amber && a != nil {
 		result, cause, err = analyze(l, c, dir, a)
@@ -686,24 +681,40 @@ func testResult(l lang.Language, dir string, shadow bool, units []lang.Unit) (r 
 	return result, cause, ""
 }
 
-type config struct {
+type Config struct {
 	testTimeout     string
-	mutationTimeout string // the whole mutation run
-	execPrefix      string // put in front of every command todd runs; "" = host
+	mutationTimeout string   // the whole mutation run
+	execPrefix      string   // put in front of every command todd runs; "" = host
+	env             []string // KEY=VALUE added to every command todd runs
 }
 
-// loadConfig is the one place config is read (later also from todd.yaml).
-func loadConfig() config {
-	c := config{
-		testTimeout:     os.Getenv("TODD_TEST_TIMEOUT"),
-		mutationTimeout: os.Getenv("TODD_MUTATION_TIMEOUT"),
-		execPrefix:      os.Getenv("TODD_EXEC"),
-	}
-	if c.testTimeout == "" {
-		c.testTimeout = "5m"
-	}
-	if c.mutationTimeout == "" {
-		c.mutationTimeout = "4m"
+// LoadConfig reads the config from the process env (later also from
+// todd.yaml).
+func LoadConfig() Config {
+	return ConfigFrom([]string{
+		"TODD_TEST_TIMEOUT=" + os.Getenv("TODD_TEST_TIMEOUT"),
+		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
+		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
+	})
+}
+
+// ConfigFrom builds the config from KEY=VALUE pairs as an env holds them
+// (#174): TODD_* set the config (empty = default), every other pair goes
+// to each command todd runs.
+func ConfigFrom(kvs []string) Config {
+	c := Config{testTimeout: "5m", mutationTimeout: "4m"}
+	for _, kv := range kvs {
+		k, v, _ := strings.Cut(kv, "=")
+		switch k {
+		case "TODD_TEST_TIMEOUT":
+			c.testTimeout = cmp.Or(v, c.testTimeout)
+		case "TODD_MUTATION_TIMEOUT":
+			c.mutationTimeout = cmp.Or(v, c.mutationTimeout)
+		case "TODD_EXEC":
+			c.execPrefix = v
+		default:
+			c.env = append(c.env, kv)
+		}
 	}
 	return c
 }
@@ -728,7 +739,7 @@ const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
 // runTests runs the language's test command (only units unless nil),
 // behind the exec prefix, from the project root and returns its result and
 // stdout.
-func runTests(l lang.Language, c config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
+func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
 	argv := l.TestCommand(c.testTimeout)
 	if units != nil {
 		argv = l.UnitsCommand(c.testTimeout, units)
@@ -745,7 +756,7 @@ func runTests(l lang.Language, c config, root string, units []lang.Unit) (lang.R
 }
 
 // analyze writes the analysis files into dir, runs it and returns its result.
-func analyze(l lang.Language, c config, dir string, a *lang.Analysis) (lang.Result, string, error) {
+func analyze(l lang.Language, c Config, dir string, a *lang.Analysis) (lang.Result, string, error) {
 	if err := writeFiles(dir, a.Files); err != nil {
 		return 0, "", err
 	}
@@ -775,7 +786,7 @@ func writeFiles(dir string, files map[string][]byte) error {
 
 // run runs a test command like runWithin, the watchdog grace on top of
 // timeout: the test runner stops itself at timeout.
-func run(c config, dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+func run(c Config, dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
 	limit, err := time.ParseDuration(timeout)
 	if err != nil {
 		return nil, 0, false, fmt.Errorf("timeout %q: %w", timeout, err)
@@ -785,12 +796,12 @@ func run(c config, dir, timeout string, argv []string) (stdout []byte, exit int,
 
 // runWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
-func runWithin(c config, dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+func runWithin(c Config, dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir
 	// Never the caller's coverage dir: todd may itself run under coverage (#171).
-	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") })
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
