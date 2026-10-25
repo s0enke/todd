@@ -1182,6 +1182,62 @@ func TestRefactorOneMutationRun(t *testing.T) {
 	}
 }
 
+// A clean tree whose map of HEAD has no failed unit is green without a run
+// (#193): a production edit on it runs the full suite only after the edit.
+func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	log := filepath.Join(t.TempDir(), "commands")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\necho \"$*\" >> \"$LOG\"\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "LOG=" + log}
+	swapped := "package calc\n\nfunc Add(a, b int) int { return b + a }\n"
+
+	stdout, code := todd(t, dir, swapped, env, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := strings.Join(golang.Go{}.TestCommand("60s"), " ")
+	if n := strings.Count(string(b)+"\n", full+"\n"); n != 1 {
+		t.Errorf("full suite ran %d times, want once (after the edit):\n%s", n, b)
+	}
+}
+
+// A clean tree whose map of HEAD has a failed unit is not green at once
+// (#193): here the committed test fails, so the tree is red.
+func TestProdEditOnCleanTreeWithFailedUnitRuns(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n",
+	})
+
+	stdout, code := todd(t, dir, "package calc\n\nfunc Add(a, b int) int { return b + a }\n", []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "red" {
+		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A test refactor with no production change runs only the affected tests
 // (ADR 0007, #187): the tests of another package never run. Its test
 // leaves a marker file when it runs.
@@ -1630,8 +1686,8 @@ func ` + name + `(t *testing.T) {
 	if stdout, code := todd(t, dir, add, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "over-implemented") {
 		t.Fatalf("check 1: exit %d, stdout %q", code, stdout)
 	}
-	if got := built(); !slices.Equal(got, []string{"TestAdd", "TestOne", "TestSub"}) {
-		t.Fatalf("check 1 map ran %v, want all tests", got)
+	if got := built(); !slices.Equal(got, []string{"TestAdd", "TestAdd", "TestOne", "TestSub"}) {
+		t.Fatalf("check 1 maps ran %v, want all tests (the clean tree's map, #193), then TestAdd again (Add changed)", got)
 	}
 	write(t, filepath.Join(dir, "calc.go"), add)
 	// A new test file: its package re-runs whole, the new test included.

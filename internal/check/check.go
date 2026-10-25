@@ -36,7 +36,7 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 	case lang.Test:
 		return checkTest(l, c, root, file, content)
 	}
-	result, cause, problem := shadowResult(l, c, root, nil)
+	result, cause, problem := beforeResult(l, c, root)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -198,26 +198,33 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	return left, ""
 }
 
-// testUnits runs each test unit alone with coverage in a shadow copy of
-// root (with files set) and returns the code each one ran. Any failure is
-// one problem: the map is all or nothing. The map is cached (#145): only
-// the units the changes since the cached map may affect run again.
+// testUnits is coverageMap without telling a timeout apart.
 func testUnits(l lang.Language, c Config, root string, files map[string]string) (lang.CoverageMap, string) {
+	m, _, problem := coverageMap(l, c, root, files)
+	return m, problem
+}
+
+// coverageMap runs each test unit alone with coverage in a shadow copy of
+// root (with files set) and returns the code each one ran. Any failure is
+// one problem: the map is all or nothing; timedOut says the run was killed
+// at the test timeout. The map is cached (#145): only the units the
+// changes since the cached map may affect run again.
+func coverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
-		return lang.CoverageMap{}, problem
+		return lang.CoverageMap{}, false, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	now, err := covcache.Scan(shadow, l)
 	if err != nil {
-		return lang.CoverageMap{}, "todd could not read the shadow copy (" + err.Error() + ")"
+		return lang.CoverageMap{}, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
 	cached, ok := covcache.Load(root)
 	var only []lang.Unit
 	if ok {
 		stale, all := covcache.Stale(cached, now)
 		if !all && len(stale) == 0 {
-			return cached.Map, ""
+			return cached.Map, false, ""
 		}
 		if !all {
 			only = stale
@@ -225,10 +232,10 @@ func testUnits(l lang.Language, c Config, root string, files map[string]string) 
 	}
 	a := l.Units(c.testTimeout, only)
 	werr := writeFiles(shadow, a.Files)
-	stdout, _, _, err := run(c, shadow, c.testTimeout, a.Argv)
+	stdout, _, timedOut, err := run(c, shadow, c.testTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
-	if err := errors.Join(werr, err, perr); err != nil {
-		return lang.CoverageMap{}, "todd could not build the coverage map (" + err.Error() + ")"
+	if err := errors.Join(werr, err, perr); err != nil || timedOut {
+		return lang.CoverageMap{}, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
 	}
 	if only != nil {
 		var whole []string // packages re-run whole
@@ -240,7 +247,7 @@ func testUnits(l lang.Language, c Config, root string, files map[string]string) 
 		cov = covcache.Merge(covcache.Moved(cached.Map, cached.Tree, now), cov, whole...)
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
-	return cov, ""
+	return cov, false, ""
 }
 
 // coveringUnits are the units that ran the line of mutant m.
@@ -327,6 +334,23 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 		return r, cause, ""
 	}
 	return testResult(l, c, shadow, true, nil)
+}
+
+// beforeResult is the test result of root before an edit. A clean tree is
+// the last commit, and committed counts as green (Q57): once its coverage
+// map is built with no failed unit, it is green without a run (#193).
+func beforeResult(l lang.Language, c Config, root string) (r lang.Result, cause, problem string) {
+	if cycle.Clean(root) {
+		m, timedOut, problem := coverageMap(l, c, root, nil)
+		if timedOut {
+			return lang.Amber, "timeout", "" // running the tests again would only time out again
+		}
+		failed := slices.ContainsFunc(m.Units, func(u lang.Unit) bool { return u.Failed })
+		if problem == "" && len(m.Units) > 0 && !failed {
+			return lang.Green, "", ""
+		}
+	}
+	return shadowResult(l, c, root, nil)
 }
 
 // testOnly: no production file differs from git HEAD, with files set. Then
