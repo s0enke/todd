@@ -237,7 +237,7 @@ func testUnits(l lang.Language, c Config, root string, files map[string]string) 
 				whole = append(whole, u.Package)
 			}
 		}
-		cov = covcache.Merge(cached.Map, cov, whole...)
+		cov = covcache.Merge(covcache.Moved(cached.Map, cached.Tree, now), cov, whole...)
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	return cov, ""

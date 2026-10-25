@@ -246,6 +246,27 @@ func newPackage(pkgs map[string]string, dir string) (string, bool) {
 	return "", false
 }
 
+// Moved is m with each unit's blocks on the lines of is: a block in a
+// function of was moves as far as that function moved (#211). A block of
+// a removed function stays; its units re-run anyway.
+func Moved(m lang.CoverageMap, was, is Tree) lang.CoverageMap {
+	out := m
+	out.Units = nil
+	for _, u := range m.Units {
+		u.Ran = slices.Clone(u.Ran)
+		for i, b := range u.Ran {
+			for k, f := range was.Shapes[b.File].Funcs {
+				if g, ok := is.Shapes[b.File].Funcs[k]; ok && f.From <= b.From && b.To <= f.To {
+					u.Ran[i].From += g.From - f.From
+					u.Ran[i].To += g.From - f.From
+				}
+			}
+		}
+		out.Units = append(out.Units, u)
+	}
+	return out
+}
+
 // Merge is old with the units of rerun in place of those of the same name,
 // and in place of all units of the packages re-run whole.
 func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
@@ -253,7 +274,9 @@ func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	for _, u := range rerun.Units {
 		fresh[[2]string{u.Package, u.Test}] = true
 	}
-	m := lang.CoverageMap{Embedded: old.Embedded}
+	m := lang.CoverageMap{Embedded: old.Embedded, Packages: map[string]string{}}
+	maps.Copy(m.Packages, old.Packages)
+	maps.Copy(m.Packages, rerun.Packages)
 	for _, u := range old.Units {
 		if !fresh[[2]string{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)
