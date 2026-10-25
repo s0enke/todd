@@ -319,6 +319,14 @@ func shadowResult(l lang.Language, root string, files map[string]string) (r lang
 	if r, cause := l.Parse(stdout); r == lang.Red || r == lang.Green && testOnly(l, root, files) {
 		return r, cause, ""
 	}
+	// A failed build is final (#197): no further test turns it red or green.
+	if a := l.Analysis(stdout); a != nil {
+		r, cause, err := analyze(l, c, shadow, a)
+		if err != nil {
+			return 0, "", "todd could not analyse the failed build (" + err.Error() + ")"
+		}
+		return r, cause, ""
+	}
 	return testResult(l, shadow, true, nil)
 }
 
