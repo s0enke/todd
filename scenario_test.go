@@ -1165,9 +1165,9 @@ func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
 }
 
 // The per-mutant timeout of a test refactor is timed on the tests the
-// mutants run, the edited package's (#187): a slow sibling test there
-// must not make every mutant time out (timed out = detected), which would
-// let this weakened test pass as a refactor.
+// mutants run, the edited package's (#187). Timed on fewer, the slow
+// sibling test here outlasts it: the mutation run fails (todd-error)
+// instead of finding the mutant this weakened test lost.
 func TestTestRefactorTimesMutantsOnPackageTests(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{
