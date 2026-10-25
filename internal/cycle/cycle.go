@@ -57,6 +57,18 @@ func ChangedLines(root, file, content string) (map[int]bool, string) {
 	return changed, ""
 }
 
+// Clean says nothing differs from git HEAD and there is no new file that is
+// not ignored: the tree is the last commit (#193). Without git or a HEAD it
+// is not clean.
+func Clean(root string) bool {
+	diff := exec.Command("git", "diff", "--quiet", "HEAD")
+	diff.Dir = root
+	others := exec.Command("git", "ls-files", "--others", "--exclude-standard")
+	others.Dir = root
+	out, err := others.Output()
+	return diff.Run() == nil && err == nil && len(out) == 0
+}
+
 // ChangedFiles maps each file of this kind that differs from git HEAD or is
 // new and not ignored (as on disk; without git or a HEAD: none) to its
 // content.

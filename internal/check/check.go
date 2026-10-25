@@ -36,7 +36,7 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 	case lang.Test:
 		return checkTest(l, c, root, file, content)
 	}
-	result, cause, problem := shadowResult(l, c, root, nil)
+	result, cause, problem := beforeResult(l, c, root)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -327,6 +327,20 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 		return r, cause, ""
 	}
 	return testResult(l, c, shadow, true, nil)
+}
+
+// beforeResult is the test result of root before an edit. A clean tree is
+// the last commit, and committed counts as green (Q57): once its coverage
+// map is built with no failed unit, it is green without a run (#193).
+func beforeResult(l lang.Language, c Config, root string) (r lang.Result, cause, problem string) {
+	if cycle.Clean(root) {
+		m, problem := testUnits(l, c, root, nil)
+		failed := slices.ContainsFunc(m.Units, func(u lang.Unit) bool { return u.Failed })
+		if problem == "" && !failed {
+			return lang.Green, "", ""
+		}
+	}
+	return shadowResult(l, c, root, nil)
 }
 
 // testOnly: no production file differs from git HEAD, with files set. Then
