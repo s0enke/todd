@@ -41,10 +41,12 @@ func TestStale(t *testing.T) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:TestSub"}, false},
+		// Outside function bodies (types, vars, imports): every unit that
+		// ran code of the package (#192).
 		{"skeleton", func(n *Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: n.Shapes["calc.go"].Funcs}
-		}, nil, true},
+		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
 		// Tests and other files: the package of their dir (the longest
 		// match) re-runs whole (Test "").
 		{"test file", func(n *Tree) { n.Files["calc_test.go"] = "t2" }, []string{"calc:"}, false},
@@ -62,23 +64,36 @@ func TestStale(t *testing.T) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:"}, false},
+		// New code no unit ran: nothing to re-run (its callers changed, #192).
 		{"new production file", func(n *Tree) {
 			n.Files["mul.go"] = "m1"
-			n.Shapes["mul.go"] = lang.Shape{} // even one with nothing in it
-		}, nil, true},
-		{"production file gone", func(n *Tree) {
-			delete(n.Files, "calc.go")
-			delete(n.Shapes, "calc.go")
-		}, nil, true},
+			n.Shapes["mul.go"] = lang.Shape{Funcs: map[string]lang.Func{"Mul": {Body: "mul1", From: 3, To: 5}}}
+		}, nil, false},
+		{"new func", func(n *Tree) {
+			n.Files["calc.go"] = "h2"
+			n.Shapes["calc.go"].Funcs["Mul"] = lang.Func{Body: "mul1", From: 11, To: 13}
+		}, nil, false},
+		// Gone code: the units that ran it; a whole file also takes its
+		// types and vars, like a skeleton change.
+		{"func gone", func(n *Tree) {
+			n.Files["calc.go"] = "h2"
+			delete(n.Shapes["calc.go"].Funcs, "Sub")
+		}, []string{"calc:TestSub"}, false},
 		{"func renamed", func(n *Tree) {
 			n.Files["calc.go"] = "h2"
 			delete(n.Shapes["calc.go"].Funcs, "Sub")
 			n.Shapes["calc.go"].Funcs["Minus"] = lang.Func{Body: "sub1", From: 7, To: 9}
-		}, nil, true},
-		{"new func", func(n *Tree) {
-			n.Files["calc.go"] = "h2"
-			n.Shapes["calc.go"].Funcs["Mul"] = lang.Func{Body: "mul1", From: 11, To: 13}
-		}, nil, true},
+		}, []string{"calc:TestSub"}, false},
+		{"production file gone", func(n *Tree) {
+			delete(n.Files, "calc.go")
+			delete(n.Shapes, "calc.go")
+		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
+		// A production file in a dir no package has: a new package, run
+		// whole; its path follows from a known package's (#192).
+		{"new package", func(n *Tree) {
+			n.Files["mul/mul.go"] = "m1"
+			n.Shapes["mul/mul.go"] = lang.Shape{Funcs: map[string]lang.Func{"Mul": {Body: "mul1", From: 3, To: 5}}}
+		}, []string{"calc/mul:"}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := cached()

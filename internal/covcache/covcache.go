@@ -124,11 +124,15 @@ func Save(root string, c Cache) error {
 
 // Stale says which units of c must run again for the code in now, or all:
 // rebuild the whole map. A changed function body re-runs the units that ran
-// it. A test or other file changed, added or removed re-runs its package
-// whole (a unit with Test ""): the package of its dir, or of the nearest dir
-// above. Any other change (a production file added or removed or changed
-// outside function bodies, a function added, removed or renamed, a file in
-// no package) rebuilds the map.
+// it, and so does a removed or renamed function. New code (a function or a
+// production file) re-runs nothing: no unit ran it, and its callers changed.
+// A change outside function bodies (types, vars, imports) or a removed
+// production file re-runs every unit that ran code of that package. A
+// production file in a new dir runs its new package whole (a unit with Test
+// ""), and so does a test or other file changed, added or removed: the
+// package of its dir, or of the nearest dir above. Only a file in no
+// package, or a new package whose path cannot be told, rebuilds the map
+// (#192).
 func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
@@ -138,38 +142,46 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 		paths[p] = true
 	}
 	whole := map[string]bool{}
-	var changed []lang.Block // the changed bodies, in the cached tree's lines
-	for _, path := range slices.Sorted(maps.Keys(paths)) {
-		old, inOld := c.Tree.Files[path]
-		h, inNow := now.Files[path]
+	dirs := map[string]bool{} // package dirs changed outside function bodies
+	var changed []lang.Block  // the changed bodies, in the cached tree's lines
+	for _, p := range slices.Sorted(maps.Keys(paths)) {
+		old, inOld := c.Tree.Files[p]
+		h, inNow := now.Files[p]
 		if inOld && inNow && old == h {
 			continue
 		}
-		was, ok := c.Tree.Shapes[path]
-		is, ok2 := now.Shapes[path]
-		if !ok && !ok2 {
-			pkg, found := packageOf(c.Map.Packages, path)
+		was, ok := c.Tree.Shapes[p]
+		is, ok2 := now.Shapes[p]
+		switch {
+		case !ok && !ok2:
+			pkg, found := packageOf(c.Map.Packages, p)
 			if !found {
 				return nil, true
 			}
 			whole[pkg] = true
-			continue
-		}
-		if !ok || !ok2 || was.Skeleton != is.Skeleton || len(was.Funcs) != len(is.Funcs) {
-			return nil, true
-		}
-		for k, f := range was.Funcs {
-			g, ok := is.Funcs[k]
-			if !ok {
-				return nil, true
+		case !ok: // a new production file
+			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
+				pkg, found := newPackage(c.Map.Packages, dir)
+				if !found {
+					return nil, true
+				}
+				whole[pkg] = true
 			}
-			if g.Body != f.Body {
-				changed = append(changed, lang.Block{File: path, From: f.From, To: f.To})
+		case !ok2: // a production file gone
+			dirs[path.Dir(p)] = true
+		default:
+			if was.Skeleton != is.Skeleton {
+				dirs[path.Dir(p)] = true
+			}
+			for k, f := range was.Funcs {
+				if g, ok := is.Funcs[k]; !ok || g.Body != f.Body {
+					changed = append(changed, lang.Block{File: p, From: f.From, To: f.To})
+				}
 			}
 		}
 	}
 	for _, u := range c.Map.Units {
-		if !whole[u.Package] && ranAny(u.Ran, changed) {
+		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs)) {
 			stale = append(stale, u)
 		}
 	}
@@ -206,6 +218,32 @@ func ranAny(ran, funcs []lang.Block) bool {
 		}
 	}
 	return false
+}
+
+// ranIn says whether a block of ran lies in a file of one of dirs.
+func ranIn(ran []lang.Block, dirs map[string]bool) bool {
+	for _, b := range ran {
+		if dirs[path.Dir(b.File)] {
+			return true
+		}
+	}
+	return false
+}
+
+// newPackage is the path of a package in dir that pkgs (package -> dir)
+// does not list yet, told from a listed one: a package's path is the
+// module's path joined with its dir.
+func newPackage(pkgs map[string]string, dir string) (string, bool) {
+	for _, pkg := range slices.Sorted(maps.Keys(pkgs)) {
+		d := pkgs[pkg]
+		if d == "." {
+			return path.Join(pkg, dir), true
+		}
+		if n := len(pkg) - len(d); n > 0 && pkg[n-1:] == "/"+d {
+			return path.Join(pkg[:n-1], dir), true
+		}
+	}
+	return "", false
 }
 
 // Merge is old with the units of rerun in place of those of the same name,
