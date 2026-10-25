@@ -11,4 +11,4 @@ A check used to run the whole suite before and after each edit, also on a red tr
 ## Consequences
 
 - A clean test that panics or hangs because of dirty production code is not seen until a full run: the tree counts as red where a full run says amber. Scenario `amber/clean-panic-unseen` pins this.
-- The full suite inside todd is a stopgap. CI runs every test; todd moves to coverage-selected tests, for green as well.
+- The full suite inside todd is a stopgap. CI runs every test; todd moves to coverage-selected tests, for green as well. Done in [0007](0007-affected-tests-only.md).
