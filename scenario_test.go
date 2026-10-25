@@ -322,6 +322,33 @@ func TestProdEditFromAmberToTimeoutDenied(t *testing.T) {
 	}
 }
 
+// A build failure in the dirty run is the answer (#197): no further test
+// can turn it red or green, so the tests of another package never run.
+// Its test leaves a marker file when it runs.
+func TestProdEditWhileBuildFailsRunsNoFullSuite(t *testing.T) {
+	t.Parallel()
+	typeError := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar s string = Add(2, 3)\n\t_ = s\n}\n"
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"calc_test.go":        typeError,
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+
+	stdout, code := todd(t, dir, prodAdd+"\nfunc Sub(a, b int) int { return a - b }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" {
+		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want no full suite after a failed build")
+	}
+}
+
 // A test edit is checked in a shadow copy: it must lead to red.
 func TestTestEdit(t *testing.T) {
 	t.Parallel()
