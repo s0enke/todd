@@ -41,7 +41,7 @@ func TestStale(t *testing.T) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:TestSub"}, false},
-		// Outside function bodies (types, vars, imports): every unit that
+		// Outside function bodies (types, vars): every unit that
 		// ran code of the package (#192).
 		{"skeleton", func(n *Tree) {
 			n.Files["calc.go"] = "h2"

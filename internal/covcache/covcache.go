@@ -146,7 +146,7 @@ func save(root, name string, c Cache) error {
 // rebuild the whole map. A changed function body re-runs the units that ran
 // it, and so does a removed or renamed function. New code (a function or a
 // production file) re-runs nothing: no unit ran it, and its callers changed.
-// A change outside function bodies (types, vars, imports) or a removed
+// A change outside function bodies (types, vars) or a removed
 // production file re-runs every unit that ran code of that package. A
 // production file in a new dir runs its new package whole (a unit with Test
 // ""), and so does a test or other file changed, added or removed: the
