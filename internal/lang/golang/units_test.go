@@ -7,6 +7,45 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// Each test and data set with a pass or fail event has a result (#229),
+// keyed by package and name like the coverage map's units. A test the run
+// never finished (cut short by the timeout) and the tests of a package whose
+// build failed have none.
+func TestUnitResults(t *testing.T) {
+	stdout := `{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"pass","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"run","Package":"example.com/calc","Test":"TestSub"}
+{"Action":"run","Package":"example.com/calc","Test":"TestSub/neg"}
+{"Action":"fail","Package":"example.com/calc","Test":"TestSub/neg"}
+{"Action":"run","Package":"example.com/calc","Test":"TestSub/pos"}
+{"Action":"pass","Package":"example.com/calc","Test":"TestSub/pos"}
+{"Action":"fail","Package":"example.com/calc","Test":"TestSub"}
+{"Action":"fail","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/calc/slow","Test":"TestSlow"}
+{"Action":"output","Package":"example.com/calc/slow","Test":"TestSlow","Output":"panic: test timed out after 1s\n"}
+{"Action":"fail","Package":"example.com/calc/slow"}
+{"ImportPath":"example.com/calc/broken [example.com/calc/broken.test]","Action":"build-output","Output":"x.go:3:2: undefined: y\n"}
+{"Action":"start","Package":"example.com/calc/broken"}
+{"Action":"fail","Package":"example.com/calc/broken","FailedBuild":"example.com/calc/broken [example.com/calc/broken.test]"}
+`
+	got := unitResults([]byte(stdout))
+
+	want := map[[2]string]bool{
+		{"example.com/calc", "TestAdd"}:     true,
+		{"example.com/calc", "TestSub"}:     false,
+		{"example.com/calc", "TestSub/neg"}: false,
+		{"example.com/calc", "TestSub/pos"}: true,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for u, passed := range want {
+		if r, ok := got[u]; !ok || r != passed {
+			t.Errorf("%v: got %v (has result: %v), want %v", u, r, ok, passed)
+		}
+	}
+}
+
 // A package's tests build with its deps and their test imports' deps; only
 // the module's own packages (Match) count (#194).
 func TestParseDeps(t *testing.T) {
