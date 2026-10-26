@@ -89,6 +89,7 @@ type Mutant struct {
 	Line    int
 	Mutator string
 	Diff    string
+	ID      string // the tool's identity: lines added above keep it (#231)
 }
 
 // Language is a language adapter.
@@ -144,6 +145,10 @@ type Language interface {
 	// ParseUnits reads its stdout: each unit and the code it ran, and the
 	// embedded files.
 	ParseUnits(stdout []byte) (CoverageMap, error)
+	// UnitResults reads the test command's stdout: whether each unit (by
+	// package and test) passed; one without a result (the run stopped
+	// first) is absent (#229).
+	UnitResults(stdout []byte) map[[2]string]bool
 	// UnitsCommand runs only these units, like TestCommand; a unit with Test
 	// "" runs its whole package.
 	UnitsCommand(timeout string, units []Unit) []string

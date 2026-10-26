@@ -154,6 +154,8 @@ func unitResults(stdout []byte) map[[2]string]bool {
 	return out
 }
 
+func (Go) UnitResults(stdout []byte) map[[2]string]bool { return unitResults(stdout) }
+
 // NamedTestsCommand is TestCommand for only the tests of these names.
 func (Go) NamedTestsCommand(timeout string, tests []string) []string {
 	run := "^(" + strings.Join(tests, "|") + ")$"

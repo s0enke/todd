@@ -43,6 +43,7 @@ type entry struct {
 		OriginalStartLine int
 	}
 	Diff string
+	ID   string // stable across line shifts: hashes the changed line text
 }
 
 func mutants(entries ...[]entry) []lang.Mutant {
@@ -54,6 +55,7 @@ func mutants(entries ...[]entry) []lang.Mutant {
 				Line:    e.Mutator.OriginalStartLine,
 				Mutator: e.Mutator.MutatorName,
 				Diff:    e.Diff,
+				ID:      e.ID,
 			})
 		}
 	}
