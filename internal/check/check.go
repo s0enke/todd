@@ -344,7 +344,8 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 
 // affectedUnits are the units of root's cached coverage map that the code in
 // shadow may affect, and every test of the packages whose tests build a
-// package the map cannot answer for (ADR 0007, #194, Q66); empty for none,
+// package the map cannot answer for (ADR 0007, #194, Q66), plus the units
+// that ran those packages' code (a program run as a child); empty for none,
 // nil for all: no usable map or package list.
 func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 	cached, ok := covcache.LoadHead(root)
@@ -377,6 +378,11 @@ func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 		relinked := !slices.Equal(set(deps[pkg]), set(cached.Deps[pkg])) // links other packages than at HEAD (Q66)
 		if relinked || slices.ContainsFunc(deps[pkg], func(d string) bool { return slices.Contains(fallback, d) }) {
 			stale = append(stale, lang.Unit{Package: pkg})
+			for _, u := range cached.Map.Units { // a test may run it as a child, outside the import graph (#194)
+				if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return filepath.Dir(b.File) == cached.Map.Packages[pkg] }) {
+					stale = append(stale, u)
+				}
+			}
 		}
 	}
 	return stale

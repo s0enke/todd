@@ -1406,6 +1406,34 @@ func TestProdImportOfNewPackageRunsImportersTests(t *testing.T) {
 	}
 }
 
+// A program's tests run it as a child (go run), outside the import graph:
+// when the program links a new package (Q66), the units that ran its code
+// run again (#194). TestNegBinary leaves a marker file when it runs without
+// coverage.
+func TestProdImportInProgramRunsTestsThatRanIt(t *testing.T) {
+	t.Parallel()
+	neg := func(imports string) string {
+		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n" + imports + ")\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(-a)\n}\n"
+	}
+	test := "package calc\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil || string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q (%v), want -3\", out, err)\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
+	dir := fixture(t, map[string]string{
+		"cmd/neg/main.go": neg(""),
+		"lib/lib.go":      "package lib\n\nfunc init() {}\n",
+		"neg_test.go":     test,
+	})
+	mark := filepath.Join(t.TempDir(), "neg-ran")
+
+	stdout, code := todd(t, dir, neg("\n\t_ \"example.com/calc/lib\"\n"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "cmd/neg/main.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err != nil {
+		t.Error("TestNegBinary did not run, want the units that ran cmd/neg: it links lib now")
+	}
+}
+
 // The per-mutant timeout of a test refactor is timed on the tests the
 // mutants run, the edited package's (#187). Timed on fewer, the slow
 // sibling test here outlasts it: the mutation run fails (todd-error)
