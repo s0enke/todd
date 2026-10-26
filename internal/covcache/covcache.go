@@ -29,6 +29,7 @@ type Tree struct {
 type Cache struct {
 	Tree Tree
 	Map  lang.CoverageMap
+	Deps map[string][]string // the adapter's ParseDeps of Tree, in the HEAD slot (Q66)
 }
 
 // Shaper is the part of a language adapter Scan needs.
@@ -72,19 +73,39 @@ func Scan(root string, l Shaper) (Tree, error) {
 
 // file is where the cache of the project at root lives: in the user's cache
 // dir (like Go's build cache), never in the project.
-func file(root string) (string, error) {
+func file(root, name string) (string, error) {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256([]byte(root))
-	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), "coverage-map.json"), nil
+	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), name), nil
 }
 
 // Load reads the cache of the project at root; ok is false if there is none
 // or it cannot be read.
 func Load(root string) (c Cache, ok bool) {
-	path, err := file(root)
+	return load(root, "coverage-map.json")
+}
+
+// Save writes c as the cache of the project at root.
+func Save(root string, c Cache) error {
+	return save(root, "coverage-map.json", c)
+}
+
+// LoadHead reads the map of git HEAD (#194), kept apart from the latest map
+// so checks of a dirty tree compare with HEAD.
+func LoadHead(root string) (c Cache, ok bool) {
+	return load(root, "head-map.json")
+}
+
+// SaveHead writes c as the map of git HEAD.
+func SaveHead(root string, c Cache) error {
+	return save(root, "head-map.json", c)
+}
+
+func load(root, name string) (c Cache, ok bool) {
+	path, err := file(root, name)
 	if err != nil {
 		return Cache{}, false
 	}
@@ -95,11 +116,10 @@ func Load(root string) (c Cache, ok bool) {
 	return c, true
 }
 
-// Save writes c as the cache of the project at root. It renames a complete
-// temp file into place, so a check running at the same time never reads
-// half a cache.
-func Save(root string, c Cache) error {
-	path, err := file(root)
+// save renames a complete temp file into place, so a check running at the
+// same time never reads half a cache.
+func save(root, name string, c Cache) error {
+	path, err := file(root, name)
 	if err != nil {
 		return err
 	}
@@ -126,7 +146,7 @@ func Save(root string, c Cache) error {
 // rebuild the whole map. A changed function body re-runs the units that ran
 // it, and so does a removed or renamed function. New code (a function or a
 // production file) re-runs nothing: no unit ran it, and its callers changed.
-// A change outside function bodies (types, vars, imports) or a removed
+// A change outside function bodies (types, vars) or a removed
 // production file re-runs every unit that ran code of that package. A
 // production file in a new dir runs its new package whole (a unit with Test
 // ""), and so does a test or other file changed, added or removed: the
@@ -134,6 +154,25 @@ func Save(root string, c Cache) error {
 // package, or a new package whose path cannot be told, rebuilds the map
 // (#192).
 func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
+	whole, dirs, changed, all := changes(c, now)
+	if all {
+		return nil, true
+	}
+	for _, u := range c.Map.Units {
+		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs)) {
+			stale = append(stale, u)
+		}
+	}
+	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
+		stale = append(stale, lang.Unit{Package: pkg})
+	}
+	return stale, false
+}
+
+// changes compares the tree of c with now: the packages to re-run whole,
+// the package dirs changed outside function bodies, and the changed bodies
+// (in the cached tree's lines); all: rebuild the map.
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -141,9 +180,7 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole := map[string]bool{}
-	dirs := map[string]bool{} // package dirs changed outside function bodies
-	var changed []lang.Block  // the changed bodies, in the cached tree's lines
+	whole, dirs = map[string]bool{}, map[string]bool{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -156,14 +193,14 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 		case !ok && !ok2:
 			pkg, found := packageOf(c.Map.Packages, p)
 			if !found {
-				return nil, true
+				return nil, nil, nil, true
 			}
 			whole[pkg] = true
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
 				if !found {
-					return nil, true
+					return nil, nil, nil, true
 				}
 				whole[pkg] = true
 			}
@@ -178,17 +215,41 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 					changed = append(changed, lang.Block{File: p, From: f.From, To: f.To})
 				}
 			}
+			for k, g := range is.Funcs {
+				if _, ok := was.Funcs[k]; !ok && g.Implicit {
+					dirs[path.Dir(p)] = true
+				}
+			}
 		}
 	}
-	for _, u := range c.Map.Units {
-		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs)) {
-			stale = append(stale, u)
+	return whole, dirs, changed, false
+}
+
+// Fallback names the packages of now whose change the map of c cannot
+// answer: outside functions, a new implicit function, a production file gone
+// (ADR 0007, Q66). Their importers' tests are affected.
+func Fallback(c Cache, now Tree) []string {
+	_, dirs, _, _ := changes(c, now)
+	var pkgs []string
+	for pkg, dir := range c.Map.Packages {
+		if dirs[dir] {
+			pkgs = append(pkgs, pkg)
 		}
 	}
-	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
-		stale = append(stale, lang.Unit{Package: pkg})
+	slices.Sort(pkgs)
+	return pkgs
+}
+
+// ImportsChanged says whether a production file of both c and now has other
+// imports: whether that links new code is the dependency tree's question
+// (Q66).
+func ImportsChanged(c Cache, now Tree) bool {
+	for p, is := range now.Shapes {
+		if was, ok := c.Tree.Shapes[p]; ok && was.Imports != is.Imports {
+			return true
+		}
 	}
-	return stale, false
+	return false
 }
 
 // packageOf is the package whose dir (in pkgs: package -> dir) holds file,

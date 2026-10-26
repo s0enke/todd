@@ -654,7 +654,7 @@ import (
 )
 
 func TestAdd(t *testing.T) {
-	if os.Getenv("VIA_PREFIX") == "1" && Add(2, 3) != 6 {
+	if got := Add(2, 3); os.Getenv("VIA_PREFIX") == "1" && got != 6 {
 		t.Fatal("want 6")
 	}
 }
@@ -1183,7 +1183,8 @@ func TestRefactorOneMutationRun(t *testing.T) {
 }
 
 // A clean tree whose map of HEAD has no failed unit is green without a run
-// (#193): a production edit on it runs the full suite only after the edit.
+// (#193): a production edit on it never runs the full suite, after the edit
+// only the affected units (#194).
 func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{
@@ -1213,8 +1214,8 @@ func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	full := strings.Join(golang.Go{}.TestCommand("60s"), " ")
-	if n := strings.Count(string(b)+"\n", full+"\n"); n != 1 {
-		t.Errorf("full suite ran %d times, want once (after the edit):\n%s", n, b)
+	if n := strings.Count(string(b)+"\n", full+"\n"); n != 0 {
+		t.Errorf("full suite ran %d times, want never:\n%s", n, b)
 	}
 }
 
@@ -1264,6 +1265,172 @@ func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
 	}
 	if _, err := os.Stat(mark); err == nil {
 		t.Error("TestOther ran, want only the tests a test-only edit affects")
+	}
+}
+
+// A production change runs only the affected tests (ADR 0007, #194): the
+// tests of another package that never ran the changed function never run.
+// Its test leaves a marker file when it runs without coverage (the map's
+// own runs have coverage).
+func TestProdRefactorRunsOnlyAffectedTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+
+	stdout, code := todd(t, dir, "package calc\n\nfunc Add(a, b int) int { return b + a }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want only the tests the change of Add affects")
+	}
+}
+
+// A production change no test is affected by is green without a run
+// (#194): no test ran lib.Mul, so TestAdd does not run again. It leaves a
+// marker file when it runs without coverage. Mul's change stays untested.
+func TestProdChangeNoTestRanRunsNoTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"lib/lib.go":   "package lib\n\nfunc Mul(a, b int) int { return a * b }\n",
+		"calc_test.go": "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "add-ran")
+
+	stdout, code := todd(t, dir, "package lib\n\nfunc Mul(a, b int) int { return b * a }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "lib/lib.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "untested-change" {
+		t.Errorf("got %s %q (reason %q), want deny \"untested-change\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestAdd ran, want no test: none ran Mul")
+	}
+}
+
+// A new method may run with no changed caller, through an interface
+// (Q66): the map cannot answer, so the tests of the packages importing the
+// changed one run, here TestOther, which ran no code of calc; TestThird,
+// which does not import calc, does not. Each leaves a marker file when it
+// runs without coverage.
+func TestProdNewMethodRunsImportersTests(t *testing.T) {
+	t.Parallel()
+	marker := func(pkg, test, imports, use, env string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"os\"\n\t\"testing\"\n" + imports + ")\n\nfunc " + test + "(t *testing.T) {\n" + use + "\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"" + env + "\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":             "package calc\n\ntype Num int\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": marker("other", "TestOther", "\t\"fmt\"\n\n\t\"example.com/calc\"\n", "\t_ = fmt.Sprint(calc.Num(5))\n", "TODD_MARK"),
+		"third/third_test.go": marker("third", "TestThird", "", "", "TODD_MARK_THIRD"),
+	})
+	tmp := t.TempDir()
+	mark, third := filepath.Join(tmp, "other-ran"), filepath.Join(tmp, "third-ran")
+	edited := "package calc\n\ntype Num int\n\nfunc (n Num) String() string { return \"num\" }\n\nfunc Add(a, b int) int { return a + b }\n"
+
+	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark, "TODD_MARK_THIRD=" + third}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err != nil {
+		t.Error("TestOther did not run, want the tests of the packages importing calc")
+	}
+	if _, err := os.Stat(third); err == nil {
+		t.Error("TestThird ran, want only the tests of the packages importing calc")
+	}
+}
+
+// An import of a package every binary already links runs no new code
+// (Q66): only the changed function's tests run, not those of the packages
+// importing calc. TestOther imports calc but ran none of its code; it
+// leaves a marker file when it runs without coverage.
+func TestProdImportOfLinkedPackageRunsNoImportersTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestOther(t *testing.T) {\n\t_ = calc.Add\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+	edited := "package calc\n\nimport \"strings\"\n\nfunc Add(a, b int) int { return a + b + len(strings.TrimSpace(\"\")) }\n"
+
+	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want only the tests of the changed function: strings is linked already")
+	}
+}
+
+// An import that links a package no binary had before may run new code at
+// start (its init and package vars), so the map cannot answer (Q66): the
+// tests of the packages importing calc run. lib is linked by no test
+// binary until calc imports it.
+func TestProdImportOfNewPackageRunsImportersTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"lib/lib.go":          "package lib\n\nfunc Zero() int { return 0 }\n",
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestOther(t *testing.T) {\n\t_ = calc.Add\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+	edited := "package calc\n\nimport \"example.com/calc/lib\"\n\nfunc Add(a, b int) int { return a + b + lib.Zero() }\n"
+
+	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err != nil {
+		t.Error("TestOther did not run, want the tests of the packages importing calc: lib is newly linked")
+	}
+}
+
+// A program's tests run it as a child (go run), outside the import graph:
+// when the program links a new package (Q66), the units that ran its code
+// run again (#194). TestNegBinary leaves a marker file when it runs without
+// coverage.
+func TestProdImportInProgramRunsTestsThatRanIt(t *testing.T) {
+	t.Parallel()
+	neg := func(imports string) string {
+		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n" + imports + ")\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(-a)\n}\n"
+	}
+	test := "package calc\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil || string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q (%v), want -3\", out, err)\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
+	dir := fixture(t, map[string]string{
+		"cmd/neg/main.go": neg(""),
+		"lib/lib.go":      "package lib\n\nfunc init() {}\n",
+		"neg_test.go":     test,
+	})
+	mark := filepath.Join(t.TempDir(), "neg-ran")
+
+	stdout, code := todd(t, dir, neg("\n\t_ \"example.com/calc/lib\"\n"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "cmd/neg/main.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err != nil {
+		t.Error("TestNegBinary did not run, want the units that ran cmd/neg: it links lib now")
 	}
 }
 
@@ -1699,6 +1866,48 @@ func ` + name + `(t *testing.T) {
 
 	if got := built(); !slices.Equal(got, []string{"TestOne", "TestSub", "TestTwo"}) {
 		t.Errorf("check 2 map ran %v, want TestSub (Sub's body changed) and package other's tests (a test file came)", got)
+	}
+}
+
+// The affected tests are those of the changes since HEAD (ADR 0007, #194),
+// not since the latest cached map: check 1's second pass maps its own tree
+// (Add changed), yet check 2 runs TestAdd again with TestSub. Check 2 ends
+// red, so no mutation runs: every mark comes from a selected run.
+func TestProdChangeRunsTestsOfChangesSinceHead(t *testing.T) {
+	t.Parallel()
+	test := func(name, call, want string) string {
+		return "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc " + name + "(t *testing.T) {\n\tif testing.CoverMode() == \"\" {\n\t\tf, err := os.OpenFile(os.Getenv(\"MARKS\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\t\tif err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t\tdefer f.Close()\n\t\tif _, err := f.WriteString(t.Name() + \"\\n\"); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
+	}
+	calc := func(add, sub string) string {
+		return "package calc\n\nvar hits int\n\nfunc Add(a, b int) int {\n" + add + "}\n\nfunc Sub(a, b int) int {\n" + sub + "}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":     calc("\treturn a + b\n", "\treturn a - b\n"),
+		"add_test.go": test("TestAdd", "Add(2, 3)", "5"),
+		"sub_test.go": test("TestSub", "Sub(3, 2)", "1"),
+	})
+	marks := filepath.Join(t.TempDir(), "marks")
+	env := []string{"TODD_TEST_TIMEOUT=60s", "MARKS=" + marks, "XDG_CACHE_HOME=" + t.TempDir()}
+	add := calc("\thits++\n\treturn a + b\n", "\treturn a - b\n")
+	if stdout, code := todd(t, dir, add, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "untested-change") {
+		t.Fatalf("check 1: exit %d, stdout %q", code, stdout)
+	}
+	write(t, filepath.Join(dir, "calc.go"), add)
+	if err := os.Remove(marks); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, code := todd(t, dir, calc("\thits++\n\treturn a + b\n", "\treturn a + b\n"), env, "check", dir, "calc.go")
+
+	if code != 0 || strings.Contains(stdout, "todd-error") {
+		t.Fatalf("check 2: exit %d, stdout %q", code, stdout)
+	}
+	b, err := os.ReadFile(marks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ran := slices.Compact(slices.Sorted(slices.Values(strings.Fields(string(b))))); !slices.Equal(ran, []string{"TestAdd", "TestSub"}) {
+		t.Errorf("check 2 ran %v, want TestAdd and TestSub (Add and Sub changed since HEAD)", ran)
 	}
 }
 

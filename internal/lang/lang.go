@@ -67,16 +67,19 @@ type Block struct {
 }
 
 // Shape is a source file in a form free of positions and formatting: a hash
-// of its skeleton (all but function bodies) and its functions by key.
+// of its skeleton (all but functions and imports), of its imports, and its
+// functions by key.
 type Shape struct {
 	Skeleton string
+	Imports  string // whether a change loads new code is the adapter's question (Q66)
 	Funcs    map[string]Func
 }
 
-// Func is a function's lines and a hash of its body.
+// Func is a function's lines and a hash of its signature and body.
 type Func struct {
 	Body     string
 	From, To int
+	Implicit bool // may run with no call that names it: a method (through an interface), an init
 }
 
 // Mutant is one small change to production code, as the mutation tool
@@ -141,9 +144,15 @@ type Language interface {
 	// ParseUnits reads its stdout: each unit and the code it ran, and the
 	// embedded files.
 	ParseUnits(stdout []byte) (CoverageMap, error)
-	// UnitsCommand runs only these units, like TestCommand.
+	// UnitsCommand runs only these units, like TestCommand; a unit with Test
+	// "" runs its whole package.
 	UnitsCommand(timeout string, units []Unit) []string
 	// NamedTestsCommand builds every package, like TestCommand, but runs
 	// only the tests with these names, in any package (none if empty).
 	NamedTestsCommand(timeout string, tests []string) []string
+	// DepsCommand lists the project's packages and their dependencies.
+	DepsCommand() []string
+	// ParseDeps reads its stdout: each package of the project -> the
+	// packages its tests build with, itself included.
+	ParseDeps(stdout []byte) (map[string][]string, error)
 }

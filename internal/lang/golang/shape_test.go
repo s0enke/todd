@@ -45,15 +45,28 @@ func shape(t *testing.T, src string) lang.Shape {
 
 func TestShapeFuncs(t *testing.T) {
 	got := shape(t, shapeSrc).Funcs
-	want := map[string][2]int{"init#0": {8, 8}, "init#1": {10, 10}, "Join": {13, 15}, "C.Sub": {19, 21}, "L.Len": {25, 25}}
+	// Methods and inits may run with no call that names them: Implicit.
+	want := map[string]lang.Func{"init#0": {From: 8, To: 8, Implicit: true}, "init#1": {From: 10, To: 10, Implicit: true}, "Join": {From: 13, To: 15}, "C.Sub": {From: 19, To: 21, Implicit: true}, "L.Len": {From: 25, To: 25, Implicit: true}}
 	if len(got) != len(want) {
 		t.Fatalf("funcs %v, want keys of %v", got, want)
 	}
-	for k, lines := range want {
+	for k, w := range want {
 		f, ok := got[k]
-		if !ok || f.From != lines[0] || f.To != lines[1] {
-			t.Errorf("%s: got %+v (found %v), want lines %v", k, f, ok, lines)
+		if !ok || f.From != w.From || f.To != w.To || f.Implicit != w.Implicit {
+			t.Errorf("%s: got %+v (found %v), want lines %d-%d, implicit %v", k, f, ok, w.From, w.To, w.Implicit)
 		}
+	}
+}
+
+// Imports have their own hash: whether an import change loads new code is
+// the dependency tree's question, not the skeleton's (Q66).
+func TestShapeImports(t *testing.T) {
+	base := shape(t, shapeSrc)
+	if got := shape(t, strings.Replace(shapeSrc, `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", 1)); got.Imports == base.Imports {
+		t.Error("an added import left Imports unchanged")
+	}
+	if got := shape(t, strings.Replace(shapeSrc, "a - b", "b - a", 1)); got.Imports != base.Imports {
+		t.Error("a body change changed Imports")
 	}
 }
 
@@ -68,10 +81,10 @@ func TestShapeCompare(t *testing.T) {
 		{"body formatting", "return a - b", "return a -   b // c", false, nil},
 		{"line shift", "type C struct{}", "type C struct{}\n\n", false, nil},
 		{"doc comment", "// Join joins.", "// Join joins two.", false, nil},
-		{"signature", "Sub(a, b int) int", "Sub(a, b int64) int", true, nil},
+		{"signature", "Sub(a, b int) int", "Sub(a, b int64) int", false, []string{"C.Sub"}},
 		{"directive", "//go:embed data.txt", "//go:embed other.txt", true, nil},
 		{"var", "var data string", "var data = \"x\"", true, nil},
-		{"import", `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", true, nil},
+		{"import", `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", false, nil}, // in Imports (Q66)
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if !strings.Contains(shapeSrc, c.old) {

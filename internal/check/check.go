@@ -224,7 +224,9 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 	if ok {
 		stale, all := covcache.Stale(cached, now)
 		if !all && len(stale) == 0 {
-			return cached.Map, false, ""
+			m := covcache.Moved(cached.Map, cached.Tree, now)
+			_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
+			return m, false, ""
 		}
 		if !all {
 			only = stale
@@ -333,7 +335,73 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 		}
 		return r, cause, ""
 	}
-	return testResult(l, c, shadow, true, nil)
+	units := affectedUnits(l, c, root, shadow)
+	if units != nil && len(units) == 0 {
+		return lang.Green, "", "" // no affected test (#194)
+	}
+	return testResult(l, c, shadow, true, units)
+}
+
+// affectedUnits are the units of root's cached coverage map that the code in
+// shadow may affect, and every test of the packages whose tests build a
+// package the map cannot answer for (ADR 0007, #194, Q66), plus the units
+// that ran those packages' code (a program run as a child); empty for none,
+// nil for all: no usable map or package list.
+func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
+	cached, ok := covcache.LoadHead(root)
+	if !ok || len(cached.Map.Units) == 0 {
+		return nil
+	}
+	now, err := covcache.Scan(shadow, l)
+	if err != nil {
+		return nil
+	}
+	stale, all := covcache.Stale(cached, now)
+	if all {
+		return nil
+	}
+	stale = append([]lang.Unit{}, stale...) // none is not all
+	for _, u := range cached.Map.Units {
+		if u.Failed { // counts as running everything
+			stale = append(stale, u)
+		}
+	}
+	fallback := covcache.Fallback(cached, now)
+	if len(fallback) == 0 && !covcache.ImportsChanged(cached, now) {
+		return stale
+	}
+	deps := packageDeps(l, c, shadow)
+	if deps == nil {
+		return nil
+	}
+	for _, pkg := range slices.Sorted(maps.Keys(deps)) {
+		relinked := !slices.Equal(set(deps[pkg]), set(cached.Deps[pkg])) // links other packages than at HEAD (Q66)
+		if relinked || slices.ContainsFunc(deps[pkg], func(d string) bool { return slices.Contains(fallback, d) }) {
+			stale = append(stale, lang.Unit{Package: pkg})
+			for _, u := range cached.Map.Units { // a test may run it as a child, outside the import graph (#194)
+				if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return filepath.Dir(b.File) == cached.Map.Packages[pkg] }) {
+					stale = append(stale, u)
+				}
+			}
+		}
+	}
+	return stale
+}
+
+// set is s sorted, without repeats.
+func set(s []string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(s)))
+}
+
+// packageDeps is the adapter's dependency tree of the project in dir; nil if
+// it cannot be listed.
+func packageDeps(l lang.Language, c Config, dir string) map[string][]string {
+	stdout, _, _, err := run(c, dir, c.testTimeout, l.DepsCommand())
+	deps, perr := l.ParseDeps(stdout)
+	if err != nil || perr != nil {
+		return nil
+	}
+	return deps
 }
 
 // beforeResult is the test result of root before an edit. A clean tree is
@@ -344,6 +412,13 @@ func beforeResult(l lang.Language, c Config, root string) (r lang.Result, cause,
 		m, timedOut, problem := coverageMap(l, c, root, nil)
 		if timedOut {
 			return lang.Amber, "timeout", "" // running the tests again would only time out again
+		}
+		if cached, ok := covcache.Load(root); ok && problem == "" {
+			if shadow, err := shadowCopy(root); err == nil {
+				cached.Deps = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
+				_ = os.RemoveAll(shadow)
+			}
+			_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
 		}
 		failed := slices.ContainsFunc(m.Units, func(u lang.Unit) bool { return u.Failed })
 		if problem == "" && len(m.Units) > 0 && !failed {
