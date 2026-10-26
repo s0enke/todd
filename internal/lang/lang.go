@@ -147,7 +147,8 @@ type Language interface {
 	ParseUnits(stdout []byte) (CoverageMap, error)
 	// UnitResults reads the test command's stdout: whether each unit (by
 	// package and test) passed; one without a result (the run stopped
-	// first) is absent (#229).
+	// first) is absent (#229). A package whose tests do not build is
+	// (package, "") false (#221).
 	UnitResults(stdout []byte) map[[2]string]bool
 	// UnitsCommand runs only these units, like TestCommand; a unit with Test
 	// "" runs its whole package.

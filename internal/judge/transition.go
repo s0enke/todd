@@ -54,12 +54,20 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 			return Outcome{Next: OverImplementedGate}
 		}
 		var broken []string
+		unbuilt := false
 		for u, passed := range after.Units {
 			was, ok := before.Units[u]
 			switch {
 			case passed:
 			case !ok:
 				return Outcome{Next: RunBeforeFailed}
+			case u[1] == "": // the package's tests do not build after (#221)
+				unbuilt = true
+				for b, was := range before.Units {
+					if b[0] == u[0] && was {
+						broken = append(broken, b[1])
+					}
+				}
 			case was:
 				broken = append(broken, u[1])
 			}
@@ -67,6 +75,9 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		if len(broken) > 0 {
 			slices.Sort(broken)
 			names := strings.Join(broken, ", ")
+			if unbuilt {
+				return final(Denied("breaks-passing-test", "this edit stops tests from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames"))
+			}
 			return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour"))
 		}
 		return final(Allow("red"))

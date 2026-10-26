@@ -35,6 +35,7 @@ func TestUnitResults(t *testing.T) {
 		{"example.com/calc", "TestSub"}:     false,
 		{"example.com/calc", "TestSub/neg"}: false,
 		{"example.com/calc", "TestSub/pos"}: true,
+		{"example.com/calc/broken", ""}:     false, // its tests do not build (#221)
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %v, want %v", got, want)

@@ -1,0 +1,41 @@
+base: calc
+files:
+  sub.go: |
+    package calc
+
+    func Sub(a, b int) int { return 0 }
+  shape.go: |
+    package calc
+
+    type Shape interface {
+    	Area() int
+    }
+
+    type Square struct{ S int }
+
+    func (q Square) Area() int { return q.S * q.S }
+
+    type Rect struct{ W, H int }
+
+    func (r Rect) Area() int { return r.W * r.H }
+
+    var _ Shape = Square{}
+    var _ Shape = Rect{}
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }
+  - file: shape.go
+    old: "func (q Square) Area() int { return q.S * q.S }\n"
+    new: "func (q Square) Area() int { return q.S * q.S }\n\nfunc (q Square) Perimeter() int { return 4 * q.S }\n"
+  - file: shape.go
+    old: "func (r Rect) Area() int { return r.W * r.H }\n"
+    new: "func (r Rect) Area() int { return r.W * r.H }\n\nfunc (r Rect) Perimeter() int { return 2 * (r.W + r.H) }\n"
+  - file: shape.go
+    old: "\tArea() int\n}"
+    new: "\tArea() int\n\tPerimeter() int\n}"

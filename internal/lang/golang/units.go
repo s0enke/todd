@@ -143,12 +143,16 @@ func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
 
 // unitResults reads `go test -json` events: whether each test and data set
 // passed, by package and name (#229). One without a pass or fail event (the
-// run stopped first, or its build failed) is absent.
+// run stopped first, or its build failed) is absent. A package whose tests
+// do not build is (package, "") false (#221).
 func unitResults(stdout []byte) map[[2]string]bool {
 	out := map[[2]string]bool{}
 	for ev := range events(stdout) {
 		if ev.Test != "" && (ev.Action == "pass" || ev.Action == "fail") {
 			out[[2]string{ev.Package, ev.Test}] = ev.Action == "pass"
+		}
+		if ev.FailedBuild != "" {
+			out[[2]string{ev.Package, ""}] = false
 		}
 	}
 	return out
