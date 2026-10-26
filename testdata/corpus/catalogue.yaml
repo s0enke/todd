@@ -39,8 +39,10 @@ unscaffolded/test-type-error-is-not-scaffolding:
   steps:
     - {kind: edit, does: production edit while a test has a type error, expect: allow, cause: amber, after: amber/type-error}
 
-# Amber in between (#76): production edits may pass through amber, but
-# amber -> green skips real red (green -> amber -> green is a refactor).
+# Amber in between (#76, amended by Q67): production edits may pass
+# through amber when they break no test that passed (#221), but amber ->
+# green skips real red. Green -> amber breaks the tests of a refactor:
+# moves go through a refactoring tool (#96).
 
 amber/pass-through:
   intent: a production edit on red breaks the build, the next one brings it back to red  # #12 dead end, 2026-10-19
@@ -75,6 +77,22 @@ red/change-test-first:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: change the committed test's expectation, expect: allow, cause: red, after: red}
     - {kind: edit, does: production edit the changed test expects, expect: allow, cause: red, after: red}
+
+red/breaks-passing-build:
+  intent: a production edit on a red tree that stops a package with a passing test from building is denied (#221)
+  languages: [go]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a method to an interface before its implementations, expect: deny, cause: breaks-passing-test, after: red}
+
+red/compiling-order:
+  intent: the same change ordered so each edit compiles is allowed (parallel change)
+  languages: [go]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add the method to the first implementation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add the method to the second implementation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add the method to the interface, expect: allow, cause: red, after: red}
 
 red/committed-red-stays-red:
   intent: a test that is red at HEAD stays ordinary red, fail -> fail is allowed
@@ -420,11 +438,10 @@ refactor-prod/extract-class-in-steps:
     - {kind: edit, does: use the new type in the function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/move-function-to-file:
-  intent: move a function to another file of the package, the step in between does not compile (#96)
+  intent: move a function to another file of the package by hand, the step in between does not compile, so it is denied; moves go through a refactoring tool (#96, #221)
   languages: [go]
   steps:
-    - {kind: edit, does: add the function to a new file, expect: allow, cause: refactor, after: amber/type-error, pending: "#96"}
-    - {kind: edit, does: remove it from the old file, expect: allow, cause: refactor, after: green, pending: "#96"}
+    - {kind: edit, does: add the function to a new file, expect: deny, cause: refactor-breaks-tests, after: green}
 
 refactor-prod/logic-change:
   intent: a refactor that changes what the function computes

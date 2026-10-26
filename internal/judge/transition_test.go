@@ -3,6 +3,7 @@ package judge
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -43,6 +44,10 @@ func TestTransition(t *testing.T) {
 		{lang.Production, units(red, "TestSub", false, "TestAdd", true), units(red, "TestSub", false, "TestAdd", false), deny("breaks-passing-test")},
 		{lang.Production, units(red, "TestAdd", false), units(red, "TestAdd", false), allow("red")},
 		{lang.Production, units(red, "TestSub", false), units(red, "TestSub", false, "TestAdd", true), allow("red")},
+		// A package whose tests do not build after counts as failing (#221): "" is the package.
+		{lang.Production, units(red, "", false, "TestSub", false, "TestAdd", true), units(red, "", false), deny("breaks-passing-test")},
+		{lang.Production, units(red, "", false, "TestAdd", false), units(red, "", false), allow("red")},
+		{lang.Production, State{Result: lang.Red, Units: map[[2]string]bool{{"p", ""}: false, {"q", "TestMul"}: true}}, units(red, "", false), allow("red")},
 		{lang.Production, unscaffolded, notRun, next(RunAfter)},
 		{lang.Production, unscaffolded, red, allow("unscaffolded")},
 		{lang.Production, unscaffolded, unscaffolded, allow("unscaffolded")},
@@ -77,6 +82,21 @@ func TestTransition(t *testing.T) {
 		got.Verdict.Reason = "" // prose is not compared (ADR 0002)
 		if got != tc.want {
 			t.Errorf("%s: got %+v, want %+v", name, got, tc.want)
+		}
+	}
+}
+
+// A build break names the package and the tests that passed, and the way
+// out: edits in compiling order or a refactoring tool (#221).
+func TestBuildBreakReason(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", ""}: false, {"p", "TestAdd"}: true}}
+	after := State{Result: lang.Amber, Cause: "type-error", Units: map[[2]string]bool{{"p", ""}: false}}
+
+	got := Transition(lang.Production, before, after).Verdict.Reason
+
+	for _, want := range []string{"TestAdd", "compiles", "refactoring tool"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("reason %q should contain %q", got, want)
 		}
 	}
 }
