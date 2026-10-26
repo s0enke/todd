@@ -224,7 +224,9 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 	if ok {
 		stale, all := covcache.Stale(cached, now)
 		if !all && len(stale) == 0 {
-			return cached.Map, false, ""
+			m := covcache.Moved(cached.Map, cached.Tree, now)
+			_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
+			return m, false, ""
 		}
 		if !all {
 			only = stale
@@ -345,8 +347,8 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 // package the map cannot answer for (ADR 0007, #194, Q66); empty for none,
 // nil for all: no usable map or package list.
 func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
-	cached, ok := covcache.Load(root)
-	if !ok {
+	cached, ok := covcache.LoadHead(root)
+	if !ok || len(cached.Map.Units) == 0 {
 		return nil
 	}
 	now, err := covcache.Scan(shadow, l)
@@ -358,6 +360,11 @@ func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 		return nil
 	}
 	stale = append([]lang.Unit{}, stale...) // none is not all
+	for _, u := range cached.Map.Units {
+		if u.Failed { // counts as running everything
+			stale = append(stale, u)
+		}
+	}
 	fallback := covcache.Fallback(cached, now)
 	if len(fallback) == 0 {
 		return stale
@@ -383,6 +390,9 @@ func beforeResult(l lang.Language, c Config, root string) (r lang.Result, cause,
 		m, timedOut, problem := coverageMap(l, c, root, nil)
 		if timedOut {
 			return lang.Amber, "timeout", "" // running the tests again would only time out again
+		}
+		if cached, ok := covcache.Load(root); ok && problem == "" {
+			_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
 		}
 		failed := slices.ContainsFunc(m.Units, func(u lang.Unit) bool { return u.Failed })
 		if problem == "" && len(m.Units) > 0 && !failed {

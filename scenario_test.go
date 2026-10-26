@@ -1183,7 +1183,8 @@ func TestRefactorOneMutationRun(t *testing.T) {
 }
 
 // A clean tree whose map of HEAD has no failed unit is green without a run
-// (#193): a production edit on it runs the full suite only after the edit.
+// (#193): a production edit on it never runs the full suite, after the edit
+// only the affected units (#194).
 func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{
@@ -1213,8 +1214,8 @@ func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	full := strings.Join(golang.Go{}.TestCommand("60s"), " ")
-	if n := strings.Count(string(b)+"\n", full+"\n"); n != 1 {
-		t.Errorf("full suite ran %d times, want once (after the edit):\n%s", n, b)
+	if n := strings.Count(string(b)+"\n", full+"\n"); n != 0 {
+		t.Errorf("full suite ran %d times, want never:\n%s", n, b)
 	}
 }
 
@@ -1786,6 +1787,48 @@ func ` + name + `(t *testing.T) {
 
 	if got := built(); !slices.Equal(got, []string{"TestOne", "TestSub", "TestTwo"}) {
 		t.Errorf("check 2 map ran %v, want TestSub (Sub's body changed) and package other's tests (a test file came)", got)
+	}
+}
+
+// The affected tests are those of the changes since HEAD (ADR 0007, #194),
+// not since the latest cached map: check 1's second pass maps its own tree
+// (Add changed), yet check 2 runs TestAdd again with TestSub. Check 2 ends
+// red, so no mutation runs: every mark comes from a selected run.
+func TestProdChangeRunsTestsOfChangesSinceHead(t *testing.T) {
+	t.Parallel()
+	test := func(name, call, want string) string {
+		return "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc " + name + "(t *testing.T) {\n\tif testing.CoverMode() == \"\" {\n\t\tf, err := os.OpenFile(os.Getenv(\"MARKS\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\t\tif err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t\tdefer f.Close()\n\t\tif _, err := f.WriteString(t.Name() + \"\\n\"); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
+	}
+	calc := func(add, sub string) string {
+		return "package calc\n\nvar hits int\n\nfunc Add(a, b int) int {\n" + add + "}\n\nfunc Sub(a, b int) int {\n" + sub + "}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":     calc("\treturn a + b\n", "\treturn a - b\n"),
+		"add_test.go": test("TestAdd", "Add(2, 3)", "5"),
+		"sub_test.go": test("TestSub", "Sub(3, 2)", "1"),
+	})
+	marks := filepath.Join(t.TempDir(), "marks")
+	env := []string{"TODD_TEST_TIMEOUT=60s", "MARKS=" + marks, "XDG_CACHE_HOME=" + t.TempDir()}
+	add := calc("\thits++\n\treturn a + b\n", "\treturn a - b\n")
+	if stdout, code := todd(t, dir, add, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "untested-change") {
+		t.Fatalf("check 1: exit %d, stdout %q", code, stdout)
+	}
+	write(t, filepath.Join(dir, "calc.go"), add)
+	if err := os.Remove(marks); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, code := todd(t, dir, calc("\thits++\n\treturn a + b\n", "\treturn a + b\n"), env, "check", dir, "calc.go")
+
+	if code != 0 || strings.Contains(stdout, "todd-error") {
+		t.Fatalf("check 2: exit %d, stdout %q", code, stdout)
+	}
+	b, err := os.ReadFile(marks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ran := slices.Compact(slices.Sorted(slices.Values(strings.Fields(string(b))))); !slices.Equal(ran, []string{"TestAdd", "TestSub"}) {
+		t.Errorf("check 2 ran %v, want TestAdd and TestSub (Add and Sub changed since HEAD)", ran)
 	}
 }
 

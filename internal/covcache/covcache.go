@@ -72,19 +72,39 @@ func Scan(root string, l Shaper) (Tree, error) {
 
 // file is where the cache of the project at root lives: in the user's cache
 // dir (like Go's build cache), never in the project.
-func file(root string) (string, error) {
+func file(root, name string) (string, error) {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256([]byte(root))
-	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), "coverage-map.json"), nil
+	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), name), nil
 }
 
 // Load reads the cache of the project at root; ok is false if there is none
 // or it cannot be read.
 func Load(root string) (c Cache, ok bool) {
-	path, err := file(root)
+	return load(root, "coverage-map.json")
+}
+
+// Save writes c as the cache of the project at root.
+func Save(root string, c Cache) error {
+	return save(root, "coverage-map.json", c)
+}
+
+// LoadHead reads the map of git HEAD (#194), kept apart from the latest map
+// so checks of a dirty tree compare with HEAD.
+func LoadHead(root string) (c Cache, ok bool) {
+	return load(root, "head-map.json")
+}
+
+// SaveHead writes c as the map of git HEAD.
+func SaveHead(root string, c Cache) error {
+	return save(root, "head-map.json", c)
+}
+
+func load(root, name string) (c Cache, ok bool) {
+	path, err := file(root, name)
 	if err != nil {
 		return Cache{}, false
 	}
@@ -95,11 +115,10 @@ func Load(root string) (c Cache, ok bool) {
 	return c, true
 }
 
-// Save writes c as the cache of the project at root. It renames a complete
-// temp file into place, so a check running at the same time never reads
-// half a cache.
-func Save(root string, c Cache) error {
-	path, err := file(root)
+// save renames a complete temp file into place, so a check running at the
+// same time never reads half a cache.
+func save(root, name string, c Cache) error {
+	path, err := file(root, name)
 	if err != nil {
 		return err
 	}
