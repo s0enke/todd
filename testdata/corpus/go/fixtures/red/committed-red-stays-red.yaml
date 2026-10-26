@@ -1,0 +1,23 @@
+base: calc
+files:
+  sub.go: |
+    package calc
+
+    func Sub(a, b int) int { return 0 }
+  calc_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+steps:
+  - file: sub.go
+    old: "return 0"
+    new: "return 1"
+  - file: sub.go
+    old: "return 1"
+    new: "return 2"

@@ -1,11 +1,17 @@
 package judge
 
-import "github.com/s0enke/todd/internal/lang"
+import (
+	"slices"
+	"strings"
+
+	"github.com/s0enke/todd/internal/lang"
+)
 
 // State is a test result as Transition reads it; the zero State is not run.
 type State struct {
 	Result lang.Result
-	Cause  string // why the result is amber
+	Cause  string             // why the result is amber
+	Units  map[[2]string]bool // whether each unit (package, test) passed; one not run is absent
 }
 
 // Next is what Transition asks for after it.
@@ -18,6 +24,7 @@ const (
 	OverImplementedGate
 	RefactorCheck
 	TestRefactorCheck
+	RunBeforeFailed // the units that failed after, on the tree before (Q67)
 )
 
 // Outcome of Transition: a Verdict when Next is Final.
@@ -44,6 +51,22 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 	case lang.Red:
 		if after.Result == lang.Green {
 			return Outcome{Next: OverImplementedGate}
+		}
+		var broken []string
+		for u, passed := range after.Units {
+			was, ok := before.Units[u]
+			switch {
+			case passed:
+			case !ok:
+				return Outcome{Next: RunBeforeFailed}
+			case was:
+				broken = append(broken, u[1])
+			}
+		}
+		if len(broken) > 0 {
+			slices.Sort(broken)
+			names := strings.Join(broken, ", ")
+			return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour"))
 		}
 		return final(Allow("red"))
 	case lang.Unscaffolded:

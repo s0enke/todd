@@ -16,6 +16,14 @@ func TestTransition(t *testing.T) {
 	next := func(n Next) Outcome { return Outcome{Next: n} }
 	allow := func(cause string) Outcome { return Outcome{Verdict: Verdict{Verdict: "allow", Cause: cause}} }
 	deny := func(cause string) Outcome { return Outcome{Verdict: Verdict{Verdict: "deny", Cause: cause}} }
+	// units is s with these results of package p (test name, passed, ...).
+	units := func(s State, results ...any) State {
+		s.Units = map[[2]string]bool{}
+		for i := 0; i < len(results); i += 2 {
+			s.Units[[2]string{"p", results[i].(string)}] = results[i+1].(bool)
+		}
+		return s
+	}
 
 	for _, tc := range []struct {
 		kind          lang.Kind
@@ -29,6 +37,11 @@ func TestTransition(t *testing.T) {
 		{lang.Production, red, amber("type-error"), allow("red")},
 		{lang.Production, red, unscaffolded, allow("red")},
 		{lang.Production, red, green, next(OverImplementedGate)},
+		// Per unit on red (Q67): no test that passed before may fail after.
+		{lang.Production, units(red, "TestSub", false), units(red, "TestSub", false, "TestAdd", false), next(RunBeforeFailed)},
+		{lang.Production, units(red, "TestSub", false, "TestAdd", true), units(red, "TestSub", false, "TestAdd", false), deny("breaks-passing-test")},
+		{lang.Production, units(red, "TestAdd", false), units(red, "TestAdd", false), allow("red")},
+		{lang.Production, units(red, "TestSub", false), units(red, "TestSub", false, "TestAdd", true), allow("red")},
 		{lang.Production, unscaffolded, notRun, next(RunAfter)},
 		{lang.Production, unscaffolded, red, allow("unscaffolded")},
 		{lang.Production, unscaffolded, unscaffolded, allow("unscaffolded")},

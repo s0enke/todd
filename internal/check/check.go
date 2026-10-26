@@ -36,22 +36,20 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 	case lang.Test:
 		return checkTest(l, c, root, file, content)
 	}
-	result, cause, problem := beforeResult(l, c, root)
+	before, problem := beforeResult(l, c, root)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	if o := judge.Transition(lang.Production, judge.State{Result: result, Cause: cause}, judge.State{}); o.Next == judge.Final {
+	if o := judge.Transition(lang.Production, before, judge.State{}); o.Next == judge.Final {
 		return o.Verdict
 	}
-	switch result {
-	case lang.Red:
-		return checkRed(l, c, root, file, content, false)
+	switch before.Result {
 	case lang.Unscaffolded:
 		return checkScaffold(l, c, root, file, content)
 	case lang.Amber:
 		return checkAmber(l, c, root, file, content)
 	}
-	return checkRed(l, c, root, file, content, true)
+	return checkRed(l, c, root, file, content, before)
 }
 
 // PrintResult prints the test result of the project at dir as JSON. The
@@ -79,17 +77,32 @@ func PrintResult(l lang.Language, c Config, dir string) {
 // checkRed judges a production edit on a red tree (#7): allowed, unless it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(l lang.Language, c Config, root, file, content string, green bool) judge.Verdict {
+func checkRed(l lang.Language, c Config, root, file, content string, before judge.State) judge.Verdict {
+	green := before.Result == lang.Green
 	start := time.Now()
-	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
+	after, problem := shadowUnits(l, c, root, map[string]string{file: content}, !green)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	before := judge.State{Result: lang.Red}
-	if green {
-		before.Result = lang.Green
+	o := judge.Transition(lang.Production, before, after)
+	if o.Next == judge.RunBeforeFailed {
+		units := maps.Clone(before.Units)
+		var failed []lang.Unit
+		for u, passed := range after.Units {
+			if _, ok := units[u]; !ok && !passed {
+				failed = append(failed, lang.Unit{Package: u[0], Test: u[1]})
+				units[u] = false // no result before: it did not pass
+			}
+		}
+		_, results, problem := unitsResult(l, c, root, nil, failed)
+		if problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
+		maps.Copy(units, results)
+		before.Units = units
+		o = judge.Transition(lang.Production, before, after)
 	}
-	if o := judge.Transition(lang.Production, before, judge.State{Result: result, Cause: cause}); o.Next == judge.Final {
+	if o.Next == judge.Final {
 		return o.Verdict
 	}
 	perMutant := time.Since(start)*3/2 + 5*time.Second
@@ -348,28 +361,47 @@ func shadowWith(root string, files map[string]string) (shadow, problem string) {
 // path -> content) set. The project is never changed. Only green needs every
 // test (Q59): red from the dirty tests is the answer.
 func shadowResult(l lang.Language, c Config, root string, files map[string]string) (r lang.Result, cause, problem string) {
+	s, problem := shadowUnits(l, c, root, files, false)
+	return s.Result, s.Cause, problem
+}
+
+// shadowUnits is shadowResult with whether each unit that ran passed. With
+// affected, red dirty tests do not end the runs: the affected tests run
+// too, so a production edit on red sees each test it breaks (Q67).
+func shadowUnits(l lang.Language, c Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
-		return 0, "", problem
+		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	stdout, _, _, _ := run(c, shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, dirtyTests(l, root, files)))
-	if r, cause := l.Parse(stdout); r == lang.Red || r == lang.Green && testOnly(l, root, files) {
-		return r, cause, ""
+	s.Units = l.UnitResults(stdout)
+	s.Result, s.Cause = l.Parse(stdout)
+	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
+		return s, ""
 	}
 	// A failed build is final (#197): no further test turns it red or green.
 	if a := l.Analysis(stdout); a != nil {
 		r, cause, err := analyze(l, c, shadow, a)
 		if err != nil {
-			return 0, "", "todd could not analyse the failed build (" + err.Error() + ")"
+			return s, "todd could not analyse the failed build (" + err.Error() + ")"
 		}
-		return r, cause, ""
+		s.Result, s.Cause = r, cause
+		return s, ""
 	}
 	units := affectedUnits(l, c, root, shadow)
 	if units != nil && len(units) == 0 {
-		return lang.Green, "", "" // no affected test (#194)
+		if s.Result != lang.Red {
+			s.Result, s.Cause = lang.Green, "" // no affected test (#194)
+		}
+		return s, ""
 	}
-	return testResult(l, c, shadow, true, units)
+	r, cause, stdout, problem := testRun(l, c, shadow, true, units)
+	maps.Copy(s.Units, l.UnitResults(stdout))
+	if s.Result != lang.Red {
+		s.Result, s.Cause = r, cause
+	}
+	return s, problem
 }
 
 // affectedUnits are the units of root's cached coverage map that the code in
@@ -437,11 +469,11 @@ func packageDeps(l lang.Language, c Config, dir string) map[string][]string {
 // beforeResult is the test result of root before an edit. A clean tree is
 // the last commit, and committed counts as green (Q57): once its coverage
 // map is built with no failed unit, it is green without a run (#193).
-func beforeResult(l lang.Language, c Config, root string) (r lang.Result, cause, problem string) {
+func beforeResult(l lang.Language, c Config, root string) (judge.State, string) {
 	if cycle.Clean(root) {
 		m, timedOut, problem := coverageMap(l, c, root, nil)
 		if timedOut {
-			return lang.Amber, "timeout", "" // running the tests again would only time out again
+			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
 		if cached, ok := covcache.Load(root); ok && problem == "" {
 			if shadow, err := shadowCopy(root); err == nil {
@@ -452,10 +484,10 @@ func beforeResult(l lang.Language, c Config, root string) (r lang.Result, cause,
 		}
 		failed := slices.ContainsFunc(m.Units, func(u lang.Unit) bool { return u.Failed })
 		if problem == "" && len(m.Units) > 0 && !failed {
-			return lang.Green, "", ""
+			return judge.State{Result: lang.Green}, ""
 		}
 	}
-	return shadowResult(l, c, root, nil)
+	return shadowUnits(l, c, root, nil, false)
 }
 
 // testOnly: no production file differs from git HEAD, with files set. Then
