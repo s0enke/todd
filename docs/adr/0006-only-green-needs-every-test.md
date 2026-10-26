@@ -1,5 +1,7 @@
 # Only green needs every test; red and amber come from the dirty tests
 
+Superseded for trees that aren't green by [0008](0008-no-edit-breaks-a-passing-test.md).
+
 A check used to run the whole suite before and after each edit, also on a red tree that stays red: most steps of a TDD cycle. On todd itself that was 162 s of a 200 s check (#151). Red needs one test that fails on an assertion, and amber from broken code shows when the packages compile. So todd compiles every package and runs the dirty tests (every test in a test file changed since HEAD); only when they cannot decide, or the answer would be green, does it run more: later the tests whose coverage reaches the changed files (#145), for now the full suite.
 
 ## Considered Options

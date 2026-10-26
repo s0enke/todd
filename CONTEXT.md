@@ -5,7 +5,7 @@ todd enforces strict TDD deterministically: every verdict follows from the proje
 ## Test results
 
 **Red**:
-At least one test ran and failed on an assertion. The only result that unlocks production edits. A test that expects an error, exception or panic and does not get it fails on its own check: red. An error or panic the test did not expect is amber.
+At least one test ran and failed on an assertion. Unlocks production edits that break no passing test (ADR 0008). A test that expects an error, exception or panic and does not get it fails on its own check: red. An error or panic the test did not expect is amber.
 _Avoid_: failing (too broad)
 
 **Amber**:
@@ -22,6 +22,10 @@ A production edit made while unscaffolded that only makes the test fit (declarat
 **Green**:
 Every affected test ran and passed. CI's green is every test.
 _Avoid_: pass (in prose)
+
+**Broken test**:
+A test that passed before an edit and, after it, fails, does not build, or has no result (an earlier test panicked, the run timed out). On a tree that isn't green, an edit that leaves a broken test is denied `breaks-passing-test` (ADR 0008).
+_Avoid_: failing test (that includes tests red before the edit), regression
 
 **Affected test**:
 A test a change may break: a dirty test, or a test that ran a function the change touches at the last green. Where no test ran the changed code (a new function, code outside any function), every test in a package that imports the changed package.
@@ -49,7 +53,7 @@ _Avoid_: source, impl, prod files (in prose)
 A code file holding tests (Go: `*_test.go`).
 
 **Dirty test**:
-A test in a test file changed since the last green, new test files included. Only green needs every test; red and amber are told from the dirty tests.
+A test in a test file changed since the last green, new test files included. On a tree that isn't green, the dirty and the affected tests run; the dirty tests tell red from amber.
 _Avoid_: changed test (the test itself may be unchanged, its file is not), new test
 
 Files that are neither (docs, config) are not gated.
