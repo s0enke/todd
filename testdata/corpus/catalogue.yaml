@@ -60,6 +60,28 @@ amber/clean-panic-unseen:
     - {kind: edit, does: add a test that fails on an assertion while a committed test panics, expect: allow, cause: red, after: amber/panic}
     - {kind: edit, does: implement it, expect: allow, cause: red, after: amber/panic}
 
+# Red tree (#219, Q67): no production edit may break a test that passed
+# before it; a test that was red stays ordinary red.
+
+red/breaks-passing-test:
+  intent: a production edit on a red tree that breaks a committed passing test is denied
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: production edit that breaks a committed passing test, expect: deny, cause: breaks-passing-test, after: red}
+
+red/change-test-first:
+  intent: the same change is allowed once the passing test expects the new behaviour first
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: change the committed test's expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: production edit the changed test expects, expect: allow, cause: red, after: red}
+
+red/committed-red-stays-red:
+  intent: a test that is red at HEAD stays ordinary red, fail -> fail is allowed
+  steps:
+    - {kind: edit, does: production edit while a committed test fails, expect: allow, cause: red, after: red}
+    - {kind: edit, does: another production edit while it still fails, expect: allow, cause: red, after: red}
+
 # Over-implementation (#7): a production edit that turns red -> green is
 # denied when a line it changed is uncovered or has an undetected mutant.
 
