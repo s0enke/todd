@@ -156,8 +156,10 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	if problem != "" {
 		return nil, problem
 	}
+	killers := covcache.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
+	detected := make([][2]string, len(mutants)) // by its first failing unit; zero if none can be told
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var wg sync.WaitGroup
 	for i, m := range mutants {
@@ -165,9 +167,10 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 		go func() {
 			defer wg.Done()
 			covering := coveringUnits(cov.Units, m)
+			among := covering // the units the run runs
 			switch {
 			case slices.Contains(cov.Embedded, filepath.Clean(m.File)):
-				covering = nil // all tests
+				covering, among = nil, cov.Units // all tests
 			case len(covering) == 0:
 				survives[i] = true
 				return
@@ -181,8 +184,19 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			}
 			set := maps.Clone(files)
 			set[filepath.Clean(m.File)] = mutated
-			result, _, problem := unitsResult(l, c, root, set, covering)
-			problems[i], survives[i] = problem, result == lang.Green
+			if k := slices.IndexFunc(among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killers[m.ID] }); k >= 0 {
+				result, results, problem := unitsResult(l, c, root, set, among[k:k+1]) // alone, first
+				if problem != "" || result != lang.Green {
+					problems[i], detected[i] = problem, firstFailed(among[k:k+1], results)
+					return
+				}
+				among = slices.Delete(slices.Clone(among), k, k+1)
+				if covering != nil {
+					covering = among
+				}
+			}
+			result, results, problem := unitsResult(l, c, root, set, covering)
+			problems[i], survives[i], detected[i] = problem, result == lang.Green, firstFailed(among, results)
 		}()
 	}
 	wg.Wait()
@@ -194,8 +208,24 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 		if survives[i] {
 			left = append(left, m)
 		}
+		if detected[i] == ([2]string{}) {
+			delete(killers, m.ID)
+		} else {
+			killers[m.ID] = detected[i]
+		}
 	}
+	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
 	return left, ""
+}
+
+// firstFailed is the first of units that failed in results, or zero.
+func firstFailed(units []lang.Unit, results map[[2]string]bool) [2]string {
+	for _, u := range units {
+		if passed, ok := results[[2]string{u.Package, u.Test}]; ok && !passed {
+			return [2]string{u.Package, u.Test}
+		}
+	}
+	return [2]string{}
 }
 
 // testUnits is coverageMap without telling a timeout apart.
@@ -482,14 +512,16 @@ func namedResult(l lang.Language, c Config, root string, names []string) (r lang
 	return r, cause, ""
 }
 
-// unitsResult is shadowResult for only these test units, or all if nil.
-func unitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause, problem string) {
+// unitsResult is shadowResult for only these test units, or all if nil,
+// and whether each unit passed (#230).
+func unitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[[2]string]bool, problem string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
-		return 0, "", problem
+		return 0, nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	return testResult(l, c, shadow, true, units)
+	r, _, stdout, problem := testRun(l, c, shadow, true, units)
+	return r, l.UnitResults(stdout), problem
 }
 
 // checkTest applies a test change in a shadow copy and allows it if the
@@ -766,18 +798,24 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 // copy it also analyses an amber result (the analysis writes files).
 // problem says why the tests could not run, or is "".
 func testResult(l lang.Language, c Config, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause, problem string) {
+	r, cause, _, problem = testRun(l, c, dir, shadow, units)
+	return r, cause, problem
+}
+
+// testRun is testResult and the test command's stdout.
+func testRun(l lang.Language, c Config, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
 	result, cause, stdout, err := runTests(l, c, dir, units)
 	if a := l.Analysis(stdout); err == nil && shadow && result == lang.Amber && a != nil {
 		result, cause, err = analyze(l, c, dir, a)
 	}
 	var failed errTestCommand
 	if errors.As(err, &failed) {
-		return 0, "", failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"
+		return 0, "", nil, failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"
 	}
 	if err != nil {
-		return 0, "", "todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH"
+		return 0, "", nil, "todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH"
 	}
-	return result, cause, ""
+	return result, cause, stdout, ""
 }
 
 type Config struct {

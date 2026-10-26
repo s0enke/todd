@@ -1793,6 +1793,107 @@ func TestCalc(t *testing.T) {
 	}
 }
 
+// A survivor's second pass first runs the unit that detected it in the last
+// check, alone (#230, Q68): when it detects the mutant again, no other
+// covering unit runs. TestA runs Add but detects nothing; TestB, second in
+// the map's order, detects the mutants. Each logs its name when the copy
+// holds a mutant. A corrupt store or a wrong hint costs runs, never the
+// verdict; lines added above Add keep the hint (#231).
+func TestOverImplementedSecondPassRunsLastDetectingUnitFirst(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache) // its own store, to break it
+	marked := func(pkg, test, body string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + test + "(t *testing.T) {\n\tif os.Getenv(\"MUTANT_RUN\") != \"\" {\n\t\tf, err := os.OpenFile(os.Getenv(\"MARKS\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\t\tif err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t\tdefer f.Close()\n\t\tif _, err := f.WriteString(t.Name() + \"\\n\"); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n" + body + "}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return 0 }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAddRuns(t *testing.T) { _ = Add(2, 3) }\n",
+		"a/a_test.go":  marked("a", "TestA", "\t_ = calc.Add(2, 3)\n"),
+		"b/b_test.go":  marked("b", "TestB", "\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"),
+	})
+	impl := "package calc\n\n// Add is the sum.\nfunc Add(a, b int) int { return a + b }\n"
+	marks := filepath.Join(t.TempDir(), "marks")
+	// A mutant of Add is in the copy only while mutants run.
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\nif grep -q 'Add is the sum' calc.go && ! grep -q 'return a + b' calc.go; then export MUTANT_RUN=1; fi\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "MARKS=" + marks}
+	ran := func() []string {
+		t.Helper()
+		b, err := os.ReadFile(marks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(marks); err != nil {
+			t.Fatal(err)
+		}
+		return slices.Compact(slices.Sorted(slices.Values(strings.Fields(string(b)))))
+	}
+	verdict := func(content string) string {
+		t.Helper()
+		stdout, code := todd(t, dir, content, env, "check", dir, "calc.go")
+		var got struct{ Verdict, Cause, Reason string }
+		if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+			t.Fatalf("exit %d, stdout %q", code, stdout)
+		}
+		return got.Verdict + " " + got.Cause
+	}
+
+	first := verdict(impl)
+	if got := ran(); !slices.Equal(got, []string{"TestA", "TestB"}) {
+		t.Fatalf("first check: second pass ran %v, want TestA and TestB", got)
+	}
+	second := verdict(impl)
+
+	if second != first {
+		t.Errorf("second check %q, want the first's %q", second, first)
+	}
+	if got := ran(); !slices.Equal(got, []string{"TestB"}) {
+		t.Errorf("second check: second pass ran %v, want only TestB, the last to detect the mutants", got)
+	}
+
+	// A corrupt store is no store: every covering unit runs.
+	stores, err := filepath.Glob(filepath.Join(cache, "todd", "*", "killers.json"))
+	if err != nil || len(stores) != 1 {
+		t.Fatalf("stores %v (%v), want one killers.json", stores, err)
+	}
+	write(t, stores[0], "{corrupt")
+	if got := verdict(impl); got != first {
+		t.Errorf("check with a corrupt store %q, want %q", got, first)
+	}
+	if got := ran(); !slices.Equal(got, []string{"TestA", "TestB"}) {
+		t.Errorf("check with a corrupt store: second pass ran %v, want TestA and TestB", got)
+	}
+
+	// TestB stops detecting the mutants and TestA starts: the hint costs
+	// one run, then the others run, and TestA is the next check's hint.
+	write(t, filepath.Join(dir, "a/a_test.go"), marked("a", "TestA", "\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"))
+	write(t, filepath.Join(dir, "b/b_test.go"), marked("b", "TestB", "\t_ = calc.Add(2, 3)\n"))
+	if got := verdict(impl); got != first {
+		t.Errorf("check with a wrong hint %q, want %q", got, first)
+	}
+	if got := ran(); !slices.Equal(got, []string{"TestA", "TestB"}) {
+		t.Errorf("check with a wrong hint: second pass ran %v, want TestB (the hint), then TestA", got)
+	}
+	if got := verdict(impl); got != first {
+		t.Errorf("check after the wrong hint %q, want %q", got, first)
+	}
+	if got := ran(); !slices.Equal(got, []string{"TestA"}) {
+		t.Errorf("check after the wrong hint: second pass ran %v, want only TestA, the new hint", got)
+	}
+
+	// Lines added above Add move its mutants, not the hint (#231).
+	moved := "// Package calc adds.\npackage calc\n\n// Add is the sum.\nfunc Add(a, b int) int { return a + b }\n"
+	if got := verdict(moved); got != first {
+		t.Errorf("check with lines added above Add %q, want %q", got, first)
+	}
+	if got := ran(); !slices.Equal(got, []string{"TestA"}) {
+		t.Errorf("check with lines added above Add: second pass ran %v, want only TestA, the hint", got)
+	}
+}
+
 // The coverage map is cached (#145): a later check re-runs only the tests
 // that ran a function whose body changed since the map was built.
 func TestCoverageMapRerunsOnlyTestsOfChangedFuncs(t *testing.T) {
