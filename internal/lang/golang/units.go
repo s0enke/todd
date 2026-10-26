@@ -98,14 +98,14 @@ func levelPattern(levels [][]string) string {
 
 // DepsCommand lists every package of the module with its dependencies.
 func (Go) DepsCommand() []string {
-	return []string{"go", "list", "-e", "-deps", "-json", "./..."}
+	return []string{"go", "list", "-e", "-deps", "-test", "-json", "./..."}
 }
 
 // ParseDeps reads go list's JSON stream. The module's own packages are those
 // the pattern matched; a test import of one is matched too, and listed.
 func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
 	type pkg struct {
-		ImportPath                             string
+		ImportPath, ForTest                    string
 		Match, Deps, TestImports, XTestImports []string
 	}
 	all := map[string]pkg{}
@@ -123,12 +123,18 @@ func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
 	}
 	out := map[string][]string{}
 	for name, p := range all {
-		if len(p.Match) == 0 {
+		if len(p.Match) == 0 || p.ForTest != "" {
 			continue
 		}
 		deps := append([]string{name}, p.Deps...)
 		for _, i := range slices.Concat(p.TestImports, p.XTestImports) {
 			deps = append(append(deps, i), all[i].Deps...)
+		}
+		for _, d := range all[name+".test"].Deps { // the test binary, go list's name for it
+			if f := all[d].ForTest; f != "" {
+				d = f
+			}
+			deps = append(deps, d)
 		}
 		out[name] = deps
 	}

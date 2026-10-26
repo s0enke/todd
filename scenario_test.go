@@ -1355,6 +1355,57 @@ func TestProdNewMethodRunsImportersTests(t *testing.T) {
 	}
 }
 
+// An import of a package every binary already links runs no new code
+// (Q66): only the changed function's tests run, not those of the packages
+// importing calc. TestOther imports calc but ran none of its code; it
+// leaves a marker file when it runs without coverage.
+func TestProdImportOfLinkedPackageRunsNoImportersTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestOther(t *testing.T) {\n\t_ = calc.Add\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+	edited := "package calc\n\nimport \"strings\"\n\nfunc Add(a, b int) int { return a + b + len(strings.TrimSpace(\"\")) }\n"
+
+	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want only the tests of the changed function: strings is linked already")
+	}
+}
+
+// An import that links a package no binary had before may run new code at
+// start (its init and package vars), so the map cannot answer (Q66): the
+// tests of the packages importing calc run. lib is linked by no test
+// binary until calc imports it.
+func TestProdImportOfNewPackageRunsImportersTests(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"lib/lib.go":          "package lib\n\nfunc Zero() int { return 0 }\n",
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestOther(t *testing.T) {\n\t_ = calc.Add\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	mark := filepath.Join(t.TempDir(), "other-ran")
+	edited := "package calc\n\nimport \"example.com/calc/lib\"\n\nfunc Add(a, b int) int { return a + b + lib.Zero() }\n"
+
+	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if _, err := os.Stat(mark); err != nil {
+		t.Error("TestOther did not run, want the tests of the packages importing calc: lib is newly linked")
+	}
+}
+
 // The per-mutant timeout of a test refactor is timed on the tests the
 // mutants run, the edited package's (#187). Timed on fewer, the slow
 // sibling test here outlasts it: the mutation run fails (todd-error)

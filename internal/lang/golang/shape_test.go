@@ -58,6 +58,18 @@ func TestShapeFuncs(t *testing.T) {
 	}
 }
 
+// Imports have their own hash: whether an import change loads new code is
+// the dependency tree's question, not the skeleton's (Q66).
+func TestShapeImports(t *testing.T) {
+	base := shape(t, shapeSrc)
+	if got := shape(t, strings.Replace(shapeSrc, `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", 1)); got.Imports == base.Imports {
+		t.Error("an added import left Imports unchanged")
+	}
+	if got := shape(t, strings.Replace(shapeSrc, "a - b", "b - a", 1)); got.Imports != base.Imports {
+		t.Error("a body change changed Imports")
+	}
+}
+
 func TestShapeCompare(t *testing.T) {
 	base := shape(t, shapeSrc)
 	for _, c := range []struct {
@@ -72,7 +84,7 @@ func TestShapeCompare(t *testing.T) {
 		{"signature", "Sub(a, b int) int", "Sub(a, b int64) int", false, []string{"C.Sub"}},
 		{"directive", "//go:embed data.txt", "//go:embed other.txt", true, nil},
 		{"var", "var data string", "var data = \"x\"", true, nil},
-		{"import", `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", true, nil},
+		{"import", `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", false, nil}, // in Imports (Q66)
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if !strings.Contains(shapeSrc, c.old) {

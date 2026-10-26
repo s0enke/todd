@@ -34,6 +34,29 @@ func TestParseDeps(t *testing.T) {
 	}
 }
 
+// With -test, a package's test binary (p.test) lists everything it links,
+// also what testing needs (Q66); test variants (p [q.test]) fold back to p
+// by ForTest and are no package of their own.
+func TestParseDepsTestBinaries(t *testing.T) {
+	stdout := `{"ImportPath": "strings", "Standard": true}
+{"ImportPath": "testing", "Standard": true, "Deps": ["strings"]}
+{"ImportPath": "example.com/calc", "Match": ["./..."]}
+{"ImportPath": "example.com/calc [example.com/calc.test]", "Match": ["./..."], "ForTest": "example.com/calc", "Deps": ["testing"]}
+{"ImportPath": "example.com/calc.test", "Name": "main", "Deps": ["example.com/calc [example.com/calc.test]", "strings", "testing"]}
+`
+	got, err := Go{}.ParseDeps([]byte(stdout))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"example.com/calc", "strings", "testing"}
+	if len(got) != 1 {
+		t.Fatalf("got %v, want only example.com/calc", got)
+	}
+	if g := slices.Compact(slices.Sorted(slices.Values(got["example.com/calc"]))); !slices.Equal(g, want) {
+		t.Errorf("got %v, want %v", g, want)
+	}
+}
+
 // Go matches -run level by level, so one pattern for units of different
 // depths runs more than they are (#183): top-level units share one go test,
 // each test with data sets gets its own, at its own depth.

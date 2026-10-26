@@ -67,9 +67,11 @@ type Block struct {
 }
 
 // Shape is a source file in a form free of positions and formatting: a hash
-// of its skeleton (all but functions) and its functions by key.
+// of its skeleton (all but functions and imports), of its imports, and its
+// functions by key.
 type Shape struct {
 	Skeleton string
+	Imports  string // whether a change loads new code is the adapter's question (Q66)
 	Funcs    map[string]Func
 }
 

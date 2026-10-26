@@ -29,6 +29,7 @@ type Tree struct {
 type Cache struct {
 	Tree Tree
 	Map  lang.CoverageMap
+	Deps map[string][]string // the adapter's ParseDeps of Tree, in the HEAD slot (Q66)
 }
 
 // Shaper is the part of a language adapter Scan needs.
@@ -237,6 +238,18 @@ func Fallback(c Cache, now Tree) []string {
 	}
 	slices.Sort(pkgs)
 	return pkgs
+}
+
+// ImportsChanged says whether a production file of both c and now has other
+// imports: whether that links new code is the dependency tree's question
+// (Q66).
+func ImportsChanged(c Cache, now Tree) bool {
+	for p, is := range now.Shapes {
+		if was, ok := c.Tree.Shapes[p]; ok && was.Imports != is.Imports {
+			return true
+		}
+	}
+	return false
 }
 
 // packageOf is the package whose dir (in pkgs: package -> dir) holds file,

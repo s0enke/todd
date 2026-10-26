@@ -26,16 +26,19 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 		return lang.Shape{}, err
 	}
 	s := lang.Shape{Funcs: map[string]lang.Func{}}
-	var skeleton bytes.Buffer
+	var skeleton, imports bytes.Buffer
 	skeleton.WriteString("package " + f.Name.Name + "\n")
 	inits := 0
 	for _, d := range f.Decls {
 		fn, ok := d.(*ast.FuncDecl)
 		if !ok {
-			if err := format.Node(&skeleton, fset, d); err != nil {
+			out := &skeleton
+			if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.IMPORT {
+				out = &imports
+			}
+			if err := format.Node(out, fset, d); err != nil {
 				return lang.Shape{}, err
 			}
-			skeleton.WriteString("\n")
 			continue
 		}
 		var body bytes.Buffer
@@ -62,6 +65,7 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 		}
 	}
 	s.Skeleton = hash(skeleton.Bytes())
+	s.Imports = hash(imports.Bytes())
 	return s, nil
 }
 
