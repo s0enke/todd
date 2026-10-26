@@ -2,6 +2,7 @@ package judge
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -77,5 +78,35 @@ func TestTransition(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%s: got %+v, want %+v", name, got, tc.want)
 		}
+	}
+}
+
+// The units that failed after with no result before rerun on the tree
+// before (Q67), in package and test order.
+func TestRerunBefore(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false, {"p", "TestMul"}: true}}
+	after := State{Result: lang.Red, Units: map[[2]string]bool{
+		{"q", "TestAdd"}: false, {"p", "TestAdd"}: false, {"p", "TestSub"}: false, {"p", "TestMul"}: false, {"p", "TestDiv"}: true,
+	}}
+
+	got := RerunBefore(before, after)
+
+	want := []lang.Unit{{Package: "p", Test: "TestAdd"}, {Package: "q", Test: "TestAdd"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// After the rerun, before holds its results; a rerun unit without one did
+// not pass (Q67: tests whose package did not build before are unprotected).
+func TestReran(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false}}
+	after := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false, {"p", "TestAdd"}: false, {"p", "TestMul"}: false}}
+
+	got := Reran(before, after, map[[2]string]bool{{"p", "TestAdd"}: true})
+
+	want := map[[2]string]bool{{"p", "TestSub"}: false, {"p", "TestAdd"}: true, {"p", "TestMul"}: false}
+	if got.Result != lang.Red || !reflect.DeepEqual(got.Units, want) {
+		t.Errorf("got %v %v, want red %v", got.Result, got.Units, want)
 	}
 }

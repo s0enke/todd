@@ -86,20 +86,11 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	}
 	o := judge.Transition(lang.Production, before, after)
 	if o.Next == judge.RunBeforeFailed {
-		units := maps.Clone(before.Units)
-		var failed []lang.Unit
-		for u, passed := range after.Units {
-			if _, ok := units[u]; !ok && !passed {
-				failed = append(failed, lang.Unit{Package: u[0], Test: u[1]})
-				units[u] = false // no result before: it did not pass
-			}
-		}
-		_, results, problem := unitsResult(l, c, root, nil, failed)
+		_, results, problem := unitsResult(l, c, root, nil, judge.RerunBefore(before, after))
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
-		maps.Copy(units, results)
-		before.Units = units
+		before = judge.Reran(before, after, results)
 		o = judge.Transition(lang.Production, before, after)
 	}
 	if o.Next == judge.Final {
