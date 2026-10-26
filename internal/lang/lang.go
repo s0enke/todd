@@ -144,7 +144,8 @@ type Language interface {
 	// ParseUnits reads its stdout: each unit and the code it ran, and the
 	// embedded files.
 	ParseUnits(stdout []byte) (CoverageMap, error)
-	// UnitsCommand runs only these units, like TestCommand.
+	// UnitsCommand runs only these units, like TestCommand; a unit with Test
+	// "" runs its whole package.
 	UnitsCommand(timeout string, units []Unit) []string
 	// NamedTestsCommand builds every package, like TestCommand, but runs
 	// only the tests with these names, in any package (none if empty).
