@@ -1,6 +1,7 @@
 package judge
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -111,6 +112,30 @@ func testEdit(before, after State) Outcome {
 		return Outcome{Next: TestRefactorCheck}
 	}
 	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"))
+}
+
+// RerunBefore are the units that failed after the edit with no result
+// before it, in package and test order: RunBeforeFailed runs them on the
+// tree before (Q67).
+func RerunBefore(before, after State) []lang.Unit {
+	var runs []lang.Unit
+	for _, u := range slices.SortedFunc(maps.Keys(after.Units), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
+		if _, ok := before.Units[u]; !ok && !after.Units[u] {
+			runs = append(runs, lang.Unit{Package: u[0], Test: u[1]})
+		}
+	}
+	return runs
+}
+
+// Reran is before with the results of the units RerunBefore names; one
+// without a result there did not pass.
+func Reran(before, after State, results map[[2]string]bool) State {
+	units := maps.Clone(before.Units)
+	for _, u := range RerunBefore(before, after) {
+		units[[2]string{u.Package, u.Test}] = results[[2]string{u.Package, u.Test}]
+	}
+	before.Units = units
+	return before
 }
 
 func final(v Verdict) Outcome { return Outcome{Verdict: v} }
