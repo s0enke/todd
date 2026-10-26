@@ -6,6 +6,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
+	"iter"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -50,12 +51,7 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 // test build failed, set only when that is the only reason for amber.
 func scan(stdout []byte) (r lang.Result, cause string, failedBuilds []string) {
 	failed, ran := false, false
-	sc := bufio.NewScanner(bytes.NewReader(stdout))
-	for sc.Scan() {
-		var ev struct{ Action, Package, Test, Output, FailedBuild string }
-		if json.Unmarshal(sc.Bytes(), &ev) != nil {
-			continue
-		}
+	for ev := range events(stdout) {
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: test timed out") {
 			return lang.Amber, "timeout", nil
 		}
@@ -81,6 +77,22 @@ func scan(stdout []byte) (r lang.Result, cause string, failedBuilds []string) {
 		return lang.Red, "", nil
 	}
 	return lang.Green, "", nil
+}
+
+// event is one `go test -json` event.
+type event struct{ Action, Package, Test, Output, FailedBuild string }
+
+// events are the events in stdout; a line that is no event is skipped.
+func events(stdout []byte) iter.Seq[event] {
+	return func(yield func(event) bool) {
+		sc := bufio.NewScanner(bytes.NewReader(stdout))
+		for sc.Scan() {
+			var ev event
+			if json.Unmarshal(sc.Bytes(), &ev) == nil && !yield(ev) {
+				return
+			}
+		}
+	}
 }
 
 //go:embed analyze/main.go
