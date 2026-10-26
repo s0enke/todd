@@ -654,7 +654,7 @@ import (
 )
 
 func TestAdd(t *testing.T) {
-	if os.Getenv("VIA_PREFIX") == "1" && Add(2, 3) != 6 {
+	if got := Add(2, 3); os.Getenv("VIA_PREFIX") == "1" && got != 6 {
 		t.Fatal("want 6")
 	}
 }
