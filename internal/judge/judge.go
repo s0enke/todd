@@ -14,18 +14,31 @@ type Verdict struct {
 	Verdict string `json:"verdict"` // allow or deny
 	Cause   string `json:"cause"`
 	Reason  string `json:"reason,omitempty"`
+	After   string `json:"after,omitempty"` // an allow's test result after the edit: result or result/cause (#173)
 }
 
-func Allow(cause string) Verdict { return Verdict{"allow", cause, ""} }
+func Allow(cause string) Verdict { return Verdict{Verdict: "allow", Cause: cause} }
 
-func Denied(cause, reason string) Verdict { return Verdict{"deny", cause, reason} }
+// Allowed is an allow whose tests ended in after.
+func Allowed(cause string, after State) Verdict {
+	v := Allow(cause)
+	v.After = after.Result.String()
+	if after.Cause != "" {
+		v.After += "/" + after.Cause
+	}
+	return v
+}
+
+func Denied(cause, reason string) Verdict {
+	return Verdict{Verdict: "deny", Cause: cause, Reason: reason}
+}
 
 // MaxListed is how many surviving mutants a deny names.
 const MaxListed = 10
 
 func OverImplemented(left []lang.Mutant) Verdict {
 	if len(left) == 0 {
-		return Allow("red")
+		return Allowed("red", State{Result: lang.Green})
 	}
 	return Denied("over-implemented", "this edit does more than the tests demand: no test detects "+listed(left)+": delete that code or first write a test that needs it")
 }
@@ -34,7 +47,7 @@ func OverImplemented(left []lang.Mutant) Verdict {
 // green (#72): left are the mutants no test detects on changed lines.
 func Refactor(left []lang.Mutant) Verdict {
 	if len(left) == 0 {
-		return Allow("refactor")
+		return Allowed("refactor", State{Result: lang.Green})
 	}
 	return Denied("untested-change", "no test detects "+listed(left)+": first write a test that tells the change apart")
 }

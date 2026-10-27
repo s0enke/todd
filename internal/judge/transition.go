@@ -80,11 +80,11 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 			}
 			return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour"))
 		}
-		return final(Allow("red"))
+		return final(Allowed("red", after))
 	case lang.Unscaffolded:
 		switch after.Result {
 		case lang.Red, lang.Unscaffolded:
-			return final(Allow("unscaffolded"))
+			return final(Allowed("unscaffolded", after))
 		case lang.Amber:
 			return final(Denied("amber/"+after.Cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use"))
 		}
@@ -96,7 +96,7 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		case noRed(after.Cause):
 			return final(Denied("amber/"+after.Cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion"))
 		}
-		return final(Allow("amber"))
+		return final(Allowed("amber", after))
 	}
 	if after.Result != lang.Green {
 		return final(Denied("refactor-breaks-tests", "after this edit the tests are not green: a refactor must keep them passing"))
@@ -110,9 +110,9 @@ func testEdit(before, after State) Outcome {
 	case 0:
 		return Outcome{Next: RunAfter}
 	case lang.Red:
-		return final(Allow("red"))
+		return final(Allowed("red", after))
 	case lang.Unscaffolded:
-		return final(Allow("unscaffolded"))
+		return final(Allowed("unscaffolded", after))
 	case lang.Amber:
 		return final(Denied("amber/"+after.Cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion"))
 	}

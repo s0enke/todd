@@ -76,9 +76,19 @@ func main() {
 		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
 		return
 	}
-	if v := check.Check(language, check.LoadConfig(), root, rel, after); v.Verdict == "deny" {
+	v := check.Check(language, check.LoadConfig(), root, rel, after)
+	if v.Verdict == "deny" {
 		deny(v.Cause, v.Reason)
+		return
 	}
+	// The hint says where the tree is now (#173). No permissionDecision:
+	// "allow" would skip the user's permission prompt.
+	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
+		"hookSpecificOutput": map[string]string{
+			"hookEventName":     "PreToolUse",
+			"additionalContext": "todd allow: " + v.Cause + " · after: " + v.After,
+		},
+	})
 }
 
 // projectRoot is the nearest folder above file holding manifest, or "".

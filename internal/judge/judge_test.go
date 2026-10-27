@@ -9,8 +9,8 @@ import (
 )
 
 func TestOverImplemented(t *testing.T) {
-	if got := OverImplemented(nil); got != Allow("red") {
-		t.Errorf("no survivors: got %+v, want allow red", got)
+	if got := OverImplemented(nil); got != (Verdict{Verdict: "allow", Cause: "red", After: "green"}) {
+		t.Errorf("no survivors: got %+v, want allow red, after green", got)
 	}
 
 	got := OverImplemented([]lang.Mutant{
@@ -35,8 +35,8 @@ func TestOverImplemented(t *testing.T) {
 }
 
 func TestRefactor(t *testing.T) {
-	if got := Refactor(nil); got != Allow("refactor") {
-		t.Errorf("no survivors: got %+v, want allow refactor", got)
+	if got := Refactor(nil); got != (Verdict{Verdict: "allow", Cause: "refactor", After: "green"}) {
+		t.Errorf("no survivors: got %+v, want allow refactor, after green", got)
 	}
 
 	got := Refactor([]lang.Mutant{
