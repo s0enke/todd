@@ -43,12 +43,6 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 	if o := judge.Transition(lang.Production, before, judge.State{}); o.Next == judge.Final {
 		return o.Verdict
 	}
-	switch before.Result {
-	case lang.Unscaffolded:
-		return checkScaffold(l, c, root, file, content)
-	case lang.Amber:
-		return checkAmber(l, c, root, file, content)
-	}
 	return checkRed(l, c, root, file, content, before)
 }
 
@@ -74,7 +68,8 @@ func PrintResult(l lang.Language, c Config, dir string) {
 	os.Exit(1)
 }
 
-// checkRed judges a production edit on a red tree (#7): allowed, unless it
+// checkRed judges a production edit on a red, amber or unscaffolded tree
+// (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
 func checkRed(l lang.Language, c Config, root, file, content string, before judge.State) judge.Verdict {
@@ -307,26 +302,6 @@ func ranLine(blocks []lang.Block, m lang.Mutant) bool {
 	return false
 }
 
-// checkAmber judges a production edit on an amber tree (#76): it may pass
-// through amber from broken code, but not end green, which skips red.
-func checkAmber(l lang.Language, c Config, root, file, content string) judge.Verdict {
-	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
-	}
-	return judge.Transition(lang.Production, judge.State{Result: lang.Amber}, judge.State{Result: result, Cause: cause}).Verdict
-}
-
-// checkScaffold judges a production edit on an unscaffolded tree (#44): it
-// is allowed if the tests end red or still unscaffolded.
-func checkScaffold(l lang.Language, c Config, root, file, content string) judge.Verdict {
-	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
-	}
-	return judge.Transition(lang.Production, judge.State{Result: lang.Unscaffolded}, judge.State{Result: result, Cause: cause}).Verdict
-}
-
 // shadowWith copies root to a new shadow copy, with each of files (relative
 // path -> content) set. The caller removes it.
 func shadowWith(root string, files map[string]string) (shadow, problem string) {
@@ -371,25 +346,30 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
 		return s, ""
 	}
+	told := s.Result == lang.Red // no further test changes the result
 	// A failed build is final (#197): no further test turns it red or green.
+	// With affected the affected tests still run, so a test the edit breaks
+	// in another package is seen (#222).
 	if a := l.Analysis(stdout); a != nil {
 		r, cause, err := analyze(l, c, shadow, a)
 		if err != nil {
 			return s, "todd could not analyse the failed build (" + err.Error() + ")"
 		}
-		s.Result, s.Cause = r, cause
-		return s, ""
+		s.Result, s.Cause, told = r, cause, true
+		if !affected {
+			return s, ""
+		}
 	}
 	units := affectedUnits(l, c, root, shadow)
 	if units != nil && len(units) == 0 {
-		if s.Result != lang.Red {
+		if !told {
 			s.Result, s.Cause = lang.Green, "" // no affected test (#194)
 		}
 		return s, ""
 	}
 	r, cause, stdout, problem := testRun(l, c, shadow, true, units)
 	maps.Copy(s.Units, l.UnitResults(stdout))
-	if s.Result != lang.Red {
+	if !told {
 		s.Result, s.Cause = r, cause
 	}
 	return s, problem

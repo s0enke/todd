@@ -21,7 +21,7 @@ Every deny names the tests involved and the way out. Green trees keep their rule
 
 - Q59's accepted blind spot (a clean test that panics because of dirty code, scenario `amber/clean-panic-unseen`) is gone for affected tests.
 - Transition rules work on per-unit results (pass, fail, no result), not one suite result (Q60 amended).
-- On a red tree, a failed build after the edit is no longer final (#197): packages whose tests passed count as broken.
+- On a tree that isn't green, a failed build after the edit is no longer final (#197, #222): the affected tests still run, and packages whose tests passed count as broken. Without a map of HEAD (HEAD does not build) every test is affected. `breaks-passing-test` comes before the amber and unscaffolded denies, since it names the test and the way out.
 - #76 amended: amber in between is allowed only when it breaks no passing test. #96 loses its "allow green → amber → green" option.
 - Flaky tests are an accepted gap. False denies get `false-block`.
 - Whether an expected value is right is outside todd: a test red at HEAD "fixed" to match buggy code passes the exception. The diff and CI show it.

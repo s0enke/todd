@@ -1,0 +1,22 @@
+base: calc
+files:
+  calc_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+steps:
+  - file: calc.go
+    old: "func Add(a, b int) int { return a + b }\n"
+    new: "func Add(a, b int) int { return a + b }\n\nvar _ time.Duration\nvar _ strings.Builder\n"
+  - file: calc.go
+    old: "package calc\n"
+    new: "package calc\n\nimport \"time\"\n"
+  - file: calc.go
+    old: "import \"time\"\n"
+    new: "import (\n\t\"strings\"\n\t\"time\"\n)\n"

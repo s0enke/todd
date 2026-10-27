@@ -29,6 +29,11 @@ func TestTransition(t *testing.T) {
 		}
 		return s
 	}
+	// tree is s with these unit results; ("p", "") is a package p whose tests do not build.
+	tree := func(s State, u map[[2]string]bool) State { s.Units = u; return s }
+	pBroken := map[[2]string]bool{{"p", ""}: false}
+	areaFails := map[[2]string]bool{{"p", ""}: false, {"q", "TestArea"}: false}
+	areaPassed := map[[2]string]bool{{"p", ""}: false, {"q", "TestArea"}: true}
 
 	for _, tc := range []struct {
 		kind          lang.Kind
@@ -65,6 +70,13 @@ func TestTransition(t *testing.T) {
 		{lang.Production, amber("panic"), red, allow("amber", "red")},
 		{lang.Production, amber("syntax-error"), unscaffolded, allow("amber", "unscaffolded")},
 		{lang.Production, amber("type-error"), amber("panic"), allow("amber", "amber/panic")},
+		// Amber and unscaffolded compare per unit too (#222); a package that did not build before protects nothing.
+		{lang.Production, tree(amber("type-error"), pBroken), tree(amber("type-error"), areaFails), next(RunBeforeFailed)},
+		{lang.Production, tree(amber("type-error"), areaPassed), tree(amber("type-error"), areaFails), deny("breaks-passing-test")},
+		{lang.Production, tree(amber("type-error"), map[[2]string]bool{{"p", ""}: false, {"p", "TestAdd"}: false}), tree(red, map[[2]string]bool{{"p", "TestAdd"}: false}), allow("amber", "red")},
+		{lang.Production, tree(unscaffolded, pBroken), tree(unscaffolded, areaFails), next(RunBeforeFailed)},
+		{lang.Production, tree(unscaffolded, areaPassed), tree(unscaffolded, areaFails), deny("breaks-passing-test")},
+		{lang.Production, tree(unscaffolded, map[[2]string]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-passing-test")},
 		{lang.Production, green, notRun, next(RunAfter)},
 		{lang.Production, green, red, deny("refactor-breaks-tests")},
 		{lang.Production, green, amber("panic"), deny("refactor-breaks-tests")},
@@ -100,6 +112,24 @@ func TestBuildBreakReason(t *testing.T) {
 	for _, want := range []string{"TestAdd", "compiles", "refactoring tool"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("reason %q should contain %q", got, want)
+		}
+	}
+}
+
+// A deny names the broken tests in name order, whatever the map order.
+func TestBreaksPassingNamesInOrder(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[[2]string]bool{}}
+	after := State{Result: lang.Red, Units: map[[2]string]bool{}}
+	for _, name := range []string{"TestA", "TestB", "TestC", "TestD", "TestE", "TestF", "TestG", "TestH", "TestI"} {
+		before.Units[[2]string{"p", name}] = true
+		after.Units[[2]string{"p", name}] = false
+	}
+
+	for range 20 {
+		got := Transition(lang.Production, before, after).Verdict.Reason
+
+		if !strings.Contains(got, "TestA, TestB, TestC, TestD, TestE, TestF, TestG, TestH, TestI") {
+			t.Fatalf("reason %q should name the broken tests in name order", got)
 		}
 	}
 }
