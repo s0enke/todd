@@ -595,7 +595,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	case problem != "":
 		return judge.Denied("todd-error", problem)
 	case kept:
-		return judge.Allow("refactor")
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
 	// A mutant's tests may take this long, then it counts as detected
 	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
@@ -614,7 +614,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	}
 	if !tested {
 		// No tests before the edit: they detected no mutant, none is lost.
-		return judge.Allow("refactor")
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
 	funcs, problem := covered(l, c, root, pkg, file, content)
 	if problem != "" {
@@ -628,7 +628,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 		return judge.Denied("todd-error", problem)
 	}
 	if len(missed) == 0 {
-		return judge.Allow("refactor")
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
 	lines := map[string]map[int]bool{} // file -> lines of missed mutants
 	for m := range missed {
@@ -668,7 +668,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 		sort.Strings(lost)
 		return judge.Denied("test-weakened", "after this test edit the tests no longer detect "+strings.Join(lost, ", ")+": keep the checks that detected these mutants")
 	}
-	return judge.Allow("refactor")
+	return judge.Allowed("refactor", judge.State{Result: lang.Green})
 }
 
 // oldTestsKept: the edit to an existing test file keeps every old test and

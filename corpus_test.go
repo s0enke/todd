@@ -43,6 +43,7 @@ type catalogueStep struct {
 	Expect  string // allow or deny
 	Cause   string
 	After   string // test result after the step: result or result/cause
+	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151); default: After
 	Pending string // ticket whose rule the step waits for, e.g. "#44"
 }
 
@@ -202,8 +203,17 @@ func runScenario(t *testing.T, language, id string, sc scenario) {
 		if step.Expect == "allow" {
 			write(t, filepath.Join(dir, ch.File), content)
 		}
-		if got := resultAfter(t, dir); got != step.After {
-			t.Errorf("step %d (%s): result after %q, want %q", i+1, step.Does, got, step.After)
+		measured := resultAfter(t, dir)
+		if measured != step.After {
+			t.Errorf("step %d (%s): result after %q, want %q", i+1, step.Does, measured, step.After)
+		}
+		// An allow tells the agent where the tree is now (#173).
+		says := measured
+		if step.Says != "" {
+			says = step.Says
+		}
+		if matches && got.Verdict == "allow" && got.After != says {
+			t.Errorf("step %d (%s): allow says after %q, want %q", i+1, step.Does, got.After, says)
 		}
 	}
 }

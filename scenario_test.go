@@ -187,6 +187,23 @@ func wantCause(t *testing.T, stdout, code string) string {
 	return reason
 }
 
+// wantAllow fails the test unless stdout is an allow that only adds the hint
+// to the agent's context (#173): no permissionDecision, which would skip the
+// user's permission prompt.
+func wantAllow(t *testing.T, stdout, hint string) {
+	t.Helper()
+	var out struct {
+		HookSpecificOutput map[string]string `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil {
+		t.Fatalf("stdout is not hook JSON: %v\n%q", err, stdout)
+	}
+	want := map[string]string{"hookEventName": "PreToolUse", "additionalContext": hint}
+	if !maps.Equal(out.HookSpecificOutput, want) {
+		t.Errorf("hook output %v, want %v", out.HookSpecificOutput, want)
+	}
+}
+
 func TestProdEditDeniedWhileAllTestsPass(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{
@@ -229,9 +246,10 @@ func TestAdd(t *testing.T) {
 
 	stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
 
-	if code != 0 || stdout != "" {
-		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
 	}
+	wantAllow(t, stdout, "todd allow: red · after: red")
 }
 
 // The Claude shim passes a production edit's new content on, so a scaffold
@@ -256,9 +274,10 @@ func TestSub(t *testing.T) {
 		"func Add(a, b int) int { return a + b }",
 		"func Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 0 }"))
 
-	if code != 0 || stdout != "" {
-		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
 	}
+	wantAllow(t, stdout, "todd allow: unscaffolded · after: red")
 }
 
 // Amber: tests fail, but not on an assertion. Broken code (panic, type
@@ -313,9 +332,7 @@ func TestAdd(t *testing.T) {
 			}
 			switch name {
 			case "panic", "type-error":
-				if stdout != "" {
-					t.Errorf("want allow, got %q", stdout)
-				}
+				wantAllow(t, stdout, "todd allow: amber · after: amber/"+name)
 			default:
 				wantCause(t, stdout, "amber/"+name)
 			}
@@ -383,13 +400,13 @@ func TestAdd(t *testing.T) {
 }
 `
 	cases := []struct {
-		name, old, new, want string // want "" = allow, else deny cause
+		name, old, new, want string // want "todd allow: ..." = allow hint, else deny cause
 	}{
-		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, ""},
-		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", ""},
+		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, "todd allow: refactor · after: green"},
+		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", "todd allow: red · after: red"},
 		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber/type-error"},
 		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber/syntax-error"},
-		{"ends unscaffolded: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", ""},
+		{"ends unscaffolded: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", "todd allow: unscaffolded · after: unscaffolded"},
 		{"old string missing", "Add(9, 9)", "Add(1, 1)", "edit-not-applicable"},
 		{"old string not unique", "5", "6", "edit-not-applicable"},
 	}
@@ -399,10 +416,11 @@ func TestAdd(t *testing.T) {
 
 			stdout, code := hookPre(t, dir, testEditPayload(dir, "calc_test.go", c.old, c.new))
 
-			if c.want == "" {
-				if code != 0 || stdout != "" {
-					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+			if strings.HasPrefix(c.want, "todd allow: ") {
+				if code != 0 {
+					t.Fatalf("exit code = %d, want 0", code)
 				}
+				wantAllow(t, stdout, c.want)
 			} else {
 				wantCause(t, stdout, c.want)
 			}
@@ -626,9 +644,10 @@ func TestN(t *testing.T) {
 
 	t.Run("cwd green, edited project red: allow", func(t *testing.T) {
 		stdout, code := hookPre(t, green, payload(green, filepath.Join(red, "calc.go")))
-		if code != 0 || stdout != "" {
-			t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0", code)
 		}
+		wantAllow(t, stdout, "todd allow: red · after: red")
 	})
 	t.Run("cwd red, edited project green: deny", func(t *testing.T) {
 		stdout, _ := hookPre(t, red, payload(red, filepath.Join(green, "calc.go")))
@@ -663,9 +682,10 @@ func TestAdd(t *testing.T) {
 
 	t.Run("prefix is used", func(t *testing.T) {
 		stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC=env VIA_PREFIX=1")
-		if code != 0 || stdout != "" {
-			t.Fatalf("want allow (prefix made the test red), got exit %d stdout %q", code, stdout)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0", code)
 		}
+		wantAllow(t, stdout, "todd allow: red · after: red") // the prefix made the test red
 	})
 	t.Run("no prefix: host", func(t *testing.T) {
 		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
@@ -797,9 +817,10 @@ func TestPositivePanics(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prod, "calc_test.go": test})
 			payload := testEditPayload(dir, "calc.go", "return len(s), nil", "return 0, nil")
 			stdout, code := hookPre(t, dir, payload)
-			if code != 0 || stdout != "" {
-				t.Fatalf("want allow (red), got exit %d stdout %q", code, stdout)
+			if code != 0 {
+				t.Fatalf("exit code = %d, want 0", code)
 			}
+			wantAllow(t, stdout, "todd allow: red · after: red")
 		})
 	}
 }
@@ -825,26 +846,27 @@ func TestAdd(t *testing.T) {
 	cases := []struct {
 		name, tool string
 		input      map[string]any
-		want       string // "" = allow, else deny cause
+		want       string // "todd allow: ..." = allow hint, else deny cause
 	}{
-		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, ""},
-		{"write green", "Write", map[string]any{"content": green + "\n"}, ""},
+		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, "todd allow: red · after: red"},
+		{"write green", "Write", map[string]any{"content": green + "\n"}, "todd allow: refactor · after: green"},
 		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "!= 5", "new_string": "!= 7"},
 			{"old_string": "want 5", "new_string": "want 7"},
-		}}, ""},
+		}}, "todd allow: red · after: red"},
 		{"multiedit green", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "want 5", "new_string": "want five"},
-		}}, ""},
+		}}, "todd allow: refactor · after: green"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": green})
 			stdout, code := hookPre(t, dir, payload(dir, c.tool, c.input))
-			if c.want == "" {
-				if code != 0 || stdout != "" {
-					t.Fatalf("want allow, got exit %d stdout %q", code, stdout)
+			if strings.HasPrefix(c.want, "todd allow: ") {
+				if code != 0 {
+					t.Fatalf("exit code = %d, want 0", code)
 				}
+				wantAllow(t, stdout, c.want)
 			} else {
 				wantCause(t, stdout, c.want)
 			}
@@ -985,17 +1007,17 @@ func TestCheck(t *testing.T) {
 	}
 	green, red := test("Add(2, 3) != 5"), test("Add(2, 3) != 6")
 	for _, c := range []struct {
-		name, testFile, file, content, verdict, cause string
+		name, testFile, file, content, verdict, cause, after string // after: the tests' result after an allow (#173)
 	}{
-		{"production unchanged, tests green", green, "calc.go", prodAdd, "allow", "refactor"},
-		{"production, tests red", red, "calc.go", prodAdd, "allow", "red"},
-		{"test ends red", green, "calc_test.go", red, "allow", "red"},
-		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor"},
-		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes"},
-		{"test ends unscaffolded", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "unscaffolded"},
-		{"test ends amber", green, "calc_test.go", test("Add(2, 3) != {"), "deny", "amber/syntax-error"},
-		{"other file", green, "README.md", "# calc\n", "allow", "other"},
-		{"file outside the project", green, "../x.go", prodAdd, "deny", "todd-error"},
+		{"production unchanged, tests green", green, "calc.go", prodAdd, "allow", "refactor", "green"},
+		{"production, tests red", red, "calc.go", prodAdd, "allow", "red", "red"},
+		{"test ends red", green, "calc_test.go", red, "allow", "red", "red"},
+		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor", "green"},
+		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes", ""},
+		{"test ends unscaffolded", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "unscaffolded", "unscaffolded"},
+		{"test ends amber", green, "calc_test.go", test("Add(2, 3) != {"), "deny", "amber/syntax-error", ""},
+		{"other file", green, "README.md", "# calc\n", "allow", "other", ""}, // no test runs
+		{"file outside the project", green, "../x.go", prodAdd, "deny", "todd-error", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
@@ -1005,14 +1027,14 @@ func TestCheck(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("exit %d, stdout %q", code, stdout)
 			}
-			var got struct{ Verdict, Cause, Reason string }
+			var got struct{ Verdict, Cause, Reason, After string }
 			dec := json.NewDecoder(strings.NewReader(stdout))
 			dec.DisallowUnknownFields()
 			if err := dec.Decode(&got); err != nil || dec.More() {
 				t.Fatalf("stdout is not one verdict object (%v): %q", err, stdout)
 			}
-			if got.Verdict != c.verdict || got.Cause != c.cause {
-				t.Errorf("got %s %q, want %s %q", got.Verdict, got.Cause, c.verdict, c.cause)
+			if got.Verdict != c.verdict || got.Cause != c.cause || got.After != c.after {
+				t.Errorf("got %s %q after %q, want %s %q after %q", got.Verdict, got.Cause, got.After, c.verdict, c.cause, c.after)
 			}
 			if got.Verdict == "deny" && got.Reason == "" {
 				t.Error("deny without reason")
