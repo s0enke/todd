@@ -48,37 +48,15 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 	case after.Result == 0:
 		return Outcome{Next: RunAfter}
 	}
+	if before.Result != lang.Green {
+		if o, ok := breaksPassing(before, after); ok {
+			return o
+		}
+	}
 	switch before.Result {
 	case lang.Red:
 		if after.Result == lang.Green {
 			return Outcome{Next: OverImplementedGate}
-		}
-		var broken []string
-		unbuilt := false
-		for u, passed := range after.Units {
-			was, ok := before.Units[u]
-			switch {
-			case passed:
-			case !ok:
-				return Outcome{Next: RunBeforeFailed}
-			case u[1] == "": // the package's tests do not build after (#221)
-				unbuilt = true
-				for b, was := range before.Units {
-					if b[0] == u[0] && was {
-						broken = append(broken, b[1])
-					}
-				}
-			case was:
-				broken = append(broken, u[1])
-			}
-		}
-		if len(broken) > 0 {
-			slices.Sort(broken)
-			names := strings.Join(broken, ", ")
-			if unbuilt {
-				return final(Denied("breaks-passing-test", "this edit stops tests from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames"))
-			}
-			return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour"))
 		}
 		return final(Allowed("red", after))
 	case lang.Unscaffolded:
@@ -102,6 +80,40 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Denied("refactor-breaks-tests", "after this edit the tests are not green: a refactor must keep them passing"))
 	}
 	return Outcome{Next: RefactorCheck}
+}
+
+// breaksPassing compares unit by unit on a tree that isn't green (Q67): a
+// unit that failed after the edit and passed before it denies, one with no
+// result before asks for RunBeforeFailed; ok is false when none broke.
+func breaksPassing(before, after State) (o Outcome, ok bool) {
+	var broken []string
+	unbuilt := false
+	for u, passed := range after.Units {
+		was, ok := before.Units[u]
+		switch {
+		case passed:
+		case !ok:
+			return Outcome{Next: RunBeforeFailed}, true
+		case u[1] == "": // the package's tests do not build after (#221)
+			unbuilt = true
+			for b, was := range before.Units {
+				if b[0] == u[0] && was {
+					broken = append(broken, b[1])
+				}
+			}
+		case was:
+			broken = append(broken, u[1])
+		}
+	}
+	if len(broken) == 0 {
+		return Outcome{}, false
+	}
+	slices.Sort(broken)
+	names := strings.Join(broken, ", ")
+	if unbuilt {
+		return final(Denied("breaks-passing-test", "this edit stops tests from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
+	}
+	return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour")), true
 }
 
 // testEdit: the result after the edit first, the one before only for green.

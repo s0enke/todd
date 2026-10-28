@@ -39,6 +39,12 @@ unscaffolded/test-type-error-is-not-scaffolding:
   steps:
     - {kind: edit, does: production edit while a test has a type error, expect: allow, cause: amber, after: amber/type-error}
 
+unscaffolded/breaks-passing-test:
+  intent: a production edit on an unscaffolded tree that breaks a passing test in another package is denied (#222)
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
+    - {kind: edit, does: production edit in another package that breaks its passing test, expect: deny, cause: breaks-passing-test, after: unscaffolded}
+
 # Amber in between (#76, amended by Q67): production edits may pass
 # through amber when they break no test that passed (#221), but amber ->
 # green skips real red. Green -> amber breaks the tests of a refactor:
@@ -61,6 +67,19 @@ amber/clean-panic-unseen:
   steps:
     - {kind: edit, does: add a test that fails on an assertion while a committed test panics, expect: allow, cause: red, after: amber/panic, says: red}
     - {kind: edit, does: implement it, expect: allow, cause: red, after: amber/panic}
+
+amber/breaks-passing-test:
+  intent: a production edit on an amber tree that breaks a passing test in another package is denied (#222)
+  steps:
+    - {kind: edit, does: use a package without importing it while a committed test fails, expect: allow, cause: red, after: amber/type-error}
+    - {kind: edit, does: production edit in another package that breaks its passing test, expect: deny, cause: breaks-passing-test, after: amber/type-error}
+
+amber/fix-step-by-step:
+  intent: tests whose package did not build have no passed-before, so the broken package is fixed in steps (#222)
+  steps:
+    - {kind: edit, does: use two packages without importing them while a committed test fails, expect: allow, cause: red, after: amber/type-error}
+    - {kind: edit, does: add the first missing import, expect: allow, cause: amber, after: amber/type-error}
+    - {kind: edit, does: add the second missing import, expect: allow, cause: amber, after: red}
 
 # Red tree (#219, Q67): no production edit may break a test that passed
 # before it; a test that was red stays ordinary red.
