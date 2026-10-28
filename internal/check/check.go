@@ -346,7 +346,7 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
 		return s, ""
 	}
-	told := s.Result == lang.Red // no further test changes the result
+	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
 	// With affected the affected tests still run, so a test the edit breaks
 	// in another package is seen (#222).
@@ -355,23 +355,23 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 		if err != nil {
 			return s, "todd could not analyse the failed build (" + err.Error() + ")"
 		}
-		s.Result, s.Cause, told = r, cause, true
+		runs = append(runs, judge.Run{Result: r, Cause: cause, Final: true})
 		if !affected {
+			s.Result, s.Cause = r, cause
 			return s, ""
 		}
 	}
 	units := affectedUnits(l, c, root, shadow)
 	if units != nil && len(units) == 0 {
-		if !told {
-			s.Result, s.Cause = lang.Green, "" // no affected test (#194)
-		}
-		return s, ""
+		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
+	} else {
+		var r lang.Result
+		var cause string
+		r, cause, stdout, problem = testRun(l, c, shadow, true, units)
+		maps.Copy(s.Units, l.UnitResults(stdout))
+		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
-	r, cause, stdout, problem := testRun(l, c, shadow, true, units)
-	maps.Copy(s.Units, l.UnitResults(stdout))
-	if !told {
-		s.Result, s.Cause = r, cause
-	}
+	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
 }
 
