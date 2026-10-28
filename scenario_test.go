@@ -751,26 +751,71 @@ func TestAdd(t *testing.T) {
 	}
 }
 
+// timeouts takes every "timeout" out of v (decoded JSON) and returns them,
+// in seconds.
+func timeouts(v any) (s []float64) {
+	switch v := v.(type) {
+	case map[string]any:
+		if t, ok := v["timeout"].(float64); ok {
+			s = append(s, t)
+			delete(v, "timeout")
+		}
+		for _, w := range v {
+			s = append(s, timeouts(w)...)
+		}
+	case []any:
+		for _, w := range v {
+			s = append(s, timeouts(w)...)
+		}
+	}
+	return s
+}
+
 // The todd repo turns todd on with project hooks (live development, no
-// marketplace copy). They must stay identical to the plugin's hooks.
+// marketplace copy). They must stay identical to the plugin's hooks, except
+// for the timeouts: each pre hook outlasts the deadline its check runs with
+// (TODD_DEADLINE in the file's env, else the default 9m, see TestConfigFrom),
+// so a slow check is denied, never cut off (#82). The todd repo sets its
+// own: checks of its own check.go take longer than the plugin's 600 s (#237).
 func TestProjectHooksMatchPluginHooks(t *testing.T) {
 	t.Parallel()
-	read := func(path string) any {
+	read := func(path string) (hooks any, env map[string]string) {
 		t.Helper()
 		b, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var v struct{ Hooks any }
+		var v struct {
+			Env   map[string]string
+			Hooks map[string]any
+		}
 		if err := json.Unmarshal(b, &v); err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
 		if v.Hooks == nil {
 			t.Fatalf("%s has no hooks", path)
 		}
-		return v.Hooks
+		d := v.Env["TODD_DEADLINE"]
+		if d == "" {
+			d = "9m"
+		}
+		deadline, err := time.ParseDuration(d)
+		if err != nil {
+			t.Fatalf("%s: TODD_DEADLINE: %v", path, err)
+		}
+		for _, s := range timeouts(v.Hooks["PreToolUse"]) {
+			if time.Duration(s)*time.Second <= deadline {
+				t.Errorf("%s: pre hook timeout %vs, want above the deadline %s", path, s, deadline)
+			}
+		}
+		timeouts(v.Hooks) // the rest must match
+		return v.Hooks, v.Env
 	}
-	plugin, project := read("hooks/hooks.json"), read(".claude/settings.json")
+	plugin, _ := read("hooks/hooks.json")
+	project, env := read(".claude/settings.json")
+	if env["TODD_DEADLINE"] == "" {
+		t.Error(".claude/settings.json: want its own TODD_DEADLINE for the todd repo")
+	}
 	p, _ := json.Marshal(plugin)
 	q, _ := json.Marshal(project)
 	if string(p) != string(q) {
