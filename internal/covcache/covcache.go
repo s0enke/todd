@@ -269,6 +269,54 @@ func ImportsChanged(c Cache, now Tree) bool {
 	return false
 }
 
+// Affected are the units of c that the code in now may affect: the stale
+// units, the failed ones (they count as running everything), and for each
+// package whose tests build a package the map cannot answer for, or that
+// links other packages than at HEAD, its tests whole plus the units that
+// ran its code (a program run as a child, #194) (ADR 0007, Q66). deps lists
+// the dependency tree of now, only when needed; empty for none, nil for
+// all: no usable map or package list.
+func Affected(c Cache, now Tree, deps func() map[string][]string) []lang.Unit {
+	if len(c.Map.Units) == 0 {
+		return nil
+	}
+	stale, all := Stale(c, now)
+	if all {
+		return nil
+	}
+	stale = append([]lang.Unit{}, stale...) // none is not all
+	for _, u := range c.Map.Units {
+		if u.Failed {
+			stale = append(stale, u)
+		}
+	}
+	fallback := Fallback(c, now)
+	if len(fallback) == 0 && !ImportsChanged(c, now) {
+		return stale
+	}
+	listed := deps()
+	if listed == nil {
+		return nil
+	}
+	for _, pkg := range slices.Sorted(maps.Keys(listed)) {
+		relinked := !slices.Equal(set(listed[pkg]), set(c.Deps[pkg])) // links other packages than at HEAD (Q66)
+		if relinked || slices.ContainsFunc(listed[pkg], func(d string) bool { return slices.Contains(fallback, d) }) {
+			stale = append(stale, lang.Unit{Package: pkg})
+			for _, u := range c.Map.Units { // a test may run it as a child, outside the import graph (#194)
+				if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return path.Dir(b.File) == c.Map.Packages[pkg] }) {
+					stale = append(stale, u)
+				}
+			}
+		}
+	}
+	return stale
+}
+
+// set is s sorted, without repeats.
+func set(s []string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(s)))
+}
+
 // packageOf is the package whose dir (in pkgs: package -> dir) holds file,
 // or the nearest dir above it.
 func packageOf(pkgs map[string]string, file string) (string, bool) {
