@@ -150,6 +150,37 @@ func TestRerunBefore(t *testing.T) {
 	}
 }
 
+// The runs of one check, in order, settle on one result: a final run's
+// (the dirty tests red, Q59; a failed build, #197), else the last one's
+// (#222). No affected test is a green run (#194).
+func TestSettle(t *testing.T) {
+	red := Run{Result: lang.Red}
+	green := Run{Result: lang.Green}
+	final := func(r Run) Run { r.Final = true; return r }
+	amber := func(cause string) Run { return Run{Result: lang.Amber, Cause: cause} }
+
+	for _, tc := range []struct {
+		name  string
+		runs  []Run
+		want  lang.Result
+		cause string
+	}{
+		{"dirty tests red, affected green", []Run{final(red), green}, lang.Red, ""},
+		{"dirty tests green, affected red", []Run{green, {Result: lang.Red, Cause: "x"}}, lang.Red, "x"},
+		{"dirty tests green, none affected", []Run{green, green}, lang.Green, ""},
+		{"build failed, affected red", []Run{amber("compile-error"), final(amber("compile-error")), red}, lang.Amber, "compile-error"},
+		{"no dirty test, affected time out", []Run{{Result: lang.Unscaffolded}, amber("timeout")}, lang.Amber, "timeout"},
+		{"dirty tests time out, none affected", []Run{amber("timeout"), green}, lang.Green, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, cause := Settle(tc.runs)
+			if r != tc.want || cause != tc.cause {
+				t.Errorf("got %v/%q, want %v/%q", r, cause, tc.want, tc.cause)
+			}
+		})
+	}
+}
+
 // After the rerun, before holds its results; a rerun unit without one did
 // not pass (Q67: tests whose package did not build before are unprotected).
 func TestReran(t *testing.T) {

@@ -163,6 +163,25 @@ func Reran(before, after State, results map[[2]string]bool) State {
 	return before
 }
 
+// Run is one test run of a check, in the order they ran. Final: no later
+// run changes the result (the dirty tests red, Q59; a failed build, #197).
+type Run struct {
+	Result lang.Result
+	Cause  string
+	Final  bool
+}
+
+// Settle is the result of runs: the first final run's, else the last one's.
+func Settle(runs []Run) (lang.Result, string) {
+	for _, r := range runs {
+		if r.Final {
+			return r.Result, r.Cause
+		}
+	}
+	last := runs[len(runs)-1]
+	return last.Result, last.Cause
+}
+
 func final(v Verdict) Outcome { return Outcome{Verdict: v} }
 
 // noRed: amber in which no test can say red (no tests, or they hang), so
