@@ -375,55 +375,19 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 	return s, problem
 }
 
-// affectedUnits are the units of root's cached coverage map that the code in
-// shadow may affect, and every test of the packages whose tests build a
-// package the map cannot answer for (ADR 0007, #194, Q66), plus the units
-// that ran those packages' code (a program run as a child); empty for none,
-// nil for all: no usable map or package list.
+// affectedUnits are covcache.Affected for the code in shadow against root's
+// HEAD map (ADR 0007, Q66); empty for none, nil for all: no map of HEAD,
+// shadow unreadable, or no usable map or package list.
 func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 	cached, ok := covcache.LoadHead(root)
-	if !ok || len(cached.Map.Units) == 0 {
+	if !ok {
 		return nil
 	}
 	now, err := covcache.Scan(shadow, l)
 	if err != nil {
 		return nil
 	}
-	stale, all := covcache.Stale(cached, now)
-	if all {
-		return nil
-	}
-	stale = append([]lang.Unit{}, stale...) // none is not all
-	for _, u := range cached.Map.Units {
-		if u.Failed { // counts as running everything
-			stale = append(stale, u)
-		}
-	}
-	fallback := covcache.Fallback(cached, now)
-	if len(fallback) == 0 && !covcache.ImportsChanged(cached, now) {
-		return stale
-	}
-	deps := packageDeps(l, c, shadow)
-	if deps == nil {
-		return nil
-	}
-	for _, pkg := range slices.Sorted(maps.Keys(deps)) {
-		relinked := !slices.Equal(set(deps[pkg]), set(cached.Deps[pkg])) // links other packages than at HEAD (Q66)
-		if relinked || slices.ContainsFunc(deps[pkg], func(d string) bool { return slices.Contains(fallback, d) }) {
-			stale = append(stale, lang.Unit{Package: pkg})
-			for _, u := range cached.Map.Units { // a test may run it as a child, outside the import graph (#194)
-				if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return filepath.Dir(b.File) == cached.Map.Packages[pkg] }) {
-					stale = append(stale, u)
-				}
-			}
-		}
-	}
-	return stale
-}
-
-// set is s sorted, without repeats.
-func set(s []string) []string {
-	return slices.Compact(slices.Sorted(slices.Values(s)))
+	return covcache.Affected(cached, now, func() map[string][]string { return packageDeps(l, c, shadow) })
 }
 
 // packageDeps is the adapter's dependency tree of the project in dir; nil if

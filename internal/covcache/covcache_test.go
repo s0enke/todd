@@ -140,6 +140,78 @@ func TestStaleFileInNoPackage(t *testing.T) {
 	}
 }
 
+// Affected are the units a check runs for the code in now (ADR 0007, Q66,
+// #237): the stale ones, the failed ones, and for a package the map cannot
+// answer for (fallback) or that links other packages than at HEAD, its
+// importers' tests whole plus the units that ran their code (a program run
+// as a child, #194); nil for all. The dependency tree is listed only when a
+// fallback or an import change needs it.
+func TestAffected(t *testing.T) {
+	// calc/app (dir app) imports calc and calc/sub; TestCLI ran app's code.
+	base := func() Cache {
+		c := cached()
+		c.Map.Packages["calc/app"] = "app"
+		c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc/app", Test: "TestCLI", Ran: []lang.Block{{File: "app/main.go", From: 5, To: 5}}})
+		c.Deps = map[string][]string{"calc": nil, "calc/app": {"calc", "calc/sub"}, "calc/sub": nil}
+		return c
+	}
+	skeleton := func(n *Tree) {
+		n.Files["calc.go"] = "h2"
+		n.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: n.Shapes["calc.go"].Funcs}
+	}
+	imports := func(n *Tree) {
+		n.Files["calc.go"] = "h2"
+		n.Shapes["calc.go"] = lang.Shape{Skeleton: "s1", Imports: "i2", Funcs: n.Shapes["calc.go"].Funcs}
+	}
+	headDeps := base().Deps
+	for _, c := range []struct {
+		name   string
+		cache  func(*Cache)
+		change func(*Tree)
+		deps   map[string][]string // the listed dependency tree; nil: cannot be listed
+		want   []string            // nil: all
+		listed bool                // the dependency tree was listed
+	}{
+		{"nothing changed", func(*Cache) {}, func(*Tree) {}, headDeps, []string{}, false},
+		{"Sub's body", func(*Cache) {}, func(n *Tree) {
+			n.Files["calc.go"] = "h2"
+			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
+		}, headDeps, []string{"calc:TestSub"}, false},
+		{"a failed unit runs again", func(c *Cache) { c.Map.Units[0].Failed = true }, func(*Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
+		{"no units in the map", func(c *Cache) { c.Map.Units = nil }, func(*Tree) {}, headDeps, nil, false},
+		{"the map is rebuilt", func(c *Cache) { delete(c.Map.Packages, "calc") }, func(n *Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
+		{"fallback: its importers whole and the units that ran them", func(*Cache) {}, skeleton, headDeps,
+			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc/app:TestCLI"}, true},
+		{"imports changed, same links", func(*Cache) {}, imports, headDeps, []string{}, true},
+		{"imports changed, same links in another order", func(*Cache) {}, imports,
+			map[string][]string{"calc": nil, "calc/app": {"calc/sub", "calc", "calc"}, "calc/sub": nil}, []string{}, true},
+		{"relinked: its tests whole and the units that ran it", func(*Cache) {}, imports,
+			map[string][]string{"calc": nil, "calc/app": {"calc"}, "calc/sub": nil}, []string{"calc/app:", "calc/app:TestCLI"}, true},
+		{"the dependency tree cannot be listed", func(*Cache) {}, imports, nil, nil, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			old := base()
+			c.cache(&old)
+			now := base().Tree
+			c.change(&now)
+			listed := false
+
+			units := Affected(old, now, func() map[string][]string { listed = true; return c.deps })
+
+			got := []string{}
+			for _, u := range units {
+				got = append(got, u.Package+":"+u.Test)
+			}
+			if (units == nil) != (c.want == nil) || c.want != nil && !slices.Equal(got, c.want) {
+				t.Errorf("got %v (all: %v), want %v (all: %v)", got, units == nil, c.want, c.want == nil)
+			}
+			if listed != c.listed {
+				t.Errorf("dependency tree listed: %v, want %v", listed, c.listed)
+			}
+		})
+	}
+}
+
 func TestScan(t *testing.T) {
 	root := t.TempDir()
 	for path, src := range map[string]string{
