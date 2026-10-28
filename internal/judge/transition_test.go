@@ -163,3 +163,17 @@ func TestReran(t *testing.T) {
 		t.Errorf("got %v %v, want red %v", got.Result, got.Units, want)
 	}
 }
+
+// A package whose tests do not build after reruns whole; before keeps each
+// test's result, so the tests that passed there are known (#246).
+func TestReranKeepsEveryResult(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false}}
+	after := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false, {"q", ""}: false}}
+
+	got := Reran(before, after, map[[2]string]bool{{"q", "TestArea"}: true})
+
+	want := map[[2]string]bool{{"p", "TestSub"}: false, {"q", ""}: false, {"q", "TestArea"}: true}
+	if !reflect.DeepEqual(got.Units, want) {
+		t.Errorf("got %v, want %v", got.Units, want)
+	}
+}

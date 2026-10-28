@@ -150,10 +150,12 @@ func RerunBefore(before, after State) []lang.Unit {
 	return runs
 }
 
-// Reran is before with the results of the units RerunBefore names; one
-// without a result there did not pass.
+// Reran is before with every result of the rerun of the units RerunBefore
+// names (a package reruns whole, #246); one of them without a result there
+// did not pass.
 func Reran(before, after State, results map[[2]string]bool) State {
 	units := maps.Clone(before.Units)
+	maps.Copy(units, results)
 	for _, u := range RerunBefore(before, after) {
 		units[[2]string{u.Package, u.Test}] = results[[2]string{u.Package, u.Test}]
 	}

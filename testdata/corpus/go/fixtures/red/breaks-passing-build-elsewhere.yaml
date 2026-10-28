@@ -1,0 +1,32 @@
+base: calc
+files:
+  sub.go: |
+    package calc
+
+    func Sub(a, b int) int { return 0 }
+  geo/geo.go: |
+    package geo
+
+    func Area(w, h int) int { return w * h }
+  geo/geo_test.go: |
+    package geo
+
+    import "testing"
+
+    func TestArea(t *testing.T) {
+    	if Area(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }
+  - file: geo/geo.go
+    old: "func Area(w, h int) int { return w * h }"
+    new: "func Area(w int) int { return w * w }"
