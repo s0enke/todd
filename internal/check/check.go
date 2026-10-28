@@ -788,8 +788,11 @@ func testRun(l lang.Language, c Config, dir string, shadow bool, units []lang.Un
 type Config struct {
 	testTimeout     string
 	mutationTimeout string   // the whole mutation run
+	deadline        string   // the whole check (#82)
 	execPrefix      string   // put in front of every command todd runs; "" = host
 	env             []string // KEY=VALUE added to every command todd runs
+	// until is the deadline from the start of the check; zero outside one.
+	until time.Time
 }
 
 // LoadConfig reads the config from the process env (later also from
