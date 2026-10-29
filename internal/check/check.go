@@ -180,7 +180,7 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			covering := coveringUnits(cov.Units, m)
+			covering := covcache.Covering(cov.Units, m)
 			among := covering // the units the run runs
 			switch {
 			case slices.Contains(cov.Embedded, filepath.Clean(m.File)):
@@ -201,7 +201,7 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			if k := slices.IndexFunc(among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killers[m.ID] }); k >= 0 {
 				result, results, problem := unitsResult(l, c, root, set, among[k:k+1]) // alone, first
 				if problem != "" || result != lang.Green {
-					problems[i], detected[i] = problem, firstFailed(among[k:k+1], results)
+					problems[i], detected[i] = problem, covcache.FirstFailed(among[k:k+1], results)
 					return
 				}
 				among = slices.Delete(slices.Clone(among), k, k+1)
@@ -210,7 +210,7 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 				}
 			}
 			result, results, problem := unitsResult(l, c, root, set, covering)
-			problems[i], survives[i], detected[i] = problem, result == lang.Green, firstFailed(among, results)
+			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(among, results)
 		}()
 	}
 	wg.Wait()
@@ -230,16 +230,6 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	}
 	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
 	return left, ""
-}
-
-// firstFailed is the first of units that failed in results, or zero.
-func firstFailed(units []lang.Unit, results map[[2]string]bool) [2]string {
-	for _, u := range units {
-		if passed, ok := results[[2]string{u.Package, u.Test}]; ok && !passed {
-			return [2]string{u.Package, u.Test}
-		}
-	}
-	return [2]string{}
 }
 
 // testUnits is coverageMap without telling a timeout apart.
@@ -294,27 +284,6 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	return cov, false, ""
-}
-
-// coveringUnits are the units that ran the line of mutant m.
-func coveringUnits(units []lang.Unit, m lang.Mutant) []lang.Unit {
-	var out []lang.Unit
-	for _, u := range units {
-		if u.Failed || ranLine(u.Ran, m) {
-			out = append(out, u)
-		}
-	}
-	return out
-}
-
-// ranLine says whether blocks hold the line of mutant m.
-func ranLine(blocks []lang.Block, m lang.Mutant) bool {
-	for _, b := range blocks {
-		if filepath.Clean(b.File) == filepath.Clean(m.File) && b.From <= m.Line && m.Line <= b.To {
-			return true
-		}
-	}
-	return false
 }
 
 // shadowWith copies root to a new shadow copy, with each of files (relative
