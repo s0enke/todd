@@ -126,8 +126,7 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 			return judge.Denied("todd-error", problem)
 		}
 		for m := range survivors {
-			changed, ok := scope.Lines[filepath.Clean(m.File)]
-			if ok && (changed == nil || changed[m.Line]) {
+			if scope.Changed(m) {
 				left = append(left, m)
 			}
 		}

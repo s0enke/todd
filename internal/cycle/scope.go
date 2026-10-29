@@ -24,6 +24,13 @@ type Scope struct {
 	Lines    map[string]map[int]bool
 }
 
+// Changed says mutant m sits on a changed line: its file is in the scope
+// and the line changed, or every line counts (a new file).
+func (s Scope) Changed(m lang.Mutant) bool {
+	changed, ok := s.Lines[filepath.Clean(m.File)]
+	return ok && (changed == nil || changed[m.Line])
+}
+
 // ScopeOf is the scope of the cycle's production changes since HEAD, with
 // file set to content. Files count in path order.
 func ScopeOf(l lang.Language, root, file, content string) (Scope, string) {
