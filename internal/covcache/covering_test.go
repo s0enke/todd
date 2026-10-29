@@ -34,6 +34,28 @@ func TestCovering(t *testing.T) {
 	}
 }
 
+// A map is green once some unit ran and none failed (#193).
+func TestGreen(t *testing.T) {
+	passed := lang.Unit{Package: "calc", Test: "TestAdd"}
+	failed := lang.Unit{Package: "calc", Test: "TestSub", Failed: true}
+	for _, c := range []struct {
+		name  string
+		units []lang.Unit
+		want  bool
+	}{
+		{"no unit", nil, false},
+		{"one passed", []lang.Unit{passed}, true},
+		{"all passed", []lang.Unit{passed, passed}, true},
+		{"one failed", []lang.Unit{passed, failed}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Green(lang.CoverageMap{Units: c.units}); got != c.want {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 func TestFirstFailed(t *testing.T) {
 	units := []lang.Unit{{Package: "calc", Test: "TestA"}, {Package: "calc", Test: "TestB"}, {Package: "calc", Test: "TestC"}}
 	for _, c := range []struct {

@@ -401,8 +401,7 @@ func beforeResult(l lang.Language, c Config, root string) (judge.State, string) 
 			}
 			_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
 		}
-		failed := slices.ContainsFunc(m.Units, func(u lang.Unit) bool { return u.Failed })
-		if problem == "" && len(m.Units) > 0 && !failed {
+		if covcache.Green(m) { // a problem comes with an empty map: not green
 			return judge.State{Result: lang.Green}, ""
 		}
 	}
