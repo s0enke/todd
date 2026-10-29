@@ -33,6 +33,42 @@ func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
 	}
 }
 
+// A mutant's tests get at most the time left for the whole mutation run,
+// so a hanging mutant never outlasts it (#82).
+func TestPerMutantTimeoutWithinMutationRun(t *testing.T) {
+	for name, row := range map[string]struct{ deadline, most time.Duration }{
+		"TODD_MUTATION_TIMEOUT": {0, 2 * time.Second},
+		"the check's deadline":  {time.Second, time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got time.Duration
+			l := recordMutation{timeout: &got}
+			c := ConfigFrom([]string{"TODD_MUTATION_TIMEOUT=2s"})
+			if row.deadline > 0 {
+				c.until = time.Now().Add(row.deadline)
+			}
+
+			mutantSet(l, c, l.ParseMutation, t.TempDir(), ".", nil, time.Minute, nil)
+
+			if got > row.most {
+				t.Errorf("per-mutant timeout %v, want at most %v", got, row.most)
+			}
+		})
+	}
+}
+
+// recordMutation is Go, but its mutation run only records the per-mutant
+// timeout.
+type recordMutation struct {
+	golang.Go
+	timeout *time.Duration
+}
+
+func (r recordMutation) Mutation(dir string, timeout time.Duration, funcs []string) ([]string, string) {
+	*r.timeout = timeout
+	return []string{"true"}, "report.json"
+}
+
 // A TODD_DEADLINE that is no duration denies every edit, before anything
 // runs: without it no check can end in time (#82).
 func TestBadDeadlineDenied(t *testing.T) {

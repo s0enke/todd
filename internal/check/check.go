@@ -739,7 +739,13 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	argv, report := l.Mutation(pkg, perMutant, funcs)
+	// A mutant's tests never get more than the whole run has left (#82); a
+	// bad TODD_MUTATION_TIMEOUT is reported below.
+	most, _ := time.ParseDuration(c.mutationTimeout)
+	if !c.until.IsZero() {
+		most = min(most, time.Until(c.until)) // the check's deadline
+	}
+	argv, report := l.Mutation(pkg, min(perMutant, most), funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
