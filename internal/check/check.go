@@ -25,8 +25,23 @@ import (
 )
 
 // Check is todd's harness-free core: may file (relative to the project
-// root) get this new content? The project is never changed.
+// root) get this new content? The project is never changed. A check that
+// takes longer than TODD_DEADLINE is denied, so it ends before the hook's
+// timeout lets the edit through unjudged (#82).
 func Check(l lang.Language, c Config, root, file, content string) judge.Verdict {
+	limit, err := time.ParseDuration(c.deadline)
+	if err != nil {
+		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
+	}
+	c.until = time.Now().Add(limit)
+	v := checkEdit(l, c, root, file, content)
+	if time.Now().After(c.until) {
+		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.deadline+"): raise it, and the hook's timeout above it")
+	}
+	return v
+}
+
+func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
@@ -802,6 +817,7 @@ func LoadConfig() Config {
 		"TODD_TEST_TIMEOUT=" + os.Getenv("TODD_TEST_TIMEOUT"),
 		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
 		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
+		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
 	})
 }
 
@@ -809,7 +825,7 @@ func LoadConfig() Config {
 // (#174): TODD_* set the config (empty = default), every other pair goes
 // to each command todd runs.
 func ConfigFrom(kvs []string) Config {
-	c := Config{testTimeout: "5m", mutationTimeout: "4m"}
+	c := Config{testTimeout: "5m", mutationTimeout: "4m", deadline: "9m"}
 	for _, kv := range kvs {
 		k, v, _ := strings.Cut(kv, "=")
 		switch k {
@@ -817,6 +833,8 @@ func ConfigFrom(kvs []string) Config {
 			c.testTimeout = cmp.Or(v, c.testTimeout)
 		case "TODD_MUTATION_TIMEOUT":
 			c.mutationTimeout = cmp.Or(v, c.mutationTimeout)
+		case "TODD_DEADLINE":
+			c.deadline = cmp.Or(v, c.deadline)
 		case "TODD_EXEC":
 			c.execPrefix = v
 		default:
@@ -904,6 +922,9 @@ func run(c Config, dir, timeout string, argv []string) (stdout []byte, exit int,
 // runWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
 func runWithin(c Config, dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	if !c.until.IsZero() {
+		limit = min(limit, time.Until(c.until)) // the check's deadline (#82)
+	}
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir

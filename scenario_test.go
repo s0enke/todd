@@ -751,6 +751,33 @@ func TestAdd(t *testing.T) {
 	}
 }
 
+// A check whose commands would run past TODD_DEADLINE is denied todd-error
+// at the deadline, before the hook timeout cuts it off and the edit goes
+// through unjudged (#82).
+func TestCheckDeniedAtDeadline(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n",
+	})
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_DEADLINE=2s", "TODD_EXEC=sleep 10;"}
+
+	start := time.Now()
+	stdout, _ := todd(t, dir, "package calc\n\nfunc Add(a, b int) int { return a + b + 1 }\n", env, "check", dir, "calc.go")
+	took := time.Since(start)
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "TODD_DEADLINE") {
+		t.Errorf("got %s %q (reason %q), want deny todd-error naming TODD_DEADLINE", got.Verdict, got.Cause, got.Reason)
+	}
+	if took > 8*time.Second {
+		t.Errorf("took %s, want the check stopped at the 2s deadline", took)
+	}
+}
+
 // timeouts takes every "timeout" out of v (decoded JSON) and returns them,
 // in seconds.
 func timeouts(v any) (s []float64) {
