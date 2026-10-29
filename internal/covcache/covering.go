@@ -17,6 +17,17 @@ func Covering(units []lang.Unit, m lang.Mutant) []lang.Unit {
 	return out
 }
 
+// Green says the tree that map m maps is green: some unit ran and none
+// failed (#193).
+func Green(m lang.CoverageMap) bool {
+	for _, u := range m.Units {
+		if u.Failed {
+			return false
+		}
+	}
+	return len(m.Units) > 0
+}
+
 // FirstFailed is the first of units that failed in results, or zero.
 func FirstFailed(units []lang.Unit, results map[[2]string]bool) [2]string {
 	for _, u := range units {
