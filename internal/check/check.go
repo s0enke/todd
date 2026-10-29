@@ -25,8 +25,23 @@ import (
 )
 
 // Check is todd's harness-free core: may file (relative to the project
-// root) get this new content? The project is never changed.
+// root) get this new content? The project is never changed. A check that
+// takes longer than TODD_DEADLINE is denied, so it ends before the hook's
+// timeout lets the edit through unjudged (#82).
 func Check(l lang.Language, c Config, root, file, content string) judge.Verdict {
+	limit, err := time.ParseDuration(c.deadline)
+	if err != nil {
+		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
+	}
+	c.until = time.Now().Add(limit)
+	v := checkEdit(l, c, root, file, content)
+	if time.Now().After(c.until) {
+		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.deadline+"): raise it, and the hook's timeout above it")
+	}
+	return v
+}
+
+func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
@@ -724,7 +739,13 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	argv, report := l.Mutation(pkg, perMutant, funcs)
+	// A mutant's tests never get more than the whole run has left (#82); a
+	// bad TODD_MUTATION_TIMEOUT is reported below.
+	most, _ := time.ParseDuration(c.mutationTimeout)
+	if !c.until.IsZero() {
+		most = min(most, time.Until(c.until)) // the check's deadline
+	}
+	argv, report := l.Mutation(pkg, min(perMutant, most), funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
@@ -788,8 +809,11 @@ func testRun(l lang.Language, c Config, dir string, shadow bool, units []lang.Un
 type Config struct {
 	testTimeout     string
 	mutationTimeout string   // the whole mutation run
+	deadline        string   // the whole check (#82)
 	execPrefix      string   // put in front of every command todd runs; "" = host
 	env             []string // KEY=VALUE added to every command todd runs
+	// until is the deadline from the start of the check; zero outside one.
+	until time.Time
 }
 
 // LoadConfig reads the config from the process env (later also from
@@ -799,6 +823,7 @@ func LoadConfig() Config {
 		"TODD_TEST_TIMEOUT=" + os.Getenv("TODD_TEST_TIMEOUT"),
 		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
 		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
+		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
 	})
 }
 
@@ -806,7 +831,7 @@ func LoadConfig() Config {
 // (#174): TODD_* set the config (empty = default), every other pair goes
 // to each command todd runs.
 func ConfigFrom(kvs []string) Config {
-	c := Config{testTimeout: "5m", mutationTimeout: "4m"}
+	c := Config{testTimeout: "5m", mutationTimeout: "4m", deadline: "9m"}
 	for _, kv := range kvs {
 		k, v, _ := strings.Cut(kv, "=")
 		switch k {
@@ -814,6 +839,8 @@ func ConfigFrom(kvs []string) Config {
 			c.testTimeout = cmp.Or(v, c.testTimeout)
 		case "TODD_MUTATION_TIMEOUT":
 			c.mutationTimeout = cmp.Or(v, c.mutationTimeout)
+		case "TODD_DEADLINE":
+			c.deadline = cmp.Or(v, c.deadline)
 		case "TODD_EXEC":
 			c.execPrefix = v
 		default:
@@ -901,6 +928,9 @@ func run(c Config, dir, timeout string, argv []string) (stdout []byte, exit int,
 // runWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
 func runWithin(c Config, dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	if !c.until.IsZero() {
+		limit = min(limit, time.Until(c.until)) // the check's deadline (#82)
+	}
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir

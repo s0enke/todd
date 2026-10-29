@@ -1,6 +1,7 @@
 {
   "env": {
-    "TODD_EXEC": "docker compose -p todd-shadow run --rm -T go"
+    "TODD_EXEC": "docker compose -p todd-shadow run --rm -T go",
+    "TODD_DEADLINE": "29m"
   },
   "hooks": {
     "PreToolUse": [
@@ -10,7 +11,7 @@
           {
             "type": "command",
             "command": "todd hook pre || exit 2",
-            "timeout": 600
+            "timeout": 1800
           }
         ]
       }
