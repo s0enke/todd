@@ -584,17 +584,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	var lost []string
-	for m := range missed {
-		if was[m] {
-			lost = append(lost, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
-		}
-	}
-	if len(lost) > 0 {
-		sort.Strings(lost)
-		return judge.Denied("test-weakened", "after this test edit the tests no longer detect "+strings.Join(lost, ", ")+": keep the checks that detected these mutants")
-	}
-	return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	return judge.RefactorTests(missed, was)
 }
 
 // oldTestsKept: the edit to an existing test file keeps every old test and

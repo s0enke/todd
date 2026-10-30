@@ -34,6 +34,37 @@ func TestOverImplemented(t *testing.T) {
 	}
 }
 
+// A green -> green test edit (Q56) loses a mutant the tests after it miss
+// and the tests before it detected.
+func TestRefactorTests(t *testing.T) {
+	a3 := lang.Mutant{File: "a.go", Line: 3, Mutator: "arithmetic/base"}
+	a9 := lang.Mutant{File: "a.go", Line: 9, Mutator: "branch/if"}
+	b1 := lang.Mutant{File: "b.go", Line: 1, Mutator: "statement/remove"}
+	allow := Verdict{Verdict: "allow", Cause: "refactor", After: "green"}
+	for _, c := range []struct {
+		name        string
+		missed, was map[lang.Mutant]bool
+		want        Verdict
+	}{
+		{"none missed", nil, map[lang.Mutant]bool{a3: true}, allow},
+		{"missed ones are old survivors", map[lang.Mutant]bool{b1: true}, map[lang.Mutant]bool{a3: true, b1: false}, allow},
+		{"one lost", map[lang.Mutant]bool{a9: true}, map[lang.Mutant]bool{a9: true}, Verdict{
+			Verdict: "deny", Cause: "test-weakened",
+			Reason: "after this test edit the tests no longer detect a.go:9 branch/if: keep the checks that detected these mutants",
+		}},
+		{"two lost, in order", map[lang.Mutant]bool{a9: true, a3: true, b1: true}, map[lang.Mutant]bool{a3: true, a9: true}, Verdict{
+			Verdict: "deny", Cause: "test-weakened",
+			Reason: "after this test edit the tests no longer detect a.go:3 arithmetic/base, a.go:9 branch/if: keep the checks that detected these mutants",
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := RefactorTests(c.missed, c.was); got != c.want {
+				t.Errorf("got %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
 func TestRefactor(t *testing.T) {
 	if got := Refactor(nil); got != (Verdict{Verdict: "allow", Cause: "refactor", After: "green"}) {
 		t.Errorf("no survivors: got %+v, want allow refactor, after green", got)
