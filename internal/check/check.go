@@ -179,12 +179,8 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			covering := covcache.Covering(cov.Units, m)
-			among := covering // the units the run runs
-			switch {
-			case slices.Contains(cov.Embedded, filepath.Clean(m.File)):
-				covering, among = nil, cov.Units // all tests
-			case len(covering) == 0:
+			p := covcache.PlanFor(cov, m, killers[m.ID])
+			if p.Skip {
 				survives[i] = true
 				return
 			}
@@ -197,19 +193,15 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			}
 			set := maps.Clone(files)
 			set[filepath.Clean(m.File)] = mutated
-			if k := slices.IndexFunc(among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killers[m.ID] }); k >= 0 {
-				result, results, problem := unitsResult(l, c, root, set, among[k:k+1]) // alone, first
+			if p.Alone != nil {
+				result, results, problem := unitsResult(l, c, root, set, p.Alone)
 				if problem != "" || result != lang.Green {
-					problems[i], detected[i] = problem, covcache.FirstFailed(among[k:k+1], results)
+					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
 					return
 				}
-				among = slices.Delete(slices.Clone(among), k, k+1)
-				if covering != nil {
-					covering = among
-				}
 			}
-			result, results, problem := unitsResult(l, c, root, set, covering)
-			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(among, results)
+			result, results, problem := unitsResult(l, c, root, set, p.Rest)
+			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
 		}()
 	}
 	wg.Wait()
