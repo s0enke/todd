@@ -126,6 +126,10 @@ type Language interface {
 	// ChangedFuncs names the functions of src that hold a changed line, or
 	// nil for the whole package (new file, change outside any function).
 	ChangedFuncs(src []byte, changed map[int]bool) ([]string, error)
+	// StatementLines maps each line of a statement to the line the
+	// statement starts on, where coverage counts it (#260); lines outside
+	// statements are absent.
+	StatementLines(src []byte) (map[int]int, error)
 	// Mutation runs mutation testing on the production files of the package
 	// in dir (relative to the project root), each mutant's tests with this
 	// timeout; only the functions funcs unless funcs is nil. It writes its
