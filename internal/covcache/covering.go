@@ -2,6 +2,7 @@ package covcache
 
 import (
 	"path/filepath"
+	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -36,6 +37,36 @@ func FirstFailed(units []lang.Unit, results map[[2]string]bool) [2]string {
 		}
 	}
 	return [2]string{}
+}
+
+// Plan is how one mutant meets the project's tests (#118, #230, Q68).
+type Plan struct {
+	Skip  bool        // no unit ran the mutant's line: it survives without a run
+	Alone []lang.Unit // the unit that last detected it, run first by itself
+	Rest  []lang.Unit // run next; nil: all tests
+	Among []lang.Unit // the units Rest runs, to tell the one that detects it
+}
+
+// PlanFor plans mutant m against map cov; killer last detected m. A mutant
+// in an embedded file meets all tests: a copy of it may run where coverage
+// cannot see.
+func PlanFor(cov lang.CoverageMap, m lang.Mutant, killer [2]string) Plan {
+	covering := Covering(cov.Units, m)
+	p := Plan{Rest: covering, Among: covering}
+	switch {
+	case slices.Contains(cov.Embedded, filepath.Clean(m.File)):
+		p.Rest, p.Among = nil, cov.Units
+	case len(covering) == 0:
+		return Plan{Skip: true}
+	}
+	if k := slices.IndexFunc(p.Among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killer }); k >= 0 {
+		p.Alone = p.Among[k : k+1]
+		p.Among = slices.Delete(slices.Clone(p.Among), k, k+1)
+		if p.Rest != nil {
+			p.Rest = p.Among
+		}
+	}
+	return p
 }
 
 // ranLine says whether blocks hold the line of mutant m.

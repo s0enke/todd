@@ -2,6 +2,7 @@ package covcache
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -29,6 +30,48 @@ func TestCovering(t *testing.T) {
 			}
 			if !slices.Equal(got, c.want) {
 				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// A mutant meets the units that ran its line, or all tests in an embedded
+// file; the unit that last detected it runs first, alone (#118, #230, Q68).
+func TestPlanFor(t *testing.T) {
+	add := lang.Unit{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}
+	sub := lang.Unit{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}}
+	mul := lang.Unit{Package: "calc", Test: "TestMul", Ran: []lang.Block{{File: "mul.go", From: 1, To: 9}}}
+	cov := lang.CoverageMap{Units: []lang.Unit{add, sub, mul}, Embedded: []string{"web/page.html"}}
+	show := func(us []lang.Unit) string { // nil: all tests
+		if us == nil {
+			return "nil"
+		}
+		var names []string
+		for _, u := range us {
+			names = append(names, u.Test)
+		}
+		return "[" + strings.Join(names, " ") + "]"
+	}
+	for _, c := range []struct {
+		name               string
+		m                  lang.Mutant
+		killer             [2]string
+		skip               bool
+		alone, rest, among string
+	}{
+		{"no unit ran the line", lang.Mutant{File: "calc.go", Line: 9}, [2]string{}, true, "nil", "nil", "nil"},
+		{"the units that ran it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
+		{"its killer first", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestSub"}, false, "[TestSub]", "[TestAdd]", "[TestAdd]"},
+		{"its killer alone ran it", lang.Mutant{File: "calc.go", Line: 3}, [2]string{"calc", "TestAdd"}, false, "[TestAdd]", "[]", "[]"},
+		{"killer did not run it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestMul"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
+		{"killer in another package", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"other", "TestSub"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
+		{"embedded file", lang.Mutant{File: "./web/page.html", Line: 2}, [2]string{}, false, "nil", "nil", "[TestAdd TestSub TestMul]"},
+		{"embedded file, killer first", lang.Mutant{File: "web/page.html", Line: 2}, [2]string{"calc", "TestMul"}, false, "[TestMul]", "nil", "[TestAdd TestSub]"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := PlanFor(cov, c.m, c.killer)
+			if got := [4]any{p.Skip, show(p.Alone), show(p.Rest), show(p.Among)}; got != [4]any{c.skip, c.alone, c.rest, c.among} {
+				t.Errorf("got skip, alone, rest, among %v, want %v", got, [4]any{c.skip, c.alone, c.rest, c.among})
 			}
 		})
 	}
