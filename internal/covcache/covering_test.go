@@ -35,6 +35,29 @@ func TestCovering(t *testing.T) {
 	}
 }
 
+// A changed line counts by its statement's start line; a start line no unit
+// ran is unrun, once, in order (#260). Lines outside statements never are.
+func TestUnrun(t *testing.T) {
+	units := []lang.Unit{{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}}
+	stmts := map[int]int{3: 3, 4: 3, 7: 7, 8: 8, 9: 8, 12: 12}
+	for _, c := range []struct {
+		name    string
+		changed map[int]bool
+		want    []int
+	}{
+		{"covered statement, line after its start", map[int]bool{4: true}, nil},
+		{"line outside statements", map[int]bool{6: true}, nil},
+		{"unrun statements, one over two lines", map[int]bool{4: true, 6: true, 7: true, 8: true, 9: true}, []int{7, 8}},
+		{"new file: every statement", nil, []int{7, 8, 12}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Unrun(units, "./calc.go", c.changed, stmts); !slices.Equal(got, c.want) {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 // A mutant meets the units that ran its line, or all tests in an embedded
 // file; the unit that last detected it runs first, alone (#118, #230, Q68).
 func TestPlanFor(t *testing.T) {
