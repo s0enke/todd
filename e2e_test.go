@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-
 	"strings"
 	"testing"
 	"time"
@@ -18,9 +17,10 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 )
 
-// Scenario tests run todd on a temp git repo with a Go fixture project.
-// `todd check` runs in-process (#174), with the real tools; the hook, the
-// CLI and `todd result` go through the real todd binary.
+// End-to-end tests run todd on a temp git repo with a Go fixture project,
+// through the real todd binary: the hook, the CLI and `todd result`. Tests
+// of `todd check` in-process are in plumbing_test.go (#139, #174); the
+// helpers here serve both.
 
 var toddBin string
 

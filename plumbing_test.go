@@ -14,6 +14,11 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 )
 
+// Plumbing tests run `todd check` in-process (#174, Q65) on a temp git repo
+// with a Go fixture project and the real tools: runs, processes, timeouts,
+// TODD_EXEC, test selection, mutation passes. Which verdict a change gets is
+// the corpus's job (corpus_test.go); the helpers are in e2e_test.go.
+
 // A production edit on broken code that makes the tests hang is denied
 // (#76): after a timeout no test can say red.
 func TestProdEditFromAmberToTimeoutDenied(t *testing.T) {
