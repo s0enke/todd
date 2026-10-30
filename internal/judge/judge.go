@@ -52,6 +52,16 @@ func Refactor(left []lang.Mutant) Verdict {
 	return Denied("untested-change", "no test detects "+listed(left)+": first write a test that tells the change apart")
 }
 
+// Unrun judges a production edit whose changed statements at lines
+// (file:line) no test runs (#260), on a tree that was green before or not.
+func Unrun(green bool, lines []string) Verdict {
+	list := strings.Join(lines, ", ")
+	if green {
+		return Denied("untested-change", "no test runs "+list+": first write a test that runs the change")
+	}
+	return Denied("over-implemented", "this edit does more than the tests demand: no test runs "+list+": delete that code or first write a test that needs it")
+}
+
 // RefactorTests judges a green -> green test edit (#12, Q56): missed are
 // the mutants the tests after it do not detect, was says which the tests
 // before it detected; a mutant in both is lost.

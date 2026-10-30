@@ -65,6 +65,23 @@ func TestRefactorTests(t *testing.T) {
 	}
 }
 
+// A changed statement no test runs is denied without mutation (#260):
+// over-implemented on the way to green, untested-change in a refactor.
+func TestUnrun(t *testing.T) {
+	lines := []string{"a.go:3", "b.go:9"}
+	for _, c := range []struct {
+		green bool
+		want  Verdict
+	}{
+		{false, Verdict{Verdict: "deny", Cause: "over-implemented", Reason: "this edit does more than the tests demand: no test runs a.go:3, b.go:9: delete that code or first write a test that needs it"}},
+		{true, Verdict{Verdict: "deny", Cause: "untested-change", Reason: "no test runs a.go:3, b.go:9: first write a test that runs the change"}},
+	} {
+		if got := Unrun(c.green, lines); got != c.want {
+			t.Errorf("green %v: got %+v, want %+v", c.green, got, c.want)
+		}
+	}
+}
+
 func TestRefactor(t *testing.T) {
 	if got := Refactor(nil); got != (Verdict{Verdict: "allow", Cause: "refactor", After: "green"}) {
 		t.Errorf("no survivors: got %+v, want allow refactor, after green", got)
