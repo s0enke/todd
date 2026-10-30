@@ -1396,8 +1396,9 @@ func TestProdEditOnAmberRunsAffectedTestsOnce(t *testing.T) {
 }
 
 // A test refactor with no production change runs only the affected tests
-// (ADR 0007, #187): the tests of another package never run. Its test
-// leaves a marker file when it runs.
+// (ADR 0007, #187): the tests of another package never run, except in the
+// map of HEAD that a clean tree's first edit builds (#259). Its test leaves
+// a marker file when it runs without coverage.
 func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
 	t.Parallel()
 	test := func(name string) string {
@@ -1406,7 +1407,7 @@ func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
 	dir := fixture(t, map[string]string{
 		"calc.go":             prodAdd,
 		"calc_test.go":        test("TestAdd"),
-		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
 	})
 	mark := filepath.Join(t.TempDir(), "other-ran")
 

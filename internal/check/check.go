@@ -468,6 +468,9 @@ func unitsResult(l lang.Language, c Config, root string, files map[string]string
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or unscaffolded, or pass as a refactor step.
 func checkTest(l lang.Language, c Config, root, file, content string) judge.Verdict {
+	if cycle.Clean(root) {
+		_, _ = beforeResult(l, c, root) // saves the map of HEAD for the edits after it (#259)
+	}
 	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)

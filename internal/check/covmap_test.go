@@ -3,6 +3,8 @@ package check
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -38,6 +40,38 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 	sum := sha256.Sum256([]byte(calc("a * b")))
 	if !ok || head.Tree.Files["calc.go"] != hex.EncodeToString(sum[:]) {
 		t.Errorf("map of HEAD has calc.go %q (found %v), want the clean tree's", head.Tree.Files["calc.go"], ok)
+	}
+}
+
+// A test edit on a clean tree saves the map of HEAD too (#259), so the
+// production edit after it runs only the tests it affects. TestOther, in a
+// package that never runs calc, leaves a marker file when it runs outside
+// the map's coverage runs.
+func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	mark := filepath.Join(t.TempDir(), "other-ran")
+	t.Setenv("TODD_MARK", mark)
+	root := committed(t, map[string]string{
+		"go.mod":              "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":             "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	l, c := golang.Go{}, LoadConfig()
+	mulTest := "package calc\n\nimport \"testing\"\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n"
+	if v := Check(l, c, root, "mul_test.go", mulTest); v.Verdict != "allow" {
+		t.Fatalf("test edit: %+v", v)
+	}
+	writeFile(t, filepath.Join(root, "mul_test.go"), mulTest)
+
+	v := Check(l, c, root, "mul.go", "package calc\n\nfunc Mul(a, b int) int { return 0 }\n")
+
+	if v.Verdict != "allow" {
+		t.Fatalf("production edit: %+v", v)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want only the tests the production edit affects")
 	}
 }
 
