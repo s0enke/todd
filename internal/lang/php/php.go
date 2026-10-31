@@ -15,9 +15,16 @@ func parse(junit []byte) (lang.Result, string) {
 	var report struct {
 		Suites []struct {
 			Failures int `xml:"failures,attr"`
+			Errors   int `xml:"errors,attr"`
 		} `xml:"testsuite"`
 	}
 	_ = xml.Unmarshal(junit, &report)
+	// An error in any suite makes the run amber, as in Go.
+	for _, s := range report.Suites {
+		if s.Errors > 0 {
+			return lang.Amber, "panic"
+		}
+	}
 	for _, s := range report.Suites {
 		if s.Failures > 0 {
 			return lang.Red, ""

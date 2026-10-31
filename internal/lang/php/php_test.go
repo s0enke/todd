@@ -17,6 +17,12 @@ func TestParse(t *testing.T) {
 	}{
 		{"failure", lang.Red, ""},
 		{"green", lang.Green, ""},
+		// An exception the test did not expect: PHP's panic.
+		{"error", lang.Amber, "panic"},
+		{"warning", lang.Amber, "panic"},
+		// Codeception writes an <error> for a useless test, but its suite
+		// counts no error and the run passes.
+		{"useless", lang.Green, ""},
 	} {
 		t.Run(c.sample, func(t *testing.T) {
 			xml, err := os.ReadFile("testdata/" + c.sample + ".xml")
