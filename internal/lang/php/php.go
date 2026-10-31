@@ -15,7 +15,8 @@ type PHP struct {
 }
 
 // Classify: everything under tests/ is test code, helpers and fixtures
-// included.
+// included. ponytail: tests/ is hardcoded; a project that keeps its tests
+// elsewhere needs codeception.yml's paths.tests or a todd.yaml key (#13).
 func (PHP) Classify(path string) lang.Kind {
 	switch {
 	case strings.HasPrefix(path, "tests/"):
