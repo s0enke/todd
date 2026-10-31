@@ -15,7 +15,7 @@ x-go: &go
 services:
   go:
     <<: *go
-    image: golang:1.24-bookworm
+    image: golang:1.26-bookworm # mutago needs Go >= 1.26.6: no toolchain download per run
   lint:
     <<: *go
     image: golangci/golangci-lint:v2.15.0
