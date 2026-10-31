@@ -1,5 +1,9 @@
 # Toolchain for todd: make, CI and todd itself (TODD_EXEC) run through it.
 x-go: &go
+  # All todd containers share one cgroup: limits in /etc/systemd/system/todd.slice
+  # (CPU weight and quota, memory) keep the host responsive; without that file
+  # the slice has no limits.
+  cgroup_parent: todd.slice
   working_dir: /w
   volumes:
     - .:/w
