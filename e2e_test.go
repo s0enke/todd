@@ -280,6 +280,35 @@ func TestSub(t *testing.T) {
 	wantAllow(t, stdout, "todd allow: unscaffolded · after: red")
 }
 
+// A production edit on red that adds code no test demands is denied through
+// the hook (#139). The scenarios are in the corpus (over-implemented/*).
+func TestOverImplementedEditThroughHook(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go": "package calc\n\nfunc Sub(a, b int) int { return 7 }\n",
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestSub(t *testing.T) {
+	if Sub(5, 3) != 2 {
+		t.Fatal("want 2")
+	}
+}
+`,
+	})
+
+	stdout, code := hookPre(t, dir, testEditPayload(dir, "calc.go",
+		"func Sub(a, b int) int { return 7 }",
+		"func Sub(a, b int) int {\n\tif a < 0 || b < 0 {\n\t\treturn 0\n\t}\n\treturn a - b\n}"),
+		"TODD_TEST_TIMEOUT=60s")
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	wantCause(t, stdout, "over-implemented")
+}
+
 // Amber: tests fail, but not on an assertion. A panic lets a production
 // edit pass through (#76). All four amber cases run in-process in
 // TestProdEditOnAmberTree (#139).
