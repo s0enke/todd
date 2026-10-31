@@ -9,15 +9,8 @@ At least one test ran and failed on an assertion. Unlocks production edits that 
 _Avoid_: failing (too broad)
 
 **Amber**:
-Tests broke without an assertion failure: compile error, panic, timeout, or zero tests ran. The "unreal red".
-_Avoid_: red, error
-
-**Unscaffolded**:
-Amber only because the production code does not fit the test yet (a declaration the test uses is missing or has another signature). The only amber that allows production edits: scaffolding, until the tests are red.
-_Avoid_: missing symbol (that is one way a compiler shows it), compile red
-
-**Scaffold**:
-A production edit made while unscaffolded that only makes the test fit (declarations, trivial bodies such as a literal return). Must end red or still unscaffolded, never green.
+Tests broke without an assertion failure: compile error, panic, timeout, or zero tests ran. The "unreal red". Amber from broken code (the tests do not build, or a test crashed) allows test and production edits that do not end green, so a test may call code that does not exist yet. Amber where no test can say red (zero tests, a timeout) allows none.
+_Avoid_: red, error, unscaffolded (merged into amber)
 
 **Green**:
 Every affected test ran and passed. CI's green is every test.
@@ -109,7 +102,7 @@ One change in a scenario (a file edited, written or deleted) plus its expected v
 What todd decides about one step: allow or deny, always with a cause.
 
 **Cause**:
-The language-neutral reason for a verdict, from a fixed list (e.g. red, unscaffolded, green, amber/syntax-error, amber/panic). The same step gets the same cause in every language.
+The language-neutral reason for a verdict, from a fixed list (e.g. red, green, amber/compile-error, amber/panic). The same step gets the same cause in every language.
 _Avoid_: reason (that is the prose todd shows around the cause)
 
 **Fixture**:
