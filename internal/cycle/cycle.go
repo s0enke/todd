@@ -11,13 +11,18 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// headFile is file as it is at git HEAD in root.
+func headFile(root, file string) ([]byte, error) {
+	show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(file))
+	show.Dir = root
+	return show.Output()
+}
+
 // ChangedLines are the lines of file that content changes against the file
 // at git HEAD (the last commit counts as green, Q57), or nil for all lines
 // when HEAD has no such file.
 func ChangedLines(root, file, content string) (map[int]bool, string) {
-	show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(file))
-	show.Dir = root
-	head, err := show.Output()
+	head, err := headFile(root, file)
 	if err != nil {
 		return nil, ""
 	}
