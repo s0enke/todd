@@ -1,6 +1,7 @@
 package cycle
 
 import (
+	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -17,8 +18,8 @@ type Target struct {
 
 // Scope is what the cycle's production changes ask the mutation tool to
 // mutate (Q33, Q61): a target per package, none for a package whose changes
-// only delete lines, and the changed lines per file (nil: all) that
-// survivors are counted on.
+// only delete lines or touch comments and formatting (#271), and the
+// changed lines per file (nil: all) that survivors are counted on.
 type Scope struct {
 	Packages map[string]Target
 	Lines    map[string]map[int]bool
@@ -41,8 +42,12 @@ func ScopeOf(l lang.Language, root, file, content string) (Scope, string) {
 		if problem != "" {
 			return Scope{}, problem
 		}
+		if head, err := headFile(root, f); err == nil {
+			changed = codeLines(l, head, []byte(files[f]), changed)
+		}
 		s.Lines[f] = changed
-		// Only deleted lines leave none for a mutant to survive on.
+		// Only deleted lines, comments or formatting leave none for a mutant
+		// to survive on.
 		if changed == nil || len(changed) > 0 {
 			names, _ := l.ChangedFuncs([]byte(files[f]), changed) // unreadable: nil, the whole package
 			pkg := filepath.Dir(f)
@@ -55,4 +60,27 @@ func ScopeOf(l lang.Language, root, file, content string) (Scope, string) {
 		}
 	}
 	return s, ""
+}
+
+// codeLines are the changed lines that change code as the adapter's shape
+// sees it (#271): with skeleton and imports as at head, only the lines of a
+// function whose body changed, or a new one; comments and formatting count
+// as unchanged. Otherwise, or if a version does not parse, changed.
+func codeLines(l lang.Language, head, src []byte, changed map[int]bool) map[int]bool {
+	was, err1 := l.Shape(head)
+	is, err2 := l.Shape(src)
+	if errors.Join(err1, err2) != nil || was.Skeleton != is.Skeleton || was.Imports != is.Imports {
+		return changed
+	}
+	out := map[int]bool{}
+	for k, f := range is.Funcs {
+		if g, ok := was.Funcs[k]; !ok || g.Body != f.Body {
+			for line := range changed {
+				if f.From <= line && line <= f.To {
+					out[line] = true
+				}
+			}
+		}
+	}
+	return out
 }
