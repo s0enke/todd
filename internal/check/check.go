@@ -49,7 +49,11 @@ func CheckTree(l lang.Language, c Config, root, base string) judge.Verdict {
 	if verify.Run() != nil {
 		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
 	}
-	if r, _, _ := shadowResult(l, c, root, nil); r != lang.Green {
+	r, _, problem := shadowResult(l, c, root, nil)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if r != lang.Green {
 		return judge.Denied(r.String(), "a checkpoint needs a green tree: make the tests pass, then check again")
 	}
 	files := cycle.ChangedFiles(l, root, lang.Production)

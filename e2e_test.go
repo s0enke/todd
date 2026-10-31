@@ -1038,15 +1038,18 @@ func TestCheckTree(t *testing.T) {
 	for _, c := range []struct {
 		name, testFile, base, verdict, cause string
 		code                                 int
+		env                                  []string
 	}{
-		{"tree green, nothing changed", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0},
-		{"tree red", test("Add(2, 3) != 6"), "HEAD", "deny", "red", 1},
-		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2},
+		{"tree green, nothing changed", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0, nil},
+		{"tree red", test("Add(2, 3) != 6"), "HEAD", "deny", "red", 1, nil},
+		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2, nil},
+		// A broken exec prefix is todd's error, not a tree that fails (#276).
+		{"tests cannot run", test("Add(2, 3) != 5"), "HEAD", "deny", "todd-error", 2, []string{"TODD_EXEC=false"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
 
-			stdout, code := toddExec(t, dir, "", nil, "check-tree", c.base)
+			stdout, code := toddExec(t, dir, "", c.env, "check-tree", c.base)
 
 			var got struct{ Verdict, Cause, Reason, After string }
 			dec := json.NewDecoder(strings.NewReader(stdout))
