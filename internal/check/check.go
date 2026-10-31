@@ -361,6 +361,11 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 		var r lang.Result
 		var cause string
 		r, cause, stdout, problem = testRun(l, c, shadow, true, units)
+		if units != nil && r == lang.Amber && cause == "zero-tests" {
+			// None of them is left, e.g. a package's last test deleted (#277):
+			// all tests say whether the project has any.
+			r, cause, stdout, problem = testRun(l, c, shadow, true, nil)
+		}
 		maps.Copy(s.Units, l.UnitResults(stdout))
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
