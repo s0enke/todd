@@ -1,6 +1,7 @@
 package covcache
 
 import (
+	"maps"
 	"path/filepath"
 	"slices"
 
@@ -37,6 +38,25 @@ func FirstFailed(units []lang.Unit, results map[[2]string]bool) [2]string {
 		}
 	}
 	return [2]string{}
+}
+
+// Unrun are the start lines, in order, of the statements on changed lines
+// of file (nil: every line) that no unit ran (#260); stmts maps a line to
+// its statement's start line (lang's StatementLines).
+func Unrun(units []lang.Unit, file string, changed map[int]bool, stmts map[int]int) []int {
+	starts := map[int]bool{}
+	for line, start := range stmts {
+		if changed == nil || changed[line] {
+			starts[start] = true
+		}
+	}
+	var out []int
+	for _, s := range slices.Sorted(maps.Keys(starts)) {
+		if len(Covering(units, lang.Mutant{File: file, Line: s})) == 0 {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // Plan is how one mutant meets the project's tests (#118, #230, Q68).
