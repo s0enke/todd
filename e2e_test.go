@@ -352,6 +352,7 @@ func TestAdd(t *testing.T) {
 		name, old, new, want string // want "todd allow: ..." = allow hint, else deny cause
 	}{
 		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, "todd allow: refactor · after: green"},
+		{"ends green, a mutant lost", "if Add(2, 3) != 5 {", "t.Skip(\"later\")\n\tif Add(2, 3) != 5 {", "test-weakened"},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", "todd allow: red · after: red"},
 		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber/type-error"},
 		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber/syntax-error"},
