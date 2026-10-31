@@ -323,7 +323,7 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 				whole = append(whole, u.Package)
 			}
 		}
-		cov = covcache.Merge(covcache.Moved(cached.Map, cached.Tree, now), cov, whole...)
+		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	return cov, false, ""

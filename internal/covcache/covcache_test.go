@@ -12,7 +12,7 @@ import (
 )
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
-// TestSub ran Sub. Package calc/sub lives in sub.
+// TestSub ran Sub, both in calc_test.go. Package calc/sub lives in sub.
 func cached() Cache {
 	return Cache{
 		Tree: Tree{
@@ -21,6 +21,7 @@ func cached() Cache {
 				"Add": {Body: "add1", From: 3, To: 5},
 				"Sub": {Body: "sub1", From: 7, To: 9},
 			}}},
+			Tests: map[string]TestFile{"calc_test.go": {NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}}},
 		},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
@@ -47,20 +48,35 @@ func TestStale(t *testing.T) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: n.Shapes["calc.go"].Funcs}
 		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
-		// Tests and other files: the package of their dir (the longest
-		// match) re-runs whole (Test "").
-		{"test file", func(n *Tree) { n.Files["calc_test.go"] = "t2" }, []string{"calc:"}, false},
+		// A test file whose tests alone changed: the units of those tests
+		// (#227).
+		{"one test's body", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			n.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
+		}, []string{"calc:TestAdd"}, false},
+		{"new test", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			n.Tests["calc_test.go"].Tests["TestMul"] = "tm1"
+		}, []string{"calc:TestMul"}, false},
+		// A test gone: the package re-runs whole, so its unit leaves the map.
+		{"test gone", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+		}, []string{"calc:"}, false},
+		// Test files with other changes (helpers, imports) and other files:
+		// the package of their dir (the longest match) re-runs whole (Test "").
+		{"test file", func(n *Tree) { changeHelpers(n, "calc_test.go") }, []string{"calc:"}, false},
 		{"other file", func(n *Tree) { n.Files["README"] = "r2" }, []string{"calc:"}, false},
 		{"new file", func(n *Tree) { n.Files["data.txt"] = "d1" }, []string{"calc:"}, false},
 		{"file gone", func(n *Tree) { delete(n.Files, "README") }, []string{"calc:"}, false},
 		{"file of a package below", func(n *Tree) { n.Files["sub/sub_test.go"] = "u2" }, []string{"calc/sub:"}, false},
 		{"file below a package", func(n *Tree) { n.Files["sub/testdata/in.txt"] = "i1" }, []string{"calc/sub:"}, false},
 		{"files of two packages", func(n *Tree) {
-			n.Files["calc_test.go"] = "t2"
+			changeHelpers(n, "calc_test.go")
 			n.Files["sub/sub_test.go"] = "u2"
 		}, []string{"calc:", "calc/sub:"}, false},
 		{"test file and body of one package", func(n *Tree) {
-			n.Files["calc_test.go"] = "t2"
+			changeHelpers(n, "calc_test.go")
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:"}, false},
@@ -117,6 +133,72 @@ func TestStale(t *testing.T) {
 	}
 }
 
+// A test with data sets is only its data sets in the map (#156). Changed,
+// it re-runs by its name, once: that runs each of its data sets of now
+// (#227).
+func TestStaleTestWithDataSets(t *testing.T) {
+	old := cached()
+	old.Map.Units[0].Test = "TestAdd/one"
+	now := cached().Tree
+	now.Files["calc_test.go"] = "t2"
+	now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
+
+	stale, _ := Stale(old, now)
+
+	var got []string
+	for _, u := range stale {
+		got = append(got, u.Test)
+	}
+	if want := []string{"TestAdd"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A data set that ran changed code re-runs with its changed test, not
+// beside it: the test's run already re-runs it (#227). With its test
+// unchanged, it re-runs alone.
+func TestStaleDataSetThatRanChangedCode(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		testChanged bool
+		want        []string
+	}{
+		{"test changed", true, []string{"TestSub", "TestAdd"}},
+		{"test unchanged", false, []string{"TestAdd/one", "TestSub"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			old := cached()
+			old.Map.Units[0].Test = "TestAdd/one" // ran Add
+			now := cached().Tree
+			now.Files["calc.go"] = "h2"
+			now.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add2", From: 3, To: 5}
+			now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 9}
+			if c.testChanged {
+				now.Files["calc_test.go"] = "t2"
+				now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
+			}
+
+			stale, _ := Stale(old, now)
+
+			var got []string
+			for _, u := range stale {
+				got = append(got, u.Test)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// changeHelpers changes the test file at p outside its tests.
+func changeHelpers(n *Tree, p string) {
+	n.Files[p] += "'"
+	f := n.Tests[p]
+	f.NonTests += "'"
+	n.Tests[p] = f
+}
+
 // A file in no package's dir (the root holds none) rebuilds the map.
 // A change the map cannot answer names its package: its importers' tests
 // run (Q66).
@@ -134,6 +216,19 @@ func TestStaleFileInNoPackage(t *testing.T) {
 	old.Map.Packages = map[string]string{"calc/sub": "sub"}
 	now := cached().Tree
 	now.Files["README"] = "r2"
+
+	if _, all := Stale(old, now); !all {
+		t.Error("not all stale")
+	}
+}
+
+// A new package whose path no known package tells rebuilds the map.
+func TestStaleNewPackageOfUnknownPath(t *testing.T) {
+	old := cached()
+	old.Map.Packages = map[string]string{"other": "sub"}
+	now := cached().Tree
+	now.Files["mul/mul.go"] = "m1"
+	now.Shapes["mul/mul.go"] = lang.Shape{}
 
 	if _, all := Stale(old, now); !all {
 		t.Error("not all stale")
@@ -216,7 +311,7 @@ func TestScan(t *testing.T) {
 	root := t.TempDir()
 	for path, src := range map[string]string{
 		"calc.go":         "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go":    "package calc\n",
+		"calc_test.go":    calcTest,
 		"testdata/in.txt": "x",
 		"sub/sub.go":      "package sub\n",
 	} {
@@ -244,6 +339,33 @@ func TestScan(t *testing.T) {
 	}
 	if _, ok := got.Shapes["calc.go"].Funcs["Add"]; !ok {
 		t.Errorf("calc.go shape %+v has no Add", got.Shapes["calc.go"])
+	}
+	tests, _ := golang.Go{}.Tests([]byte(calcTest))
+	nonTests, _ := golang.Go{}.NonTests([]byte(calcTest))
+	if want := map[string]TestFile{"calc_test.go": {NonTests: nonTests, Tests: tests}}; !maps.EqualFunc(got.Tests, want, func(a, b TestFile) bool {
+		return a.NonTests == b.NonTests && maps.Equal(a.Tests, b.Tests)
+	}) {
+		t.Errorf("tests %+v, want the test files' %+v (#227)", got.Tests, want)
+	}
+}
+
+const calcTest = "package calc\n\nfunc helper() {}\n\nfunc TestAdd(t *testing.T) {}\n"
+
+// A test file that does not parse has no tests to compare: a change to it
+// re-runs its package whole, as before #227.
+func TestScanTestFileThatDoesNotParse(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte("package calc\n\nfunc TestAdd(t *testing.T) {\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Scan(root, golang.Go{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, ok := got.Tests["calc_test.go"]; ok {
+		t.Errorf("tests %+v of a file that does not parse", f)
 	}
 }
 
@@ -362,6 +484,26 @@ func TestMoved(t *testing.T) {
 	delete(is.Shapes["calc.go"].Funcs, "Add")
 	if got := Moved(c.Map, c.Tree, is); !slices.Equal(got.Units[0].Ran, c.Map.Units[0].Ran) {
 		t.Errorf("Add removed: TestAdd ran %v, want %v", got.Units[0].Ran, c.Map.Units[0].Ran)
+	}
+}
+
+// Forget drops the units asked to re-run, each test's data sets with it
+// (#156): the re-run returns those of now, so a data set renamed or a test
+// turned into a table leaves no old unit behind (#227).
+func TestForget(t *testing.T) {
+	m := lang.CoverageMap{Units: []lang.Unit{
+		{Package: "calc", Test: "TestAdd/neg"}, {Package: "calc", Test: "TestAdd/pos"}, {Package: "calc", Test: "TestAddX"},
+		{Package: "calc", Test: "TestSub"}, {Package: "calc", Test: "TestMul"}, {Package: "calc/two", Test: "TestAdd/neg"},
+	}}
+
+	got := Forget(m, []lang.Unit{{Package: "calc", Test: "TestAdd"}, {Package: "calc", Test: "TestSub"}})
+
+	var names []string
+	for _, u := range got.Units {
+		names = append(names, u.Package+":"+u.Test)
+	}
+	if want := []string{"calc:TestAddX", "calc:TestMul", "calc/two:TestAdd/neg"}; !slices.Equal(names, want) {
+		t.Errorf("got %v, want %v", names, want)
 	}
 }
 
