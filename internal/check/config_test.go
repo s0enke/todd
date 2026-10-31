@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/golang"
 )
 
@@ -79,5 +80,20 @@ func TestBadDeadlineDenied(t *testing.T) {
 	_, bad := time.ParseDuration("soon")
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "TODD_DEADLINE") || !strings.Contains(v.Reason, bad.Error()) {
 		t.Errorf("got %+v, want deny todd-error naming TODD_DEADLINE and %q", v, bad)
+	}
+}
+
+// No language (no manifest marks a project root, #278) denies every edit
+// and every checkpoint as todd's own error: nothing can run the tests.
+func TestNoLanguageDenied(t *testing.T) {
+	root := committed(t, map[string]string{"calc.go": "package calc\n"})
+
+	for name, v := range map[string]judge.Verdict{
+		"check":      Check(nil, LoadConfig(), root, "calc.go", "package calc\n\nvar x = 1\n"),
+		"check-tree": CheckTree(nil, LoadConfig(), root, "HEAD"),
+	} {
+		if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "project root") {
+			t.Errorf("%s: got %+v, want deny todd-error naming the project root", name, v)
+		}
 	}
 }

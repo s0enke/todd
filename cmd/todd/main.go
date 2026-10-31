@@ -17,19 +17,22 @@ import (
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "result" {
-		check.PrintResult(golang.Go{}, check.LoadConfig(), os.Args[2])
+		l, _ := languageAt(os.Args[2])
+		check.PrintResult(l, check.LoadConfig(), os.Args[2])
 		return
 	}
 	if len(os.Args) == 4 && os.Args[1] == "check" {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
-			v = check.Check(golang.Go{}, check.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			l, _ := languageAt(os.Args[2])
+			v = check.Check(l, check.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
 	}
 	if len(os.Args) == 3 && os.Args[1] == "check-tree" {
-		v := check.CheckTree(golang.Go{}, check.LoadConfig(), ".", os.Args[2])
+		l, _ := languageAt(".")
+		v := check.CheckTree(l, check.LoadConfig(), ".", os.Args[2])
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
 			os.Exit(2)
@@ -64,13 +67,12 @@ func main() {
 	}
 
 	// Claude shim: turn the edit into file + new content, then ask the core.
-	var language lang.Language = golang.Go{}
+	language, root := languageAt(filepath.Dir(in.ToolInput.FilePath))
+	if language == nil {
+		return // not in any project: allowed
+	}
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return // docs, config: allowed
-	}
-	root := projectRoot(in.ToolInput.FilePath, language.Manifest())
-	if root == "" {
-		return // not in any project: allowed
 	}
 	rel, err := filepath.Rel(root, in.ToolInput.FilePath)
 	if err != nil {
@@ -102,18 +104,6 @@ func main() {
 	})
 }
 
-// projectRoot is the nearest folder above file holding manifest, or "".
-func projectRoot(file, manifest string) string {
-	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(filepath.Join(dir, manifest)); err == nil {
-			return dir
-		}
-		if dir == filepath.Dir(dir) {
-			return ""
-		}
-	}
-}
-
 // deny writes a Claude PreToolUse deny decision. The reason starts with the
 // cause code, so tools compare the code, never the prose. Exit code stays 0.
 // If stdout fails, exit 2 (blocking error) so the edit is still denied.
@@ -129,5 +119,23 @@ func deny(cause, prose string) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, reason)
 		os.Exit(2)
+	}
+}
+
+var languages = []struct {
+	manifest string
+	language lang.Language
+}{{"go.mod", golang.Go{}}}
+
+func languageAt(dir string) (lang.Language, string) {
+	for ; ; dir = filepath.Dir(dir) {
+		for _, l := range languages {
+			if _, err := os.Stat(filepath.Join(dir, l.manifest)); err == nil {
+				return l.language, dir
+			}
+		}
+		if dir == filepath.Dir(dir) {
+			return nil, ""
+		}
 	}
 }

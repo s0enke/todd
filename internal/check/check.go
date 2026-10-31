@@ -29,6 +29,9 @@ import (
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
 // timeout lets the edit through unjudged (#82).
 func Check(l lang.Language, c Config, root, file, content string) judge.Verdict {
+	if l == nil {
+		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
+	}
 	limit, err := time.ParseDuration(c.deadline)
 	if err != nil {
 		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
@@ -44,6 +47,9 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276).
 func CheckTree(l lang.Language, c Config, root, base string) judge.Verdict {
+	if l == nil {
+		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
+	}
 	verify := exec.Command("git", "rev-parse", "--verify", base)
 	verify.Dir = root
 	if verify.Run() != nil {
@@ -91,6 +97,10 @@ func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verd
 // A problem goes to stderr as the hook's reason, exit 1.
 func PrintResult(l lang.Language, c Config, dir string) {
 	problem := ""
+	if l == nil {
+		fmt.Fprintln(os.Stderr, "todd-error: todd found no project root at or above "+dir+": run todd inside a project (a go.mod marks one)")
+		os.Exit(1)
+	}
 	shadow, err := shadowCopy(dir)
 	if err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
