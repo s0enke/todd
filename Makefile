@@ -18,11 +18,14 @@ vuln: volume
 
 check: lint vuln test
 
-# Builds todd in Docker and installs it for the Claude plugin hooks.
-# The binary streams out via stdout, so no root-owned file lands in the tree.
+# Builds todd in Docker for the host (the container's OS and architecture
+# may differ from the host's) and installs it for the Claude plugin hooks. The binary streams
+# out via stdout, so no root-owned file lands in the tree.
+HOST_OS     := $(shell uname -s | tr A-Z a-z)
+HOST_ARCH   := $(subst aarch64,arm64,$(subst x86_64,amd64,$(shell uname -m)))
 install: volume
 	mkdir -p $(INSTALL_DIR)
-	$(COMPOSE) go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd.new
+	$(COMPOSE) -e GOOS=$(HOST_OS) -e GOARCH=$(HOST_ARCH) go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd.new
 	chmod 755 $(INSTALL_DIR)/todd.new
 	mv $(INSTALL_DIR)/todd.new $(INSTALL_DIR)/todd
 
