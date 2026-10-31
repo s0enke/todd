@@ -32,8 +32,12 @@ A test a change may break: a dirty test, or a test that ran a function the chang
 _Avoid_: related test, impacted test
 
 **Transition**:
-The move an edit makes from the test result before it (the tree as it is) to the result after it (the tree with the edit). Every verdict judges one transition. A result todd did not need for the verdict stays not run.
+The move from a base tree to a changed tree, and from the test result of one to the result of the other. An edit makes one: the tree as it is, then the tree with the edit. A checkpoint judges one: its base tree, then the tree it checks. Every verdict judges one transition. A result todd did not need for the verdict stays not run.
 _Avoid_: state change, step (that is a scenario's word)
+
+**Checkpoint**:
+A moment todd judges a whole tree against a base tree, not one edit: before a commit, in CI, at a Stop. A checkpoint cannot see the order of the edits between the two trees.
+_Avoid_: gate run, commit check
 
 **Cycle**:
 One TDD cycle: from the last green, through red, to the edit that makes the tests green again. Its changes are everything changed since that last green.

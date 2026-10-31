@@ -41,6 +41,27 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 	return v
 }
 
+// CheckTree judges a checkpoint: the working tree of the project at root
+// against the base tree-ish (#276).
+func CheckTree(l lang.Language, c Config, root, base string) judge.Verdict {
+	verify := exec.Command("git", "rev-parse", "--verify", base)
+	verify.Dir = root
+	if verify.Run() != nil {
+		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
+	}
+	if r, _, _ := shadowResult(l, c, root, nil); r != lang.Green {
+		return judge.Denied(r.String(), "a checkpoint needs a green tree: make the tests pass, then check again")
+	}
+	files := cycle.ChangedFiles(l, root, lang.Production)
+	if len(files) == 0 {
+		return judge.Allow("green")
+	}
+	// The base is HEAD until #280. From red, the whole change since the
+	// base meets the over-implemented rule.
+	file := slices.Min(slices.Collect(maps.Keys(files)))
+	return checkRed(l, c, root, file, files[file], judge.State{Result: lang.Red})
+}
+
 func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)

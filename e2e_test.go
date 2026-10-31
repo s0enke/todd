@@ -478,7 +478,7 @@ func TestAdd(t *testing.T) {
 func TestUnknownCommandFails(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{"calc.go": prodAdd})
-	for _, args := range [][]string{{}, {"nope"}, {"hook", "nope"}} {
+	for _, args := range [][]string{{}, {"nope"}, {"hook", "nope"}, {"check-tree", "HEAD", "HEAD", "x"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			stdout, code := todd(t, dir, "", nil, args...)
 			if code == 0 || stdout != "" {
@@ -1022,6 +1022,39 @@ func TestCheck(t *testing.T) {
 			status.Dir = dir
 			if out, err := status.Output(); err != nil || len(out) != 0 {
 				t.Errorf("project changed (%v):\n%s", err, out)
+			}
+		})
+	}
+}
+
+// todd check-tree judges a checkpoint (#276): the working tree against a
+// base tree-ish. The verdict goes to stdout as JSON, the exit code says
+// allow (0), deny (1) or todd's own error (2).
+func TestCheckTree(t *testing.T) {
+	t.Parallel()
+	test := func(cond string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif " + cond + " {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	for _, c := range []struct {
+		name, testFile, base, verdict, cause string
+		code                                 int
+	}{
+		{"tree red", test("Add(2, 3) != 6"), "HEAD", "deny", "red", 1},
+		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
+
+			stdout, code := toddExec(t, dir, "", nil, "check-tree", c.base)
+
+			var got struct{ Verdict, Cause, Reason, After string }
+			dec := json.NewDecoder(strings.NewReader(stdout))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&got); err != nil || dec.More() {
+				t.Fatalf("exit %d, stdout is not one verdict object (%v): %q", code, err, stdout)
+			}
+			if code != c.code || got.Verdict != c.verdict || got.Cause != c.cause {
+				t.Errorf("got exit %d %s %q, want exit %d %s %q", code, got.Verdict, got.Cause, c.code, c.verdict, c.cause)
 			}
 		})
 	}

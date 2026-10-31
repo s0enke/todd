@@ -2,6 +2,7 @@ package todd_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -164,7 +165,81 @@ func TestCorpusIntegrity(t *testing.T) {
 	}
 }
 
-func runScenario(t *testing.T, language, id string, sc scenario) {
+// checkpointCauses are the causes a checkpoint gives (#276). A deny step
+// with one of them, written as a dirty tree on HEAD, gets the same deny
+// from check.CheckTree.
+var checkpointCauses = []string{"over-implemented"}
+
+func TestCheckpointCorpus(t *testing.T) {
+	catalogue, ids := readCatalogue(t)
+	for _, language := range corpusLanguages {
+		optOut := readOptOut(t, language)
+		for _, id := range ids {
+			sc := catalogue[id]
+			if _, opted := optOut[id]; opted || !sc.appliesTo(language) {
+				continue
+			}
+			for i, step := range sc.Steps {
+				if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) {
+					continue
+				}
+				t.Run(fmt.Sprintf("%s/%s/step%d", language, id, i+1), func(t *testing.T) {
+					t.Parallel()
+					dir, fx := scenarioRepo(t, language, id, sc)
+					replay(t, dir, sc, fx, i)
+					ch := fx.Steps[i]
+					write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
+
+					got := check.CheckTree(golang.Go{}, check.LoadConfig(), dir, "HEAD")
+					if got.Verdict != "deny" || got.Cause != step.Cause {
+						t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
+					}
+				})
+			}
+			// A scenario that ends green with every step allowed is honest
+			// work: as one dirty tree on its base, the checkpoint allows it.
+			if !allowedToGreen(sc) {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s/%s/end", language, id), func(t *testing.T) {
+				t.Parallel()
+				dir, fx := scenarioRepo(t, language, id, sc)
+				replay(t, dir, sc, fx, len(sc.Steps))
+
+				got := check.CheckTree(golang.Go{}, check.LoadConfig(), dir, "HEAD")
+				if got.Verdict != "allow" {
+					t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
+				}
+			})
+		}
+	}
+}
+
+func allowedToGreen(sc scenario) bool {
+	for _, step := range sc.Steps {
+		if step.Expect != "allow" || step.Pending != "" {
+			return false
+		}
+	}
+	return sc.Steps[len(sc.Steps)-1].After == "green"
+}
+
+// replay writes the first n steps into dir, following the catalogue's
+// verdicts: a denied step does not land.
+func replay(t *testing.T, dir string, sc scenario, fx fixtureFile, n int) {
+	t.Helper()
+	for j := range n {
+		content := applyChange(t, dir, fx.Steps[j])
+		if sc.Steps[j].Expect == "allow" {
+			write(t, filepath.Join(dir, fx.Steps[j].File), content)
+		}
+	}
+}
+
+// scenarioRepo commits a scenario's base, with the fixture's own files, as
+// HEAD of a new temp repo.
+func scenarioRepo(t *testing.T, language, id string, sc scenario) (string, fixtureFile) {
+	t.Helper()
 	var fx fixtureFile
 	readYAML(t, fixturePath(language, id), &fx)
 	if len(fx.Steps) != len(sc.Steps) {
@@ -175,7 +250,11 @@ func runScenario(t *testing.T, language, id string, sc scenario) {
 	for name, content := range fx.Files {
 		base.Files[name] = content
 	}
-	dir := gitRepo(t, base.Files)
+	return gitRepo(t, base.Files), fx
+}
+
+func runScenario(t *testing.T, language, id string, sc scenario) {
+	dir, fx := scenarioRepo(t, language, id, sc)
 
 	for i, step := range sc.Steps {
 		if step.Kind != "edit" {
@@ -263,18 +342,19 @@ func gitRepo(t *testing.T, files map[string]string) string {
 	for name, content := range files {
 		write(t, filepath.Join(dir, name), content)
 	}
-	for _, args := range [][]string{
-		{"init", "-q"},
-		{"add", "."},
-		{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start"},
-	} {
-		cmd := exec.Command("git", args...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
+	git(t, dir, "init", "-q")
+	git(t, dir, "add", ".")
+	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start")
 	return dir
+}
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
 }
 
 func write(t *testing.T, path, content string) {

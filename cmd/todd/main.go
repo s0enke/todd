@@ -28,6 +28,14 @@ func main() {
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
 	}
+	if len(os.Args) == 3 && os.Args[1] == "check-tree" {
+		v := check.CheckTree(golang.Go{}, check.LoadConfig(), ".", os.Args[2])
+		_ = json.NewEncoder(os.Stdout).Encode(v)
+		if v.Cause == "todd-error" {
+			os.Exit(2)
+		}
+		os.Exit(1)
+	}
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
 	case "hook post", "hook stop":
