@@ -64,13 +64,12 @@ func main() {
 	}
 
 	// Claude shim: turn the edit into file + new content, then ask the core.
-	var language lang.Language = golang.Go{}
+	language, root := languageAt(filepath.Dir(in.ToolInput.FilePath))
+	if language == nil {
+		return // not in any project: allowed
+	}
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return // docs, config: allowed
-	}
-	root := projectRoot(in.ToolInput.FilePath, language.Manifest())
-	if root == "" {
-		return // not in any project: allowed
 	}
 	rel, err := filepath.Rel(root, in.ToolInput.FilePath)
 	if err != nil {
