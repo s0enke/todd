@@ -58,6 +58,11 @@ func TestStale(t *testing.T) {
 			n.Files["calc_test.go"] = "t2"
 			n.Tests["calc_test.go"].Tests["TestMul"] = "tm1"
 		}, []string{"calc:TestMul"}, false},
+		// A test gone: the package re-runs whole, so its unit leaves the map.
+		{"test gone", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+		}, []string{"calc:"}, false},
 		// Test files with other changes (helpers, imports) and other files:
 		// the package of their dir (the longest match) re-runs whole (Test "").
 		{"test file", func(n *Tree) { changeHelpers(n, "calc_test.go") }, []string{"calc:"}, false},

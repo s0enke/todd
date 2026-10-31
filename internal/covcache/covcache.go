@@ -228,7 +228,9 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, true
 			}
-			if wt, ok := c.Tree.Tests[p]; ok && wt.NonTests == now.Tests[p].NonTests { // its tests alone changed (#227)
+			// its tests alone changed, none gone (#227): a gone test's unit
+			// leaves the map only with its package re-run whole
+			if wt, ok := c.Tree.Tests[p]; ok && wt.NonTests == now.Tests[p].NonTests && kept(wt.Tests, now.Tests[p].Tests) {
 				for name, src := range now.Tests[p].Tests {
 					if wt.Tests[name] != src {
 						tests[[2]string{pkg, name}] = true
@@ -264,6 +266,16 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		}
 	}
 	return whole, dirs, changed, tests, false
+}
+
+// kept says whether each key of was is in is.
+func kept(was, is map[string]string) bool {
+	for k := range was {
+		if _, ok := is[k]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // Fallback names the packages of now whose change the map of c cannot
