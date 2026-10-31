@@ -18,7 +18,9 @@ func parse(junit []byte) (lang.Result, string) {
 			Errors   int `xml:"errors,attr"`
 		} `xml:"testsuite"`
 	}
-	_ = xml.Unmarshal(junit, &report)
+	if xml.Unmarshal(junit, &report) != nil {
+		return lang.Amber, "syntax-error"
+	}
 	// An error in any suite makes the run amber, as in Go.
 	for _, s := range report.Suites {
 		if s.Errors > 0 {
