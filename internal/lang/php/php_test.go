@@ -7,6 +7,16 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+func TestClassify(t *testing.T) {
+	for path, want := range map[string]lang.Kind{
+		"tests/Unit/CalcTest.php": lang.Test,
+	} {
+		if got := (PHP{}).Classify(path); got != want {
+			t.Errorf("%s: got %v, want %v", path, got, want)
+		}
+	}
+}
+
 // The JUnit samples in testdata are real Codeception 5.3.7 output (PHP 8.4,
 // `codecept run --xml`) of one small unit suite.
 func TestParse(t *testing.T) {

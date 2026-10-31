@@ -7,8 +7,25 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// PHP is the PHP language adapter.
-type PHP struct{}
+// PHP is the PHP language adapter. It is a checkpoint adapter only (#276):
+// the methods it does not define yet come with #283-#287.
+type PHP struct {
+	lang.Language // ponytail: nil, so calling a method not defined here panics; gone when all are defined
+}
+
+func (PHP) Classify(path string) lang.Kind { return lang.Test }
+
+// TestCommand runs Codeception and prints only its JUnit report, from a
+// fresh file: a parse error writes none. Codeception's own output goes to
+// stderr. todd's watchdog stops a run at the timeout.
+func (PHP) TestCommand(string) []string {
+	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" >&2; cat "$f"; rm -f "$f"`}
+}
+
+func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }
+
+// Analysis: no unscaffolded analysis for PHP yet (#276).
+func (PHP) Analysis([]byte) *lang.Analysis { return nil }
 
 // parse reads Codeception's JUnit XML: the counters of each suite.
 func parse(junit []byte) (lang.Result, string) {

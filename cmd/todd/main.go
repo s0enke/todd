@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/php"
 )
 
 func main() {
@@ -68,8 +69,8 @@ func main() {
 
 	// Claude shim: turn the edit into file + new content, then ask the core.
 	language, root := languageAt(filepath.Dir(in.ToolInput.FilePath))
-	if language == nil {
-		return // not in any project: allowed
+	if _, ok := language.(golang.Go); !ok {
+		return // not in a Go project (per-edit PHP is out of scope, #276): allowed
 	}
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return // docs, config: allowed
@@ -125,7 +126,7 @@ func deny(cause, prose string) {
 var languages = []struct {
 	manifest string
 	language lang.Language
-}{{"go.mod", golang.Go{}}}
+}{{"go.mod", golang.Go{}}, {"composer.json", php.PHP{}}}
 
 func languageAt(dir string) (lang.Language, string) {
 	for ; ; dir = filepath.Dir(dir) {
