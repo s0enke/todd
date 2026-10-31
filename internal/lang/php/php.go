@@ -3,6 +3,7 @@ package php
 
 import (
 	"encoding/xml"
+	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -13,7 +14,14 @@ type PHP struct {
 	lang.Language // ponytail: nil, so calling a method not defined here panics; gone when all are defined
 }
 
-func (PHP) Classify(path string) lang.Kind { return lang.Test }
+// Classify: everything under tests/ is test code, helpers and fixtures
+// included.
+func (PHP) Classify(path string) lang.Kind {
+	if strings.HasPrefix(path, "tests/") {
+		return lang.Test
+	}
+	return lang.Production
+}
 
 // TestCommand runs Codeception and prints only its JUnit report, from a
 // fresh file: a parse error writes none. Codeception's own output goes to

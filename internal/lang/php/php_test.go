@@ -10,6 +10,7 @@ import (
 func TestClassify(t *testing.T) {
 	for path, want := range map[string]lang.Kind{
 		"tests/Unit/CalcTest.php": lang.Test,
+		"src/Calc.php":            lang.Production,
 	} {
 		if got := (PHP{}).Classify(path); got != want {
 			t.Errorf("%s: got %v, want %v", path, got, want)
