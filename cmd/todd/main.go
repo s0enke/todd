@@ -131,3 +131,21 @@ func deny(cause, prose string) {
 		os.Exit(2)
 	}
 }
+
+var languages = []struct {
+	manifest string
+	language lang.Language
+}{{"go.mod", golang.Go{}}}
+
+func languageAt(dir string) (lang.Language, string) {
+	for ; ; dir = filepath.Dir(dir) {
+		for _, l := range languages {
+			if _, err := os.Stat(filepath.Join(dir, l.manifest)); err == nil {
+				return l.language, dir
+			}
+		}
+		if dir == filepath.Dir(dir) {
+			return nil, ""
+		}
+	}
+}
