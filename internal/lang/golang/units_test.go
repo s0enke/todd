@@ -99,29 +99,36 @@ func TestParseDepsTestBinaries(t *testing.T) {
 
 // Go matches -run level by level, so one pattern for units of different
 // depths runs more than they are (#183): top-level units share one go test,
-// each test with data sets gets its own, at its own depth.
+// each test with data sets gets its own, at its own depth. A pattern runs
+// only in the packages whose units need it (#269).
 func TestUnitsCommandRun(t *testing.T) {
+	p := func(tests ...string) []lang.Unit {
+		var units []lang.Unit
+		for _, name := range tests {
+			units = append(units, lang.Unit{Package: "p", Test: name})
+		}
+		return units
+	}
+	q := func(test string) lang.Unit { return lang.Unit{Package: "q", Test: test} }
 	for _, c := range []struct {
 		name  string
-		tests []string
-		want  []string
+		units []lang.Unit
+		want  []string // pattern, its packages, ...
 	}{
-		{"top-level", []string{"TestB", "TestA"}, []string{"^(TestA|TestB)$"}},
-		{"data sets", []string{"TestCorpus/go/b", "TestCorpus/go/a"}, []string{"^(TestCorpus)$/^(go)$/^(a|b)$"}},
-		{"top-level and data sets", []string{"TestA", "TestCorpus/go/a"}, []string{"^(TestA)$", "^(TestCorpus)$/^(go)$/^(a)$"}},
-		{"data sets of two tests", []string{"TestX/a", "TestCorpus/go/a"}, []string{"^(TestCorpus)$/^(go)$/^(a)$", "^(TestX)$/^(a)$"}},
-		{"data sets of two depths in one test", []string{"TestP/a", "TestP/b/c"}, []string{"^(TestP)$/^(a|b)$"}},
-		{"quoted", []string{"TestX/a.b"}, []string{`^(TestX)$/^(a\.b)$`}},
-		{"whole package", []string{"", "TestA"}, []string{"", "^(TestA)$"}}, // Test "": every test (#194)
-		{"whole package twice", []string{"", ""}, []string{""}},
+		{"top-level", p("TestB", "TestA"), []string{"^(TestA|TestB)$", "p"}},
+		{"data sets", p("TestCorpus/go/b", "TestCorpus/go/a"), []string{"^(TestCorpus)$/^(go)$/^(a|b)$", "p"}},
+		{"top-level and data sets", p("TestA", "TestCorpus/go/a"), []string{"^(TestA)$", "p", "^(TestCorpus)$/^(go)$/^(a)$", "p"}},
+		{"data sets of two tests", p("TestX/a", "TestCorpus/go/a"), []string{"^(TestCorpus)$/^(go)$/^(a)$", "p", "^(TestX)$/^(a)$", "p"}},
+		{"data sets of two depths in one test", p("TestP/a", "TestP/b/c"), []string{"^(TestP)$/^(a|b)$", "p"}},
+		{"quoted", p("TestX/a.b"), []string{`^(TestX)$/^(a\.b)$`, "p"}},
+		{"whole package", p("", "TestA"), []string{"", "p", "^(TestA)$", "p"}}, // Test "": every test (#194)
+		{"whole package twice", p("", ""), []string{"", "p"}},
+		{"whole package and a test elsewhere", append(p(""), q("TestA")), []string{"", "p", "^(TestA)$", "q"}},
+		{"top-level of two packages", append(p("TestB"), q("TestA"), q("TestC")), []string{"^(TestA|TestB|TestC)$", "p q"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			var units []lang.Unit
-			for _, name := range c.tests {
-				units = append(units, lang.Unit{Package: "p", Test: name})
-			}
-			argv := Go{}.UnitsCommand("1m", units)
-			// sh -c <script> sh <pattern>...: one go test per pattern.
+			argv := Go{}.UnitsCommand("1m", c.units)
+			// sh -c <script> sh <pattern> <packages>...: one go test per pattern.
 			if len(argv) < 4 || argv[0] != "sh" || argv[1] != "-c" || argv[3] != "sh" || !slices.Equal(argv[4:], c.want) {
 				t.Errorf("argv %q, want sh -c <script> sh %q", argv, c.want)
 			}

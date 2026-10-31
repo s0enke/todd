@@ -47,16 +47,19 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // -run level by level ("/"), so one pattern for units of different depths
 // runs more than they are (#183): the top-level units share one go test,
 // each test with data sets gets its own, cut at its shallowest data set.
-// The patterns are arguments of the script, never quoted into it. Extra
-// tests may still run (a test of the same name in another listed package,
-// data sets below a cut), which only costs time.
+// A pattern runs only in the packages whose units need it (#269), as
+// gotestsum --rerun-fails pairs a test with its package. The patterns and
+// packages are arguments of the script, never quoted into it; import paths
+// hold no spaces or glob characters, so a pattern's packages are one
+// argument. Extra tests may still run (a test of the same name in another
+// package of the pattern, data sets below a cut), which only costs time.
 func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
-	var pkgs, runs []string
+	in := map[string][]string{}       // pattern -> the packages it runs in
 	groups := map[string][][]string{} // test with data sets -> their levels; "" -> top-level units
+	pkgs := map[string][]string{}     // the same key -> the units' packages
 	for _, u := range units {
-		pkgs = append(pkgs, u.Package)
 		if u.Test == "" { // the whole package: "" matches every test
-			runs = append(runs, "")
+			in[""] = append(in[""], u.Package)
 			continue
 		}
 		l := strings.Split(u.Test, "/")
@@ -65,16 +68,22 @@ func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
 			key = l[0]
 		}
 		groups[key] = append(groups[key], l)
+		pkgs[key] = append(pkgs[key], u.Package)
 	}
-	for _, levels := range groups {
-		runs = append(runs, levelPattern(levels))
+	var runs []string
+	for key, levels := range groups {
+		in[levelPattern(levels)] = pkgs[key]
+	}
+	for r := range in {
+		runs = append(runs, r)
 	}
 	slices.Sort(runs)
-	runs = slices.Compact(runs)
-	slices.Sort(pkgs)
-	script := `st=0; for r; do go test -json -trimpath -count=1 -timeout ` + timeout + ` -run "$r" ` +
-		strings.Join(slices.Compact(pkgs), " ") + ` || st=$?; done; exit $st`
-	return append([]string{"sh", "-c", script, "sh"}, runs...)
+	argv := []string{"sh", "-c", `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -timeout ` + timeout +
+		` -run "$1" $2 || st=$?; shift 2; done; exit $st`, "sh"}
+	for _, r := range runs {
+		argv = append(argv, r, strings.Join(slices.Compact(slices.Sorted(slices.Values(in[r]))), " "))
+	}
+	return argv
 }
 
 // levelPattern is a -run pattern for these test names (split at "/"): each
