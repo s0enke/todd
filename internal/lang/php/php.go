@@ -17,10 +17,13 @@ type PHP struct {
 // Classify: everything under tests/ is test code, helpers and fixtures
 // included.
 func (PHP) Classify(path string) lang.Kind {
-	if strings.HasPrefix(path, "tests/") {
+	switch {
+	case strings.HasPrefix(path, "tests/"):
 		return lang.Test
+	case strings.HasSuffix(path, ".php"):
+		return lang.Production
 	}
-	return lang.Production
+	return lang.Other
 }
 
 // TestCommand runs Codeception and prints only its JUnit report, from a
