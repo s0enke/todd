@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -454,4 +455,17 @@ func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	}
 	m.Units = append(m.Units, rerun.Units...)
 	return m
+}
+
+// Forget is m without the units asked to re-run, each test's data sets
+// with it (#156): the re-run returns those of now, so a data set renamed
+// or a test turned into a table leaves no old unit behind (#227).
+func Forget(m lang.CoverageMap, asked []lang.Unit) lang.CoverageMap {
+	out := m
+	out.Units = slices.DeleteFunc(slices.Clone(m.Units), func(u lang.Unit) bool {
+		return slices.ContainsFunc(asked, func(a lang.Unit) bool {
+			return a.Package == u.Package && (a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/"))
+		})
+	})
+	return out
 }

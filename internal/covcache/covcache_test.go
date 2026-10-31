@@ -450,6 +450,26 @@ func TestMoved(t *testing.T) {
 	}
 }
 
+// Forget drops the units asked to re-run, each test's data sets with it
+// (#156): the re-run returns those of now, so a data set renamed or a test
+// turned into a table leaves no old unit behind (#227).
+func TestForget(t *testing.T) {
+	m := lang.CoverageMap{Units: []lang.Unit{
+		{Package: "calc", Test: "TestAdd/neg"}, {Package: "calc", Test: "TestAdd/pos"}, {Package: "calc", Test: "TestAddX"},
+		{Package: "calc", Test: "TestSub"}, {Package: "calc", Test: "TestMul"}, {Package: "calc/two", Test: "TestAdd/neg"},
+	}}
+
+	got := Forget(m, []lang.Unit{{Package: "calc", Test: "TestAdd"}, {Package: "calc", Test: "TestSub"}})
+
+	var names []string
+	for _, u := range got.Units {
+		names = append(names, u.Package+":"+u.Test)
+	}
+	if want := []string{"calc:TestAddX", "calc:TestMul", "calc/two:TestAdd/neg"}; !slices.Equal(names, want) {
+		t.Errorf("got %v, want %v", names, want)
+	}
+}
+
 // A package re-run whole drops its old units: a test gone from it is gone
 // from the map.
 func TestMergeWholePackage(t *testing.T) {
