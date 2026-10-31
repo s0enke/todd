@@ -41,6 +41,19 @@ func Sub(a, b int) int {
 		// No line is left for a mutant to survive on (#153, Q61).
 		{"only deleted lines: nothing to mutate", "calc/calc.go", strings.Replace(calc, "\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n", "", 1),
 			map[string]Target{}, map[int]bool{}},
+		// What the shape leaves out counts as unchanged (#271).
+		{"doc comment only: nothing to mutate", "calc/calc.go", strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1),
+			map[string]Target{}, map[int]bool{}},
+		{"package comment only: nothing to mutate", "calc/calc.go", "// Package calc does sums.\n" + calc,
+			map[string]Target{}, map[int]bool{}},
+		{"reformatted body: nothing to mutate", "calc/calc.go", strings.Replace(calc, "a + b", "a+b", 1),
+			map[string]Target{}, map[int]bool{}},
+		{"a comment in one function, a body change in another", "calc/calc.go", strings.Replace(strings.Replace(calc, "a + b", "a + b // sum", 1), "a - b", "b - a", 1),
+			map[string]Target{"calc": {Funcs: []string{"Sub"}}}, map[int]bool{10: true}},
+		{"a body change in one function, a comment in a later one", "calc/calc.go", strings.Replace(strings.Replace(calc, "a + b", "b + a", 1), "a - b", "a - b // difference", 1),
+			map[string]Target{"calc": {Funcs: []string{"Add"}}}, map[int]bool{6: true}},
+		{"import added: whole package", "calc/calc.go", strings.Replace(calc, "\nvar zero", "\nimport _ \"embed\"\n\nvar zero", 1),
+			map[string]Target{"calc": {Whole: true}}, map[int]bool{3: true, 4: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": calc})
@@ -93,6 +106,21 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 				t.Errorf("got %+v, want %+v", g, c.want)
 			}
 		})
+	}
+}
+
+// With neither version readable as code, the changed lines count as they
+// are (#271): nothing tells comments from code.
+func TestScopeOfUnparseable(t *testing.T) {
+	dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n\nfunc Add(\n"})
+
+	got, problem := ScopeOf(golang.Go{}, dir, "calc/calc.go", "package calc\n\nfunc Add(a\n")
+
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	if lines := got.Lines["calc/calc.go"]; !maps.Equal(lines, map[int]bool{3: true}) {
+		t.Errorf("lines: got %v, want map[3:true]", lines)
 	}
 }
 
