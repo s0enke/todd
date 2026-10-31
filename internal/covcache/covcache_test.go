@@ -293,6 +293,24 @@ func TestScan(t *testing.T) {
 
 const calcTest = "package calc\n\nfunc helper() {}\n\nfunc TestAdd(t *testing.T) {}\n"
 
+// A test file that does not parse has no tests to compare: a change to it
+// re-runs its package whole, as before #227.
+func TestScanTestFileThatDoesNotParse(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte("package calc\n\nfunc TestAdd(t *testing.T) {\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Scan(root, golang.Go{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, ok := got.Tests["calc_test.go"]; ok {
+		t.Errorf("tests %+v of a file that does not parse", f)
+	}
+}
+
 // A symlink is recorded by its target, not read: one to a directory (a
 // Python venv's lib64 -> lib) cannot be read as a file.
 func TestScanSymlink(t *testing.T) {

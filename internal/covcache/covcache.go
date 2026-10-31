@@ -76,9 +76,10 @@ func Scan(root string, l Shaper) (Tree, error) {
 		case lang.Production:
 			t.Shapes[rel], err = l.Shape(b)
 		case lang.Test:
-			tests, _ := l.Tests(b)
-			nonTests, _ := l.NonTests(b)
-			t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests}
+			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
+				nonTests, _ := l.NonTests(b) // the same parse as Tests
+				t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests}
+			}
 		}
 		return err
 	})
