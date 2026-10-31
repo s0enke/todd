@@ -133,32 +133,41 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	if len(unrun) > 0 {
 		return judge.Unrun(green, unrun)
 	}
-	var left []lang.Mutant
-	for pkg, t := range scope.Packages {
-		names := t.Funcs
-		if t.Whole {
-			names = nil
-		}
-		survivors, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, names)
-		if problem != "" {
-			return judge.Denied("todd-error", problem)
-		}
-		for m := range survivors {
-			if scope.Changed(m) {
-				left = append(left, m)
-			}
-		}
-	}
-	if len(left) != 0 {
-		left, problem = survivingAllTests(l, c, root, files, left)
-	}
+	left, problem := survivors(l, c, root, files, scope.Packages, scope.Changed, perMutant)
 	if problem != "" {
-		return judge.Denied("todd-error", "the second mutation pass failed, which should not happen as the runs before it worked: "+problem)
+		return judge.Denied("todd-error", problem)
 	}
 	if green {
 		return judge.Refactor(left)
 	}
 	return judge.OverImplemented(left)
+}
+
+// survivors are the mutants of targets (package dir -> functions) on lines
+// keep accepts that no test detects, with files (path -> content) in place:
+// first each package's own tests, then the tests that ran their lines.
+func survivors(l lang.Language, c Config, root string, files map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool, perMutant time.Duration) ([]lang.Mutant, string) {
+	var left []lang.Mutant
+	for pkg, t := range targets {
+		names := t.Funcs
+		if t.Whole {
+			names = nil
+		}
+		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, files, perMutant, names)
+		if problem != "" {
+			return nil, problem
+		}
+		for m := range set {
+			if keep(m) {
+				left = append(left, m)
+			}
+		}
+	}
+	left, problem := survivingAllTests(l, c, root, files, left)
+	if problem != "" {
+		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
+	}
+	return left, ""
 }
 
 // dirtyTests names the tests in every test file that differs from git HEAD

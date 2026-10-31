@@ -249,6 +249,31 @@ func TestRefactorMutationToolFails(t *testing.T) {
 	}
 }
 
+// A production refactor whose mutation run fails is denied todd-error with
+// the tool's stderr, like a test refactor's.
+func TestProdRefactorMutationToolFails(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo go-mutesting-broke >&2; exit 3 ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, _ := todd(t, dir, strings.Replace(prodAdd, "a + b", "b + a", 1), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "go-mutesting-broke") {
+		t.Errorf("got %+v, want deny \"todd-error\" with the tool's stderr", got)
+	}
+}
+
 // A test refactor needs one mutation run, not two (#185): each mutant runs
 // the new tests, and the old tests only if the new ones miss it. The exec
 // prefix logs when each run starts and ends.
