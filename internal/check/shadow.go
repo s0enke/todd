@@ -6,8 +6,9 @@ import (
 	"path/filepath"
 )
 
-// shadowCopy copies the project root (without .git) to a new temp folder.
-// The caller removes it.
+// shadowCopy copies the project root (without .git, a directory or, in a
+// linked worktree, a file: #135) to a new temp folder. The caller removes
+// it.
 func shadowCopy(root string) (string, error) {
 	dst, err := os.MkdirTemp("", "todd-shadow-")
 	if err != nil {
@@ -26,6 +27,7 @@ func shadowCopy(root string) (string, error) {
 		switch {
 		case d.IsDir() && d.Name() == ".git":
 			return filepath.SkipDir
+		case d.Name() == ".git": // a linked worktree's gitdir file: skip it
 		case d.IsDir():
 			return os.MkdirAll(target, info.Mode().Perm()|0o700)
 		case d.Type()&fs.ModeSymlink != 0:
