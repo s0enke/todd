@@ -253,7 +253,7 @@ func TestScan(t *testing.T) {
 	root := t.TempDir()
 	for path, src := range map[string]string{
 		"calc.go":         "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go":    "package calc\n",
+		"calc_test.go":    calcTest,
 		"testdata/in.txt": "x",
 		"sub/sub.go":      "package sub\n",
 	} {
@@ -282,7 +282,16 @@ func TestScan(t *testing.T) {
 	if _, ok := got.Shapes["calc.go"].Funcs["Add"]; !ok {
 		t.Errorf("calc.go shape %+v has no Add", got.Shapes["calc.go"])
 	}
+	tests, _ := golang.Go{}.Tests([]byte(calcTest))
+	nonTests, _ := golang.Go{}.NonTests([]byte(calcTest))
+	if want := map[string]TestFile{"calc_test.go": {NonTests: nonTests, Tests: tests}}; !maps.EqualFunc(got.Tests, want, func(a, b TestFile) bool {
+		return a.NonTests == b.NonTests && maps.Equal(a.Tests, b.Tests)
+	}) {
+		t.Errorf("tests %+v, want the test files' %+v (#227)", got.Tests, want)
+	}
 }
+
+const calcTest = "package calc\n\nfunc helper() {}\n\nfunc TestAdd(t *testing.T) {}\n"
 
 // A symlink is recorded by its target, not read: one to a directory (a
 // Python venv's lib64 -> lib) cannot be read as a file.

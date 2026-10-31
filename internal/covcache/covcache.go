@@ -43,12 +43,14 @@ type Cache struct {
 type Shaper interface {
 	Classify(path string) lang.Kind
 	Shape(src []byte) (lang.Shape, error)
+	Tests(src []byte) (map[string]string, error)
+	NonTests(src []byte) (string, error)
 }
 
-// Scan reads the tree under root: every file, and the shape of each
-// production file.
+// Scan reads the tree under root: every file, the shape of each
+// production file, and the tests and the rest of each test file (#227).
 func Scan(root string, l Shaper) (Tree, error) {
-	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}
+	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -70,8 +72,13 @@ func Scan(root string, l Shaper) (Tree, error) {
 		}
 		sum := sha256.Sum256(b)
 		t.Files[rel] = hex.EncodeToString(sum[:])
-		if l.Classify(rel) == lang.Production {
+		switch l.Classify(rel) {
+		case lang.Production:
 			t.Shapes[rel], err = l.Shape(b)
+		case lang.Test:
+			tests, _ := l.Tests(b)
+			nonTests, _ := l.NonTests(b)
+			t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests}
 		}
 		return err
 	})
