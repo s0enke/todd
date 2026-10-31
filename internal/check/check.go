@@ -685,10 +685,10 @@ func oldTestsKept(l lang.Language, c Config, root, file, content string) (kept b
 	return true, ""
 }
 
-// covered names the functions of package pkg that the tests of file (its
-// content before the edit) run (#81), or nil for the whole package: a new
-// file, an edit to more than its tests (helpers other tests may use), no
-// tests in it, or nothing covered.
+// covered names the functions of package pkg that the tests of file the
+// edit changed or removed (as before it) run (#81, #298), or nil for the
+// whole package: a new file, an edit to more than its tests (helpers other
+// tests may use), no tests in it, or nothing covered.
 func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
@@ -715,9 +715,12 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 	if len(tests) == 0 {
 		return nil, ""
 	}
-	names := make([]string, 0, len(tests))
-	for name := range tests {
-		names = append(names, name)
+	is, _ := l.Tests([]byte(content)) // parses: NonTests did
+	var names []string
+	for name, src := range tests {
+		if is[name] != src {
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 	shadow, problem := shadowWith(root, nil)
@@ -775,9 +778,9 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string, per
 	return judge.RefactorTests(lost, was)
 }
 
-// ranTargets are the functions the edited test file's tests ran, by package
-// dir (all its package's tests if the edit changes more than tests: helpers
-// other files may use), and the sources of their files.
+// ranTargets are the functions the tests the edit changed or removed ran
+// (#298), by package dir (all its package's tests if the edit changes more
+// than tests: helpers other files may use), and the sources of their files.
 func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
 	var pkg string
 	for p, dir := range cov.Packages {
@@ -791,7 +794,12 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	now, _ := l.NonTests([]byte(content))
 	if was == now {
 		named, _ := l.Tests(old)
-		tests = slices.Collect(maps.Keys(named))
+		is, _ := l.Tests([]byte(content))
+		for name, src := range named {
+			if is[name] != src {
+				tests = append(tests, name)
+			}
+		}
 	}
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
 	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
