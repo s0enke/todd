@@ -133,6 +133,25 @@ func TestStale(t *testing.T) {
 	}
 }
 
+// A subtest is a unit of its own: it re-runs with its test (#227).
+func TestStaleSubtestOfChangedTest(t *testing.T) {
+	old := cached()
+	old.Map.Units = append(old.Map.Units, lang.Unit{Package: "calc", Test: "TestAdd/one"})
+	now := cached().Tree
+	now.Files["calc_test.go"] = "t2"
+	now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
+
+	stale, _ := Stale(old, now)
+
+	var got []string
+	for _, u := range stale {
+		got = append(got, u.Test)
+	}
+	if want := []string{"TestAdd", "TestAdd/one"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // changeHelpers changes the test file at p outside its tests.
 func changeHelpers(n *Tree, p string) {
 	n.Files[p] += "'"
