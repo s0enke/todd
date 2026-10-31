@@ -12,7 +12,7 @@ import (
 )
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
-// TestSub ran Sub. Package calc/sub lives in sub.
+// TestSub ran Sub, both in calc_test.go. Package calc/sub lives in sub.
 func cached() Cache {
 	return Cache{
 		Tree: Tree{
@@ -21,6 +21,7 @@ func cached() Cache {
 				"Add": {Body: "add1", From: 3, To: 5},
 				"Sub": {Body: "sub1", From: 7, To: 9},
 			}}},
+			Tests: map[string]TestFile{"calc_test.go": {NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}}},
 		},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
@@ -47,20 +48,26 @@ func TestStale(t *testing.T) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: n.Shapes["calc.go"].Funcs}
 		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
-		// Tests and other files: the package of their dir (the longest
-		// match) re-runs whole (Test "").
-		{"test file", func(n *Tree) { n.Files["calc_test.go"] = "t2" }, []string{"calc:"}, false},
+		// A test file whose tests alone changed: the units of those tests
+		// (#227).
+		{"one test's body", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			n.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
+		}, []string{"calc:TestAdd"}, false},
+		// Test files with other changes (helpers, imports) and other files:
+		// the package of their dir (the longest match) re-runs whole (Test "").
+		{"test file", func(n *Tree) { changeHelpers(n, "calc_test.go") }, []string{"calc:"}, false},
 		{"other file", func(n *Tree) { n.Files["README"] = "r2" }, []string{"calc:"}, false},
 		{"new file", func(n *Tree) { n.Files["data.txt"] = "d1" }, []string{"calc:"}, false},
 		{"file gone", func(n *Tree) { delete(n.Files, "README") }, []string{"calc:"}, false},
 		{"file of a package below", func(n *Tree) { n.Files["sub/sub_test.go"] = "u2" }, []string{"calc/sub:"}, false},
 		{"file below a package", func(n *Tree) { n.Files["sub/testdata/in.txt"] = "i1" }, []string{"calc/sub:"}, false},
 		{"files of two packages", func(n *Tree) {
-			n.Files["calc_test.go"] = "t2"
+			changeHelpers(n, "calc_test.go")
 			n.Files["sub/sub_test.go"] = "u2"
 		}, []string{"calc:", "calc/sub:"}, false},
 		{"test file and body of one package", func(n *Tree) {
-			n.Files["calc_test.go"] = "t2"
+			changeHelpers(n, "calc_test.go")
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:"}, false},
@@ -117,6 +124,14 @@ func TestStale(t *testing.T) {
 	}
 }
 
+// changeHelpers changes the test file at p outside its tests.
+func changeHelpers(n *Tree, p string) {
+	n.Files[p] += "'"
+	f := n.Tests[p]
+	f.NonTests += "'"
+	n.Tests[p] = f
+}
+
 // A file in no package's dir (the root holds none) rebuilds the map.
 // A change the map cannot answer names its package: its importers' tests
 // run (Q66).
@@ -134,6 +149,19 @@ func TestStaleFileInNoPackage(t *testing.T) {
 	old.Map.Packages = map[string]string{"calc/sub": "sub"}
 	now := cached().Tree
 	now.Files["README"] = "r2"
+
+	if _, all := Stale(old, now); !all {
+		t.Error("not all stale")
+	}
+}
+
+// A new package whose path no known package tells rebuilds the map.
+func TestStaleNewPackageOfUnknownPath(t *testing.T) {
+	old := cached()
+	old.Map.Packages = map[string]string{"other": "sub"}
+	now := cached().Tree
+	now.Files["mul/mul.go"] = "m1"
+	now.Shapes["mul/mul.go"] = lang.Shape{}
 
 	if _, all := Stale(old, now); !all {
 		t.Error("not all stale")

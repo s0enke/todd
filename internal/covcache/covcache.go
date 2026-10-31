@@ -23,6 +23,13 @@ import (
 type Tree struct {
 	Files  map[string]string
 	Shapes map[string]lang.Shape
+	Tests  map[string]TestFile
+}
+
+// TestFile is a test file as its tests and the rest see it (#227).
+type TestFile struct {
+	NonTests string            // everything but the tests, as the adapter prints it
+	Tests    map[string]string // each test's source by name
 }
 
 // Cache is a coverage map and the tree it was built from.
@@ -165,18 +172,19 @@ func save(root, name string, c any) error {
 // production file) re-runs nothing: no unit ran it, and its callers changed.
 // A change outside function bodies (types, vars) or a removed
 // production file re-runs every unit that ran code of that package. A
-// production file in a new dir runs its new package whole (a unit with Test
-// ""), and so does a test or other file changed, added or removed: the
-// package of its dir, or of the nearest dir above. Only a file in no
-// package, or a new package whose path cannot be told, rebuilds the map
-// (#192).
+// test file whose tests alone changed re-runs the units of those tests
+// (#227). A production file in a new dir runs its new package whole (a
+// unit with Test ""), and so does any other test or other file changed,
+// added or removed: the package of its dir, or of the nearest dir above.
+// Only a file in no package, or a new package whose path cannot be told,
+// rebuilds the map (#192).
 func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
-	whole, dirs, changed, all := changes(c, now)
+	whole, dirs, changed, tests, all := changes(c, now)
 	if all {
 		return nil, true
 	}
 	for _, u := range c.Map.Units {
-		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs)) {
+		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs) || tests[[2]string{u.Package, u.Test}]) {
 			stale = append(stale, u)
 		}
 	}
@@ -187,9 +195,10 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 }
 
 // changes compares the tree of c with now: the packages to re-run whole,
-// the package dirs changed outside function bodies, and the changed bodies
-// (in the cached tree's lines); all: rebuild the map.
-func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, all bool) {
+// the package dirs changed outside function bodies, the changed bodies
+// (in the cached tree's lines), and the changed tests by package and name;
+// all: rebuild the map.
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[[2]string]bool, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -197,7 +206,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole, dirs = map[string]bool{}, map[string]bool{}
+	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[[2]string]bool{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -210,14 +219,22 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		case !ok && !ok2:
 			pkg, found := packageOf(c.Map.Packages, p)
 			if !found {
-				return nil, nil, nil, true
+				return nil, nil, nil, nil, true
 			}
-			whole[pkg] = true
+			if wt, ok := c.Tree.Tests[p]; ok && wt.NonTests == now.Tests[p].NonTests { // its tests alone changed (#227)
+				for name, src := range now.Tests[p].Tests {
+					if wt.Tests[name] != src {
+						tests[[2]string{pkg, name}] = true
+					}
+				}
+			} else {
+				whole[pkg] = true
+			}
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
 				if !found {
-					return nil, nil, nil, true
+					return nil, nil, nil, nil, true
 				}
 				whole[pkg] = true
 			}
@@ -239,14 +256,14 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			}
 		}
 	}
-	return whole, dirs, changed, false
+	return whole, dirs, changed, tests, false
 }
 
 // Fallback names the packages of now whose change the map of c cannot
 // answer: outside functions, a new implicit function, a production file gone
 // (ADR 0007, Q66). Their importers' tests are affected.
 func Fallback(c Cache, now Tree) []string {
-	_, dirs, _, _ := changes(c, now)
+	_, dirs, _, _, _ := changes(c, now)
 	var pkgs []string
 	for pkg, dir := range c.Map.Packages {
 		if dirs[dir] {
