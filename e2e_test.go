@@ -961,6 +961,40 @@ func TestAdd(t *testing.T) {
 	})
 }
 
+// composer.json marks a PHP project (#282). The prefix stands in for
+// Codeception: it prints a real JUnit report, so no PHP runs here; the PHP
+// corpus runs the real one (make corpus-php).
+func TestResultPHP(t *testing.T) {
+	t.Parallel()
+	junit, err := os.ReadFile("internal/lang/php/testdata/failure.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := gitRepo(t, map[string]string{
+		"composer.json":      "{}\n",
+		"src/Calc.php":       "<?php\n",
+		"tests/CalcTest.php": "<?php\n",
+		"junit.xml":          string(junit),
+	})
+	prefix := "TODD_EXEC=cat junit.xml; true"
+
+	t.Run("result", func(t *testing.T) {
+		stdout, stderr, code := toddResult(t, dir, prefix)
+		if code != 0 {
+			t.Fatalf("exit %d, stderr %q", code, stderr)
+		}
+		wantResult(t, stdout, "red", "")
+	})
+	// Per-edit PHP is out of scope (#276): the hook lets a PHP edit pass.
+	t.Run("hook", func(t *testing.T) {
+		payload := strings.Replace(editPayload(dir, "calc.go"), filepath.Join(dir, "calc.go"), filepath.Join(dir, "src/Calc.php"), 1)
+		stdout, code := hookPre(t, dir, payload, prefix)
+		if code != 0 || stdout != "" {
+			t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
+		}
+	})
+}
+
 // The tools todd runs do not get the GOCOVERDIR of todd's caller, e.g. the
 // coverage map of todd's own suite (#171).
 func TestToolsRunWithoutCallersGOCOVERDIR(t *testing.T) {

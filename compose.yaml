@@ -19,6 +19,22 @@ services:
   lint:
     <<: *go
     image: golangci/golangci-lint:v2.15.0
+  # The PHP corpus (make corpus-php): Go runs the corpus, a pinned
+  # Codeception in /opt/todd-php runs the fixtures' tests.
+  php:
+    <<: *go
+    image: todd-php
+    build:
+      dockerfile_inline: |
+        FROM php:8.4-cli-bookworm
+        COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+        COPY --from=golang:1.26-bookworm /usr/local/go /usr/local/go
+        ENV PATH=/usr/local/go/bin:$$PATH GOPATH=/go
+        RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
+         && rm -rf /var/lib/apt/lists/* \
+         && mkdir /opt/todd-php && cd /opt/todd-php \
+         && composer require --no-interaction --no-progress \
+              codeception/codeception:5.3.7 codeception/module-asserts:3.3.0
 
 volumes:
   todd-go: # shared Go cache, reused by every worktree; created by make

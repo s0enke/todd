@@ -2,13 +2,18 @@ VULN        := golang.org/x/vuln/cmd/govulncheck@v1.9.0
 COMPOSE     := docker compose run --rm -T
 INSTALL_DIR ?= $(HOME)/.local/bin
 
-.PHONY: test corpus lint vuln check install volume
+.PHONY: test corpus corpus-php lint vuln check install volume
 test: volume
 	$(COMPOSE) go go test -count=1 -timeout 30m ./...
 
 # The scenario corpus alone; one scenario: RUN=go/unscaffolded/missing-function
 corpus: volume
 	$(COMPOSE) go go test -count=1 -v -run 'TestCorpus/$(RUN)' .
+
+# The PHP corpus (#276) in the php service: real PHP and Codeception. Not
+# part of make test, which stays Go only.
+corpus-php: volume
+	$(COMPOSE) php go test -tags php -count=1 -v -run 'TestCorpusPHP' .
 
 lint: volume
 	$(COMPOSE) lint golangci-lint run ./...
