@@ -13,7 +13,6 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -181,12 +180,12 @@ func save(root, name string, c any) error {
 // production file) re-runs nothing: no unit ran it, and its callers changed.
 // A change outside function bodies (types, vars) or a removed
 // production file re-runs every unit that ran code of that package. A
-// test file whose tests alone changed re-runs the units of those tests
-// and their subtests, and runs its new tests (#227). A production file in a
-// new dir runs its new package whole (a unit with Test ""), and so does any
-// other test or other file changed, added or removed: the package of its
-// dir, or of the nearest dir above. Only a file in no package, or a new
-// package whose path cannot be told, rebuilds the map (#192).
+// test file whose tests alone changed re-runs those tests by name, new
+// ones too (#227). A production file in a new dir runs its new package
+// whole (a unit with Test ""), and so does any other test or other file
+// changed, added or removed: the package of its dir, or of the nearest dir
+// above. Only a file in no package, or a new package whose path cannot be
+// told, rebuilds the map (#192).
 func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 	whole, dirs, changed, tests, all := changes(c, now)
 	if all {
@@ -195,12 +194,11 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 	known := map[[2]string]bool{}
 	for _, u := range c.Map.Units {
 		known[[2]string{u.Package, u.Test}] = true
-		test, _, _ := strings.Cut(u.Test, "/") // a subtest re-runs with its test
-		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs) || tests[[2]string{u.Package, test}]) {
+		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs) || tests[[2]string{u.Package, u.Test}]) {
 			stale = append(stale, u)
 		}
 	}
-	for t := range tests { // a new test: no unit yet
+	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
 		if !known[t] {
 			stale = append(stale, lang.Unit{Package: t[0], Test: t[1]})
 		}

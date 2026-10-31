@@ -133,10 +133,12 @@ func TestStale(t *testing.T) {
 	}
 }
 
-// A subtest is a unit of its own: it re-runs with its test (#227).
-func TestStaleSubtestOfChangedTest(t *testing.T) {
+// A test with data sets is only its data sets in the map (#156). Changed,
+// it re-runs by its name, once: that runs each of its data sets of now
+// (#227).
+func TestStaleTestWithDataSets(t *testing.T) {
 	old := cached()
-	old.Map.Units = append(old.Map.Units, lang.Unit{Package: "calc", Test: "TestAdd/one"})
+	old.Map.Units[0].Test = "TestAdd/one"
 	now := cached().Tree
 	now.Files["calc_test.go"] = "t2"
 	now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
@@ -147,7 +149,7 @@ func TestStaleSubtestOfChangedTest(t *testing.T) {
 	for _, u := range stale {
 		got = append(got, u.Test)
 	}
-	if want := []string{"TestAdd", "TestAdd/one"}; !slices.Equal(got, want) {
+	if want := []string{"TestAdd"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
