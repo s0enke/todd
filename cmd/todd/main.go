@@ -101,18 +101,6 @@ func main() {
 	})
 }
 
-// projectRoot is the nearest folder above file holding manifest, or "".
-func projectRoot(file, manifest string) string {
-	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(filepath.Join(dir, manifest)); err == nil {
-			return dir
-		}
-		if dir == filepath.Dir(dir) {
-			return ""
-		}
-	}
-}
-
 // deny writes a Claude PreToolUse deny decision. The reason starts with the
 // cause code, so tools compare the code, never the prose. Exit code stays 0.
 // If stdout fails, exit 2 (blocking error) so the edit is still denied.
