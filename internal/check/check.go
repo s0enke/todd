@@ -765,9 +765,9 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string, per
 	return judge.RefactorTests(lost, was)
 }
 
-// ranTargets are the functions the edited test file's tests ran, by package
-// dir (all its package's tests if the edit changes more than tests: helpers
-// other files may use), and the sources of their files.
+// ranTargets are the functions the tests the edit changed or removed ran
+// (#298), by package dir (all its package's tests if the edit changes more
+// than tests: helpers other files may use), and the sources of their files.
 func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
 	var pkg string
 	for p, dir := range cov.Packages {
@@ -781,7 +781,12 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	now, _ := l.NonTests([]byte(content))
 	if was == now {
 		named, _ := l.Tests(old)
-		tests = slices.Collect(maps.Keys(named))
+		is, _ := l.Tests([]byte(content))
+		for name, src := range named {
+			if is[name] != src {
+				tests = append(tests, name)
+			}
+		}
 	}
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
 	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {

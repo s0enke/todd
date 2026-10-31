@@ -333,6 +333,41 @@ func TestTestOnlyRefactorMutatesWhatItsTestsRan(t *testing.T) {
 	}
 }
 
+// An edit of one test's body mutates only the code that test ran (#298),
+// not what the file's other tests run: they are the same before and after.
+// The exec prefix logs each mutation run's arguments.
+func TestTestOnlyRefactorMutatesWhatTheChangedTestRan(t *testing.T) {
+	t.Parallel()
+	e2e := func(msg string) string {
+		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n\t\"example.com/calc/neg\"\n)\n\nfunc TestAdd(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n\nfunc TestNeg(t *testing.T) {\n\tif neg.Neg(2) != -2 {\n\t\tt.Fatal(\"want -2\")\n\t}\n}\n"
+	}
+	log := filepath.Join(t.TempDir(), "mutated.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":         prodAdd,
+		"neg/neg.go":      "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n",
+		"e2e/e2e_test.go": e2e("want 5"),
+	})
+
+	stdout, _ := todd(t, dir, e2e("want five"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "e2e/e2e_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" {
+		t.Fatalf("stdout %q (%v), want allow", stdout, err)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runs := string(b); !strings.Contains(runs, "Add") || strings.Contains(runs, "./neg") {
+		t.Errorf("mutation runs %q: want Add mutated, not package neg", runs)
+	}
+}
+
 // A test refactor needs one mutation run, not two (#185): each mutant runs
 // the new tests, and the old tests only if the new ones miss it. The exec
 // prefix logs when each run starts and ends.
