@@ -1039,6 +1039,7 @@ func TestCheckTree(t *testing.T) {
 		name, testFile, base, verdict, cause string
 		code                                 int
 	}{
+		{"tree green, nothing changed", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0},
 		{"tree red", test("Add(2, 3) != 6"), "HEAD", "deny", "red", 1},
 		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2},
 	} {

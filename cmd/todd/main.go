@@ -34,7 +34,10 @@ func main() {
 		if v.Cause == "todd-error" {
 			os.Exit(2)
 		}
-		os.Exit(1)
+		if v.Verdict == "deny" {
+			os.Exit(1)
+		}
+		return
 	}
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
