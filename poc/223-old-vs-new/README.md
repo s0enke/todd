@@ -66,8 +66,11 @@ The old test fails on exactly the dropped assertion under each of the 4, for exa
 3. **A flake is a false deny.** The before-run is the only run whose failure leads to a deny. At j=12, 13 mutants of t3 came out lost. A rerun of only those 13 at j=4, with output, left 4, all genuine. The other 9 passed: their first failure was not caused by the mutant. Their output was not captured, so the cause (load, a timeout, a race) is unknown. Mutation elsewhere in todd errs the other way (a flake kills a mutant: one survivor fewer). Here, a lost mutant needs a confirming run before a deny. That costs one run per lost mutant (9 s here, at j=4).
 4. **Cost is one mutation pass of the old versions' scope.** Listing (3.5 s) and coverage (0.8 s) are noise. The A run per mutant dominates, and it cannot share a build with the before run, because the test files differ. Running the before side first saves nothing: in t3, A caught 133 of 271, so about the same number of runs again. The scope is what #298 step 2 narrows for test refactors; the same narrowing applies here (inference).
 
+## Decided (Q71)
+
+- **Any test after** (finding 2): a test catches a mutant if it passes on the tree and fails with the mutant; a red test catches none. After the edit, the passing tests that ran the mutant's line (coverage map) run.
+- **Flakes** (finding 3): no rerun. Each result stands, and CI shows a flaky test as flaky too.
+
 ## Open questions
 
-- **A or B** for deleted and changed tests (finding 2)? B with the coverage map is the accurate one; A is simpler.
-- **Confirming a loss** (finding 3): rerun each lost mutant once, alone, or count "caught before" only when the old version fails an assertion (`go test -json` `fail` on the test, not a timeout or build failure)? Both are structured. The first is cheaper to build.
 - **Deadline:** 6 min for one plumbing test is under the 29-min deadline, but several touched plumbing tests grow the scope. Does piece 3 need a cap on the scope, or does it wait for #298 step 2?
