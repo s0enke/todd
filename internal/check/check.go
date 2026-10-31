@@ -515,7 +515,8 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 
 // checkRefactor judges a test edit after which the tests pass (#12): a
 // refactor step if they passed before too and still detect every mutant
-// they detected before (production files of the test file's package).
+// they detected before (production files of the test file's package; in a
+// package without any, the code its tests ran, #180).
 func checkRefactor(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	pkg := filepath.Dir(file)
 	start := time.Now()
@@ -563,7 +564,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 		tested = tested || l.Classify(e.Name()) == lang.Test
 	}
 	if !production {
-		return judge.Denied("no-production-code", "the package of "+file+" has no production code, so no mutants show whether this edit weakens the tests (cross-package tests: #74): test refactors here are not judged yet")
+		return testOnlyRefactor(l, c, root, file, content, perMutant)
 	}
 	if !tested {
 		// No tests before the edit: they detected no mutant, none is lost.
@@ -711,6 +712,62 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		return nil, ""
 	}
 	return funcs, ""
+}
+
+// testOnlyRefactor judges a test edit in a package without production code
+// (#180): its mutants are in the code the edited tests ran, in other
+// packages. A mutant is lost if a test detected it before the edit and none
+// does after it.
+func testOnlyRefactor(l lang.Language, c Config, root, file, content string, perMutant time.Duration) judge.Verdict {
+	cov, problem := testUnits(l, c, root, nil)
+	targets, sources := ranTargets(l, root, cov, file, content)
+	after := maps.Clone(sources)
+	after[file] = content
+	var missed, left []lang.Mutant
+	if problem == "" {
+		missed, problem = survivors(l, c, root, after, targets, func(lang.Mutant) bool { return true }, perMutant)
+	}
+	if problem == "" {
+		left, problem = survivingAllTests(l, c, root, sources, missed)
+	}
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	lost, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
+	for _, m := range missed {
+		lost[m], was[m] = true, !slices.Contains(left, m)
+	}
+	return judge.RefactorTests(lost, was)
+}
+
+// ranTargets are the functions the edited test file's tests ran, by package
+// dir (all its package's tests if the edit changes more than tests: helpers
+// other files may use), and the sources of their files.
+func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
+	var pkg string
+	for p, dir := range cov.Packages {
+		if dir == filepath.ToSlash(filepath.Dir(file)) {
+			pkg = p
+		}
+	}
+	var tests []string
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
+	was, _ := l.NonTests(old)
+	now, _ := l.NonTests([]byte(content))
+	if was == now {
+		named, _ := l.Tests(old)
+		tests = slices.Collect(maps.Keys(named))
+	}
+	targets, sources := map[string]cycle.Target{}, map[string]string{}
+	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
+		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
+		sources[f] = string(b)
+		// Coverage counts lines in functions only, so each line has one.
+		names, _ := l.ChangedFuncs(b, lines)
+		dir := filepath.Dir(f)
+		targets[dir] = cycle.Target{Funcs: append(targets[dir].Funcs, names...)}
+	}
+	return targets, sources
 }
 
 // mutantSet runs the mutation tool on the production files of package pkg

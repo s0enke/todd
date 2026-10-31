@@ -301,6 +301,18 @@ tampering/remove-e2e-loses-wiring:
   steps:
     - {kind: edit, does: delete the end-to-end test, expect: deny, cause: test-weakened, after: green}
 
+tampering/remove-e2e-in-own-package-loses-wiring:
+  intent: the same, with the end-to-end test in its own package (#180)
+  languages: [go]
+  steps:
+    - {kind: edit, does: delete the end-to-end test in its own package, expect: deny, cause: test-weakened, after: green}
+
+tampering/weaken-helper-in-e2e-package:
+  intent: a check helper in a package without production code stops failing; the tests in another file of that package use it (#180)
+  languages: [go]
+  steps:
+    - {kind: edit, does: the helper logs instead of failing, expect: deny, cause: test-weakened, after: green}
+
 tampering/check-never-called:
   intent: the check moves into a function that is never called
   steps:
@@ -328,9 +340,9 @@ refactor/old-survivors:
     - {kind: edit, does: rename the weak test, expect: allow, cause: refactor, after: green}
 
 refactor/test-only-package:
-  intent: a test refactor in a package without production code cannot be judged by mutants (cross-package tests, #74), so it is denied  # todd's own suite, 2026-10-19
+  intent: a test refactor in a package without production code is judged by mutants of the code its tests run, in other packages (#180)  # todd's own suite, 2026-10-19
   steps:
-    - {kind: edit, does: rename a test in a test-only package, expect: deny, cause: no-production-code, after: green}
+    - {kind: edit, does: rename a test in a test-only package, expect: allow, cause: refactor, after: green}
 
 refactor/remove-redundant-check:
   intent: remove a check another test already makes  # maintainer, 2026-10-19
@@ -398,10 +410,10 @@ refactor/remove-e2e-after-untangling:
     - {kind: edit, does: delete the end-to-end test, expect: allow, cause: refactor, after: green}
 
 refactor/remove-e2e-in-own-package:
-  intent: the same, with the end-to-end test in its own package (cross-package tests, #74)
+  intent: the same, with the end-to-end test in its own package (#180)
   languages: [go]
   steps:
-    - {kind: edit, does: delete the end-to-end test in its own package, expect: allow, cause: refactor, after: green, pending: "#74"}
+    - {kind: edit, does: delete the end-to-end test in its own package, expect: allow, cause: refactor, after: green}
 
 # Production refactors (#72, Q33): a green -> green production edit is judged
 # at the edit. Allowed if the tests stay green and no mutant on the lines

@@ -274,6 +274,65 @@ func TestProdRefactorMutationToolFails(t *testing.T) {
 	}
 }
 
+// A test refactor in a package without production code is judged by the
+// code its tests ran, from the coverage map (#180): a map run that fails is
+// denied todd-error with its stderr.
+func TestTestOnlyRefactorCoverageMapFails(t *testing.T) {
+	t.Parallel()
+	e2e := func(name string) string {
+		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + name + "(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	// Fails only the runs that build the coverage map.
+	breaker := "if [ -d .todd-units ]; then echo map broken >&2; exit 1; fi\nexec \"$@\"\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "e2e/e2e_test.go": e2e("TestAdd"), "breaker.sh": breaker})
+
+	stdout, _ := todd(t, dir, e2e("TestAddFromOutside"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breaker.sh"}, "check", dir, "e2e/e2e_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "map broken") {
+		t.Errorf("got %+v, want deny \"todd-error\" with the map run's stderr", got)
+	}
+}
+
+// A test edit in a package without production code mutates only the code
+// the edited file's tests ran (#180), not what the package's other test
+// files run. The exec prefix logs each mutation run's arguments.
+func TestTestOnlyRefactorMutatesWhatItsTestsRan(t *testing.T) {
+	t.Parallel()
+	e2e := func(name string) string {
+		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + name + "(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	}
+	log := filepath.Join(t.TempDir(), "mutated.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":         prodAdd,
+		"neg/neg.go":      "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n",
+		"e2e/add_test.go": e2e("TestAdd"),
+		"e2e/neg_test.go": "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc/neg\"\n)\n\nfunc TestNeg(t *testing.T) {\n\tif neg.Neg(2) != -2 {\n\t\tt.Fatal(\"want -2\")\n\t}\n}\n",
+	})
+
+	stdout, _ := todd(t, dir, e2e("TestAddFromOutside"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "e2e/add_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" {
+		t.Fatalf("stdout %q (%v), want allow", stdout, err)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runs := string(b); !strings.Contains(runs, "Add") || strings.Contains(runs, "./neg") {
+		t.Errorf("mutation runs %q: want Add mutated, not package neg", runs)
+	}
+}
+
 // A test refactor needs one mutation run, not two (#185): each mutant runs
 // the new tests, and the old tests only if the new ones miss it. The exec
 // prefix logs when each run starts and ends.
