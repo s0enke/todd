@@ -154,6 +154,43 @@ func TestStaleTestWithDataSets(t *testing.T) {
 	}
 }
 
+// A data set that ran changed code re-runs with its changed test, not
+// beside it: the test's run already re-runs it (#227). With its test
+// unchanged, it re-runs alone.
+func TestStaleDataSetThatRanChangedCode(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		testChanged bool
+		want        []string
+	}{
+		{"test changed", true, []string{"TestSub", "TestAdd"}},
+		{"test unchanged", false, []string{"TestAdd/one", "TestSub"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			old := cached()
+			old.Map.Units[0].Test = "TestAdd/one" // ran Add
+			now := cached().Tree
+			now.Files["calc.go"] = "h2"
+			now.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add2", From: 3, To: 5}
+			now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 9}
+			if c.testChanged {
+				now.Files["calc_test.go"] = "t2"
+				now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
+			}
+
+			stale, _ := Stale(old, now)
+
+			var got []string
+			for _, u := range stale {
+				got = append(got, u.Test)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 // changeHelpers changes the test file at p outside its tests.
 func changeHelpers(n *Tree, p string) {
 	n.Files[p] += "'"

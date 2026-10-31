@@ -195,6 +195,9 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 	known := map[[2]string]bool{}
 	for _, u := range c.Map.Units {
 		known[[2]string{u.Package, u.Test}] = true
+		if test, _, _ := strings.Cut(u.Test, "/"); test != u.Test && tests[[2]string{u.Package, test}] {
+			continue // a data set: its changed test re-runs it (#156)
+		}
 		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs) || tests[[2]string{u.Package, u.Test}]) {
 			stale = append(stale, u)
 		}
