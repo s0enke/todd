@@ -16,6 +16,7 @@ func TestParse(t *testing.T) {
 		cause  string
 	}{
 		{"failure", lang.Red, ""},
+		{"green", lang.Green, ""},
 	} {
 		t.Run(c.sample, func(t *testing.T) {
 			xml, err := os.ReadFile("testdata/" + c.sample + ".xml")
