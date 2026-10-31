@@ -675,8 +675,9 @@ func oldTestsKept(l lang.Language, c Config, root, file, content string) (kept b
 	return true, ""
 }
 
-// covered names the functions of package pkg that the tests of file (its
-// content before the edit) run (#81), or nil for the whole package: a new
+// covered names the functions of package pkg that the tests of file the
+// edit changed or removed (as before it) run (#81, #298), or nil for the
+// whole package: a new
 // file, an edit to more than its tests (helpers other tests may use), no
 // tests in it, or nothing covered.
 func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs []string, problem string) {
