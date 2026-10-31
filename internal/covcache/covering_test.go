@@ -1,6 +1,7 @@
 package covcache
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -95,6 +96,33 @@ func TestPlanFor(t *testing.T) {
 			p := PlanFor(cov, c.m, c.killer)
 			if got := [4]any{p.Skip, show(p.Alone), show(p.Rest), show(p.Among)}; got != [4]any{c.skip, c.alone, c.rest, c.among} {
 				t.Errorf("got skip, alone, rest, among %v, want %v", got, [4]any{c.skip, c.alone, c.rest, c.among})
+			}
+		})
+	}
+}
+
+// The lines a package's tests ran, by file: its units whose top-level test
+// is named, data sets included, or all its units (#180).
+func TestRanBy(t *testing.T) {
+	units := []lang.Unit{
+		{Package: "calc", Test: "TestA", Ran: []lang.Block{{File: "mul.go", From: 1, To: 2}}},
+		{Package: "e2e", Test: "TestA", Ran: []lang.Block{{File: "./calc.go", From: 3, To: 4}}},
+		{Package: "e2e", Test: "TestA/row", Ran: []lang.Block{{File: "sub.go", From: 7, To: 7}}},
+		{Package: "e2e", Test: "TestB", Ran: []lang.Block{{File: "calc.go", From: 9, To: 9}}},
+	}
+	for _, c := range []struct {
+		name  string
+		tests []string
+		want  map[string]map[int]bool
+	}{
+		{"a test and its data sets", []string{"TestA"}, map[string]map[int]bool{"calc.go": {3: true, 4: true}, "sub.go": {7: true}}},
+		{"all tests of the package", nil, map[string]map[int]bool{"calc.go": {3: true, 4: true, 9: true}, "sub.go": {7: true}}},
+		{"no unit of that name", []string{"TestC"}, map[string]map[int]bool{}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := RanBy(units, "e2e", c.tests)
+			if !maps.EqualFunc(got, c.want, maps.Equal) {
+				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
 	}

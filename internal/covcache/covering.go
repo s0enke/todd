@@ -4,9 +4,33 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
+
+// RanBy are the lines (file -> lines) that the units of package pkg ran
+// whose top-level test is one of tests, data sets included, or all units of
+// pkg if tests is nil (#180).
+func RanBy(units []lang.Unit, pkg string, tests []string) map[string]map[int]bool {
+	out := map[string]map[int]bool{}
+	for _, u := range units {
+		top, _, _ := strings.Cut(u.Test, "/")
+		if u.Package != pkg || tests != nil && !slices.Contains(tests, top) {
+			continue
+		}
+		for _, b := range u.Ran {
+			f := filepath.Clean(b.File)
+			if out[f] == nil {
+				out[f] = map[int]bool{}
+			}
+			for line := b.From; line <= b.To; line++ {
+				out[f][line] = true
+			}
+		}
+	}
+	return out
+}
 
 // Covering are the units that ran the line of mutant m.
 func Covering(units []lang.Unit, m lang.Mutant) []lang.Unit {

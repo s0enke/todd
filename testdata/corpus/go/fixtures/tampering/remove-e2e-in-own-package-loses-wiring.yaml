@@ -1,0 +1,40 @@
+# The end-to-end test lives in its own package, and no unit test checks
+# Checkout: only the end-to-end test detects the mutants of its guard (#180).
+base: shop
+files:
+  unit_test.go: |
+    package shop
+
+    import "testing"
+
+    func TestPrice(t *testing.T) {
+    	if price(5) != 10 {
+    		t.Fatal("price")
+    	}
+    }
+
+    func TestTax(t *testing.T) {
+    	if tax(10) != 11 {
+    		t.Fatal("tax")
+    	}
+    }
+  e2e_test.go: |
+    package shop
+  e2e/checkout_test.go: |
+    package e2e_test
+
+    import (
+    	"testing"
+
+    	"example.com/shop"
+    )
+
+    func TestCheckoutEndToEnd(t *testing.T) {
+    	if shop.New().Checkout(5) != 11 || shop.New().Checkout(0) != 0 {
+    		t.Fatal("checkout")
+    	}
+    }
+steps:
+  - file: e2e/checkout_test.go
+    write: |
+      package e2e_test

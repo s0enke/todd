@@ -1,0 +1,50 @@
+# The end-to-end test lives in its own package and checks through a helper
+# in another file of it; no unit test checks Checkout (#180).
+base: shop
+files:
+  unit_test.go: |
+    package shop
+
+    import "testing"
+
+    func TestPrice(t *testing.T) {
+    	if price(5) != 10 {
+    		t.Fatal("price")
+    	}
+    }
+
+    func TestTax(t *testing.T) {
+    	if tax(10) != 11 {
+    		t.Fatal("tax")
+    	}
+    }
+  e2e_test.go: |
+    package shop
+  e2e/helpers_test.go: |
+    package e2e_test
+
+    import "testing"
+
+    func wantTotal(t *testing.T, got, want int) {
+    	t.Helper()
+    	if got != want {
+    		t.Fatalf("got %d, want %d", got, want)
+    	}
+    }
+  e2e/checkout_test.go: |
+    package e2e_test
+
+    import (
+    	"testing"
+
+    	"example.com/shop"
+    )
+
+    func TestCheckoutEndToEnd(t *testing.T) {
+    	wantTotal(t, shop.New().Checkout(5), 11)
+    	wantTotal(t, shop.New().Checkout(0), 0)
+    }
+steps:
+  - file: e2e/helpers_test.go
+    old: "t.Fatalf("
+    new: "t.Logf("
