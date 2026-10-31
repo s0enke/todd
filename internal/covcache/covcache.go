@@ -172,8 +172,8 @@ func save(root, name string, c any) error {
 // production file) re-runs nothing: no unit ran it, and its callers changed.
 // A change outside function bodies (types, vars) or a removed
 // production file re-runs every unit that ran code of that package. A
-// test file whose tests alone changed re-runs the units of those tests
-// (#227). A production file in a new dir runs its new package whole (a
+// test file whose tests alone changed re-runs the units of those tests,
+// and runs its new tests (#227). A production file in a new dir runs its new package whole (a
 // unit with Test ""), and so does any other test or other file changed,
 // added or removed: the package of its dir, or of the nearest dir above.
 // Only a file in no package, or a new package whose path cannot be told,
@@ -183,9 +183,16 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 	if all {
 		return nil, true
 	}
+	known := map[[2]string]bool{}
 	for _, u := range c.Map.Units {
+		known[[2]string{u.Package, u.Test}] = true
 		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs) || tests[[2]string{u.Package, u.Test}]) {
 			stale = append(stale, u)
+		}
+	}
+	for t := range tests { // a new test: no unit yet
+		if !known[t] {
+			stale = append(stale, lang.Unit{Package: t[0], Test: t[1]})
 		}
 	}
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {

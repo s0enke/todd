@@ -54,6 +54,10 @@ func TestStale(t *testing.T) {
 			n.Files["calc_test.go"] = "t2"
 			n.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 		}, []string{"calc:TestAdd"}, false},
+		{"new test", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			n.Tests["calc_test.go"].Tests["TestMul"] = "tm1"
+		}, []string{"calc:TestMul"}, false},
 		// Test files with other changes (helpers, imports) and other files:
 		// the package of their dir (the longest match) re-runs whole (Test "").
 		{"test file", func(n *Tree) { changeHelpers(n, "calc_test.go") }, []string{"calc:"}, false},
