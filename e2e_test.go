@@ -280,13 +280,14 @@ func TestSub(t *testing.T) {
 	wantAllow(t, stdout, "todd allow: unscaffolded · after: red")
 }
 
-// Amber: tests fail, but not on an assertion. Broken code (panic, type
-// error) lets production edits pass through (#76); zero tests or a timeout
-// never unlock them: no test can say red.
+// Amber: tests fail, but not on an assertion. A panic lets a production
+// edit pass through (#76). All four amber cases run in-process in
+// TestProdEditOnAmberTree (#139).
 func TestProdEditWhileAmber(t *testing.T) {
 	t.Parallel()
-	cases := map[string]string{
-		"panic": `package calc
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
 
 import "testing"
 
@@ -295,49 +296,14 @@ func TestAdd(t *testing.T) {
 	m["x"] = Add(2, 3)
 }
 `,
-		"type-error": `package calc
+	})
 
-import "testing"
+	stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
 
-func TestAdd(t *testing.T) {
-	var s string = Add(2, 3)
-	_ = s
-}
-`,
-		"zero-tests": `package calc
-`,
-		"timeout": `package calc
-
-import (
-	"testing"
-	"time"
-)
-
-func TestAdd(t *testing.T) {
-	time.Sleep(time.Minute)
-	if Add(2, 3) != 6 {
-		t.Fatal("want 6")
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
 	}
-}
-`,
-	}
-	for name, testFile := range cases {
-		t.Run(name, func(t *testing.T) {
-			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": testFile})
-
-			stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
-
-			if code != 0 {
-				t.Fatalf("exit code = %d, want 0", code)
-			}
-			switch name {
-			case "panic", "type-error":
-				wantAllow(t, stdout, "todd allow: amber · after: amber/"+name)
-			default:
-				wantCause(t, stdout, "amber/"+name)
-			}
-		})
-	}
+	wantAllow(t, stdout, "todd allow: amber · after: amber/panic")
 }
 
 // A test edit is checked in a shadow copy: it must lead to red.
