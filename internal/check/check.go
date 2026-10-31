@@ -705,9 +705,12 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 	if len(tests) == 0 {
 		return nil, ""
 	}
-	names := make([]string, 0, len(tests))
-	for name := range tests {
-		names = append(names, name)
+	is, _ := l.Tests([]byte(content)) // parses: NonTests did
+	var names []string
+	for name, src := range tests {
+		if is[name] != src {
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 	shadow, problem := shadowWith(root, nil)

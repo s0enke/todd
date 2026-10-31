@@ -927,6 +927,43 @@ func TestRefactorMutatesOnlyCoveredCode(t *testing.T) {
 	}
 }
 
+// An edit of one test's body mutates only the code that test covers
+// (#298), not what the file's other tests cover: they are the same before
+// and after. The exec prefix logs each mutation run's arguments.
+func TestRefactorMutatesOnlyWhatTheChangedTestCovers(t *testing.T) {
+	t.Parallel()
+	test := func(msg string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n",
+		"calc_test.go": test("want 5"),
+	})
+	log := filepath.Join(t.TempDir(), "mutated.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, code := todd(t, dir, test("want five"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runs := string(b); !strings.Contains(runs, "--match=^(Add)$") {
+		t.Errorf("mutation runs %q: want only Add mutated", runs)
+	}
+}
+
 // The deny names at most ten surviving mutants and counts the rest (#7).
 func TestOverImplementedListsAtMostTenSurvivors(t *testing.T) {
 	t.Parallel()
