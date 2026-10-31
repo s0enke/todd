@@ -118,3 +118,35 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 		t.Errorf("no TestSub in the map: %v", m.Units)
 	}
 }
+
+// A data set renamed in a test whose body alone changed leaves the map with
+// the test's re-run (#227): its old unit would keep its old coverage, and
+// its failure.
+func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	test := func(set string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tfor _, name := range []string{\"" + set + "\", \"pos\"} {\n\t\tt.Run(name, func(t *testing.T) {\n\t\t\tif Add(2, 3) != 5 {\n\t\t\t\tt.Fatal(\"want 5\")\n\t\t\t}\n\t\t})\n\t}\n}\n"
+	}
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc_test.go": test("neg"),
+	})
+	l, c := golang.Go{}, LoadConfig()
+	if _, problem := testUnits(l, c, root, nil); problem != "" {
+		t.Fatal(problem)
+	}
+
+	m, problem := testUnits(l, c, root, map[string]string{"calc_test.go": test("minus")})
+
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	got := map[string]bool{}
+	for _, u := range m.Units {
+		got[u.Test] = true
+	}
+	if len(m.Units) != 2 || !got["TestAdd/minus"] || !got["TestAdd/pos"] {
+		t.Errorf("units %v, want TestAdd/minus and TestAdd/pos", m.Units)
+	}
+}
