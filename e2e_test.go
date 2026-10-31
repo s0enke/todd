@@ -484,6 +484,20 @@ func TestUnknownCommandFails(t *testing.T) {
 	}
 }
 
+// A dir in no project root (no manifest at or above it) is todd's own error
+// (#278): no adapter knows its language. Each command reports it its way.
+func TestNoProjectRootFails(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if _, code := toddExec(t, dir, "", nil, "result", dir); code != 1 {
+		t.Errorf("result: exit %d, want 1", code)
+	}
+	stdout, _ := toddExec(t, dir, "package calc\n", nil, "check", dir, "calc.go")
+	if !strings.Contains(stdout, `"cause":"todd-error"`) || !strings.Contains(stdout, "no project root") {
+		t.Errorf("check: got %s, want todd-error: no project root", stdout)
+	}
+}
+
 // A passing test that prints fake fail lines and fake JSON events must not
 // count as red: only framed go test events count.
 func TestForgedFailOutputIsNotRed(t *testing.T) {

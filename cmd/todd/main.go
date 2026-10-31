@@ -17,19 +17,22 @@ import (
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "result" {
-		check.PrintResult(golang.Go{}, check.LoadConfig(), os.Args[2])
+		l, _ := languageAt(os.Args[2])
+		check.PrintResult(l, check.LoadConfig(), os.Args[2])
 		return
 	}
 	if len(os.Args) == 4 && os.Args[1] == "check" {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
-			v = check.Check(golang.Go{}, check.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			l, _ := languageAt(os.Args[2])
+			v = check.Check(l, check.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
 	}
 	if len(os.Args) == 3 && os.Args[1] == "check-tree" {
-		v := check.CheckTree(golang.Go{}, check.LoadConfig(), ".", os.Args[2])
+		l, _ := languageAt(".")
+		v := check.CheckTree(l, check.LoadConfig(), ".", os.Args[2])
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
 			os.Exit(2)
