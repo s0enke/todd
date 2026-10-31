@@ -280,13 +280,43 @@ func TestSub(t *testing.T) {
 	wantAllow(t, stdout, "todd allow: unscaffolded · after: red")
 }
 
-// Amber: tests fail, but not on an assertion. Broken code (panic, type
-// error) lets production edits pass through (#76); zero tests or a timeout
-// never unlock them: no test can say red.
+// A production edit on red that adds code no test demands is denied through
+// the hook (#139). The scenarios are in the corpus (over-implemented/*).
+func TestOverImplementedEditThroughHook(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go": "package calc\n\nfunc Sub(a, b int) int { return 7 }\n",
+		"calc_test.go": `package calc
+
+import "testing"
+
+func TestSub(t *testing.T) {
+	if Sub(5, 3) != 2 {
+		t.Fatal("want 2")
+	}
+}
+`,
+	})
+
+	stdout, code := hookPre(t, dir, testEditPayload(dir, "calc.go",
+		"func Sub(a, b int) int { return 7 }",
+		"func Sub(a, b int) int {\n\tif a < 0 || b < 0 {\n\t\treturn 0\n\t}\n\treturn a - b\n}"),
+		"TODD_TEST_TIMEOUT=60s")
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	wantCause(t, stdout, "over-implemented")
+}
+
+// Amber: tests fail, but not on an assertion. A panic lets a production
+// edit pass through (#76). All four amber cases run in-process in
+// TestProdEditOnAmberTree (#139).
 func TestProdEditWhileAmber(t *testing.T) {
 	t.Parallel()
-	cases := map[string]string{
-		"panic": `package calc
+	dir := fixture(t, map[string]string{
+		"calc.go": prodAdd,
+		"calc_test.go": `package calc
 
 import "testing"
 
@@ -295,49 +325,14 @@ func TestAdd(t *testing.T) {
 	m["x"] = Add(2, 3)
 }
 `,
-		"type-error": `package calc
+	})
 
-import "testing"
+	stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
 
-func TestAdd(t *testing.T) {
-	var s string = Add(2, 3)
-	_ = s
-}
-`,
-		"zero-tests": `package calc
-`,
-		"timeout": `package calc
-
-import (
-	"testing"
-	"time"
-)
-
-func TestAdd(t *testing.T) {
-	time.Sleep(time.Minute)
-	if Add(2, 3) != 6 {
-		t.Fatal("want 6")
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
 	}
-}
-`,
-	}
-	for name, testFile := range cases {
-		t.Run(name, func(t *testing.T) {
-			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": testFile})
-
-			stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
-
-			if code != 0 {
-				t.Fatalf("exit code = %d, want 0", code)
-			}
-			switch name {
-			case "panic", "type-error":
-				wantAllow(t, stdout, "todd allow: amber · after: amber/"+name)
-			default:
-				wantCause(t, stdout, "amber/"+name)
-			}
-		})
-	}
+	wantAllow(t, stdout, "todd allow: amber · after: amber/panic")
 }
 
 // A test edit is checked in a shadow copy: it must lead to red.
@@ -357,6 +352,7 @@ func TestAdd(t *testing.T) {
 		name, old, new, want string // want "todd allow: ..." = allow hint, else deny cause
 	}{
 		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, "todd allow: refactor · after: green"},
+		{"ends green, a mutant lost", "if Add(2, 3) != 5 {", "t.Skip(\"later\")\n\tif Add(2, 3) != 5 {", "test-weakened"},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", "todd allow: red · after: red"},
 		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber/type-error"},
 		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber/syntax-error"},

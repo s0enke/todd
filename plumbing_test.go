@@ -437,6 +437,34 @@ func TestProdEditOnRedBreaksPassingTest(t *testing.T) {
 	}
 }
 
+// Amber: tests fail, but not on an assertion. Broken code (panic, type
+// error) lets production edits pass through (#76); zero tests or a timeout
+// never unlock them: no test can say red. Through the hook: one case in
+// TestProdEditWhileAmber (#139).
+func TestProdEditOnAmberTree(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, test, verdict, cause, after string }{
+		{"panic", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar m map[string]int\n\tm[\"x\"] = Add(2, 3)\n}\n", "allow", "amber", "amber/panic"},
+		{"type-error", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar s string = Add(2, 3)\n\t_ = s\n}\n", "allow", "amber", "amber/type-error"},
+		{"zero-tests", "package calc\n", "deny", "amber/zero-tests", ""},
+		{"timeout", "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestAdd(t *testing.T) {\n\ttime.Sleep(time.Minute)\n\tif Add(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n", "deny", "amber/timeout", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.test})
+
+			stdout, _ := todd(t, dir, strings.Replace(prodAdd, "a + b", "a - b", 1), nil, "check", dir, "calc.go")
+
+			var got struct{ Verdict, Cause, After string }
+			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+				t.Fatalf("stdout %q: %v", stdout, err)
+			}
+			if got.Verdict != c.verdict || got.Cause != c.cause || got.After != c.after {
+				t.Errorf("got %+v, want %s %q after %q", got, c.verdict, c.cause, c.after)
+			}
+		})
+	}
+}
+
 // On an amber tree a production edit runs the affected tests once, after
 // the edit (#222, Q67): the run before it stops at the failed build. TestMul
 // adds a line to a marker file each time it runs without coverage.
