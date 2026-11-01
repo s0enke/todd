@@ -1,11 +1,11 @@
 {
-  "description": "todd: every hook calls the todd binary. `|| exit 2` makes a missing or crashed todd block (fail closed).",
+  "description": "todd: every hook calls the todd binary. `|| exit 2` makes a missing or crashed todd block (fail closed), and onFailure block a pre hook that times out.",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
-          { "type": "command", "command": "todd hook pre || exit 2", "timeout": 600 }
+          { "type": "command", "command": "todd hook pre || exit 2", "timeout": 600, "onFailure": "block" }
         ]
       }
     ],

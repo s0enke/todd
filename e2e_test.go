@@ -736,6 +736,34 @@ func TestProjectHooksMatchPluginHooks(t *testing.T) {
 	}
 }
 
+// A pre hook that fails or times out blocks the edit: Claude Code drops a
+// timed-out hook's output, so `|| exit 2` never runs, and the edit would go
+// ahead unjudged (#317).
+func TestPreHookBlocksOnFailure(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{"hooks/hooks.json", ".claude/settings.json"} {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var v struct {
+			Hooks struct {
+				PreToolUse []struct{ Hooks []struct{ OnFailure string } }
+			}
+		}
+		if err := json.Unmarshal(b, &v); err != nil || len(v.Hooks.PreToolUse) == 0 {
+			t.Fatalf("%s: no pre hook (%v)", path, err)
+		}
+		for _, m := range v.Hooks.PreToolUse {
+			for _, h := range m.Hooks {
+				if h.OnFailure != "block" {
+					t.Errorf("%s: pre hook onFailure %q, want \"block\"", path, h.OnFailure)
+				}
+			}
+		}
+	}
+}
+
 // A test that expects an error or panic and does not get it fails on its own
 // check: real red. (An unexpected panic is amber: see TestProdEditDeniedWhileAmber.)
 func TestExpectedErrorNotRaisedIsRed(t *testing.T) {

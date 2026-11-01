@@ -12,7 +12,8 @@
           {
             "type": "command",
             "command": "todd hook pre || exit 2",
-            "timeout": 1800
+            "timeout": 1800,
+            "onFailure": "block"
           }
         ]
       }
