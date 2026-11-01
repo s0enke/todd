@@ -565,11 +565,17 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 			changed = append(changed, name)
 		}
 	}
-	passes := false // a changed test passes after, in some package: no run before that
+	// A changed test passes after (in some package) or is deleted: no run
+	// before that.
+	maybe := false
 	for u, ok := range after.Units {
-		passes = passes || ok && slices.Contains(changed, u[1])
+		maybe = maybe || ok && slices.Contains(changed, u[1])
 	}
-	if !passes {
+	for _, name := range changed {
+		_, kept := now[name]
+		maybe = maybe || !kept
+	}
+	if !maybe {
 		return nil, nil, ""
 	}
 	before, problem := testUnits(l, c, root, nil)
@@ -580,8 +586,10 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 		}
 	}
 	var units []lang.Unit
-	for name, src := range was {
-		if now[name] != src && after.Units[[2]string{pkg, name}] {
+	for _, name := range changed {
+		_, kept := now[name]
+		passed := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Test == name && !u.Failed })
+		if after.Units[[2]string{pkg, name}] || !kept && passed {
 			touched = append(touched, name)
 			units = append(units, lang.Unit{Package: pkg, Test: name})
 		}
@@ -614,11 +622,19 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 		cov, problem = testUnits(l, c, root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
+	var run []lang.Mutant
+	for _, m := range candidates {
+		if len(covcache.Covering(passing, m)) == 0 {
+			lost = append(lost, m) // no passing test ran its line: lost without a run
+		} else {
+			run = append(run, m)
+		}
+	}
 	var is []bool
 	if problem == "" {
-		is, problem = caught(l, c, root, files, candidates, func(m lang.Mutant) []lang.Unit { return covcache.Covering(passing, m) })
+		is, problem = caught(l, c, root, files, run, func(m lang.Mutant) []lang.Unit { return covcache.Covering(passing, m) })
 	}
-	for i, m := range candidates {
+	for i, m := range run {
 		if problem == "" && !is[i] {
 			lost = append(lost, m)
 		}

@@ -101,6 +101,12 @@ red/weaken-passing-test:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: replace the passing test's check with a bare call, expect: deny, cause: test-weakened, after: red}
 
+red/delete-passing-test:
+  intent: while another test is red, deleting the only passing test of a function loses its mutants
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the passing test, expect: deny, cause: test-weakened, after: red}
+
 red/breaks-passing-build:
   intent: a production edit on a red tree that stops a package with a passing test from building is denied (#221)
   languages: [go]
