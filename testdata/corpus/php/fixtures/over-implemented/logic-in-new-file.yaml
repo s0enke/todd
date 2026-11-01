@@ -1,0 +1,57 @@
+base: calc
+files:
+  src/Double.php: |
+    <?php
+    namespace Kata;
+
+    final class Double
+    {
+        public static function of(int $a): int { return 0; }
+    }
+steps:
+  - file: tests/Unit/DoubleTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Double.php';
+
+      use Kata\Double;
+
+      final class DoubleTest extends \Codeception\Test\Unit
+      {
+          public function testDoubles(): void
+          {
+              $this->assertSame(6, Double::of(3));
+          }
+      }
+  - file: src/Twice.php
+    write: |
+      <?php
+      namespace Kata;
+
+      final class Twice
+      {
+          public static function of(int $a): int
+          {
+              if ($a > 100) {
+                  return 0;
+              }
+              return $a + $a;
+          }
+      }
+  - file: src/Double.php
+    old: "final class Double\n{\n    public static function of(int $a): int { return 0; }"
+    new: "require_once __DIR__ . '/Twice.php';\n\nfinal class Double\n{\n    public static function of(int $a): int { return Twice::of($a); }"
+  - file: src/Twice.php
+    write: |
+      <?php
+      namespace Kata;
+
+      final class Twice
+      {
+          public static function of(int $a): int { return $a + $a; }
+      }
+  - file: src/Double.php
+    old: "final class Double\n{\n    public static function of(int $a): int { return 0; }"
+    new: "require_once __DIR__ . '/Twice.php';\n\nfinal class Double\n{\n    public static function of(int $a): int { return Twice::of($a); }"
