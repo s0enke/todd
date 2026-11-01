@@ -538,6 +538,9 @@ func namedResult(l lang.Language, c Config, root string, names []string) (r lang
 // unitsResult is shadowResult for only these test units, or all if nil,
 // and whether each unit passed (#230).
 func unitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[[2]string]bool, problem string) {
+	if !c.until.IsZero() && !time.Now().Before(c.until) { // killed at once, a run would only count as timed out (#330)
+		return r, results, "the check is past TODD_DEADLINE (" + c.deadline + ")"
+	}
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return 0, nil, problem

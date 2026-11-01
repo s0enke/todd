@@ -3,6 +3,7 @@ package check
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -53,5 +54,31 @@ func TestCaughtByChosenTests(t *testing.T) {
 	bad := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -99 +99 @@\n-\treturn a + b\n+\treturn a - b\n"} // past the end of calc.go
 	if _, problem := caught(l, c, root, nil, []lang.Mutant{bad}, func(lang.Mutant) []lang.Unit { return nil }); problem == "" {
 		t.Error("a mutant that does not apply: want a problem")
+	}
+}
+
+// Past the check's deadline no mutant runs (#330). Each run would copy the
+// project and start the exec prefix only to be killed at once, which
+// counted the mutant caught (a timeout); with hundreds left, the hook's
+// timeout came before the deadline deny.
+func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	l, c := golang.Go{}, LoadConfig()
+	mutants, problem := listMutants(l, c, root, nil, ".", []string{"Add"})
+	if problem != "" || len(mutants) == 0 {
+		t.Fatalf("listMutants: %d mutants, problem %q", len(mutants), problem)
+	}
+	c.until = time.Now().Add(-time.Second)
+
+	got, problem := caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit {
+		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+	})
+
+	if problem == "" {
+		t.Errorf("past the deadline: caught %v, want a problem and no runs", got)
 	}
 }
