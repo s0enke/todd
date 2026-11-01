@@ -107,6 +107,30 @@ red/delete-passing-test:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: delete the passing test, expect: deny, cause: test-weakened, after: red}
 
+red/passing-test-message:
+  intent: while another test is red, a passing test's failure message may change, its check stays
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: reword the passing test's failure message, expect: allow, cause: red, after: red}
+
+red/rename-passing-test:
+  intent: while another test is red, a passing test may be renamed, the new name catches the same mutants
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: rename the passing test, expect: allow, cause: red, after: red}
+
+red/delete-redundant-test:
+  intent: while another test is red, a passing test may go when another passing test catches its mutants
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the second of two equal passing tests, expect: allow, cause: red, after: red}
+
+red/fix-red-test:
+  intent: the red test being worked on may change freely, it caught nothing (Q71)
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the red test's expected value, expect: allow, cause: red, after: red}
+
 red/breaks-passing-build:
   intent: a production edit on a red tree that stops a package with a passing test from building is denied (#221)
   languages: [go]
