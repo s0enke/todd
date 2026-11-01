@@ -42,6 +42,21 @@ func (p *parsing) Shape(src []byte) (lang.Shape, error) {
 	return parse.Shape, err
 }
 
+func (p *parsing) Tests(src []byte) (map[string]string, error) {
+	parse, err := p.parse(src)
+	return parse.Tests, err
+}
+
+func (p *parsing) NonTests(src []byte) (string, error) {
+	parse, err := p.parse(src)
+	return parse.NonTests, err
+}
+
+func (p *parsing) StatementLines(src []byte) (map[int]int, error) {
+	parse, err := p.parse(src)
+	return parse.Stmts, err
+}
+
 func (p *parsing) parse(src []byte) (lang.Parsed, error) {
 	sources := map[string]string{key(src): string(src)}
 	var err error

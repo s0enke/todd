@@ -3,6 +3,7 @@ package parsing
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,7 +30,12 @@ func (catParser) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
 	err := json.Unmarshal(stdout, &sources)
 	parses := map[string]lang.Parsed{}
 	for key, src := range sources {
-		parses[key] = lang.Parsed{Shape: lang.Shape{Skeleton: "parsed:" + src}}
+		parses[key] = lang.Parsed{
+			Shape:    lang.Shape{Skeleton: "parsed:" + src},
+			Tests:    map[string]string{"Test": src},
+			NonTests: "non:" + src,
+			Stmts:    map[int]int{1: len(src)},
+		}
 	}
 	return parses, err
 }
@@ -81,6 +87,21 @@ func TestOnceForRoot(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(inputs); bytes.Contains(b, []byte("notes")) {
 		t.Errorf("NOTES parsed: %s", b)
+	}
+}
+
+// The other parse methods come from the same parse.
+func TestParseMethods(t *testing.T) {
+	root, run := project(t, nil)
+	l := Wrap(catParser{runs: filepath.Join(t.TempDir(), "runs")}, root, run)
+	src := []byte("package calc\n")
+
+	tests, err1 := l.Tests(src)
+	nonTests, err2 := l.NonTests(src)
+	stmts, err3 := l.StatementLines(src)
+
+	if err := errors.Join(err1, err2, err3); err != nil || tests["Test"] != string(src) || nonTests != "non:"+string(src) || stmts[1] != len(src) {
+		t.Errorf("got %v, %q, %v, %v", tests, nonTests, stmts, err)
 	}
 }
 
