@@ -92,6 +92,23 @@ type Mutant struct {
 	ID      string // the tool's identity: lines added above keep it (#231)
 }
 
+// Parsed is what the parse methods of Language answer for one source.
+type Parsed struct {
+	Shape    Shape
+	Tests    map[string]string
+	NonTests string
+	Stmts    map[int]int // as StatementLines
+}
+
+// Parser is an adapter that parses through the exec prefix, in one run for
+// many sources, not in todd's process (#305).
+type Parser interface {
+	// ParseCommand reads a JSON object (key -> source) on stdin.
+	ParseCommand() []string
+	// ParseSources reads its stdout: each key it could parse -> its parse.
+	ParseSources(stdout []byte) (map[string]Parsed, error)
+}
+
 // Language is a language adapter.
 type Language interface {
 	// Classify says what the file at path is.
