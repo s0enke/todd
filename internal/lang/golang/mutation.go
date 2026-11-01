@@ -33,6 +33,17 @@ func (Go) Mutation(dir string, funcs []string) (argv []string, reportFile string
 	return append(argv, "./"+filepath.ToSlash(dir)), "report.json"
 }
 
+// MutantList lists the mutants Mutation would run, without running tests:
+// `true` is each mutant's test, so every mutant lands under killed
+// (research/one-pass-poc.md). ParseMutation reads the list.
+func (Go) MutantList(dir string, funcs []string) (argv []string, reportFile string) {
+	argv = []string{"sh", "-c", mutagoRun, "sh", "--exec=true"}
+	if funcs != nil {
+		argv = append(argv, "--match=^("+strings.Join(funcs, "|")+")$")
+	}
+	return append(argv, "./"+filepath.ToSlash(dir)), "report.json"
+}
+
 // report is the part of report.json todd reads.
 type report struct{ Killed, Escaped, NotCovered []entry }
 
