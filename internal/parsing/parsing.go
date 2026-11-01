@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -55,6 +56,25 @@ func (p *parsing) NonTests(src []byte) (string, error) {
 func (p *parsing) StatementLines(src []byte) (map[int]int, error) {
 	parse, err := p.parse(src)
 	return parse.Stmts, err
+}
+
+// ChangedFuncs: the functions of the parse's shape whose lines hold a change.
+func (p *parsing) ChangedFuncs(src []byte, changed map[int]bool) ([]string, error) {
+	parse, err := p.parse(src)
+	names := map[string]bool{}
+	for line := range changed {
+		name := ""
+		for n, f := range parse.Shape.Funcs {
+			if f.From <= line && line <= f.To {
+				name = n
+			}
+		}
+		if name == "" {
+			return nil, err
+		}
+		names[name] = true
+	}
+	return slices.Sorted(maps.Keys(names)), err
 }
 
 func (p *parsing) parse(src []byte) (lang.Parsed, error) {

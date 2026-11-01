@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,7 +36,7 @@ func (catParser) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
 			continue
 		}
 		parses[key] = lang.Parsed{
-			Shape:    lang.Shape{Skeleton: "parsed:" + src},
+			Shape:    lang.Shape{Skeleton: "parsed:" + src, Funcs: map[string]lang.Func{"Add": {From: 3, To: 5}, "Sub": {From: 7, To: 9}}},
 			Tests:    map[string]string{"Test": src},
 			NonTests: "non:" + src,
 			Stmts:    map[int]int{1: len(src)},
@@ -106,6 +107,27 @@ func TestParseMethods(t *testing.T) {
 
 	if err := errors.Join(err1, err2, err3); err != nil || tests["Test"] != string(src) || nonTests != "non:"+string(src) || stmts[1] != len(src) {
 		t.Errorf("got %v, %q, %v, %v", tests, nonTests, stmts, err)
+	}
+}
+
+// ChangedFuncs names the functions whose lines hold a change, from the
+// parse; a change outside every function means the whole package (nil).
+func TestChangedFuncs(t *testing.T) {
+	root, run := project(t, nil)
+	l := Wrap(catParser{runs: filepath.Join(t.TempDir(), "runs")}, root, run)
+	for _, c := range []struct {
+		changed map[int]bool
+		want    []string
+	}{
+		{map[int]bool{3: true}, []string{"Add"}},
+		{map[int]bool{5: true, 9: true}, []string{"Add", "Sub"}},
+		{map[int]bool{5: true, 6: true}, nil},
+		{nil, nil},
+	} {
+		got, err := l.ChangedFuncs([]byte("package calc\n"), c.changed)
+		if err != nil || !slices.Equal(got, c.want) || (got == nil) != (c.want == nil) {
+			t.Errorf("%v: got %#v, %v, want %#v", c.changed, got, err, c.want)
+		}
 	}
 }
 
