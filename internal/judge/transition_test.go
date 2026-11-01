@@ -13,7 +13,6 @@ func TestTransition(t *testing.T) {
 	notRun := State{}
 	red := State{Result: lang.Red}
 	green := State{Result: lang.Green}
-	unscaffolded := State{Result: lang.Unscaffolded}
 	amber := func(cause string) State { return State{Result: lang.Amber, Cause: cause} }
 	next := func(n Next) Outcome { return Outcome{Next: n} }
 	// allow is an allow whose tests ended in after: result or result/cause (#173).
@@ -44,8 +43,7 @@ func TestTransition(t *testing.T) {
 		{lang.Production, notRun, notRun, next(RunBefore)},
 		{lang.Production, red, notRun, next(RunAfter)},
 		{lang.Production, red, red, allow("red", "red")},
-		{lang.Production, red, amber("type-error"), allow("red", "amber/type-error")},
-		{lang.Production, red, unscaffolded, allow("red", "unscaffolded")},
+		{lang.Production, red, amber("compile-error"), allow("red", "amber/compile-error")},
 		{lang.Production, red, green, next(OverImplementedGate)},
 		// Per unit on red (Q67): no test that passed before may fail after.
 		{lang.Production, units(red, "TestSub", false), units(red, "TestSub", false, "TestAdd", false), next(RunBeforeFailed)},
@@ -56,27 +54,24 @@ func TestTransition(t *testing.T) {
 		{lang.Production, units(red, "", false, "TestSub", false, "TestAdd", true), units(red, "", false), deny("breaks-passing-test")},
 		{lang.Production, units(red, "", false, "TestAdd", false), units(red, "", false), allow("red", "red")},
 		{lang.Production, State{Result: lang.Red, Units: map[[2]string]bool{{"p", ""}: false, {"q", "TestMul"}: true}}, units(red, "", false), allow("red", "red")},
-		{lang.Production, unscaffolded, notRun, next(RunAfter)},
-		{lang.Production, unscaffolded, red, allow("unscaffolded", "red")},
-		{lang.Production, unscaffolded, unscaffolded, allow("unscaffolded", "unscaffolded")},
-		{lang.Production, unscaffolded, amber("compile-error"), deny("amber/compile-error")},
-		{lang.Production, unscaffolded, green, deny("scaffold-passes")},
+		// Amber from broken code allows every edit that does not end green (ADR 0009).
+		{lang.Production, amber("compile-error"), notRun, next(RunAfter)},
+		{lang.Production, amber("compile-error"), red, allow("amber", "red")},
+		{lang.Production, amber("compile-error"), amber("compile-error"), allow("amber", "amber/compile-error")},
+		{lang.Production, amber("compile-error"), green, deny("amber-passes")},
 		{lang.Production, amber("zero-tests"), notRun, deny("amber/zero-tests")},
 		{lang.Production, amber("timeout"), notRun, deny("amber/timeout")},
 		{lang.Production, amber("panic"), notRun, next(RunAfter)},
 		{lang.Production, amber("panic"), green, deny("amber-passes")},
 		{lang.Production, amber("panic"), amber("zero-tests"), deny("amber/zero-tests")},
-		{lang.Production, amber("type-error"), amber("timeout"), deny("amber/timeout")},
+		{lang.Production, amber("compile-error"), amber("timeout"), deny("amber/timeout")},
 		{lang.Production, amber("panic"), red, allow("amber", "red")},
-		{lang.Production, amber("syntax-error"), unscaffolded, allow("amber", "unscaffolded")},
-		{lang.Production, amber("type-error"), amber("panic"), allow("amber", "amber/panic")},
-		// Amber and unscaffolded compare per unit too (#222); a package that did not build before protects nothing.
-		{lang.Production, tree(amber("type-error"), pBroken), tree(amber("type-error"), areaFails), next(RunBeforeFailed)},
-		{lang.Production, tree(amber("type-error"), areaPassed), tree(amber("type-error"), areaFails), deny("breaks-passing-test")},
-		{lang.Production, tree(amber("type-error"), map[[2]string]bool{{"p", ""}: false, {"p", "TestAdd"}: false}), tree(red, map[[2]string]bool{{"p", "TestAdd"}: false}), allow("amber", "red")},
-		{lang.Production, tree(unscaffolded, pBroken), tree(unscaffolded, areaFails), next(RunBeforeFailed)},
-		{lang.Production, tree(unscaffolded, areaPassed), tree(unscaffolded, areaFails), deny("breaks-passing-test")},
-		{lang.Production, tree(unscaffolded, map[[2]string]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-passing-test")},
+		{lang.Production, amber("compile-error"), amber("panic"), allow("amber", "amber/panic")},
+		// Amber compares per unit too (#222); a package that did not build before protects nothing.
+		{lang.Production, tree(amber("compile-error"), pBroken), tree(amber("compile-error"), areaFails), next(RunBeforeFailed)},
+		{lang.Production, tree(amber("compile-error"), areaPassed), tree(amber("compile-error"), areaFails), deny("breaks-passing-test")},
+		{lang.Production, tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"p", "TestAdd"}: false}), tree(red, map[[2]string]bool{{"p", "TestAdd"}: false}), allow("amber", "red")},
+		{lang.Production, tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-passing-test")},
 		{lang.Production, green, notRun, next(RunAfter)},
 		{lang.Production, green, red, deny("refactor-breaks-tests")},
 		{lang.Production, green, amber("panic"), deny("refactor-breaks-tests")},
@@ -84,12 +79,14 @@ func TestTransition(t *testing.T) {
 		// Test edits: after first, before only when after is green.
 		{lang.Test, notRun, notRun, next(RunAfter)},
 		{lang.Test, notRun, red, allow("red", "red")},
-		{lang.Test, notRun, unscaffolded, allow("unscaffolded", "unscaffolded")},
-		{lang.Test, notRun, amber("type-error"), deny("amber/type-error")},
+		{lang.Test, notRun, amber("compile-error"), allow("amber", "amber/compile-error")},
+		{lang.Test, notRun, amber("panic"), allow("amber", "amber/panic")},
+		{lang.Test, notRun, amber("zero-tests"), deny("amber/zero-tests")},
+		{lang.Test, notRun, amber("timeout"), deny("amber/timeout")},
 		{lang.Test, notRun, green, next(RunBefore)},
 		{lang.Test, red, green, deny("test-passes")},
 		{lang.Test, amber("panic"), green, deny("test-passes")},
-		{lang.Test, unscaffolded, green, deny("test-passes")},
+		{lang.Test, amber("compile-error"), green, deny("test-passes")},
 		{lang.Test, green, green, next(TestRefactorCheck)},
 	} {
 		name := fmt.Sprintf("%v/%+v->%+v", tc.kind, tc.before, tc.after)
@@ -105,7 +102,7 @@ func TestTransition(t *testing.T) {
 // out: edits in compiling order or a refactoring tool (#221).
 func TestBuildBreakReason(t *testing.T) {
 	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", ""}: false, {"p", "TestAdd"}: true}}
-	after := State{Result: lang.Amber, Cause: "type-error", Units: map[[2]string]bool{{"p", ""}: false}}
+	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"p", ""}: false}}
 
 	got := Transition(lang.Production, before, after).Verdict.Reason
 
@@ -169,7 +166,7 @@ func TestSettle(t *testing.T) {
 		{"dirty tests green, affected red", []Run{green, {Result: lang.Red, Cause: "x"}}, lang.Red, "x"},
 		{"dirty tests green, none affected", []Run{green, green}, lang.Green, ""},
 		{"build failed, affected red", []Run{amber("compile-error"), final(amber("compile-error")), red}, lang.Amber, "compile-error"},
-		{"no dirty test, affected time out", []Run{{Result: lang.Unscaffolded}, amber("timeout")}, lang.Amber, "timeout"},
+		{"no dirty test, affected time out", []Run{amber("compile-error"), amber("timeout")}, lang.Amber, "timeout"},
 		{"dirty tests time out, none affected", []Run{amber("timeout"), green}, lang.Green, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

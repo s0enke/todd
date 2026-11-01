@@ -36,9 +36,6 @@ func (PHP) TestCommand(string) []string {
 
 func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }
 
-// Analysis: no unscaffolded analysis for PHP yet (#276).
-func (PHP) Analysis([]byte) *lang.Analysis { return nil }
-
 // parse reads Codeception's JUnit XML: the counters of each suite.
 func parse(junit []byte) (lang.Result, string) {
 	var report struct {
@@ -48,7 +45,7 @@ func parse(junit []byte) (lang.Result, string) {
 		} `xml:"testsuite"`
 	}
 	if xml.Unmarshal(junit, &report) != nil {
-		return lang.Amber, "syntax-error"
+		return lang.Amber, "compile-error"
 	}
 	// An error in any suite makes the run amber, as in Go.
 	for _, s := range report.Suites {
