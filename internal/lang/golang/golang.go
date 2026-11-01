@@ -4,7 +4,6 @@ package golang
 import (
 	"bufio"
 	"bytes"
-	_ "embed"
 	"encoding/json"
 	"iter"
 	"strings"
