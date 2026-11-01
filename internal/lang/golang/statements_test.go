@@ -5,9 +5,10 @@ import (
 	"testing"
 )
 
-// Each line of a statement maps to the line it starts on; braces, labels,
-// case lines, comments, blank lines and declarations outside functions map
-// to nothing (#260).
+// Each line of a statement maps to the line it starts on; a switch's case
+// line maps to the switch, which evaluates it (#331); braces, labels, the
+// case lines of type switches and selects, comments, blank lines and
+// declarations outside functions map to nothing (#260).
 func TestStatementLines(t *testing.T) {
 	src := []byte(`package p
 
@@ -62,7 +63,7 @@ func Asm()
 		9: 9, 10: 9, // a statement over two lines
 		13: 13, 14: 14, 15: 15, 16: 16, // if, else if: headers
 		19: 19, 20: 20, 21: 21, // for, range, break; not the label
-		24: 24, 26: 26, // switch; not the case line
+		24: 24, 25: 24, 26: 26, // switch, its case line
 		28: 28, 29: 29, 31: 31, // type switch
 		33: 33, 35: 35, // select; not the case line
 		38: 38, 39: 39, 40: 38, // defer with a closure: its statement, its last line
