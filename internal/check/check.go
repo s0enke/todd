@@ -939,6 +939,9 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	}
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
 	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
+		if l.Classify(f) != lang.Production {
+			continue // a test file the tests ran (#224): mutation mutates production code only
+		}
 		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
 		sources[f] = string(b)
 		// Coverage counts lines in functions only, so each line has one.

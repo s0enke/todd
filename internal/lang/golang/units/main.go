@@ -102,9 +102,8 @@ func run(timeout string) error {
 			continue
 		}
 		binary := filepath.Join(tmp, strconv.Itoa(i)+".test")
-		build := exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-o", binary, p.ImportPath)
-		if b, err := build.CombinedOutput(); err != nil {
-			return fmt.Errorf("go test -c %s: %w\n%s", p.ImportPath, err, b)
+		if err := build(p.Dir, slices.Concat(p.TestGoFiles, p.XTestGoFiles), binary, p.ImportPath); err != nil {
+			return err
 		}
 		list := exec.Command(binary, "-test.list", ".")
 		list.Dir = p.Dir
@@ -149,6 +148,30 @@ func run(timeout string) error {
 		Embedded []string
 		Packages map[string]string
 	}{all, embedded, dirs})
+}
+
+// build builds the test binary of pkg with its test files as code
+// (asCodeDir), so the coverage shows their lines too (#224), and puts them
+// back right after. Where that does not build (an external test that imports
+// its own package, ...), it builds them as they are.
+func build(dir string, tests []string, binary, pkg string) error {
+	compile := func() ([]byte, error) {
+		return exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-o", binary, pkg).CombinedOutput()
+	}
+	restore, err := asCodeDir(dir, tests)
+	if err == nil {
+		_, err = compile()
+	}
+	if err == nil {
+		_, err = os.Stat(binary) // test files without tests become code: no test files, go test -c writes nothing
+	}
+	if errors.Join(err, restore()) == nil {
+		return nil
+	}
+	if b, err := compile(); err != nil {
+		return fmt.Errorf("go test -c %s: %w\n%s", pkg, err, b)
+	}
+	return nil
 }
 
 // runAll runs units, each alone and at most one per CPU at a time, with the
@@ -276,7 +299,11 @@ func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
 		if count == 0 || !ok {
 			continue
 		}
-		blocks = append(blocks, block{File: path.Join(pkg, path.Base(file)), From: from, To: to})
+		name := path.Base(file)
+		if test, ok := strings.CutSuffix(name, "_test_todd.go"); ok { // a test file as code (asCodeDir)
+			name = test + "_test.go"
+		}
+		blocks = append(blocks, block{File: path.Join(pkg, name), From: from, To: to})
 	}
 	return blocks, sc.Err()
 }
