@@ -898,6 +898,7 @@ type Config struct {
 	env             []string // KEY=VALUE added to every command todd runs
 	// until is the deadline from the start of the check; zero outside one.
 	until time.Time
+	stdin []byte // of the commands run with this config, e.g. a parse (#305)
 }
 
 // LoadConfig reads the config from the process env (later also from
@@ -1018,6 +1019,7 @@ func runWithin(c Config, dir string, limit time.Duration, argv []string) (stdout
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir
+	cmd.Stdin = bytes.NewReader(c.stdin)
 	// Never the caller's coverage dir: todd may itself run under coverage (#171).
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
