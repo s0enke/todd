@@ -63,6 +63,39 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
         }
     };
     $shape($stmts, '');
+    // lines maps each line of a statement to the line it starts on, as
+    // Go's StatementLines (#260). A statement with inner statements owns its
+    // header only: up to the end of its expressions (if, foreach, catch);
+    // else, try and blocks own none. Declarations own no line.
+    // ponytail: own rule, not php-code-coverage's; step 3 checks it against
+    // the coverage XML.
+    $lines = [];
+    $own = function (array $nodes) use (&$own, &$lines): void {
+        foreach ($nodes as $s) {
+            if ($s instanceof Stmt\Namespace_ || $s instanceof Stmt\Function_ || $s instanceof Stmt\ClassMethod) {
+                $own($s->stmts ?? []); // an abstract method has none
+            } elseif ($s instanceof Stmt\ClassLike) {
+                $own(array_filter($s->stmts, fn($m) => $m instanceof Stmt\ClassMethod));
+            } elseif ($s instanceof Stmt && !($s instanceof Stmt\Use_ || $s instanceof Stmt\GroupUse || $s instanceof Stmt\Declare_)) {
+                $inner = [];
+                $head = 0; // the last line of its expressions
+                foreach ($s->getSubNodeNames() as $name) {
+                    foreach (is_array($s->$name) ? $s->$name : [$s->$name] as $c) {
+                        if ($c instanceof Stmt) {
+                            $inner[] = $c;
+                        } elseif ($c instanceof Node) {
+                            $head = max($head, $c->getEndLine());
+                        }
+                    }
+                }
+                for ($l = $s->getStartLine(), $end = $inner ? $head : $s->getEndLine(); $l <= $end; $l++) {
+                    $lines[$l] = $s->getStartLine();
+                }
+                $own($inner);
+            }
+        }
+    };
+    $own($stmts);
     // A test is a public method named test*, by the name NamedTestsCommand
     // runs. ponytail: no #[Test], @test or Cest yet; such a file has no
     // tests, and its check runs the affected tests instead.
@@ -84,6 +117,7 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
         'Shape' => ['Skeleton' => $hash($skeleton), 'Imports' => $hash($imports), 'Funcs' => (object) $funcs],
         'Tests' => (object) $tests,
         'NonTests' => $nonTests,
+        'Stmts' => (object) $lines,
     ];
 }
 echo json_encode((object) $out);

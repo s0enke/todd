@@ -4,6 +4,7 @@ package php
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"os/exec"
 	"strings"
@@ -150,6 +151,54 @@ func TestTestsAndNonTests(t *testing.T) {
 		if (got["testAdds"] != tests["testAdds"]) != c.adds || got["testZero"] != tests["testZero"] || (rest != nonTests) != c.nonTests {
 			t.Errorf("%s: testAdds, non-tests changed: %v %v, want %v %v", c.name, got["testAdds"] != tests["testAdds"], rest != nonTests, c.adds, c.nonTests)
 		}
+	}
+}
+
+// Each line of a statement maps to the line it starts on, where coverage
+// counts it. A statement with inner statements owns only its header; a
+// declaration, a property, braces, else and comments own no line.
+func TestStatementLines(t *testing.T) {
+	src := `<?php
+declare(strict_types=1);
+
+namespace Kata;
+
+use Foo\Bar;
+use Foo\{Baz, Qux};
+
+function helper(): int
+{
+    return 1;
+}
+
+abstract class Calc
+{
+    private int $n = 0;
+
+    abstract public function base(): int;
+
+    public function sum(array $xs): int
+    {
+        $total = 0;
+        foreach ($xs as $x) {
+            if ($x > 0
+                && $x < 100) {
+                $total += $x;
+            } else {
+                // skip
+                continue;
+            }
+        }
+        return $this->clamp(
+            $total
+        );
+    }
+}
+`
+	got, err := shaper(t).StatementLines([]byte(src))
+	want := map[int]int{11: 11, 22: 22, 23: 23, 24: 24, 25: 24, 26: 26, 29: 29, 32: 32, 33: 32, 34: 32}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %v, %v, want %v", got, err, want)
 	}
 }
 
