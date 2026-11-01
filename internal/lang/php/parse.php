@@ -63,6 +63,27 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
         }
     };
     $shape($stmts, '');
-    $out[$key] = ['Shape' => ['Skeleton' => $hash($skeleton), 'Imports' => $hash($imports), 'Funcs' => (object) $funcs]];
+    // A test is a public method named test*, by the name NamedTestsCommand
+    // runs. ponytail: no #[Test], @test or Cest yet; such a file has no
+    // tests, and its check runs the affected tests instead.
+    $tests = [];
+    $withoutTests = new PhpParser\NodeTraverser(new class($tests, $hash) extends PhpParser\NodeVisitorAbstract {
+        public function __construct(private array &$tests, private Closure $hash) {}
+
+        public function leaveNode(Node $node)
+        {
+            if ($node instanceof Stmt\ClassMethod && $node->isPublic() && str_starts_with($node->name->toString(), 'test')) {
+                $this->tests[$node->name->toString()] = ($this->hash)([$node]);
+                return PhpParser\NodeVisitor::REMOVE_NODE;
+            }
+            return null;
+        }
+    });
+    $nonTests = $hash($withoutTests->traverse($stmts));
+    $out[$key] = [
+        'Shape' => ['Skeleton' => $hash($skeleton), 'Imports' => $hash($imports), 'Funcs' => (object) $funcs],
+        'Tests' => (object) $tests,
+        'NonTests' => $nonTests,
+    ];
 }
 echo json_encode((object) $out);

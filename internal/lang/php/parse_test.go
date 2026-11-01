@@ -99,6 +99,60 @@ func TestShapeHashes(t *testing.T) {
 	}
 }
 
+const calcTest = `<?php
+namespace Tests\Unit;
+
+use Kata\Calc;
+
+final class CalcTest extends \Codeception\Test\Unit
+{
+    protected function _before(): void {}
+
+    public function testAdds(): void
+    {
+        $this->assertSame(5, Calc::add(2, 3));
+    }
+
+    public function testZero(): void { $this->assertSame(0, Calc::add(0, 0)); }
+
+    private function helper(): int { return 1; }
+}
+`
+
+// A test is a public method named test*, by its name: the name
+// NamedTestsCommand runs. Tests and NonTests (the file without its tests)
+// ignore formatting and comments; each changes only with its own code.
+func TestTestsAndNonTests(t *testing.T) {
+	l := shaper(t)
+	parse := func(src string) (map[string]string, string) {
+		tests, err1 := l.Tests([]byte(src))
+		nonTests, err2 := l.NonTests([]byte(src))
+		if err1 != nil || err2 != nil {
+			t.Fatalf("%v %v\n%s", err1, err2, src)
+		}
+		return tests, nonTests
+	}
+	tests, nonTests := parse(calcTest)
+	if len(tests) != 2 || tests["testAdds"] == "" || tests["testZero"] == "" || nonTests == "" {
+		t.Fatalf("tests %v, non-tests %q: want testAdds, testZero and the rest", tests, nonTests)
+	}
+	for _, c := range []struct {
+		name            string
+		src             string
+		adds, nonTests bool // changed?
+	}{
+		{"reformatted", strings.Replace(calcTest, "    public function testAdds(): void\n    {\n", "    // adds\n    public function testAdds(): void {\n", 1), false, false},
+		{"test", strings.Replace(calcTest, "Calc::add(2, 3)", "Calc::add(3, 2)", 1), true, false},
+		{"helper", strings.Replace(calcTest, "return 1;", "return 2;", 1), false, true},
+		{"use", strings.Replace(calcTest, "use Kata\\Calc;", "use Kata\\Calc;\nuse Kata\\Sub;", 1), false, true},
+	} {
+		got, rest := parse(c.src)
+		if (got["testAdds"] != tests["testAdds"]) != c.adds || got["testZero"] != tests["testZero"] || (rest != nonTests) != c.nonTests {
+			t.Errorf("%s: testAdds, non-tests changed: %v %v, want %v %v", c.name, got["testAdds"] != tests["testAdds"], rest != nonTests, c.adds, c.nonTests)
+		}
+	}
+}
+
 // A source PHP cannot parse is an error.
 func TestShapeUnparsable(t *testing.T) {
 	if _, err := shaper(t).Shape([]byte("<?php\nclass {\n")); err == nil {
