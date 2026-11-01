@@ -532,14 +532,114 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 	if cycle.Clean(root) {
 		_, _ = beforeResult(l, c, root) // saves the map of HEAD for the edits after it (#259)
 	}
-	result, cause, problem := shadowResult(l, c, root, map[string]string{file: content})
+	after, problem := shadowUnits(l, c, root, map[string]string{file: content}, false)
+	var touched []string
+	var lost []lang.Mutant
+	if problem == "" && after.Result == lang.Red {
+		touched, lost, problem = weakened(l, c, root, file, content, after)
+	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	if o := judge.Transition(lang.Test, judge.State{}, judge.State{Result: result, Cause: cause}); o.Next == judge.Final {
+	if len(lost) > 0 {
+		return judge.Weakened(touched, lost)
+	}
+	if o := judge.Transition(lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
 	return checkRefactor(l, c, root, file, content)
+}
+
+// weakened: for a test edit after which the tests are red (after), the tests
+// it changed that still pass (touched) and the mutants they caught before
+// that no passing test catches after it (Q71). Only the code the changed
+// tests ran before is mutated (#298); after it, a mutant meets the passing
+// tests that ran its line.
+func weakened(l lang.Language, c Config, root, file, content string, after judge.State) (touched []string, lost []lang.Mutant, problem string) {
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests
+	was, _ := l.Tests(old)
+	now, _ := l.Tests([]byte(content)) // parses: its tests ran
+	var changed []string
+	for name, src := range was {
+		if now[name] != src {
+			changed = append(changed, name)
+		}
+	}
+	// A changed test passes after (in some package) or is deleted: no run
+	// before that.
+	maybe := false
+	for u, ok := range after.Units {
+		maybe = maybe || ok && slices.Contains(changed, u[1])
+	}
+	for _, name := range changed {
+		_, kept := now[name]
+		maybe = maybe || !kept
+	}
+	if !maybe {
+		return nil, nil, ""
+	}
+	before, problem := testUnits(l, c, root, nil)
+	var pkg string
+	for p, dir := range before.Packages {
+		if dir == filepath.ToSlash(filepath.Dir(file)) {
+			pkg = p
+		}
+	}
+	var units []lang.Unit
+	for _, name := range changed {
+		_, kept := now[name]
+		passed := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Test == name && !u.Failed })
+		if after.Units[[2]string{pkg, name}] || !kept && passed {
+			touched = append(touched, name)
+			units = append(units, lang.Unit{Package: pkg, Test: name})
+		}
+	}
+	if len(touched) == 0 {
+		return nil, nil, problem
+	}
+	targets, _ := ranTargets(l, root, before, file, content)
+	var mutants []lang.Mutant
+	for dir, t := range targets {
+		var ms []lang.Mutant
+		if problem == "" {
+			ms, problem = listMutants(l, c, root, nil, dir, t.Funcs)
+		}
+		mutants = append(mutants, ms...)
+	}
+	var hit []bool
+	if problem == "" {
+		hit, problem = caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
+	}
+	var candidates []lang.Mutant
+	for i, m := range mutants {
+		if problem == "" && hit[i] {
+			candidates = append(candidates, m)
+		}
+	}
+	files := map[string]string{file: content}
+	var cov lang.CoverageMap
+	if problem == "" {
+		cov, problem = testUnits(l, c, root, files)
+	}
+	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
+	var run []lang.Mutant
+	for _, m := range candidates {
+		if len(covcache.Covering(passing, m)) == 0 {
+			lost = append(lost, m) // no passing test ran its line: lost without a run
+		} else {
+			run = append(run, m)
+		}
+	}
+	var is []bool
+	if problem == "" {
+		is, problem = caught(l, c, root, files, run, func(m lang.Mutant) []lang.Unit { return covcache.Covering(passing, m) })
+	}
+	for i, m := range run {
+		if problem == "" && !is[i] {
+			lost = append(lost, m)
+		}
+	}
+	return touched, lost, problem
 }
 
 // checkRefactor judges a test edit after which the tests pass (#12): a
@@ -803,6 +903,22 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	return targets, sources
 }
 
+// parallel calls f(0..n-1), at most limit at a time.
+func parallel(n, limit int, f func(i int)) {
+	slots := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			f(i)
+		}()
+	}
+	wg.Wait()
+}
+
 // listMutants are the mutants of package pkg in a shadow copy of root (with
 // files set), only of the functions funcs unless nil; no test runs (#223).
 func listMutants(l lang.Language, c Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
@@ -821,7 +937,10 @@ func (l listing) Mutation(dir string, funcs []string) ([]string, string) {
 // with the mutant applied in a shadow copy of root (with files set) (Q71).
 func caught(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	out := make([]bool, len(mutants))
-	for i, m := range mutants {
+	problems := make([]string, len(mutants))
+	limit := runtime.GOMAXPROCS(0)
+	parallel(len(mutants), limit, func(i int) {
+		m := mutants[i]
 		set := map[string]string{}
 		maps.Copy(set, files)
 		file := filepath.Clean(m.File)
@@ -831,15 +950,16 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 			src = string(b)
 		}
 		mutated, err := judge.ApplyDiff(src, m.Diff)
-		problem := ""
-		if err == nil {
-			set[file] = mutated
-			var r lang.Result
-			r, _, problem = unitsResult(l, c, root, set, units(m))
-			out[i] = r != lang.Green
-		} else {
-			problem = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+		if err != nil {
+			problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+			return
 		}
+		set[file] = mutated
+		var r lang.Result
+		r, _, problems[i] = unitsResult(l, c, root, set, units(m))
+		out[i] = r != lang.Green
+	})
+	for _, problem := range problems {
 		if problem != "" {
 			return nil, problem
 		}

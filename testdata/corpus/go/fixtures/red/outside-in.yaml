@@ -1,0 +1,38 @@
+base: calc
+files:
+  geo/geo.go: |
+    package geo
+
+    func Area(w, h int) int { return w * h }
+  geo/geo_test.go: |
+    package geo
+
+    import "testing"
+
+    func TestArea(t *testing.T) {
+    	if Area(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+steps:
+  - file: room_test.go
+    write: |
+      package calc
+
+      import (
+      	"testing"
+
+      	"example.com/calc/geo"
+      )
+
+      func TestRoom(t *testing.T) {
+      	if Add(geo.Area(2, 3), 1) != 8 {
+      		t.Fatal("want 8")
+      	}
+      }
+  - file: geo/geo_test.go
+    old: "t.Fatal(\"want 6\")"
+    new: "t.Fatal(\"Area(2, 3) should be 6\")"
+  - file: geo/geo_test.go
+    old: "\tif Area(2, 3) != 6 {\n\t\tt.Fatal(\"Area(2, 3) should be 6\")\n\t}\n"
+    new: "\t_ = Area(2, 3)\n"

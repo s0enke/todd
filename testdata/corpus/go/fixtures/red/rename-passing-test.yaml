@@ -1,0 +1,18 @@
+base: calc
+files:
+  sub.go: |
+    package calc
+
+    func Sub(a, b int) int { return 0 }
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }
+  - file: calc_test.go
+    old: "func TestAdd(t *testing.T) {"
+    new: "func TestAddTwoNumbers(t *testing.T) {"
