@@ -3,6 +3,7 @@ package php
 
 import (
 	"encoding/xml"
+	"regexp"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -32,6 +33,38 @@ func (PHP) Classify(path string) lang.Kind {
 // stderr. todd's watchdog stops a run at the timeout.
 func (PHP) TestCommand(string) []string {
 	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" >&2; cat "$f"; rm -f "$f"`}
+}
+
+// UnitsCommand is TestCommand for only these units: a test method by its
+// class, or the whole class if Test is "".
+func (PHP) UnitsCommand(_ string, units []lang.Unit) []string {
+	var alts []string
+	for _, u := range units {
+		alt := regexp.QuoteMeta(u.Package) + ":"
+		if u.Test != "" {
+			alt += regexp.QuoteMeta(u.Test) + "(?: |$)" // " with data set ..." may follow
+		}
+		alts = append(alts, alt)
+	}
+	return codecept(`\A(?:` + strings.Join(alts, "|") + `)`)
+}
+
+// NamedTestsCommand is TestCommand for only the test methods of these
+// names, in any class.
+func (PHP) NamedTestsCommand(_ string, tests []string) []string {
+	var alts []string
+	for _, name := range tests {
+		alts = append(alts, regexp.QuoteMeta(name))
+	}
+	return codecept(`:(?:` + strings.Join(alts, "|") + `)(?: |$)`)
+}
+
+// codecept is TestCommand for only the tests whose "Class:method" matches
+// the PCRE filter. Codeception 5.3.7 rejects --filter without a suite, so
+// the filter goes in the suite argument (":/filter/", all suites). Its
+// first "^" becomes ":": anchor with \A.
+func codecept(filter string) []string {
+	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" "$1" >&2; cat "$f"; rm -f "$f"`, "sh", ":/" + filter + "/"}
 }
 
 func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }
