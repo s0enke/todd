@@ -46,6 +46,9 @@ func (PHP) UnitsCommand(_ string, units []lang.Unit) []string {
 		}
 		alts = append(alts, alt)
 	}
+	if len(alts) == 0 {
+		return codecept(`(?!)`) // none: \A(?:) would match every test
+	}
 	return codecept(`\A(?:` + strings.Join(alts, "|") + `)`)
 }
 

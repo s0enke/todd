@@ -28,6 +28,7 @@ func TestRunsOnly(t *testing.T) {
 			[][2]string{{calc, "testAdds"}}},
 		{"unit and class", PHP{}.UnitsCommand("1m", []lang.Unit{{Package: calc, Test: "testAdds"}, {Package: other}}),
 			[][2]string{{calc, "testAdds"}, {other, "testAdds"}, {other, "testZero"}}},
+		{"units none", PHP{}.UnitsCommand("1m", []lang.Unit{}), nil},
 		{"named", PHP{}.NamedTestsCommand("1m", []string{"testAdds"}),
 			[][2]string{{calc, "testAdds"}, {other, "testAdds"}}},
 		{"named none", PHP{}.NamedTestsCommand("1m", nil), nil},
