@@ -9,7 +9,7 @@ n=${2:-31}
 poc=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$poc/../.." && pwd)
 rm -rf "$work"/* && mkdir -p "$work/prog" "$work/trees"
-cp "$poc/go.mod" "$poc/go.sum" "$work/prog/" && mkdir "$work/prog/replay" && cp "$poc/replay/main.go" "$work/prog/replay/"
+cp "$poc/go.mod.txt" "$work/prog/go.mod" && cp "$poc/go.sum.txt" "$work/prog/go.sum" && mkdir "$work/prog/replay" && cp "$poc/replay/main.go.txt" "$work/prog/replay/main.go"
 cp "$repo/compose.yaml" "$work/"
 i=0
 for c in $(git -C "$repo" rev-list --first-parent -n "$n" main | tac); do

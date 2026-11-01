@@ -2,7 +2,7 @@
 # PoC for #329, part 1: the store survives kills and concurrent writers.
 # Usage (repo root): $TODD_EXEC bash poc/329-q71-cache/run-store.sh
 set -u
-cd "$(dirname "$0")" && go build -o /tmp/store ./store || exit 1
+bash "$(dirname "$0")/build.sh" && cp /tmp/poc329/bin/store /tmp/store || exit 1
 s=/tmp/outcomes.jsonl
 rm -f $s
 echo "1. 120 mutants, 100ms each, killed after 0.5s (SIGKILL):"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # PoC for #329, part 3. Usage (repo root): $TODD_EXEC bash poc/329-q71-cache/gocache/run.sh
 set -u
-cd "$(dirname "$0")" && go build -o /tmp/gocache . || exit 1
+bash "$(dirname "$0")/../build.sh" && cp /tmp/poc329/bin/gocache /tmp/gocache || exit 1
 c=/tmp/outcomes
 rm -rf $c
 echo "1. 120 mutants, 100ms each, killed after 0.5s (SIGKILL):"

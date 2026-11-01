@@ -6,7 +6,9 @@ mutant check for a test that covers ~170 blocks (`internal/check`,
 retry redid every run, because nothing is saved before the check ends.
 
 Runs: 2026-11-01, through `TODD_EXEC` on the shared host (12 cores),
-Go 1.26 image. Its own module (`go.mod` here), so todd's `./...` skips it.
+Go 1.26 image. Its own module; the sources are kept as `.txt` (`build.sh` builds
+them in /tmp): Go files in a nested module make todd take their dirs for its
+own packages, and the tree goes amber.
 
 ## 1. A store that grows while the runs go on (`store/`, `run-store.sh`)
 
