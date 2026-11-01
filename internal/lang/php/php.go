@@ -2,11 +2,18 @@
 package php
 
 import (
+	"archive/tar"
+	"bytes"
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"encoding/xml"
+	"io"
+	"maps"
 	"os/exec"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -70,6 +77,11 @@ func (PHP) TestCommand(string) []string {
 // UnitsCommand is TestCommand for only these units: a test method by its
 // class, or the whole class if Test is "".
 func (PHP) UnitsCommand(_ string, units []lang.Unit) []string {
+	return codecept(unitsFilter(units))
+}
+
+// unitsFilter matches these units' "Class:method", or none.
+func unitsFilter(units []lang.Unit) string {
 	var alts []string
 	for _, u := range units {
 		alt := regexp.QuoteMeta(u.Package) + ":"
@@ -79,9 +91,9 @@ func (PHP) UnitsCommand(_ string, units []lang.Unit) []string {
 		alts = append(alts, alt)
 	}
 	if len(alts) == 0 {
-		return codecept(`(?!)`) // none: \A(?:) would match every test
+		return `(?!)` // none: \A(?:) would match every test
 	}
-	return codecept(`\A(?:` + strings.Join(alts, "|") + `)`)
+	return `\A(?:` + strings.Join(alts, "|") + `)`
 }
 
 // NamedTestsCommand is TestCommand for only the test methods of these
@@ -100,6 +112,68 @@ func (PHP) NamedTestsCommand(_ string, tests []string) []string {
 // first "^" becomes ":": anchor with \A.
 func codecept(filter string) []string {
 	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" "$1" >&2; cat "$f"; rm -f "$f"`, "sh", ":/" + filter + "/"}
+}
+
+// Units runs the units (all if only is nil) in one Codeception run with
+// Xdebug: php-code-coverage records which test ran each line. It prints a
+// tar of the JUnit report, the coverage XML per file and the project root
+// as the run saw it. ponytail: vendor/ and tests/ are hardcoded as no code.
+func (PHP) Units(_ string, only []lang.Unit) *lang.Analysis {
+	argv := []string{"sh", "-c", `d=$(mktemp -d) && XDEBUG_MODE=coverage vendor/bin/codecept run --no-colors --xml "$d/junit.xml" ` +
+		`-o 'coverage: {enabled: true, include: ["./*"], exclude: ["vendor/*", "tests/*"]}' --coverage-phpunit "$d/cov" "$@" >&2; ` +
+		`pwd > "$d/root"; tar -C "$d" -cf - .; rm -rf "$d"`, "sh"}
+	if only != nil {
+		argv = append(argv, ":/"+unitsFilter(only)+"/")
+	}
+	return &lang.Analysis{Argv: argv}
+}
+
+// ParseUnits reads Units' tar: each unit of the JUnit report, failed or
+// not, and the lines it ran by path from the project root. A coverage file
+// names its path from the common source directory (index.xml).
+// ponytail: no Packages yet (#286); no output gives no units.
+func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
+	files := map[string][]byte{}
+	r := tar.NewReader(bytes.NewReader(stdout))
+	for h, err := r.Next(); err == nil; h, err = r.Next() {
+		files[path.Clean(h.Name)], _ = io.ReadAll(r)
+	}
+	var index struct {
+		Project struct {
+			Source string `xml:"source,attr"`
+		} `xml:"project"`
+	}
+	_ = xml.Unmarshal(files["cov/index.xml"], &index)
+	root := strings.TrimSpace(string(files["root"]))
+	ran := map[[2]string][]lang.Block{}
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		var cov struct {
+			File struct {
+				Name  string `xml:"name,attr"`
+				Path  string `xml:"path,attr"`
+				Lines []struct {
+					Nr      int `xml:"nr,attr"`
+					Covered []struct {
+						By string `xml:"by,attr"`
+					} `xml:"covered"`
+				} `xml:"coverage>line"`
+			} `xml:"file"`
+		}
+		_ = xml.Unmarshal(files[name], &cov) // other files: no lines
+		file := strings.TrimPrefix(path.Join(index.Project.Source, cov.File.Path, cov.File.Name), root+"/")
+		for _, l := range cov.File.Lines {
+			for _, c := range l.Covered {
+				class, test, _ := strings.Cut(c.By, ":")
+				ran[[2]string{class, test}] = append(ran[[2]string{class, test}], lang.Block{File: file, From: l.Nr, To: l.Nr})
+			}
+		}
+	}
+	results := p.UnitResults(files["junit.xml"])
+	var m lang.CoverageMap
+	for _, k := range slices.SortedFunc(maps.Keys(results), func(a, b [2]string) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
+		m.Units = append(m.Units, lang.Unit{Package: k[0], Test: k[1], Ran: ran[k], Failed: !results[k]})
+	}
+	return m, nil
 }
 
 func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }

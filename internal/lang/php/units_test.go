@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -52,6 +53,44 @@ func TestRunsOnly(t *testing.T) {
 			})
 			if !slices.Equal(got, c.want) {
 				t.Errorf("ran %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// One Codeception run with Xdebug maps each unit to the lines it ran, by
+// path from the project root. A failing unit keeps its lines and is marked
+// failed. With only, just those units run.
+func TestUnits(t *testing.T) {
+	calc := `Tests\Unit\CalcTest`
+	adds := lang.Unit{Package: calc, Test: "testAdds", Ran: []lang.Block{{File: "src/Calc.php", From: 8, To: 8}}}
+	fails := lang.Unit{Package: calc, Test: "testSubFails", Failed: true,
+		Ran: []lang.Block{{File: "src/Calc.php", From: 13, To: 13}, {File: "src/Calc.php", From: 16, To: 16}}}
+	for _, c := range []struct {
+		name string
+		only []lang.Unit
+		want []lang.Unit
+	}{
+		{"all", nil, []lang.Unit{adds, fails}},
+		{"only", []lang.Unit{{Package: calc, Test: "testAdds"}}, []lang.Unit{adds}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.CopyFS(dir, os.DirFS("testdata/coverage")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("/opt/todd-php/vendor", dir+"/vendor"); err != nil {
+				t.Fatal(err)
+			}
+			a := PHP{}.Units("1m", c.only)
+			cmd := exec.Command(a.Argv[0], a.Argv[1:]...)
+			cmd.Dir = dir
+			stdout, _ := cmd.Output() // a failing test fails the run
+
+			m, err := PHP{}.ParseUnits(stdout)
+
+			if err != nil || !reflect.DeepEqual(m.Units, c.want) {
+				t.Errorf("got %+v, %v\nwant %+v", m.Units, err, c.want)
 			}
 		})
 	}

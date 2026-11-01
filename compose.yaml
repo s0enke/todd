@@ -29,8 +29,9 @@ services:
         FROM php:8.4-cli-bookworm
         COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
         COPY --from=golang:1.26-bookworm /usr/local/go /usr/local/go
-        ENV PATH=/usr/local/go/bin:$$PATH GOPATH=/go
-        RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
+        ENV PATH=/usr/local/go/bin:$$PATH GOPATH=/go XDEBUG_MODE=off
+        RUN apt-get update && apt-get install -y --no-install-recommends git unzip $$PHPIZE_DEPS \
+         && pecl install xdebug-3.5.3 && docker-php-ext-enable xdebug \
          && rm -rf /var/lib/apt/lists/* \
          && mkdir /opt/todd-php && cd /opt/todd-php \
          && composer require --no-interaction --no-progress \
