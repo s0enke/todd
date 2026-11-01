@@ -10,10 +10,11 @@ test: volume
 corpus: volume
 	$(COMPOSE) go go test -count=1 -v -run 'TestCorpus/$(RUN)' .
 
-# The PHP corpus (#276) in the php service: real PHP and Codeception. Not
-# part of make test, which stays Go only.
+# The PHP corpus (#276) and the PHP adapter's Codeception tests in the php
+# service: real PHP and Codeception. Not part of make test, which stays Go only.
 corpus-php: volume
 	$(COMPOSE) php go test -tags php -count=1 -v -run 'TestCorpusPHP' .
+	$(COMPOSE) php go test -tags php -count=1 ./internal/lang/php
 
 lint: volume
 	$(COMPOSE) lint golangci-lint run ./...
