@@ -142,6 +142,9 @@ type Language interface {
 	// funcs is nil. The tool times each mutant itself. It writes its report
 	// to the file report (relative to the root).
 	Mutation(dir string, funcs []string) (argv []string, report string)
+	// MutantList lists the mutants Mutation would run, without running
+	// tests; ParseMutation reads its report (#223).
+	MutantList(dir string, funcs []string) (argv []string, report string)
 	// ParseMutation reads the report: the mutants the tests detected.
 	ParseMutation(report []byte) ([]Mutant, error)
 	// ParseSurvivors reads the report: the mutants no test detected,
