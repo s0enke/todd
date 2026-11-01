@@ -25,6 +25,14 @@ func TestAsCode(t *testing.T) {
 		t.Errorf("wrappers = %q", wrappers)
 	}
 
+	// Benchmarks and fuzz tests are tests too; Testdata is not (go test's
+	// rule: no lower-case letter after the prefix).
+	kinds := "package calc\n\nimport \"testing\"\n\nfunc BenchmarkAdd(b *testing.B) {}\n\nfunc FuzzAdd(f *testing.F) {}\n\nfunc Test(t *testing.T) {}\n\nfunc Testdata() string { return \"x\" }\n"
+	_, wrappers, _ = asCode([]byte(kinds))
+	if !slices.Equal(wrappers, []string{"func BenchmarkAdd(b *testing.B) { covBenchmarkAdd(b) }", "func FuzzAdd(f *testing.F) { covFuzzAdd(f) }", "func Test(t *testing.T) { covTest(t) }"}) {
+		t.Errorf("wrappers = %q", wrappers)
+	}
+
 	// A method is no test, whatever its name.
 	method := "package calc_test\n\ntype suite struct{}\n\nfunc (suite) TestAdd() {}\n"
 	if out, wrappers, _ := asCode([]byte(method)); !bytes.Contains(out, []byte("func (suite) TestAdd()")) || len(wrappers) != 0 {

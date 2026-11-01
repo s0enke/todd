@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 type block struct {
@@ -295,7 +296,7 @@ func asCode(src []byte) (out []byte, wrappers []string, err error) {
 	edits := []edit{{fs.Position(f.Name.Pos()).Offset, f.Name.Name, strings.TrimSuffix(f.Name.Name, "_test")}}
 	for _, d := range f.Decls {
 		fd, ok := d.(*ast.FuncDecl)
-		if !ok || fd.Recv != nil || !strings.HasPrefix(fd.Name.Name, "Test") {
+		if !ok || fd.Recv != nil || !isTest(fd.Name.Name) {
 			continue
 		}
 		p := fd.Type.Params.List[0]
@@ -308,4 +309,16 @@ func asCode(src []byte) (out []byte, wrappers []string, err error) {
 		out = slices.Concat(out[:e.at], []byte(e.new), out[e.at+len(e.old):])
 	}
 	return out, wrappers, nil
+}
+
+// isTest: a test, benchmark or fuzz test by go test's rule: the prefix,
+// then nothing or no lower-case letter.
+func isTest(name string) bool {
+	for _, prefix := range []string{"Test", "Benchmark", "Fuzz"} {
+		rest, ok := strings.CutPrefix(name, prefix)
+		if ok && (rest == "" || !unicode.IsLower([]rune(rest)[0])) {
+			return true
+		}
+	}
+	return false
 }
