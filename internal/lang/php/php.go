@@ -37,7 +37,7 @@ func (PHP) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
 // PHP is the PHP language adapter. It is a checkpoint adapter only (#276):
 // the methods it does not define yet come with #283-#287.
 type PHP struct {
-	lang.Language // ponytail: nil, so calling a method not defined here panics; gone when all are defined
+	lang.Language          // ponytail: nil, so calling a method not defined here panics; gone when all are defined
 	ignored       []string // untracked paths git ignores, a directory with a trailing "/"
 }
 
