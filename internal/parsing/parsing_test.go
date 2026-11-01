@@ -157,7 +157,8 @@ func TestMissingRoot(t *testing.T) {
 	}
 }
 
-// Go parses in todd's process, as before.
+// Go is no lang.Parser: Wrap returns it unchanged, and it parses in todd's
+// process.
 func TestGoInProcess(t *testing.T) {
 	if l := Wrap(golang.Go{}, t.TempDir(), nil); l != (golang.Go{}) {
 		t.Errorf("got %#v", l)
