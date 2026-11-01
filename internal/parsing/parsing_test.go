@@ -1,0 +1,92 @@
+package parsing
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
+)
+
+// catParser parses through the exec prefix: its command adds a byte to the
+// file runs, its input to the file inputs (if set) and echoes the sources,
+// and each parse names its source.
+type catParser struct {
+	golang.Go
+	runs, inputs string
+}
+
+func (p catParser) ParseCommand() []string {
+	return []string{"sh", "-c", `printf x >> "$1"; tee -a "${2:-/dev/null}"`, "sh", p.runs, p.inputs}
+}
+
+func (catParser) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
+	var sources map[string]string
+	err := json.Unmarshal(stdout, &sources)
+	parses := map[string]lang.Parsed{}
+	for key, src := range sources {
+		parses[key] = lang.Parsed{Shape: lang.Shape{Skeleton: "parsed:" + src}}
+	}
+	return parses, err
+}
+
+// project writes files into a new root, and runs commands there as todd
+// does, with no exec prefix.
+func project(t *testing.T, files map[string]string) (string, Run) {
+	root := t.TempDir()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root, func(stdin []byte, argv []string) ([]byte, error) {
+		cmd := exec.Command(argv[0], argv[1:]...)
+		cmd.Dir, cmd.Stdin = root, bytes.NewReader(stdin)
+		return cmd.Output()
+	}
+}
+
+// An adapter that parses through the exec prefix answers the parse methods
+// from its command, not in todd's process (#305).
+func TestThroughExec(t *testing.T) {
+	root, run := project(t, map[string]string{"calc.go": "package calc\n"})
+
+	shape, err := Wrap(catParser{runs: filepath.Join(t.TempDir(), "runs")}, root, run).Shape([]byte("package calc\n"))
+
+	if err != nil || shape.Skeleton != "parsed:package calc\n" {
+		t.Errorf("got %+v, %v", shape, err)
+	}
+}
+
+// One parse run serves every production and test file of the root, and
+// nothing else there; a source from elsewhere (e.g. HEAD) takes one more.
+func TestOnceForRoot(t *testing.T) {
+	root, run := project(t, map[string]string{"calc.go": "package calc\n", "calc_test.go": "package calc\n\n// tests\n", "NOTES": "notes\n"})
+	dir := t.TempDir()
+	runs, inputs := filepath.Join(dir, "runs"), filepath.Join(dir, "inputs")
+	l := Wrap(catParser{runs: runs, inputs: inputs}, root, run)
+
+	for _, src := range []string{"package calc // HEAD\n", "package calc\n", "package calc\n\n// tests\n", "package calc // other\n"} {
+		if shape, err := l.Shape([]byte(src)); err != nil || shape.Skeleton != "parsed:"+src {
+			t.Errorf("got %+v, %v", shape, err)
+		}
+	}
+
+	if b, _ := os.ReadFile(runs); len(b) != 2 {
+		t.Errorf("%d runs, want 2", len(b))
+	}
+	if b, _ := os.ReadFile(inputs); bytes.Contains(b, []byte("notes")) {
+		t.Errorf("NOTES parsed: %s", b)
+	}
+}
+
+// Go parses in todd's process, as before.
+func TestGoInProcess(t *testing.T) {
+	if l := Wrap(golang.Go{}, t.TempDir(), nil); l != (golang.Go{}) {
+		t.Errorf("got %#v", l)
+	}
+}

@@ -1,0 +1,75 @@
+// Package parsing answers a language adapter's parse methods through the
+// exec prefix, when the adapter is a lang.Parser (#305).
+package parsing
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// Run runs argv from the project root with stdin, as todd runs every tool.
+type Run func(stdin []byte, argv []string) ([]byte, error)
+
+// Wrap is l, its parse methods answered by run when l is a lang.Parser.
+func Wrap(l lang.Language, root string, run Run) lang.Language {
+	if p, ok := l.(lang.Parser); ok {
+		return &parsing{Language: l, parser: p, root: root, run: run}
+	}
+	return l
+}
+
+// parsing answers the parse methods of a lang.Parser: the first parse runs
+// over every production and test file of root too, as the coverage cache
+// reads them all; a source from elsewhere runs alone.
+type parsing struct {
+	lang.Language
+	parser lang.Parser
+	root   string
+	run    Run
+	parses map[string]lang.Parsed // by key; nil before the first parse
+}
+
+func (p *parsing) Shape(src []byte) (lang.Shape, error) {
+	parse, err := p.parse(src)
+	return parse.Shape, err
+}
+
+func (p *parsing) parse(src []byte) (lang.Parsed, error) {
+	sources := map[string]string{key(src): string(src)}
+	var err error
+	if p.parses == nil {
+		p.parses = map[string]lang.Parsed{}
+		err = p.rootSources(sources)
+	}
+	if parse, ok := p.parses[key(src)]; ok {
+		return parse, nil
+	}
+	stdin, _ := json.Marshal(sources)
+	stdout, err2 := p.run(stdin, p.parser.ParseCommand())
+	parses, err3 := p.parser.ParseSources(stdout)
+	maps.Copy(p.parses, parses)
+	return p.parses[key(src)], errors.Join(err, err2, err3)
+}
+
+// rootSources adds the production and test files under root to sources.
+func (p *parsing) rootSources(sources map[string]string) error {
+	return fs.WalkDir(os.DirFS(p.root), ".", func(path string, _ fs.DirEntry, err error) error {
+		if k := p.Classify(path); k == lang.Production || k == lang.Test {
+			b, err := os.ReadFile(filepath.Join(p.root, path))
+			sources[key(b)] = string(b)
+			return err
+		}
+		return err
+	})
+}
+
+// key is a source's key in a parse run: its hash.
+func key(src []byte) string { return fmt.Sprintf("%x", sha256.Sum256(src)) }
