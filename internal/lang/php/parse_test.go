@@ -80,8 +80,8 @@ func TestShapeHashes(t *testing.T) {
 	base := shape(calc)
 	add, helper := base.Funcs[`Kata\Calc::add`].Body, base.Funcs[`Kata\helper`].Body
 	for _, c := range []struct {
-		name                     string
-		src                      string
+		name                    string
+		src                     string
 		skeleton, imports, adds bool // changed?
 	}{
 		{"reformatted", "<?php\nnamespace Kata;\nuse Foo\\Bar;\n// a comment\nfinal class Calc {\n    /** doc */\n    public static function add(int $a, int $b): int { return $a+$b; } // trailing\n}\nfunction helper(): int\n{\n    return 1;\n}\n", false, false, false},
@@ -138,8 +138,8 @@ func TestTestsAndNonTests(t *testing.T) {
 		t.Fatalf("tests %v, non-tests %q: want testAdds, testZero and the rest", tests, nonTests)
 	}
 	for _, c := range []struct {
-		name            string
-		src             string
+		name           string
+		src            string
 		adds, nonTests bool // changed?
 	}{
 		{"reformatted", strings.Replace(calcTest, "    public function testAdds(): void\n    {\n", "    // adds\n    public function testAdds(): void {\n", 1), false, false},

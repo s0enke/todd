@@ -633,7 +633,7 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	var run []lang.Mutant
 	covering := map[lang.Mutant][]lang.Unit{} // before the runs: parses are not safe for parallel use
 	for _, m := range candidates {
-		at := m // the start of its statement: a switch runs its case lines (#331)
+		at := m                                            // the start of its statement: a switch runs its case lines (#331)
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
 		stmts, _ := l.StatementLines(src)
 		if s, ok := stmts[m.Line]; ok {
