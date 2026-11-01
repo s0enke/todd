@@ -2,11 +2,8 @@ package golang
 
 import (
 	"encoding/json"
-	"math"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -24,9 +21,12 @@ const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_wit
 // Mutation runs mutago on the production files of the package in dir
 // (relative to the project root), only the functions funcs unless nil. The
 // target stays the package dir (#99). It writes report.json into the root.
-func (Go) Mutation(dir string, timeout time.Duration, funcs []string) (argv []string, reportFile string) {
-	secs := max(1, int(math.Ceil(timeout.Seconds())))
-	argv = []string{"sh", "-c", mutagoRun, "sh", "--exec-timeout=" + strconv.Itoa(secs)}
+// Each mutant runs all tests of the package, so its timeout is 1.5x their
+// unmutated run, which mutago times first (Q56's factor): a timeout measured
+// on the affected tests was too short for the package's (#309). The whole
+// run stays under TODD_MUTATION_TIMEOUT.
+func (Go) Mutation(dir string, funcs []string) (argv []string, reportFile string) {
+	argv = []string{"sh", "-c", mutagoRun, "sh", "--timeout-coefficient=1.5"}
 	if funcs != nil {
 		argv = append(argv, "--match=^("+strings.Join(funcs, "|")+")$")
 	}
