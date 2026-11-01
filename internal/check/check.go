@@ -903,6 +903,22 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	return targets, sources
 }
 
+// parallel calls f(0..n-1), at most limit at a time.
+func parallel(n, limit int, f func(i int)) {
+	slots := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			f(i)
+		}()
+	}
+	wg.Wait()
+}
+
 // listMutants are the mutants of package pkg in a shadow copy of root (with
 // files set), only of the functions funcs unless nil; no test runs (#223).
 func listMutants(l lang.Language, c Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
