@@ -1,0 +1,18 @@
+base: calc
+files:
+  sub.go: |
+    package calc
+
+    func Sub(a, b int) int { return 0 }
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(Add(2, 3), 3) != 2 { // red, and it runs Add: a red test catches no mutant
+      		t.Fatal("want 2")
+      	}
+      }
+  - file: calc_test.go
+    old: "\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"
+    new: "\t_ = Add(2, 3)\n"

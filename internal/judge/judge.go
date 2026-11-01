@@ -79,6 +79,12 @@ func RefactorTests(missed, was map[lang.Mutant]bool) Verdict {
 	return Allowed("refactor", State{Result: lang.Green})
 }
 
+// Weakened denies a test edit that ends red after which no passing test
+// catches lost, which tests caught before it (Q71).
+func Weakened(tests []string, lost []lang.Mutant) Verdict {
+	return Denied("test-weakened", "after this test edit no passing test catches "+listed(lost)+", which "+strings.Join(tests, ", ")+" caught before: keep the check, or change the test once the tree is green")
+}
+
 // listed names the first MaxListed of left, in line order.
 func listed(left []lang.Mutant) string {
 	slices.SortFunc(left, func(a, b lang.Mutant) int {

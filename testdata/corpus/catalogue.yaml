@@ -92,6 +92,15 @@ red/change-test-first:
     - {kind: edit, does: change the committed test's expectation, expect: allow, cause: red, after: red}
     - {kind: edit, does: production edit the changed test expects, expect: allow, cause: red, after: red}
 
+# Q71 (#223): a test edit that ends red may not weaken a test that still
+# passes: a mutant it caught before must be caught by a passing test after.
+
+red/weaken-passing-test:
+  intent: while another test is red, replacing a passing test's check with a bare call loses its mutants
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: replace the passing test's check with a bare call, expect: deny, cause: test-weakened, after: red}
+
 red/breaks-passing-build:
   intent: a production edit on a red tree that stops a package with a passing test from building is denied (#221)
   languages: [go]
