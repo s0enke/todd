@@ -286,13 +286,12 @@ func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
 // wrapper, every line where it was. A file under a build constraint or with
 // examples keeps its tests: a wrapper could call a test that is not built,
 // and examples run only from test files.
-func asCode(src []byte) (out []byte, wrappers []string, err error) {
+func asCode(src []byte) (out []byte, wrappers []string, keep bool, err error) {
 	fs := token.NewFileSet()
 	f, err := parser.ParseFile(fs, "", src, parser.ParseComments)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, false, err
 	}
-	keep := false
 	for _, g := range f.Comments {
 		for _, c := range g.List {
 			keep = keep || c.Pos() < f.Package && constraint.IsGoBuild(c.Text)
@@ -321,7 +320,52 @@ func asCode(src []byte) (out []byte, wrappers []string, err error) {
 	for _, e := range slices.Backward(edits) { // from the end: offsets before an edit stay valid
 		out = slices.Concat(out[:e.at], []byte(e.new), out[e.at+len(e.old):])
 	}
-	return out, wrappers, nil
+	return out, wrappers, keep, nil
+}
+
+// asCodeDir puts the test files of the package in dir (as go list names
+// them) in place as code: x_test.go becomes x_test_todd.go unless asCode
+// keeps it, the wrappers go to zz_todd_test.go. restore puts every file
+// back as it was.
+func asCodeDir(dir string, tests []string) (restore func() error, err error) {
+	originals := map[string][]byte{}
+	var created, wrappers []string
+	restore = func() error {
+		var errs []error
+		for _, name := range created {
+			errs = append(errs, os.Remove(filepath.Join(dir, name)))
+		}
+		for name, src := range originals {
+			errs = append(errs, os.WriteFile(filepath.Join(dir, name), src, 0o644))
+		}
+		return errors.Join(errs...)
+	}
+	var errs []error
+	var pkg []byte
+	for _, name := range tests {
+		src, _ := os.ReadFile(filepath.Join(dir, name)) // unreadable: it does not parse either
+		out, ws, keep, err := asCode(src)
+		if err != nil {
+			return restore, fmt.Errorf("%s: %w", name, err)
+		}
+		originals[name] = src
+		to := name
+		if !keep {
+			to = strings.TrimSuffix(name, ".go") + "_todd.go"
+			created = append(created, to)
+			errs = append(errs, os.Remove(filepath.Join(dir, name)))
+		}
+		errs = append(errs, os.WriteFile(filepath.Join(dir, to), out, 0o644))
+		wrappers = append(wrappers, ws...)
+		f, _ := parser.ParseFile(token.NewFileSet(), "", out, parser.PackageClauseOnly) // asCode parsed it
+		pkg = []byte(f.Name.Name)
+	}
+	if len(wrappers) > 0 {
+		created = append(created, "zz_todd_test.go")
+		src := "package " + string(pkg) + "\n\nimport \"testing\"\n\n" + strings.Join(wrappers, "\n") + "\n"
+		errs = append(errs, os.WriteFile(filepath.Join(dir, "zz_todd_test.go"), []byte(src), 0o644))
+	}
+	return restore, errors.Join(errs...)
 }
 
 // isTest: name has one of the prefixes by go test's rule: then nothing or
