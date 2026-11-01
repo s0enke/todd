@@ -14,6 +14,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path"
@@ -274,4 +277,35 @@ func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
 		blocks = append(blocks, block{File: path.Join(pkg, path.Base(file)), From: from, To: to})
 	}
 	return blocks, sc.Err()
+}
+
+// asCode is a test file as code coverage instruments (#224): one package
+// (the _test suffix gone), every test renamed cov<Name> and called from a
+// wrapper, every line where it was.
+func asCode(src []byte) (out []byte, wrappers []string, err error) {
+	fs := token.NewFileSet()
+	f, err := parser.ParseFile(fs, "", src, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	type edit struct {
+		at       int
+		old, new string
+	}
+	edits := []edit{{fs.Position(f.Name.Pos()).Offset, f.Name.Name, strings.TrimSuffix(f.Name.Name, "_test")}}
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if !ok || fd.Recv != nil || !strings.HasPrefix(fd.Name.Name, "Test") {
+			continue
+		}
+		p := fd.Type.Params.List[0]
+		v, typ := p.Names[0].Name, string(src[fs.Position(p.Type.Pos()).Offset:fs.Position(p.Type.End()).Offset])
+		edits = append(edits, edit{fs.Position(fd.Name.Pos()).Offset, fd.Name.Name, "cov" + fd.Name.Name})
+		wrappers = append(wrappers, fmt.Sprintf("func %s(%s %s) { cov%s(%s) }", fd.Name.Name, v, typ, fd.Name.Name, v))
+	}
+	out = src
+	for _, e := range slices.Backward(edits) { // from the end: offsets before an edit stay valid
+		out = slices.Concat(out[:e.at], []byte(e.new), out[e.at+len(e.old):])
+	}
+	return out, wrappers, nil
 }
