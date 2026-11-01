@@ -116,14 +116,9 @@ type Language interface {
 	// TestCommand runs all tests of a project, as argv.
 	TestCommand(timeout string) []string
 	// Parse reads the test command's stdout. cause says why a result is amber,
-	// as a code from the fixed list (e.g. "syntax-error"; deny reasons show it
-	// as "amber/syntax-error").
+	// as a code from the fixed list (e.g. "compile-error"; deny reasons show it
+	// as "amber/compile-error").
 	Parse(stdout []byte) (r Result, cause string)
-	// Analysis says what to run to look closer at an amber test run (given
-	// its stdout), or nil.
-	Analysis(testStdout []byte) *Analysis
-	// ParseAnalysis reads the analysis' stdout.
-	ParseAnalysis(stdout []byte) (r Result, cause string, err error)
 	// Tests maps the tests a test file with this content declares to their
 	// source in a fixed form, so two versions of a test compare equal if
 	// only its formatting or comments changed.

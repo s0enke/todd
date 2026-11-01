@@ -107,7 +107,7 @@ func PrintResult(l lang.Language, c Config, dir string) {
 	} else {
 		var r lang.Result
 		var cause string
-		r, cause, problem = testResult(l, c, shadow, true, nil)
+		r, cause, problem = testResult(l, c, shadow, nil)
 		_ = os.RemoveAll(shadow)
 		if problem == "" {
 			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"result": r.String(), "cause": cause})
@@ -118,7 +118,7 @@ func PrintResult(l lang.Language, c Config, dir string) {
 	os.Exit(1)
 }
 
-// checkRed judges a production edit on a red, amber or unscaffolded tree
+// checkRed judges a production edit on a red or amber tree
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
@@ -397,11 +397,11 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 	} else {
 		var r lang.Result
 		var cause string
-		r, cause, stdout, problem = testRun(l, c, shadow, true, units)
+		r, cause, stdout, problem = testRun(l, c, shadow, units)
 		if units != nil && r == lang.Amber && cause == "zero-tests" {
 			// None of them is left, e.g. a package's last test deleted (#277):
 			// all tests say whether the project has any.
-			r, cause, stdout, problem = testRun(l, c, shadow, true, nil)
+			r, cause, stdout, problem = testRun(l, c, shadow, nil)
 		}
 		maps.Copy(s.Units, l.UnitResults(stdout))
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
@@ -521,12 +521,13 @@ func unitsResult(l lang.Language, c Config, root string, files map[string]string
 		return 0, nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	r, _, stdout, problem := testRun(l, c, shadow, true, units)
+	r, _, stdout, problem := testRun(l, c, shadow, units)
 	return r, l.UnitResults(stdout), problem
 }
 
 // checkTest applies a test change in a shadow copy and allows it if the
-// tests there end red or unscaffolded, or pass as a refactor step.
+// tests there end red or amber from broken code (ADR 0009), or pass as a
+// refactor step.
 func checkTest(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	if cycle.Clean(root) {
 		_, _ = beforeResult(l, c, root) // saves the map of HEAD for the edits after it (#259)
@@ -849,16 +850,15 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 	return set, ""
 }
 
-// testResult runs the tests in dir (only units unless nil). In a shadow
-// copy it also analyses an amber result (the analysis writes files).
-// problem says why the tests could not run, or is "".
-func testResult(l lang.Language, c Config, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause, problem string) {
-	r, cause, _, problem = testRun(l, c, dir, shadow, units)
+// testResult runs the tests in dir (only units unless nil). problem says
+// why the tests could not run, or is "".
+func testResult(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Result, cause, problem string) {
+	r, cause, _, problem = testRun(l, c, dir, units)
 	return r, cause, problem
 }
 
 // testRun is testResult and the test command's stdout.
-func testRun(l lang.Language, c Config, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
+func testRun(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
 	result, cause, stdout, err := runTests(l, c, dir, units)
 	var failed errTestCommand
 	if errors.As(err, &failed) {
@@ -949,21 +949,6 @@ func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.R
 	}
 	r, cause := l.Parse(stdout)
 	return r, cause, stdout, nil
-}
-
-// analyze writes the analysis files into dir, runs it and returns its result.
-func analyze(l lang.Language, c Config, dir string, a *lang.Analysis) (lang.Result, string, error) {
-	if err := writeFiles(dir, a.Files); err != nil {
-		return 0, "", err
-	}
-	stdout, _, timedOut, err := run(c, dir, c.testTimeout, a.Argv)
-	if timedOut {
-		return lang.Amber, "timeout", nil
-	}
-	if err != nil {
-		return 0, "", fmt.Errorf("analysis of the amber result: %w", err)
-	}
-	return l.ParseAnalysis(stdout)
 }
 
 // writeFiles writes files (relative path -> content) into dir.

@@ -115,8 +115,6 @@ func testEdit(before, after State) Outcome {
 		return Outcome{Next: RunAfter}
 	case lang.Red:
 		return final(Allowed("red", after))
-	case lang.Unscaffolded:
-		return final(Allowed("unscaffolded", after))
 	case lang.Amber:
 		if noRed(after.Cause) {
 			return final(Denied("amber/"+after.Cause, "after this test edit no test can say red: keep a test able to fail on an assertion"))
