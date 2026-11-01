@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -33,6 +34,12 @@ func TestAsCode(t *testing.T) {
 		t.Errorf("wrappers = %q", wrappers)
 	}
 
+	// //go:build counts only above the package clause.
+	late := "package calc_test\n\n//go:build php\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
+	if _, wrappers, _ := asCode([]byte(late)); len(wrappers) != 1 {
+		t.Errorf("a //go:build comment below the package clause kept the file: %q", wrappers)
+	}
+
 	// A method is no test, whatever its name.
 	method := "package calc_test\n\ntype suite struct{}\n\nfunc (suite) TestAdd() {}\n"
 	if out, wrappers, _ := asCode([]byte(method)); !bytes.Contains(out, []byte("func (suite) TestAdd()")) || len(wrappers) != 0 {
@@ -40,6 +47,22 @@ func TestAsCode(t *testing.T) {
 	}
 	if _, _, err := asCode([]byte("package")); err == nil {
 		t.Error("a file that does not parse: want an error")
+	}
+}
+
+// A file that must stay a test file keeps its tests; only its package
+// clause changes: under a build constraint a wrapper could call a test that
+// is not built, and examples run only from test files.
+func TestAsCodeKeeps(t *testing.T) {
+	for name, src := range map[string]string{
+		"build constraint": "//go:build php\n\npackage calc_test\n\nimport \"testing\"\n\nfunc TestPHP(t *testing.T) {}\n",
+		"example":          "package calc_test\n\nimport \"fmt\"\n\nfunc ExampleAdd() {\n\tfmt.Println(5)\n\t// Output: 5\n}\n",
+	} {
+		out, wrappers, err := asCode([]byte(src))
+		want := strings.Replace(src, "package calc_test", "package calc", 1)
+		if err != nil || string(out) != want || wrappers != nil {
+			t.Errorf("%s: asCode = %q, %q, %v; want %q, no wrappers", name, out, wrappers, err, want)
+		}
 	}
 }
 

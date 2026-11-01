@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"os"
@@ -282,12 +283,24 @@ func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
 
 // asCode is a test file as code coverage instruments (#224): one package
 // (the _test suffix gone), every test renamed cov<Name> and called from a
-// wrapper, every line where it was.
+// wrapper, every line where it was. A file under a build constraint or with
+// examples keeps its tests: a wrapper could call a test that is not built,
+// and examples run only from test files.
 func asCode(src []byte) (out []byte, wrappers []string, err error) {
 	fs := token.NewFileSet()
-	f, err := parser.ParseFile(fs, "", src, 0)
+	f, err := parser.ParseFile(fs, "", src, parser.ParseComments)
 	if err != nil {
 		return nil, nil, err
+	}
+	keep := false
+	for _, g := range f.Comments {
+		for _, c := range g.List {
+			keep = keep || c.Pos() < f.Package && constraint.IsGoBuild(c.Text)
+		}
+	}
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		keep = keep || ok && isTest(fd.Name.Name, "Example")
 	}
 	type edit struct {
 		at       int
@@ -296,7 +309,7 @@ func asCode(src []byte) (out []byte, wrappers []string, err error) {
 	edits := []edit{{fs.Position(f.Name.Pos()).Offset, f.Name.Name, strings.TrimSuffix(f.Name.Name, "_test")}}
 	for _, d := range f.Decls {
 		fd, ok := d.(*ast.FuncDecl)
-		if !ok || fd.Recv != nil || !isTest(fd.Name.Name) {
+		if keep || !ok || fd.Recv != nil || !isTest(fd.Name.Name, "Test", "Benchmark", "Fuzz") {
 			continue
 		}
 		p := fd.Type.Params.List[0]
@@ -311,10 +324,10 @@ func asCode(src []byte) (out []byte, wrappers []string, err error) {
 	return out, wrappers, nil
 }
 
-// isTest: a test, benchmark or fuzz test by go test's rule: the prefix,
-// then nothing or no lower-case letter.
-func isTest(name string) bool {
-	for _, prefix := range []string{"Test", "Benchmark", "Fuzz"} {
+// isTest: name has one of the prefixes by go test's rule: then nothing or
+// no lower-case letter.
+func isTest(name string, prefixes ...string) bool {
+	for _, prefix := range prefixes {
 		rest, ok := strings.CutPrefix(name, prefix)
 		if ok && (rest == "" || !unicode.IsLower([]rune(rest)[0])) {
 			return true
