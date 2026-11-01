@@ -22,6 +22,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/parsing"
 )
 
 // Check is todd's harness-free core: may file (relative to the project
@@ -45,11 +46,18 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 }
 
 // CheckTree judges a checkpoint: the working tree of the project at root
-// against the base tree-ish (#276).
+// against the base tree-ish (#276). An adapter that parses through the exec
+// prefix (lang.Parser) parses from root, once for all its files (#305).
 func CheckTree(l lang.Language, c Config, root, base string) judge.Verdict {
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
+	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
+		c := c
+		c.stdin = stdin
+		stdout, _, _, err := run(c, root, c.testTimeout, argv)
+		return stdout, err
+	})
 	verify := exec.Command("git", "rev-parse", "--verify", base)
 	verify.Dir = root
 	if verify.Run() != nil {

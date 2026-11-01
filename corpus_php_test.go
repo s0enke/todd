@@ -3,8 +3,14 @@
 package todd_test
 
 import (
+	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/lang/php"
 )
 
 // The PHP corpus (#276) needs PHP and Codeception, so it runs only in the php
@@ -36,5 +42,39 @@ func TestCorpusPHPBases(t *testing.T) {
 			}
 			wantResult(t, stdout, "green", "")
 		})
+	}
+}
+
+// Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on
+// HEAD, get the same deny from check.CheckTree (#283). Only the scenarios
+// with a PHP fixture so far: the rest come with #284-#287.
+func TestCorpusPHPCheckpoints(t *testing.T) {
+	catalogue, _ := readCatalogue(t)
+	fixtures, err := filepath.Glob(filepath.Join(corpusDir, "php", "fixtures", "*", "*.yaml"))
+	if err != nil || len(fixtures) == 0 {
+		t.Fatalf("no PHP fixtures (%v)", err)
+	}
+	for _, path := range fixtures {
+		rel, _ := filepath.Rel(filepath.Join(corpusDir, "php", "fixtures"), path)
+		id := strings.TrimSuffix(filepath.ToSlash(rel), ".yaml")
+		sc := catalogue[id]
+		for i, step := range sc.Steps {
+			if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s/step%d", id, i+1), func(t *testing.T) {
+				t.Parallel()
+				dir, fx := scenarioRepo(t, "php", id, sc)
+				replay(t, dir, sc, fx, i)
+				ch := fx.Steps[i]
+				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
+
+				got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+
+				if got.Verdict != "deny" || got.Cause != step.Cause {
+					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
+				}
+			})
+		}
 	}
 }
