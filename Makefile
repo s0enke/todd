@@ -6,7 +6,7 @@ INSTALL_DIR ?= $(HOME)/.local/bin
 test: volume
 	$(COMPOSE) go go test -count=1 -timeout 30m ./...
 
-# The scenario corpus alone; one scenario: RUN=go/unscaffolded/missing-function
+# The scenario corpus alone; one scenario: RUN=go/amber/missing-function
 corpus: volume
 	$(COMPOSE) go go test -count=1 -v -run 'TestCorpus/$(RUN)' .
 
