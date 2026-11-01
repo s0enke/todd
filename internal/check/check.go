@@ -655,11 +655,29 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 			run = append(run, m)
 		}
 	}
+	// The touched tests that still pass caught every candidate before: they
+	// meet it first, its other covering tests only if they miss it (#334).
+	var alive []lang.Unit
+	for _, u := range units {
+		if after.Units[[2]string{u.Package, u.Test}] {
+			alive = append(alive, u)
+		}
+	}
+	first := make([]bool, len(run))
+	if problem == "" && len(alive) > 0 { // no tests: nothing runs, which would count as caught
+		first, problem = caught(l, c, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
+	}
+	var missed []lang.Mutant
+	for i, m := range run {
+		if problem == "" && !first[i] {
+			missed = append(missed, m)
+		}
+	}
 	var is []bool
 	if problem == "" {
-		is, problem = caught(l, c, root, files, run, func(m lang.Mutant) []lang.Unit { return covering[m] })
+		is, problem = caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
 	}
-	for i, m := range run {
+	for i, m := range missed {
 		if problem == "" && !is[i] {
 			lost = append(lost, m)
 		}

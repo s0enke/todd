@@ -1432,3 +1432,34 @@ func TestOverImplementedMutantDiffDoesNotApply(t *testing.T) {
 		t.Errorf("reason %q should say the mutant could not be applied", got.Reason)
 	}
 }
+
+// Q71's after-run meets a mutant with the touched tests first (#334): they
+// caught it before. TestOther, in another package, runs Add too; it leaves
+// a marker file when it runs outside the coverage runs.
+func TestRedTestEditMeetsTouchedTestsFirst(t *testing.T) {
+	t.Parallel()
+	add := func(msg string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":             prodAdd,
+		"calc_test.go":        add("want 5"),
+		"sub.go":              "package calc\n\nfunc Sub(a, b int) int { return 0 }\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() == \"\" {\n\t\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	write(t, filepath.Join(dir, "sub_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n") // red, not committed
+	mark := filepath.Join(t.TempDir(), "other-ran")
+
+	stdout, code := todd(t, dir, add("Add(2, 3) should be 5"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "red" {
+		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want the touched TestAdd to catch every mutant first")
+	}
+}
