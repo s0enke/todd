@@ -26,11 +26,24 @@ const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_wit
 // on the affected tests was too short for the package's (#309). The whole
 // run stays under TODD_MUTATION_TIMEOUT.
 func (Go) Mutation(dir string, funcs []string) (argv []string, reportFile string) {
-	argv = []string{"sh", "-c", mutagoRun, "sh", "--timeout-coefficient=1.5"}
+	return mutagoArgv("--timeout-coefficient=1.5", dir, funcs), "report.json"
+}
+
+// MutantList lists the mutants Mutation would run, without running tests:
+// `true` is each mutant's test, so every mutant lands under killed
+// (research/one-pass-poc.md). ParseMutation reads the list.
+func (Go) MutantList(dir string, funcs []string) (argv []string, reportFile string) {
+	return mutagoArgv("--exec=true", dir, funcs), "report.json"
+}
+
+// mutagoArgv runs mutago with flag on the package in dir, only the
+// functions funcs unless nil.
+func mutagoArgv(flag, dir string, funcs []string) []string {
+	argv := []string{"sh", "-c", mutagoRun, "sh", flag}
 	if funcs != nil {
 		argv = append(argv, "--match=^("+strings.Join(funcs, "|")+")$")
 	}
-	return append(argv, "./"+filepath.ToSlash(dir)), "report.json"
+	return append(argv, "./"+filepath.ToSlash(dir))
 }
 
 // report is the part of report.json todd reads.
