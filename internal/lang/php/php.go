@@ -36,6 +36,25 @@ func (PHP) TestCommand(string) []string {
 
 func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }
 
+// UnitResults: a unit is a test method by its class, as Xdebug's coverage
+// names it; a failure or an error fails it.
+func (PHP) UnitResults(junit []byte) map[[2]string]bool {
+	var report struct {
+		Cases []struct {
+			Name   string    `xml:"name,attr"`
+			Class  string    `xml:"class,attr"`
+			Failed *struct{} `xml:"failure"`
+			Error  *struct{} `xml:"error"`
+		} `xml:"testsuite>testcase"`
+	}
+	_ = xml.Unmarshal(junit, &report) // no report: no units
+	units := map[[2]string]bool{}
+	for _, c := range report.Cases {
+		units[[2]string{c.Class, c.Name}] = c.Failed == nil && c.Error == nil
+	}
+	return units
+}
+
 // parse reads Codeception's JUnit XML: the counters of each suite.
 func parse(junit []byte) (lang.Result, string) {
 	var report struct {

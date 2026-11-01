@@ -1,6 +1,7 @@
 package php
 
 import (
+	"maps"
 	"os"
 	"testing"
 
@@ -16,6 +17,24 @@ func TestClassify(t *testing.T) {
 	} {
 		if got := (PHP{}).Classify(path); got != want {
 			t.Errorf("%s: got %v, want %v", path, got, want)
+		}
+	}
+}
+
+// A unit is a test method by its class: the pair Xdebug's coverage names
+// too. A failure or an error fails it; no report has no units.
+func TestUnitResults(t *testing.T) {
+	for sample, want := range map[string]map[[2]string]bool{
+		"failure":   {{`Tests\Unit\CalcTest`, "testAdds"}: false, {`Tests\Unit\CalcTest`, "testZero"}: true},
+		"error":     {{`Tests\Unit\CalcTest`, "testAdds"}: false, {`Tests\Unit\CalcTest`, "testZero"}: true},
+		"no-report": {},
+	} {
+		xml, err := os.ReadFile("testdata/" + sample + ".xml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := (PHP{}).UnitResults(xml); got == nil || !maps.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", sample, got, want)
 		}
 	}
 }
