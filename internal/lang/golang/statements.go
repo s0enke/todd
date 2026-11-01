@@ -10,9 +10,11 @@ import (
 // line the statement starts on (#260): coverage counts a statement where it
 // starts. A simple statement owns all its lines, an if, for, range, switch
 // or select only its header up to `{`; a statement inside owns its own
-// lines. Lines outside any statement (signatures, braces, case lines,
-// comments and blank lines between statements, package-level declarations)
-// are absent: Go's coverage puts no counter there.
+// lines. A switch owns its case lines too: it evaluates them, though Go's
+// coverage counts a case only from its body on (#331). Other lines outside
+// any statement (signatures, braces, the case lines of type switches and
+// selects, comments and blank lines between statements, package-level
+// declarations) are absent: Go's coverage puts no counter there.
 func (Go) StatementLines(src []byte) (map[int]int, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution)
@@ -56,6 +58,12 @@ func (Go) StatementLines(src []byte) (map[int]int, error) {
 			stmt(s.Body)
 		case *ast.SwitchStmt:
 			own(s.Body.Lbrace)
+			for _, c := range s.Body.List { // the switch evaluates its case lines (#331)
+				cc := c.(*ast.CaseClause)
+				for l := fset.Position(cc.Case).Line; l <= fset.Position(cc.Colon).Line; l++ {
+					lines[l] = start
+				}
+			}
 			stmt(s.Body)
 		case *ast.TypeSwitchStmt:
 			own(s.Body.Lbrace)

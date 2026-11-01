@@ -631,8 +631,16 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
 	var run []lang.Mutant
+	covering := map[lang.Mutant][]lang.Unit{} // before the runs: parses are not safe for parallel use
 	for _, m := range candidates {
-		if len(covcache.Covering(passing, m)) == 0 {
+		at := m                                            // the start of its statement: a switch runs its case lines (#331)
+		src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
+		stmts, _ := l.StatementLines(src)
+		if s, ok := stmts[m.Line]; ok {
+			at.Line = s
+		}
+		covering[m] = covcache.Covering(passing, at)
+		if len(covering[m]) == 0 {
 			lost = append(lost, m) // no passing test ran its line: lost without a run
 		} else {
 			run = append(run, m)
@@ -640,7 +648,7 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	}
 	var is []bool
 	if problem == "" {
-		is, problem = caught(l, c, root, files, run, func(m lang.Mutant) []lang.Unit { return covcache.Covering(passing, m) })
+		is, problem = caught(l, c, root, files, run, func(m lang.Mutant) []lang.Unit { return covering[m] })
 	}
 	for i, m := range run {
 		if problem == "" && !is[i] {
