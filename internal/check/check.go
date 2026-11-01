@@ -937,7 +937,10 @@ func (l listing) Mutation(dir string, funcs []string) ([]string, string) {
 // with the mutant applied in a shadow copy of root (with files set) (Q71).
 func caught(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	out := make([]bool, len(mutants))
-	for i, m := range mutants {
+	problems := make([]string, len(mutants))
+	limit := runtime.GOMAXPROCS(0)
+	parallel(len(mutants), limit, func(i int) {
+		m := mutants[i]
 		set := map[string]string{}
 		maps.Copy(set, files)
 		file := filepath.Clean(m.File)
@@ -947,15 +950,16 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 			src = string(b)
 		}
 		mutated, err := judge.ApplyDiff(src, m.Diff)
-		problem := ""
-		if err == nil {
-			set[file] = mutated
-			var r lang.Result
-			r, _, problem = unitsResult(l, c, root, set, units(m))
-			out[i] = r != lang.Green
-		} else {
-			problem = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+		if err != nil {
+			problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+			return
 		}
+		set[file] = mutated
+		var r lang.Result
+		r, _, problems[i] = unitsResult(l, c, root, set, units(m))
+		out[i] = r != lang.Green
+	})
+	for _, problem := range problems {
 		if problem != "" {
 			return nil, problem
 		}
