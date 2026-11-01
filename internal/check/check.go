@@ -978,8 +978,27 @@ func (l listing) Mutation(dir string, funcs []string) ([]string, string) {
 
 // caught says for each mutant whether one of the units chosen for it fails
 // with the mutant applied in a shadow copy of root (with files set) (Q71).
+// A run stops at twice the unmutated run of all those units plus 10 s
+// (#335; Q56 times only the test binary, these runs build it too): a
+// mutant that hangs times out, which counts as caught.
 func caught(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	out := make([]bool, len(mutants))
+	if len(mutants) == 0 {
+		return out, ""
+	}
+	var all []lang.Unit
+	seen := map[[2]string]bool{}
+	for _, m := range mutants {
+		for _, u := range units(m) {
+			if k := [2]string{u.Package, u.Test}; !seen[k] {
+				seen[k] = true
+				all = append(all, u)
+			}
+		}
+	}
+	start := time.Now()
+	_, _, _ = unitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
+	c.testTimeout = (2*time.Since(start) + 10*time.Second).Round(time.Second).String()
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
 	parallel(len(mutants), limit, func(i int) {
