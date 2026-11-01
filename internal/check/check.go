@@ -803,6 +803,50 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	return targets, sources
 }
 
+// listMutants are the mutants of package pkg in a shadow copy of root (with
+// files set), only of the functions funcs unless nil; no test runs (#223).
+func listMutants(l lang.Language, c Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
+	set, problem := mutantSet(listing{l}, c, l.ParseMutation, root, pkg, files, funcs)
+	return slices.Collect(maps.Keys(set)), problem
+}
+
+// listing is a language adapter whose mutation run only lists the mutants.
+type listing struct{ lang.Language }
+
+func (l listing) Mutation(dir string, funcs []string) ([]string, string) {
+	return l.MutantList(dir, funcs)
+}
+
+// caught says for each mutant whether one of the units chosen for it fails
+// with the mutant applied in a shadow copy of root (with files set) (Q71).
+func caught(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	out := make([]bool, len(mutants))
+	for i, m := range mutants {
+		set := map[string]string{}
+		maps.Copy(set, files)
+		file := filepath.Clean(m.File)
+		src, ok := set[file]
+		if !ok {
+			b, _ := os.ReadFile(filepath.Join(root, file)) // unreadable: the diff does not apply
+			src = string(b)
+		}
+		mutated, err := judge.ApplyDiff(src, m.Diff)
+		problem := ""
+		if err == nil {
+			set[file] = mutated
+			var r lang.Result
+			r, _, problem = unitsResult(l, c, root, set, units(m))
+			out[i] = r != lang.Green
+		} else {
+			problem = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+		}
+		if problem != "" {
+			return nil, problem
+		}
+	}
+	return out, ""
+}
+
 // mutantSet runs the mutation tool on the production files of package pkg
 // in a shadow copy of root (with files set) and returns the mutants parse
 // reads from its report; only the
