@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -30,6 +31,9 @@ func (catParser) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
 	err := json.Unmarshal(stdout, &sources)
 	parses := map[string]lang.Parsed{}
 	for key, src := range sources {
+		if strings.Contains(src, "broken") {
+			continue
+		}
 		parses[key] = lang.Parsed{
 			Shape:    lang.Shape{Skeleton: "parsed:" + src},
 			Tests:    map[string]string{"Test": src},
@@ -102,6 +106,17 @@ func TestParseMethods(t *testing.T) {
 
 	if err := errors.Join(err1, err2, err3); err != nil || tests["Test"] != string(src) || nonTests != "non:"+string(src) || stmts[1] != len(src) {
 		t.Errorf("got %v, %q, %v, %v", tests, nonTests, stmts, err)
+	}
+}
+
+// A source the parser cannot parse is an error, as in Go.
+func TestUnparsable(t *testing.T) {
+	root, run := project(t, nil)
+
+	_, err := Wrap(catParser{runs: filepath.Join(t.TempDir(), "runs")}, root, run).Shape([]byte("package calc broken\n"))
+
+	if err == nil {
+		t.Error("got no error")
 	}
 }
 

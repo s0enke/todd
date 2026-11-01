@@ -71,7 +71,11 @@ func (p *parsing) parse(src []byte) (lang.Parsed, error) {
 	stdout, err2 := p.run(stdin, p.parser.ParseCommand())
 	parses, err3 := p.parser.ParseSources(stdout)
 	maps.Copy(p.parses, parses)
-	return p.parses[key(src)], errors.Join(err, err2, err3)
+	parse, ok := p.parses[key(src)]
+	if !ok {
+		err3 = errors.Join(err3, errors.New("the parser could not parse the source"))
+	}
+	return parse, errors.Join(err, err2, err3)
 }
 
 // rootSources adds the production and test files under root to sources.
