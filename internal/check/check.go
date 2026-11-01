@@ -124,7 +124,6 @@ func PrintResult(l lang.Language, c Config, dir string) {
 // detects (or no test runs): then it does more than the tests demand.
 func checkRed(l lang.Language, c Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
-	start := time.Now()
 	after, problem := shadowUnits(l, c, root, map[string]string{file: content}, !green)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -141,7 +140,6 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	if o.Next == judge.Final {
 		return o.Verdict
 	}
-	perMutant := time.Since(start)*3/2 + 5*time.Second
 	// Every production file changed since HEAD, not only this one: the
 	// others may have changed while the tests stayed red (#134).
 	files := cycle.ChangedProduction(l, root, file, content)
@@ -168,7 +166,7 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	if len(unrun) > 0 {
 		return judge.Unrun(green, unrun)
 	}
-	left, problem := survivors(l, c, root, files, scope.Packages, scope.Changed, perMutant)
+	left, problem := survivors(l, c, root, files, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -181,14 +179,14 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 // survivors are the mutants of targets (package dir -> functions) on lines
 // keep accepts that no test detects, with files (path -> content) in place:
 // first each package's own tests, then the tests that ran their lines.
-func survivors(l lang.Language, c Config, root string, files map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool, perMutant time.Duration) ([]lang.Mutant, string) {
+func survivors(l lang.Language, c Config, root string, files map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, files, perMutant, names)
+		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, files, names)
 		if problem != "" {
 			return nil, problem
 		}
@@ -554,7 +552,6 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 // package without any, the code its tests ran, #180).
 func checkRefactor(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	pkg := filepath.Dir(file)
-	start := time.Now()
 	var before lang.Result
 	var cause, problem string
 	if testOnly(l, root, nil) {
@@ -586,9 +583,6 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	case kept:
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	// A mutant's tests may take this long, then it counts as detected
-	// (Stryker: timeoutFactor 1.5, timeoutMS 5000).
-	perMutant := time.Since(start)*3/2 + 5*time.Second
 	entries, err := os.ReadDir(filepath.Join(root, pkg))
 	if err != nil {
 		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
@@ -599,7 +593,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 		tested = tested || l.Classify(e.Name()) == lang.Test
 	}
 	if !production {
-		return testOnlyRefactor(l, c, root, file, content, perMutant)
+		return testOnlyRefactor(l, c, root, file, content)
 	}
 	if !tested {
 		// No tests before the edit: they detected no mutant, none is lost.
@@ -612,7 +606,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so the tests before it run only on the functions holding the
 	// rest, if any.
-	missed, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, perMutant, funcs)
+	missed, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -643,7 +637,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 		}
 		holding = append(holding, names...)
 	}
-	was, problem := mutantSet(l, c, l.ParseMutation, root, pkg, nil, perMutant, holding)
+	was, problem := mutantSet(l, c, l.ParseMutation, root, pkg, nil, holding)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -756,14 +750,14 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 // (#180): its mutants are in the code the edited tests ran, in other
 // packages. A mutant is lost if a test detected it before the edit and none
 // does after it.
-func testOnlyRefactor(l lang.Language, c Config, root, file, content string, perMutant time.Duration) judge.Verdict {
+func testOnlyRefactor(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	cov, problem := testUnits(l, c, root, nil)
 	targets, sources := ranTargets(l, root, cov, file, content)
 	after := maps.Clone(sources)
 	after[file] = content
 	var missed, left []lang.Mutant
 	if problem == "" {
-		missed, problem = survivors(l, c, root, after, targets, func(lang.Mutant) bool { return true }, perMutant)
+		missed, problem = survivors(l, c, root, after, targets, func(lang.Mutant) bool { return true })
 	}
 	if problem == "" {
 		left, problem = survivingAllTests(l, c, root, sources, missed)
@@ -815,21 +809,15 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 
 // mutantSet runs the mutation tool on the production files of package pkg
 // in a shadow copy of root (with files set) and returns the mutants parse
-// reads from its report, each mutant's tests given perMutant; only the
+// reads from its report; only the
 // functions funcs unless nil.
-func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, perMutant time.Duration, funcs []string) (map[lang.Mutant]bool, string) {
+func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	// A mutant's tests never get more than the whole run has left (#82); a
-	// bad TODD_MUTATION_TIMEOUT is reported below.
-	most, _ := time.ParseDuration(c.mutationTimeout)
-	if !c.until.IsZero() {
-		most = min(most, time.Until(c.until)) // the check's deadline
-	}
-	argv, report := l.Mutation(pkg, min(perMutant, most), funcs)
+	argv, report := l.Mutation(pkg, funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"

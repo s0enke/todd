@@ -2,8 +2,6 @@
 // programming language.
 package lang
 
-import "time"
-
 // Kind is what a file is to todd.
 type Kind int
 
@@ -148,10 +146,10 @@ type Language interface {
 	// statements are absent.
 	StatementLines(src []byte) (map[int]int, error)
 	// Mutation runs mutation testing on the production files of the package
-	// in dir (relative to the project root), each mutant's tests with this
-	// timeout; only the functions funcs unless funcs is nil. It writes its
-	// report to the file report (relative to the root).
-	Mutation(dir string, timeout time.Duration, funcs []string) (argv []string, report string)
+	// in dir (relative to the project root); only the functions funcs unless
+	// funcs is nil. The tool times each mutant itself. It writes its report
+	// to the file report (relative to the root).
+	Mutation(dir string, funcs []string) (argv []string, report string)
 	// ParseMutation reads the report: the mutants the tests detected.
 	ParseMutation(report []byte) ([]Mutant, error)
 	// ParseSurvivors reads the report: the mutants no test detected,

@@ -2,14 +2,12 @@ package check
 
 import (
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang/golang"
 )
 
-// The mutation tool first runs every test of the package once, unmutated. A
-// per-mutant timeout measured on fewer tests (the affected ones) must not
-// fail that run (#309).
+// The mutation tool first runs every test of the package once, unmutated:
+// a test slower than the affected ones must not fail that run (#309).
 func TestMutationBaselineOutlastsPerMutant(t *testing.T) {
 	root := committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
@@ -18,7 +16,7 @@ func TestMutationBaselineOutlastsPerMutant(t *testing.T) {
 	})
 	l := golang.Go{}
 
-	_, problem := mutantSet(l, LoadConfig(), l.ParseSurvivors, root, ".", nil, time.Second, []string{"Add"})
+	_, problem := mutantSet(l, LoadConfig(), l.ParseSurvivors, root, ".", nil, []string{"Add"})
 
 	if problem != "" {
 		t.Error(problem)
