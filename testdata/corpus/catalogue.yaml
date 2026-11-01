@@ -113,6 +113,13 @@ red/passing-test-message:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: reword the passing test's failure message, expect: allow, cause: red, after: red}
 
+red/case-line-mutant:
+  intent: while another test is red, a passing test that catches a mutant on a case line whose body it never runs may change without loss (#331)
+  languages: [go]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: reword the passing test's failure message, expect: allow, cause: red, after: red}
+
 red/rename-passing-test:
   intent: while another test is red, a passing test may be renamed, the new name catches the same mutants
   steps:
