@@ -3,6 +3,8 @@ package php
 import (
 	"maps"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -16,6 +18,45 @@ func TestClassify(t *testing.T) {
 		"tests/Support/Data/a.json": lang.Test,
 	} {
 		if got := (PHP{}).Classify(path); got != want {
+			t.Errorf("%s: got %v, want %v", path, got, want)
+		}
+	}
+}
+
+// Files git ignores and does not track (vendor/, caches) are no code of the
+// project: git is the oracle. Tracked files keep the path rules.
+func TestClassifyIgnored(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		".gitignore":        "vendor/\nvar/cache/\n*.local.php\n",
+		"vendor/a/B.php":    "<?php\n",
+		"var/cache/C.php":   "<?php\n",
+		"app/D.php":         "<?php\n",
+		"app/E.local.php":   "<?php\n",
+		"tests/FTest.php":   "<?php\n",
+		"tests/data/g.json": "{}\n",
+	}
+	for name, content := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	l := New(dir)
+	for path, want := range map[string]lang.Kind{
+		"vendor/a/B.php":    lang.Other,
+		"var/cache/C.php":   lang.Other,
+		"app/E.local.php":   lang.Other,
+		"app/D.php":         lang.Production,
+		"tests/FTest.php":   lang.Test,
+		"tests/data/g.json": lang.Test,
+	} {
+		if got := l.Classify(path); got != want {
 			t.Errorf("%s: got %v, want %v", path, got, want)
 		}
 	}

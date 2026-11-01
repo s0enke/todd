@@ -3,6 +3,7 @@ package php
 
 import (
 	"encoding/xml"
+	"os/exec"
 	"regexp"
 	"strings"
 
@@ -13,12 +14,26 @@ import (
 // the methods it does not define yet come with #283-#287.
 type PHP struct {
 	lang.Language // ponytail: nil, so calling a method not defined here panics; gone when all are defined
+	ignored       []string // untracked paths git ignores, a directory with a trailing "/"
+}
+
+// New is the adapter for the project at root. Git is the oracle for what is
+// no code of the project (vendor/, caches): no git, no repository, no
+// ignored paths. ponytail: a todd.yaml override comes with #13.
+func New(root string) PHP {
+	out, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
+	return PHP{ignored: strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })}
 }
 
 // Classify: everything under tests/ is test code, helpers and fixtures
 // included. ponytail: tests/ is hardcoded; a project that keeps its tests
 // elsewhere needs codeception.yml's paths.tests or a todd.yaml key (#13).
-func (PHP) Classify(path string) lang.Kind {
+func (p PHP) Classify(path string) lang.Kind {
+	for _, ig := range p.ignored {
+		if strings.HasPrefix(path, ig) { // ponytail: an ignored file a.php also covers a.php.bak
+			return lang.Other
+		}
+	}
 	switch {
 	case strings.HasPrefix(path, "tests/"):
 		return lang.Test
