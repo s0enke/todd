@@ -42,23 +42,16 @@ func trimpath(argv ...string) []string {
 // Parse reads `go test -json` events. Only framed events count, so a test
 // cannot forge a failure by printing one.
 func (Go) Parse(stdout []byte) (lang.Result, string) {
-	r, cause, _ := scan(stdout)
-	return r, cause
-}
-
-// scan reads `go test -json` events. failedBuilds are the packages whose
-// test build failed, set only when that is the only reason for amber.
-func scan(stdout []byte) (r lang.Result, cause string, failedBuilds []string) {
-	failed, ran := false, false
+	failed, ran, failedBuild := false, false, false
 	for ev := range events(stdout) {
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: test timed out") {
-			return lang.Amber, "timeout", nil
+			return lang.Amber, "timeout"
 		}
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: ") {
-			return lang.Amber, "panic", nil
+			return lang.Amber, "panic"
 		}
 		if ev.FailedBuild != "" {
-			failedBuilds = append(failedBuilds, ev.Package)
+			failedBuild = true
 		}
 		if ev.Action == "run" {
 			ran = true
@@ -68,14 +61,14 @@ func scan(stdout []byte) (r lang.Result, cause string, failedBuilds []string) {
 		}
 	}
 	switch {
-	case len(failedBuilds) > 0:
-		return lang.Amber, "compile-error", failedBuilds
+	case failedBuild:
+		return lang.Amber, "compile-error"
 	case !ran:
-		return lang.Amber, "zero-tests", nil
+		return lang.Amber, "zero-tests"
 	case failed:
-		return lang.Red, "", nil
+		return lang.Red, ""
 	}
-	return lang.Green, "", nil
+	return lang.Green, ""
 }
 
 // event is one `go test -json` event.
