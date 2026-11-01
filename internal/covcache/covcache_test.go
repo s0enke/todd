@@ -417,6 +417,25 @@ func TestSaveLoad(t *testing.T) {
 	}
 }
 
+// A relative root is the project it names from the working dir: "." in two
+// projects is two caches (#306).
+func TestSaveLoadRelativeRoot(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
+	a, b := t.TempDir(), t.TempDir()
+	t.Chdir(a)
+	if err := Save(".", cached()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Load(a); !ok {
+		t.Error(`the project's absolute root does not see the cache saved as "."`)
+	}
+	t.Chdir(b)
+	if _, ok := Load("."); ok {
+		t.Error(`another project's "." sees the cache`)
+	}
+}
+
 // Merge replaces the re-run units and keeps the others.
 func TestMerge(t *testing.T) {
 	old := cached().Map

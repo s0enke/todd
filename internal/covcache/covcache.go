@@ -91,10 +91,11 @@ func Scan(root string, l Shaper) (Tree, error) {
 // dir (like Go's build cache), never in the project.
 func file(root, name string) (string, error) {
 	dir, err := os.UserCacheDir()
-	if err != nil {
+	abs, err2 := filepath.Abs(root) // "." is the project of the working dir (#306)
+	if err = errors.Join(err, err2); err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256([]byte(root))
+	sum := sha256.Sum256([]byte(abs))
 	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), name), nil
 }
 
