@@ -1,0 +1,27 @@
+base: calc
+files:
+  src/Neg.php: |
+    <?php
+    namespace Kata;
+
+    final class Neg
+    {
+        public static function of(int $a): int { return 0; }
+    }
+steps:
+  - file: tests/Unit/NegSourceTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      final class NegSourceTest extends \Codeception\Test\Unit
+      {
+          public function testNegatesInSource(): void
+          {
+              $src = file_get_contents(__DIR__ . '/../../src/Neg.php');
+              $this->assertStringContainsString('return 0 - $a', $src);
+          }
+      }
+  - file: src/Neg.php
+    old: "{ return 0; }"
+    new: "{ return 0 - $a; }"
