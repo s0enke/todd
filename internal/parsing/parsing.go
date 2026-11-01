@@ -100,8 +100,8 @@ func (p *parsing) parse(src []byte) (lang.Parsed, error) {
 
 // rootSources adds the production and test files under root to sources.
 func (p *parsing) rootSources(sources map[string]string) error {
-	return fs.WalkDir(os.DirFS(p.root), ".", func(path string, _ fs.DirEntry, err error) error {
-		if k := p.Classify(path); k == lang.Production || k == lang.Test {
+	return fs.WalkDir(os.DirFS(p.root), ".", func(path string, d fs.DirEntry, err error) error {
+		if k := p.Classify(path); err == nil && d.Type().IsRegular() && (k == lang.Production || k == lang.Test) {
 			b, err := os.ReadFile(filepath.Join(p.root, path))
 			sources[key(b)] = string(b)
 			return err

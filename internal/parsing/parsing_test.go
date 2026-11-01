@@ -79,6 +79,9 @@ func TestOnceForRoot(t *testing.T) {
 	root, run := project(t, map[string]string{"calc.go": "package calc\n", "calc_test.go": "package calc\n\n// tests\n", "NOTES": "notes\n"})
 	dir := t.TempDir()
 	runs, inputs := filepath.Join(dir, "runs"), filepath.Join(dir, "inputs")
+	if err := os.Mkdir(filepath.Join(root, "dir.go"), 0o755); err != nil { // classified, but no file
+		t.Fatal(err)
+	}
 	l := Wrap(catParser{runs: runs, inputs: inputs}, root, run)
 
 	for _, src := range []string{"package calc // HEAD\n", "package calc\n", "package calc\n\n// tests\n", "package calc // other\n"} {
@@ -136,6 +139,18 @@ func TestUnparsable(t *testing.T) {
 	root, run := project(t, nil)
 
 	_, err := Wrap(catParser{runs: filepath.Join(t.TempDir(), "runs")}, root, run).Shape([]byte("package calc broken\n"))
+
+	if err == nil {
+		t.Error("got no error")
+	}
+}
+
+// A root todd cannot read is an error, not a panic.
+func TestMissingRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "gone")
+	run := func([]byte, []string) ([]byte, error) { return nil, nil }
+
+	_, err := Wrap(catParser{}, root, run).Shape([]byte("package calc\n"))
 
 	if err == nil {
 		t.Error("got no error")
