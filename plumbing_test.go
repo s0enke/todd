@@ -1463,3 +1463,33 @@ func TestRedTestEditMeetsTouchedTestsFirst(t *testing.T) {
 		t.Error("TestOther ran, want the touched TestAdd to catch every mutant first")
 	}
 }
+
+// A Q71 mutant run that hangs (here: Count without c++ never ends) stops at
+// a timeout from the unmutated run of the same tests, not at the test
+// timeout (#335), and counts as caught.
+func TestRedTestEditTimesMutantsOnTheirTests(t *testing.T) {
+	t.Parallel()
+	count := func(msg string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestCount(t *testing.T) {\n\tif Count(3) != 3 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"count.go":      "package calc\n\nfunc Count(n int) int {\n\tc := 0\n\tfor c < n {\n\t\tc++\n\t}\n\treturn c\n}\n",
+		"count_test.go": count("want 3"),
+		"sub.go":        "package calc\n\nfunc Sub(a, b int) int { return 0 }\n",
+	})
+	write(t, filepath.Join(dir, "sub_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n") // red, not committed
+	start := time.Now()
+
+	stdout, code := todd(t, dir, count("Count(3) should be 3"), []string{"TODD_TEST_TIMEOUT=3m"}, "check", dir, "count_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "red" {
+		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
+	}
+	if d := time.Since(start); d > 90*time.Second {
+		t.Errorf("the check took %s, want the hanging mutant stopped well before the 3m test timeout", d.Round(time.Second))
+	}
+}
