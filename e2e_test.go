@@ -252,34 +252,6 @@ func TestAdd(t *testing.T) {
 	wantAllow(t, stdout, "todd allow: red · after: red")
 }
 
-// The Claude shim passes a production edit's new content on, so a scaffold
-// (#44) is judged by the tree it leaves. The scenarios are in the corpus.
-func TestScaffoldEditThroughHook(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestSub(t *testing.T) {
-	if Sub(3, 2) != 1 {
-		t.Fatal("want 1")
-	}
-}
-`,
-	})
-
-	stdout, code := hookPre(t, dir, testEditPayload(dir, "calc.go",
-		"func Add(a, b int) int { return a + b }",
-		"func Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 0 }"))
-
-	if code != 0 {
-		t.Fatalf("exit code = %d, want 0", code)
-	}
-	wantAllow(t, stdout, "todd allow: unscaffolded · after: red")
-}
-
 // A production edit on red that adds code no test demands is denied through
 // the hook (#139). The scenarios are in the corpus (over-implemented/*).
 func TestOverImplementedEditThroughHook(t *testing.T) {
@@ -354,9 +326,7 @@ func TestAdd(t *testing.T) {
 		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, "todd allow: refactor · after: green"},
 		{"ends green, a mutant lost", "if Add(2, 3) != 5 {", "t.Skip(\"later\")\n\tif Add(2, 3) != 5 {", "test-weakened"},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", "todd allow: red · after: red"},
-		{"ends amber: type error in test", "Add(2, 3) != 5", "Add(2, 3) != \"5\"", "amber/type-error"},
-		{"ends amber: syntax error", "Add(2, 3) != 5", "Add(2, 3) != {", "amber/syntax-error"},
-		{"ends unscaffolded: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", "todd allow: unscaffolded · after: unscaffolded"},
+		{"ends amber: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", "todd allow: amber · after: amber/compile-error"},
 		{"old string missing", "Add(9, 9)", "Add(1, 1)", "edit-not-applicable"},
 		{"old string not unique", "5", "6", "edit-not-applicable"},
 	}
@@ -905,9 +875,7 @@ func TestResult(t *testing.T) {
 	for _, c := range []struct{ name, testFile, result, cause string }{
 		{"green", test(`if Add(2, 3) != 5 { t.Fatal("want 5") }`), "green", ""},
 		{"red", test(`if Add(2, 3) != 6 { t.Fatal("want 6") }`), "red", ""},
-		{"unscaffolded", test(`if Sub(3, 2) != 1 { t.Fatal("want 1") }`), "unscaffolded", ""},
-		{"type error", test(`if Add(2, 3) != "5" { t.Fatal("want 5") }`), "amber", "type-error"},
-		{"syntax error", test(`if Add(2, 3) != { t.Fatal("want 5") }`), "amber", "syntax-error"},
+		{"compile error", test(`if Sub(3, 2) != 1 { t.Fatal("want 1") }`), "amber", "compile-error"},
 		{"panic", test(`var m map[string]int; m["x"] = Add(2, 3)`), "amber", "panic"},
 		{"zero tests", "package calc\n", "amber", "zero-tests"},
 		{"timeout", "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestAdd(t *testing.T) { time.Sleep(time.Minute) }\n", "amber", "timeout"},
@@ -1037,8 +1005,7 @@ func TestCheck(t *testing.T) {
 		{"test ends red", green, "calc_test.go", red, "allow", "red", "red"},
 		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor", "green"},
 		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes", ""},
-		{"test ends unscaffolded", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "unscaffolded", "unscaffolded"},
-		{"test ends amber", green, "calc_test.go", test("Add(2, 3) != {"), "deny", "amber/syntax-error", ""},
+		{"test ends amber", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "amber", "amber/compile-error"},
 		{"other file", green, "README.md", "# calc\n", "allow", "other", ""}, // no test runs
 		{"file outside the project", green, "../x.go", prodAdd, "deny", "todd-error", ""},
 	} {

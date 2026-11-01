@@ -480,7 +480,7 @@ func TestProdEditOnAmberTree(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, test, verdict, cause, after string }{
 		{"panic", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar m map[string]int\n\tm[\"x\"] = Add(2, 3)\n}\n", "allow", "amber", "amber/panic"},
-		{"type-error", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar s string = Add(2, 3)\n\t_ = s\n}\n", "allow", "amber", "amber/type-error"},
+		{"type-error", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar s string = Add(2, 3)\n\t_ = s\n}\n", "allow", "amber", "amber/compile-error"},
 		{"zero-tests", "package calc\n", "deny", "amber/zero-tests", ""},
 		{"timeout", "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestAdd(t *testing.T) {\n\ttime.Sleep(time.Minute)\n\tif Add(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n", "deny", "amber/timeout", ""},
 	} {

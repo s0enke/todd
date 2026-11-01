@@ -37,7 +37,7 @@ func TestParse(t *testing.T) {
 		// counts no error and the run passes.
 		{"useless", lang.Green, ""},
 		// A parse error stops Codeception before it writes the report.
-		{"no-report", lang.Amber, "syntax-error"},
+		{"no-report", lang.Amber, "compile-error"}, // one cause for every build or load failure (ADR 0009)
 	} {
 		t.Run(c.sample, func(t *testing.T) {
 			xml, err := os.ReadFile("testdata/" + c.sample + ".xml")

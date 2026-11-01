@@ -59,14 +59,6 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 			return Outcome{Next: OverImplementedGate}
 		}
 		return final(Allowed("red", after))
-	case lang.Unscaffolded:
-		switch after.Result {
-		case lang.Red, lang.Unscaffolded:
-			return final(Allowed("unscaffolded", after))
-		case lang.Amber:
-			return final(Denied("amber/"+after.Cause, "after this scaffold the tests broke without an assertion failure: a scaffold may only add or fix what the tests use"))
-		}
-		return final(Denied("scaffold-passes", "the scaffold makes the tests pass, so red was skipped: pick an example whose answer is not the stub's value, or stub another literal"))
 	case lang.Amber:
 		switch {
 		case after.Result == lang.Green:
@@ -126,7 +118,10 @@ func testEdit(before, after State) Outcome {
 	case lang.Unscaffolded:
 		return final(Allowed("unscaffolded", after))
 	case lang.Amber:
-		return final(Denied("amber/"+after.Cause, "after this test edit the tests broke without an assertion failure, not red: the new test must fail on an assertion"))
+		if noRed(after.Cause) {
+			return final(Denied("amber/"+after.Cause, "after this test edit no test can say red: keep a test able to fail on an assertion"))
+		}
+		return final(Allowed("amber", after)) // broken code: a test may call code that does not exist yet (ADR 0009)
 	}
 	switch before.Result {
 	case 0:

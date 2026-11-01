@@ -1,0 +1,20 @@
+base: calc
+files:
+  double.go: |
+    package calc
+
+    func Double(n int) int { return 0 }
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestDouble(t *testing.T) {
+      	var s string = Double(3)
+      	_ = s
+      }
+  - file: calc_test.go
+    old: "\tvar s string = Double(3)\n\t_ = s\n"
+    new: "\tif Double(3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n"
+  - file: double.go
+    old: "return 0"
+    new: "return n * 2"

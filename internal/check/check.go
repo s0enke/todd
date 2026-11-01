@@ -385,14 +385,9 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 	// A failed build is final (#197): no further test turns it red or green.
 	// With affected the affected tests still run, so a test the edit breaks
 	// in another package is seen (#222).
-	if a := l.Analysis(stdout); a != nil {
-		r, cause, err := analyze(l, c, shadow, a)
-		if err != nil {
-			return s, "todd could not analyse the failed build (" + err.Error() + ")"
-		}
-		runs = append(runs, judge.Run{Result: r, Cause: cause, Final: true})
+	if s.Cause == "compile-error" {
+		runs[0].Final = true
 		if !affected {
-			s.Result, s.Cause = r, cause
 			return s, ""
 		}
 	}
@@ -865,9 +860,6 @@ func testResult(l lang.Language, c Config, dir string, shadow bool, units []lang
 // testRun is testResult and the test command's stdout.
 func testRun(l lang.Language, c Config, dir string, shadow bool, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
 	result, cause, stdout, err := runTests(l, c, dir, units)
-	if a := l.Analysis(stdout); err == nil && shadow && result == lang.Amber && a != nil {
-		result, cause, err = analyze(l, c, dir, a)
-	}
 	var failed errTestCommand
 	if errors.As(err, &failed) {
 		return 0, "", nil, failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"

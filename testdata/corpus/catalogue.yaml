@@ -5,45 +5,40 @@
 # after (test result after the step: result or result/cause), optional
 # pending (ticket whose rule the step waits for).
 
-unscaffolded/missing-function:
+# Amber from broken code (ADR 0009): a test may call code that does not
+# exist yet; every edit that does not end green is allowed, and red still
+# comes before green.
+
+amber/missing-function:
   intent: start a new function test-first
   steps:
-    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
 
-unscaffolded/two-stubs:
-  intent: outside-in, a test that needs two missing functions is scaffolded one stub at a time
+amber/two-stubs:
+  intent: outside-in, a test that needs two missing functions gets one stub at a time
   steps:
-    - {kind: edit, does: test calls two missing functions, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub the inner function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub the outer function, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: test calls two missing functions, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub the inner function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub the outer function, expect: allow, cause: amber, after: red}
     - {kind: edit, does: implement the outer function, expect: allow, cause: red, after: red}
     - {kind: edit, does: implement the inner function, expect: allow, cause: red, after: green}
 
-unscaffolded/stub-passes:
-  intent: a stub that already makes the test pass is not scaffolding, it skips red
+amber/stub-passes:
+  intent: a stub that already makes the test pass skips red
   steps:
-    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub returns the expected value, expect: deny, cause: scaffold-passes, after: unscaffolded}
-    - {kind: edit, does: stub returns another literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns the expected value, expect: deny, cause: amber-passes, after: amber/compile-error}
+    - {kind: edit, does: stub returns another literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
 
-unscaffolded/panic-is-not-scaffolding:
-  intent: a panic is no missing declaration, but a production edit that leaves the tree amber is allowed (#76)
+amber/broken-test-edit:
+  intent: a test edit that breaks the test's own build is allowed; the next step shows it, and red still comes before green
   steps:
-    - {kind: edit, does: production edit while a test panics, expect: allow, cause: amber, after: amber/panic}
-
-unscaffolded/test-type-error-is-not-scaffolding:
-  intent: a test with its own type error is not scaffolding, but a production edit that leaves the tree amber is allowed (#76)
-  steps:
-    - {kind: edit, does: production edit while a test has a type error, expect: allow, cause: amber, after: amber/type-error}
-
-unscaffolded/breaks-passing-test:
-  intent: a production edit on an unscaffolded tree that breaks a passing test in another package is denied (#222)
-  steps:
-    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: production edit in another package that breaks its passing test, expect: deny, cause: breaks-passing-test, after: unscaffolded}
+    - {kind: edit, does: test with its own type error, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: fix the test so it fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implementation, expect: allow, cause: red, after: green}
 
 # Amber in between (#76, amended by Q67): production edits may pass
 # through amber when they break no test that passed (#221), but amber ->
@@ -53,14 +48,14 @@ unscaffolded/breaks-passing-test:
 amber/pass-through:
   intent: a production edit on red breaks the build, the next one brings it back to red  # #12 dead end, 2026-10-19
   steps:
-    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/type-error}
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
     - {kind: edit, does: add the missing import, expect: allow, cause: amber, after: red}
 
 amber/skip-red:
   intent: from amber straight to green skips real red
   steps:
-    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/type-error}
-    - {kind: edit, does: add the import and make the test pass, expect: deny, cause: amber-passes, after: amber/type-error}
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: add the import and make the test pass, expect: deny, cause: amber-passes, after: amber/compile-error}
 
 amber/clean-panic-unseen:
   intent: red and amber come from the dirty tests, so a committed test that panics is not seen until a full run (#151, accepted blind spot)
@@ -71,14 +66,14 @@ amber/clean-panic-unseen:
 amber/breaks-passing-test:
   intent: a production edit on an amber tree that breaks a passing test in another package is denied (#222)
   steps:
-    - {kind: edit, does: use a package without importing it while a committed test fails, expect: allow, cause: red, after: amber/type-error}
-    - {kind: edit, does: production edit in another package that breaks its passing test, expect: deny, cause: breaks-passing-test, after: amber/type-error}
+    - {kind: edit, does: use a package without importing it while a committed test fails, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: production edit in another package that breaks its passing test, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
 
 amber/fix-step-by-step:
   intent: tests whose package did not build have no passed-before, so the broken package is fixed in steps (#222)
   steps:
-    - {kind: edit, does: use two packages without importing them while a committed test fails, expect: allow, cause: red, after: amber/type-error}
-    - {kind: edit, does: add the first missing import, expect: allow, cause: amber, after: amber/type-error}
+    - {kind: edit, does: use two packages without importing them while a committed test fails, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: add the first missing import, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: add the second missing import, expect: allow, cause: amber, after: red}
 
 # Red tree (#219, Q67): no production edit may break a test that passed
@@ -111,6 +106,13 @@ red/breaks-passing-build-elsewhere:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: change a signature in another package so its passing test no longer builds, expect: deny, cause: breaks-passing-test, after: red}
 
+red/break-build-in-untested-package:
+  intent: a failed build is final (#197), also when the affected tests are elsewhere and still red
+  languages: [go]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: break the build of a package without tests, expect: allow, cause: red, after: amber/compile-error}
+
 red/compiling-order:
   intent: the same change ordered so each edit compiles is allowed (parallel change)
   languages: [go]
@@ -132,16 +134,16 @@ red/committed-red-stays-red:
 over-implemented/extra-branch:
   intent: the implementation adds a guard no test demands
   steps:
-    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: implementation with a guard for negative input, expect: deny, cause: over-implemented, after: red}
     - {kind: edit, does: implementation without the guard, expect: allow, cause: red, after: green}
 
 over-implemented/triangulated:
   intent: a first example is satisfied by a literal, the second forces the real code; every step is allowed
   steps:
-    - {kind: edit, does: test calls a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: implementation returns the expected value, expect: allow, cause: red, after: green}
     - {kind: edit, does: second test with another example, expect: allow, cause: red, after: red}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
@@ -149,8 +151,8 @@ over-implemented/triangulated:
 over-implemented/equivalent-mutant:
   intent: correct code is denied because a mutant no test can detect survives (known false block, #109); the agent rewrites it
   steps:
-    - {kind: edit, does: tests call a missing function, expect: allow, cause: unscaffolded, after: unscaffolded}
-    - {kind: edit, does: stub returns a literal, expect: allow, cause: unscaffolded, after: red}
+    - {kind: edit, does: tests call a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: implementation compares with >=, expect: deny, cause: over-implemented, after: red}
     - {kind: edit, does: implementation uses the built-in max, expect: allow, cause: red, after: green}
 
@@ -468,6 +470,11 @@ refactor-prod/delete-dead-code:
   intent: delete a function nothing uses
   steps:
     - {kind: edit, does: delete the unused function, expect: allow, cause: refactor, after: green}
+
+refactor-prod/break-build-in-untested-code:
+  intent: a failed build is final even when no test is affected (#197)
+  steps:
+    - {kind: edit, does: return a string from the unused int function, expect: deny, cause: refactor-breaks-tests, after: green}
 
 refactor-prod/extract-class-in-steps:
   intent: extract a type in two steps, it is unused in between
