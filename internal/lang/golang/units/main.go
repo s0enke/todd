@@ -14,6 +14,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/build/constraint"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path"
@@ -24,6 +28,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 type block struct {
@@ -97,9 +102,8 @@ func run(timeout string) error {
 			continue
 		}
 		binary := filepath.Join(tmp, strconv.Itoa(i)+".test")
-		build := exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-o", binary, p.ImportPath)
-		if b, err := build.CombinedOutput(); err != nil {
-			return fmt.Errorf("go test -c %s: %w\n%s", p.ImportPath, err, b)
+		if err := build(p.Dir, slices.Concat(p.TestGoFiles, p.XTestGoFiles), binary, p.ImportPath); err != nil {
+			return err
 		}
 		list := exec.Command(binary, "-test.list", ".")
 		list.Dir = p.Dir
@@ -144,6 +148,30 @@ func run(timeout string) error {
 		Embedded []string
 		Packages map[string]string
 	}{all, embedded, dirs})
+}
+
+// build builds the test binary of pkg with its test files as code
+// (asCodeDir), so the coverage shows their lines too (#224), and puts them
+// back right after. Where that does not build (an external test that imports
+// its own package, ...), it builds them as they are.
+func build(dir string, tests []string, binary, pkg string) error {
+	compile := func() ([]byte, error) {
+		return exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-o", binary, pkg).CombinedOutput()
+	}
+	restore, err := asCodeDir(dir, tests)
+	if err == nil {
+		_, err = compile()
+	}
+	if err == nil {
+		_, err = os.Stat(binary) // test files without tests become code: no test files, go test -c writes nothing
+	}
+	if errors.Join(err, restore()) == nil {
+		return nil
+	}
+	if b, err := compile(); err != nil {
+		return fmt.Errorf("go test -c %s: %w\n%s", pkg, err, b)
+	}
+	return nil
 }
 
 // runAll runs units, each alone and at most one per CPU at a time, with the
@@ -271,7 +299,110 @@ func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
 		if count == 0 || !ok {
 			continue
 		}
-		blocks = append(blocks, block{File: path.Join(pkg, path.Base(file)), From: from, To: to})
+		name := path.Base(file)
+		if test, ok := strings.CutSuffix(name, "_test_todd.go"); ok { // a test file as code (asCodeDir)
+			name = test + "_test.go"
+		}
+		blocks = append(blocks, block{File: path.Join(pkg, name), From: from, To: to})
 	}
 	return blocks, sc.Err()
+}
+
+// asCode is a test file as code coverage instruments (#224): one package
+// (the _test suffix gone), every test renamed cov<Name> and called from a
+// wrapper, every line where it was. A file under a build constraint or with
+// examples keeps its tests: a wrapper could call a test that is not built,
+// and examples run only from test files.
+func asCode(src []byte) (out []byte, wrappers []string, keep bool, err error) {
+	fs := token.NewFileSet()
+	f, err := parser.ParseFile(fs, "", src, parser.ParseComments)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	for _, g := range f.Comments {
+		for _, c := range g.List {
+			keep = keep || c.Pos() < f.Package && constraint.IsGoBuild(c.Text)
+		}
+	}
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		keep = keep || ok && isTest(fd.Name.Name, "Example")
+	}
+	type edit struct {
+		at       int
+		old, new string
+	}
+	edits := []edit{{fs.Position(f.Name.Pos()).Offset, f.Name.Name, strings.TrimSuffix(f.Name.Name, "_test")}}
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if keep || !ok || fd.Recv != nil || !isTest(fd.Name.Name, "Test", "Benchmark", "Fuzz") {
+			continue
+		}
+		p := fd.Type.Params.List[0]
+		v, typ := p.Names[0].Name, string(src[fs.Position(p.Type.Pos()).Offset:fs.Position(p.Type.End()).Offset])
+		edits = append(edits, edit{fs.Position(fd.Name.Pos()).Offset, fd.Name.Name, "cov" + fd.Name.Name})
+		wrappers = append(wrappers, fmt.Sprintf("func %s(%s %s) { cov%s(%s) }", fd.Name.Name, v, typ, fd.Name.Name, v))
+	}
+	out = src
+	for _, e := range slices.Backward(edits) { // from the end: offsets before an edit stay valid
+		out = slices.Concat(out[:e.at], []byte(e.new), out[e.at+len(e.old):])
+	}
+	return out, wrappers, keep, nil
+}
+
+// asCodeDir puts the test files of the package in dir (as go list names
+// them) in place as code: x_test.go becomes x_test_todd.go unless asCode
+// keeps it, the wrappers go to zz_todd_test.go. restore puts every file
+// back as it was.
+func asCodeDir(dir string, tests []string) (restore func() error, err error) {
+	originals := map[string][]byte{}
+	var created, wrappers []string
+	restore = func() error {
+		var errs []error
+		for _, name := range created {
+			errs = append(errs, os.Remove(filepath.Join(dir, name)))
+		}
+		for name, src := range originals {
+			errs = append(errs, os.WriteFile(filepath.Join(dir, name), src, 0o644))
+		}
+		return errors.Join(errs...)
+	}
+	var errs []error
+	var pkg []byte
+	for _, name := range tests {
+		src, _ := os.ReadFile(filepath.Join(dir, name)) // unreadable: it does not parse either
+		out, ws, keep, err := asCode(src)
+		if err != nil {
+			return restore, fmt.Errorf("%s: %w", name, err)
+		}
+		originals[name] = src
+		to := name
+		if !keep {
+			to = strings.TrimSuffix(name, ".go") + "_todd.go"
+			created = append(created, to)
+			errs = append(errs, os.Remove(filepath.Join(dir, name)))
+		}
+		errs = append(errs, os.WriteFile(filepath.Join(dir, to), out, 0o644))
+		wrappers = append(wrappers, ws...)
+		f, _ := parser.ParseFile(token.NewFileSet(), "", out, parser.PackageClauseOnly) // asCode parsed it
+		pkg = []byte(f.Name.Name)
+	}
+	if len(wrappers) > 0 {
+		created = append(created, "zz_todd_test.go")
+		src := "package " + string(pkg) + "\n\nimport \"testing\"\n\n" + strings.Join(wrappers, "\n") + "\n"
+		errs = append(errs, os.WriteFile(filepath.Join(dir, "zz_todd_test.go"), []byte(src), 0o644))
+	}
+	return restore, errors.Join(errs...)
+}
+
+// isTest: name has one of the prefixes by go test's rule: then nothing or
+// no lower-case letter.
+func isTest(name string, prefixes ...string) bool {
+	for _, prefix := range prefixes {
+		rest, ok := strings.CutPrefix(name, prefix)
+		if ok && (rest == "" || !unicode.IsLower([]rune(rest)[0])) {
+			return true
+		}
+	}
+	return false
 }

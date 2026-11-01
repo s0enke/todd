@@ -1,0 +1,23 @@
+base: calc
+files:
+  sub.go: |
+    package calc
+
+    func Sub(a, b int) int { return 0 }
+steps:
+  - file: calc_test.go
+    append: |
+
+      func subIs(t *testing.T, got, want int) {
+      	t.Helper()
+      	if got != want {
+      		t.Fatalf("got %d, want %d", got, want)
+      	}
+      }
+
+      func TestSub(t *testing.T) {
+      	subIs(t, Sub(5, 3), 2)
+      }
+  - file: calc_test.go
+    old: "t.Fatalf(\"got %d, want %d\", got, want)"
+    new: "t.Fatalf(\"%d != %d\", got, want)"

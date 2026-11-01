@@ -590,9 +590,21 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 			changed = append(changed, name)
 		}
 	}
-	// A changed test passes after (in some package) or is deleted: no run
-	// before that.
-	maybe := false
+	// A changed helper (a function, not a test) changes every test that ran
+	// it (#224): its lines in the file before the edit.
+	helpers := map[int]bool{}
+	oldShape, _ := l.Shape(old) // a new file: no helpers
+	newShape, _ := l.Shape([]byte(content))
+	for name, f := range oldShape.Funcs {
+		if _, test := was[name]; !test && newShape.Funcs[name].Body != f.Body {
+			for line := f.From; line <= f.To; line++ {
+				helpers[line] = true
+			}
+		}
+	}
+	// A changed test passes after (in some package) or is deleted, or a
+	// helper changed: no run before that.
+	maybe := len(helpers) > 0
 	for u, ok := range after.Units {
 		maybe = maybe || ok && slices.Contains(changed, u[1])
 	}
@@ -608,6 +620,14 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	for p, dir := range before.Packages {
 		if dir == filepath.ToSlash(filepath.Dir(file)) {
 			pkg = p
+		}
+	}
+	for _, u := range before.Units {
+		top, _, _ := strings.Cut(u.Test, "/")
+		for _, b := range u.Ran {
+			if u.Package == pkg && filepath.Clean(b.File) == filepath.Clean(file) && helpers[b.From] && !slices.Contains(changed, top) {
+				changed = append(changed, top)
+			}
 		}
 	}
 	var units []lang.Unit
@@ -939,6 +959,9 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	}
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
 	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
+		if l.Classify(f) != lang.Production {
+			continue // a test file the tests ran (#224): mutation mutates production code only
+		}
 		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
 		sources[f] = string(b)
 		// Coverage counts lines in functions only, so each line has one.

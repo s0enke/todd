@@ -106,7 +106,7 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 	sub := false
 	for _, u := range m.Units {
 		for _, b := range u.Ran {
-			if u.Test == "TestSub" {
+			if u.Test == "TestSub" && b.File != "calc_test.go" { // its own lines may show too (#224)
 				sub = true
 				if b.From < 9 || b.To > 11 {
 					t.Errorf("TestSub ran calc.go %d-%d, want lines of Sub (9-11)", b.From, b.To)
@@ -148,5 +148,38 @@ func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
 	}
 	if len(m.Units) != 2 || !got["TestAdd/minus"] || !got["TestAdd/pos"] {
 		t.Errorf("units %v, want TestAdd/minus and TestAdd/pos", m.Units)
+	}
+}
+
+// The map shows which test ran which lines of a test helper (#224): TestA
+// calls check (calc_test.go lines 15-19), TestB doesn't. An external test
+// that imports its own package can't become code of it; its package still
+// maps, without its test files.
+func TestCoverageMapRunsTestHelpers(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := committed(t, map[string]string{
+		"go.mod":          "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":         "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc_test.go":    "package calc\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tcheck(t, Add(2, 3), 5)\n}\n\nfunc TestB(t *testing.T) {\n\tif Add(1, 1) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n\nfunc check(t *testing.T, got, want int) {\n\tif got != want {\n\t\tt.Fatal(got)\n\t}\n}\n",
+		"neg/neg.go":      "package neg\n\nfunc Neg(n int) int { return -n }\n",
+		"neg/neg_test.go": "package neg_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc/neg\"\n)\n\nfunc TestNeg(t *testing.T) {\n\tif neg.Neg(2) != -2 {\n\t\tt.Fatal(\"want -2\")\n\t}\n}\n",
+	})
+
+	m, problem := testUnits(golang.Go{}, LoadConfig(), root, nil)
+
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	helper := map[string]bool{} // test -> ran a line of check
+	for _, u := range m.Units {
+		for _, b := range u.Ran {
+			helper[u.Test] = helper[u.Test] || b.File == "calc_test.go" && b.From >= 15 && b.To <= 19
+		}
+	}
+	if !helper["TestA"] || helper["TestB"] {
+		t.Errorf("ran check: %v, want TestA only; units %v", helper, m.Units)
+	}
+	if _, ok := helper["TestNeg"]; !ok {
+		t.Errorf("no TestNeg in the map: %v", m.Units)
 	}
 }
