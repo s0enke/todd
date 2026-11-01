@@ -16,7 +16,10 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // follow. The config writes report.json, mutates files without tests and
 // with build tags too (mutago skips both by default) and enables only the
 // mutators of the go-mutesting todd used before (mutago's others: #125).
-const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\n' > .todd-mutago.yaml && GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
+// A line that only reads GOMAXPROCS is not mutated: any n < 1 only reads
+// it, so 0 -> -1 is a mutant no test can detect (#109; debt: a line
+// pattern, not the resolved call, Q73).
+const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml && GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
 
 // Mutation runs mutago on the production files of the package in dir
 // (relative to the project root), only the functions funcs unless nil. The
