@@ -36,9 +36,6 @@ func (PHP) TestCommand(string) []string {
 
 func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }
 
-// Analysis: no unscaffolded analysis for PHP yet (#276).
-func (PHP) Analysis([]byte) *lang.Analysis { return nil }
-
 // parse reads Codeception's JUnit XML: the counters of each suite.
 func parse(junit []byte) (lang.Result, string) {
 	var report struct {
