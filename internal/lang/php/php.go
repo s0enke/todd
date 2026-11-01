@@ -2,6 +2,8 @@
 package php
 
 import (
+	_ "embed"
+	"encoding/json"
 	"encoding/xml"
 	"os/exec"
 	"regexp"
@@ -9,6 +11,21 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 )
+
+//go:embed parse.php
+var parseScript string
+
+// ParseCommand runs parse.php with nikic/php-parser from the project's
+// vendor/. No memory limit: the first parse gets every source of the project.
+func (PHP) ParseCommand() []string {
+	return []string{"php", "-d", "memory_limit=-1", "-r", strings.TrimPrefix(parseScript, "<?php\n")}
+}
+
+// ParseSources: parse.php prints the parses as JSON, by lang.Parsed's field names.
+func (PHP) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
+	var parses map[string]lang.Parsed
+	return parses, json.Unmarshal(stdout, &parses)
+}
 
 // PHP is the PHP language adapter. It is a checkpoint adapter only (#276):
 // the methods it does not define yet come with #283-#287.
