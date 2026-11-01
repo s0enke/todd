@@ -1,0 +1,40 @@
+base: calc
+files:
+  grade/grade.go: |
+    package grade
+
+    const lowest = 0
+
+    func Grade(n int) string {
+    	switch {
+    	case n <= lowest:
+    		return "invalid"
+    	case n >= 50:
+    		return "pass"
+    	}
+    	return "fail"
+    }
+  e2e/grade_test.go: |
+    package e2e
+
+    import (
+    	"testing"
+
+    	"example.com/calc/grade"
+    )
+
+    func TestGrade(t *testing.T) {
+    	if grade.Grade(60) != "pass" {
+    		t.Fatal("want pass")
+    	}
+    	if grade.Grade(10) != "fail" {
+    		t.Fatal("want fail")
+    	}
+    }
+steps:
+  - file: e2e/grade_test.go
+    old: "\tif grade.Grade(10) != \"fail\" {"
+    new: "\tif grade.Grade(0) != \"fail\" {\n\t\tt.Fatal(\"want fail for 0\")\n\t}\n\tif grade.Grade(10) != \"fail\" {"
+  - file: grade/grade.go
+    old: "case n <= lowest:"
+    new: "case n < lowest:"

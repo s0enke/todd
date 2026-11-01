@@ -224,20 +224,34 @@ func dirtyTests(l lang.Language, root string, files map[string]string) []string 
 	return names
 }
 
+// atStatement is mutant m, from source src, at the start of its statement,
+// where coverage counts it: a switch runs its case lines (#331).
+func atStatement(l lang.Language, src []byte, m lang.Mutant) lang.Mutant {
+	stmts, _ := l.StatementLines(src) // unreadable: it does not build either
+	if s, ok := stmts[m.Line]; ok {
+		m.Line = s
+	}
+	return m
+}
+
 // survivingAllTests keeps the mutants that the project's tests do not
 // detect either, with files (path -> content) in place and each mutant
 // applied to its file. Mutation runs only the tests of the mutated package;
 // tests elsewhere, e.g. of a binary they build, may detect a mutant (#118).
-// Each mutant meets only the tests that ran its line; a line no test ran
-// survives without a run. A mutant in an embedded file meets all tests: a
-// copy of it may run where coverage cannot see. At most GOMAXPROCS runs at
-// a time (default: one per CPU).
+// Each mutant meets only the tests that ran its statement; a statement no
+// test ran survives without a run. A mutant in an embedded file meets all
+// tests: a copy of it may run where coverage cannot see. At most GOMAXPROCS
+// runs at a time (default: one per CPU).
 func survivingAllTests(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
 	cov, problem := testUnits(l, c, root, files)
 	if problem != "" {
 		return nil, problem
 	}
-	killers := covcache.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
+	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
+	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
+	for i, m := range mutants {
+		plans[i] = covcache.PlanFor(cov, atStatement(l, []byte(files[filepath.Clean(m.File)]), m), killers[m.ID])
+	}
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
 	detected := make([][2]string, len(mutants)) // by its first failing unit; zero if none can be told
@@ -247,7 +261,7 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			p := covcache.PlanFor(cov, m, killers[m.ID])
+			p := plans[i]
 			if p.Skip {
 				survives[i] = true
 				return
@@ -633,13 +647,8 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	var run []lang.Mutant
 	covering := map[lang.Mutant][]lang.Unit{} // before the runs: parses are not safe for parallel use
 	for _, m := range candidates {
-		at := m                                            // the start of its statement: a switch runs its case lines (#331)
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
-		stmts, _ := l.StatementLines(src)
-		if s, ok := stmts[m.Line]; ok {
-			at.Line = s
-		}
-		covering[m] = covcache.Covering(passing, at)
+		covering[m] = covcache.Covering(passing, atStatement(l, src, m))
 		if len(covering[m]) == 0 {
 			lost = append(lost, m) // no passing test ran its line: lost without a run
 		} else {

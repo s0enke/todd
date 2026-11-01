@@ -120,6 +120,13 @@ red/case-line-mutant:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: reword the passing test's failure message, expect: allow, cause: red, after: red}
 
+red/case-line-tested-elsewhere:
+  intent: a changed case condition whose body no test runs is not over-implemented when tests in another package catch its mutants (#331, pass 2)
+  languages: [go]
+  steps:
+    - {kind: edit, does: add a check that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: change the case condition the check expects, expect: allow, cause: red, after: green}
+
 red/rename-passing-test:
   intent: while another test is red, a passing test may be renamed, the new name catches the same mutants
   steps:
