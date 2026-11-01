@@ -15,10 +15,9 @@ const (
 type Result int
 
 const (
-	Green        Result = iota + 1
-	Red                 // a test failed on an assertion
-	Amber               // tests broke without an assertion failure
-	Unscaffolded        // amber only because production code does not fit the test yet
+	Green Result = iota + 1
+	Red          // a test failed on an assertion
+	Amber        // tests broke without an assertion failure
 )
 
 func (r Result) String() string {
@@ -29,15 +28,13 @@ func (r Result) String() string {
 		return "red"
 	case Amber:
 		return "amber"
-	case Unscaffolded:
-		return "unscaffolded"
 	}
 	return ""
 }
 
-// Analysis is a helper command todd runs, e.g. after an amber test run to
-// look closer. Files (relative path -> content) are written into the project
-// root first, so it only runs in a shadow copy.
+// Analysis is a helper command todd runs, e.g. the one that maps each test
+// unit's coverage (Units). Files (relative path -> content) are written into
+// the project root first, so it only runs in a shadow copy.
 type Analysis struct {
 	Files map[string][]byte
 	Argv  []string
