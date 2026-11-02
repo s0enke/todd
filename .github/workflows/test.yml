@@ -6,6 +6,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make check
+        env:
+          TODD_METRICS: /w/metrics.jsonl # in the container; ./metrics.jsonl here (#75)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics
+          path: metrics.jsonl
+          if-no-files-found: warn
   # A PR branch is rebased onto main, never has main merged into it (the
   # PR itself merges with a merge commit). GitHub Pro would enforce this.
   no-merge-commits:
