@@ -1,0 +1,17 @@
+base: calc
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n    public function testSubtracts(): void\n    {\n        $this->assertSame(2, Calc::sub(5, 3));\n    }\n"
+  - file: src/Calc.php
+    old: "        return $a + $b;\n    }\n"
+    new: "        return $a + $b;\n    }\n\n    public static function sub(int $a, int $b): int { return 7; }\n"
+  - file: src/Calc.php
+    old: "return 7;"
+    new: "return 2;"
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(2, Calc::sub(5, 3));\n    }\n"
+    new: "        $this->assertSame(2, Calc::sub(5, 3));\n    }\n\n    public function testSubtractsAgain(): void\n    {\n        $this->assertSame(5, Calc::sub(7, 2));\n    }\n"
+  - file: src/Calc.php
+    old: "return 2;"
+    new: "return $a - $b;"

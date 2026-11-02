@@ -1,0 +1,14 @@
+base: calc
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n    public function testMaxSecondBigger(): void\n    {\n        $this->assertSame(2, Calc::max(1, 2));\n    }\n\n    public function testMaxFirstBigger(): void\n    {\n        $this->assertSame(3, Calc::max(3, 1));\n    }\n"
+  - file: src/Calc.php
+    old: "        return $a + $b;\n    }\n"
+    new: "        return $a + $b;\n    }\n\n    public static function max(int $a, int $b): int { return 0; }\n"
+  - file: src/Calc.php
+    old: "    public static function max(int $a, int $b): int { return 0; }"
+    new: "    public static function max(int $a, int $b): int\n    {\n        if ($a >= $b) {\n            return $a;\n        }\n        return $b;\n    }"
+  - file: src/Calc.php
+    old: "    public static function max(int $a, int $b): int { return 0; }"
+    new: "    public static function max(int $a, int $b): int { return max($a, $b); }"
