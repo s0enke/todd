@@ -1120,7 +1120,7 @@ func TestCheckTree(t *testing.T) {
 }
 
 // A checkpoint judges a change to tests only on a git worktree of the base
-// (Q74). When git cannot add one, the checkpoint fails closed.
+// (Q75). When git cannot add one, the checkpoint fails closed.
 func TestCheckTreeBaseCheckoutFails(t *testing.T) {
 	t.Parallel()
 	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"

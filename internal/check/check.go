@@ -84,7 +84,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	// The base is HEAD until #280. From red, the whole change since the
 	// base meets the over-implemented rule. With no test changed, or changed
 	// tests that pass on the base's production code, it is a refactor and
-	// meets the untested-change rule (Q74).
+	// meets the untested-change rule (Q75).
 	before := judge.State{Result: lang.Red}
 	if len(cycle.ChangedFiles(l, root, lang.Test)) == 0 || baseGreen(l, c, root) {
 		before.Result = lang.Green
@@ -93,7 +93,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	return checkRed(l, c, root, file, files[file], before)
 }
 
-// testsSinceBase judges a change to tests only as a test refactor (Q74): each
+// testsSinceBase judges a change to tests only as a test refactor (Q75): each
 // changed test file, as an edit to a git worktree of the base. ponytail: a
 // deleted test file and dirty files of other kinds are not in that worktree.
 func testsSinceBase(l lang.Language, c Config, root string) judge.Verdict {
@@ -125,7 +125,7 @@ func testsSinceBase(l lang.Language, c Config, root string) judge.Verdict {
 }
 
 // baseGreen says the tests as they are pass on the base's production code,
-// as a production edit on a green tree (Q74). A problem is not green: the
+// as a production edit on a green tree (Q75). A problem is not green: the
 // checks after it report it. ponytail: a new production file is emptied, not
 // removed; an empty file that builds reads as absent, one that does not is
 // red, as a test of missing code is.
