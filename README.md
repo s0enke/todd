@@ -41,7 +41,9 @@ test runs (Docker unreachable, unknown service), todd denies with
 
 Set `TODD_METRICS` to a file path. todd then appends one JSON line for each tool
 run: the command, its duration in ms, its exit code and whether it timed out.
-An exit code of -1 means the command never started. This `jq` command sums
+An exit code of -1 means the command never started. Each check and each
+checkpoint adds one more line: the file or base, the verdict, the cause and its
+duration in ms. This `jq` command sums
 the time per tool:
 
-    jq -s 'group_by(.argv[0]) | map({tool: .[0].argv[0], ms: (map(.ms) | add)})' metrics.jsonl
+    jq -s 'map(select(.msg == "tool run")) | group_by(.argv[0]) | map({tool: .[0].argv[0], ms: (map(.ms) | add)})' metrics.jsonl

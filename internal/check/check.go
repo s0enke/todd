@@ -29,7 +29,10 @@ import (
 // root) get this new content? The project is never changed. A check that
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
 // timeout lets the edit through unjudged (#82).
-func Check(l lang.Language, c Config, root, file, content string) judge.Verdict {
+func Check(l lang.Language, c Config, root, file, content string) (verdict judge.Verdict) {
+	defer func(start time.Time) {
+		logLine(c, "check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
+	}(time.Now())
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
@@ -48,7 +51,10 @@ func Check(l lang.Language, c Config, root, file, content string) judge.Verdict 
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(l lang.Language, c Config, root, base string) judge.Verdict {
+func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verdict) {
+	defer func(start time.Time) {
+		logLine(c, "checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
+	}(time.Now())
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
