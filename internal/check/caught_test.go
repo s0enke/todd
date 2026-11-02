@@ -57,6 +57,24 @@ func TestCaughtByChosenTests(t *testing.T) {
 	}
 }
 
+// A shadow copy todd can't write is a problem, never a result: here a file
+// set below another file.
+func TestCaughtShadowCopyFails(t *testing.T) {
+	root := committed(t, map[string]string{
+		"go.mod":  "module example.com/calc\n\ngo 1.24\n",
+		"calc.go": "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+	})
+	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+
+	got, problem := caught(golang.Go{}, LoadConfig(), root, map[string]string{"calc.go/x.go": "package x\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+	})
+
+	if problem == "" {
+		t.Errorf("caught %v, want a problem", got)
+	}
+}
+
 // Past the check's deadline no mutant runs (#330). Each run would copy the
 // project and start the exec prefix only to be killed at once, which
 // counted the mutant caught (a timeout); with hundreds left, the hook's
