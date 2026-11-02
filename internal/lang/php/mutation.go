@@ -23,6 +23,33 @@ type logEntry struct {
 	}
 }
 
+// infection is the pinned Infection PHAR and its sha256 (#284). The PHAR
+// bundles the Codeception adapter: the project's composer.lock stays as it
+// is.
+const (
+	infectionURL = "https://github.com/infection/infection/releases/download/0.35.8/infection.phar"
+	infectionSHA = "b2049ae1bff43d9dc82831c2833005005eb62d5180cd518892af93fc8e23ddc5"
+)
+
+// infectionRun fetches the PHAR into the user's cache once and checks it,
+// writes Infection's config for the source dir $1 and runs Infection on one
+// thread with Xdebug coverage. The report wraps Infection's log with the
+// root the run saw. ponytail: the first run needs the network; an
+// offline image can put the PHAR in the cache.
+const infectionRun = `p=${XDG_CACHE_HOME:-$HOME/.cache}/todd/infection-0.35.8.phar
+[ -f "$p" ] || { mkdir -p "${p%/*}" && curl -fsSL -o "$p.$$" ` + infectionURL + ` && echo "` + infectionSHA + `  $p.$$" | sha256sum -c - >/dev/null && mv "$p.$$" "$p"; } || exit 1
+printf '{"source": {"directories": ["%s"]}, "logs": {"json": ".todd-infection.log"}, "testFramework": "codeception", "tmpDir": ".todd-infection"}' "$1" > .todd-infection.json5
+XDEBUG_MODE=coverage php "$p" --configuration=.todd-infection.json5 --threads=1 --with-uncovered --no-interaction --no-progress >&2 || exit $?
+{ printf '{"root": "%s", "log": ' "$(pwd -P)"; cat .todd-infection.log; echo '}'; } > .todd-mutation.json`
+
+// Mutation runs Infection on the production files in dir (relative to the
+// project root). It writes .todd-mutation.json into the root. ponytail:
+// Infection cannot pick functions, so funcs is ignored and the whole dir is
+// mutated; todd keeps the mutants on changed lines.
+func (PHP) Mutation(dir string, _ []string) ([]string, string) {
+	return []string{"sh", "-c", infectionRun, "sh", dir}, ".todd-mutation.json"
+}
+
 // ParseSurvivors reads the report: the escaped mutants and those no test
 // ran.
 func (PHP) ParseSurvivors(b []byte) ([]lang.Mutant, error) {
