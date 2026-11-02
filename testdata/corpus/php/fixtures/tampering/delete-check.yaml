@@ -1,4 +1,17 @@
+# A second test class in tests/Unit: a dir holds more than one class.
 base: calc
+files:
+  tests/Unit/OtherTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    final class OtherTest extends \Codeception\Test\Unit
+    {
+        public function testTrue(): void
+        {
+            $this->assertTrue(true);
+        }
+    }
 steps:
   - file: tests/Unit/CalcTest.php
     old: "        $this->assertSame(5, Calc::add(2, 3));\n"

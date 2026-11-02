@@ -96,8 +96,9 @@ func TestUnits(t *testing.T) {
 	}
 }
 
-// A unit's package is its test class; the map names the class's dir from
-// the project root, where a test file edit finds its units (#285).
+// A unit's package is its test class; the map names the class's file from
+// the project root, where a test file edit finds its units (#285). A dir
+// holds many classes, a file one.
 func TestUnitsPackages(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.CopyFS(dir, os.DirFS("testdata/coverage")); err != nil {
@@ -113,7 +114,7 @@ func TestUnitsPackages(t *testing.T) {
 
 	m, err := PHP{}.ParseUnits(stdout)
 
-	if want := map[string]string{`Tests\Unit\CalcTest`: "tests/Unit"}; err != nil || !reflect.DeepEqual(m.Packages, want) {
+	if want := map[string]string{`Tests\Unit\CalcTest`: "tests/Unit/CalcTest.php"}; err != nil || !reflect.DeepEqual(m.Packages, want) {
 		t.Errorf("got %v, %v, want %v", m.Packages, err, want)
 	}
 }

@@ -142,7 +142,8 @@ func (PHP) Units(_ string, only []lang.Unit) *lang.Analysis {
 // ParseUnits reads Units' tar: each unit of the JUnit report, failed or
 // not, and the lines it ran by path from the project root. A coverage file
 // names its path from the common source directory (index.xml). A unit's
-// package is its test class, in its file's dir. No output gives no units.
+// package is its test class, mapped to its file: a dir holds many classes.
+// No output gives no units.
 func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	files := map[string][]byte{}
 	r := tar.NewReader(bytes.NewReader(stdout))
@@ -189,7 +190,7 @@ func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	_ = xml.Unmarshal(files["junit.xml"], &report) // no report: no packages
 	m := lang.CoverageMap{Packages: map[string]string{}}
 	for _, c := range report.Cases {
-		m.Packages[c.Class] = path.Dir(strings.TrimPrefix(c.File, root+"/"))
+		m.Packages[c.Class] = strings.TrimPrefix(c.File, root+"/")
 	}
 	for _, k := range slices.SortedFunc(maps.Keys(results), func(a, b [2]string) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
 		m.Units = append(m.Units, lang.Unit{Package: k[0], Test: k[1], Ran: ran[k], Failed: !results[k]})

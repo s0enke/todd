@@ -1008,7 +1008,7 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
 	var pkg string
 	for p, dir := range cov.Packages {
-		if dir == filepath.ToSlash(filepath.Dir(file)) {
+		if dir == filepath.ToSlash(filepath.Dir(file)) || dir == filepath.ToSlash(file) { // a PHP class maps to its file
 			pkg = p
 		}
 	}
