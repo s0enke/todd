@@ -52,10 +52,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	shouldReturn := hookPre()
-	if shouldReturn {
-		return
-	}
+	hookPre()
 }
 
 func hookPre() bool {
