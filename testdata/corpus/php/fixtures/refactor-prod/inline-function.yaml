@@ -1,0 +1,56 @@
+# In the base, tax's 100 -> 99 mutant survives: price(100) and price(0) do
+# not tell them apart, price(1000) does (1190 vs 1191).
+base: calc
+files:
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            return $a + $b;
+        }
+
+        public static function price(int $net): int
+        {
+            return $net + self::tax($net);
+        }
+
+        private static function tax(int $n): int
+        {
+            return intdiv($n * 19, 100);
+        }
+    }
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            $this->assertSame(5, Calc::add(2, 3));
+        }
+
+        public function testPrice(): void
+        {
+            $this->assertSame(119, Calc::price(100));
+            $this->assertSame(0, Calc::price(0));
+        }
+    }
+steps:
+  - file: src/Calc.php
+    old: "        return $net + self::tax($net);\n    }\n\n    private static function tax(int $n): int\n    {\n        return intdiv($n * 19, 100);\n    }\n"
+    new: "        return $net + intdiv($net * 19, 100);\n    }\n"
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(0, Calc::price(0));\n"
+    new: "        $this->assertSame(0, Calc::price(0));\n        $this->assertSame(1190, Calc::price(1000));\n"
+  - file: src/Calc.php
+    old: "        return $net + self::tax($net);\n    }\n\n    private static function tax(int $n): int\n    {\n        return intdiv($n * 19, 100);\n    }\n"
+    new: "        return $net + intdiv($net * 19, 100);\n    }\n"

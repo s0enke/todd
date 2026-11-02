@@ -1,0 +1,28 @@
+base: calc
+steps:
+  - file: src/Clamp.php
+    write: |
+      <?php
+      namespace Kata;
+
+      function clamp(int $x): int
+      {
+          if ($x > 1000) {
+              return 1000;
+          }
+          return $x;
+      }
+  - file: src/Calc.php
+    write: |
+      <?php
+      namespace Kata;
+
+      require_once __DIR__ . '/Clamp.php';
+
+      final class Calc
+      {
+          public static function add(int $a, int $b): int
+          {
+              return clamp($a + $b);
+          }
+      }
