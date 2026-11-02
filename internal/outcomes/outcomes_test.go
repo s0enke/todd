@@ -113,9 +113,11 @@ func TestKey(t *testing.T) {
 			r.Env = append(r.Env, "go")
 			r.Command = func(timeout string) []string { return goTest(timeout)[1:] }
 		},
-		"no files set":  func(r *outcomes.Run) { r.Files = nil },
-		"file set":      func(r *outcomes.Run) { r.Files = map[string]string{"calc_test.go": "package calc // other\n"} },
-		"mutant set":    func(r *outcomes.Run) { r.Files = map[string]string{"calc_test.go": base.Files["calc_test.go"], "calc.go": "package calc // mutant\n"} },
+		"no files set": func(r *outcomes.Run) { r.Files = nil },
+		"file set":     func(r *outcomes.Run) { r.Files = map[string]string{"calc_test.go": "package calc // other\n"} },
+		"mutant set": func(r *outcomes.Run) {
+			r.Files = map[string]string{"calc_test.go": base.Files["calc_test.go"], "calc.go": "package calc // mutant\n"}
+		},
 		"fingerprint":   func(r *outcomes.Run) { r.Fingerprint = "go version go1.26.7 linux/amd64\n{}\n" },
 		"exec prefix":   func(r *outcomes.Run) { r.ExecPrefix = "" },
 		"env":           func(r *outcomes.Run) { r.Env = []string{"A=2"} },
