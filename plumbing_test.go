@@ -1493,3 +1493,70 @@ func TestRedTestEditTimesMutantsOnTheirTests(t *testing.T) {
 		t.Errorf("the check took %s, want the hanging mutant stopped well before the 3m test timeout", d.Round(time.Second))
 	}
 }
+
+// markedAdd is a test of Add that fails with msg and, first, appends a line
+// to $MARKS when Add is wrong: only a mutant makes it wrong.
+func markedAdd(msg string) string {
+	return `package calc
+
+import (
+	"os"
+	"testing"
+)
+
+func TestAdd(t *testing.T) {
+	if Add(2, 3) != 5 {
+		f, err := os.OpenFile(os.Getenv("MARKS"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err == nil {
+			_, _ = f.WriteString("mutant\n")
+			_ = f.Close()
+		}
+		t.Fatal("` + msg + `")
+	}
+}
+`
+}
+
+// marks counts the lines in the file at path; none if it is missing.
+func marks(t *testing.T, path string) int {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return strings.Count(string(b), "\n")
+}
+
+// The same test edit on red checked twice (#348): the second check reuses
+// each stored Q71 mutant run (before and after the edit), so no mutant
+// runs, and gives the same verdict. TestSub keeps the tree red.
+func TestTestEditTwiceReusesMutantRuns(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      prodAdd,
+		"calc_test.go": markedAdd("want 5"),
+		"sub.go":       "package calc\n\nfunc Sub(a, b int) int { return 0 }\n",
+	})
+	write(t, filepath.Join(dir, "sub_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n") // red, not committed
+	path := filepath.Join(t.TempDir(), "marks")
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + t.TempDir(), "MARKS=" + path}
+	edit := markedAdd("Add(2, 3) should be 5")
+
+	first, _ := todd(t, dir, edit, env, "check", dir, "calc_test.go")
+	var got struct{ Verdict, Cause string }
+	if err := json.Unmarshal([]byte(first), &got); err != nil || got.Verdict != "allow" || got.Cause != "red" {
+		t.Fatalf("first check %s, want allow red (%v)", first, err)
+	}
+	ran := marks(t, path)
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("first check: no mutant ran (%v)", err)
+	}
+	second, _ := todd(t, dir, edit, env, "check", dir, "calc_test.go")
+
+	if second != first {
+		t.Errorf("second check %s, want the first's %s", second, first)
+	}
+	if n := marks(t, path); n != 0 {
+		t.Errorf("second check: %d mutant runs (first: %d), want none", n, ran)
+	}
+}

@@ -41,6 +41,7 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
 	}
 	c.until = time.Now().Add(limit)
+	c.outcomes = &outcomeCache{}
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.until) {
 		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.deadline+"): raise it, and the hook's timeout above it")
@@ -1140,9 +1141,12 @@ type Config struct {
 	execPrefix      string   // put in front of every command todd runs; "" = host
 	env             []string // KEY=VALUE added to every command todd runs
 	metrics         string   // file each tool run appends a JSON line to (#75); "" = none
+	cache           string   // the outcome store's directory (#348); "" = in the user cache dir
 	// until is the deadline from the start of the check; zero outside one.
 	until time.Time
 	stdin []byte // of the commands run with this config, e.g. a parse (#305)
+	// outcomes is the check's outcome cache; nil outside one.
+	outcomes *outcomeCache
 }
 
 // LoadConfig reads the config from the process env (later also from
@@ -1154,6 +1158,7 @@ func LoadConfig() Config {
 		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
 		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
 		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
+		"TODD_CACHE=" + os.Getenv("TODD_CACHE"),
 	})
 }
 
@@ -1175,6 +1180,8 @@ func ConfigFrom(kvs []string) Config {
 			c.execPrefix = v
 		case "TODD_METRICS":
 			c.metrics = v
+		case "TODD_CACHE":
+			c.cache = v
 		default:
 			c.env = append(c.env, kv)
 		}
