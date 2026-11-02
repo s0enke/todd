@@ -32,6 +32,25 @@ func report(t *testing.T, log map[string]any) []byte {
 	return b
 }
 
+// A mutant keeps its ID when lines are added above it, as the last-killer
+// cache needs (Q68); another mutant of the same line gets another ID.
+func TestMutantIDSurvivesLinesAbove(t *testing.T) {
+	shifted := entry("LessThan", 8, "$a < 0", "$a <= 0")
+	shifted["mutator"].(map[string]any)["originalSourceCode"] = "<?php\n\n\n" + subSrc[len("<?php\n"):]
+	shifted["mutator"].(map[string]any)["mutatedSourceCode"] = "<?php\n\n\n" + strings.Replace(subSrc[len("<?php\n"):], "$a < 0", "$a <= 0", 1)
+	b := report(t, map[string]any{"escaped": []any{
+		entry("LessThan", 6, "$a < 0", "$a <= 0"),
+		shifted,
+		entry("LessThanNegotiation", 6, "$a < 0", "$a >= 0"),
+	}})
+
+	got, err := PHP{}.ParseSurvivors(b)
+
+	if err != nil || len(got) != 3 || got[0].ID == "" || got[0].ID != got[1].ID || got[0].ID == got[2].ID {
+		t.Errorf("got %+v, %v, want one ID for the mutant before and after the shift, another for the other mutant", got, err)
+	}
+}
+
 // ParseSurvivors reads the escaped mutants and those no test ran, by path
 // from the root, each with a diff judge.ApplyDiff applies: Infection's own
 // diff has no line numbers.

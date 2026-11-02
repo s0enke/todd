@@ -1,6 +1,7 @@
 package php
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -32,11 +33,15 @@ func (PHP) ParseSurvivors(b []byte) ([]lang.Mutant, error) {
 	var out []lang.Mutant
 	for _, e := range append(r.Log.Escaped, r.Log.Uncovered...) {
 		m := e.Mutator
+		file := strings.TrimPrefix(m.OriginalFilePath, r.Root+"/")
+		d := diff(m.OriginalSourceCode, m.MutatedSourceCode)
+		_, lines, _ := strings.Cut(d, "\n") // without the header: lines added above keep the ID
 		out = append(out, lang.Mutant{
-			File:    strings.TrimPrefix(m.OriginalFilePath, r.Root+"/"),
+			File:    file,
 			Line:    m.OriginalStartLine,
 			Mutator: m.MutatorName,
-			Diff:    diff(m.OriginalSourceCode, m.MutatedSourceCode),
+			Diff:    d,
+			ID:      fmt.Sprintf("%x", sha256.Sum256([]byte(file+"\x00"+m.MutatorName+"\x00"+lines))),
 		})
 	}
 	return out, nil
