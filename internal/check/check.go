@@ -111,6 +111,7 @@ func testsSinceBase(l lang.Language, c Config, root string) judge.Verdict {
 	defer func() { _ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run() }()
 	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output() // the worktree add ran: git knows root
 	base := filepath.Join(wt, strings.TrimSpace(string(rel)))
+	defer covcache.Drop(base) // the cache is keyed by the root, new each time
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		if verdict = checkTest(l, c, base, f, tests[f]); verdict.Verdict != "allow" {
