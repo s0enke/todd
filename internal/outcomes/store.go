@@ -1,0 +1,77 @@
+package outcomes
+
+import (
+	"encoding/json"
+	"io/fs"
+	"os"
+
+	"github.com/rogpeppe/go-internal/cache"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// Outcome is a test run's result.
+type Outcome struct {
+	Result lang.Result
+	Cause  string             // why amber, as the adapter's code
+	Units  map[[2]string]bool // whether each unit (package, test) passed
+}
+
+// entry is an Outcome as stored: JSON has no array map keys.
+type entry struct {
+	Result lang.Result
+	Cause  string
+	Passed [][2]string
+	Failed [][2]string
+}
+
+// Store keeps outcomes by run key in Go's build cache format: safe across
+// processes and kills. A nil Store keeps nothing.
+type Store struct{ c *cache.Cache }
+
+// Open opens the store in dir, made if missing; nil when it can't.
+func Open(dir string) *Store {
+	_ = os.MkdirAll(dir, fs.ModePerm) // still missing: Open fails
+	c, err := cache.Open(dir)
+	if err != nil {
+		return nil
+	}
+	return &Store{c}
+}
+
+// Get is the outcome stored for key; a miss when none can be read.
+func (s *Store) Get(key [32]byte) (Outcome, bool) {
+	if s == nil {
+		return Outcome{}, false
+	}
+	b, _, err := s.c.GetBytes(key)
+	var e entry
+	if err != nil || json.Unmarshal(b, &e) != nil {
+		return Outcome{}, false
+	}
+	o := Outcome{Result: e.Result, Cause: e.Cause, Units: map[[2]string]bool{}}
+	for _, u := range e.Passed {
+		o.Units[u] = true
+	}
+	for _, u := range e.Failed {
+		o.Units[u] = false
+	}
+	return o, true
+}
+
+// Put stores o for key, unless it is a timeout or no result: those run
+// again. A failed write is dropped: the next try runs again.
+func (s *Store) Put(key [32]byte, o Outcome) {
+	if s == nil || o.Result == 0 || o.Cause == "timeout" {
+		return
+	}
+	e := entry{Result: o.Result, Cause: o.Cause}
+	for u, passed := range o.Units {
+		if passed {
+			e.Passed = append(e.Passed, u)
+		} else {
+			e.Failed = append(e.Failed, u)
+		}
+	}
+	b, _ := json.Marshal(e) // a struct of strings and ints: no error
+	_ = s.c.PutBytes(key, b)
+}
