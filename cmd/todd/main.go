@@ -97,9 +97,14 @@ func hookPre() bool {
 		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
 		return true
 	}
-	v := check.Check(language, check.LoadConfig(), root, rel, after)
+	// The check's metrics lines go to the user too (systemMessage: ctrl+o).
+	logFile, _ := os.CreateTemp("", "todd-log-") // none: Name panics, which blocks the edit
+	_ = logFile.Close()
+	defer func() { _ = os.Remove(logFile.Name()) }()
+	v := check.Check(language, check.LoadConfig().LogTo(logFile.Name()), root, rel, after)
+	log, _ := os.ReadFile(logFile.Name())
 	if v.Verdict == "deny" {
-		deny(v.Cause, v.Reason)
+		deny(v.Cause, v.Reason, string(log))
 		return true
 	}
 	// The hint says where the tree is now (#173). No permissionDecision:
@@ -109,6 +114,7 @@ func hookPre() bool {
 			"hookEventName":     "PreToolUse",
 			"additionalContext": "todd allow: " + v.Cause + " · after: " + v.After,
 		},
+		"systemMessage": string(log),
 	})
 	return false
 }
@@ -116,7 +122,8 @@ func hookPre() bool {
 // deny writes a Claude PreToolUse deny decision. The reason starts with the
 // cause code, so tools compare the code, never the prose. Exit code stays 0.
 // If stdout fails, exit 2 (blocking error) so the edit is still denied.
-func deny(cause, prose string) {
+// The check's log, if any, goes to the user (systemMessage: ctrl+o).
+func deny(cause, prose string, log ...string) {
 	reason := cause + ": " + prose
 	err := json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
@@ -124,6 +131,7 @@ func deny(cause, prose string) {
 			"permissionDecision":       "deny",
 			"permissionDecisionReason": reason,
 		},
+		"systemMessage": strings.Join(log, ""),
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, reason)
