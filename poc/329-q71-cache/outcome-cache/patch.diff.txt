@@ -1,0 +1,78 @@
+diff --git a/go.mod b/go.mod
+index f8fd5db..4f2e026 100644
+--- a/go.mod
++++ b/go.mod
+@@ -1,5 +1,7 @@
+ module github.com/s0enke/todd
+ 
+-go 1.24
++go 1.25
+ 
+ require gopkg.in/yaml.v3 v3.0.1
++
++require github.com/rogpeppe/go-internal v1.16.0
+diff --git a/internal/check/check.go b/internal/check/check.go
+index bd28285..a25e613 100644
+--- a/internal/check/check.go
++++ b/internal/check/check.go
+@@ -282,13 +282,13 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
+ 			set := maps.Clone(files)
+ 			set[filepath.Clean(m.File)] = mutated
+ 			if p.Alone != nil {
+-				result, results, problem := unitsResult(l, c, root, set, p.Alone)
++				result, results, problem := pocUnitsResult("pass2-alone", l, c, root, set, m, p.Alone)
+ 				if problem != "" || result != lang.Green {
+ 					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
+ 					return
+ 				}
+ 			}
+-			result, results, problem := unitsResult(l, c, root, set, p.Rest)
++			result, results, problem := pocUnitsResult("pass2-rest", l, c, root, set, m, p.Rest)
+ 			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
+ 		}()
+ 	}
+@@ -1050,7 +1050,7 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
+ 		}
+ 		set[file] = mutated
+ 		var r lang.Result
+-		r, _, problems[i] = unitsResult(l, c, root, set, units(m))
++		r, _, problems[i] = pocUnitsResult(map[bool]string{true: "q71-before", false: "q71-after"}[files == nil], l, c, root, set, m, units(m))
+ 		out[i] = r != lang.Green
+ 	})
+ 	for _, problem := range problems {
+@@ -1072,6 +1072,11 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
+ 	}
+ 	defer func() { _ = os.RemoveAll(shadow) }()
+ 	argv, report := l.Mutation(pkg, funcs)
++	cached, put, hit := pocReport(l, c, root, files, argv)
++	if hit {
++		return pocParse(parse, cached)
++	}
++	start := time.Now()
+ 	path := filepath.Join(shadow, report)
+ 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+ 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
+@@ -1097,6 +1102,7 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
+ 	if err != nil {
+ 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
+ 	}
++	put(b, time.Since(start).Seconds())
+ 	mutants, err := parse(b)
+ 	if err != nil {
+ 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
+diff --git a/internal/lang/golang/golang.go b/internal/lang/golang/golang.go
+index 62f43c2..1ccb4c8 100644
+--- a/internal/lang/golang/golang.go
++++ b/internal/lang/golang/golang.go
+@@ -29,6 +29,11 @@ func (Go) Manifest() string { return "go.mod" }
+ // TestCommand: -trimpath keeps Go's build cache valid across shadow copies
+ // at new paths (#63). -count=1: no cached test results, they go stale when a
+ // test runs a binary built from the module (#128).
++// EnvCommand fingerprints the toolchain and its settings (PoC #329): the
++// version, OS and arch, and every setting off its default. Not go env -json:
++// GOGCCFLAGS holds a new temp dir on each call.
++func (Go) EnvCommand() []string { return []string{"sh", "-c", "go version && go env -json -changed"} }
++
+ func (Go) TestCommand(timeout string) []string {
+ 	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "./..."}
+ }

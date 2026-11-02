@@ -1,0 +1,56 @@
+#!/bin/bash
+# PoC #329 Q4: a real todd check through the outcome cache: cold, warm,
+# killed halfway then resumed, two at once. Usage: run.sh <K> <todd-cache> <repo>
+set -u
+K=$1 todd=$2 repo=$3
+export TODD_DEADLINE=4h TODD_TEST_TIMEOUT=15m TODD_MUTATION_TIMEOUT=25m TODD_POC_LOG=$K/log.jsonl
+cache=$K/outcomes
+mkdir -p $K/work; : > $K/results.txt
+
+prep() { # name parent [commit:file applied first]
+  local root=$K/work/$1
+  [ -d $root ] || git -C $repo worktree add -q --detach $root $2
+  git -C $root checkout -q -f --detach $2
+  [ -n "${3:-}" ] && git -C $repo show ${3} > $root/${3#*:}
+  echo $root
+}
+toddstate() { rm -rf ~/.cache/todd/$(printf %s "$1" | sha256sum | cut -c1-64); } # coverage map + killers: each run starts without them
+
+# kill todd (SIGKILL, like a hook timeout) and stop its commands' remote runs
+killtree() {
+  local pid=$1 all=() q=($1)
+  while [ ${#q[@]} -gt 0 ]; do local p=${q[0]}; q=("${q[@]:1}"); for c in $(pgrep -P $p); do all+=($c); q+=($c); done; done
+  kill -KILL $pid 2>/dev/null
+  for c in "${all[@]}"; do ps -o args= -p $c 2>/dev/null | grep -q remote.sh && kill -TERM $c 2>/dev/null; done
+  sleep 5
+}
+
+check() { # label root file content
+  export TODD_POC_CHECK=$1
+  local s=$(date +%s)
+  v=$(cd $2 && "$todd" check $2 $3 < $4 | jq -c '{verdict, cause}')
+  echo "$1 $(( $(date +%s)-s ))s $v" | tee -a $K/results.txt
+}
+
+run_scenarios() { # name root file content
+  local n=$1 root=$2 f=$3 new=$4
+  rm -rf $cache; export TODD_POC_CACHE=$cache
+  toddstate $root; check $n-a-cold $root $f $new
+  local cold=$(tail -1 $K/results.txt | awk '{print $2}' | tr -d s)
+  toddstate $root; check $n-b-warm $root $f $new
+  rm -rf $cache; toddstate $root
+  export TODD_POC_CHECK=$n-c-killed
+  (cd $root && exec "$todd" check $root $f < $new > /dev/null) & local pid=$!
+  sleep $(( cold / 2 )); killtree $pid; wait $pid 2>/dev/null
+  echo "$n-c-killed after $(( cold / 2 ))s" | tee -a $K/results.txt
+  toddstate $root; check $n-d-resumed $root $f $new
+  rm -rf $cache; toddstate $root
+  check $n-e-twice-1 $root $f $new & check $n-e-twice-2 $root $f $new & wait
+  toddstate $root; check $n-f-after-twice $root $f $new
+}
+
+r1=$(prep c1 fd1b322^); git -C $repo show fd1b322:internal/check/covmap_test.go > $K/c1.new
+run_scenarios c1 $r1 internal/check/covmap_test.go $K/c1.new
+r2=$(prep c2 050f89f^ 050f89f:internal/lang/golang/units/main_test.go); git -C $repo show 050f89f:internal/lang/golang/units/main.go > $K/c2.new
+run_scenarios c2 $r2 internal/lang/golang/units/main.go $K/c2.new
+echo done | tee -a $K/results.txt

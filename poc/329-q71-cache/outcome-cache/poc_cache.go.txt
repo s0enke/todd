@@ -1,0 +1,265 @@
+package check
+
+// PoC #329 (not for main): a mutation outcome cache in go-internal/cache,
+// active with TODD_POC_CACHE=<dir>. Key (#329 Q2): project root + every file
+// of the run's tree (root, files set, mutant in place) + go env -json + exec
+// prefix + env + the adapter's env command's output + command (timeout value left out). Stored (Q3): caught, not
+// caught, amber; never a timeout or a problem. Each entry is written right
+// after its run (Q4: pass 1 per mutago call, Q71 and pass 2 per mutant).
+// TODD_POC_LOG gets one JSON line per lookup.
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/rogpeppe/go-internal/cache"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+var poc struct {
+	once  sync.Once
+	c     *cache.Cache
+	base  map[string]string // file -> sha256 of root's files, .git left out (as shadowCopy)
+	env   string
+	logMu sync.Mutex
+}
+
+// envCommander: an adapter that names the command whose stdout
+// fingerprints its toolchain and settings (Go: go env -json). The cache knows
+// no language; without one there is no cache.
+type envCommander interface{ EnvCommand() []string }
+
+func pocOn(l lang.Language, c Config, root string) bool {
+	dir := os.Getenv("TODD_POC_CACHE")
+	if dir == "" {
+		return false
+	}
+	if ls, ok := l.(listing); ok {
+		l = ls.Language
+	}
+	poc.once.Do(func() {
+		_ = os.MkdirAll(dir, 0o755)
+		cc, err := cache.Open(dir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "poc cache:", err)
+			return
+		}
+		poc.base = map[string]string{}
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				if d.Name() == ".git" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return nil
+			}
+			rel, _ := filepath.Rel(root, p)
+			poc.base[filepath.ToSlash(rel)] = pocSum(b)
+			return nil
+		})
+		e, ok := l.(envCommander)
+		if !ok {
+			return
+		}
+		out, _, _, err := runWithin(c, root, 2*time.Minute, e.EnvCommand())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "poc cache: env command:", err)
+			return
+		}
+		poc.env = string(out) + "\x00" + c.execPrefix + "\x00" + strings.Join(c.env, "\x00")
+		poc.c = cc
+	})
+	return poc.c != nil
+}
+
+func pocSum(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+func pocID(root string, files map[string]string, argv []string) cache.ActionID {
+	tree := maps.Clone(poc.base)
+	for f, content := range files {
+		tree[filepath.ToSlash(filepath.Clean(f))] = pocSum([]byte(content))
+	}
+	h := sha256.New()
+	fmt.Fprintf(h, "root %d:%s\n", len(root), root)
+	for _, f := range slices.Sorted(maps.Keys(tree)) {
+		fmt.Fprintf(h, "%s\x00%s\n", f, tree[f])
+	}
+	fmt.Fprintf(h, "env %d:%s\n", len(poc.env), poc.env)
+	q := shellQuote(argv)
+	fmt.Fprintf(h, "argv %d:%s\n", len(q), q)
+	return cache.ActionID(h.Sum(nil))
+}
+
+type pocLine struct {
+	Check, Kind, Lookup, Outcome string
+	Mutant                       string `json:",omitempty"`
+	Units                        int
+	Seconds                      float64
+	Time                         time.Time
+	ReportKeys                   map[string]int `json:",omitempty"`
+}
+
+func pocLog(p pocLine) {
+	path := os.Getenv("TODD_POC_LOG")
+	if path == "" {
+		return
+	}
+	p.Check, p.Time = os.Getenv("TODD_POC_CHECK"), time.Now()
+	b, _ := json.Marshal(p)
+	poc.logMu.Lock()
+	defer poc.logMu.Unlock()
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err == nil {
+		_, _ = f.Write(append(b, '\n'))
+		_ = f.Close()
+	}
+}
+
+type pocOutcome struct {
+	R              lang.Result
+	Failed, Passed [][2]string
+}
+
+func outcomeName(r lang.Result) string {
+	switch r {
+	case lang.Green:
+		return "not-caught"
+	case lang.Red:
+		return "caught"
+	}
+	return "amber"
+}
+
+// pocUnitsResult is unitsResult through the cache (m: the mutant, for the log).
+func pocUnitsResult(kind string, l lang.Language, c Config, root string, files map[string]string, m lang.Mutant, units []lang.Unit) (lang.Result, map[[2]string]bool, string) {
+	if !pocOn(l, c, root) {
+		return unitsResult(l, c, root, files, units)
+	}
+	argv := l.TestCommand("T")
+	if units != nil {
+		argv = l.UnitsCommand("T", units) // the timeout value is no input: a timeout is never stored
+	}
+	id := pocID(root, files, argv)
+	line := pocLine{Kind: kind, Mutant: m.ID, Units: len(units)}
+	if b, _, err := poc.c.GetBytes(id); err == nil {
+		var o pocOutcome
+		if json.Unmarshal(b, &o) == nil {
+			results := map[[2]string]bool{}
+			for _, u := range o.Failed {
+				results[u] = false
+			}
+			for _, u := range o.Passed {
+				results[u] = true
+			}
+			line.Lookup, line.Outcome = "hit", outcomeName(o.R)
+			pocLog(line)
+			return o.R, results, ""
+		}
+	}
+	line.Lookup = "miss"
+	if !c.until.IsZero() && !time.Now().Before(c.until) {
+		line.Outcome = "deadline"
+		pocLog(line)
+		return 0, nil, "the check is past TODD_DEADLINE (" + c.deadline + ")"
+	}
+	shadow, problem := shadowWith(root, files)
+	if problem != "" {
+		return 0, nil, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	start := time.Now()
+	r, cause, stdout, problem := testRun(l, c, shadow, units)
+	line.Seconds = time.Since(start).Seconds()
+	results := l.UnitResults(stdout)
+	switch {
+	case problem != "":
+		line.Outcome = "problem"
+	case cause == "timeout":
+		line.Outcome = "timeout"
+	default:
+		line.Outcome = outcomeName(r)
+		o := pocOutcome{R: r}
+		for _, u := range slices.SortedFunc(maps.Keys(results), func(a, b [2]string) int { return strings.Compare(a[0]+"\x00"+a[1], b[0]+"\x00"+b[1]) }) {
+			if results[u] {
+				o.Passed = append(o.Passed, u)
+			} else {
+				o.Failed = append(o.Failed, u)
+			}
+		}
+		b, _ := json.Marshal(o)
+		if err := poc.c.PutBytes(id, b); err != nil {
+			fmt.Fprintln(os.Stderr, "poc cache put:", err)
+		}
+	}
+	pocLog(line)
+	return r, results, problem
+}
+
+// pocReport looks up a mutago report for argv on root with files set; put
+// stores one right after a run that ended in time with exit 0.
+func pocReport(l lang.Language, c Config, root string, files map[string]string, argv []string) (report []byte, put func([]byte, float64), ok bool) {
+	if !pocOn(l, c, root) {
+		return nil, func([]byte, float64) {}, false
+	}
+	id := pocID(root, files, argv)
+	if b, _, err := poc.c.GetBytes(id); err == nil {
+		pocLog(pocLine{Kind: "pass1", Lookup: "hit", Outcome: "report", ReportKeys: reportKeys(b)})
+		return b, nil, true
+	}
+	return nil, func(b []byte, secs float64) {
+		if err := poc.c.PutBytes(id, b); err != nil {
+			fmt.Fprintln(os.Stderr, "poc cache put:", err)
+		}
+		pocLog(pocLine{Kind: "pass1", Lookup: "miss", Outcome: "report", Seconds: secs, ReportKeys: reportKeys(b)})
+	}, false
+}
+
+// reportKeys: the report's top-level fields; lists with their lengths (does
+// mutago keep timed out mutants apart from killed ones?).
+func reportKeys(b []byte) map[string]int {
+	var top map[string]json.RawMessage
+	if json.Unmarshal(b, &top) != nil {
+		return nil
+	}
+	out := map[string]int{}
+	for k, v := range top {
+		var list []json.RawMessage
+		if json.Unmarshal(v, &list) == nil {
+			out[k] = len(list)
+		} else {
+			out[k] = -1
+		}
+	}
+	return out
+}
+
+func pocParse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant]bool, string) {
+	mutants, err := parse(b)
+	if err != nil {
+		return nil, "todd could not read the mutation report (" + err.Error() + ")"
+	}
+	set := map[lang.Mutant]bool{}
+	for _, m := range mutants {
+		set[m] = true
+	}
+	return set, ""
+}

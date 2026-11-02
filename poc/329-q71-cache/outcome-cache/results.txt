@@ -1,0 +1,15 @@
+c1-a-cold 627s {"verdict":"allow","cause":"red"}
+c1-b-warm 263s {"verdict":"allow","cause":"red"}
+c1-c-killed after 313s
+c1-d-resumed 370s {"verdict":"allow","cause":"red"}
+c1-e-twice-2 1254s {"verdict":"allow","cause":"red"}
+c1-e-twice-1 1276s {"verdict":"allow","cause":"red"}
+c1-f-after-twice 211s {"verdict":"allow","cause":"red"}
+c2-a-cold 492s {"verdict":"deny","cause":"over-implemented"}
+c2-b-warm 278s {"verdict":"deny","cause":"over-implemented"}
+c2-c-killed after 246s
+c2-d-resumed 510s {"verdict":"deny","cause":"over-implemented"}
+c2-e-twice-2 916s {"verdict":"deny","cause":"over-implemented"}
+c2-e-twice-1 939s {"verdict":"allow","cause":"red"}
+c2-f-after-twice 273s {"verdict":"allow","cause":"red"}
+done
