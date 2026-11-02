@@ -52,48 +52,55 @@ func main() {
 		os.Exit(2)
 	}
 
+	shouldReturn := hookPre()
+	if shouldReturn {
+		return
+	}
+}
+
+func hookPre() bool {
 	var in struct {
 		ToolName  string    `json:"tool_name"`
 		ToolInput toolInput `json:"tool_input"`
 	}
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
 		deny("todd-error", "todd could not parse the hook input ("+err.Error()+"): check the todd hook configuration")
-		return
+		return true
 	}
 
 	switch in.ToolName {
 	case "Edit", "Write", "MultiEdit", "NotebookEdit":
 	default:
-		return // not a file edit: allowed
+		return true // not a file edit: allowed
 	}
 
 	// Claude shim: turn the edit into file + new content, then ask the core.
 	language, root := languageAt(filepath.Dir(in.ToolInput.FilePath))
 	if _, ok := language.(golang.Go); !ok {
-		return // not in a Go project (per-edit PHP is out of scope, #276): allowed
+		return true // not in a Go project (per-edit PHP is out of scope, #276): allowed
 	}
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
-		return // docs, config: allowed
+		return true // docs, config: allowed
 	}
 	rel, err := filepath.Rel(root, in.ToolInput.FilePath)
 	if err != nil {
 		deny("todd-error", "todd could not place the edited file in the project ("+err.Error()+")")
-		return
+		return true
 	}
 	before, err := os.ReadFile(in.ToolInput.FilePath)
 	if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
 		deny("todd-error", "todd could not read the edited file ("+err.Error()+")")
-		return
+		return true
 	}
 	after, err := applyTool(in.ToolName, string(before), in.ToolInput)
 	if err != nil {
 		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
-		return
+		return true
 	}
 	v := check.Check(language, check.LoadConfig(), root, rel, after)
 	if v.Verdict == "deny" {
 		deny(v.Cause, v.Reason)
-		return
+		return true
 	}
 	// The hint says where the tree is now (#173). No permissionDecision:
 	// "allow" would skip the user's permission prompt.
@@ -103,6 +110,7 @@ func main() {
 			"additionalContext": "todd allow: " + v.Cause + " · after: " + v.After,
 		},
 	})
+	return false
 }
 
 // deny writes a Claude PreToolUse deny decision. The reason starts with the
