@@ -87,6 +87,24 @@ func TestMetricsLineOfRunThatNeverStarts(t *testing.T) {
 	}
 }
 
+// A check appends one line with its verdict, its cause and how long it took
+// (#75), also when it ends early.
+func TestCheckAppendsMetricsLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "metrics.jsonl")
+	c := ConfigFrom([]string{"TODD_METRICS=" + path})
+
+	Check(nil, c, t.TempDir(), "calc.go", "")
+
+	data, _ := os.ReadFile(path)
+	var rec struct {
+		Msg, File, Verdict, Cause string
+		Ms                        *int64
+	}
+	if err := json.Unmarshal(data, &rec); err != nil || rec.Msg != "check" || rec.File != "calc.go" || rec.Verdict != "deny" || rec.Cause != "todd-error" || rec.Ms == nil {
+		t.Errorf("got %q (%v), want one check line: calc.go, deny, todd-error, ms", data, err)
+	}
+}
+
 // A TODD_DEADLINE that is no duration denies every edit, before anything
 // runs: without it no check can end in time (#82).
 func TestBadDeadlineDenied(t *testing.T) {
