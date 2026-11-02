@@ -36,3 +36,12 @@ runs out of address pools. A fixed project name makes all runs share one network
 project's `.claude/settings.json` under `env`. If the command fails before any
 test runs (Docker unreachable, unknown service), todd denies with
 "test command failed (exit N): ..." and the last stderr lines.
+
+## Metrics
+
+Set `TODD_METRICS` to a file path. todd then appends one JSON line for each tool
+run: the command, its duration in ms, its exit code and whether it timed out.
+An exit code of -1 means the command never started. This `jq` command sums
+the time per tool:
+
+    jq -s 'group_by(.argv[0]) | map({tool: .[0].argv[0], ms: (map(.ms) | add)})' metrics.jsonl
