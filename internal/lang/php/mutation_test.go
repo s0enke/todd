@@ -78,3 +78,15 @@ func TestParseSurvivors(t *testing.T) {
 		}
 	}
 }
+
+// A mutant whose tests time out counts as detected (#284): it survives no
+// checkpoint.
+func TestTimedOutMutantIsDetected(t *testing.T) {
+	b := report(t, map[string]any{"timeouted": []any{entry("LessThan", 6, "$a < 0", "$a <= 0")}})
+
+	got, err := PHP{}.ParseSurvivors(b)
+
+	if err != nil || len(got) != 0 {
+		t.Errorf("got %+v, %v, want no survivors", got, err)
+	}
+}
