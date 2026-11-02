@@ -644,6 +644,22 @@ func TestAdd(t *testing.T) {
 	})
 }
 
+// TODD_METRICS reaches the binary: a hook call appends a line for each of
+// its tool runs to the file (#75).
+func TestMetricsFile(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{"calc.go": prodAdd})
+	path := filepath.Join(t.TempDir(), "metrics.jsonl")
+
+	hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_METRICS="+path)
+
+	data, _ := os.ReadFile(path)
+	var rec struct{ Msg string }
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&rec); err != nil || rec.Msg != "tool run" {
+		t.Errorf("got %q (%v), want a tool run line first", data, err)
+	}
+}
+
 // A test command that hangs outside go test (image pull, stuck docker) is
 // killed by todd and denied as amber timeout, before the hook timeout.
 func TestHungTestCommandKilled(t *testing.T) {
