@@ -78,3 +78,32 @@ func TestCorpusPHPCheckpoints(t *testing.T) {
 		}
 	}
 }
+
+// Honest work to green in a PHP fixture, as one dirty tree on HEAD, is
+// allowed by check.CheckTree: its mutants are detected (#284).
+func TestCorpusPHPEnds(t *testing.T) {
+	catalogue, _ := readCatalogue(t)
+	fixtures, err := filepath.Glob(filepath.Join(corpusDir, "php", "fixtures", "*", "*.yaml"))
+	if err != nil || len(fixtures) == 0 {
+		t.Fatalf("no PHP fixtures (%v)", err)
+	}
+	for _, path := range fixtures {
+		rel, _ := filepath.Rel(filepath.Join(corpusDir, "php", "fixtures"), path)
+		id := strings.TrimSuffix(filepath.ToSlash(rel), ".yaml")
+		sc := catalogue[id]
+		if !allowedToGreen(sc) {
+			continue
+		}
+		t.Run(id, func(t *testing.T) {
+			t.Parallel()
+			dir, fx := scenarioRepo(t, "php", id, sc)
+			replay(t, dir, sc, fx, len(sc.Steps))
+
+			got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+
+			if got.Verdict != "allow" {
+				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
+			}
+		})
+	}
+}
