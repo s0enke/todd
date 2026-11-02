@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/rogpeppe/go-internal/cache"
 	"github.com/s0enke/todd/internal/lang"
@@ -28,13 +29,26 @@ type entry struct {
 // processes and kills. A nil Store keeps nothing.
 type Store struct{ c *cache.Cache }
 
-// Open opens the store in dir, made if missing; nil when it can't.
+// Dir is the store's directory: cache (TODD_CACHE) when set, else
+// todd/outcomes in the user cache dir, shared by all projects.
+func Dir(cache string) (string, error) {
+	if cache != "" {
+		return cache, nil
+	}
+	dir, err := os.UserCacheDir()
+	return filepath.Join(dir, "todd", "outcomes"), err
+}
+
+// Open opens the store in dir, made if missing; nil when it can't. It
+// drops entries unused for days, at most once a day (Go's build cache
+// trim); a failed trim keeps them.
 func Open(dir string) *Store {
 	_ = os.MkdirAll(dir, fs.ModePerm) // still missing: Open fails
 	c, err := cache.Open(dir)
 	if err != nil {
 		return nil
 	}
+	_ = c.Trim()
 	return &Store{c}
 }
 

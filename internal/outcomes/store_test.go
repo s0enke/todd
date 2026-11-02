@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
@@ -61,6 +62,46 @@ func TestStoreKeepsNoTimeoutOrProblem(t *testing.T) {
 		if got, ok := s.Get(key(name)); ok {
 			t.Errorf("%s: stored as %+v, want a miss", name, got)
 		}
+	}
+}
+
+// TODD_CACHE sets the directory; without it, todd/outcomes in the user
+// cache dir; none when there is no user cache dir.
+func TestDir(t *testing.T) {
+	if got, err := outcomes.Dir("/srv/todd-cache"); err != nil || got != "/srv/todd-cache" {
+		t.Errorf("TODD_CACHE set: got %q, %v", got, err)
+	}
+	home := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", home)
+	if got, err := outcomes.Dir(""); err != nil || got != filepath.Join(home, "todd", "outcomes") {
+		t.Errorf("TODD_CACHE unset: got %q, %v, want todd/outcomes in %s", got, err, home)
+	}
+	t.Setenv("XDG_CACHE_HOME", "")
+	t.Setenv("HOME", "")
+	if got, err := outcomes.Dir(""); err == nil {
+		t.Errorf("no user cache dir: got %q, want an error", got)
+	}
+}
+
+// Opening the store drops entries unused for days (Go's build cache trim).
+func TestOpenTrims(t *testing.T) {
+	s, dir := open(t)
+	s.Put(key("old"), outcomes.Outcome{Result: lang.Green})
+	long := time.Now().AddDate(0, 0, -30)
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if d.Name() == "trim.txt" { // the last trim: none yet
+			return os.Remove(path)
+		}
+		return os.Chtimes(path, long, long)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := outcomes.Open(dir).Get(key("old")); ok {
+		t.Errorf("an entry unused for 30 days: got %+v, want it trimmed", got)
 	}
 }
 
