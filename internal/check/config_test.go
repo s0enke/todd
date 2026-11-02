@@ -1,6 +1,9 @@
 package check
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +34,26 @@ func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
 
 	if err != nil || string(out) != "hello\n" {
 		t.Errorf("got %q, %v, want \"hello\\n\"", out, err)
+	}
+}
+
+// TODD_METRICS names a file: each tool run appends one JSON line to it with
+// the command, its duration and its exit code (#75).
+func TestToolRunAppendsMetricsLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "metrics.jsonl")
+	c := ConfigFrom([]string{"TODD_METRICS=" + path})
+
+	_, _, _, err := runWithin(c, t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo hi; exit 3"})
+
+	data, _ := os.ReadFile(path)
+	var rec struct {
+		Msg  string
+		Argv []string
+		Ms   *int64
+		Exit int
+	}
+	if jerr := json.Unmarshal(data, &rec); err != nil || jerr != nil || rec.Msg != "tool run" || len(rec.Argv) != 3 || rec.Ms == nil || rec.Exit != 3 {
+		t.Errorf("got %q (%v, %v), want one tool run line with argv, ms and exit 3", data, err, jerr)
 	}
 }
 

@@ -1128,6 +1128,7 @@ type Config struct {
 	deadline        string   // the whole check (#82)
 	execPrefix      string   // put in front of every command todd runs; "" = host
 	env             []string // KEY=VALUE added to every command todd runs
+	metrics         string   // file each tool run appends a JSON line to (#75); "" = none
 	// until is the deadline from the start of the check; zero outside one.
 	until time.Time
 	stdin []byte // of the commands run with this config, e.g. a parse (#305)
@@ -1160,6 +1161,8 @@ func ConfigFrom(kvs []string) Config {
 			c.deadline = cmp.Or(v, c.deadline)
 		case "TODD_EXEC":
 			c.execPrefix = v
+		case "TODD_METRICS":
+			c.metrics = v
 		default:
 			c.env = append(c.env, kv)
 		}
@@ -1233,6 +1236,8 @@ func runWithin(c Config, dir string, limit time.Duration, argv []string) (stdout
 	if !c.until.IsZero() {
 		limit = min(limit, time.Until(c.until)) // the check's deadline (#82)
 	}
+	start := time.Now()
+	defer func() { logRun(c, argv, time.Since(start), exit, timedOut) }()
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir
