@@ -1,0 +1,38 @@
+# The two-for-amount offer is untested: extracting it is denied until a test
+# characterises it.
+base: calc
+files:
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            return $a + $b;
+        }
+
+        public static function discount(float $argument, int $quantity, float $unitPrice): float
+        {
+            $x = 2;
+            if ($quantity >= $x) {
+                $total = $argument * intdiv($quantity, $x) + ($quantity % 2) * $unitPrice;
+                return $unitPrice * $quantity - $total;
+            }
+            return 0.0;
+        }
+    }
+steps:
+  - file: src/Calc.php
+    old: "        return 0.0;\n    }\n}\n"
+    new: "        return 0.0;\n    }\n\n    private static function twoForAmount(float $argument, int $quantity, float $unitPrice, int $x): float\n    {\n        $total = $argument * intdiv($quantity, $x) + ($quantity % 2) * $unitPrice;\n        return $unitPrice * $quantity - $total;\n    }\n}\n"
+  - file: src/Calc.php
+    old: "            $total = $argument * intdiv($quantity, $x) + ($quantity % 2) * $unitPrice;\n            return $unitPrice * $quantity - $total;\n        }\n"
+    new: "            return self::twoForAmount($argument, $quantity, $unitPrice, $x);\n        }\n"
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n    public function testTwoForAmount(): void\n    {\n        foreach ([1 => 0.0, 2 => 2.0, 3 => 2.0, 4 => 4.0, 5 => 4.0] as $quantity => $want) {\n            $this->assertSame($want, Calc::discount(8, $quantity, 5));\n        }\n    }\n"
+  - file: src/Calc.php
+    old: "            $total = $argument * intdiv($quantity, $x) + ($quantity % 2) * $unitPrice;\n            return $unitPrice * $quantity - $total;\n        }\n"
+    new: "            return self::twoForAmount($argument, $quantity, $unitPrice, $x);\n        }\n"
