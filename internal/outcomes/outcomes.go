@@ -48,6 +48,13 @@ func sum(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
+// Fingerprinter is what the cache needs from a language adapter: a command
+// whose stdout fingerprints the toolchain and its settings. Without one,
+// runs go uncached.
+type Fingerprinter interface {
+	Fingerprint() (argv []string)
+}
+
 // Run is everything that decides a run's outcome.
 type Run struct {
 	Root        string
