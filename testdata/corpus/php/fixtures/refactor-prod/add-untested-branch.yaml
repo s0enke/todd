@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: src/Calc.php
+    old: "    public static function add(int $a, int $b): int\n    {\n"
+    new: "    public static function add(int $a, int $b): int\n    {\n        if ($a > 100) {\n            return 0;\n        }\n"
