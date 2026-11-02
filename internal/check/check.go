@@ -1197,11 +1197,18 @@ type Config struct {
 	env             []string // KEY=VALUE added to every command todd runs
 	metrics         string   // file each tool run appends a JSON line to (#75); "" = none
 	cache           string   // the outcome store's directory (#348); "" = in the user cache dir
+	log             string   // a second such file, for the hook to show; "" = none
 	// until is the deadline from the start of the check; zero outside one.
 	until time.Time
 	stdin []byte // of the commands run with this config, e.g. a parse (#305)
 	// outcomes is the check's outcome cache; nil outside one.
 	outcomes *outcomeCache
+}
+
+// LogTo returns c that also appends its metrics lines to file.
+func (c Config) LogTo(file string) Config {
+	c.log = file
+	return c
 }
 
 // LoadConfig reads the config from the process env (later also from
