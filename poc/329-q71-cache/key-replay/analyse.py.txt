@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""PoC #329 Q2: hits and wrong reuses per key, from runs.jsonl (poc_log.go).
+
+A run is a hit under a key when an earlier run had the same key and a
+cacheable outcome (caught / not-caught, Q3). A hit is wrong when the
+earlier outcome differs from the run's own (real) outcome.
+Usage: analyse.py runs.jsonl
+"""
+import json, sys
+from collections import Counter, defaultdict
+
+CACHEABLE = {"caught", "not-caught"}
+runs = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+runs.sort(key=lambda r: r["Time"])
+checks = []
+for r in runs:
+    if r["Check"] not in checks:
+        checks.append(r["Check"])
+order = {c: i for i, c in enumerate(checks)}
+
+print(f"{len(runs)} runs in {len(checks)} checks, {sum(r['Seconds'] for r in runs)/60:.1f} run-minutes")
+print("outcomes:", dict(Counter(r["Outcome"] for r in runs)))
+print("kinds:", dict(Counter(r["Kind"] for r in runs)))
+print("closure errors:", sum(1 for r in runs if r.get("ClosureErr")))
+print()
+
+def replay(field):
+    seen = {}
+    hits = wrong = 0
+    saved = 0.0
+    kinds = Counter()
+    by_kind = Counter()
+    examples = []
+    cross_tree = 0
+    for r in runs:
+        k = r.get(field)
+        if not k or r["Outcome"] not in CACHEABLE | {"timeout", "amber"}:
+            continue
+        if k in seen:
+            first = seen[k]
+            hits += 1
+            saved += r["Seconds"]
+            by_kind[r["Kind"]] += 1
+            if first["TreeKey"] != r["TreeKey"]:
+                cross_tree += 1
+            d = order[r["Check"]] - order[first["Check"]]
+            kinds["same check" if d == 0 else "next check" if d == 1 else "later check"] += 1
+            if first["Outcome"] != r["Outcome"] and r["Outcome"] in CACHEABLE:
+                wrong += 1
+                if len(examples) < 10:
+                    examples.append((first, r))
+        elif r["Outcome"] in CACHEABLE:
+            seen[k] = r
+    cacheable = sum(1 for r in runs if r["Outcome"] in CACHEABLE)
+    print(f"key {field}: {hits} hits of {len(runs)} runs ({cacheable} cacheable), wrong {wrong}, "
+          f"saved {saved/60:.1f} run-minutes, hits from another tree {cross_tree}")
+    print("  by distance:", dict(kinds), " by kind:", dict(by_kind))
+    for a, b in examples:
+        print(f"  WRONG {b['File']}:{b['Line']} {b['Mutator']} units={b['Units']}: "
+              f"{a['Outcome']} in {a['Check']} -> {b['Outcome']} in {b['Check']}")
+    print()
+
+replay("TreeKey")
+replay("ClosureKey")
+
+# How often does a (mutant, units) pair recur at all, whatever the key?
+pairs = defaultdict(list)
+for r in runs:
+    pairs[(r["File"], r["Line"], r["Mutator"], r["MutantID"], tuple(r["Units"] or []))].append(r)
+rec = [v for v in pairs.values() if len(v) > 1]
+print(f"(mutant, units) pairs: {len(pairs)}, recurring {len(rec)} ({sum(len(v)-1 for v in rec)} repeat runs)")
+flips = [v for v in rec if len({x['Outcome'] for x in v}) > 1]
+print(f"  of them with differing outcomes over time: {len(flips)}")
+for v in flips[:10]:
+    print("   ", v[0]["File"], v[0]["Line"], v[0]["Mutator"], [(x["Check"][:20], x["Outcome"], x["ClosureKey"][:8], x["TreeKey"][:8]) for x in v])

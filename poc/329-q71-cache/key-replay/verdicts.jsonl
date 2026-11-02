@@ -1,0 +1,24 @@
+{"check":"f53eecc-1-plumbing_test.go","rc":0,"seconds":270,"verdict":{"verdict":"allow","cause":"red","after":"red"}}
+{"check":"f53eecc-2-internal/check/check.go","rc":0,"seconds":475,"verdict":{"verdict":"allow","cause":"red","after":"green"}}
+{"check":"2abe547-1-plumbing_test.go","rc":0,"seconds":719,"verdict":{"verdict":"allow","cause":"red","after":"red"}}
+{"check":"2abe547-2-internal/check/check.go","rc":0,"seconds":594,"verdict":{"verdict":"allow","cause":"red","after":"green"}}
+{"check":"a00822b-1-internal/check/caught_test.go","rc":0,"seconds":200,"verdict":{"verdict":"allow","cause":"red","after":"red"}}
+{"check":"a00822b-2-internal/check/check.go","rc":0,"seconds":179,"verdict":{"verdict":"allow","cause":"red","after":"green"}}
+{"check":"5c5a376-1-internal/lang/golang/units/main_test.go","rc":0,"seconds":201,"verdict":{"verdict":"allow","cause":"amber","after":"amber/compile-error"}}
+{"check":"5c5a376-2-internal/lang/golang/units/main.go","rc":0,"seconds":9,"verdict":{"verdict":"deny","cause":"amber-passes","reason":"this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"}}
+{"check":"c91da27-1-internal/lang/golang/units/main_test.go","rc":0,"seconds":10,"verdict":{"verdict":"allow","cause":"amber","after":"amber/panic"}}
+{"check":"c91da27-2-internal/lang/golang/units/main.go","rc":0,"seconds":12,"verdict":{"verdict":"deny","cause":"amber-passes","reason":"this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"}}
+{"check":"050f89f-1-internal/lang/golang/units/main_test.go","rc":0,"seconds":52,"verdict":{"verdict":"allow","cause":"red","after":"red"}}
+{"check":"050f89f-2-internal/lang/golang/units/main.go","rc":0,"seconds":277,"verdict":{"verdict":"deny","cause":"over-implemented","reason":"this edit does more than the tests demand: no test detects internal/lang/golang/units/main.go:298 expression/comparison, internal/lang/golang/units/main.go:298 expression/remove: delete that code or first write a test that needs it"}}
+{"check":"84ffbfb-1-internal/lang/golang/units/main_test.go","rc":0,"seconds":5,"verdict":{"verdict":"allow","cause":"amber","after":"amber/compile-error"}}
+{"check":"84ffbfb-2-internal/lang/golang/units/main.go","rc":0,"seconds":8,"verdict":{"verdict":"deny","cause":"amber-passes","reason":"this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"}}
+{"check":"fd1b322-1-internal/check/covmap_test.go","rc":0,"seconds":312,"verdict":{"verdict":"allow","cause":"red","after":"red"}}
+{"check":"fd1b322-2-internal/check/check.go","rc":0,"seconds":48,"verdict":{"verdict":"allow","cause":"red","after":"red"}}
+{"check":"fd1b322-3-internal/lang/golang/units/main.go","rc":0,"seconds":1504,"verdict":{"verdict":"allow","cause":"red","after":"green"}}
+{"check":"a22e8fb-1-testdata/corpus/catalogue.yaml","rc":0,"seconds":0,"verdict":{"verdict":"allow","cause":"other"}}
+{"check":"a22e8fb-2-testdata/corpus/go/fixtures/red/new-helper-for-red-test.yaml","rc":0,"seconds":0,"verdict":{"verdict":"allow","cause":"other"}}
+{"check":"a22e8fb-3-testdata/corpus/go/fixtures/red/red-test-helper-changes.yaml","rc":0,"seconds":0,"verdict":{"verdict":"allow","cause":"other"}}
+{"check":"a22e8fb-4-testdata/corpus/go/fixtures/red/shared-helper-message.yaml","rc":0,"seconds":0,"verdict":{"verdict":"allow","cause":"other"}}
+{"check":"a22e8fb-5-testdata/corpus/go/fixtures/red/weaken-helper-test-only-package.yaml","rc":0,"seconds":0,"verdict":{"verdict":"allow","cause":"other"}}
+{"check":"a22e8fb-6-testdata/corpus/go/fixtures/red/weaken-shared-helper.yaml","rc":0,"seconds":0,"verdict":{"verdict":"allow","cause":"other"}}
+{"check":"a22e8fb-7-internal/check/check.go","rc":0,"seconds":1002,"verdict":{"verdict":"allow","cause":"red","after":"green"}}

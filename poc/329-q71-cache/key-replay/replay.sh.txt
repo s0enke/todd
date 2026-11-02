@@ -1,0 +1,42 @@
+#!/bin/bash
+# PoC #329 Q2: replay TDD cycles through a todd that logs every mutant run
+# with its keys (poc_log.go). Each sequence: a worktree at the first parent,
+# then per commit its test files first, then the rest, each as
+# `todd-poc check <root> <file> < new content`; the file is written
+# afterwards whatever the verdict, and the root moves to the commit.
+# Usage: replay.sh <work dir> <repo> <todd-poc> SEQ...   (SEQ = parent:c1,c2,..)
+set -u
+work=$1 repo=$2 todd=$3
+shift 3
+mkdir -p "$work/roots"
+export TODD_POC_LOG=$work/runs.jsonl TODD_DEADLINE=${TODD_DEADLINE:-4h}
+export TODD_TEST_TIMEOUT=${TODD_TEST_TIMEOUT:-15m} TODD_MUTATION_TIMEOUT=${TODD_MUTATION_TIMEOUT:-25m}
+for seq in "$@"; do
+  parent=${seq%%:*}
+  root=$work/roots/$parent-$(echo "${seq#*:}" | cut -c1-7)
+  git -C "$repo" worktree add -q --detach "$root" "$parent" || exit 1
+  for c in $(echo "${seq#*:}" | tr , ' '); do
+    files=$(git -C "$repo" diff --name-only "$c^" "$c")
+    ordered=$( (echo "$files" | grep -E '_test\.go$|(^|/)testdata/'; echo "$files" | grep -vE '_test\.go$|(^|/)testdata/') | grep .)
+    i=0
+    for f in $ordered; do
+      i=$((i+1))
+      id="$c-$i-$f"
+      export TODD_POC_CHECK=$id
+      start=$(date +%s)
+      if git -C "$repo" cat-file -e "$c:$f" 2>/dev/null; then
+        git -C "$repo" show "$c:$f" > "$work/new"
+      else
+        : > "$work/new"   # deleted: todd sees empty content
+      fi
+      v=$(cd "$root" && timeout 30m "$todd" check "$root" "$f" < "$work/new")
+      rc=$?
+      end=$(date +%s)
+      jq -cn --arg id "$id" --arg v "$v" --argjson rc $rc --argjson s $((end-start)) \
+        '{check:$id, rc:$rc, seconds:$s, verdict:($v|fromjson? // $v)}' >> "$work/verdicts.jsonl"
+      echo "$(date +%T) $id rc=$rc $((end-start))s $(echo "$v" | jq -c '{verdict, cause}' 2>/dev/null)"
+      mkdir -p "$root/$(dirname "$f")" && cp "$work/new" "$root/$f"
+    done
+    git -C "$root" checkout -q -f --detach "$c"
+  done
+done

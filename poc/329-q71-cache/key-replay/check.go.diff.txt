@@ -1,0 +1,29 @@
+diff --git a/internal/check/check.go b/internal/check/check.go
+index 8d2dda6..185406e 100644
+--- a/internal/check/check.go
++++ b/internal/check/check.go
+@@ -276,13 +276,13 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
+ 			set := maps.Clone(files)
+ 			set[filepath.Clean(m.File)] = mutated
+ 			if p.Alone != nil {
+-				result, results, problem := unitsResult(l, c, root, set, p.Alone)
++				result, results, problem := pocUnitsResult("pass2-alone", l, c, root, set, m, files[filepath.Clean(m.File)], p.Alone)
+ 				if problem != "" || result != lang.Green {
+ 					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
+ 					return
+ 				}
+ 			}
+-			result, results, problem := unitsResult(l, c, root, set, p.Rest)
++			result, results, problem := pocUnitsResult("pass2-rest", l, c, root, set, m, files[filepath.Clean(m.File)], p.Rest)
+ 			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
+ 		}()
+ 	}
+@@ -1044,7 +1044,7 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
+ 		}
+ 		set[file] = mutated
+ 		var r lang.Result
+-		r, _, problems[i] = unitsResult(l, c, root, set, units(m))
++		r, _, problems[i] = pocUnitsResult(map[bool]string{true: "q71-before", false: "q71-after"}[files == nil], l, c, root, set, m, src, units(m))
+ 		out[i] = r != lang.Green
+ 	})
+ 	for _, problem := range problems {

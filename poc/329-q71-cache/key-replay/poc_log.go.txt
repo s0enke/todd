@@ -1,0 +1,242 @@
+package check
+
+// PoC #329 Q2 (not for main): logs every mutant run against a list of
+// units with the keys it would have under each candidate, so a replay can
+// count hits and wrong reuses. Active only with TODD_POC_LOG set.
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+type pocPkg struct {
+	ImportPath, Dir, ForTest   string
+	Deps                       []string
+	EmbedFiles, TestEmbedFiles []string
+	XTestEmbedFiles            []string
+	Module                     *struct{ Main bool }
+}
+
+var (
+	pocMu       sync.Mutex
+	pocLists    = map[string]*pocList{} // base tree key -> closure file lists
+	pocLogMu    sync.Mutex
+	pocModPath  = "github.com/s0enke/todd"
+)
+
+type pocList struct {
+	once  sync.Once
+	paths map[string][]string // package import path -> files of its test binary's closure
+	err   string
+}
+
+func pocHashes(root string) map[string]string {
+	out := map[string]string{}
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, p)
+		out[filepath.ToSlash(rel)] = pocSum(b)
+		return nil
+	})
+	return out
+}
+
+func pocSum(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+func pocKey(files map[string]string, paths []string, extra string) string {
+	h := sha256.New()
+	for _, p := range slices.Sorted(slices.Values(paths)) {
+		fmt.Fprintf(h, "%s\x00%s\n", p, files[p])
+	}
+	h.Write([]byte(extra))
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func pocRel(importPath string) (string, bool) {
+	if importPath == pocModPath {
+		return ".", true
+	}
+	rest, ok := strings.CutPrefix(importPath, pocModPath+"/")
+	return rest, ok
+}
+
+// pocClosures runs go list in shadow once per base tree.
+func pocClosures(c Config, shadow string, files map[string]string) (map[string][]string, string) {
+	argv := []string{"go", "list", "-e", "-deps", "-test", "-json", "./..."}
+	stdout, _, _, err := runWithin(c, shadow, 10*time.Minute, argv)
+	if err != nil {
+		return nil, err.Error()
+	}
+	all := map[string]pocPkg{}
+	dec := json.NewDecoder(bytes.NewReader(stdout))
+	for dec.More() {
+		var p pocPkg
+		if err := dec.Decode(&p); err != nil {
+			return nil, err.Error()
+		}
+		all[p.ImportPath] = p
+	}
+	plain := func(s string) string { s, _, _ = strings.Cut(s, " "); return strings.TrimSuffix(s, "_test") }
+	out := map[string][]string{}
+	for name := range all {
+		bin, ok := strings.CutSuffix(name, ".test")
+		if !ok {
+			continue
+		}
+		linked := map[string]bool{bin: true}
+		for _, d := range all[name].Deps {
+			if _, mod := pocRel(plain(d)); mod {
+				linked[plain(d)] = true
+			}
+		}
+		paths := []string{"go.mod", "go.sum"}
+		for p := range linked {
+			dir, _ := pocRel(p)
+			for f := range files {
+				rest, ok := strings.CutPrefix(f, dir+"/")
+				if dir == "." {
+					rest, ok = f, true
+				}
+				if !ok {
+					continue
+				}
+				own := !strings.Contains(rest, "/")
+				data := strings.HasPrefix(rest, "testdata/")
+				if (own || data) && (p == bin || !strings.HasSuffix(rest, "_test.go")) {
+					paths = append(paths, f)
+				}
+			}
+			for _, v := range all { // embeds outside the dir's own files (e.g. units/main.go)
+				if plain(v.ImportPath) != p {
+					continue
+				}
+				emb := slices.Concat(v.EmbedFiles, v.TestEmbedFiles, v.XTestEmbedFiles)
+				for _, e := range emb {
+					paths = append(paths, filepath.ToSlash(filepath.Join(dir, e)))
+				}
+			}
+		}
+		slices.Sort(paths)
+		out[bin] = slices.Compact(paths)
+	}
+	return out, ""
+}
+
+type pocRecord struct {
+	Check, Kind      string
+	Time             time.Time
+	BaseTree         string // tree without the mutant
+	TreeKey          string // key 1: every file of the mutated shadow + units
+	ClosureKey       string // key 2: the closure of the units' test binaries + units
+	ClosureFiles     int
+	ClosureErr       string `json:",omitempty"`
+	MutantID         string
+	File, Mutator    string
+	Line             int
+	Units            []string
+	Outcome          string // caught, not-caught, timeout, amber, problem, deadline
+	Problem          string `json:",omitempty"`
+	Seconds          float64
+}
+
+// pocUnitsResult is unitsResult with a log line (orig: the mutated file's
+// content without the mutant).
+func pocUnitsResult(kind string, l lang.Language, c Config, root string, files map[string]string, m lang.Mutant, orig string, units []lang.Unit) (lang.Result, map[[2]string]bool, string) {
+	logPath := os.Getenv("TODD_POC_LOG")
+	if logPath == "" {
+		return unitsResult(l, c, root, files, units)
+	}
+	rec := pocRecord{Check: os.Getenv("TODD_POC_CHECK"), Kind: kind, Time: time.Now(), MutantID: m.ID, File: m.File, Mutator: m.Mutator, Line: m.Line}
+	for _, u := range units {
+		rec.Units = append(rec.Units, u.Package+" "+u.Test)
+	}
+	slices.Sort(rec.Units)
+	unitsKey := strings.Join(rec.Units, "\n")
+	defer func() {
+		b, _ := json.Marshal(rec)
+		pocLogMu.Lock()
+		defer pocLogMu.Unlock()
+		f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err == nil {
+			_, _ = f.Write(append(b, '\n'))
+			_ = f.Close()
+		}
+	}()
+	if !c.until.IsZero() && !time.Now().Before(c.until) {
+		rec.Outcome = "deadline"
+		return 0, nil, "the check is past TODD_DEADLINE (" + c.deadline + ")"
+	}
+	shadow, problem := shadowWith(root, files)
+	if problem != "" {
+		rec.Outcome, rec.Problem = "problem", problem
+		return 0, nil, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	hashes := pocHashes(shadow)
+	file := filepath.ToSlash(filepath.Clean(m.File))
+	base := maps.Clone(hashes)
+	base[file] = pocSum([]byte(orig))
+	rec.BaseTree = pocKey(base, slices.Collect(maps.Keys(base)), "")
+	rec.TreeKey = pocKey(hashes, slices.Collect(maps.Keys(hashes)), unitsKey)
+
+	pocMu.Lock()
+	pl, ok := pocLists[rec.BaseTree]
+	if !ok {
+		pl = &pocList{}
+		pocLists[rec.BaseTree] = pl
+	}
+	pocMu.Unlock()
+	pl.once.Do(func() { pl.paths, pl.err = pocClosures(c, shadow, hashes) })
+	if pl.err != "" {
+		rec.ClosureErr = pl.err
+	} else {
+		var paths []string
+		for _, u := range units {
+			paths = append(paths, pl.paths[strings.TrimSuffix(u.Package, "_test")]...)
+		}
+		slices.Sort(paths)
+		paths = slices.Compact(paths)
+		rec.ClosureFiles = len(paths)
+		rec.ClosureKey = pocKey(hashes, paths, unitsKey)
+	}
+
+	start := time.Now()
+	r, cause, stdout, problem := testRun(l, c, shadow, units)
+	rec.Seconds = time.Since(start).Seconds()
+	switch {
+	case problem != "":
+		rec.Outcome, rec.Problem = "problem", problem
+	case cause == "timeout":
+		rec.Outcome = "timeout"
+	case r == lang.Green:
+		rec.Outcome = "not-caught"
+	case r == lang.Red:
+		rec.Outcome = "caught"
+	default:
+		rec.Outcome = "amber"
+		rec.Problem = cause
+	}
+	return r, l.UnitResults(stdout), problem
+}

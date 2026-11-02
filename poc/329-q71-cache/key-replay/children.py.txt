@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""PoC #329 Q2, fed by the deep research: does the package-closure key
+(key 2) only hold by luck where a test reaches code through a child
+process? Key 3 = key 2 + the closures of the packages a unit ran outside
+its own test binary (from the coverage map, which follows children via
+GOCOVERDIR), as ReMT-style reuse would need (research: RTSLinux, ReMT).
+
+For every run it rebuilds the tree it ran on from git (the replay's order:
+test files first, then the rest), then computes offline:
+  k1 = every tracked file + mutant + units             (whole tree)
+  k2 = test binary closure (go list -deps -test) + ... (package closure)
+  k3 = k2 + closures of packages reached only via child processes
+and for each key the hits and wrong reuses; for k2 hits that k3 misses,
+which changed file made the difference.
+Usage: children.py <runs.jsonl> <repo> <golist dir> <roots dir>
+  <golist dir>/<commit>.json: `go list -e -deps -test -json ./...` at that commit
+"""
+import hashlib, json, os, subprocess, sys
+from collections import Counter, defaultdict
+
+runs_path, repo, golist_dir, roots_dir = sys.argv[1:5]
+MOD = "github.com/s0enke/todd"
+runs = sorted((json.loads(l) for l in open(runs_path) if l.strip()), key=lambda r: r["Time"])
+
+
+def git(*a):
+    return subprocess.run(["git", "-C", repo, *a], capture_output=True, check=True).stdout
+
+
+def is_test_first(f):
+    return f.endswith("_test.go") or "/testdata/" in "/" + f
+
+
+_trees = {}
+
+
+def commit_tree(c):
+    if c not in _trees:
+        out = git("ls-tree", "-r", c).decode().splitlines()
+        _trees[c] = {l.split("\t", 1)[1]: l.split()[2] for l in out}
+    return _trees[c]
+
+
+def ordered(c):
+    files = [f for f in git("diff", "--name-only", c + "^", c).decode().split("\n") if f]
+    return [f for f in files if is_test_first(f)] + [f for f in files if not is_test_first(f)]
+
+
+def tree_for(check, kind):
+    """File -> blob id of the tree a run of this check and kind saw (without the mutant)."""
+    c, i, f = check.split("-", 2)
+    c = git("rev-parse", c).decode().strip()
+    parent = git("rev-parse", c + "^").decode().strip()
+    t = dict(commit_tree(parent))
+    after = commit_tree(c)
+    steps = ordered(c)
+    upto = int(i) - (1 if kind == "q71-before" else 0)
+    for g in steps[:upto]:
+        if g in after:
+            t[g] = after[g]
+        else:
+            t.pop(g, None)
+    return c, t
+
+
+def rel(ip):
+    ip = ip.split(" ")[0].removesuffix("_test")
+    if ip == MOD:
+        return "."
+    return ip[len(MOD) + 1:] if ip.startswith(MOD + "/") else None
+
+
+_lists = {}
+
+
+def golist(c):
+    if c not in _lists:
+        pkgs = {}
+        dec = json.JSONDecoder()
+        s = open(os.path.join(golist_dir, c[:7] + ".json")).read()
+        i = 0
+        while True:
+            while i < len(s) and s[i].isspace():
+                i += 1
+            if i >= len(s):
+                break
+            p, i = dec.raw_decode(s, i)
+            pkgs[p["ImportPath"]] = p
+        _lists[c] = pkgs
+    return _lists[c]
+
+
+def files_of(tree, d, own_tests):
+    out = []
+    for f in tree:
+        rest = f if d == "." else (f[len(d) + 1:] if f.startswith(d + "/") else None)
+        if rest is None:
+            continue
+        if rest.startswith("testdata/") or ("/" not in rest and (own_tests or not rest.endswith("_test.go"))):
+            out.append(f)
+    return out
+
+
+def closure(c, tree, pkg):
+    """Files of pkg's test binary closure (as poc_log.go's pocClosures)."""
+    pk = golist(c)
+    t = pk.get(pkg + ".test")
+    linked = {pkg}
+    for d in (t or pk.get(pkg, {})).get("Deps", []):
+        if rel(d) is not None:
+            linked.add(d.split(" ")[0].removesuffix("_test"))
+    paths = {"go.mod", "go.sum"}
+    for p in linked:
+        d = rel(p)
+        paths.update(files_of(tree, d, p == pkg))
+        for v in pk.values():
+            if v["ImportPath"].split(" ")[0].removesuffix("_test") == p:
+                for e in (v.get("EmbedFiles") or []) + (v.get("TestEmbedFiles") or []) + (v.get("XTestEmbedFiles") or []):
+                    paths.add(os.path.normpath(os.path.join(d, e)))
+    return paths, linked
+
+
+_cov = {}
+
+
+def ran_dirs(root, pkg, test):
+    """Dirs of files the unit ran, from the root's (final) coverage map."""
+    if root not in _cov:
+        h = hashlib.sha256(root.encode()).hexdigest()
+        m = json.load(open(os.path.expanduser(f"~/.cache/todd/{h}/coverage-map.json")))["Map"]["Units"]
+        _cov[root] = {(u["Package"], u["Test"]): {os.path.dirname(b["File"]) or "." for b in u.get("Ran") or []} for u in m}
+    return _cov[root].get((pkg, test), set())
+
+
+def key(tree, paths, r, units):
+    h = hashlib.sha256()
+    for p in sorted(paths):
+        h.update(f"{p}\0{tree.get(p, '-')}\n".encode())
+    h.update(f"{r['File']}\0{tree.get(r['File'].lstrip('./'), '-')}\0{r['MutantID']}\0".encode())
+    h.update("\n".join(units).encode())
+    return h.hexdigest()
+
+
+roots = {os.path.basename(p): p for p in (os.path.join(roots_dir, d) for d in os.listdir(roots_dir))}
+recs = []
+for r in runs:
+    if r["Outcome"] not in ("caught", "not-caught"):
+        continue
+    c, tree = tree_for(r["Check"], r["Kind"])
+    units = r["Units"] or []
+    k2paths, k3paths = set(), set()
+    child = set()
+    for u in units:
+        pkg, test = u.split(" ", 1)
+        p2, linked = closure(c, tree, pkg.removesuffix("_test"))
+        k2paths |= p2
+        k3paths |= p2
+        linked_dirs = {rel(x) for x in linked}
+        for rr in roots.values():  # union of every root's final map: approximation
+            for d in ran_dirs(rr, pkg, test) - linked_dirs:
+                child.add(d)
+    for d in child:
+        ip = MOD if d == "." else MOD + "/" + d
+        p3, _ = closure(c, tree, ip)
+        k3paths |= p3
+    recs.append(dict(r=r, tree=tree, k1=key(tree, tree.keys(), r, units), k2=key(tree, k2paths, r, units),
+                     k3=key(tree, k3paths, r, units), k2paths=k2paths, k3paths=k3paths, child=child))
+
+for x in recs:  # k2f: the closure key, but a run that reaches a child never reuses (#341)
+    x["k2f"] = None if x["child"] else x["k2"]
+print(f"{len(recs)} cacheable runs; units reaching code via children: {sum(1 for x in recs if x['child'])}")
+for k in ("k1", "k2", "k3", "k2f"):
+    seen, hits, wrong, saved = {}, 0, 0, 0.0
+    for x in recs:
+        if x[k] is None:
+            continue
+        if x[k] in seen:
+            hits += 1
+            saved += x["r"]["Seconds"]
+            if seen[x[k]]["r"]["Outcome"] != x["r"]["Outcome"]:
+                wrong += 1
+        else:
+            seen[x[k]] = x
+    print(f"{k}: hits {hits}, wrong {wrong}, saved {saved/60:.1f} run-min")
+
+# k2 hits that k3 does not confirm: which file differs?
+seen2 = {}
+lucky = Counter()
+for x in recs:
+    if x["k2"] in seen2 and seen2[x["k2"]]["k3"] != x["k3"]:
+        a = seen2[x["k2"]]
+        diff = sorted(p for p in x["k3paths"] - x["k2paths"] if a["tree"].get(p) != x["tree"].get(p))
+        lucky[(tuple(diff[:3]), a["r"]["Outcome"] == x["r"]["Outcome"])] += 1
+    seen2.setdefault(x["k2"], x)
+print("k2 hits not confirmed by k3 (changed child-closure files, same outcome?):")
+for (d, same), n in lucky.most_common(10):
+    print(f"  {n}x same={same} {list(d)}")
