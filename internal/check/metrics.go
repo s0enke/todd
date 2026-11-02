@@ -14,6 +14,6 @@ func logRun(c Config, argv []string, took time.Duration, exit int, timedOut bool
 		return
 	}
 	f, _ := os.OpenFile(c.metrics, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	slog.New(slog.NewJSONHandler(f, nil)).Info("tool run", "argv", argv, "ms", took.Milliseconds(), "exit", exit, "timed_out", timedOut)
 }

@@ -1238,7 +1238,16 @@ func runWithin(c Config, dir string, limit time.Duration, argv []string) (stdout
 		limit = min(limit, time.Until(c.until)) // the check's deadline (#82)
 	}
 	start := time.Now()
-	defer func() { logRun(c, argv, time.Since(start), exit, timedOut) }()
+	defer func() {
+		code := exit
+		var tc errTestCommand
+		if errors.As(err, &tc) {
+			code = tc.exit
+		} else if err != nil {
+			code = -1 // never started or never waited for: no exit code
+		}
+		logRun(c, argv, time.Since(start), code, timedOut)
+	}()
 	line := strings.TrimSpace(c.execPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", line)
 	cmd.Dir = dir

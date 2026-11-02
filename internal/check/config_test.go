@@ -57,6 +57,36 @@ func TestToolRunAppendsMetricsLine(t *testing.T) {
 	}
 }
 
+// A failed run with no stdout returns exit 0 and its code in the error: the
+// metrics line keeps the real code.
+func TestMetricsLineKeepsExitOfRunWithoutStdout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "metrics.jsonl")
+	c := ConfigFrom([]string{"TODD_METRICS=" + path})
+
+	_, _, _, err := runWithin(c, t.TempDir(), 10*time.Second, []string{"sh", "-c", "exit 3"})
+
+	data, _ := os.ReadFile(path)
+	var rec struct{ Exit int }
+	if jerr := json.Unmarshal(data, &rec); err == nil || jerr != nil || rec.Exit != 3 {
+		t.Errorf("got %q (%v, %v), want exit 3", data, err, jerr)
+	}
+}
+
+// A command that never starts has no exit code: the metrics line says -1,
+// as os.ProcessState does, never the 0 of a pass.
+func TestMetricsLineOfRunThatNeverStarts(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "metrics.jsonl")
+	c := ConfigFrom([]string{"TODD_METRICS=" + path})
+
+	_, _, _, err := runWithin(c, filepath.Join(t.TempDir(), "missing"), 10*time.Second, []string{"true"})
+
+	data, _ := os.ReadFile(path)
+	var rec struct{ Exit int }
+	if jerr := json.Unmarshal(data, &rec); err == nil || jerr != nil || rec.Exit != -1 {
+		t.Errorf("got %q (%v, %v), want exit -1", data, err, jerr)
+	}
+}
+
 // A TODD_DEADLINE that is no duration denies every edit, before anything
 // runs: without it no check can end in time (#82).
 func TestBadDeadlineDenied(t *testing.T) {
