@@ -1142,6 +1142,7 @@ func LoadConfig() Config {
 		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
 		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
 		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
+		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
 	})
 }
 
