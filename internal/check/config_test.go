@@ -105,6 +105,23 @@ func TestCheckAppendsMetricsLine(t *testing.T) {
 	}
 }
 
+// A checkpoint appends one line too, with its base instead of a file.
+func TestCheckTreeAppendsMetricsLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "metrics.jsonl")
+	c := ConfigFrom([]string{"TODD_METRICS=" + path})
+
+	CheckTree(nil, c, t.TempDir(), "HEAD")
+
+	data, _ := os.ReadFile(path)
+	var rec struct {
+		Msg, Base, Verdict, Cause string
+		Ms                        *int64
+	}
+	if err := json.Unmarshal(data, &rec); err != nil || rec.Msg != "checkpoint" || rec.Base != "HEAD" || rec.Verdict != "deny" || rec.Cause != "todd-error" || rec.Ms == nil {
+		t.Errorf("got %q (%v), want one checkpoint line: HEAD, deny, todd-error, ms", data, err)
+	}
+}
+
 // A TODD_DEADLINE that is no duration denies every edit, before anything
 // runs: without it no check can end in time (#82).
 func TestBadDeadlineDenied(t *testing.T) {
