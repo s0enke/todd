@@ -1049,8 +1049,7 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 			return
 		}
 		set[file] = mutated
-		var r lang.Result
-		r, _, problems[i] = unitsResult(l, c, root, set, units(m))
+		r := mutantResult(problems, i, l, c, root, set, units, m)
 		out[i] = r != lang.Green
 	})
 	for _, problem := range problems {
@@ -1059,6 +1058,12 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 		}
 	}
 	return out, ""
+}
+
+func mutantResult(problems []string, i int, l lang.Language, c Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
+	var r lang.Result
+	r, _, problems[i] = unitsResult(l, c, root, set, units(m))
+	return r
 }
 
 // mutantSet runs the mutation tool on the production files of package pkg
