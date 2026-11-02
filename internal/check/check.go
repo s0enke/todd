@@ -82,9 +82,32 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 		return judge.Allow("green")
 	}
 	// The base is HEAD until #280. From red, the whole change since the
-	// base meets the over-implemented rule.
+	// base meets the over-implemented rule. With no test changed, or changed
+	// tests that pass on the base's production code, it is a refactor and
+	// meets the untested-change rule (Q74).
+	before := judge.State{Result: lang.Red}
+	if len(cycle.ChangedFiles(l, root, lang.Test)) == 0 || baseGreen(l, c, root) {
+		before.Result = lang.Green
+	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(l, c, root, file, files[file], judge.State{Result: lang.Red})
+	return checkRed(l, c, root, file, files[file], before)
+}
+
+// baseGreen says the tests as they are pass on the base's production code,
+// as a production edit on a green tree (Q74). A problem is not green: the
+// checks after it report it. ponytail: a new production file is emptied, not
+// removed; an empty file that builds reads as absent, one that does not is
+// red, as a test of missing code is.
+func baseGreen(l lang.Language, c Config, root string) bool {
+	base := map[string]string{}
+	for f := range cycle.ChangedFiles(l, root, lang.Production) {
+		show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(f))
+		show.Dir = root
+		head, _ := show.Output() // a new file: none
+		base[f] = string(head)
+	}
+	s, _ := shadowUnits(l, c, root, base, false)
+	return s.Result == lang.Green
 }
 
 func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verdict {

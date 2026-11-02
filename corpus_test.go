@@ -167,8 +167,9 @@ func TestCorpusIntegrity(t *testing.T) {
 
 // checkpointCauses are the causes a checkpoint gives (#276). A deny step
 // with one of them, written as a dirty tree on HEAD, gets the same deny
-// from check.CheckTree.
-var checkpointCauses = []string{"over-implemented"}
+// from check.CheckTree. Untested-change: a production change with no test
+// file changed since the base is a refactor (Q74).
+var checkpointCauses = []string{"over-implemented", "untested-change"}
 
 func TestCheckpointCorpus(t *testing.T) {
 	catalogue, ids := readCatalogue(t)
