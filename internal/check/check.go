@@ -818,8 +818,9 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	}
 	production, tested := false, false
 	for _, e := range entries {
-		production = production || (!e.IsDir() && l.Classify(e.Name()) == lang.Production)
-		tested = tested || l.Classify(e.Name()) == lang.Test
+		kind := l.Classify(filepath.Join(pkg, e.Name())) // by path: PHP's tests are what is under tests/
+		production = production || (!e.IsDir() && kind == lang.Production)
+		tested = tested || kind == lang.Test
 	}
 	if !production {
 		return testOnlyRefactor(l, c, root, file, content)

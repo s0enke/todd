@@ -23,6 +23,16 @@ func TestClassify(t *testing.T) {
 	}
 }
 
+// PHP has no package graph to list: classes load at run time. No deps means
+// every unit is affected (#285).
+func TestNoPackageDeps(t *testing.T) {
+	stdout, _ := exec.Command((PHP{}).DepsCommand()[0], (PHP{}).DepsCommand()[1:]...).Output()
+
+	if deps, err := (PHP{}).ParseDeps(stdout); err == nil {
+		t.Errorf("got deps %v, want an error", deps)
+	}
+}
+
 // Files git ignores and does not track (vendor/, caches) are no code of the
 // project: git is the oracle. Tracked files keep the path rules.
 func TestClassifyIgnored(t *testing.T) {
