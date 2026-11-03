@@ -112,11 +112,11 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 	mark := filepath.Join(t.TempDir(), "other-ran")
 	t.Setenv("TODD_MARK", mark)
 	root := committed(t, map[string]string{
-		"go.mod":                 "module example.com/calc\n\ngo 1.24\n",
-		".gitignore":             ".env\n",
-		"calc/calc.go":           "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc/calc_test.go":      "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-		"other/other_test.go":    "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+		"go.mod":              "module example.com/calc\n\ngo 1.24\n",
+		".gitignore":          ".env\n",
+		"calc/calc.go":        "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc/calc_test.go":   "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
 	})
 	writeFile(t, filepath.Join(root, ".env"), "SECRET=x\n")
 	writeFile(t, filepath.Join(root, "calc", "calc.go"), "package calc\n\nfunc Add(a, b int) int { return b + a }\n")
