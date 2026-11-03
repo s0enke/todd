@@ -107,3 +107,24 @@ func TestShapeCompare(t *testing.T) {
 		})
 	}
 }
+
+// The skeleton holds the package clause and every //go: directive, also one
+// that is no declaration's doc comment, like a build constraint.
+func TestShapeSkeletonPackageAndBuildConstraint(t *testing.T) {
+	base := shape(t, "//go:build linux\n\n"+shapeSrc)
+	for _, c := range []struct{ name, src string }{
+		{"package", "//go:build linux\n\n" + strings.Replace(shapeSrc, "package calc", "package calc2", 1)},
+		{"build constraint", "//go:build darwin\n\n" + shapeSrc},
+	} {
+		if got := shape(t, c.src); got.Skeleton == base.Skeleton {
+			t.Errorf("%s change left the skeleton unchanged", c.name)
+		}
+	}
+}
+
+// Source that does not parse has no shape.
+func TestShapeBrokenSource(t *testing.T) {
+	if _, err := (Go{}).Shape([]byte("package")); err == nil {
+		t.Error("broken source: want an error")
+	}
+}
