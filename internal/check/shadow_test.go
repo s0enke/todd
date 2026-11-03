@@ -46,6 +46,19 @@ func TestShadowCopyLeavesOutGit(t *testing.T) {
 	}
 }
 
+// A shadow copy that fails leaves no temp folder behind.
+func TestShadowCopyFailsClean(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+
+	if _, err := shadowCopy(filepath.Join(tmp, "gone")); err == nil {
+		t.Fatal("got no error for a root that is not there")
+	}
+	if left, _ := filepath.Glob(filepath.Join(tmp, "todd-shadow-*")); len(left) > 0 {
+		t.Errorf("left %v", left)
+	}
+}
+
 // The vendor folder an adapter names stays out of the shadow copy: the exec
 // prefix mounts it (#287). Without a name it is copied, as Go's vendor/.
 func TestShadowCopyLeavesOutVendor(t *testing.T) {
