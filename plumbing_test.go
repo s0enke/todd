@@ -1660,3 +1660,38 @@ func TestProdEditTwiceReusesMutationReports(t *testing.T) {
 		t.Errorf("second check: %d mutation-tool runs (first: %d), want none", n, ran)
 	}
 }
+
+// A mutation-tool call that failed or timed out is not stored (#350): the
+// next check runs it again and judges the edit.
+func TestMutationToolCallNotStoredUnlessItEnds(t *testing.T) {
+	t.Parallel()
+	for name, first := range map[string]struct{ do, limit string }{
+		"failed":    {"exit 1", "60s"},
+		"timed out": {"exec sleep 60", "3s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := fixture(t, map[string]string{
+				"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",
+				"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
+			})
+			state := t.TempDir()
+			path := filepath.Join(state, "marks")
+			prefix := filepath.Join(state, "prefix.sh")
+			write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo >> \""+path+"\"\n  if [ ! -e \""+state+"/once\" ]; then touch \""+state+"/once\"; "+first.do+"; fi ;;\nesac\nexec \"$@\"\n")
+			if err := os.Chmod(prefix, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cache := "TODD_CACHE=" + t.TempDir()
+			green := "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n"
+			todd(t, dir, green, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=" + first.limit, "TODD_EXEC=" + prefix, cache}, "check", dir, "calc.go")
+
+			stdout, _ := todd(t, dir, green, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + prefix, cache}, "check", dir, "calc.go")
+
+			var got struct{ Verdict, Cause string }
+			if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" || marks(t, path) != 2 {
+				t.Errorf("second check %s after %d mutation-tool runs, want allow after 2 (%v)", stdout, marks(t, path), err)
+			}
+		})
+	}
+}
