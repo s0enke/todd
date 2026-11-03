@@ -41,7 +41,7 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
 	}
 	c.until = time.Now().Add(limit)
-	c.outcomes = &outcomeCache{}
+	c.outcomes = &outcomeCache{l: l, root: root}
 	c = withRoot(c, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.until) {
@@ -1159,17 +1159,40 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 	return out, ""
 }
 
-// mutantSet runs the mutation tool on the production files of package pkg
-// in a shadow copy of root (with files set) and returns the mutants parse
-// reads from its report; only the
-// functions funcs unless nil.
+// mutantSet is the mutants parse reads from the report of the mutation
+// tool's run on the production files of package pkg in a shadow copy of
+// root (with files set); only the functions funcs unless nil. The report
+// goes through the check's outcome cache: a call stored before does not
+// run again; a call is stored only once its report reads, so a timeout, a
+// failure or an unreadable report runs again (#350, Q74).
 func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	oc := c.outcomes.start(c)
+	slices.Sort(funcs) // the same call, the same command (#347)
+	command := func(string) []string {
+		argv, _ := l.Mutation(pkg, funcs)
+		return argv
+	}
+	if b, ok := oc.Report(files, command); ok {
+		return mutantsIn(parse, b)
+	}
+	b, problem := mutationReport(l, c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, problem
+	}
+	set, problem := mutantsIn(parse, b)
+	if problem == "" {
+		oc.PutReport(files, command, b)
+	}
+	return set, problem
+}
+
+// mutationReport is the report of mutantSet's tool run.
+func mutationReport(l lang.Language, c Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	slices.Sort(funcs) // the same call, the same command (#347)
 	argv, report := l.Mutation(pkg, funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -1196,6 +1219,11 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 	if err != nil {
 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
 	}
+	return b, ""
+}
+
+// mutantsIn are the mutants parse reads from report b.
+func mutantsIn(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant]bool, string) {
 	mutants, err := parse(b)
 	if err != nil {
 		return nil, "todd could not read the mutation report (" + err.Error() + ")"

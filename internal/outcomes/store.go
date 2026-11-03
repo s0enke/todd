@@ -72,6 +72,24 @@ func (s *Store) Get(key [32]byte) (Outcome, bool) {
 	return o, true
 }
 
+// Report is the report stored for key, as written; a miss when none can be
+// read.
+func (s *Store) Report(key [32]byte) ([]byte, bool) {
+	if s == nil {
+		return nil, false
+	}
+	b, _, err := s.c.GetBytes(key)
+	return b, err == nil
+}
+
+// PutReport stores report for key. A failed write is dropped: the next try
+// runs again.
+func (s *Store) PutReport(key [32]byte, report []byte) {
+	if s != nil {
+		_ = s.c.PutBytes(key, report)
+	}
+}
+
 // Put stores o for key, unless it is a timeout, no result or zero tests
 // (which Parse also gives for output it can't read): those run again. A
 // failed write is dropped: the next try runs again.
