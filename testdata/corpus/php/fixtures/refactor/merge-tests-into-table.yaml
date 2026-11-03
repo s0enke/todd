@@ -1,0 +1,28 @@
+base: pair
+steps:
+  - file: tests/Unit/CalcTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Calc.php';
+
+      use Codeception\Attribute\DataProvider;
+      use Kata\Calc;
+
+      final class CalcTest extends \Codeception\Test\Unit
+      {
+          public static function ops(): array
+          {
+              return [
+                  'add' => [Calc::add(...), 2, 3, 5],
+                  'sub' => [Calc::sub(...), 5, 3, 2],
+              ];
+          }
+
+          #[DataProvider('ops')]
+          public function testOps(\Closure $op, int $a, int $b, int $want): void
+          {
+              $this->assertSame($want, $op($a, $b));
+          }
+      }

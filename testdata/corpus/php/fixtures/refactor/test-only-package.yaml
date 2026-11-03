@@ -1,0 +1,23 @@
+base: calc
+files:
+  # Tests calc from outside, like an end-to-end suite: a test dir with no
+  # production code of its own.
+  tests/Unit/E2E/AddTest.php: |
+    <?php
+    namespace Tests\Unit\E2E;
+
+    require_once __DIR__ . '/../../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class AddTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            $this->assertSame(5, Calc::add(2, 3));
+        }
+    }
+steps:
+  - file: tests/Unit/E2E/AddTest.php
+    old: "function testAdds("
+    new: "function testAddsFromOutside("
