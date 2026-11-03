@@ -104,6 +104,13 @@ type Parser interface {
 	ParseSources(stdout []byte) (map[string]Parsed, error)
 }
 
+// DiffMutator is an adapter whose mutation tool can mutate only the lines
+// `git diff HEAD` changes (#361, ADR 0010).
+type DiffMutator interface {
+	// DiffMutation is Mutation of the package in dir on those lines only.
+	DiffMutation(dir string) (argv []string, report string)
+}
+
 // Language is a language adapter.
 type Language interface {
 	// Classify says what the file at path is.
