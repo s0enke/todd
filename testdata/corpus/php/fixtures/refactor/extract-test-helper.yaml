@@ -1,0 +1,28 @@
+base: pair
+steps:
+  - file: tests/Unit/CalcTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Calc.php';
+
+      use Kata\Calc;
+
+      final class CalcTest extends \Codeception\Test\Unit
+      {
+          private function eq(int $got, int $want): void
+          {
+              $this->assertSame($want, $got);
+          }
+
+          public function testAdds(): void
+          {
+              $this->eq(Calc::add(2, 3), 5);
+          }
+
+          public function testSubs(): void
+          {
+              $this->eq(Calc::sub(5, 3), 2);
+          }
+      }

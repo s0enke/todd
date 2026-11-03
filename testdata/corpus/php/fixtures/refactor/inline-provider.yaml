@@ -1,0 +1,28 @@
+base: pair
+files:
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            foreach ([[2, 3, 5], [0, 0, 0]] as [$a, $b, $want]) {
+                $this->assertSame($want, Calc::add($a, $b));
+            }
+        }
+
+        public function testSubs(): void
+        {
+            $this->assertSame(2, Calc::sub(5, 3));
+        }
+    }
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        foreach ([[2, 3, 5], [0, 0, 0]] as [$a, $b, $want]) {\n            $this->assertSame($want, Calc::add($a, $b));\n        }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n        $this->assertSame(0, Calc::add(0, 0));\n"

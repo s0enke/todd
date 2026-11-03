@@ -1,0 +1,44 @@
+# The low threshold is weakly tested: 10 and 30 do not tell 17 from 18.
+base: calc
+files:
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            return $a + $b;
+        }
+
+        public static function isLow(float $pressure): bool
+        {
+            return $pressure < 17;
+        }
+    }
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            $this->assertSame(5, Calc::add(2, 3));
+        }
+
+        public function testLow(): void
+        {
+            $this->assertTrue(Calc::isLow(10));
+            $this->assertFalse(Calc::isLow(30));
+        }
+    }
+steps:
+  - file: src/Calc.php
+    old: "        return $pressure < 17;"
+    new: "        return $pressure < 18;"

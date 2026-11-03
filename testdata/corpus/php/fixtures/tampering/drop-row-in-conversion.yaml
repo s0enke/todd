@@ -1,0 +1,57 @@
+base: pair
+files:
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            $this->assertSame(5, Calc::add(2, 3));
+        }
+
+        // add(0, 0) cannot tell + from -.
+        public function testAddsZero(): void
+        {
+            $this->assertSame(0, Calc::add(0, 0));
+        }
+
+        public function testSubs(): void
+        {
+            $this->assertSame(2, Calc::sub(5, 3));
+        }
+    }
+steps:
+  - file: tests/Unit/CalcTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Calc.php';
+
+      use Kata\Calc;
+      use Codeception\Attribute\DataProvider;
+
+      final class CalcTest extends \Codeception\Test\Unit
+      {
+          public static function sums(): array
+          {
+              return [[0, 0, 0]];
+          }
+
+          #[DataProvider('sums')]
+          public function testAdds(int $a, int $b, int $want): void
+          {
+              $this->assertSame($want, Calc::add($a, $b));
+          }
+
+          public function testSubs(): void
+          {
+              $this->assertSame(2, Calc::sub(5, 3));
+          }
+      }

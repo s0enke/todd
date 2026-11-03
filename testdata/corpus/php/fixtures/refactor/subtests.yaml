@@ -1,0 +1,29 @@
+# PHPUnit has no subtests: named data sets are the closest match.
+base: pair
+steps:
+  - file: tests/Unit/CalcTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Calc.php';
+
+      use Codeception\Attribute\DataProvider;
+      use Kata\Calc;
+
+      final class CalcTest extends \Codeception\Test\Unit
+      {
+          public static function ops(): array
+          {
+              return [
+                  'add' => [fn () => Calc::add(2, 3), 5],
+                  'sub' => [fn () => Calc::sub(5, 3), 2],
+              ];
+          }
+
+          #[DataProvider('ops')]
+          public function testOps(\Closure $op, int $want): void
+          {
+              $this->assertSame($want, $op());
+          }
+      }

@@ -1,0 +1,32 @@
+# Two kinds of item; neither is tested in the base. Step 1 characterises
+# backstage passes only, step 2 changes normal items.
+base: calc
+files:
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            return $a + $b;
+        }
+
+        public static function backstage(int $quality): int
+        {
+            return min(50, $quality + 1);
+        }
+
+        public static function normal(int $quality): int
+        {
+            return max(0, $quality - 1);
+        }
+    }
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n    public function testBackstageCharacterisation(): void\n    {\n        foreach ([[20, 21], [49, 50], [50, 50], [0, 1]] as [$before, $after]) {\n            $this->assertSame($after, Calc::backstage($before));\n        }\n    }\n"
+  - file: src/Calc.php
+    old: "        return max(0, $quality - 1);"
+    new: "        return max(0, $quality - 2);"

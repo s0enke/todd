@@ -8,6 +8,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"io"
 	"maps"
 	"os/exec"
@@ -106,6 +107,16 @@ func (PHP) NamedTestsCommand(_ string, tests []string) []string {
 	return codecept(`:(?:` + strings.Join(alts, "|") + `)(?: |$)`)
 }
 
+// DepsCommand lists nothing: PHP has no package graph, classes load at run
+// time. ponytail: it still runs once per listing; an import graph from the
+// parser (use statements, require) would narrow the affected units.
+func (PHP) DepsCommand() []string { return []string{"true"} }
+
+// ParseDeps: no deps, so every unit is affected.
+func (PHP) ParseDeps([]byte) (map[string][]string, error) {
+	return nil, errors.New("PHP has no package graph")
+}
+
 // codecept is TestCommand for only the tests whose "Class:method" matches
 // the PCRE filter. Codeception 5.3.7 rejects --filter without a suite, so
 // the filter goes in the suite argument (":/filter/", all suites). Its
@@ -130,8 +141,9 @@ func (PHP) Units(_ string, only []lang.Unit) *lang.Analysis {
 
 // ParseUnits reads Units' tar: each unit of the JUnit report, failed or
 // not, and the lines it ran by path from the project root. A coverage file
-// names its path from the common source directory (index.xml).
-// ponytail: no Packages yet (#286); no output gives no units.
+// names its path from the common source directory (index.xml). A unit's
+// package is its test class, mapped to its file: a dir holds many classes.
+// No output gives no units.
 func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	files := map[string][]byte{}
 	r := tar.NewReader(bytes.NewReader(stdout))
@@ -169,7 +181,17 @@ func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 		}
 	}
 	results := p.UnitResults(files["junit.xml"])
-	var m lang.CoverageMap
+	var report struct {
+		Cases []struct {
+			Class string `xml:"class,attr"`
+			File  string `xml:"file,attr"`
+		} `xml:"testsuite>testcase"`
+	}
+	_ = xml.Unmarshal(files["junit.xml"], &report) // no report: no packages
+	m := lang.CoverageMap{Packages: map[string]string{}}
+	for _, c := range report.Cases {
+		m.Packages[c.Class] = strings.TrimPrefix(c.File, root+"/")
+	}
 	for _, k := range slices.SortedFunc(maps.Keys(results), func(a, b [2]string) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
 		m.Units = append(m.Units, lang.Unit{Package: k[0], Test: k[1], Ran: ran[k], Failed: !results[k]})
 	}

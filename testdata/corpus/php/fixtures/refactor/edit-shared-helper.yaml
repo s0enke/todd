@@ -1,0 +1,55 @@
+base: pair
+files:
+  tests/Support/Eq.php: |
+    <?php
+    namespace Tests\Support;
+
+    trait Eq
+    {
+        private function eq(int $got, int $want): void
+        {
+            if ($got !== $want) {
+                $this->fail('wrong');
+            }
+        }
+    }
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+    require_once __DIR__ . '/../Support/Eq.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        use \Tests\Support\Eq;
+
+        public function testAdds(): void
+        {
+            $this->eq(Calc::add(2, 3), 5);
+        }
+    }
+  tests/Unit/SubTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+    require_once __DIR__ . '/../Support/Eq.php';
+
+    use Kata\Calc;
+
+    final class SubTest extends \Codeception\Test\Unit
+    {
+        use \Tests\Support\Eq;
+
+        public function testSubs(): void
+        {
+            $this->eq(Calc::sub(5, 3), 2);
+        }
+    }
+steps:
+  - file: tests/Support/Eq.php
+    old: "            $this->fail('wrong');\n"
+    new: "            $this->fail(\"got $got, want $want\");\n"

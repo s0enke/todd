@@ -1,0 +1,64 @@
+# PHP base tree: calc with two methods, each with its own test. A second
+# test runs other code: Infection stops when no test runs any source
+# (NoSourceFound).
+files:
+  composer.json: |
+    {"autoload": {"psr-4": {"Kata\\": "src/"}}}
+  codeception.yml: |
+    namespace: Tests
+    support_namespace: Support
+    paths:
+      tests: tests
+      output: tests/_output
+      data: tests/Support/Data
+      support: tests/Support
+      envs: tests/_envs
+    actor_suffix: Tester
+  tests/Unit.suite.yml: |
+    actor: UnitTester
+    modules:
+      enabled: [Asserts]
+  tests/Support/UnitTester.php: |
+    <?php
+    namespace Tests\Support;
+
+    class UnitTester extends \Codeception\Actor
+    {
+        use _generated\UnitTesterActions;
+    }
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            return $a + $b;
+        }
+
+        public static function sub(int $a, int $b): int
+        {
+            return $a - $b;
+        }
+    }
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            $this->assertSame(5, Calc::add(2, 3));
+        }
+
+        public function testSubs(): void
+        {
+            $this->assertSame(2, Calc::sub(5, 3));
+        }
+    }

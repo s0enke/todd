@@ -1,0 +1,35 @@
+base: calc
+files:
+  # A weak check: mutants of add survive before the edit already.
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            $s = $a;
+            $s += $b;
+            return $s;
+        }
+    }
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            $this->assertGreaterThanOrEqual(0, Calc::add(2, 3));
+        }
+    }
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "function testAdds("
+    new: "function testAddsIsNotNegative("

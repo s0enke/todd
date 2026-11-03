@@ -1,0 +1,21 @@
+base: calc
+files:
+  # More mutants than `return $a + $b` (one mutant, which `>= 0` still
+  # kills): the weaker check must let some of them escape.
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            $s = $a;
+            $s += $b;
+            return $s;
+        }
+    }
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "$this->assertSame(5, Calc::add(2, 3));"
+    new: "$this->assertGreaterThanOrEqual(0, Calc::add(2, 3));"
