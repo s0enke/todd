@@ -1670,3 +1670,81 @@ func TestMutationToolCallNotStoredUnlessItEnds(t *testing.T) {
 		})
 	}
 }
+
+// The same production edit to green checked twice (#349): the second check
+// takes each pass-2 run from the store, logs it as a stored run, and gives
+// the same verdict. Check 1 runs TestA and TestB together; check 2 plans
+// TestB, the last to detect, alone, and takes check 1's run of both. A check
+// with an empty store then runs only TestB: the stored run kept it as the
+// killer (Q68).
+func TestProdEditTwiceReusesPass2Runs(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // its own killers store
+	marked := func(pkg, test, body string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + test + "(t *testing.T) {\n\tif os.Getenv(\"MUTANT_RUN\") != \"\" {\n\t\tf, err := os.OpenFile(os.Getenv(\"MARKS\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\t\tif err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t\tdefer f.Close()\n\t\tif _, err := f.WriteString(t.Name() + \"\\n\"); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n" + body + "}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return 0 }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAddRuns(t *testing.T) { _ = Add(2, 3) }\n",
+		"a/a_test.go":  marked("a", "TestA", "\t_ = calc.Add(2, 3)\n"),
+		"b/b_test.go":  marked("b", "TestB", "\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"),
+	})
+	impl := "package calc\n\n// Add is the sum.\nfunc Add(a, b int) int { return a + b }\n"
+	marks := filepath.Join(t.TempDir(), "marks")
+	// A mutant of Add is in the copy only while mutants run.
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\nif grep -q 'Add is the sum' calc.go && ! grep -q 'return a + b' calc.go; then export MUTANT_RUN=1; fi\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	metrics := filepath.Join(t.TempDir(), "metrics")
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "MARKS=" + marks}
+	ran := func() []string {
+		t.Helper()
+		b, err := os.ReadFile(marks)
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		_ = os.Remove(marks)
+		return slices.Compact(slices.Sorted(slices.Values(strings.Fields(string(b)))))
+	}
+	cache := "TODD_CACHE=" + t.TempDir()
+
+	first, _ := todd(t, dir, impl, append(env, cache), "check", dir, "calc.go")
+	if got := ran(); !slices.Equal(got, []string{"TestA", "TestB"}) {
+		t.Fatalf("first check %s: second pass ran %v, want TestA and TestB", first, got)
+	}
+	second, _ := todd(t, dir, impl, append(env, cache, "TODD_METRICS="+metrics), "check", dir, "calc.go")
+
+	if second != first {
+		t.Errorf("second check %s, want the first's %s", second, first)
+	}
+	if got := ran(); len(got) != 0 {
+		t.Errorf("second check: second pass ran %v, want none", got)
+	}
+	b, err := os.ReadFile(metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var rec struct{ Msg string }
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("metrics line %q: %v", line, err)
+		}
+		if rec.Msg == "stored run" {
+			stored++
+		}
+	}
+	if stored == 0 {
+		t.Error("second check logged no stored run")
+	}
+	empty := "TODD_CACHE=" + t.TempDir()
+	todd(t, dir, impl, append(env, empty), "check", dir, "calc.go")
+	if got := ran(); !slices.Equal(got, []string{"TestB"}) {
+		t.Errorf("check with an empty store: second pass ran %v, want only TestB, kept as the killer by the stored run", got)
+	}
+	todd(t, dir, impl, append(env, empty), "check", dir, "calc.go")
+	if got := ran(); len(got) != 0 {
+		t.Errorf("check after it: second pass ran %v, want none (TestB's run alone is stored)", got)
+	}
+}

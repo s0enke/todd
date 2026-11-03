@@ -378,8 +378,10 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	}
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
+	fulls := make([]covcache.Plan, len(mutants)) // without the hint: what a check runs before it knows a killer (#349)
 	for i, m := range mutants {
-		plans[i] = covcache.PlanFor(cov, atStatement(l, []byte(files[filepath.Clean(m.File)]), m), killers[m.ID])
+		at := atStatement(l, []byte(files[filepath.Clean(m.File)]), m)
+		plans[i], fulls[i] = covcache.PlanFor(cov, at, killers[m.ID]), covcache.PlanFor(cov, at, [2]string{})
 	}
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
@@ -405,13 +407,17 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			set := maps.Clone(files)
 			set[filepath.Clean(m.File)] = mutated
 			if p.Alone != nil {
-				result, results, problem := unitsResult(l, c, root, set, p.Alone)
+				if o, ok := storedUnits(l, c, set, fulls[i].Rest); ok { // all its units at once, stored before the hint
+					survives[i], detected[i] = o.Result == lang.Green, covcache.FirstFailed(fulls[i].Among, o.Units)
+					return
+				}
+				result, results, problem := unitsOutcome(l, c, root, set, p.Alone)
 				if problem != "" || result != lang.Green {
 					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
 					return
 				}
 			}
-			result, results, problem := unitsResult(l, c, root, set, p.Rest)
+			result, results, problem := unitsOutcome(l, c, root, set, p.Rest)
 			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
 		}()
 	}
