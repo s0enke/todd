@@ -100,6 +100,24 @@ func TestPHPSuitesFromConfig(t *testing.T) {
 			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
 		}
 	})
+	// A second checkpoint rebuilds the map of the first in part.
+	t.Run("checkpoint twice", func(t *testing.T) {
+		t.Parallel()
+		dir := gitRepo(t, files)
+		decoyVendor(t, dir)
+		p := php.New(dir)
+		p.Suites = "dieter"
+		c := check.ConfigFrom(append(corpusEnv, phpExec))
+		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $a, int $b): int\n    {\n        return $b + $a;\n    }\n}\n")
+		check.CheckTree(p, c, dir, "HEAD")
+		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $x, int $y): int\n    {\n        return $y + $x;\n    }\n}\n")
+
+		got := check.CheckTree(p, c, dir, "HEAD")
+
+		if got.Verdict != "allow" {
+			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
+		}
+	})
 }
 
 // Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on

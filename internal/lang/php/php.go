@@ -138,7 +138,7 @@ func (p PHP) Units(_ string, only []lang.Unit) *lang.Analysis {
 		`-o 'coverage: {enabled: true, include: ["./*"], exclude: ["vendor/*", "tests/*"]}' --coverage-phpunit "$d/cov" "$@" >&2; ` +
 		`pwd > "$d/root"; tar -C "$d" -cf - .; rm -rf "$d"`, "sh"}
 	if only != nil {
-		argv = append(argv, ":/"+unitsFilter(only)+"/")
+		argv = append(argv, p.Suites+":/"+unitsFilter(only)+"/")
 	} else {
 		argv = append(argv, p.Suites)
 	}
