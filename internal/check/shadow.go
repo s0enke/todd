@@ -29,8 +29,10 @@ func shadowCopy(root string, vendor ...string) (string, error) {
 		case d.IsDir() && d.Name() == ".git":
 			return filepath.SkipDir
 		case d.Name() == ".git": // a linked worktree's gitdir file: skip it
-		case d.IsDir() && len(vendor) > 0 && rel == vendor[0]:
-			return filepath.SkipDir
+		case len(vendor) > 0 && rel == vendor[0]: // a folder or a link to one
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
 		case d.IsDir():
 			return os.MkdirAll(target, info.Mode().Perm()|0o700)
 		case d.Type()&fs.ModeSymlink != 0:
