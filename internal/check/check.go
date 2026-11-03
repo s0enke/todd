@@ -80,6 +80,15 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	if verify.Run() != nil {
 		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
 	}
+	// A changed lock file: the mounted vendor folder may not match it (#287).
+	// ponytail: an untracked lock file is not in git's diff.
+	if v, ok := l.(lang.Vendored); ok {
+		dir, lock := v.Vendor()
+		var differs *exec.ExitError
+		if err := exec.Command("git", "-C", root, "diff", "--quiet", base, "--", lock).Run(); errors.As(err, &differs) && differs.ExitCode() == 1 {
+			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
+		}
+	}
 	r, _, problem := shadowResult(l, c, root, nil)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)

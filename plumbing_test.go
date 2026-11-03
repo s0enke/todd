@@ -1598,6 +1598,20 @@ func TestCheckGivesPrefixTheRoot(t *testing.T) {
 	}
 }
 
+// A PHP checkpoint on a tree whose composer.lock differs from the base is
+// skipped, before any tool runs: the mounted vendor/ may not match it (#287).
+func TestPHPCheckpointSkipsChangedLock(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, map[string]string{"composer.json": "{}\n", "composer.lock": "{}\n", "src/Calc.php": "<?php\n"})
+	write(t, filepath.Join(dir, "composer.lock"), "{\"packages\": []}\n")
+
+	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, "TODD_EXEC=false")), dir, "HEAD")
+
+	if got.Verdict != "allow" || got.Cause != "skipped" || !strings.Contains(got.Reason, "composer.lock") {
+		t.Errorf("got %s %q (%s), want allow skipped naming composer.lock", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A PHP checkpoint runs its tests without vendor/ in the shadow copy: the
 // exec prefix mounts it (#287). This prefix reports green only when vendor/
 // is not there, and otherwise runs Codeception, which is not there either.
