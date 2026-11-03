@@ -248,11 +248,6 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	return judge.OverImplemented(left)
 }
 
-// survivors is survivorsWith, the mutation runs with files set.
-func survivors(l lang.Language, c Config, root string, files map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return survivorsWith(l, c, root, files, files, targets, keep)
-}
-
 // survivorsWith are the mutants of targets (package dir -> functions) on
 // lines keep accepts that no test detects, with files (path -> content) in
 // place: first each package's own tests, in a mutation run with mutated set
