@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/php"
 )
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
@@ -408,6 +409,37 @@ func TestScanSymlink(t *testing.T) {
 	}
 	if got.Files["lib64"] == got.Files["lib/x.txt"] || got.Files["lib64"] == "" {
 		t.Errorf("hashes %v", got.Files)
+	}
+}
+
+// The adapter's vendor folder is not the project's code: the exec prefix
+// mounts or links it into the shadow copy during a run (#286).
+func TestScanLeavesOutVendor(t *testing.T) {
+	for name, vendor := range map[string]func(root string) error{
+		"link": func(root string) error { return os.Symlink("/opt/vendor", filepath.Join(root, "vendor")) },
+		"dir": func(root string) error {
+			return os.MkdirAll(filepath.Join(root, "vendor", "bin"), 0o755)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, "x.txt"), []byte("x"), 0o644); err != nil { // walked after vendor
+				t.Fatal(err)
+			}
+			if err := vendor(root); err != nil {
+				t.Fatal(err)
+			}
+			_ = os.WriteFile(filepath.Join(root, "vendor", "bin", "codecept"), []byte("x"), 0o644) // only into the dir
+
+			got, err := Scan(root, php.PHP{})
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			if files := slices.Sorted(maps.Keys(got.Files)); !slices.Equal(files, []string{"x.txt"}) {
+				t.Errorf("files %v", files)
+			}
+		})
 	}
 }
 

@@ -50,10 +50,16 @@ type Shaper interface {
 
 // Scan reads the tree under root: every file, the shape of each
 // production file, and the tests and the rest of each test file (#227).
+// A lang.Vendored adapter's folder is left out: the exec prefix mounts it
+// during a run (#286).
 func Scan(root string, l Shaper) (Tree, error) {
 	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}}
+	var vendor string
+	if v, ok := l.(lang.Vendored); ok {
+		vendor, _ = v.Vendor()
+	}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil {
 			return err
 		}
 		rel, err := filepath.Rel(root, path)
@@ -61,6 +67,12 @@ func Scan(root string, l Shaper) (Tree, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if rel == vendor && d.IsDir() {
+			return fs.SkipDir
+		}
+		if rel == vendor || d.IsDir() {
+			return nil
+		}
 		if d.Type()&fs.ModeSymlink != 0 { // by its target: it may be a directory
 			target, err := os.Readlink(path)
 			sum := sha256.Sum256([]byte("symlink " + target))
