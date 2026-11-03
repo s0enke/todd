@@ -89,6 +89,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
 		}
 	}
+	headMap(l, c, root)
 	r, _, problem := shadowResult(l, c, root, nil)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -120,17 +121,11 @@ func testsSinceBase(l lang.Language, c Config, root string) judge.Verdict {
 	if len(tests) == 0 {
 		return judge.Allow("green")
 	}
-	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	defer func() { _ = os.RemoveAll(wt) }()
-	add := exec.Command("git", "worktree", "add", "--detach", wt, "HEAD")
-	add.Dir = root
-	if out, err := add.CombinedOutput(); err != nil {
-		return judge.Denied("todd-error", "git could not check out the base ("+strings.TrimSpace(string(out))+")")
+	base, done, problem := worktree(root, "HEAD")
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
 	}
-	defer func() { _ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run() }()
-	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output() // the worktree add ran: git knows root
-	base := filepath.Join(wt, strings.TrimSpace(string(rel)))
-	defer covcache.Drop(base) // the cache is keyed by the root, new each time
+	defer done()
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		if verdict = checkTest(l, c, base, f, tests[f]); verdict.Verdict != "allow" {
@@ -141,6 +136,45 @@ func testsSinceBase(l lang.Language, c Config, root string) judge.Verdict {
 		_ = os.WriteFile(filepath.Join(base, f), []byte(tests[f]), 0o644)
 	}
 	return verdict
+}
+
+// worktree checks treeish out into a new git worktree of the repo at root:
+// the dir of root in it, and done, which removes it and its caches.
+func worktree(root, treeish string) (dir string, done func(), problem string) {
+	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
+	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
+	add.Dir = root
+	if out, err := add.CombinedOutput(); err != nil {
+		_ = os.RemoveAll(wt)
+		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
+	}
+	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output() // the worktree add ran: git knows root
+	dir = filepath.Join(wt, strings.TrimSpace(string(rel)))
+	return dir, func() {
+		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		_ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run()
+		_ = os.RemoveAll(wt)
+	}, ""
+}
+
+// headMap gives root a map of HEAD when it has none (#286): a checkpoint's
+// dirty tree never builds one, and without it every test runs. It is built
+// in a git worktree of HEAD, as on a clean tree. A problem leaves it out:
+// every test runs. ponytail: a map of an older HEAD stays, its stale units
+// run; #280 and #136 build one of another tree-ish.
+func headMap(l lang.Language, c Config, root string) {
+	if _, ok := covcache.LoadHead(root); ok {
+		return
+	}
+	base, done, problem := worktree(root, "HEAD")
+	if problem != "" {
+		return
+	}
+	defer done()
+	_, _ = beforeResult(l, c, base)
+	if head, ok := covcache.LoadHead(base); ok {
+		_ = covcache.SaveHead(root, head)
+	}
 }
 
 // baseGreen says the tests as they are pass on the base's production code,
