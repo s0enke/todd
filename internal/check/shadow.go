@@ -15,11 +15,21 @@ func shadowCopy(root string, vendor ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = copyTree(root, dst, vendor...)
+	if err != nil {
+		_ = os.RemoveAll(dst)
+		return "", err
+	}
+	return dst, nil
+}
+
+// copyTree copies src, a folder or a file, to dst as shadowCopy does.
+func copyTree(src, dst string, vendor ...string) error {
+	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(root, path)
+		rel, _ := filepath.Rel(src, path)
 		target := filepath.Join(dst, rel)
 		info, err := d.Info()
 		if err != nil {
@@ -50,9 +60,4 @@ func shadowCopy(root string, vendor ...string) (string, error) {
 		}
 		return nil // sockets, devices: skip
 	})
-	if err != nil {
-		_ = os.RemoveAll(dst)
-		return "", err
-	}
-	return dst, nil
 }
