@@ -1196,6 +1196,10 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 	if err != nil {
 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
 	}
+	return mutantsIn(parse, b)
+}
+
+func mutantsIn(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant]bool, string) {
 	mutants, err := parse(b)
 	if err != nil {
 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
