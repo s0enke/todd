@@ -42,11 +42,20 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 	}
 	c.until = time.Now().Add(limit)
 	c.outcomes = &outcomeCache{}
+	c = withRoot(c, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.until) {
 		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.deadline+"): raise it, and the hook's timeout above it")
 	}
 	return v
+}
+
+// withRoot is c that gives the exec prefix the project root as TODD_ROOT,
+// e.g. to mount vendor/ into the shadow copy (#287).
+func withRoot(c Config, root string) Config {
+	abs, _ := filepath.Abs(root) // ponytail: no working dir, no root; the prefix sees TODD_ROOT=
+	c.env = append(slices.Clip(c.env), "TODD_ROOT="+abs)
+	return c
 }
 
 // CheckTree judges a checkpoint: the working tree of the project at root
@@ -59,6 +68,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
+	c = withRoot(c, root)
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c
 		c.stdin = stdin
@@ -69,6 +79,15 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	verify.Dir = root
 	if verify.Run() != nil {
 		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
+	}
+	// A changed lock file: the mounted vendor folder may not match it (#287).
+	// ponytail: an untracked lock file is not in git's diff.
+	if v, ok := l.(lang.Vendored); ok {
+		dir, lock := v.Vendor()
+		var differs *exec.ExitError
+		if err := exec.Command("git", "-C", root, "diff", "--quiet", base, "--", lock).Run(); errors.As(err, &differs) && differs.ExitCode() == 1 {
+			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
+		}
 	}
 	r, _, problem := shadowResult(l, c, root, nil)
 	if problem != "" {
@@ -170,7 +189,8 @@ func PrintResult(l lang.Language, c Config, dir string) {
 		fmt.Fprintln(os.Stderr, "todd-error: todd found no project root at or above "+dir+": run todd inside a project (a go.mod marks one)")
 		os.Exit(1)
 	}
-	shadow, err := shadowCopy(dir)
+	c = withRoot(c, dir)
+	shadow, err := shadowCopy(dir, vendorOf(l)...)
 	if err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
 	} else {
@@ -383,7 +403,7 @@ func testUnits(l lang.Language, c Config, root string, files map[string]string) 
 // at the test timeout. The map is cached (#145): only the units the
 // changes since the cached map may affect run again.
 func coverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return lang.CoverageMap{}, false, problem
 	}
@@ -425,10 +445,20 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 	return cov, false, ""
 }
 
+// vendorOf is the folder of l's dependencies that the exec prefix mounts, for
+// shadowCopy; none if l is not lang.Vendored (#287).
+func vendorOf(l lang.Language) []string {
+	if v, ok := l.(lang.Vendored); ok {
+		dir, _ := v.Vendor()
+		return []string{dir}
+	}
+	return nil
+}
+
 // shadowWith copies root to a new shadow copy, with each of files (relative
-// path -> content) set. The caller removes it.
-func shadowWith(root string, files map[string]string) (shadow, problem string) {
-	shadow, err := shadowCopy(root)
+// path -> content) set, and vendor (vendorOf) left out. The caller removes it.
+func shadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
+	shadow, err := shadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
@@ -458,7 +488,7 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 // affected, red dirty tests do not end the runs: the affected tests run
 // too, so a production edit on red sees each test it breaks (Q67).
 func shadowUnits(l lang.Language, c Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return s, problem
 	}
@@ -534,7 +564,7 @@ func beforeResult(l lang.Language, c Config, root string) (judge.State, string) 
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
 		if cached, ok := covcache.Load(root); ok && problem == "" {
-			if shadow, err := shadowCopy(root); err == nil {
+			if shadow, err := shadowCopy(root, vendorOf(l)...); err == nil {
 				cached.Deps = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 				_ = os.RemoveAll(shadow)
 			}
@@ -585,7 +615,7 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 
 // namedResult runs only the tests of these names in a shadow copy of root.
 func namedResult(l lang.Language, c Config, root string, names []string) (r lang.Result, cause, problem string) {
-	shadow, problem := shadowWith(root, nil)
+	shadow, problem := shadowWith(root, nil, vendorOf(l)...)
 	if problem != "" {
 		return 0, "", problem
 	}
@@ -613,7 +643,7 @@ func unitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	if !c.until.IsZero() && !time.Now().Before(c.until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.deadline + ")"
 	}
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return r, cause, results, problem
 	}
@@ -952,7 +982,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		}
 	}
 	sort.Strings(names)
-	shadow, problem := shadowWith(root, nil)
+	shadow, problem := shadowWith(root, nil, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
@@ -1134,7 +1164,7 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 // reads from its report; only the
 // functions funcs unless nil.
 func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}

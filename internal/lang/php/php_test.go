@@ -23,6 +23,18 @@ func TestClassify(t *testing.T) {
 	}
 }
 
+// Composer's vendor/ is mounted by the exec prefix, pinned by composer.lock
+// (#287).
+func TestVendor(t *testing.T) {
+	v, ok := lang.Language(PHP{}).(lang.Vendored)
+	if !ok {
+		t.Fatal("PHP is not lang.Vendored")
+	}
+	if dir, lock := v.Vendor(); dir != "vendor" || lock != "composer.lock" {
+		t.Errorf("got %q, %q, want vendor, composer.lock", dir, lock)
+	}
+}
+
 // PHP has no package graph to list: classes load at run time. No deps means
 // every unit is affected (#285).
 func TestNoPackageDeps(t *testing.T) {

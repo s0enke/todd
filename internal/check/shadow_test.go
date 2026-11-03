@@ -45,3 +45,35 @@ func TestShadowCopyLeavesOutGit(t *testing.T) {
 		})
 	}
 }
+
+// The vendor folder an adapter names stays out of the shadow copy: the exec
+// prefix mounts it (#287). Without a name it is copied, as Go's vendor/.
+func TestShadowCopyLeavesOutVendor(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		vendor []string
+		copied bool
+	}{
+		{"named", []string{"vendor"}, false},
+		{"not named", nil, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, "vendor", "a"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "vendor", "a", "B.php"), []byte("<?php\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			shadow, err := shadowCopy(root, c.vendor...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = os.RemoveAll(shadow) }()
+			_, err = os.Lstat(filepath.Join(shadow, "vendor"))
+			if copied := err == nil; copied != c.copied {
+				t.Errorf("vendor/ in the shadow copy: %v, want %v", copied, c.copied)
+			}
+		})
+	}
+}

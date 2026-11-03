@@ -37,6 +37,16 @@ project's `.claude/settings.json` under `env`. If the command fails before any
 test runs (Docker unreachable, unknown service), todd denies with
 "test command failed (exit N): ..." and the last stderr lines.
 
+In a PHP project, todd does not copy `vendor/` into the temporary copies.
+Mount it read-only instead. todd passes the project root as `TODD_ROOT`, and
+the path after the colon is the container's working directory:
+
+    TODD_EXEC='docker compose -p myproject-todd run --rm -T -v "$TODD_ROOT/vendor:/app/vendor:ro" php'
+
+A checkpoint (`todd check-tree <base>`) whose `composer.lock` differs from the
+base is skipped: allow, cause `skipped`. The mounted `vendor/` may not match the
+new lock.
+
 ## Metrics
 
 Set `TODD_METRICS` to a file path. todd then appends one JSON line for each tool

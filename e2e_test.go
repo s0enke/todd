@@ -1051,6 +1051,20 @@ func TestAdd(t *testing.T) {
 	wantResult(t, stdout, "green", "")
 }
 
+// todd result gives the exec prefix the project root as TODD_ROOT, e.g. to
+// mount vendor/ (#287): only the root, not the shadow copy, has .git.
+func TestResultGivesPrefixTheRoot(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"})
+
+	stdout, stderr, code := toddResult(t, dir, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)
+
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	wantResult(t, stdout, "green", "")
+}
+
 // todd check judges one proposed file change, harness-free: the new content
 // comes on stdin, the verdict goes to stdout as JSON.
 func TestCheck(t *testing.T) {
@@ -1118,6 +1132,8 @@ func TestCheckTree(t *testing.T) {
 		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2, nil},
 		// A broken exec prefix is todd's error, not a tree that fails (#276).
 		{"tests cannot run", test("Add(2, 3) != 5"), "HEAD", "deny", "todd-error", 2, []string{"TODD_EXEC=false"}},
+		// The exec prefix knows the project root, e.g. to mount vendor/ (#287).
+		{"prefix sees the root", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0, []string{`TODD_EXEC=test -d "$TODD_ROOT/.git" &&`}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})

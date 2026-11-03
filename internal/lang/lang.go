@@ -111,6 +111,14 @@ type DiffMutator interface {
 	DiffMutation(dir string) (argv []string, report string)
 }
 
+// Vendored is an adapter whose dependencies live in a folder the exec prefix
+// mounts, not in the shadow copy (#287).
+type Vendored interface {
+	// Vendor is that folder and the lock file that pins it, relative to the
+	// project root.
+	Vendor() (dir, lock string)
+}
+
 // Language is a language adapter.
 type Language interface {
 	// Classify says what the file at path is.

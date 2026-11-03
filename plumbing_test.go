@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/php"
 )
 
 // Plumbing tests run `todd check` in-process (#174, Q65) on a temp git repo
@@ -1562,5 +1564,66 @@ func TestTestEditTwiceReusesMutantRuns(t *testing.T) {
 	}
 	if n := marks(t, path); n != 0 {
 		t.Errorf("second check: %d mutant runs (first: %d), want none", n, ran)
+	}
+}
+
+// A checkpoint gives the exec prefix the project root as TODD_ROOT, e.g. to
+// mount vendor/ (#287): only the root, not the shadow copy, has .git.
+func TestCheckTreeGivesPrefixTheRoot(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+
+	got := check.CheckTree(golang.Go{}, check.ConfigFrom(append(corpusEnv, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)), dir, "HEAD")
+
+	if got.Verdict != "allow" || got.Cause != "green" {
+		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// So does a check of one edit, the hook's (#287).
+func TestCheckGivesPrefixTheRoot(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+
+	stdout, _ := todd(t, dir, strings.Replace(prodAdd, "a + b", "b + a", 1), []string{"TODD_TEST_TIMEOUT=60s", `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "allow" {
+		t.Errorf("got %+v, want allow", got)
+	}
+}
+
+// A PHP checkpoint on a tree whose composer.lock differs from the base is
+// skipped, before any tool runs: the mounted vendor/ may not match it (#287).
+func TestPHPCheckpointSkipsChangedLock(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, map[string]string{"composer.json": "{}\n", "composer.lock": "{}\n", "src/Calc.php": "<?php\n"})
+	write(t, filepath.Join(dir, "composer.lock"), "{\"packages\": []}\n")
+
+	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, "TODD_EXEC=false")), dir, "HEAD")
+
+	if got.Verdict != "allow" || got.Cause != "skipped" || !strings.Contains(got.Reason, "composer.lock") {
+		t.Errorf("got %s %q (%s), want allow skipped naming composer.lock", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// A PHP checkpoint runs its tests without vendor/ in the shadow copy: the
+// exec prefix mounts it (#287). This prefix reports green only when vendor/
+// is not there, and otherwise runs Codeception, which is not there either.
+func TestPHPShadowCopyLeavesOutVendor(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, map[string]string{"composer.json": "{}\n", ".gitignore": "vendor/\n", "src/Calc.php": "<?php\n"})
+	write(t, filepath.Join(dir, "vendor", "autoload.php"), "<?php\n")
+	prefix := `TODD_EXEC=[ ! -e vendor ] && echo '<testsuites><testsuite tests="1"/></testsuites>' && exit 0;`
+
+	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, prefix)), dir, "HEAD")
+
+	if got.Verdict != "allow" || got.Cause != "green" {
+		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
 	}
 }

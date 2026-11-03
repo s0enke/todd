@@ -4,6 +4,7 @@ package todd_test
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +20,19 @@ import (
 // phpExec is the corpus's exec prefix for PHP (#282): a base tree has no
 // vendor/, the php service keeps a pinned Codeception in /opt/todd-php.
 // Users keep their one TODD_EXEC.
-const phpExec = "TODD_EXEC=ln -sfn /opt/todd-php/vendor vendor &&"
+// A run outside a git checkout (a shadow copy) that finds decoyVendor's
+// link was given a copy of vendor/: it fails (#287).
+const phpExec = `TODD_EXEC=[ -e vendor ] || ln -s /opt/todd-php/vendor vendor; [ -e .git ] || [ "$(readlink vendor)" != /opt/todd-php/vendor/ ] || exit 97;`
+
+// decoyVendor gives dir a vendor/ before any run, as a project has one: a
+// link that git ignores, its target spelled apart from phpExec's.
+func decoyVendor(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.Symlink("/opt/todd-php/vendor/", filepath.Join(dir, "vendor")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, ".git", "info", "exclude"), "vendor\n")
+}
 
 // Every PHP base tree is green. The checkpoint cases derived from the
 // catalogue follow with #283.
@@ -34,6 +47,7 @@ func TestCorpusPHPBases(t *testing.T) {
 			var base struct{ Files map[string]string }
 			readYAML(t, path, &base)
 			dir := gitRepo(t, base.Files)
+			decoyVendor(t, dir)
 
 			stdout, stderr, code := toddResult(t, dir, append(corpusEnv, phpExec)...)
 
@@ -65,6 +79,7 @@ func TestCorpusPHPCheckpoints(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/step%d", id, i+1), func(t *testing.T) {
 				t.Parallel()
 				dir, fx := scenarioRepo(t, "php", id, sc)
+				decoyVendor(t, dir)
 				replay(t, dir, sc, fx, i)
 				ch := fx.Steps[i]
 				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
@@ -97,6 +112,7 @@ func TestCorpusPHPEnds(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
 			dir, fx := scenarioRepo(t, "php", id, sc)
+			decoyVendor(t, dir)
 			replay(t, dir, sc, fx, len(sc.Steps))
 
 			got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
