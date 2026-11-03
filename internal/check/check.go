@@ -1164,11 +1164,31 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 // reads from its report; only the
 // functions funcs unless nil.
 func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	b, problem := mutationReport(l, c, root, pkg, files, funcs)
+	b, problem := cachedReport(l, c, root, pkg, files, funcs)
 	if problem != "" {
 		return nil, problem
 	}
 	return mutantsIn(parse, b)
+}
+
+// cachedReport is mutationReport through the check's outcome cache: a call
+// stored before does not run again, a call that ends with a report is
+// stored the moment it ends; a timeout or failure is not (#350, Q74).
+func cachedReport(l lang.Language, c Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
+	oc := c.outcomes.start(c)
+	slices.Sort(funcs) // the same call, the same command (#347)
+	command := func(string) []string {
+		argv, _ := l.Mutation(pkg, funcs)
+		return argv
+	}
+	if b, ok := oc.Report(files, command); ok {
+		return b, ""
+	}
+	b, problem := mutationReport(l, c, root, pkg, files, funcs)
+	if problem == "" {
+		oc.PutReport(files, command, b)
+	}
+	return b, problem
 }
 
 // mutationReport is the report of mutantSet's tool run.
@@ -1178,7 +1198,6 @@ func mutationReport(l lang.Language, c Config, root, pkg string, files map[strin
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	slices.Sort(funcs) // the same call, the same command (#347)
 	argv, report := l.Mutation(pkg, funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
