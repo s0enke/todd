@@ -170,7 +170,7 @@ func PrintResult(l lang.Language, c Config, dir string) {
 		fmt.Fprintln(os.Stderr, "todd-error: todd found no project root at or above "+dir+": run todd inside a project (a go.mod marks one)")
 		os.Exit(1)
 	}
-	shadow, err := shadowCopy(dir)
+	shadow, err := shadowCopy(dir, vendorOf(l)...)
 	if err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
 	} else {
@@ -383,7 +383,7 @@ func testUnits(l lang.Language, c Config, root string, files map[string]string) 
 // at the test timeout. The map is cached (#145): only the units the
 // changes since the cached map may affect run again.
 func coverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return lang.CoverageMap{}, false, problem
 	}
@@ -544,7 +544,7 @@ func beforeResult(l lang.Language, c Config, root string) (judge.State, string) 
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
 		if cached, ok := covcache.Load(root); ok && problem == "" {
-			if shadow, err := shadowCopy(root); err == nil {
+			if shadow, err := shadowCopy(root, vendorOf(l)...); err == nil {
 				cached.Deps = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 				_ = os.RemoveAll(shadow)
 			}
@@ -595,7 +595,7 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 
 // namedResult runs only the tests of these names in a shadow copy of root.
 func namedResult(l lang.Language, c Config, root string, names []string) (r lang.Result, cause, problem string) {
-	shadow, problem := shadowWith(root, nil)
+	shadow, problem := shadowWith(root, nil, vendorOf(l)...)
 	if problem != "" {
 		return 0, "", problem
 	}
@@ -623,7 +623,7 @@ func unitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	if !c.until.IsZero() && !time.Now().Before(c.until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.deadline + ")"
 	}
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return r, cause, results, problem
 	}
@@ -962,7 +962,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		}
 	}
 	sort.Strings(names)
-	shadow, problem := shadowWith(root, nil)
+	shadow, problem := shadowWith(root, nil, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
@@ -1144,7 +1144,7 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 // reads from its report; only the
 // functions funcs unless nil.
 func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
