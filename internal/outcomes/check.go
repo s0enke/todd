@@ -42,6 +42,23 @@ func (c *Check) Get(files map[string]string, command func(timeout string) []stri
 	return c.store.Get(c.key(files, command))
 }
 
+// Report is the stored report of the mutation-tool call with files set and
+// command (#350).
+func (c *Check) Report(files map[string]string, command func(timeout string) []string) ([]byte, bool) {
+	if c == nil {
+		return nil, false
+	}
+	return c.store.Report(c.key(files, command))
+}
+
+// PutReport stores report for the mutation-tool call with files set and
+// command.
+func (c *Check) PutReport(files map[string]string, command func(timeout string) []string, report []byte) {
+	if c != nil {
+		c.store.PutReport(c.key(files, command), report)
+	}
+}
+
 // Put stores o for the run with files set and command, unless it is a
 // timeout or no result (Store.Put).
 func (c *Check) Put(files map[string]string, command func(timeout string) []string, o Outcome) {

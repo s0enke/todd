@@ -1,6 +1,7 @@
 package outcomes_test
 
 import (
+	"bytes"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -41,6 +42,23 @@ func TestStartKeepsRunsForTheNextCheck(t *testing.T) {
 		t.Error("a file of the root changed: want a miss")
 	}
 }
+
+// A mutation-tool call's report reads back byte for byte in the next check
+// of the same tree and toolchain (#350).
+func TestStartKeepsReportsForTheNextCheck(t *testing.T) {
+	root, dir := project(t), filepath.Join(t.TempDir(), "outcomes")
+	base := outcomes.Run{Root: root}
+	report := []byte("{\"Killed\": [{\"ID\": \"1a2b\"}]}\n\x00\xff")
+	outcomes.Start(dir, adapter{}, base, toolchain("go1.26.6")).PutReport(edited, mutago, report)
+
+	got, ok := outcomes.Start(dir, adapter{}, base, toolchain("go1.26.6")).Report(edited, mutago)
+
+	if !ok || !bytes.Equal(got, report) {
+		t.Errorf("got %q (hit %v), want %q", got, ok, report)
+	}
+}
+
+func mutago(string) []string { return []string{"mutago", "--match=^(Add)$", "./calc"} }
 
 // Without a fingerprint, a tree or a store, a check runs uncached: it
 // keeps nothing and finds nothing.
@@ -87,6 +105,10 @@ func TestStartOff(t *testing.T) {
 			s.Put(edited, goTest, outcomes.Outcome{Result: lang.Green})
 			if _, ok := s.Get(edited, goTest); ok {
 				t.Error("want a miss")
+			}
+			s.PutReport(edited, mutago, []byte("{}"))
+			if _, ok := s.Report(edited, mutago); ok {
+				t.Error("report: want a miss")
 			}
 		})
 	}
