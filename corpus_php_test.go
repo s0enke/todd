@@ -70,7 +70,7 @@ func TestPHPSuitesFromConfig(t *testing.T) {
 	files["tests/dieter.suite.yml"], files["tests/dieter/CalcTest.php"] = files["tests/Unit.suite.yml"], files["tests/Unit/CalcTest.php"]
 	delete(files, "tests/Unit.suite.yml")
 	delete(files, "tests/Unit/CalcTest.php")
-	files["tests/horst.suite.yml"] = files["tests/dieter.suite.yml"]
+	files["tests/horst.suite.yml"] = "actor: UnitTester\nmodules:\n  enabled: [Asserts, WebDriver]\n"
 	files["tests/horst/FailTest.php"] = "<?php\nnamespace Tests\\horst;\n\nfinal class FailTest extends \\Codeception\\Test\\Unit\n{\n    public function testFails(): void\n    {\n        $this->fail('horst ran');\n    }\n}\n"
 
 	t.Run("result", func(t *testing.T) {
