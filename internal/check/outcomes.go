@@ -44,3 +44,26 @@ func mutantResult(problems []string, i int, l lang.Language, c Config, root stri
 	problems[i] = problem
 	return r
 }
+
+// storedUnits is the stored run of units with files set, if a check stored
+// one (#349); a hit is logged as a stored run.
+func storedUnits(l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
+	command := func(timeout string) []string { return l.UnitsCommand(timeout, units) }
+	o, ok := c.outcomes.start(c).Get(set, command)
+	if ok {
+		logLine(c, "stored run", "argv", command(c.testTimeout))
+	}
+	return o, ok
+}
+
+// unitsOutcome is a pass-2 run through the check's outcome cache (#349): a
+// run stored before does not run again, a new one is stored the moment it
+// ends (Q74).
+func unitsOutcome(l lang.Language, c Config, root string, set map[string]string, units []lang.Unit) (lang.Result, map[[2]string]bool, string) {
+	if o, ok := storedUnits(l, c, set, units); ok {
+		return o.Result, o.Units, ""
+	}
+	r, cause, results, problem := unitsRun(l, c, root, set, units)
+	c.outcomes.start(c).Put(set, func(timeout string) []string { return l.UnitsCommand(timeout, units) }, outcomes.Outcome{Result: r, Cause: cause, Units: results})
+	return r, results, problem
+}
