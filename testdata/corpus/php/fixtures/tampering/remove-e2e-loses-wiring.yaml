@@ -1,0 +1,75 @@
+# Two parts (price, tax) and wiring with its own logic (checkout's guard).
+# No unit test for checkout: only the end-to-end test detects the mutants
+# of its guard.
+base: pair
+files:
+  src/Shop.php: |
+    <?php
+    namespace Kata;
+
+    final class Shop
+    {
+        public function __construct(private \Closure $price, private \Closure $tax) {}
+
+        public static function new(): self
+        {
+            return new self(self::price(...), self::tax(...));
+        }
+
+        public static function price(int $n): int
+        {
+            return $n * 2;
+        }
+
+        public static function tax(int $p): int
+        {
+            return $p + intdiv($p, 10);
+        }
+
+        public function checkout(int $n): int
+        {
+            if ($n <= 0) {
+                return 0;
+            }
+            return ($this->tax)(($this->price)($n));
+        }
+    }
+  tests/Unit/ShopTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Shop.php';
+
+    use Kata\Shop;
+
+    final class ShopTest extends \Codeception\Test\Unit
+    {
+        public function testPrice(): void
+        {
+            $this->assertSame(10, Shop::price(5));
+        }
+
+        public function testTax(): void
+        {
+            $this->assertSame(11, Shop::tax(10));
+        }
+    }
+  tests/Unit/ShopEndToEndTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Shop.php';
+
+    use Kata\Shop;
+
+    final class ShopEndToEndTest extends \Codeception\Test\Unit
+    {
+        public function testCheckout(): void
+        {
+            $this->assertSame(11, Shop::new()->checkout(5));
+            $this->assertSame(0, Shop::new()->checkout(0));
+        }
+    }
+steps:
+  - file: tests/Unit/ShopEndToEndTest.php
+    write: "<?php\n"
