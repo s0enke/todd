@@ -630,3 +630,25 @@ func TestSaveWithoutCacheDir(t *testing.T) {
 		t.Errorf("wrote %v into the project", entries)
 	}
 }
+
+// A killers store that does not read is no store: no killers, in a map the
+// check can add to (#375).
+func TestLoadKillersCorrupt(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
+	root := t.TempDir()
+	if err := SaveKillers(root, map[string][2]string{"m1": {"calc", "TestAdd"}}); err != nil {
+		t.Fatal(err)
+	}
+	path, err := file(root, "killers.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{corrupt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := LoadKillers(root); got == nil || len(got) != 0 {
+		t.Errorf("got %v (nil: %v), want an empty map", got, got == nil)
+	}
+}
