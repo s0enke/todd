@@ -9,7 +9,7 @@ import (
 // shadowCopy copies the project root (without .git, a directory or, in a
 // linked worktree, a file: #135) to a new temp folder. The caller removes
 // it.
-func shadowCopy(root string) (string, error) {
+func shadowCopy(root string, vendor ...string) (string, error) {
 	dst, err := os.MkdirTemp("", "todd-shadow-")
 	if err != nil {
 		return "", err
