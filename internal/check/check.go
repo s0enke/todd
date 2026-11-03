@@ -180,6 +180,7 @@ func PrintResult(l lang.Language, c Config, dir string) {
 		fmt.Fprintln(os.Stderr, "todd-error: todd found no project root at or above "+dir+": run todd inside a project (a go.mod marks one)")
 		os.Exit(1)
 	}
+	c = withRoot(c, dir)
 	shadow, err := shadowCopy(dir, vendorOf(l)...)
 	if err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
