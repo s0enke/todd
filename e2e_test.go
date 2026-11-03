@@ -281,6 +281,24 @@ func TestSub(t *testing.T) {
 	wantCause(t, stdout, "over-implemented")
 }
 
+// The hook shows the user what the check logged, as the metrics file has it
+// (#75): its tool runs and the verdict line, in systemMessage (ctrl+o).
+func TestHookShowsCheckLog(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+
+	stdout, _ := hookPre(t, dir, testEditPayload(dir, "calc_test.go", "Add(2, 3) != 5", "Add(2, 3) != 6"), "TODD_TEST_TIMEOUT=60s")
+
+	var got struct{ SystemMessage string }
+	_ = json.Unmarshal([]byte(stdout), &got)
+	for _, want := range []string{`"msg":"tool run"`, `"msg":"check","file":"calc_test.go","verdict":"allow","cause":"red"`} {
+		if !strings.Contains(got.SystemMessage, want) {
+			t.Errorf("systemMessage has no %s: %q", want, got.SystemMessage)
+		}
+	}
+}
+
 // Amber: tests fail, but not on an assertion. A panic lets a production
 // edit pass through (#76). All four amber cases run in-process in
 // TestProdEditOnAmberTree (#139).

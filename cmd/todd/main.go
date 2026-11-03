@@ -52,48 +52,57 @@ func main() {
 		os.Exit(2)
 	}
 
+	hookPre()
+}
+
+func hookPre() bool {
 	var in struct {
 		ToolName  string    `json:"tool_name"`
 		ToolInput toolInput `json:"tool_input"`
 	}
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
 		deny("todd-error", "todd could not parse the hook input ("+err.Error()+"): check the todd hook configuration")
-		return
+		return true
 	}
 
 	switch in.ToolName {
 	case "Edit", "Write", "MultiEdit", "NotebookEdit":
 	default:
-		return // not a file edit: allowed
+		return true // not a file edit: allowed
 	}
 
 	// Claude shim: turn the edit into file + new content, then ask the core.
 	language, root := languageAt(filepath.Dir(in.ToolInput.FilePath))
 	if _, ok := language.(golang.Go); !ok {
-		return // not in a Go project (per-edit PHP is out of scope, #276): allowed
+		return true // not in a Go project (per-edit PHP is out of scope, #276): allowed
 	}
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
-		return // docs, config: allowed
+		return true // docs, config: allowed
 	}
 	rel, err := filepath.Rel(root, in.ToolInput.FilePath)
 	if err != nil {
 		deny("todd-error", "todd could not place the edited file in the project ("+err.Error()+")")
-		return
+		return true
 	}
 	before, err := os.ReadFile(in.ToolInput.FilePath)
 	if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
 		deny("todd-error", "todd could not read the edited file ("+err.Error()+")")
-		return
+		return true
 	}
 	after, err := applyTool(in.ToolName, string(before), in.ToolInput)
 	if err != nil {
 		deny("edit-not-applicable", "todd could not apply the edit ("+err.Error()+"): check the edit")
-		return
+		return true
 	}
-	v := check.Check(language, check.LoadConfig(), root, rel, after)
+	// The check's metrics lines go to the user too (systemMessage: ctrl+o).
+	logFile, _ := os.CreateTemp("", "todd-log-") // none: Name panics, which blocks the edit
+	_ = logFile.Close()
+	defer func() { _ = os.Remove(logFile.Name()) }()
+	v := check.Check(language, check.LoadConfig().LogTo(logFile.Name()), root, rel, after)
+	log, _ := os.ReadFile(logFile.Name())
 	if v.Verdict == "deny" {
-		deny(v.Cause, v.Reason)
-		return
+		deny(v.Cause, v.Reason, string(log))
+		return true
 	}
 	// The hint says where the tree is now (#173). No permissionDecision:
 	// "allow" would skip the user's permission prompt.
@@ -102,13 +111,16 @@ func main() {
 			"hookEventName":     "PreToolUse",
 			"additionalContext": "todd allow: " + v.Cause + " · after: " + v.After,
 		},
+		"systemMessage": string(log),
 	})
+	return false
 }
 
 // deny writes a Claude PreToolUse deny decision. The reason starts with the
 // cause code, so tools compare the code, never the prose. Exit code stays 0.
 // If stdout fails, exit 2 (blocking error) so the edit is still denied.
-func deny(cause, prose string) {
+// The check's log, if any, goes to the user (systemMessage: ctrl+o).
+func deny(cause, prose string, log ...string) {
 	reason := cause + ": " + prose
 	err := json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
@@ -116,6 +128,7 @@ func deny(cause, prose string) {
 			"permissionDecision":       "deny",
 			"permissionDecisionReason": reason,
 		},
+		"systemMessage": strings.Join(log, ""),
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, reason)

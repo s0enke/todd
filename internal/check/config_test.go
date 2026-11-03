@@ -105,6 +105,19 @@ func TestCheckAppendsMetricsLine(t *testing.T) {
 	}
 }
 
+// A check also appends its lines to the file the hook shows, without a
+// metrics file.
+func TestCheckAppendsToLogFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log.jsonl")
+
+	Check(nil, ConfigFrom(nil).LogTo(path), t.TempDir(), "calc.go", "")
+
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), `"msg":"check","file":"calc.go","verdict":"deny","cause":"todd-error"`) {
+		t.Errorf("got log %q, want the check line", data)
+	}
+}
+
 // A checkpoint appends one line too, with its base instead of a file.
 func TestCheckTreeAppendsMetricsLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
