@@ -90,3 +90,24 @@ func TestShadowCopyLeavesOutVendor(t *testing.T) {
 		})
 	}
 }
+
+// A directory keeps its permissions in the shadow copy, made writable by its
+// owner so the copy can fill it; nothing beyond that is added.
+func TestShadowCopyDirMode(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "ro"), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	shadow, err := shadowCopy(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	info, err := os.Stat(filepath.Join(shadow, "ro"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o700 {
+		t.Errorf("mode %o, want 700", got)
+	}
+}
