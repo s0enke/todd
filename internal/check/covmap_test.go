@@ -103,6 +103,34 @@ func TestCheckpointBuildsHeadMap(t *testing.T) {
 	}
 }
 
+// The map of HEAD a checkpoint builds holds the files git ignores, as the
+// tree it judges does (#286): an ignored .env, with no package at the root
+// to give it, is no change that runs every test.
+func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	mark := filepath.Join(t.TempDir(), "other-ran")
+	t.Setenv("TODD_MARK", mark)
+	root := committed(t, map[string]string{
+		"go.mod":                 "module example.com/calc\n\ngo 1.24\n",
+		".gitignore":             ".env\n",
+		"calc/calc.go":           "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc/calc_test.go":      "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"other/other_test.go":    "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+	})
+	writeFile(t, filepath.Join(root, ".env"), "SECRET=x\n")
+	writeFile(t, filepath.Join(root, "calc", "calc.go"), "package calc\n\nfunc Add(a, b int) int { return b + a }\n")
+
+	v := CheckTree(golang.Go{}, LoadConfig(), root, "HEAD")
+
+	if v.Verdict != "allow" {
+		t.Fatalf("checkpoint: %+v", v)
+	}
+	if _, err := os.Stat(mark); err == nil {
+		t.Error("TestOther ran, want only the tests the change affects")
+	}
+}
+
 // A second checkpoint on the same HEAD keeps the map the first one built
 // (#286). TestOther adds a line to a marker file in each coverage run: the
 // second checkpoint makes none.
