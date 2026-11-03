@@ -1788,3 +1788,37 @@ func TestPass2RunTimedOutRunsAgain(t *testing.T) {
 		t.Error("second check: no pass-2 run, want the one that timed out again")
 	}
 }
+
+// A pass-2 run whose mutant hangs stops at twice the unmutated run of its
+// tests plus 10 s (#390), as Q71's runs do, not at the test timeout, and
+// counts as detected. Every pass-2 mutant run hangs here.
+func TestPass2HangingMutantStopsAtItsTestsTime(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // its own killers store
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return 0 }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAddRuns(t *testing.T) { _ = Add(2, 3) }\n",
+		"b/b_test.go":  "package b\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestB(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	impl := "package calc\n\n// Add is the sum.\nfunc Add(a, b int) int { return a + b }\n"
+	// A mutant of Add is in the copy only while pass-2 mutants run.
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\nif grep -q 'Add is the sum' calc.go && ! grep -q 'return a + b' calc.go; then\n  sleep 600\nfi\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=3m", "TODD_EXEC=" + prefix, "TODD_CACHE=" + t.TempDir()}
+	start := time.Now()
+
+	stdout, code := todd(t, dir, impl, env, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" {
+		t.Errorf("got %s %q (reason %q), want allow: a hanging mutant counts as detected", got.Verdict, got.Cause, got.Reason)
+	}
+	if d := time.Since(start); d > 90*time.Second {
+		t.Errorf("the check took %s, want the hanging mutants stopped well before the 3m test timeout", d.Round(time.Second))
+	}
+}
