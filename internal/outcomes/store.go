@@ -72,10 +72,11 @@ func (s *Store) Get(key [32]byte) (Outcome, bool) {
 	return o, true
 }
 
-// Put stores o for key, unless it is a timeout or no result: those run
-// again. A failed write is dropped: the next try runs again.
+// Put stores o for key, unless it is a timeout, no result or zero tests
+// (which Parse also gives for output it can't read): those run again. A
+// failed write is dropped: the next try runs again.
 func (s *Store) Put(key [32]byte, o Outcome) {
-	if s == nil || o.Result == 0 || o.Cause == "timeout" {
+	if s == nil || o.Result == 0 || o.Cause == "timeout" || o.Cause == "zero-tests" {
 		return
 	}
 	e := entry{Result: o.Result, Cause: o.Cause}

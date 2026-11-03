@@ -57,6 +57,8 @@ func TestStoreKeepsNoTimeoutOrProblem(t *testing.T) {
 	for name, o := range map[string]outcomes.Outcome{
 		"timeout":   {Result: lang.Amber, Cause: "timeout"},
 		"no result": {},
+		// Parse can't tell output it can't read from a run without tests
+		"unreadable output": {Result: lang.Amber, Cause: "zero-tests"},
 	} {
 		s.Put(key(name), o)
 		if got, ok := s.Get(key(name)); ok {
