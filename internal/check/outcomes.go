@@ -17,14 +17,14 @@ type outcomeCache struct {
 	c    *outcomes.Check
 }
 
-// start starts the cache for the check of root; nil outside a check.
-func (oc *outcomeCache) start(l lang.Language, c Config, root string) *outcomes.Check {
+// start starts the cache; nil outside a check.
+func (oc *outcomeCache) start(c Config) *outcomes.Check {
 	if oc == nil {
 		return nil
 	}
 	oc.once.Do(func() {
-		oc.c = outcomes.Start(c.cache, l, outcomes.Run{Root: root, ExecPrefix: c.execPrefix, Env: c.env}, func(argv []string) ([]byte, int, bool, error) {
-			return run(c, root, c.testTimeout, argv)
+		oc.c = outcomes.Start(c.cache, oc.l, outcomes.Run{Root: oc.root, ExecPrefix: c.execPrefix, Env: c.env}, func(argv []string) ([]byte, int, bool, error) {
+			return run(c, oc.root, c.testTimeout, argv)
 		})
 	})
 	return oc.c
@@ -34,7 +34,7 @@ func (oc *outcomeCache) start(l lang.Language, c Config, root string) *outcomes.
 // run stored before does not run again, a new one is stored the moment it
 // ends (Q74).
 func mutantResult(problems []string, i int, l lang.Language, c Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
-	oc := c.outcomes.start(l, c, root)
+	oc := c.outcomes.start(c)
 	command := func(timeout string) []string { return l.UnitsCommand(timeout, units(m)) }
 	if o, ok := oc.Get(set, command); ok {
 		return o.Result
