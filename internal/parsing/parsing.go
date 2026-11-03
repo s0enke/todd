@@ -22,10 +22,19 @@ type Run func(stdin []byte, argv []string) ([]byte, error)
 // Wrap is l, its parse methods answered by run when l is a lang.Parser.
 func Wrap(l lang.Language, root string, run Run) lang.Language {
 	if p, ok := l.(lang.Parser); ok {
-		return &parsing{Language: l, parser: p, root: root, run: run}
+		w := &parsing{Language: l, parser: p, root: root, run: run}
+		if _, ok := l.(lang.Vendored); ok {
+			return vendored{w}
+		}
+		return w
 	}
 	return l
 }
+
+// vendored is a parsing that keeps l's lang.Vendored (#287).
+type vendored struct{ *parsing }
+
+func (v vendored) Vendor() (dir, lock string) { return v.Language.(lang.Vendored).Vendor() }
 
 // parsing answers the parse methods of a lang.Parser: the first parse runs
 // over every production and test file of root too, as the coverage cache

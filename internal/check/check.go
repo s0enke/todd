@@ -425,10 +425,20 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 	return cov, false, ""
 }
 
+// vendorOf is the folder of l's dependencies that the exec prefix mounts, for
+// shadowCopy; none if l is not lang.Vendored (#287).
+func vendorOf(l lang.Language) []string {
+	if v, ok := l.(lang.Vendored); ok {
+		dir, _ := v.Vendor()
+		return []string{dir}
+	}
+	return nil
+}
+
 // shadowWith copies root to a new shadow copy, with each of files (relative
-// path -> content) set. The caller removes it.
-func shadowWith(root string, files map[string]string) (shadow, problem string) {
-	shadow, err := shadowCopy(root)
+// path -> content) set, and vendor (vendorOf) left out. The caller removes it.
+func shadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
+	shadow, err := shadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
@@ -458,7 +468,7 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 // affected, red dirty tests do not end the runs: the affected tests run
 // too, so a production edit on red sees each test it breaks (Q67).
 func shadowUnits(l lang.Language, c Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
-	shadow, problem := shadowWith(root, files)
+	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return s, problem
 	}

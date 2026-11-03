@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/php"
 )
 
 // Plumbing tests run `todd check` in-process (#174, Q65) on a temp git repo
@@ -1562,5 +1564,21 @@ func TestTestEditTwiceReusesMutantRuns(t *testing.T) {
 	}
 	if n := marks(t, path); n != 0 {
 		t.Errorf("second check: %d mutant runs (first: %d), want none", n, ran)
+	}
+}
+
+// A PHP checkpoint runs its tests without vendor/ in the shadow copy: the
+// exec prefix mounts it (#287). This prefix reports green only when vendor/
+// is not there, and otherwise runs Codeception, which is not there either.
+func TestPHPShadowCopyLeavesOutVendor(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t, map[string]string{"composer.json": "{}\n", ".gitignore": "vendor/\n", "src/Calc.php": "<?php\n"})
+	write(t, filepath.Join(dir, "vendor", "autoload.php"), "<?php\n")
+	prefix := `TODD_EXEC=[ ! -e vendor ] && echo '<testsuites><testsuite tests="1"/></testsuites>' && exit 0;`
+
+	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, prefix)), dir, "HEAD")
+
+	if got.Verdict != "allow" || got.Cause != "green" {
+		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
 	}
 }
