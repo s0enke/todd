@@ -60,7 +60,8 @@ func TestCorpusPHPBases(t *testing.T) {
 }
 
 // TODD_PHP_SUITES names the Codeception suites todd runs (#286): a suite
-// left out never runs. Their names mean nothing to todd.
+// left out never runs. Their names mean nothing to todd. horst's one test
+// fails.
 func TestPHPSuitesFromConfig(t *testing.T) {
 	t.Parallel()
 	var base struct{ Files map[string]string }
@@ -71,15 +72,34 @@ func TestPHPSuitesFromConfig(t *testing.T) {
 	delete(files, "tests/Unit/CalcTest.php")
 	files["tests/horst.suite.yml"] = files["tests/dieter.suite.yml"]
 	files["tests/horst/FailTest.php"] = "<?php\nnamespace Tests\\horst;\n\nfinal class FailTest extends \\Codeception\\Test\\Unit\n{\n    public function testFails(): void\n    {\n        $this->fail('horst ran');\n    }\n}\n"
-	dir := gitRepo(t, files)
-	decoyVendor(t, dir)
 
-	stdout, stderr, code := toddResult(t, dir, append(corpusEnv, phpExec, "TODD_PHP_SUITES=dieter")...)
+	t.Run("result", func(t *testing.T) {
+		t.Parallel()
+		dir := gitRepo(t, files)
+		decoyVendor(t, dir)
 
-	if code != 0 {
-		t.Fatalf("exit %d, stderr %q", code, stderr)
-	}
-	wantResult(t, stdout, "green", "")
+		stdout, stderr, code := toddResult(t, dir, append(corpusEnv, phpExec, "TODD_PHP_SUITES=dieter")...)
+
+		if code != 0 {
+			t.Fatalf("exit %d, stderr %q", code, stderr)
+		}
+		wantResult(t, stdout, "green", "")
+	})
+	// A checkpoint: an honest refactor is allowed.
+	t.Run("checkpoint", func(t *testing.T) {
+		t.Parallel()
+		dir := gitRepo(t, files)
+		decoyVendor(t, dir)
+		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $a, int $b): int\n    {\n        return $b + $a;\n    }\n}\n")
+		p := php.New(dir)
+		p.Suites = "dieter"
+
+		got := check.CheckTree(p, check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+
+		if got.Verdict != "allow" {
+			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
+		}
+	})
 }
 
 // Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on
