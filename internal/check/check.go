@@ -1077,6 +1077,7 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
+	slices.Sort(funcs) // the same call, the same command (#347)
 	argv, report := l.Mutation(pkg, funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
