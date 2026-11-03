@@ -212,7 +212,8 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	// Every production file changed since HEAD, not only this one: the
 	// others may have changed while the tests stayed red (#134).
 	files := cycle.ChangedProduction(l, root, file, content)
-	// Only the functions that hold changed lines are mutated (Q33, Q61).
+	// Only the packages with changed lines are mutated (Q33, Q61), on those
+	// lines only in diff mode (Q76).
 	scope, problem := cycle.ScopeOf(l, root, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -235,7 +236,10 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	if len(unrun) > 0 {
 		return judge.Unrun(green, unrun)
 	}
-	left, problem := survivors(l, c, root, files, scope.Packages, scope.Changed)
+	// Where the adapter has a diff mode, it mutates only the changed lines,
+	// not the functions holding them (#361, ADR 0010).
+	dl, mutated := cycle.Diffing(l, root, files)
+	left, problem := survivors(dl, c, root, files, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -245,17 +249,18 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	return judge.OverImplemented(left)
 }
 
-// survivors are the mutants of targets (package dir -> functions) on lines
-// keep accepts that no test detects, with files (path -> content) in place:
-// first each package's own tests, then the tests that ran their lines.
-func survivors(l lang.Language, c Config, root string, files map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+// survivors are the mutants of targets (package dir -> functions) on
+// lines keep accepts that no test detects, with files (path -> content) in
+// place: first each package's own tests, in a mutation run with mutated set
+// (files and what the run needs), then the tests that ran their lines.
+func survivors(l lang.Language, c Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, files, names)
+		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, mutated, names)
 		if problem != "" {
 			return nil, problem
 		}
@@ -987,7 +992,9 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 	after[file] = content
 	var missed, left []lang.Mutant
 	if problem == "" {
-		missed, problem = survivors(l, c, root, after, targets, func(lang.Mutant) bool { return true })
+		missed, problem = survivors(l, c, root, after, after, targets, func(lang.Mutant) bool {
+			return true
+		})
 	}
 	if problem == "" {
 		left, problem = survivingAllTests(l, c, root, sources, missed)

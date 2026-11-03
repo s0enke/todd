@@ -165,18 +165,22 @@ func TestRefactorFirstTestsInPackage(t *testing.T) {
 	}
 }
 
-// The over-implemented gate mutates only the functions that hold changed
-// lines (Q33: --match on changed functions, never the whole package): in a
-// package with slow tests a whole-package run overruns the limit (#139).
-// The exec prefix lets mutago run only with --match; without it, it hangs.
-func TestOverImplementedMutatesChangedFuncsOnly(t *testing.T) {
+// The over-implemented gate mutates only the cycle's changed lines (#361,
+// ADR 0010: mutago's diff mode, no --match): a struct field or a new file
+// changed in the same cycle no longer mutates the whole package, which in a
+// package with slow tests overruns the limit (#139). The exec prefix lets
+// mutago run only in diff mode; otherwise it hangs.
+func TestOverImplementedMutatesChangedLinesOnly(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",
+		"pair.go":      "package calc\n\ntype Pair struct{ A int }\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
 	})
+	write(t, filepath.Join(dir, "pair.go"), "package calc\n\ntype Pair struct{ A, B int }\n")
+	write(t, filepath.Join(dir, "zero.go"), "package calc\n\ntype Zero struct{}\n")
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*--match=*) ;;\n*mutago*) exec sleep 60 ;;\nesac\nexec \"$@\"\n")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*--match=*) exec sleep 60 ;;\n*mutago*--git-diff-lines*) ;;\n*mutago*) exec sleep 60 ;;\nesac\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}

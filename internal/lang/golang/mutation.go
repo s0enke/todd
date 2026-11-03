@@ -32,6 +32,12 @@ func (Go) Mutation(dir string, funcs []string) (argv []string, reportFile string
 	return mutagoArgv("--timeout-coefficient=1.5", dir, funcs), "report.json"
 }
 
+// DiffMutation is Mutation of only the lines `git diff HEAD` in the root
+// changes; the root needs a git repo whose HEAD is the base (#361).
+func (Go) DiffMutation(dir string) (argv []string, reportFile string) {
+	return []string{"sh", "-c", mutagoRun, "sh", "--timeout-coefficient=1.5", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
+}
+
 // MutantList lists the mutants Mutation would run, without running tests:
 // `true` is each mutant's test, so every mutant lands under killed
 // (research/one-pass-poc.md). ParseMutation reads the list.
