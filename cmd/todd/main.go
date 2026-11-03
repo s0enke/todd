@@ -139,7 +139,7 @@ func deny(cause, prose string, log ...string) {
 var languages = []struct {
 	manifest string
 	language lang.Language
-}{{"go.mod", golang.Go{}}, {"composer.json", php.PHP{}}}
+}{{"go.mod", golang.Go{}}, {"composer.json", php.PHP{Suites: os.Getenv("TODD_PHP_SUITES")}}}
 
 func languageAt(dir string) (lang.Language, string) {
 	for ; ; dir = filepath.Dir(dir) {

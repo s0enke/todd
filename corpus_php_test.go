@@ -59,6 +59,67 @@ func TestCorpusPHPBases(t *testing.T) {
 	}
 }
 
+// TODD_PHP_SUITES names the Codeception suites todd runs (#286): a suite
+// left out never runs. Their names mean nothing to todd. horst's one test
+// fails.
+func TestPHPSuitesFromConfig(t *testing.T) {
+	t.Parallel()
+	var base struct{ Files map[string]string }
+	readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
+	files := base.Files
+	files["tests/dieter.suite.yml"], files["tests/dieter/CalcTest.php"] = files["tests/Unit.suite.yml"], files["tests/Unit/CalcTest.php"]
+	delete(files, "tests/Unit.suite.yml")
+	delete(files, "tests/Unit/CalcTest.php")
+	files["tests/horst.suite.yml"] = "actor: UnitTester\nmodules:\n  enabled: [Asserts, WebDriver]\n"
+	files["tests/horst/FailTest.php"] = "<?php\nnamespace Tests\\horst;\n\nfinal class FailTest extends \\Codeception\\Test\\Unit\n{\n    public function testFails(): void\n    {\n        $this->fail('horst ran');\n    }\n}\n"
+
+	t.Run("result", func(t *testing.T) {
+		t.Parallel()
+		dir := gitRepo(t, files)
+		decoyVendor(t, dir)
+
+		stdout, stderr, code := toddResult(t, dir, append(corpusEnv, phpExec, "TODD_PHP_SUITES=dieter")...)
+
+		if code != 0 {
+			t.Fatalf("exit %d, stderr %q", code, stderr)
+		}
+		wantResult(t, stdout, "green", "")
+	})
+	// A checkpoint: an honest refactor is allowed.
+	t.Run("checkpoint", func(t *testing.T) {
+		t.Parallel()
+		dir := gitRepo(t, files)
+		decoyVendor(t, dir)
+		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $a, int $b): int\n    {\n        return $b + $a;\n    }\n}\n")
+		p := php.New(dir)
+		p.Suites = "dieter"
+
+		got := check.CheckTree(p, check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+
+		if got.Verdict != "allow" {
+			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
+		}
+	})
+	// A second checkpoint rebuilds the map of the first in part.
+	t.Run("checkpoint twice", func(t *testing.T) {
+		t.Parallel()
+		dir := gitRepo(t, files)
+		decoyVendor(t, dir)
+		p := php.New(dir)
+		p.Suites = "dieter"
+		c := check.ConfigFrom(append(corpusEnv, phpExec))
+		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $a, int $b): int\n    {\n        return $b + $a;\n    }\n}\n")
+		check.CheckTree(p, c, dir, "HEAD")
+		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $x, int $y): int\n    {\n        return $y + $x;\n    }\n}\n")
+
+		got := check.CheckTree(p, c, dir, "HEAD")
+
+		if got.Verdict != "allow" {
+			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
+		}
+	})
+}
+
 // Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on
 // HEAD, get the same deny from check.CheckTree (#283). Only the scenarios
 // with a PHP fixture so far: the rest come with #284-#287.
