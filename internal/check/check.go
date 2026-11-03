@@ -1164,6 +1164,15 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 // reads from its report; only the
 // functions funcs unless nil.
 func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	b, problem := mutationReport(l, c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, problem
+	}
+	return mutantsIn(parse, b)
+}
+
+// mutationReport is the report of mutantSet's tool run.
+func mutationReport(l lang.Language, c Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := shadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
@@ -1196,9 +1205,10 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 	if err != nil {
 		return nil, "todd could not read the mutation report (" + err.Error() + ")"
 	}
-	return mutantsIn(parse, b)
+	return b, ""
 }
 
+// mutantsIn are the mutants parse reads from report b.
 func mutantsIn(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant]bool, string) {
 	mutants, err := parse(b)
 	if err != nil {
