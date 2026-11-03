@@ -1159,22 +1159,13 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 	return out, ""
 }
 
-// mutantSet runs the mutation tool on the production files of package pkg
-// in a shadow copy of root (with files set) and returns the mutants parse
-// reads from its report; only the
-// functions funcs unless nil.
+// mutantSet is the mutants parse reads from the report of the mutation
+// tool's run on the production files of package pkg in a shadow copy of
+// root (with files set); only the functions funcs unless nil. The report
+// goes through the check's outcome cache: a call stored before does not
+// run again; a call is stored only once its report reads, so a timeout, a
+// failure or an unreadable report runs again (#350, Q74).
 func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	b, problem := cachedReport(l, c, root, pkg, files, funcs)
-	if problem != "" {
-		return nil, problem
-	}
-	return mutantsIn(parse, b)
-}
-
-// cachedReport is mutationReport through the check's outcome cache: a call
-// stored before does not run again, a call that ends with a report is
-// stored the moment it ends; a timeout or failure is not (#350, Q74).
-func cachedReport(l lang.Language, c Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	oc := c.outcomes.start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
 	command := func(string) []string {
@@ -1182,13 +1173,17 @@ func cachedReport(l lang.Language, c Config, root, pkg string, files map[string]
 		return argv
 	}
 	if b, ok := oc.Report(files, command); ok {
-		return b, ""
+		return mutantsIn(parse, b)
 	}
 	b, problem := mutationReport(l, c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, problem
+	}
+	set, problem := mutantsIn(parse, b)
 	if problem == "" {
 		oc.PutReport(files, command, b)
 	}
-	return b, problem
+	return set, problem
 }
 
 // mutationReport is the report of mutantSet's tool run.

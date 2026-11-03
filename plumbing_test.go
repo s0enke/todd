@@ -1661,13 +1661,15 @@ func TestProdEditTwiceReusesMutationReports(t *testing.T) {
 	}
 }
 
-// A mutation-tool call that failed or timed out is not stored (#350): the
-// next check runs it again and judges the edit.
+// A mutation-tool call that failed, timed out or left a report todd can't
+// read is not stored (#350): the next check runs it again and judges the
+// edit.
 func TestMutationToolCallNotStoredUnlessItEnds(t *testing.T) {
 	t.Parallel()
 	for name, first := range map[string]struct{ do, limit string }{
-		"failed":    {"exit 1", "60s"},
-		"timed out": {"exec sleep 60", "3s"},
+		"failed":            {"exit 1", "60s"},
+		"timed out":         {"exec sleep 60", "3s"},
+		"report unreadable": {"echo broken > report.json; exit 0", "60s"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
