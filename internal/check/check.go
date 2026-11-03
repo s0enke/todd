@@ -42,6 +42,7 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 	}
 	c.until = time.Now().Add(limit)
 	c.outcomes = &outcomeCache{}
+	c = withRoot(c, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.until) {
 		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.deadline+"): raise it, and the hook's timeout above it")

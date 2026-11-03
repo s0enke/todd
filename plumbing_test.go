@@ -1581,6 +1581,23 @@ func TestCheckTreeGivesPrefixTheRoot(t *testing.T) {
 	}
 }
 
+// So does a check of one edit, the hook's (#287).
+func TestCheckGivesPrefixTheRoot(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+
+	stdout, _ := todd(t, dir, strings.Replace(prodAdd, "a + b", "b + a", 1), []string{"TODD_TEST_TIMEOUT=60s", `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout %q: %v", stdout, err)
+	}
+	if got.Verdict != "allow" {
+		t.Errorf("got %+v, want allow", got)
+	}
+}
+
 // A PHP checkpoint runs its tests without vendor/ in the shadow copy: the
 // exec prefix mounts it (#287). This prefix reports green only when vendor/
 // is not there, and otherwise runs Codeception, which is not there either.
