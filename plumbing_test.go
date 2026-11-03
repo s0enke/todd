@@ -1748,3 +1748,43 @@ func TestProdEditTwiceReusesPass2Runs(t *testing.T) {
 		t.Errorf("check after it: second pass ran %v, want none (TestB's run alone is stored)", got)
 	}
 }
+
+// A pass-2 run that timed out is not stored (#349, Q74): the next check runs
+// it again. The first mutant run hangs past the test timeout.
+func TestPass2RunTimedOutRunsAgain(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // its own killers store
+	marked := func(pkg, test, body string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + test + "(t *testing.T) {\n\tif os.Getenv(\"MUTANT_RUN\") != \"\" {\n\t\tf, err := os.OpenFile(os.Getenv(\"MARKS\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\t\tif err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t\tdefer f.Close()\n\t\tif _, err := f.WriteString(t.Name() + \"\\n\"); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n" + body + "}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return 0 }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAddRuns(t *testing.T) { _ = Add(2, 3) }\n",
+		"a/a_test.go":  marked("a", "TestA", "\t_ = calc.Add(2, 3)\n"),
+		"b/b_test.go":  marked("b", "TestB", "\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"),
+	})
+	impl := "package calc\n\n// Add is the sum.\nfunc Add(a, b int) int { return a + b }\n"
+	state := t.TempDir()
+	path := filepath.Join(state, "marks")
+	// A mutant of Add is in the copy only while mutants run; the first such
+	// run hangs.
+	prefix := filepath.Join(state, "prefix.sh")
+	write(t, prefix, "#!/bin/sh\nif grep -q 'Add is the sum' calc.go && ! grep -q 'return a + b' calc.go; then\n  export MUTANT_RUN=1\n  if mkdir \""+state+"/once\" 2>/dev/null; then sleep 60; fi\nfi\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TODD_TEST_TIMEOUT=15s", "TODD_EXEC=" + prefix, "MARKS=" + path, "TODD_CACHE=" + t.TempDir()}
+
+	first, _ := todd(t, dir, impl, env, "check", dir, "calc.go")
+	if _, err := os.Stat(filepath.Join(state, "once")); err != nil {
+		t.Fatalf("first check %s: no mutant run hung (%v)", first, err)
+	}
+	_ = os.Remove(path)
+	second, _ := todd(t, dir, impl, env, "check", dir, "calc.go")
+
+	if second != first {
+		t.Errorf("second check %s, want the first's %s", second, first)
+	}
+	if n := marks(t, path); n == 0 {
+		t.Error("second check: no pass-2 run, want the one that timed out again")
+	}
+}
