@@ -78,7 +78,7 @@ func (r Run) Key() [32]byte {
 		tree[f] = sum([]byte(content))
 	}
 	h := sha256.New()
-	field := func(s string) { fmt.Fprintf(h, "%d:%s\n", len(s), s) }
+	field := func(s string) { _, _ = fmt.Fprintf(h, "%d:%s\n", len(s), s) } // a hash write never fails
 	field(r.Root)
 	for _, f := range slices.Sorted(maps.Keys(tree)) {
 		field(f)
