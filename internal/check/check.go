@@ -41,6 +41,7 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
 	}
 	c.until = time.Now().Add(limit)
+	c.outcomes = &outcomeCache{}
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.until) {
 		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.deadline+"): raise it, and the hook's timeout above it")
@@ -544,16 +545,22 @@ func namedResult(l lang.Language, c Config, root string, names []string) (r lang
 // unitsResult is shadowResult for only these test units, or all if nil,
 // and whether each unit passed (#230).
 func unitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[[2]string]bool, problem string) {
+	r, _, results, problem = unitsRun(l, c, root, files, units)
+	return r, results, problem
+}
+
+// unitsRun is unitsResult with why a result is amber.
+func unitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
 	if !c.until.IsZero() && !time.Now().Before(c.until) { // killed at once, a run would only count as timed out (#330)
-		return r, results, "the check is past TODD_DEADLINE (" + c.deadline + ")"
+		return r, cause, results, "the check is past TODD_DEADLINE (" + c.deadline + ")"
 	}
 	shadow, problem := shadowWith(root, files)
 	if problem != "" {
-		return 0, nil, problem
+		return r, cause, results, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	r, _, stdout, problem := testRun(l, c, shadow, units)
-	return r, l.UnitResults(stdout), problem
+	r, cause, stdout, problem := testRun(l, c, shadow, units)
+	return r, cause, l.UnitResults(stdout), problem
 }
 
 // checkTest applies a test change in a shadow copy and allows it if the
@@ -1049,8 +1056,7 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 			return
 		}
 		set[file] = mutated
-		var r lang.Result
-		r, _, problems[i] = unitsResult(l, c, root, set, units(m))
+		r := mutantResult(problems, i, l, c, root, set, units, m)
 		out[i] = r != lang.Green
 	})
 	for _, problem := range problems {
@@ -1135,9 +1141,12 @@ type Config struct {
 	execPrefix      string   // put in front of every command todd runs; "" = host
 	env             []string // KEY=VALUE added to every command todd runs
 	metrics         string   // file each tool run appends a JSON line to (#75); "" = none
+	cache           string   // the outcome store's directory (#348); "" = in the user cache dir
 	// until is the deadline from the start of the check; zero outside one.
 	until time.Time
 	stdin []byte // of the commands run with this config, e.g. a parse (#305)
+	// outcomes is the check's outcome cache; nil outside one.
+	outcomes *outcomeCache
 }
 
 // LoadConfig reads the config from the process env (later also from
@@ -1149,6 +1158,7 @@ func LoadConfig() Config {
 		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
 		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
 		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
+		"TODD_CACHE=" + os.Getenv("TODD_CACHE"),
 	})
 }
 
@@ -1170,6 +1180,8 @@ func ConfigFrom(kvs []string) Config {
 			c.execPrefix = v
 		case "TODD_METRICS":
 			c.metrics = v
+		case "TODD_CACHE":
+			c.cache = v
 		default:
 			c.env = append(c.env, kv)
 		}

@@ -15,8 +15,8 @@ import (
 // ConfigFrom reads the config from KEY=VALUE pairs instead of the process
 // env (#174): in-process checks in parallel each get their own.
 func TestConfigFrom(t *testing.T) {
-	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=7s", "TODD_MUTATION_TIMEOUT=3s", "TODD_EXEC=env X=1", "TODD_DEADLINE=8s"})
-	if c.testTimeout != "7s" || c.mutationTimeout != "3s" || c.execPrefix != "env X=1" || c.deadline != "8s" {
+	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=7s", "TODD_MUTATION_TIMEOUT=3s", "TODD_EXEC=env X=1", "TODD_DEADLINE=8s", "TODD_CACHE=/srv/todd-cache"})
+	if c.testTimeout != "7s" || c.mutationTimeout != "3s" || c.execPrefix != "env X=1" || c.deadline != "8s" || c.cache != "/srv/todd-cache" || len(c.env) != 0 {
 		t.Errorf("got %+v", c)
 	}
 	// 9m: below the plugin's 600 s hook timeout (TestProjectHooksMatchPluginHooks).

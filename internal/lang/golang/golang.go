@@ -26,6 +26,13 @@ func (Go) Classify(path string) lang.Kind {
 
 func (Go) Manifest() string { return "go.mod" }
 
+// Fingerprint fingerprints the toolchain and its settings for the outcome
+// cache (#348): the version, OS and arch, and every setting off its
+// default. Not the whole go env: GOGCCFLAGS holds a new temp dir each call.
+func (Go) Fingerprint() []string {
+	return []string{"sh", "-c", "go version && go env -json -changed"}
+}
+
 // TestCommand: -trimpath keeps Go's build cache valid across shadow copies
 // at new paths (#63). -count=1: no cached test results, they go stale when a
 // test runs a binary built from the module (#128).
