@@ -238,7 +238,7 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
 	dl, mutated := cycle.Diffing(l, root, files)
-	left, problem := survivorsWith(dl, c, root, files, mutated, scope.Packages, scope.Changed)
+	left, problem := survivors(dl, c, root, files, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -248,11 +248,11 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	return judge.OverImplemented(left)
 }
 
-// survivorsWith are the mutants of targets (package dir -> functions) on
+// survivors are the mutants of targets (package dir -> functions) on
 // lines keep accepts that no test detects, with files (path -> content) in
 // place: first each package's own tests, in a mutation run with mutated set
 // (files and what the run needs), then the tests that ran their lines.
-func survivorsWith(l lang.Language, c Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func survivors(l lang.Language, c Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
@@ -991,7 +991,7 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 	after[file] = content
 	var missed, left []lang.Mutant
 	if problem == "" {
-		missed, problem = survivorsWith(l, c, root, after, after, targets, func(lang.Mutant) bool {
+		missed, problem = survivors(l, c, root, after, after, targets, func(lang.Mutant) bool {
 			return true
 		})
 	}
