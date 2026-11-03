@@ -41,7 +41,7 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
 	}
 	c.until = time.Now().Add(limit)
-	c.outcomes = &outcomeCache{}
+	c.outcomes = &outcomeCache{l: l, root: root}
 	c = withRoot(c, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.until) {
