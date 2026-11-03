@@ -170,7 +170,7 @@ func TestRefactorFirstTestsInPackage(t *testing.T) {
 // changed in the same cycle no longer mutates the whole package, which in a
 // package with slow tests overruns the limit (#139). The exec prefix lets
 // mutago run only in diff mode; otherwise it hangs.
-func TestOverImplementedMutatesChangedFuncsOnly(t *testing.T) {
+func TestOverImplementedMutatesChangedLinesOnly(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",

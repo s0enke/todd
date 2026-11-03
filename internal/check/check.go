@@ -996,7 +996,9 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 	after[file] = content
 	var missed, left []lang.Mutant
 	if problem == "" {
-		missed, problem = survivors(l, c, root, after, targets, func(lang.Mutant) bool { return true })
+		missed, problem = survivorsWith(l, c, root, after, after, targets, func(lang.Mutant) bool {
+			return true
+		})
 	}
 	if problem == "" {
 		left, problem = survivingAllTests(l, c, root, sources, missed)
