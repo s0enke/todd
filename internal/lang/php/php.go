@@ -68,6 +68,9 @@ func (p PHP) Classify(path string) lang.Kind {
 	return lang.Other
 }
 
+// Vendor is Composer's vendor/ and composer.lock (#287).
+func (PHP) Vendor() (dir, lock string) { return "vendor", "composer.lock" }
+
 // TestCommand runs Codeception and prints only its JUnit report, from a
 // fresh file: a parse error writes none. Codeception's own output goes to
 // stderr. todd's watchdog stops a run at the timeout.
