@@ -7,9 +7,12 @@ import (
 	"github.com/s0enke/todd/internal/outcomes"
 )
 
-// outcomeCache is a check's outcome cache (#348), started at its first
-// lookup: the toolchain fingerprint runs once per check.
+// outcomeCache is a check's outcome cache (#348) for language l in root,
+// started at its first lookup: the toolchain fingerprint runs once per
+// check.
 type outcomeCache struct {
+	l    lang.Language
+	root string
 	once sync.Once
 	c    *outcomes.Check
 }
