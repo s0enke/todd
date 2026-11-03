@@ -222,6 +222,21 @@ func TestStaleFileInNoPackage(t *testing.T) {
 	}
 }
 
+// A package may be a file, as a PHP test class is (#286): a change to that
+// file re-runs that package whole.
+func TestStalePackageOfFile(t *testing.T) {
+	old := cached()
+	old.Map.Packages = map[string]string{"CalcTest": "calc_test.go"}
+	now := cached().Tree
+	changeHelpers(&now, "calc_test.go")
+
+	stale, all := Stale(old, now)
+
+	if all || len(stale) != 1 || stale[0].Package != "CalcTest" || stale[0].Test != "" {
+		t.Errorf("got %v all=%v, want [CalcTest:] all=false", stale, all)
+	}
+}
+
 // A new package whose path no known package tells rebuilds the map.
 func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 	old := cached()

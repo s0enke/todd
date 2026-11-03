@@ -372,14 +372,14 @@ func set(s []string) []string {
 	return slices.Compact(slices.Sorted(slices.Values(s)))
 }
 
-// packageOf is the package whose dir (in pkgs: package -> dir) holds file,
-// or the nearest dir above it.
+// packageOf is the package that is file (a PHP test class, #286) or whose
+// dir (in pkgs: package -> dir) holds file, or the nearest dir above it.
 func packageOf(pkgs map[string]string, file string) (string, bool) {
 	byDir := map[string]string{}
 	for pkg, dir := range pkgs {
 		byDir[dir] = pkg
 	}
-	for dir := path.Dir(file); ; dir = path.Dir(dir) {
+	for dir := file; ; dir = path.Dir(dir) {
 		if pkg, ok := byDir[dir]; ok {
 			return pkg, true
 		}
