@@ -50,3 +50,24 @@ func (C) Sub(a, b int) int {
 		t.Error("broken source: want an error")
 	}
 }
+
+// A changed line after one function and before the next is outside any
+// function: the whole package.
+func TestChangedFuncsLineBetweenFuncs(t *testing.T) {
+	src := []byte(`package calc
+
+func Add(a, b int) int {
+	return a + b
+}
+
+var sep = ","
+
+func Sub(a, b int) int {
+	return a - b
+}
+`)
+	got, err := Go{}.ChangedFuncs(src, map[int]bool{7: true})
+	if err != nil || got != nil {
+		t.Errorf("got %q, %v; want nil (whole package)", got, err)
+	}
+}

@@ -135,3 +135,108 @@ func TestUnitsCommandRun(t *testing.T) {
 		})
 	}
 }
+
+// Parse reads the run's verdict from `go test -json` events: a failed test
+// is red; a timeout, a panic, a failed build and a run without tests are
+// amber, each with its cause. Test output is no verdict of its own.
+func TestParseGoTestJSON(t *testing.T) {
+	for _, c := range []struct {
+		name, stdout string
+		result       lang.Result
+		cause        string
+	}{
+		{"green", `{"Action":"start","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"=== RUN   TestAdd\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"--- PASS: TestAdd (0.00s)\n"}
+{"Action":"pass","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Output":"PASS\n"}
+{"Action":"pass","Package":"example.com/calc"}
+`, lang.Green, ""},
+		{"red", `{"Action":"start","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"=== RUN   TestAdd\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"--- FAIL: TestAdd (0.00s)\n"}
+{"Action":"fail","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Output":"FAIL\n"}
+{"Action":"fail","Package":"example.com/calc"}
+`, lang.Red, ""},
+		{"timeout", `{"Action":"start","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/calc","Test":"TestSlow"}
+{"Action":"output","Package":"example.com/calc","Test":"TestSlow","Output":"=== RUN   TestSlow\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestSlow","Output":"panic: test timed out after 1s\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestSlow","Output":"\trunning tests:\n"}
+{"Action":"fail","Package":"example.com/calc","Test":"TestSlow"}
+{"Action":"fail","Package":"example.com/calc"}
+`, lang.Amber, "timeout"},
+		{"panic", `{"Action":"start","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/calc","Test":"TestBoom"}
+{"Action":"output","Package":"example.com/calc","Test":"TestBoom","Output":"=== RUN   TestBoom\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestBoom","Output":"--- FAIL: TestBoom (0.00s)\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestBoom","Output":"panic: boom [recovered]\n"}
+{"Action":"fail","Package":"example.com/calc","Test":"TestBoom"}
+{"Action":"fail","Package":"example.com/calc"}
+`, lang.Amber, "panic"},
+		{"compile error", `{"ImportPath":"example.com/calc [example.com/calc.test]","Action":"build-output","Output":"./calc_test.go:3:2: undefined: y\n"}
+{"ImportPath":"example.com/calc [example.com/calc.test]","Action":"build-fail"}
+{"Action":"start","Package":"example.com/calc"}
+{"Action":"output","Package":"example.com/calc","Output":"FAIL\texample.com/calc [build failed]\n"}
+{"Action":"fail","Package":"example.com/calc","FailedBuild":"example.com/calc [example.com/calc.test]"}
+`, lang.Amber, "compile-error"},
+		{"zero tests", `{"Action":"start","Package":"example.com/calc"}
+{"Action":"output","Package":"example.com/calc","Output":"testing: warning: no tests to run\n"}
+{"Action":"output","Package":"example.com/calc","Output":"PASS\n"}
+{"Action":"pass","Package":"example.com/calc"}
+`, lang.Amber, "zero-tests"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if r, cause := (Go{}).Parse([]byte(c.stdout)); r != c.result || cause != c.cause {
+				t.Errorf("got %v/%q, want %v/%q", r, cause, c.result, c.cause)
+			}
+		})
+	}
+}
+
+// A _test.go file is a test, any other .go file production code; the rest
+// (docs, the manifest) is not gated.
+func TestClassifyGoFiles(t *testing.T) {
+	for path, want := range map[string]lang.Kind{
+		"calc/calc.go":      lang.Production,
+		"calc/calc_test.go": lang.Test,
+		"go.mod":            lang.Other,
+		"README.md":         lang.Other,
+	} {
+		if got := (Go{}).Classify(path); got != want {
+			t.Errorf("%s: got %v, want %v", path, got, want)
+		}
+	}
+}
+
+// With only, Units hands the helper those units' packages and names in
+// .todd-units/only.json; without, there is no list and the helper runs
+// every test.
+func TestUnitsOnlyList(t *testing.T) {
+	if _, ok := (Go{}).Units("1m", nil).Files[".todd-units/only.json"]; ok {
+		t.Error("only.json without only")
+	}
+	got := string(Go{}.Units("1m", []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "q", Test: "TestB/x"}}).Files[".todd-units/only.json"])
+	if want := `[{"Package":"p","Test":"TestA"},{"Package":"q","Test":"TestB/x"}]`; got != want {
+		t.Errorf("only.json %s, want %s", got, want)
+	}
+}
+
+// The order of units does not matter: a test's pattern is cut at its
+// shallowest data set also when a deeper one comes first (#183).
+func TestUnitsCommandDeeperDataSetFirst(t *testing.T) {
+	argv := Go{}.UnitsCommand("1m", []lang.Unit{{Package: "p", Test: "TestP/b/c"}, {Package: "p", Test: "TestP/a"}})
+	if want := []string{"^(TestP)$/^(a|b)$", "p"}; len(argv) < 4 || !slices.Equal(argv[4:], want) {
+		t.Errorf("argv %q, want sh -c <script> sh %q", argv, want)
+	}
+}
+
+// go list output that does not read is an error.
+func TestParseDepsBrokenOutput(t *testing.T) {
+	if _, err := (Go{}).ParseDeps([]byte(`{"ImportPath": "example.com/calc"`)); err == nil {
+		t.Error("truncated go list output: want an error")
+	}
+}

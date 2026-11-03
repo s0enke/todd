@@ -79,3 +79,110 @@ func Asm()
 		t.Error("source that does not parse: no error")
 	}
 }
+
+// Tests maps each top-level Test function to its source text, its doc
+// comment included; TestMain, methods and other functions are no tests.
+func TestTests(t *testing.T) {
+	src := []byte(`package p
+
+import "testing"
+
+func helper() int {
+	return 1
+}
+
+// TestA checks a.
+func TestA(t *testing.T) {
+	// inside A
+	_ = helper()
+}
+
+func TestMain(m *testing.M) {
+	m.Run()
+}
+
+type s struct{}
+
+func (s) TestMethod() int {
+	return 0
+}
+
+func TestB(t *testing.T) {
+	// inside B
+}
+`)
+	want := map[string]string{
+		"TestA": "// TestA checks a.\nfunc TestA(t *testing.T) {\n\t// inside A\n\t_ = helper()\n}",
+		"TestB": "func TestB(t *testing.T) {\n\t// inside B\n}",
+	}
+
+	got, err := Go{}.Tests(src)
+
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %q (err %v), want %q", got, err, want)
+	}
+	if _, err := (Go{}).Tests([]byte("package p\n\nfunc {")); err == nil {
+		t.Error("source that does not parse: no error")
+	}
+}
+
+// NonTests prints the package clause and every declaration but the Test
+// functions, one per line, then the comments outside the tests.
+func TestNonTests(t *testing.T) {
+	src := []byte(`//go:build unix
+
+package p
+
+import "testing"
+
+func helper() int {
+	return 1
+}
+
+// TestA checks a.
+func TestA(t *testing.T) {
+	// inside A
+	_ = helper()
+}
+
+func TestMain(m *testing.M) {
+	m.Run()
+}
+
+type s struct{}
+
+func (s) TestMethod() int {
+	return 0
+}
+
+func TestB(t *testing.T) {
+	// inside B
+}
+
+// trailing
+`)
+	want := `package p
+import "testing"
+func helper() int {
+	return 1
+}
+func TestMain(m *testing.M) {
+	m.Run()
+}
+type s struct{}
+func (s) TestMethod() int {
+	return 0
+}
+//go:build unix
+// trailing
+`
+
+	got, err := Go{}.NonTests(src)
+
+	if err != nil || got != want {
+		t.Errorf("got %q (err %v), want %q", got, err, want)
+	}
+	if _, err := (Go{}).NonTests([]byte("package p\n\nfunc {")); err == nil {
+		t.Error("source that does not parse: no error")
+	}
+}

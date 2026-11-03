@@ -542,3 +542,91 @@ func TestMergeWholePackage(t *testing.T) {
 		t.Errorf("got %v, want [TestAdd]", tests)
 	}
 }
+
+// A unit re-runs for a changed function only if a block it ran lies within
+// it: from the function's first line to its last counts, a block after it
+// or on its lines in another file does not.
+func TestStaleRanWithin(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		ran   lang.Block
+		stale bool
+	}{
+		{"all of Sub", lang.Block{File: "calc.go", From: 7, To: 9}, true},
+		{"after Sub", lang.Block{File: "calc.go", From: 10, To: 10}, false},
+		{"Sub's lines in another file", lang.Block{File: "sub/sub.go", From: 8, To: 8}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			old := cached()
+			old.Map.Units = []lang.Unit{{Package: "calc", Test: "TestX", Ran: []lang.Block{c.ran}}}
+			now := cached().Tree
+			now.Files["calc.go"] = "h2"
+			now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 9}
+
+			stale, _ := Stale(old, now)
+
+			if got := len(stale) == 1; got != c.stale {
+				t.Errorf("got %v, want stale %v", stale, c.stale)
+			}
+		})
+	}
+}
+
+// Fallback names its packages in order, however many there are.
+func TestFallbackInOrder(t *testing.T) {
+	old := Cache{Tree: Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}, Map: lang.CoverageMap{Packages: map[string]string{}}}
+	now := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}
+	var want []string
+	for i := range 20 {
+		dir := string(rune('a' + i))
+		old.Tree.Files[dir+"/x.go"], old.Tree.Shapes[dir+"/x.go"] = "h1", lang.Shape{Skeleton: "s1"}
+		now.Files[dir+"/x.go"], now.Shapes[dir+"/x.go"] = "h2", lang.Shape{Skeleton: "s2"}
+		old.Map.Packages["calc/"+dir] = dir
+		want = append(want, "calc/"+dir)
+	}
+
+	if got := Fallback(old, now); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A root that cannot be read is an error, not an empty tree.
+func TestScanMissingRoot(t *testing.T) {
+	if _, err := Scan(filepath.Join(t.TempDir(), "missing"), golang.Go{}); err == nil {
+		t.Error("no error for a missing root")
+	}
+}
+
+// The killers are kept per project root, like the cache (#230). Before any
+// save there are none, in a map the check can add to.
+func TestSaveLoadKillers(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
+	root := t.TempDir()
+	if got := LoadKillers(root); got == nil || len(got) != 0 {
+		t.Fatalf("before any save: got %v (nil: %v), want an empty map", got, got == nil)
+	}
+	want := map[string][2]string{"m1": {"calc", "TestAdd"}, "m2": {"calc/sub", "TestSub"}}
+	if err := SaveKillers(root, want); err != nil {
+		t.Fatal(err)
+	}
+	if got := LoadKillers(root); !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// Without a user cache dir there is nowhere to keep the cache: saving fails
+// and writes nothing, never into the project.
+func TestSaveWithoutCacheDir(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", "")
+	t.Setenv("HOME", "")
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	if err := Save(".", cached()); err == nil {
+		t.Error("saved without a cache dir")
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("wrote %v into the project", entries)
+	}
+}

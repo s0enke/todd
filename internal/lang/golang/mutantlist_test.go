@@ -25,3 +25,41 @@ func TestMutantListRunsNoTests(t *testing.T) {
 		}
 	}
 }
+
+// The survivors in mutago's report are the escaped mutants and those on code
+// no test ran, each with its file, line, mutator, diff and ID; killed ones
+// are none. A report that does not read is an error.
+func TestParseSurvivors(t *testing.T) {
+	report := []byte(`{
+"killed": [{"id": "k1", "mutator": {"mutatorName": "branch/if", "originalFilePath": "calc.go", "originalStartLine": 3}, "diff": "-a\n+b\n"}],
+"escaped": [{"id": "e1", "mutator": {"mutatorName": "conditional/negated", "originalFilePath": "calc.go", "originalStartLine": 7}, "diff": "-x\n+y\n"}],
+"notCovered": [{"id": "n1", "mutator": {"mutatorName": "statement/remove", "originalFilePath": "sub/sub.go", "originalStartLine": 12}, "diff": "-z\n"}]
+}`)
+	got, err := Go{}.ParseSurvivors(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		file              string
+		line              int
+		mutator, diff, id string
+	}{
+		{"calc.go", 7, "conditional/negated", "-x\n+y\n", "e1"},
+		{"sub/sub.go", 12, "statement/remove", "-z\n", "n1"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	for _, w := range want {
+		found := false
+		for _, g := range got {
+			found = found || g.File == w.file && g.Line == w.line && g.Mutator == w.mutator && g.Diff == w.diff && g.ID == w.id
+		}
+		if !found {
+			t.Errorf("%+v missing from %+v", w, got)
+		}
+	}
+	if _, err := (Go{}).ParseSurvivors([]byte(`{"escaped": [`)); err == nil {
+		t.Error("truncated report: want an error")
+	}
+}

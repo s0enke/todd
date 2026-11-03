@@ -160,3 +160,120 @@ func committed(t *testing.T, files map[string]string) string {
 	}
 	return dir
 }
+
+// A body change on a one-line function: the function's first and last
+// line count as its own.
+func TestScopeOfOneLineFunction(t *testing.T) {
+	calc := "package calc\n\nfunc Mul(a, b int) int { return a * b }\n"
+	dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": calc})
+
+	got, problem := ScopeOf(golang.Go{}, dir, "calc/calc.go", strings.Replace(calc, "a * b", "b * a", 1))
+
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	if lines := got.Lines["calc/calc.go"]; !maps.Equal(lines, map[int]bool{3: true}) {
+		t.Errorf("lines: got %v, want map[3:true]", lines)
+	}
+	if g := got.Packages["calc"]; strings.Join(g.Funcs, ",") != "Mul" || g.Whole {
+		t.Errorf("got %+v, want Mul", got.Packages)
+	}
+}
+
+// A file as it is at HEAD changes no line.
+func TestChangedLinesUnchanged(t *testing.T) {
+	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+
+	changed, problem := ChangedLines(dir, "calc/calc.go", "package calc\n")
+
+	if problem != "" || changed == nil || len(changed) != 0 {
+		t.Errorf("got %v, %q; want no changed line", changed, problem)
+	}
+}
+
+// A diff git cannot make is a problem, not an empty set of changed lines.
+func TestChangedLinesGitDiffFails(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+	bin := t.TempDir() // a git whose diff fails
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nif [ \"$1\" = diff ]; then exit 128; fi\nexec "+git+" \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	if _, problem := ChangedLines(dir, "calc/calc.go", "package calc\n\nvar x = 1\n"); problem == "" {
+		t.Error("want a problem")
+	}
+}
+
+// Clean asks git at root, not in the working dir: a tree is clean when it
+// is the last commit, with no new file that is not ignored; without git it
+// is not.
+func TestClean(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		change func(dir string) error
+		git    bool
+		want   bool
+	}{
+		{"the last commit", func(string) error { return nil }, true, true},
+		{"a file changed", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "calc", "calc.go"), []byte("package calc\n\nvar x = 1\n"), 0o644)
+		}, true, false},
+		{"a new file", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "calc", "mul.go"), []byte("package calc\n"), 0o644)
+		}, true, false},
+		{"an ignored new file", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "calc", "out.log"), []byte("x"), 0o644)
+		}, true, true},
+		{"no git", func(string) error { return nil }, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if c.git {
+				dir = committed(t, map[string]string{".gitignore": "*.log\n", "calc/calc.go": "package calc\n"})
+			}
+			if err := c.change(dir); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(t.TempDir())
+
+			if got := Clean(dir); got != c.want {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// The changed production files are those that differ from HEAD and the new
+// ones not ignored, as on disk, whatever other files changed too, with the
+// file of the cycle as it is to be.
+func TestChangedProduction(t *testing.T) {
+	dir := committed(t, map[string]string{
+		"go.mod": "module calc\n", "calc/calc.go": "package calc\n", "calc/calc_test.go": "package calc\n", "calc/sub.go": "package calc\n",
+	})
+	for name, content := range map[string]string{
+		"calc/calc_test.go": "package calc\n\nvar y = 1\n",
+		"calc/sub.go":       "package calc\n\nvar z = 1\n",
+		"calc/mul.go":       "package calc\n",
+		"calc/notes.txt":    "x",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := ChangedProduction(golang.Go{}, dir, "calc/calc.go", "package calc\n\nvar x = 1\n")
+
+	want := map[string]string{
+		"calc/calc.go": "package calc\n\nvar x = 1\n",
+		"calc/sub.go":  "package calc\n\nvar z = 1\n",
+		"calc/mul.go":  "package calc\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

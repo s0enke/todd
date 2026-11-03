@@ -96,3 +96,28 @@ func TestRefactor(t *testing.T) {
 		t.Errorf("got %+v, want deny untested-change listing %q", got, want)
 	}
 }
+
+// ApplyDiff writes a mutant's diff into its file; a diff that does not fit
+// the file is an error.
+func TestApplyDiff(t *testing.T) {
+	for name, c := range map[string]struct{ src, diff, want, err string }{
+		"a line among context": {"a\nb\nc\nd\n", "--- Original\n+++ New\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n", "a\nB\nc\nd\n", ""},
+		"two hunks":            {"a\nb\nc\nd\n", "@@ -1 +1 @@\n-a\n+A\n@@ -4 +4 @@\n-d\n+D\n", "A\nb\nc\nD\n", ""},
+		"a new file":           {"", "--- Original\n+++ New\n@@ -0,0 +1,2 @@\n+x\n+y\n", "x\ny\n", ""},
+		"a broken hunk header": {"a\n", "@@ x @@\n", "", `hunk header "@@ x @@\n"`},
+		"hunks out of order":   {"a\nb\nc\nd\n", "@@ -3 +3 @@\n-c\n+C\n@@ -1 +1 @@\n-a\n+A\n", "", `hunk out of place: "@@ -1 +1 @@\n"`},
+		"a hunk past the end":  {"a\nb\nc\nd\n", "@@ -9 +9 @@\n+x\n", "", `hunk out of place: "@@ -9 +9 @@\n"`},
+		"context past the end": {"a\n", "@@ -3 +3 @@\n x\n", "", "line 3 does not match the diff"},
+		"a line that differs":  {"a\nb\n", "@@ -1,2 +1,2 @@\n a\n-c\n", "", "line 2 does not match the diff"},
+		"an unknown line":      {"a\n", "@@ -1 +1 @@\n a\nx\n", "", `unsupported diff line "x\n"`},
+	} {
+		got, err := ApplyDiff(c.src, c.diff)
+		var msg string
+		if err != nil {
+			msg = err.Error()
+		}
+		if got != c.want || msg != c.err {
+			t.Errorf("%s: got %q, error %q; want %q, error %q", name, got, msg, c.want, c.err)
+		}
+	}
+}
