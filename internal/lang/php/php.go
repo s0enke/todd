@@ -40,6 +40,7 @@ func (PHP) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
 type PHP struct {
 	lang.Language          // ponytail: nil, so calling a method not defined here panics; gone when all are defined
 	ignored       []string // untracked paths git ignores, a directory with a trailing "/"
+	Suites        string   // the Codeception suites to run, as "a,b" (TODD_PHP_SUITES); "" runs all
 }
 
 // New is the adapter for the project at root. Git is the oracle for what is
@@ -74,8 +75,8 @@ func (PHP) Vendor() (dir, lock string) { return "vendor", "composer.lock" }
 // TestCommand runs Codeception and prints only its JUnit report, from a
 // fresh file: a parse error writes none. Codeception's own output goes to
 // stderr. todd's watchdog stops a run at the timeout.
-func (PHP) TestCommand(string) []string {
-	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" >&2; cat "$f"; rm -f "$f"`}
+func (p PHP) TestCommand(string) []string {
+	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" "$1" >&2; cat "$f"; rm -f "$f"`, "sh", p.Suites}
 }
 
 // UnitsCommand is TestCommand for only these units: a test method by its

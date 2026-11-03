@@ -59,6 +59,29 @@ func TestCorpusPHPBases(t *testing.T) {
 	}
 }
 
+// TODD_PHP_SUITES names the Codeception suites todd runs (#286): a suite
+// left out never runs. Their names mean nothing to todd.
+func TestPHPSuitesFromConfig(t *testing.T) {
+	t.Parallel()
+	var base struct{ Files map[string]string }
+	readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
+	files := base.Files
+	files["tests/dieter.suite.yml"], files["tests/dieter/CalcTest.php"] = files["tests/Unit.suite.yml"], files["tests/Unit/CalcTest.php"]
+	delete(files, "tests/Unit.suite.yml")
+	delete(files, "tests/Unit/CalcTest.php")
+	files["tests/horst.suite.yml"] = files["tests/dieter.suite.yml"]
+	files["tests/horst/FailTest.php"] = "<?php\nnamespace Tests\\horst;\n\nfinal class FailTest extends \\Codeception\\Test\\Unit\n{\n    public function testFails(): void\n    {\n        $this->fail('horst ran');\n    }\n}\n"
+	dir := gitRepo(t, files)
+	decoyVendor(t, dir)
+
+	stdout, stderr, code := toddResult(t, dir, append(corpusEnv, phpExec, "TODD_PHP_SUITES=dieter")...)
+
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	wantResult(t, stdout, "green", "")
+}
+
 // Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on
 // HEAD, get the same deny from check.CheckTree (#283). Only the scenarios
 // with a PHP fixture so far: the rest come with #284-#287.
