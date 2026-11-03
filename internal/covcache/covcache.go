@@ -99,6 +99,12 @@ func file(root, name string) (string, error) {
 	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), name), nil
 }
 
+// Drop deletes the cache of the project at root.
+func Drop(root string) {
+	dir, _ := file(root, "") // no cache dir: "", which RemoveAll leaves alone
+	_ = os.RemoveAll(dir)
+}
+
 // Load reads the cache of the project at root; ok is false if there is none
 // or it cannot be read.
 func Load(root string) (c Cache, ok bool) {

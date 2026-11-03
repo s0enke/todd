@@ -167,8 +167,11 @@ func TestCorpusIntegrity(t *testing.T) {
 
 // checkpointCauses are the causes a checkpoint gives (#276). A deny step
 // with one of them, written as a dirty tree on HEAD, gets the same deny
-// from check.CheckTree.
-var checkpointCauses = []string{"over-implemented"}
+// from check.CheckTree. Untested-change: a production change with no test
+// file changed since the base is a refactor (Q75). A step that leaves the
+// tree red is skipped: there a checkpoint denies the red itself, unless the
+// step is the over-implemented one that turns it green.
+var checkpointCauses = []string{"over-implemented", "untested-change", "test-weakened"}
 
 func TestCheckpointCorpus(t *testing.T) {
 	catalogue, ids := readCatalogue(t)
@@ -180,7 +183,8 @@ func TestCheckpointCorpus(t *testing.T) {
 				continue
 			}
 			for i, step := range sc.Steps {
-				if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) {
+				if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) ||
+					step.Cause != "over-implemented" && step.After != "green" {
 					continue
 				}
 				t.Run(fmt.Sprintf("%s/%s/step%d", language, id, i+1), func(t *testing.T) {

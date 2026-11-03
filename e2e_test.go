@@ -1118,3 +1118,58 @@ func TestCheckTree(t *testing.T) {
 		})
 	}
 }
+
+// A checkpoint judges a change to tests only on a git worktree of the base
+// (Q75). When git cannot add one, the checkpoint fails closed.
+func TestCheckTreeBaseCheckoutFails(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
+	write(t, filepath.Join(dir, ".git", "worktrees"), "a file: git cannot add a worktree")
+
+	stdout, code := toddExec(t, dir, "", nil, "check-tree", "HEAD")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || code != 2 || got.Verdict != "deny" || got.Cause != "todd-error" {
+		t.Errorf("got exit %d %s %q (reason %q, %v), want exit 2 deny \"todd-error\"", code, got.Verdict, got.Cause, got.Reason, err)
+	}
+}
+
+// The worktree of the base is gone after the checkpoint: the project's git
+// lists only its own.
+func TestCheckTreeLeavesNoWorktree(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
+
+	toddExec(t, dir, "", []string{"TODD_TEST_TIMEOUT=2m"}, "check-tree", "HEAD")
+
+	list := exec.Command("git", "worktree", "list", "--porcelain")
+	list.Dir = dir
+	out, err := list.Output()
+	if n := strings.Count(string(out), "worktree "); err != nil || n != 1 {
+		t.Errorf("git lists %d worktrees (%v), want 1:\n%s", n, err, out)
+	}
+}
+
+// The cache of the base's worktree goes with it: checkpoint after
+// checkpoint, the cache holds no more projects.
+func TestCheckTreeLeavesNoCache(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
+	cache := t.TempDir()
+	env := []string{"TODD_TEST_TIMEOUT=2m", "XDG_CACHE_HOME=" + cache}
+
+	toddExec(t, dir, "", env, "check-tree", "HEAD")
+	first, _ := os.ReadDir(filepath.Join(cache, "todd"))
+	toddExec(t, dir, "", env, "check-tree", "HEAD")
+	second, _ := os.ReadDir(filepath.Join(cache, "todd"))
+
+	if len(second) != len(first) {
+		t.Errorf("the cache holds %d projects after the second checkpoint, %d after the first", len(second), len(first))
+	}
+}

@@ -79,12 +79,66 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	}
 	files := cycle.ChangedFiles(l, root, lang.Production)
 	if len(files) == 0 {
-		return judge.Allow("green")
+		return testsSinceBase(l, c, root)
 	}
 	// The base is HEAD until #280. From red, the whole change since the
-	// base meets the over-implemented rule.
+	// base meets the over-implemented rule. With no test changed, or changed
+	// tests that pass on the base's production code, it is a refactor and
+	// meets the untested-change rule (Q75).
+	before := judge.State{Result: lang.Red}
+	if len(cycle.ChangedFiles(l, root, lang.Test)) == 0 || baseGreen(l, c, root) {
+		before.Result = lang.Green
+	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(l, c, root, file, files[file], judge.State{Result: lang.Red})
+	return checkRed(l, c, root, file, files[file], before)
+}
+
+// testsSinceBase judges a change to tests only as a test refactor (Q75): each
+// changed test file, as an edit to a git worktree of the base. ponytail: a
+// deleted test file and dirty files of other kinds are not in that worktree.
+func testsSinceBase(l lang.Language, c Config, root string) judge.Verdict {
+	tests := cycle.ChangedFiles(l, root, lang.Test)
+	if len(tests) == 0 {
+		return judge.Allow("green")
+	}
+	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
+	defer func() { _ = os.RemoveAll(wt) }()
+	add := exec.Command("git", "worktree", "add", "--detach", wt, "HEAD")
+	add.Dir = root
+	if out, err := add.CombinedOutput(); err != nil {
+		return judge.Denied("todd-error", "git could not check out the base ("+strings.TrimSpace(string(out))+")")
+	}
+	defer func() { _ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run() }()
+	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output() // the worktree add ran: git knows root
+	base := filepath.Join(wt, strings.TrimSpace(string(rel)))
+	defer covcache.Drop(base) // the cache is keyed by the root, new each time
+	verdict := judge.Allow("green")
+	for _, f := range slices.Sorted(maps.Keys(tests)) {
+		if verdict = checkTest(l, c, base, f, tests[f]); verdict.Verdict != "allow" {
+			return verdict
+		}
+		// ponytail: the worktree is ours; a failed write leaves the base's
+		// version of f for the next file's check.
+		_ = os.WriteFile(filepath.Join(base, f), []byte(tests[f]), 0o644)
+	}
+	return verdict
+}
+
+// baseGreen says the tests as they are pass on the base's production code,
+// as a production edit on a green tree (Q75). A problem is not green: the
+// checks after it report it. ponytail: a new production file is emptied, not
+// removed; an empty file that builds reads as absent, one that does not is
+// red, as a test of missing code is.
+func baseGreen(l lang.Language, c Config, root string) bool {
+	base := map[string]string{}
+	for f := range cycle.ChangedFiles(l, root, lang.Production) {
+		show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(f))
+		show.Dir = root
+		head, _ := show.Output() // a new file: none
+		base[f] = string(head)
+	}
+	s, _ := shadowUnits(l, c, root, base, false)
+	return s.Result == lang.Green
 }
 
 func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verdict {
