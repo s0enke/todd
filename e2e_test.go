@@ -1118,6 +1118,8 @@ func TestCheckTree(t *testing.T) {
 		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2, nil},
 		// A broken exec prefix is todd's error, not a tree that fails (#276).
 		{"tests cannot run", test("Add(2, 3) != 5"), "HEAD", "deny", "todd-error", 2, []string{"TODD_EXEC=false"}},
+		// The exec prefix knows the project root, e.g. to mount vendor/ (#287).
+		{"prefix sees the root", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0, []string{`TODD_EXEC=test -d "$TODD_ROOT/.git" &&`}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})

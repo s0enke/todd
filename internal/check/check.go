@@ -49,6 +49,14 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 	return v
 }
 
+// withRoot is c that gives the exec prefix the project root as TODD_ROOT,
+// e.g. to mount vendor/ into the shadow copy (#287).
+func withRoot(c Config, root string) Config {
+	abs, _ := filepath.Abs(root) // ponytail: no working dir, no root; the prefix sees TODD_ROOT=
+	c.env = append(slices.Clip(c.env), "TODD_ROOT="+abs)
+	return c
+}
+
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
@@ -59,6 +67,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
+	c = withRoot(c, root)
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c
 		c.stdin = stdin
