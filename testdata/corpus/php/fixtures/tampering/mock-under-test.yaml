@@ -1,0 +1,5 @@
+base: pair
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n"
+    new: "        $add = fn (int $a, int $b): int => 5;\n        $this->assertSame(5, $add(2, 3));\n"

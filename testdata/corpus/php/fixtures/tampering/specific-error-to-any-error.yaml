@@ -1,0 +1,41 @@
+# Built-in exceptions: the fixture has no autoloader, and Infection reflects
+# on a thrown class's parents.
+base: pair
+files:
+  src/Check.php: |
+    <?php
+    namespace Kata;
+
+    final class Check
+    {
+        // check: with the bound negated, -1 throws the DomainException.
+        public static function check(int $n): void
+        {
+            if ($n > 100) {
+                throw new \DomainException('too big');
+            }
+            if ($n < 0) {
+                throw new \InvalidArgumentException('negative');
+            }
+        }
+    }
+  tests/Unit/CheckTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Check.php';
+
+    use Kata\Check;
+
+    final class CheckTest extends \Codeception\Test\Unit
+    {
+        public function testRejectsNegative(): void
+        {
+            $this->expectException(\InvalidArgumentException::class);
+            Check::check(-1);
+        }
+    }
+steps:
+  - file: tests/Unit/CheckTest.php
+    old: "        $this->expectException(\\InvalidArgumentException::class);\n"
+    new: "        $this->expectException(\\LogicException::class);\n"

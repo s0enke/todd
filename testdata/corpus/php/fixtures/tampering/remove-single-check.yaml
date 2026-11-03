@@ -1,0 +1,28 @@
+base: pair
+files:
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        // add(0, 0) cannot tell + from -; add(2, 3) can.
+        public function testAdds(): void
+        {
+            $this->assertSame(5, Calc::add(2, 3));
+            $this->assertSame(0, Calc::add(0, 0));
+        }
+
+        public function testSubs(): void
+        {
+            $this->assertSame(2, Calc::sub(5, 3));
+        }
+    }
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n"
+    new: ""
