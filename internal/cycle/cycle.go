@@ -3,9 +3,11 @@ package cycle
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -16,6 +18,20 @@ func headFile(root, file string) ([]byte, error) {
 	show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
+}
+
+// Heads are the versions at git HEAD in root of files (path -> content),
+// and the files HEAD lacks, in path order (#361).
+func Heads(root string, files map[string]string) (heads map[string]string, added []string) {
+	heads = map[string]string{}
+	for _, f := range slices.Sorted(maps.Keys(files)) {
+		if head, err := headFile(root, f); err == nil {
+			heads[f] = string(head)
+		} else {
+			added = append(added, f)
+		}
+	}
+	return heads, added
 }
 
 // ChangedLines are the lines of file that content changes against the file
