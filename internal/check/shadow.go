@@ -8,7 +8,8 @@ import (
 
 // shadowCopy copies the project root (without .git, a directory or, in a
 // linked worktree, a file: #135) to a new temp folder. The caller removes
-// it.
+// it. vendor, if given, is a folder the exec prefix mounts: not copied
+// (#287).
 func shadowCopy(root string, vendor ...string) (string, error) {
 	dst, err := os.MkdirTemp("", "todd-shadow-")
 	if err != nil {
@@ -28,6 +29,8 @@ func shadowCopy(root string, vendor ...string) (string, error) {
 		case d.IsDir() && d.Name() == ".git":
 			return filepath.SkipDir
 		case d.Name() == ".git": // a linked worktree's gitdir file: skip it
+		case d.IsDir() && len(vendor) > 0 && rel == vendor[0]:
+			return filepath.SkipDir
 		case d.IsDir():
 			return os.MkdirAll(target, info.Mode().Perm()|0o700)
 		case d.Type()&fs.ModeSymlink != 0:
