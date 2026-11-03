@@ -1,0 +1,21 @@
+base: pair
+steps:
+  - file: tests/Unit/AddTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Calc.php';
+
+      use Kata\Calc;
+
+      final class AddTest extends \Codeception\Test\Unit
+      {
+          public function testAddsMoved(): void
+          {
+              $this->assertSame(5, Calc::add(2, 3));
+          }
+      }
+  - file: tests/Unit/CalcTest.php
+    old: "    public function testAdds(): void\n    {\n        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n"
+    new: ""

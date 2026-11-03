@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "function testAdds("
+    new: "function testAddsTwoNumbers("

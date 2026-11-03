@@ -1,0 +1,25 @@
+base: calc
+steps:
+  - file: tests/Unit/CalcTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Calc.php';
+
+      use Codeception\Attribute\DataProvider;
+      use Kata\Calc;
+
+      final class CalcTest extends \Codeception\Test\Unit
+      {
+          public static function sums(): array
+          {
+              return [[2, 3, 5]];
+          }
+
+          #[DataProvider('sums')]
+          public function testAdds(int $a, int $b, int $want): void
+          {
+              $this->assertSame($want, Calc::add($a, $b));
+          }
+      }
