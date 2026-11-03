@@ -235,7 +235,10 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	if len(unrun) > 0 {
 		return judge.Unrun(green, unrun)
 	}
-	left, problem := survivors(l, c, root, files, scope.Packages, scope.Changed)
+	// Where the adapter has a diff mode, it mutates only the changed lines,
+	// not the functions holding them (#361, ADR 0010).
+	dl, mutated := cycle.Diffing(l, root, files)
+	left, problem := survivorsWith(dl, c, root, files, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -245,17 +248,23 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	return judge.OverImplemented(left)
 }
 
-// survivors are the mutants of targets (package dir -> functions) on lines
-// keep accepts that no test detects, with files (path -> content) in place:
-// first each package's own tests, then the tests that ran their lines.
+// survivors is survivorsWith, the mutation runs with files set.
 func survivors(l lang.Language, c Config, root string, files map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return survivorsWith(l, c, root, files, files, targets, keep)
+}
+
+// survivorsWith are the mutants of targets (package dir -> functions) on
+// lines keep accepts that no test detects, with files (path -> content) in
+// place: first each package's own tests, in a mutation run with mutated set
+// (files and what the run needs), then the tests that ran their lines.
+func survivorsWith(l lang.Language, c Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, files, names)
+		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, mutated, names)
 		if problem != "" {
 			return nil, problem
 		}
