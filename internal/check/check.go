@@ -212,7 +212,8 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	// Every production file changed since HEAD, not only this one: the
 	// others may have changed while the tests stayed red (#134).
 	files := cycle.ChangedProduction(l, root, file, content)
-	// Only the functions that hold changed lines are mutated (Q33, Q61).
+	// Only the packages with changed lines are mutated (Q33, Q61), on those
+	// lines only in diff mode (Q76).
 	scope, problem := cycle.ScopeOf(l, root, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
