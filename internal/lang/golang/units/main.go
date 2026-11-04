@@ -28,6 +28,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 )
 
@@ -39,7 +40,8 @@ type block struct {
 type unit struct {
 	Package, Test string
 	Ran           []block
-	Failed        bool // failed under coverage: may have run other code without it
+	Failed        bool          // failed under coverage: may have run other code without it
+	Elapsed       time.Duration // its test binary's run, built before (#396)
 	dir, binary   string
 	sets          []string // its data sets: direct subtests that ran
 }
@@ -233,9 +235,9 @@ func coverEnv(dir string) []string {
 	return append(os.Environ(), "GOFLAGS="+os.Getenv("GOFLAGS")+" -cover", "GOCOVERDIR="+dir)
 }
 
-// ran runs one unit with its counters in dir and sets the blocks it ran and
-// its data sets. A unit that fails here is marked Failed: coverage may have
-// changed what it ran.
+// ran runs one unit with its counters in dir and sets the blocks it ran,
+// how long it ran and its data sets. A unit that fails here is marked
+// Failed: coverage may have changed what it ran.
 func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -246,7 +248,9 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	test.Dir = u.dir
 	test.Env = coverEnv(dir)
 	test.Stdout = &out
+	start := time.Now()
 	u.Failed = test.Run() != nil
+	u.Elapsed = time.Since(start)
 	conv := exec.Command("go", "tool", "test2json")
 	conv.Stdin = &out
 	events, err := conv.Output()

@@ -2,6 +2,8 @@
 // programming language.
 package lang
 
+import "time"
+
 // Kind is what a file is to todd.
 type Kind int
 
@@ -52,7 +54,8 @@ type CoverageMap struct {
 type Unit struct {
 	Package, Test string
 	Ran           []Block
-	Failed        bool // failed while mapped: counts as running everything
+	Failed        bool          // failed while mapped: counts as running everything
+	Elapsed       time.Duration // how long it ran while mapped (#396)
 }
 
 // Block is lines From..To of File (relative to the project root).
