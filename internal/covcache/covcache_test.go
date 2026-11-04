@@ -238,6 +238,28 @@ func TestStalePackageOfFile(t *testing.T) {
 	}
 }
 
+// A change outside a class's methods (a constant) re-runs each test file
+// that names the class, whole: Xdebug records no line for a test that only
+// reads the constant (#286).
+func TestStaleTestFileThatNamesChangedClass(t *testing.T) {
+	old := cached()
+	old.Map.Packages = map[string]string{"calc": ".", "SubTest": "sub/sub_test.go"}
+	now := cached().Tree
+	now.Files["calc.go"] = "h2"
+	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
+	now.Tests["sub/sub_test.go"] = TestFile{Names: []string{`Kata\Calc`}}
+
+	stale, all := Stale(old, now)
+
+	var got []string
+	for _, u := range stale {
+		got = append(got, u.Package+":"+u.Test)
+	}
+	if want := []string{"calc:TestAdd", "calc:TestSub", "SubTest:"}; all || !slices.Equal(got, want) {
+		t.Errorf("got %v all=%v, want %v", got, all, want)
+	}
+}
+
 // A new package whose path no known package tells rebuilds the map.
 func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 	old := cached()
@@ -409,6 +431,29 @@ func TestScanSymlink(t *testing.T) {
 	}
 	if got.Files["lib64"] == got.Files["lib/x.txt"] || got.Files["lib64"] == "" {
 		t.Errorf("hashes %v", got.Files)
+	}
+}
+
+// naming is Go with each file naming the class Kata\Calc, as PHP's parse
+// says (#286).
+type naming struct{ golang.Go }
+
+func (naming) Shape([]byte) (lang.Shape, error) { return lang.Shape{Names: []string{`Kata\Calc`}}, nil }
+
+// A test file keeps the classes it names (#286).
+func TestScanTestFileNames(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte(calcTest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Scan(root, naming{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names := got.Tests["calc_test.go"].Names; !slices.Equal(names, []string{`Kata\Calc`}) {
+		t.Errorf("names %v", names)
 	}
 }
 

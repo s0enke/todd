@@ -68,6 +68,8 @@ type Shape struct {
 	Skeleton string
 	Imports  string // whether a change loads new code is the adapter's question (Q66)
 	Funcs    map[string]Func
+	Classes  []string // the classes it declares, by full name (PHP, #286)
+	Names    []string // the classes it names, by full name (PHP, #286)
 }
 
 // Func is a function's lines and a hash of its signature and body.
