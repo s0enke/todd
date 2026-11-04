@@ -234,6 +234,21 @@ func TestUnitsCommandDeeperDataSetFirst(t *testing.T) {
 	}
 }
 
+// The same units give the same command, its runs sorted: the command is part
+// of a stored run's key (#347, Q74).
+func TestUnitsCommandStable(t *testing.T) {
+	units := []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "p", Test: "TestB/x"}, {Package: "q", Test: "TestC/y"}, {Package: "r", Test: ""}}
+	first := Go{}.UnitsCommand("1m", units)
+	for range 20 {
+		if again := (Go{}).UnitsCommand("1m", units); !slices.Equal(again, first) {
+			t.Fatalf("argv %q, then %q: want the same", first, again)
+		}
+	}
+	if runs := []string{first[4], first[6], first[8], first[10]}; !slices.IsSorted(runs) {
+		t.Errorf("runs %q, want sorted", runs)
+	}
+}
+
 // go list output that does not read is an error.
 func TestParseDepsBrokenOutput(t *testing.T) {
 	if _, err := (Go{}).ParseDeps([]byte(`{"ImportPath": "example.com/calc"`)); err == nil {
