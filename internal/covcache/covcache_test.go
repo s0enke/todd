@@ -260,6 +260,29 @@ func TestStaleTestFileThatNamesChangedClass(t *testing.T) {
 	}
 }
 
+// It also re-runs each unit that ran a file naming the class, in any dir: its
+// code may read the constant (#286).
+func TestStaleUnitThatRanFileThatNamesChangedClass(t *testing.T) {
+	old := cached()
+	old.Tree.Files["sub/use.go"] = "s1"
+	old.Map.Units = append(old.Map.Units, lang.Unit{Package: "calc/sub", Test: "TestUse", Ran: []lang.Block{{File: "sub/use.go", From: 3, To: 3}}})
+	now := cached().Tree
+	now.Files["sub/use.go"] = "s1"
+	now.Shapes["sub/use.go"] = lang.Shape{Names: []string{`Kata\Calc`}}
+	now.Files["calc.go"] = "h2"
+	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
+
+	stale, all := Stale(old, now)
+
+	var got []string
+	for _, u := range stale {
+		got = append(got, u.Package+":"+u.Test)
+	}
+	if want := []string{"calc:TestAdd", "calc:TestSub", "calc/sub:TestUse"}; all || !slices.Equal(got, want) {
+		t.Errorf("got %v all=%v, want %v", got, all, want)
+	}
+}
+
 // A new package whose path no known package tells rebuilds the map.
 func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 	old := cached()

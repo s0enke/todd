@@ -291,6 +291,11 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 							whole[pkg] = true
 						}
 					}
+					for g, s := range now.Shapes { // its code may read the constant
+						if slices.Contains(s.Names, class) {
+							dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
+						}
+					}
 				}
 			}
 			for k, f := range was.Funcs {
