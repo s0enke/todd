@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modularity Review</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-mono: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
+    --max-width: 820px;
+  }
+
+  :root[data-theme="light"] {
+    --bg: #ffffff;
+    --bg-secondary: #f6f8fa;
+    --bg-tertiary: #eef1f5;
+    --text: #1a1a1a;
+    --text-secondary: #4a5568;
+    --text-muted: #718096;
+    --border: #e2e8f0;
+    --accent: #2b6cb0;
+    --accent-light: #ebf4ff;
+    --severity-critical: #c53030;
+    --severity-critical-bg: #fff5f5;
+    --severity-significant: #c05621;
+    --severity-significant-bg: #fffaf0;
+    --severity-minor: #2b6cb0;
+    --severity-minor-bg: #ebf8ff;
+    --table-stripe: #f7fafc;
+    --link: #2b6cb0;
+    --link-hover: #1a4971;
+    --shadow: rgba(0, 0, 0, 0.06);
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #1a1a1a;
+    --bg-secondary: #242424;
+    --bg-tertiary: #2e2e2e;
+    --text: #e2e2e2;
+    --text-secondary: #a0a0a0;
+    --text-muted: #717171;
+    --border: #333333;
+    --accent: #b0b0b0;
+    --accent-light: #2a2a2a;
+    --severity-critical: #fc8181;
+    --severity-critical-bg: #2d1b1b;
+    --severity-significant: #f6ad55;
+    --severity-significant-bg: #2d2415;
+    --severity-minor: #a0a0a0;
+    --severity-minor-bg: #282828;
+    --table-stripe: #222222;
+    --link: #e0c97f;
+    --link-hover: #f0dca0;
+    --shadow: rgba(0, 0, 0, 0.2);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    margin: 0;
+    padding: 2rem 1.5rem;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  .container {
+    max-width: var(--max-width);
+    margin: 0 auto;
+  }
+
+  /* Theme toggle */
+  .theme-toggle {
+    position: fixed;
+    top: 1.5rem;
+    right: 1.5rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    color: var(--text);
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    z-index: 100;
+  }
+
+  .theme-toggle:hover {
+    background: var(--bg-tertiary);
+  }
+
+  /* Typography */
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.5rem 0;
+    color: var(--text);
+  }
+
+  h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 2.5rem 0 1rem 0;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 1.8rem 0 0.6rem 0;
+    color: var(--text);
+  }
+
+  p {
+    margin: 0 0 1rem 0;
+    color: var(--text-secondary);
+  }
+
+  a {
+    color: var(--link);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s ease;
+  }
+
+  a:hover {
+    color: var(--link-hover);
+    border-bottom-color: var(--link-hover);
+  }
+
+  /* Metadata */
+  .meta {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .meta strong {
+    color: var(--text-secondary);
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.9rem;
+  }
+
+  th {
+    background: var(--bg-secondary);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  td {
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+
+  tr:nth-child(even) td {
+    background: var(--table-stripe);
+  }
+
+  /* Severity badges */
+  .severity {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.15rem 0.6rem;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .severity-critical {
+    color: var(--severity-critical);
+    background: var(--severity-critical-bg);
+  }
+
+  .severity-significant {
+    color: var(--severity-significant);
+    background: var(--severity-significant-bg);
+  }
+
+  .severity-minor {
+    color: var(--severity-minor);
+    background: var(--severity-minor-bg);
+  }
+
+  /* Issue cards */
+  .issue {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem 2rem;
+    margin: 1.5rem 0;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+
+  .issue h2 {
+    margin-top: 0;
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .issue h3 {
+    font-size: 1rem;
+  }
+
+  .issue-meta {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+  }
+
+  /* Lists */
+  ul, ol {
+    padding-left: 1.5rem;
+    color: var(--text-secondary);
+  }
+
+  li {
+    margin-bottom: 0.35rem;
+  }
+
+  /* Code */
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--bg-tertiary);
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+  }
+
+  /* Horizontal rule */
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 3rem 0 1.5rem 0;
+  }
+
+  /* Footer */
+  .footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .footer a {
+    color: var(--text-muted);
+    border-bottom-color: var(--border);
+  }
+
+  .footer a:hover {
+    color: var(--link);
+  }
+
+  /* Print */
+  @media print {
+    .theme-toggle { display: none; }
+    body { padding: 0; }
+    .issue { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+  <span id="theme-icon"></span>
+</button>
+
+<div class="container">
+  <h1 id="modularity-review">Modularity Review</h1>
+<div class="meta"><p><strong>Scope</strong>: the whole todd codebase (<code>cmd/todd</code>, <code>internal/*</code>, the root package's plumbing, e2e and corpus tests). It re-reads the eight candidates of the architecture review of the same day (<code>architecture-review-20261104-2015.html</code>) with the Balanced Coupling model.
+<strong>Date</strong>: 2026-11-04</p></div>
+<h2 id="executive-summary">Executive Summary</h2>
+<p>todd is a deterministic TDD guard. A Claude Code hook sends every edit to <code>internal/check</code>. <code>check</code> runs the affected tests, the coverage map and mutation testing through a language adapter behind the exec prefix, and <code>internal/judge</code> turns the results into a verdict. The production package graph is healthy. Every package depends on the shared model in <code>internal/lang</code>, only <code>cmd/todd</code> knows the concrete adapters, and <code>judge</code> holds no Go or PHP knowledge. Modularity needs attention in one place: knowledge that crosses the seam between <code>check</code> and the language adapters, and between todd's tests and both. The most important finding is that the run budget (runner timeout, watchdog, grace, deadline) is <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">functional coupling</a> split across that seam. <code>check</code> assumes how the adapter's runner and the exec prefix behave, and nothing in the interface says so. It is the most <a href="https://coupling.dev/posts/dimensions-of-coupling/volatility/">volatile</a> knowledge in the codebase, and it broke two edits today (#396). It also explains most of the guard's slowness. In one 74-min check, 62% of the tool time went to mutant runs whose limit came from a timing run that had itself timed out (<a href="#what-explains-the-slowness">What explains the slowness</a>). Most of the architecture review's "Strong" candidates sit inside <code>check.go</code>. There, strength is high and distance is low, so by the <a href="https://coupling.dev/posts/core-concepts/balance/">balance rule</a> they are cohesion work, not coupling problems.</p>
+<p>Assumptions (the team is confirmed; the rest are not):
+- One maintainer (confirmed), so there is no team boundary inside the codebase, and <a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">distance</a> comes from code structure alone. One repo, one binary. Parallel AI sessions are not a team boundary, but they act like contributors with little working memory.
+- <strong><a href="https://coupling.dev/posts/dimensions-of-coupling/volatility/">Core subdomain</a></strong>, the part that is todd's reason to exist and changes most: the verdict rules, the gates, mutation-based test strength and affected-test selection.
+- <strong>Supporting</strong>, needed but not distinctive: the stores, shadow copies and the hook shim.
+- <strong>Generic</strong>, solved problems: running and parsing <code>go test</code>, mutago, Codeception and Infection.
+- Timeout policy is treated as core, because a timeout counts as <em>detected</em> and so decides verdicts.</p>
+<h2 id="coupling-overview">Coupling Overview</h2>
+<table>
+<thead>
+<tr>
+<th>Integration</th>
+<th><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Strength</a></th>
+<th><a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">Distance</a></th>
+<th><a href="https://coupling.dev/posts/dimensions-of-coupling/volatility/">Volatility</a></th>
+<th><a href="https://coupling.dev/posts/core-concepts/balance/">Balanced?</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>check</code> → language adapter + exec prefix: run budget</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a>, implicit</td>
+<td>High (package seam, then a separate process behind the exec prefix)</td>
+<td>High (core)</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td>Plumbing tests → Go adapter's mutago argv</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Intrusive</a></td>
+<td>High (root package tests → <code>internal/lang/golang</code>, through shell scripts)</td>
+<td>High</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td><code>check</code>, <code>covcache</code>, adapters → "which package owns this file"</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a>, duplicated</td>
+<td>Medium (two packages, two adapters)</td>
+<td>High (more languages, PHP per-edit next)</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td><code>check</code> → language adapter: argv + report-file protocol</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a></td>
+<td>Medium (package seam)</td>
+<td>High</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td>e2e / plumbing tests → catalogue verdicts</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a>, duplicated</td>
+<td>High (Go tests ↔ YAML catalogue)</td>
+<td>High</td>
+<td><strong>No</strong></td>
+</tr>
+<tr>
+<td><code>check</code> → <code>covcache</code>: map-of-HEAD lifecycle</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a></td>
+<td>Medium (package seam)</td>
+<td>Medium</td>
+<td>Partly (minor)</td>
+</tr>
+<tr>
+<td><code>judge</code>, <code>covcache</code>, <code>outcomes</code>, <code>cycle</code>, <code>parsing</code> → <code>lang</code> model</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Model</a></td>
+<td>Medium</td>
+<td>High</td>
+<td>Yes: the model stays language-neutral</td>
+</tr>
+<tr>
+<td><code>check</code> → <code>outcomes</code> (<code>Run.Key</code>)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Contract</a></td>
+<td>Medium</td>
+<td>Medium</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>cmd/todd</code> → <code>check</code> (<code>Check</code> → <code>Verdict</code>)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Contract</a></td>
+<td>Medium</td>
+<td>Medium</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>cmd/todd</code> → <code>golang.Go</code> (type assertion, <code>main.go:76</code>)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Model</a> (concrete type)</td>
+<td>Medium</td>
+<td>Low until per-edit PHP (#276)</td>
+<td>Tolerable</td>
+</tr>
+<tr>
+<td>Inside <code>check.go</code>: <code>caught</code> / <code>timedLimit</code> / <code>unitsLimit</code>, pass 2 vs Q71 runners, <code>Config</code></td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a></td>
+<td>Low (one file)</td>
+<td>High</td>
+<td>Yes (<a href="https://coupling.dev/posts/core-concepts/balance/">high cohesion</a>), with a cognitive-load cost</td>
+</tr>
+</tbody>
+</table>
+<div class="issue">
+<h2 id="issue-the-run-budget-is-split-across-the-language-adapter-seam">Issue: The run budget is split across the language adapter seam</h2>
+<div class="issue-meta"><p><strong>Integration</strong>: <code>internal/check</code> → language adapter (<code>internal/lang/golang</code>, <code>internal/lang/php</code>) → exec prefix
+<strong>Severity</strong>: <span class="severity severity-critical">Critical</span></p></div>
+<h3 id="knowledge-leakage">Knowledge Leakage</h3>
+<p>A run has two stops. The test runner stops itself at the string <code>check</code> passes into <code>TestCommand</code>, <code>UnitsCommand</code> or <code>NamedTestsCommand</code>. The watchdog in <code>run</code> (<code>check.go:1477</code>) kills the process at <code>testTimeout</code> plus <code>watchdogGrace</code>, capped by the check's deadline. <code>check</code> relies on three facts the <code>lang.Language</code> interface never states:</p>
+<ul>
+<li>The runner obeys the string. Go writes it into <code>go test -timeout</code>; PHP ignores it (<code>php.go:78</code>, <code>84</code>, <code>106</code>: <code>func (p PHP) UnitsCommand(_ string, …)</code>).</li>
+<li>Time spent before the runner starts (building, the exec prefix, <code>docker compose run</code>) counts only against the watchdog.</li>
+<li>The string is a Go duration. <code>run</code> parses it with <code>time.ParseDuration</code>.</li>
+</ul>
+<p>That is <a href="https://coupling.dev/posts/related-topics/connascence/">connascence</a> of meaning and timing across a package seam and a process seam. The rule itself, "twice the measured run plus 10 s", is also written out three times: in <code>caught</code> (<code>check.go:1218</code>), <code>timedLimit</code> (<code>:472</code>) and <code>unitsLimit</code> (<code>:1375</code>). Each copy moves a different timeout. <code>caught</code> and <code>timedLimit</code> rewrite <code>testTimeout</code>, which moves both stops. <code>unitsLimit</code> sets only <code>unitTimeout</code>, which moves the runner.</p>
+<h3 id="complexity-impact">Complexity Impact</h3>
+<p>A developer changing a budget has to hold all of this at once:</p>
+<ul>
+<li>which of the two stops their derivation moves;</li>
+<li>whether the hang they care about happens inside the runner or before it;</li>
+<li>whether the language adapter enforces the string at all;</li>
+<li>how the grace and the deadline cap combine;</li>
+<li>that a stored outcome must never carry a timeout (Q74).</li>
+</ul>
+<p>That is beyond 4±1 units of working memory. The outcome is learned only after the change, which is <a href="https://coupling.dev/posts/core-concepts/complexity/">complexity</a> in the Cynefin sense. Today pass 2 moved to <code>unitsLimit</code>, and <code>TestPass2HangingMutantStopsAtItsTestsTime</code> failed. Its hang sits in the exec prefix (<code>sleep 600</code> before <code>exec "$@"</code>), and only the watchdog stops that kind of hang. Nothing in <code>unitsLimit</code> or <code>UnitsCommand</code> warned about it.</p>
+<h3 id="cascading-changes">Cascading Changes</h3>
+<ul>
+<li><strong>#335 → #349 → #390 → #396 (two weeks):</strong> each changed how pass 2 or Q71 derive limits. Each touched <code>check</code> and a plumbing test, and #396 also touched the Go units helper (<code>Unit.Elapsed</code>).</li>
+<li><strong>What comes next:</strong> the research in <code>reports/Load informed test timeouts.md</code> (rerun a timed-out mutant to confirm it, record CPU time, cap parallelism) changes the same knowledge again.</li>
+<li><strong>PHP per-edit (#283–#287):</strong> every PHP runner then needs its own way to honour a limit. Today that knowledge lives in <code>check</code>'s assumptions, not in the adapter.</li>
+</ul>
+<h3 id="recommended-improvement">Recommended Improvement</h3>
+<p>Make the budget explicit on both sides of the seam:</p>
+<ol>
+<li><strong>One run-budget module inside <code>check</code></strong> (the architecture review's candidate 1). It owns the factor, the constant, the grace, the deadline cap and the refusal past the deadline. Callers ask by purpose (plain run, a mutant on these units, mutation tool) and get a consistent pair of runner and watchdog limits. That keeps the <a href="https://coupling.dev/posts/core-concepts/balance/">high cohesion</a> inside <code>check</code> and removes the three copies of the rule.</li>
+<li><strong>A typed limit in the adapter's interface</strong>, a <code>time.Duration</code> instead of a string. The interface's comment should say whether the runner enforces it. PHP's answer is "no", so <code>check</code> knows to rely on the watchdog. This turns implicit functional coupling into <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">contract coupling</a> at the package seam.</li>
+</ol>
+<p>Trade-off: one more small type in <code>lang</code>, plus an adapter method or field. That cost is worth it because this knowledge changes most and breaks loudest. Moving the budget to another package would only add <a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">distance</a>; it should stay in <code>check</code>.</p>
+</div>
+<div class="issue">
+<h2 id="issue-plumbing-tests-match-the-go-adapters-argv">Issue: Plumbing tests match the Go adapter's argv</h2>
+<div class="issue-meta"><p><strong>Integration</strong>: root package tests (<code>plumbing_test.go</code>) → <code>internal/lang/golang</code> (mutago command lines)
+<strong>Severity</strong>: <span class="severity severity-significant">Significant</span></p></div>
+<h3 id="knowledge-leakage_1">Knowledge Leakage</h3>
+<p>Eleven exec-prefix scripts in <code>plumbing_test.go</code> choose what to fake by matching the argv string the Go adapter builds. For example (<code>plumbing_test.go:185</code>):</p>
+<pre><code>case &quot;$*&quot; in *mutago*--match=*) exec sleep 60 ;; *mutago*--git-diff-lines*) ;; *mutago*) exec sleep 60 ;; esac
+</code></pre>
+<p>Other scripts grep the shadow copy's <code>calc.go</code> to tell whether a mutant is in place. The flag names, their order and whether a run uses diff mode are private details of <code>golang.Go.Mutation</code>, <code>DiffMutation</code> and <code>MutantList</code>, and of <code>cycle.diffing</code>. This is <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">intrusive coupling</a>: the adapter's authors can't see these consumers from the adapter's code.</p>
+<h3 id="complexity-impact_1">Complexity Impact</h3>
+<p>A refactor of the Go adapter's command line is a pure implementation change with green unit tests. Plumbing tests then fail, or worse keep passing for the wrong reason: a pattern no longer matches, the real tool runs, and the test still turns green. Telling the two apart means reading shell <code>case</code> patterns next to Go argv builders in another package.</p>
+<h3 id="cascading-changes_1">Cascading Changes</h3>
+<ul>
+<li><strong>ADR 0010 (2026-11-03):</strong> the switch to <code>--git-diff-lines</code> meant plumbing scripts had to learn a second pattern (<code>*mutago*--git-diff-lines*</code>).</li>
+<li><strong>A mutago upgrade or a flag rename</strong> cascades into every script.</li>
+<li><strong>A second Go mutation tool, or Infection for PHP per-edit</strong>, needs a new set of scripts.</li>
+</ul>
+<p>These tests are also the slowest to run under the guard, so each cascade is expensive.</p>
+<h3 id="recommended-improvement_1">Recommended Improvement</h3>
+<p>Lower the strength at the seam the tests use. Two options:</p>
+<ul>
+<li><strong>(a) An exec port with two <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">adapters</a>:</strong> the real prefix runner, and an in-memory fake that answers by purpose ("mutation run of package X, changed lines only"). This is the architecture review's candidate 3, and with a fake it has two adapters, so the seam is real.</li>
+<li><strong>(b) A typed command identity</strong> returned next to argv, which tests and the outcome cache key on instead of the argv string.</li>
+</ul>
+<p>Keep one or two plumbing tests with a real prefix for the wiring. Trade-off: (a) changes the adapter interface (see the protocol issue below) and is the larger change; (b) is smaller but leaves the run protocol with the caller.</p>
+</div>
+<div class="issue">
+<h2 id="issue-which-package-owns-this-file-is-decided-in-three-places">Issue: "Which package owns this file" is decided in three places</h2>
+<div class="issue-meta"><p><strong>Integration</strong>: <code>internal/check</code> (<code>weakened</code>, <code>ranTargets</code>) ↔ <code>internal/covcache</code> (<code>packageOf</code>, <code>newPackage</code>) ↔ language adapters
+<strong>Severity</strong>: <span class="severity severity-significant">Significant</span></p></div>
+<h3 id="knowledge-leakage_2">Knowledge Leakage</h3>
+<p>The meaning of <code>lang.Unit.Package</code> and <code>CoverageMap.Packages</code> depends on the language:</p>
+<ul>
+<li><strong>Go:</strong> an import path that maps to a directory.</li>
+<li><strong>PHP:</strong> a test class that maps to a file (#285, #286).</li>
+</ul>
+<p>Three callers reimplement the lookup:</p>
+<ul>
+<li><code>weakened</code> matches the directory only (<code>check.go:808</code>: <code>dir == filepath.ToSlash(filepath.Dir(file))</code>).</li>
+<li><code>ranTargets</code> matches the directory or the file (<code>check.go:1134</code>, the #285 fix).</li>
+<li><code>covcache.packageOf</code> walks up the path and knows "a PHP test class" (<code>covcache.go:375</code>).</li>
+</ul>
+<p>On top of that, <code>covcache.newPackage</code> computes a Go import path. This is <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">duplicated functional coupling</a>: one rule, three implementations, and the adapters that define the rule own none of them.</p>
+<h3 id="complexity-impact_2">Complexity Impact</h3>
+<p>A fix lands in the copy the developer happens to be looking at. #285 fixed <code>ranTargets</code> and left <code>weakened</code> with the directory rule, so a PHP checkpoint can still find the wrong test class or none there (a latent bug, found in this review). The outcome of a change to the rule can't be known without finding every copy.</p>
+<h3 id="cascading-changes_2">Cascading Changes</h3>
+<p>Every new language, and per-edit PHP (#283–#287), changes what "package" means. With three copies in two packages, each such change is a hunt plus a guarded edit in each place.</p>
+<h3 id="recommended-improvement_2">Recommended Improvement</h3>
+<p>Let the language adapter answer "which package owns this file, and what is a new file's package". That is one method on <code>lang.Language</code>, which already has two adapters, so the seam is real. <code>check</code> and <code>covcache</code> call it and stop doing <code>path.Dir</code> arithmetic. Pair it with the architecture review's candidate 4 (one test-edit diff module in <code>check</code>), so that <code>weakened</code>, <code>ranTargets</code>, <code>covered</code> and <code>oldTestsKept</code> share one implementation. Trade-off: one more method on an already wide interface. That is acceptable, because the method replaces knowledge every caller needs anyway: <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">contract</a> instead of duplicated functional coupling. Fix the latent <code>weakened</code> bug first, as its own red test.</p>
+</div>
+<div class="issue">
+<h2 id="issue-the-language-adapter-hands-out-argv-check-owns-the-run-protocol">Issue: The language adapter hands out argv; <code>check</code> owns the run protocol</h2>
+<div class="issue-meta"><p><strong>Integration</strong>: <code>internal/check</code> (+ <code>cycle.diffing</code>, <code>parsing.Wrap</code>) → <code>lang.Language</code>
+<strong>Severity</strong>: <span class="severity severity-significant">Significant</span></p></div>
+<h3 id="knowledge-leakage_3">Knowledge Leakage</h3>
+<p>Most adapter methods return a command, not a result: <code>Mutation</code>, <code>MutantList</code>, <code>DiffMutation</code>, <code>Coverage</code> and <code>TestCommand</code> return argv and a report file name. Every caller then repeats the same protocol:</p>
+<ol>
+<li>clear the report;</li>
+<li>run behind the exec prefix;</li>
+<li>read the report;</li>
+<li>classify a tool failure;</li>
+<li>pair the matching parser (<code>Parse</code> together with <code>UnitResults</code> on the same stdout, <code>ParseMutation</code> or <code>ParseSurvivors</code>).</li>
+</ol>
+<p><code>check.go:576-615</code>, <code>703-739</code>, <code>1037-1098</code> and <code>1254-1322</code> each do this. Three decorators exist only to swap which argv <code>Mutation</code> returns: <code>listing</code> (<code>check.go:1189</code>), <code>cycle.diffing</code> and <code>parsing.Wrap</code>. Because they embed <code>lang.Language</code>, they drop optional interfaces (<code>Vendored</code>, <code>Parser</code>, <code>Fingerprinter</code>), and <code>parsing.go:26-37</code> has to re-wrap <code>Vendored</code> by hand. The interface has 22 methods plus 4 optional interfaces, and <code>lang.go</code> changed 22 times since 2026-10-20.</p>
+<h3 id="complexity-impact_3">Complexity Impact</h3>
+<p>Using the adapter correctly means knowing:
+- the pairing rules;
+- the report-file lifecycle;
+- which decorator is in play;
+- which optional interfaces survive the wrapping.</p>
+<p>None of that is in the method signatures. The <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">model</a> the adapters share is small. What makes this functional coupling is the ordering they all depend on.</p>
+<h3 id="cascading-changes_3">Cascading Changes</h3>
+<p>Adding diff-mode mutation (ADR 0010) needed a new decorator and changes in <code>check</code>. Adding <code>Vendored</code> (#287) needed a special case in <code>parsing</code>. PHP per-edit means filling the methods PHP lacks and keeping every caller's protocol right for a second adapter.</p>
+<h3 id="recommended-improvement_3">Recommended Improvement</h3>
+<p>Deepen the adapter so it runs and returns typed results through an exec port: a test run, a mutation run with a scope, and a coverage run. The adapter keeps its report files, formats and flags inside. It still hands out a stable command identity for <code>outcomes</code>. This is the architecture review's candidate 3, and it also removes the intrusive test coupling above. Trade-off: it is the largest change in this review and touches both adapters. Do it incrementally, one run kind at a time, starting with mutation. ADR 0010 already says Infection has the same flags.</p>
+</div>
+<div class="issue">
+<h2 id="issue-hook-and-plumbing-tests-re-assert-the-catalogues-verdicts">Issue: Hook and plumbing tests re-assert the catalogue's verdicts</h2>
+<div class="issue-meta"><p><strong>Integration</strong>: <code>e2e_test.go</code>, <code>plumbing_test.go</code> → <code>testdata/corpus/catalogue.yaml</code> (expected verdicts) and <code>check.Check</code>
+<strong>Severity</strong>: <span class="severity severity-significant">Significant</span></p></div>
+<h3 id="knowledge-leakage_4">Knowledge Leakage</h3>
+<p>ADR 0003 puts expected verdicts in the catalogue only. Yet the e2e hook tests assert specific verdicts and causes through the real pipeline: <code>refactor-breaks-tests</code>, red, <code>amber/panic</code>, and <code>TestTestEdit</code>'s test-weakened, red and amber cases (<code>e2e_test.go:207-370</code>). <code>hookPre</code> calls <code>check.Check</code> directly, so a hook test can't run without the real tools. <code>cmd/todd/main_test.go</code> has to force a deny with <code>TODD_DEADLINE=soon</code>. The plumbing helper <code>todd(…)</code> marshals the verdict to JSON, and 58 call sites unmarshal it back into <code>struct{ Verdict, Cause, Reason string }</code>. The same expectations live in two places (<a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">duplicated functional coupling</a>) at high <a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">distance</a>: Go tests and YAML data.</p>
+<h3 id="complexity-impact_4">Complexity Impact</h3>
+<p>A rule change that updates the catalogue still fails e2e tests that pinned the old cause, so the developer edits verdicts in two formats. Because these tests run the whole pipeline, they are also the expensive end of <a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">lifecycle coupling</a>: under the guard, changes to <code>check</code> re-run them.</p>
+<h3 id="cascading-changes_4">Cascading Changes</h3>
+<p>Every change to a cause or a gate (ADR 0008, 0009 and Q72 all renamed or merged causes) cascades into the catalogue and into the e2e assertions.</p>
+<h3 id="recommended-improvement_4">Recommended Improvement</h3>
+<p>Have the hook take the check as a parameter (the architecture review's candidate 7). Hook tests then cover payload → file + content and verdict → hook JSON with a fake check, verdict cases stay in the corpus, and one or two smoke runs go through the binary. Have the <code>todd(…)</code> helper return <code>judge.Verdict</code>. With a fake, the hook's seam has two adapters, so it is real, not hypothetical. Trade-off: e2e loses some coverage of "real verdict through the real hook". The corpus and the smoke runs keep it, and the change matches the project rule "unit over scenario tests".</p>
+</div>
+<h2 id="what-explains-the-slowness">What explains the slowness</h2>
+<p>These numbers come from the metrics log of the out-of-band check of a #376 cut, a test-only edit to <code>plumbing_test.go</code> (<code>m376-2.jsonl</code>, 2026-11-04 morning). The check took <strong>74 min</strong> of wall time and <strong>504 min</strong> of tool time across parallel runs. A second check (<code>m376-3.jsonl</code>, 56 min, deny <code>test-weakened</code>) shows the same pattern. All of it is pass-2 mutant runs. Two coupling findings above explain most of that time:</p>
+<table>
+<thead>
+<tr>
+<th>Where the tool time went (m376-2)</th>
+<th>Runs</th>
+<th>Tool time</th>
+<th>Share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timing runs of 5 test sets (200–302 tests each) that <strong>timed out at the plain 15 min</strong></td>
+<td>5</td>
+<td>76 min</td>
+<td>15%</td>
+</tr>
+<tr>
+<td>Mutant runs of those 5 sets, limit <strong>≈ 31 min</strong> (2 × the timed-out run + 10 s)</td>
+<td>9</td>
+<td>239 min</td>
+<td>47%</td>
+</tr>
+<tr>
+<td>Mutant runs that timed out at their derived limit (2m40s–2m44s, ~67 tests each)</td>
+<td>36</td>
+<td>107 min</td>
+<td>21%</td>
+</tr>
+<tr>
+<td>Everything else (mutago, the coverage map, other runs)</td>
+<td>—</td>
+<td>82 min</td>
+<td>16%</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>The run budget (<a href="#issue-the-run-budget-is-split-across-the-language-adapter-seam">Critical issue</a>).</strong> <code>timedLimit</code> throws away whether its timing run timed out (<code>_, _, _ = unitsResult(...)</code>) and keeps only the elapsed time. A set too large to finish in 15 min under pass-2 load therefore gets a 31-min limit for every mutant. Matching runs by test set shows it: one 301-test set timed out at 924 s, and its four mutant runs then took 1811 s, 1811 s, 1814 s and 1239 s. That is <strong>62% of the check's tool time from 5 sets</strong>. Its root cause is the implicit budget knowledge this review flags: no single module holds both "how long did the baseline take" and "did it finish". #396 replaces the timing run with coverage-map times, which removes this path. The baseline then comes from the map's per-unit runs.</li>
+<li><strong>The test surface (<a href="#issue-hook-and-plumbing-tests-re-assert-the-catalogues-verdicts">verdict issue</a>), as <a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">runtime coupling</a>.</strong> The plumbing, e2e and corpus tests all run <code>check.Check</code> end to end, so a line on the pipeline's main path is covered by 200–300 of todd's slowest tests. Pass 2 runs every test that covered a mutant's line, so each such mutant costs one run of a 300-test set. Tests at deeper interfaces (the run budget, the mutant-run module, the adapter behind a fake exec port) would cover and detect the same mutants in seconds. Pass 2 runs the last detecting unit first (#230), so a fast detecting test also shortens every later check.</li>
+<li><strong>Mutants that hang todd's own tests.</strong> 36 runs used their whole 2m40s–2m44s limit. They are likely mutants of <code>check</code>'s own timing code: watchdog arithmetic, deadline caps, the slot channel. This is a hypothesis; the metrics log doesn't record which mutant each run held. Load-induced false timeouts are the other candidate (<code>reports/Load informed test timeouts.md</code>).</li>
+</ol>
+<p>Not measured: whether <code>go test -failfast</code> and stopping the package loop at the first failing package would cut the detected runs. A mutant run only needs one failing unit, but the killer store needs the first failing one.</p>
+<h2 id="how-this-reads-the-architecture-review">How this reads the architecture review</h2>
+<ul>
+<li><strong>Candidate 1, the run budget:</strong> keep it, as one half of the Critical issue. The other half is the typed limit at the adapter seam.</li>
+<li><strong>Candidates 2 and 6, one mutant-run module and splitting <code>Config</code>:</strong> strength is high and distance is low, inside one file, so the coupling is balanced. Do them for cognitive load (<code>check.go</code> is 1716 lines and parallel AI sessions read it with limited context), but they are not coupling problems. Don't split them into new packages: that adds distance and buys nothing.</li>
+<li><strong>Candidates 3 and 4, the adapter returning results and package ownership:</strong> confirmed. Both sit at the busiest cross-package seam.</li>
+<li><strong>Candidate 5, the map-of-HEAD lifecycle:</strong> minor. It is functional coupling across a package seam, but <code>covcache</code>'s protocol has been stable since ADR 0007.</li>
+<li><strong>Candidate 7, the hook taking the check:</strong> confirmed, because of the duplicated verdicts.</li>
+<li><strong>Candidate 8, root and adapter selection:</strong> tolerable until per-edit PHP (#276). Volatility is low today.</li>
+</ul>
+<hr />
+<div class="footer">
+<p><em>This analysis was performed using the <a href="https://coupling.dev">Balanced Coupling</a> model by <a href="https://vladikk.com">Vlad Khononov</a>.</em></p></div>
+
+</div>
+
+<script>
+  function getDefaultTheme() {
+    const hour = new Date().getHours();
+    return (hour >= 7 && hour < 19) ? 'light' : 'dark';
+  }
+
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('modularity-review-theme', theme);
+    document.getElementById('theme-icon').textContent = theme === 'light' ? '☾' : '☀';
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    setTheme(current === 'light' ? 'dark' : 'light');
+  }
+
+  const saved = localStorage.getItem('modularity-review-theme');
+  setTheme(saved || getDefaultTheme());
+</script>
+</body>
+</html>
