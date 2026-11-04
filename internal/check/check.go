@@ -1355,6 +1355,25 @@ type Config struct {
 	stdin []byte // of the commands run with this config, e.g. a parse (#305)
 	// outcomes is the check's outcome cache; nil outside one.
 	outcomes *outcomeCache
+	// unitTimeout is the test runner's own timeout for a run of units; ""
+	// = testTimeout (#396).
+	unitTimeout string
+}
+
+// unitsLimit is c for a pass-2 run of units: the test runner stops at twice
+// their times in the coverage map plus 10 s (#396), as caught's limit (#335)
+// but without a timing run. A unit the map has not timed keeps the plain
+// timeout.
+func unitsLimit(c Config, units []lang.Unit) Config {
+	var sum time.Duration
+	for _, u := range units {
+		if u.Elapsed <= 0 {
+			return c
+		}
+		sum += u.Elapsed
+	}
+	c.unitTimeout = (2*sum + 10*time.Second).Round(time.Second).String()
+	return c
 }
 
 // LogTo returns c that also appends its metrics lines to file.
@@ -1426,7 +1445,7 @@ const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
 func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
 	argv := l.TestCommand(c.testTimeout)
 	if units != nil {
-		argv = l.UnitsCommand(c.testTimeout, units)
+		argv = l.UnitsCommand(cmp.Or(c.unitTimeout, c.testTimeout), units)
 	}
 	stdout, _, timedOut, err := run(c, root, c.testTimeout, argv)
 	if timedOut {
