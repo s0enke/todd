@@ -36,7 +36,7 @@ func TestCovered(t *testing.T) {
 		t.Errorf("Covered = %q, %v; want %q", got, err, want)
 	}
 	for _, bad := range []string{
-		"no colon here",
+		"3.24,5.2 1 1", // no file before the position
 		"example.com/calc/calc.go:3.24,5.2 1",
 		"example.com/calc/calc.go:x.24,5.2 1 1",
 		"example.com/calc/gone.go:3.24,5.2 1 1",
