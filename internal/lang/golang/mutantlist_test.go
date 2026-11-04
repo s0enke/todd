@@ -63,3 +63,10 @@ func TestParseSurvivors(t *testing.T) {
 		t.Error("truncated report: want an error")
 	}
 }
+
+// A report that does not read is an error, not a run that killed nothing.
+func TestParseMutationTruncated(t *testing.T) {
+	if got, err := (Go{}).ParseMutation([]byte(`{"killed": [`)); err == nil {
+		t.Errorf("truncated report: got %v, want an error", got)
+	}
+}
