@@ -137,7 +137,7 @@ func TestUnitsCommandRun(t *testing.T) {
 }
 
 // Parse reads the run's verdict from `go test -json` events: a failed test
-// is red; a timeout, a panic, a failed build and a run without tests are
+// or package (TestMain exits 1) is red; a timeout, a panic, a failed build and a run without tests are
 // amber, each with its cause. Test output is no verdict of its own.
 func TestParseGoTestJSON(t *testing.T) {
 	for _, c := range []struct {
@@ -188,6 +188,15 @@ func TestParseGoTestJSON(t *testing.T) {
 {"Action":"output","Package":"example.com/calc","Output":"PASS\n"}
 {"Action":"pass","Package":"example.com/calc"}
 `, lang.Amber, "zero-tests"},
+		{"package fails, no test fails", `{"Action":"start","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"=== RUN   TestAdd\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"--- PASS: TestAdd (0.00s)\n"}
+{"Action":"pass","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Output":"PASS\n"}
+{"Action":"output","Package":"example.com/calc","Output":"FAIL\texample.com/calc\t0.01s\n"}
+{"Action":"fail","Package":"example.com/calc"}
+`, lang.Red, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if r, cause := (Go{}).Parse([]byte(c.stdout)); r != c.result || cause != c.cause {
