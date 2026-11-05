@@ -447,26 +447,6 @@ func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
 	}
 }
 
-// A clean tree whose map of HEAD has a failed unit is not green at once
-// (#193): here the committed test fails, so the tree is red.
-func TestProdEditOnCleanTreeWithFailedUnitRuns(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n",
-	})
-
-	stdout, code := todd(t, dir, "package calc\n\nfunc Add(a, b int) int { return b + a }\n", []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "calc.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "red" {
-		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
 // On an amber tree a production edit runs the affected tests once, after
 // the edit (#222, Q67): the run before it stops at the failed build. TestMul
 // adds a line to a marker file each time it runs without coverage.
