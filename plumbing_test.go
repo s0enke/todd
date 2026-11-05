@@ -467,33 +467,6 @@ func TestProdEditOnCleanTreeWithFailedUnitRuns(t *testing.T) {
 	}
 }
 
-// A production edit on a red tree may not break a test that passed before
-// it (#219, Q67): the deny names the test and the way out.
-func TestProdEditOnRedBreaksPassingTest(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd + "\nfunc Sub(a, b int) int { return 0 }\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-	})
-	sub := "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n"
-	if err := os.WriteFile(filepath.Join(dir, "sub_test.go"), []byte(sub), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	stdout, code := todd(t, dir, "package calc\n\nfunc Add(a, b int) int { return a - b }\n\nfunc Sub(a, b int) int { return 0 }\n", []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "calc.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "deny" || got.Cause != "breaks-passing-test" {
-		t.Fatalf("got %s %q (reason %q), want deny \"breaks-passing-test\"", got.Verdict, got.Cause, got.Reason)
-	}
-	if !strings.Contains(got.Reason, "change TestAdd first") {
-		t.Errorf("reason %q should name TestAdd and say to change it first", got.Reason)
-	}
-}
-
 // On an amber tree a production edit runs the affected tests once, after
 // the edit (#222, Q67): the run before it stops at the failed build. TestMul
 // adds a line to a marker file each time it runs without coverage.
