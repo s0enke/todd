@@ -148,6 +148,26 @@ func TestPHPCheckpointRunsTestsThatNameChangedClass(t *testing.T) {
 	}
 }
 
+// The todd binary builds the PHP adapter for the project root, as the tests
+// do (#388): a generated PHP file git ignores is not code, even one that does
+// not parse.
+func TestCheckTreePHPLeavesOutIgnoredFiles(t *testing.T) {
+	t.Parallel()
+	var base struct{ Files map[string]string }
+	readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
+	base.Files[".gitignore"] = "var/\n"
+	dir := gitRepo(t, base.Files)
+	decoyVendor(t, dir)
+	write(t, filepath.Join(dir, "var", "cache", "Container.php"), "<?php this does not parse\n")
+	write(t, filepath.Join(dir, "src", "Calc.php"), strings.Replace(base.Files["src/Calc.php"], "$a + $b", "$b + $a", 1))
+
+	stdout, code := toddExec(t, dir, "", append(corpusEnv, phpExec, "TODD_TEST_TIMEOUT=2m"), "check-tree", "HEAD")
+
+	if code != 0 {
+		t.Errorf("exit %d, want 0 (allow): %s", code, stdout)
+	}
+}
+
 // Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on
 // HEAD, get the same deny from check.CheckTree (#283). Only the scenarios
 // with a PHP fixture so far: the rest come with #284-#287.
