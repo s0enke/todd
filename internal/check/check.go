@@ -386,7 +386,6 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
 	detected := make([][2]string, len(mutants)) // by its first failing unit; zero if none can be told
-	limit := timedLimit(l, c, root, files)
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var wg sync.WaitGroup
 	for i, m := range mutants {
@@ -407,25 +406,18 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			}
 			set := maps.Clone(files)
 			set[filepath.Clean(m.File)] = mutated
-			// A stored run needs no limit: the units are timed only for a run.
-			outcome := func(units []lang.Unit) (lang.Result, map[[2]string]bool, string) {
-				if o, ok := storedUnits(l, c, set, units); ok {
-					return o.Result, o.Units, ""
-				}
-				return unitsOutcome(l, limit(units), root, set, units)
-			}
 			if p.Alone != nil {
 				if o, ok := storedUnits(l, c, set, fulls[i].Rest); ok { // all its units at once, stored before the hint
 					survives[i], detected[i] = o.Result == lang.Green, covcache.FirstFailed(fulls[i].Among, o.Units)
 					return
 				}
-				result, results, problem := outcome(p.Alone)
+				result, results, problem := unitsOutcome(l, unitsLimit(c, p.Alone), root, set, p.Alone)
 				if problem != "" || result != lang.Green {
 					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
 					return
 				}
 			}
-			result, results, problem := outcome(p.Rest)
+			result, results, problem := unitsOutcome(l, unitsLimit(c, p.Rest), root, set, p.Rest)
 			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
 		}()
 	}
@@ -446,35 +438,6 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	}
 	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
 	return left, ""
-}
-
-// timedLimit gives each set of units its pass-2 config: the test timeout is
-// twice the unmutated run of that set (with files in place) plus 10 s, as
-// in caught, timed once at the set's first call (#390). A hanging mutant
-// then costs about twice its tests, not the test timeout.
-func timedLimit(l lang.Language, c Config, root string, files map[string]string) func([]lang.Unit) Config {
-	var mu sync.Mutex
-	timed := map[string]func() string{}
-	return func(units []lang.Unit) Config {
-		var key strings.Builder
-		for _, u := range units {
-			key.WriteString(u.Package + "\x00" + u.Test + "\x00")
-		}
-		mu.Lock()
-		limit, ok := timed[key.String()]
-		if !ok {
-			limit = sync.OnceValue(func() string {
-				start := time.Now()
-				_, _, _ = unitsResult(l, c, root, files, units) // a problem shows again in the mutants' runs
-				return (2*time.Since(start) + 10*time.Second).Round(time.Second).String()
-			})
-			timed[key.String()] = limit
-		}
-		mu.Unlock()
-		limited := c
-		limited.testTimeout = limit()
-		return limited
-	}
 }
 
 // testUnits is coverageMap without telling a timeout apart.
