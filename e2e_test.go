@@ -300,8 +300,8 @@ func TestHookShowsCheckLog(t *testing.T) {
 }
 
 // Amber: tests fail, but not on an assertion. A panic lets a production
-// edit pass through (#76). All four amber cases run in-process in
-// TestProdEditOnAmberTree (#139).
+// edit pass through (#76). The other amber cases are unit tests: judge
+// TestTransition, golang TestParseGoTestJSON (#139).
 func TestProdEditWhileAmber(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{
