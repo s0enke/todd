@@ -1832,25 +1832,19 @@ func TestPass2RunTimedOutRunsAgain(t *testing.T) {
 	}
 }
 
-// A pass-2 run whose mutant hangs stops at twice the unmutated run of its
-// tests plus 10 s (#390), as Q71's runs do, not at the test timeout, and
-// counts as detected. Every pass-2 mutant run hangs here.
+// A pass-2 run whose mutant hangs stops at twice its tests' time plus 10 s
+// (#390, #396), as Q71's runs do, not at the test timeout, and counts as
+// detected. TestB loops while the sum is wrong: a mutant hangs the tests.
 func TestPass2HangingMutantStopsAtItsTestsTime(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // its own killers store
 	dir := fixture(t, map[string]string{
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return 0 }\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAddRuns(t *testing.T) { _ = Add(2, 3) }\n",
-		"b/b_test.go":  "package b\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestB(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"b/b_test.go":  "package b\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestB(t *testing.T) {\n\tif calc.Add(2, 3) == 0 {\n\t\tt.Fatal(\"want 5\")\n\t}\n\tfor calc.Add(2, 3) != 5 {\n\t}\n}\n",
 	})
-	impl := "package calc\n\n// Add is the sum.\nfunc Add(a, b int) int { return a + b }\n"
-	// A mutant of Add is in the copy only while pass-2 mutants run.
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\nif grep -q 'Add is the sum' calc.go && ! grep -q 'return a + b' calc.go; then\n  sleep 600\nfi\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	impl := "package calc\n\nfunc Add(a, b int) int { return a + b }\n"
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	env := []string{"TODD_TEST_TIMEOUT=3m", "TODD_EXEC=" + prefix, "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + metrics}
+	env := []string{"TODD_TEST_TIMEOUT=3m", "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + metrics}
 
 	stdout, code := todd(t, dir, impl, env, "check", dir, "calc.go")
 
