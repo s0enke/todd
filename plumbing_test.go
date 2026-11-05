@@ -231,14 +231,55 @@ func renameCheck(t *testing.T, onMutation string, env ...string) (got struct{ Ve
 // limit itself, no grace on top (#12).
 func TestRefactorMutationOverrun(t *testing.T) {
 	t.Parallel()
-	got, took := renameCheck(t, "exec sleep 60", "TODD_MUTATION_TIMEOUT=3s")
+	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+	got, _ := renameCheck(t, "exec sleep 60", "TODD_MUTATION_TIMEOUT=3s", "TODD_METRICS="+metrics)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" {
 		t.Errorf("got %s %q, want deny \"todd-error\"", got.Verdict, got.Cause)
 	}
-	if took > 9*time.Second {
-		t.Errorf("check took %v, want the mutation run stopped at TODD_MUTATION_TIMEOUT (3s)", took)
+	var timedOut []int64
+	for _, r := range toolRuns(t, metrics) {
+		if r.TimedOut {
+			timedOut = append(timedOut, r.Ms)
+		}
 	}
+	if len(timedOut) != 1 || timedOut[0] > 6000 {
+		t.Errorf("timed-out runs took %v ms, want one, the mutation run, stopped at TODD_MUTATION_TIMEOUT (3s)", timedOut)
+	}
+}
+
+// toolRun is one tool run a check logged to TODD_METRICS (#75). A test
+// reads a run's own time from it: load slows a check in a parallel suite,
+// not a run stopped at its limit.
+type toolRun struct {
+	Ms       int64
+	TimedOut bool `json:"timed_out"`
+}
+
+// toolRuns are the tool runs logged to the metrics file; none is an error.
+func toolRuns(t *testing.T, metrics string) []toolRun {
+	t.Helper()
+	b, err := os.ReadFile(metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var runs []toolRun
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var rec struct {
+			Msg string
+			toolRun
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("metrics line %q: %v", line, err)
+		}
+		if rec.Msg == "tool run" {
+			runs = append(runs, rec.toolRun)
+		}
+	}
+	if len(runs) == 0 {
+		t.Fatal("the check logged no tool run")
+	}
+	return runs
 }
 
 // A failing mutation tool fails closed with its own exit code and stderr,
@@ -1457,9 +1498,9 @@ func TestRedTestEditTimesMutantsOnTheirTests(t *testing.T) {
 		"sub.go":        "package calc\n\nfunc Sub(a, b int) int { return 0 }\n",
 	})
 	write(t, filepath.Join(dir, "sub_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n") // red, not committed
-	start := time.Now()
+	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	stdout, code := todd(t, dir, count("Count(3) should be 3"), []string{"TODD_TEST_TIMEOUT=3m"}, "check", dir, "count_test.go")
+	stdout, code := todd(t, dir, count("Count(3) should be 3"), []string{"TODD_TEST_TIMEOUT=3m", "TODD_METRICS=" + metrics}, "check", dir, "count_test.go")
 
 	var got struct{ Verdict, Cause, Reason string }
 	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
@@ -1468,8 +1509,10 @@ func TestRedTestEditTimesMutantsOnTheirTests(t *testing.T) {
 	if got.Verdict != "allow" || got.Cause != "red" {
 		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
 	}
-	if d := time.Since(start); d > 90*time.Second {
-		t.Errorf("the check took %s, want the hanging mutant stopped well before the 3m test timeout", d.Round(time.Second))
+	for _, r := range toolRuns(t, metrics) {
+		if r.Ms > 90_000 {
+			t.Errorf("a tool run took %d ms, want the hanging mutant stopped well before the 3m test timeout", r.Ms)
+		}
 	}
 }
 
@@ -1806,8 +1849,8 @@ func TestPass2HangingMutantStopsAtItsTestsTime(t *testing.T) {
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	env := []string{"TODD_TEST_TIMEOUT=3m", "TODD_EXEC=" + prefix, "TODD_CACHE=" + t.TempDir()}
-	start := time.Now()
+	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+	env := []string{"TODD_TEST_TIMEOUT=3m", "TODD_EXEC=" + prefix, "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + metrics}
 
 	stdout, code := todd(t, dir, impl, env, "check", dir, "calc.go")
 
@@ -1818,7 +1861,9 @@ func TestPass2HangingMutantStopsAtItsTestsTime(t *testing.T) {
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow: a hanging mutant counts as detected", got.Verdict, got.Cause, got.Reason)
 	}
-	if d := time.Since(start); d > 90*time.Second {
-		t.Errorf("the check took %s, want the hanging mutants stopped well before the 3m test timeout", d.Round(time.Second))
+	for _, r := range toolRuns(t, metrics) {
+		if r.Ms > 90_000 {
+			t.Errorf("a tool run took %d ms, want the hanging mutants stopped well before the 3m test timeout", r.Ms)
+		}
 	}
 }
