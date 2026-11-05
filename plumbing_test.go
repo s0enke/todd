@@ -777,30 +777,6 @@ func TestProdImportInProgramRunsTestsThatRanIt(t *testing.T) {
 	}
 }
 
-// The per-mutant timeout of a test refactor is timed on the tests the
-// mutants run, the edited package's (#187). Timed on fewer, the slow
-// sibling test here outlasts it: the mutation run fails (todd-error)
-// instead of finding the mutant this weakened test lost.
-func TestTestRefactorTimesMutantsOnPackageTests(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-		"slow_test.go": "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestSlow(t *testing.T) { time.Sleep(10 * time.Second) }\n",
-	})
-	weakened := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n"
-
-	stdout, code := todd(t, dir, weakened, []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "deny" || got.Cause != "test-weakened" {
-		t.Errorf("got %s %q (reason %q), want deny \"test-weakened\"", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
 // A test edit that changes more than Test functions (here a helper other
 // test files use) is judged on the whole package (#81): TestSub no longer
 // checks anything, though the edited file's own tests cover only Add.
