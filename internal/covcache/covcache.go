@@ -31,6 +31,7 @@ type Tree struct {
 type TestFile struct {
 	NonTests string            // everything but the tests, as the adapter prints it
 	Tests    map[string]string // each test's source by name
+	Names    []string          // the classes it names, as lang.Shape's (#286)
 }
 
 // Cache is a coverage map and the tree it was built from.
@@ -91,7 +92,8 @@ func Scan(root string, l Shaper) (Tree, error) {
 		case lang.Test:
 			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
 				nonTests, _ := l.NonTests(b) // the same parse as Tests
-				t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests}
+				shape, _ := l.Shape(b)
+				t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names}
 			}
 		}
 		return err
@@ -283,6 +285,18 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		default:
 			if was.Skeleton != is.Skeleton {
 				dirs[path.Dir(p)] = true
+				for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
+					for q, tf := range now.Tests {
+						if pkg, found := packageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
+							whole[pkg] = true
+						}
+					}
+					for g, s := range now.Shapes { // its code may read the constant
+						if slices.Contains(s.Names, class) {
+							dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
+						}
+					}
+				}
 			}
 			for k, f := range was.Funcs {
 				if g, ok := is.Funcs[k]; !ok || g.Body != f.Body {

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,6 +64,33 @@ func TestShapeFuncs(t *testing.T) {
 		if f.From != w.From || f.To != w.To || f.Implicit != w.Implicit || f.Body == "" {
 			t.Errorf("%s: got %+v, want lines %d-%d, implicit %v, a body hash", k, f, w.From, w.To, w.Implicit)
 		}
+	}
+}
+
+// The classes a file declares and those it names, by full name (#286): a
+// test that only reads a constant names the constant's class.
+func TestShapeClassesAndNames(t *testing.T) {
+	s, err := shaper(t).Shape([]byte(`<?php
+namespace Tests\Unit;
+
+use Kata\Consts;
+
+final class ConstsTest extends \Codeception\Test\Unit
+{
+    public function testMax(): void
+    {
+        $this->assertSame(5, Consts::MAX);
+    }
+}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`Tests\Unit\ConstsTest`}; !slices.Equal(s.Classes, want) {
+		t.Errorf("classes %v, want %v", s.Classes, want)
+	}
+	if want := []string{`Codeception\Test\Unit`, `Kata\Consts`}; !slices.Equal(s.Names, want) {
+		t.Errorf("names %v, want %v", s.Names, want)
 	}
 }
 

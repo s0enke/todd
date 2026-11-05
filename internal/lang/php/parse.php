@@ -96,6 +96,26 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
         }
     };
     $own($stmts);
+    // The classes it declares and those it names, by full name, as
+    // NameResolver resolves them (#286). It only sets attributes, so the
+    // hashes see the code as written. Before withoutTests drops the tests.
+    $classes = $names = [];
+    $resolve = new PhpParser\NodeTraverser(new PhpParser\NodeVisitor\NameResolver(null, ['replaceNodes' => false]), new class($classes, $names) extends PhpParser\NodeVisitorAbstract {
+        public function __construct(private array &$classes, private array &$names) {}
+
+        public function enterNode(Node $node)
+        {
+            if ($node instanceof Stmt\ClassLike && $node->name !== null) {
+                $this->classes[] = $node->namespacedName->toString();
+            } elseif ($node instanceof Node\Name && $node->hasAttribute('resolvedName')) {
+                $this->names[$node->getAttribute('resolvedName')->toString()] = true;
+            }
+            return null;
+        }
+    });
+    $resolve->traverse($stmts);
+    $names = array_keys($names);
+    sort($names);
     // A test is a public method named test*, by the name NamedTestsCommand
     // runs. ponytail: no #[Test], @test or Cest yet; such a file has no
     // tests, and its check runs the affected tests instead.
@@ -114,7 +134,7 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
     });
     $nonTests = $hash($withoutTests->traverse($stmts));
     $out[$key] = [
-        'Shape' => ['Skeleton' => $hash($skeleton), 'Imports' => $hash($imports), 'Funcs' => (object) $funcs],
+        'Shape' => ['Skeleton' => $hash($skeleton), 'Imports' => $hash($imports), 'Funcs' => (object) $funcs, 'Classes' => $classes, 'Names' => $names],
         'Tests' => (object) $tests,
         'NonTests' => $nonTests,
         'Stmts' => (object) $lines,

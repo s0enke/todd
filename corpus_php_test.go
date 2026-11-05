@@ -5,6 +5,7 @@ package todd_test
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -118,6 +119,33 @@ func TestPHPSuitesFromConfig(t *testing.T) {
 			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
 		}
 	})
+}
+
+// A change outside method bodies runs the tests that name its class (#286):
+// Xdebug records no line for a test that only reads a constant. The tree is
+// a developer's after an earlier run: Codeception's generated actor files
+// are there and git ignores them.
+func TestPHPCheckpointRunsTestsThatNameChangedClass(t *testing.T) {
+	t.Parallel()
+	var base struct{ Files map[string]string }
+	readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
+	base.Files[".gitignore"] = "tests/Support/_generated/\n"
+	base.Files["src/Consts.php"] = "<?php\nnamespace Kata;\n\nfinal class Consts\n{\n    public const MAX = 5;\n}\n"
+	base.Files["tests/Unit/ConstsTest.php"] = "<?php\nnamespace Tests\\Unit;\n\nrequire_once __DIR__ . '/../../src/Consts.php';\n\nuse Kata\\Consts;\n\nfinal class ConstsTest extends \\Codeception\\Test\\Unit\n{\n    public function testMax(): void\n    {\n        $this->assertSame(5, Consts::MAX);\n    }\n}\n"
+	dir := gitRepo(t, base.Files)
+	decoyVendor(t, dir)
+	build := exec.Command("vendor/bin/codecept", "build")
+	build.Dir = dir
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("codecept build: %v\n%s", err, out)
+	}
+	write(t, filepath.Join(dir, "src", "Consts.php"), strings.Replace(base.Files["src/Consts.php"], "MAX = 5", "MAX = 6", 1))
+
+	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+
+	if got.Verdict != "deny" || got.Cause != "red" {
+		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
+	}
 }
 
 // Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on
