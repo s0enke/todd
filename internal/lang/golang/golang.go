@@ -63,7 +63,7 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 		if ev.Action == "run" {
 			ran = true
 		}
-		if ev.Action == "fail" && ev.Test != "" {
+		if ev.Action == "fail" {
 			failed = true
 		}
 	}

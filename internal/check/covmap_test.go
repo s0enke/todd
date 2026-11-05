@@ -293,3 +293,26 @@ func TestCoverageMapRunsTestHelpers(t *testing.T) {
 		t.Errorf("no TestNeg in the map: %v", m.Units)
 	}
 }
+
+// The coverage map times each unit's run (#396): pass 2 derives its limits
+// from these times instead of timing runs of its own.
+func TestCoverageMapTimesEachUnit(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc_test.go": "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestFast(t *testing.T) {}\n\nfunc TestSlow(t *testing.T) { time.Sleep(time.Second) }\n",
+	})
+
+	m, problem := testUnits(golang.Go{}, LoadConfig(), root, nil)
+
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	took := map[string]float64{}
+	for _, u := range m.Units {
+		took[u.Test] = u.Elapsed.Seconds()
+	}
+	if took["TestSlow"] < 1 || took["TestFast"] >= 1 {
+		t.Errorf("seconds per unit %v, want TestSlow at least its 1 s sleep, TestFast under it", took)
+	}
+}

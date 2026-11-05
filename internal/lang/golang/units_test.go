@@ -137,7 +137,7 @@ func TestUnitsCommandRun(t *testing.T) {
 }
 
 // Parse reads the run's verdict from `go test -json` events: a failed test
-// is red; a timeout, a panic, a failed build and a run without tests are
+// or package (TestMain exits 1) is red; a timeout, a panic, a failed build and a run without tests are
 // amber, each with its cause. Test output is no verdict of its own.
 func TestParseGoTestJSON(t *testing.T) {
 	for _, c := range []struct {
@@ -188,6 +188,15 @@ func TestParseGoTestJSON(t *testing.T) {
 {"Action":"output","Package":"example.com/calc","Output":"PASS\n"}
 {"Action":"pass","Package":"example.com/calc"}
 `, lang.Amber, "zero-tests"},
+		{"package fails, no test fails", `{"Action":"start","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"=== RUN   TestAdd\n"}
+{"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"--- PASS: TestAdd (0.00s)\n"}
+{"Action":"pass","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"output","Package":"example.com/calc","Output":"PASS\n"}
+{"Action":"output","Package":"example.com/calc","Output":"FAIL\texample.com/calc\t0.01s\n"}
+{"Action":"fail","Package":"example.com/calc"}
+`, lang.Red, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if r, cause := (Go{}).Parse([]byte(c.stdout)); r != c.result || cause != c.cause {
@@ -231,6 +240,21 @@ func TestUnitsCommandDeeperDataSetFirst(t *testing.T) {
 	argv := Go{}.UnitsCommand("1m", []lang.Unit{{Package: "p", Test: "TestP/b/c"}, {Package: "p", Test: "TestP/a"}})
 	if want := []string{"^(TestP)$/^(a|b)$", "p"}; len(argv) < 4 || !slices.Equal(argv[4:], want) {
 		t.Errorf("argv %q, want sh -c <script> sh %q", argv, want)
+	}
+}
+
+// The same units give the same command, its runs sorted: the command is part
+// of a stored run's key (#347, Q74).
+func TestUnitsCommandStable(t *testing.T) {
+	units := []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "p", Test: "TestB/x"}, {Package: "q", Test: "TestC/y"}, {Package: "r", Test: ""}}
+	first := Go{}.UnitsCommand("1m", units)
+	for range 20 {
+		if again := (Go{}).UnitsCommand("1m", units); !slices.Equal(again, first) {
+			t.Fatalf("argv %q, then %q: want the same", first, again)
+		}
+	}
+	if runs := []string{first[4], first[6], first[8], first[10]}; !slices.IsSorted(runs) {
+		t.Errorf("runs %q, want sorted", runs)
 	}
 }
 

@@ -71,3 +71,10 @@ func Sub(a, b int) int {
 		t.Errorf("got %q, %v; want nil (whole package)", got, err)
 	}
 }
+
+// Source that does not parse is an error, whatever lines changed.
+func TestChangedFuncsUnparsable(t *testing.T) {
+	if got, err := (Go{}).ChangedFuncs([]byte("package calc\n\nfunc Add(\n"), map[int]bool{3: true}); err == nil {
+		t.Errorf("got %q, want an error", got)
+	}
+}

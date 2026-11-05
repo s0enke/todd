@@ -111,3 +111,19 @@ func TestShadowCopyDirMode(t *testing.T) {
 		t.Errorf("mode %o, want 700", got)
 	}
 }
+
+// A symlink stays a symlink in the shadow copy, with the same target.
+func TestShadowCopyKeepsSymlinks(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Symlink("lib", filepath.Join(root, "lib64")); err != nil {
+		t.Fatal(err)
+	}
+	shadow, err := shadowCopy(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	if got, err := os.Readlink(filepath.Join(shadow, "lib64")); err != nil || got != "lib" {
+		t.Errorf("lib64 in the shadow copy links to %q (%v), want lib", got, err)
+	}
+}
