@@ -1178,6 +1178,23 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	}
 }
 
+// A tree-ish named as the project names it (#280): HEAD^ HEAD judges the last
+// commit, not the edits made since. In the worktree, HEAD is the base.
+func TestCheckTreeOfLastCommit(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1))
+	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "red")
+	write(t, filepath.Join(dir, "calc_test.go"), test)
+
+	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, "HEAD^", "HEAD")
+
+	if got.Verdict != "deny" || got.Cause != "red" {
+		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A base or a tree git does not know is todd's error (#280).
 func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 	t.Parallel()
