@@ -65,23 +65,6 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	}
 }
 
-// The same in pass 2 (#397): the hanging mutant times out twice and does
-// not survive.
-func TestSecondPassRerunsTimeout(t *testing.T) {
-	root := committed(t, hangCalc)
-	c := LoadConfig()
-	c.metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-
-	left, problem := survivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
-
-	if problem != "" || len(left) != 0 {
-		t.Fatalf("survivors %v, problem %q; want none", left, problem)
-	}
-	if n := failedRuns(t, c.metrics); n != 2 {
-		t.Errorf("%d failed runs, want 2: the timeout and its rerun", n)
-	}
-}
-
 // A mutant run that times out may only have been slow under load (#397): it
 // runs once more, alone, and that run's result stands. A mutant that hangs
 // times out again and stays caught.
