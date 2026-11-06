@@ -71,7 +71,10 @@ func CheckTreeOf(l lang.Language, c Config, root, base, tree string) judge.Verdi
 		return judge.Denied("todd-error", problem)
 	}
 	defer done()
-	if out, err := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", tree).CombinedOutput(); err != nil {
+	// tree as the project names it: in the worktree, HEAD is the base. One it
+	// does not know reads as "", which read-tree refuses.
+	id, _ := exec.Command("git", "-C", root, "rev-parse", "--verify", tree+"^{tree}").Output()
+	if out, err := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput(); err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
 	copyIgnored(l, root, dir)

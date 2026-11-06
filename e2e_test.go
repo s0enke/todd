@@ -1135,6 +1135,29 @@ func TestCheckTreeStaged(t *testing.T) {
 	}
 }
 
+// todd check-tree HEAD^ HEAD judges the last commit (#280), e.g. in CI: not
+// the edits made since.
+func TestCheckTreeLastCommit(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1))
+	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "red") // committed: red
+	write(t, filepath.Join(dir, "calc_test.go"), test)                                     // edited since: green
+
+	stdout, code := toddExec(t, dir, "", nil, "check-tree", "HEAD^", "HEAD")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || code != 1 || got.Verdict != "deny" || got.Cause != "red" {
+		t.Errorf("got exit %d %s %q (%s, %v), want exit 1 deny red", code, got.Verdict, got.Cause, got.Reason, err)
+	}
+	status := exec.Command("git", "status", "--porcelain")
+	status.Dir = dir
+	if out, err := status.Output(); err != nil || string(out) != " M calc_test.go\n" {
+		t.Errorf("project changed (%v):\n%s", err, out)
+	}
+}
+
 // A checkpoint judges a change to tests only on a git worktree of the base
 // (Q75). When git cannot add one, the checkpoint fails closed.
 func TestCheckTreeBaseCheckoutFails(t *testing.T) {
