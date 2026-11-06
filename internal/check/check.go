@@ -75,7 +75,15 @@ func CheckTreeOf(l lang.Language, c Config, root, base, tree string) judge.Verdi
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
 	copyIgnored(l, root, dir)
-	return CheckTree(l, withRoot(c, root), dir, "HEAD")
+	// The map of HEAD is the project's, not the worktree's: built once.
+	if head, ok := covcache.LoadHead(root); ok {
+		_ = covcache.SaveHead(dir, head)
+	}
+	v := CheckTree(l, withRoot(c, root), dir, "HEAD")
+	if head, ok := covcache.LoadHead(dir); ok {
+		_ = covcache.SaveHead(root, head)
+	}
+	return v
 }
 
 // CheckTree judges a checkpoint: the working tree of the project at root

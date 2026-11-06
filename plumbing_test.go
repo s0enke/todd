@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
 )
@@ -1149,6 +1150,31 @@ func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// A checkpoint of a tree-ish keeps the project's map of HEAD (#280): the next
+// one takes it instead of building it again in its own worktree.
+func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	c := check.ConfigFrom(corpusEnv)
+
+	check.CheckTreeOf(golang.Go{}, c, dir, "HEAD", "HEAD^{tree}")
+	head, ok := covcache.LoadHead(dir)
+	if !ok {
+		t.Fatal("the project has no map of HEAD")
+	}
+	head.Deps = map[string][]string{"taken": nil} // read only on import changes
+	if err := covcache.SaveHead(dir, head); err != nil {
+		t.Fatal(err)
+	}
+	check.CheckTreeOf(golang.Go{}, c, dir, "HEAD", "HEAD^{tree}")
+
+	again, _ := covcache.LoadHead(dir)
+	if _, taken := again.Deps["taken"]; !taken {
+		t.Errorf("deps %v: the map of HEAD was built again", again.Deps)
 	}
 }
 
