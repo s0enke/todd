@@ -78,6 +78,9 @@ func TestShadowCopyLeavesOutVendor(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "vendor", "a", "B.php"), []byte("<?php\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.WriteFile(filepath.Join(root, "C.php"), []byte("<?php\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
 			shadow, err := shadowCopy(root, c.vendor...)
 			if err != nil {
 				t.Fatal(err)
@@ -86,6 +89,9 @@ func TestShadowCopyLeavesOutVendor(t *testing.T) {
 			_, err = os.Lstat(filepath.Join(shadow, "vendor"))
 			if copied := err == nil; copied != c.copied {
 				t.Errorf("vendor/ in the shadow copy: %v, want %v", copied, c.copied)
+			}
+			if _, err := os.Lstat(filepath.Join(shadow, "C.php")); err != nil {
+				t.Errorf("C.php, beside vendor/, is not in the shadow copy: %v", err)
 			}
 		})
 	}

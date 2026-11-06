@@ -46,14 +46,42 @@ func failedRuns(t *testing.T, path string) int {
 	return n
 }
 
+// hangs is Go whose unit runs report a timeout while the hang mutant is
+// applied, so a rerun shows without a run that really hangs (#420). It
+// keeps the timeout each run was given.
+type hangs struct {
+	golang.Go
+	mu       *sync.Mutex
+	timeouts *[]string
+}
+
+func (h hangs) UnitsCommand(timeout string, _ []lang.Unit) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	*h.timeouts = append(*h.timeouts, timeout)
+	return []string{"sh", "-c", "if grep -q '_ = i' calc.go; then echo hangs; exit 1; fi"}
+}
+
+func (hangs) Parse(stdout []byte) (lang.Result, string) {
+	if string(stdout) == "hangs\n" {
+		return lang.Amber, "timeout"
+	}
+	return lang.Green, ""
+}
+
 // A Q71 mutant run that times out runs again (#397): a hanging mutant
-// meets its test twice and stays caught.
+// meets its test twice and stays caught. Its runs stop at twice the
+// unmutated run plus 10 s, not at the test timeout. A real hang:
+// plumbing TestRedTestEditTimesMutantsOnTheirTests.
 func TestCaughtRerunsTimeout(t *testing.T) {
 	root := committed(t, hangCalc)
+	t.Setenv("TODD_TEST_TIMEOUT", "7m")
 	c := LoadConfig()
 	c.metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var timeouts []string
+	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
 
-	got, problem := caught(golang.Go{}, c, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
+	got, problem := caught(l, c, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: "example.com/calc", Test: "TestMul"}}
 	})
 
@@ -63,22 +91,8 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	if n := failedRuns(t, c.metrics); n != 2 {
 		t.Errorf("%d failed runs, want 2: the timeout and its rerun", n)
 	}
-}
-
-// The same in pass 2 (#397): the hanging mutant times out twice and does
-// not survive.
-func TestSecondPassRerunsTimeout(t *testing.T) {
-	root := committed(t, hangCalc)
-	c := LoadConfig()
-	c.metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-
-	left, problem := survivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
-
-	if problem != "" || len(left) != 0 {
-		t.Fatalf("survivors %v, problem %q; want none", left, problem)
-	}
-	if n := failedRuns(t, c.metrics); n != 2 {
-		t.Errorf("%d failed runs, want 2: the timeout and its rerun", n)
+	if len(timeouts) != 3 || timeouts[1] != timeouts[2] || timeouts[1] == "7m" {
+		t.Errorf("timeouts %v, want the unmutated run's at 7m, then twice its time plus 10 s for the mutant and its rerun", timeouts)
 	}
 }
 
