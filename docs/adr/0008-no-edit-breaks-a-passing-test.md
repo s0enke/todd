@@ -14,7 +14,6 @@ Every deny names the tests involved and the way out. Green trees keep their rule
 - **Use the HEAD map's failed flags as "before"**: no extra run, but the map can be missing or older than the tree. A rerun of only the failures on the tree before the edit costs only on the deny path.
 - **Deny when an already-broken test stays broken** ("fix HEAD first"): stricter, but a test red at HEAD is ordinary red work, and multi-step fixes would be impossible.
 - **Allow a broken build in between** (#76 as it was): this hides collateral breakage until the build compiles again, and then the tree before the edit is amber and has no "passed before". Most multi-edit changes can be ordered so each edit compiles (parallel change). Moves need a refactoring tool (#96).
-- **Rerun every test of a package that stops building, to learn which passed** (this ADR until 2026-11-06): exact, but ~4.5 min per deny on todd, on every retry. It only tells apart a package whose tests (and its importers' tests) all failed already: hardly reachable, and the amber it allows leads only to `amber-passes`. Replaced by `breaks-build` (#415).
 - **Weakening check by mutation on every red test edit**, or **once at red → green against HEAD**: the per-test "must fail after" rule makes both unnecessary, and refactors stay green-only.
 - **Prior art** (`research/red-baseline-prior-art.md`): Google TAP and Chromium CQ compare each test's pass → fail against an earlier trusted state. TDD Guard and Zorro/Besouro have no red-baseline handling.
 
@@ -22,7 +21,7 @@ Every deny names the tests involved and the way out. Green trees keep their rule
 
 - Q59's accepted blind spot (a clean test that panics because of dirty code, scenario `amber/clean-panic-unseen`) is gone for affected tests.
 - Transition rules work on per-unit results (pass, fail, no result), not one suite result (Q60 amended).
-- On a tree that isn't green, a failed build after the edit is no longer final (#197, #222): the affected tests still run, and packages whose tests passed count as broken. Since 2026-11-06 (#415): a production edit that stops a package's tests from building that built before is denied `breaks-build` with no test run; a package already broken before is ignored. Without a map of HEAD (HEAD does not build) every test is affected. `breaks-passing-test` comes before the amber and unscaffolded denies, since it names the test and the way out.
+- On a tree that isn't green, a failed build after the edit is no longer final (#197, #222): the affected tests still run, and packages whose tests passed count as broken. Without a map of HEAD (HEAD does not build) every test is affected. `breaks-passing-test` comes before the amber and unscaffolded denies, since it names the test and the way out.
 - #76 amended: amber in between is allowed only when it breaks no passing test. #96 loses its "allow green → amber → green" option.
 - Flaky tests are an accepted gap. False denies get `false-block`.
 - Whether an expected value is right is outside todd: a test red at HEAD "fixed" to match buggy code passes the exception. The diff and CI show it.
