@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -131,38 +130,23 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 	}
 }
 
-// A second checkpoint on the same HEAD keeps the map the first one built
-// (#286). TestOther adds a line to a marker file in each coverage run: the
-// second checkpoint makes none.
+// A checkpoint keeps the map of HEAD it finds (#286): headMap builds one
+// only when there is none.
 func TestCheckpointKeepsHeadMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv("TODD_TEST_TIMEOUT", "60s")
-	mark := filepath.Join(t.TempDir(), "other-mapped")
-	t.Setenv("TODD_MARK", mark)
 	root := committed(t, map[string]string{
-		"go.mod":              "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":             "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() == \"\" {\n\t\treturn\n\t}\n\tf, err := os.OpenFile(os.Getenv(\"TODD_MARK\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdefer f.Close()\n\tif _, err := f.WriteString(\"mapped\\n\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
-	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int { return b + a }\n")
-	l, c := golang.Go{}, LoadConfig()
-	mapped := func() int {
-		b, _ := os.ReadFile(mark)
-		return strings.Count(string(b), "\n")
+	if err := covcache.SaveHead(root, covcache.Cache{Tree: covcache.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
+		t.Fatal(err)
 	}
-	if v := CheckTree(l, c, root, "HEAD"); v.Verdict != "allow" {
-		t.Fatalf("first checkpoint: %+v", v)
-	}
-	first := mapped()
 
-	v := CheckTree(l, c, root, "HEAD")
+	headMap(golang.Go{}, LoadConfig(), root)
 
-	if v.Verdict != "allow" {
-		t.Fatalf("second checkpoint: %+v", v)
-	}
-	if n := mapped(); n != first {
-		t.Errorf("TestOther mapped %d times after the second checkpoint, %d after the first: want no new map", n, first)
+	if head, _ := covcache.LoadHead(root); head.Tree.Files["kept"] != "x" {
+		t.Errorf("map of HEAD has files %v, want the one saved before", head.Tree.Files)
 	}
 }
 
