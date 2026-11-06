@@ -57,7 +57,9 @@ func mutantResult(problems []string, i int, l lang.Language, c Config, root stri
 	if o, ok := oc.Get(set, command); ok {
 		return o.Result
 	}
-	r, cause, results, problem := unitsRun(l, c, root, set, units(m))
+	r, cause, results, problem := rerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+		return unitsRun(l, c, root, set, units(m))
+	})
 	oc.Put(set, command, outcomes.Outcome{Result: r, Cause: cause, Units: results})
 	problems[i] = problem
 	return r
@@ -81,7 +83,9 @@ func unitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	if o, ok := storedUnits(l, c, set, units); ok {
 		return o.Result, o.Units, ""
 	}
-	r, cause, results, problem := unitsRun(l, c, root, set, units)
+	r, cause, results, problem := rerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+		return unitsRun(l, c, root, set, units)
+	})
 	c.outcomes.start(c).Put(set, func(timeout string) []string { return l.UnitsCommand(timeout, units) }, outcomes.Outcome{Result: r, Cause: cause, Units: results})
 	return r, results, problem
 }
