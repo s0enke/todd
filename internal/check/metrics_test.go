@@ -1,0 +1,61 @@
+package check
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
+)
+
+// Each pass-2 mutant that meets tests gets a metrics line: where it is, how
+// many units it met, whether it survived and how long its runs took, so the
+// survivors that cost the most runs can be named (#402).
+func TestPass2MutantMetricsLine(t *testing.T) {
+	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      calc,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) { _ = Sub(5, 3) }\n",
+	})
+	c := LoadConfig()
+	c.metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	mutants := []lang.Mutant{
+		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"},
+		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n"},
+	}
+
+	if _, problem := survivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, mutants); problem != "" {
+		t.Fatal(problem)
+	}
+
+	f, err := os.Open(c.metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	got := map[int]bool{} // line -> survived
+	for d := json.NewDecoder(f); d.More(); {
+		var rec struct {
+			Msg, File, Mutator string
+			Line, Units        int
+			Survived           bool
+			Ms                 *int64
+		}
+		if err := d.Decode(&rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Msg != "pass 2 mutant" {
+			continue
+		}
+		if rec.File != "calc.go" || rec.Mutator != "arithmetic/base" || rec.Units != 1 || rec.Ms == nil || *rec.Ms <= 0 {
+			t.Errorf("line %+v, want calc.go, arithmetic/base, 1 unit and ms > 0 (a run takes time)", rec)
+		}
+		got[rec.Line] = rec.Survived
+	}
+	if len(got) != 2 || got[4] || !got[8] {
+		t.Errorf("pass 2 mutant lines (line -> survived) %v, want 4 detected and 8 survived", got)
+	}
+}
