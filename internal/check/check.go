@@ -386,6 +386,7 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
 	detected := make([][2]string, len(mutants)) // by its first failing unit; zero if none can be told
+	took := make([]time.Duration, len(mutants))
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var wg sync.WaitGroup
 	for i, m := range mutants {
@@ -399,6 +400,8 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			}
 			slots <- struct{}{}
 			defer func() { <-slots }()
+			start := time.Now()
+			defer func() { took[i] = time.Since(start) }()
 			mutated, err := judge.ApplyDiff(files[filepath.Clean(m.File)], m.Diff)
 			if err != nil {
 				problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
@@ -426,6 +429,9 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	for i, m := range mutants {
 		if problems[i] != "" {
 			return nil, problems[i]
+		}
+		if !plans[i].Skip {
+			logLine(c, "pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "units", len(fulls[i].Among), "survived", survives[i], "ms", took[i].Milliseconds())
 		}
 		if survives[i] {
 			left = append(left, m)
