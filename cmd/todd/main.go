@@ -136,16 +136,24 @@ func deny(cause, prose string, log ...string) {
 	}
 }
 
+// languages builds each adapter for the project root it finds (#388).
 var languages = []struct {
 	manifest string
-	language lang.Language
-}{{"go.mod", golang.Go{}}, {"composer.json", php.PHP{Suites: os.Getenv("TODD_PHP_SUITES")}}}
+	language func(root string) lang.Language
+}{
+	{"go.mod", func(string) lang.Language { return golang.Go{} }},
+	{"composer.json", func(root string) lang.Language {
+		p := php.New(root)
+		p.Suites = os.Getenv("TODD_PHP_SUITES")
+		return p
+	}},
+}
 
 func languageAt(dir string) (lang.Language, string) {
 	for ; ; dir = filepath.Dir(dir) {
 		for _, l := range languages {
 			if _, err := os.Stat(filepath.Join(dir, l.manifest)); err == nil {
-				return l.language, dir
+				return l.language(dir), dir
 			}
 		}
 		if dir == filepath.Dir(dir) {
