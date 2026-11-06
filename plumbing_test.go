@@ -1137,6 +1137,21 @@ func TestCheckTreeOfStagedTree(t *testing.T) {
 	}
 }
 
+// The files git ignores (.env, generated code) are in the judged tree too, as
+// in the project (#280): here a test reads one.
+func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestLimit(t *testing.T) {\n\tif b, err := os.ReadFile(\"limit.txt\"); err != nil || string(b) != \"5\" {\n\t\tt.Fatal(b, err)\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test, ".gitignore": "limit.txt\n"})
+	write(t, filepath.Join(dir, "limit.txt"), "5")
+
+	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, "HEAD", "HEAD^{tree}")
+
+	if got.Verdict != "allow" || got.Cause != "green" {
+		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A base or a tree git does not know is todd's error (#280).
 func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 	t.Parallel()
