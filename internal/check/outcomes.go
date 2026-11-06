@@ -30,6 +30,24 @@ func (oc *outcomeCache) start(c Config) *outcomes.Check {
 	return oc.c
 }
 
+// alone keeps other mutant runs out while a timed-out one runs again (#397).
+var alone sync.RWMutex
+
+// rerunTimeout is run's result. A run that timed out may only have been
+// slow under load, so it runs once more, alone, and that result stands
+// (#397); a mutant that hangs times out again.
+func rerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) (lang.Result, string, map[[2]string]bool, string) {
+	alone.RLock()
+	r, cause, results, problem := run()
+	alone.RUnlock()
+	if cause != "timeout" {
+		return r, cause, results, problem
+	}
+	alone.Lock()
+	defer alone.Unlock()
+	return run()
+}
+
 // mutantResult is a Q71 mutant run through the check's outcome cache: a
 // run stored before does not run again, a new one is stored the moment it
 // ends (Q74).
