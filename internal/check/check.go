@@ -51,11 +51,42 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 }
 
 // withRoot is c that gives the exec prefix the project root as TODD_ROOT,
-// e.g. to mount vendor/ into the shadow copy (#287).
+// e.g. to mount vendor/ into the shadow copy (#287). A root c has stays:
+// CheckTreeOf's project, not its worktree (#280).
 func withRoot(c Config, root string) Config {
+	if slices.ContainsFunc(c.env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") }) {
+		return c
+	}
 	abs, _ := filepath.Abs(root) // ponytail: no working dir, no root; the prefix sees TODD_ROOT=
 	c.env = append(slices.Clip(c.env), "TODD_ROOT="+abs)
 	return c
+}
+
+// CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
+// (git write-tree), against base (#280): in a git worktree of base that holds
+// tree's files. The project at root is never changed.
+func CheckTreeOf(l lang.Language, c Config, root, base, tree string) judge.Verdict {
+	dir, done, problem := worktree(root, base)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	defer done()
+	// tree as the project names it: in the worktree, HEAD is the base. One it
+	// does not know reads as "", which read-tree refuses.
+	id, _ := exec.Command("git", "-C", root, "rev-parse", "--verify", tree+"^{tree}").Output()
+	if out, err := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput(); err != nil {
+		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
+	}
+	copyIgnored(l, root, dir)
+	// The map of HEAD is the project's, not the worktree's: built once.
+	if head, ok := covcache.LoadHead(root); ok {
+		_ = covcache.SaveHead(dir, head)
+	}
+	v := CheckTree(l, withRoot(c, root), dir, "HEAD")
+	if head, ok := covcache.LoadHead(dir); ok {
+		_ = covcache.SaveHead(root, head)
+	}
+	return v
 }
 
 // CheckTree judges a checkpoint: the working tree of the project at root
@@ -174,15 +205,21 @@ func headMap(l lang.Language, c Config, root string) {
 	// The files git ignores (.env, caches) are in the tree a checkpoint
 	// judges too: without them each would be a change. ponytail: a copy
 	// that fails leaves that change in, its tests run.
-	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
-	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
-		if p = strings.TrimSuffix(p, "/"); !slices.Contains(vendorOf(l), p) {
-			_ = copyTree(filepath.Join(root, p), filepath.Join(base, p))
-		}
-	}
+	copyIgnored(l, root, base)
 	_, _ = beforeResult(l, c, base)
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)
+	}
+}
+
+// copyIgnored copies the files git ignores in root to dst, all but l's
+// vendor folder.
+func copyIgnored(l lang.Language, root, dst string) {
+	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
+	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
+		if p = strings.TrimSuffix(p, "/"); !slices.Contains(vendorOf(l), p) {
+			_ = copyTree(filepath.Join(root, p), filepath.Join(dst, p))
+		}
 	}
 }
 

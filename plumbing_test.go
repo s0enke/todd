@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
 )
@@ -1119,6 +1120,92 @@ func TestTestEditTwiceReusesMutantRuns(t *testing.T) {
 	}
 	if n := marks(t, path); n != 0 {
 		t.Errorf("second check: %d mutant runs (first: %d), want none", n, ran)
+	}
+}
+
+// A checkpoint of a tree-ish, e.g. the staged tree, judges that tree, not the
+// unstaged edits (#280). The exec prefix still sees the project root.
+func TestCheckTreeOfStagedTree(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1)) // unstaged: red
+
+	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(append(corpusEnv, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)), dir, "HEAD", "HEAD^{tree}")
+
+	if got.Verdict != "allow" || got.Cause != "green" {
+		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// The files git ignores (.env, generated code) are in the judged tree too, as
+// in the project (#280): here a test reads one.
+func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestLimit(t *testing.T) {\n\tif b, err := os.ReadFile(\"limit.txt\"); err != nil || string(b) != \"5\" {\n\t\tt.Fatal(b, err)\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test, ".gitignore": "limit.txt\n"})
+	write(t, filepath.Join(dir, "limit.txt"), "5")
+
+	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, "HEAD", "HEAD^{tree}")
+
+	if got.Verdict != "allow" || got.Cause != "green" {
+		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// A checkpoint of a tree-ish keeps the project's map of HEAD (#280): the next
+// one takes it instead of building it again in its own worktree.
+func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	c := check.ConfigFrom(corpusEnv)
+
+	check.CheckTreeOf(golang.Go{}, c, dir, "HEAD", "HEAD^{tree}")
+	head, ok := covcache.LoadHead(dir)
+	if !ok {
+		t.Fatal("the project has no map of HEAD")
+	}
+	head.Deps = map[string][]string{"taken": nil} // read only on import changes
+	if err := covcache.SaveHead(dir, head); err != nil {
+		t.Fatal(err)
+	}
+	check.CheckTreeOf(golang.Go{}, c, dir, "HEAD", "HEAD^{tree}")
+
+	again, _ := covcache.LoadHead(dir)
+	if _, taken := again.Deps["taken"]; !taken {
+		t.Errorf("deps %v: the map of HEAD was built again", again.Deps)
+	}
+}
+
+// A tree-ish named as the project names it (#280): HEAD^ HEAD judges the last
+// commit, not the edits made since. In the worktree, HEAD is the base.
+func TestCheckTreeOfLastCommit(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1))
+	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "red")
+	write(t, filepath.Join(dir, "calc_test.go"), test)
+
+	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, "HEAD^", "HEAD")
+
+	if got.Verdict != "deny" || got.Cause != "red" {
+		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// A base or a tree git does not know is todd's error (#280).
+func TestCheckTreeOfUnknownTreeish(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	for _, args := range [][2]string{{"nope", "HEAD^{tree}"}, {"HEAD", "nope"}} {
+		got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, args[0], args[1])
+
+		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
+			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
+		}
 	}
 }
 
