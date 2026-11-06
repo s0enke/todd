@@ -159,3 +159,19 @@ func TestCoverEnvKeepsInheritedGoflags(t *testing.T) {
 		t.Errorf("GOCOVERDIR should be the unit's dir: %q", env)
 	}
 }
+
+// A unit's run is timed (#396): pass 2 derives its limits from it. The test
+// binary here only sleeps.
+func TestRanTimesTheUnit(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "slow.test")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nsleep 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	u := &unit{Package: "example.com/calc", Test: "TestSlow", dir: t.TempDir(), binary: bin}
+
+	_ = ran(u, filepath.Join(t.TempDir(), "cov"), "1m", nil) // no counters: reading them fails after the run
+
+	if u.Elapsed.Seconds() < 1 {
+		t.Errorf("elapsed %v, want at least the binary's 1 s sleep", u.Elapsed)
+	}
+}
