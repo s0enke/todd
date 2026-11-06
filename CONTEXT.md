@@ -17,7 +17,7 @@ Every affected test ran and passed. CI's green is every test.
 _Avoid_: pass (in prose)
 
 **Broken test**:
-A test that passed before an edit and, after it, fails, does not build, or has no result (an earlier test panicked, the run timed out). On a tree that isn't green, an edit that leaves a broken test is denied `breaks-passing-test` (ADR 0008).
+A test that passed before an edit and, after it, fails, does not build, or has no result (an earlier test panicked, the run timed out). On a tree that isn't green, an edit that leaves a broken test is denied `breaks-passing-test` (ADR 0008); a production edit that stops tests from building that built before is denied `breaks-build`, without asking which of them passed.
 _Avoid_: failing test (that includes tests red before the edit), regression
 
 **Affected test**:
