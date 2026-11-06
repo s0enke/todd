@@ -51,11 +51,30 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 }
 
 // withRoot is c that gives the exec prefix the project root as TODD_ROOT,
-// e.g. to mount vendor/ into the shadow copy (#287).
+// e.g. to mount vendor/ into the shadow copy (#287). A root c has stays:
+// CheckTreeOf's project, not its worktree (#280).
 func withRoot(c Config, root string) Config {
+	if slices.ContainsFunc(c.env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") }) {
+		return c
+	}
 	abs, _ := filepath.Abs(root) // ponytail: no working dir, no root; the prefix sees TODD_ROOT=
 	c.env = append(slices.Clip(c.env), "TODD_ROOT="+abs)
 	return c
+}
+
+// CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
+// (git write-tree), against base (#280): in a git worktree of base that holds
+// tree's files. The project at root is never changed.
+func CheckTreeOf(l lang.Language, c Config, root, base, tree string) judge.Verdict {
+	dir, done, problem := worktree(root, base)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	defer done()
+	if out, err := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", tree).CombinedOutput(); err != nil {
+		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
+	}
+	return CheckTree(l, withRoot(c, root), dir, "HEAD")
 }
 
 // CheckTree judges a checkpoint: the working tree of the project at root

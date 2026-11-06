@@ -31,9 +31,14 @@ func main() {
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
 	}
-	if len(os.Args) == 3 && os.Args[1] == "check-tree" {
+	if (len(os.Args) == 3 || len(os.Args) == 4) && os.Args[1] == "check-tree" {
 		l, _ := languageAt(".")
-		v := check.CheckTree(l, check.LoadConfig(), ".", os.Args[2])
+		var v judge.Verdict
+		if len(os.Args) == 4 { // a tree-ish, e.g. the staged tree (#280)
+			v = check.CheckTreeOf(l, check.LoadConfig(), ".", os.Args[2], os.Args[3])
+		} else {
+			v = check.CheckTree(l, check.LoadConfig(), ".", os.Args[2])
+		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
 			os.Exit(2)

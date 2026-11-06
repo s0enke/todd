@@ -1122,6 +1122,35 @@ func TestTestEditTwiceReusesMutantRuns(t *testing.T) {
 	}
 }
 
+// A checkpoint of a tree-ish, e.g. the staged tree, judges that tree, not the
+// unstaged edits (#280). The exec prefix still sees the project root.
+func TestCheckTreeOfStagedTree(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1)) // unstaged: red
+
+	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(append(corpusEnv, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)), dir, "HEAD", "HEAD^{tree}")
+
+	if got.Verdict != "allow" || got.Cause != "green" {
+		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// A base or a tree git does not know is todd's error (#280).
+func TestCheckTreeOfUnknownTreeish(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
+	for _, args := range [][2]string{{"nope", "HEAD^{tree}"}, {"HEAD", "nope"}} {
+		got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, args[0], args[1])
+
+		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
+			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
+		}
+	}
+}
+
 // A check of one edit, the hook's, gives the exec prefix the project root as
 // TODD_ROOT, e.g. to mount vendor/ (#287): only the root, not the shadow
 // copy, has .git. A checkpoint's: e2e TestCheckTree "prefix sees the root".
