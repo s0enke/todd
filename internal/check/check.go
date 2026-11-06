@@ -193,15 +193,21 @@ func headMap(l lang.Language, c Config, root string) {
 	// The files git ignores (.env, caches) are in the tree a checkpoint
 	// judges too: without them each would be a change. ponytail: a copy
 	// that fails leaves that change in, its tests run.
-	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
-	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
-		if p = strings.TrimSuffix(p, "/"); !slices.Contains(vendorOf(l), p) {
-			_ = copyTree(filepath.Join(root, p), filepath.Join(base, p))
-		}
-	}
+	copyIgnored(l, root, base)
 	_, _ = beforeResult(l, c, base)
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)
+	}
+}
+
+// copyIgnored copies the files git ignores in root to dst, all but l's
+// vendor folder.
+func copyIgnored(l lang.Language, root, dst string) {
+	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
+	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
+		if p = strings.TrimSuffix(p, "/"); !slices.Contains(vendorOf(l), p) {
+			_ = copyTree(filepath.Join(root, p), filepath.Join(dst, p))
+		}
 	}
 }
 
