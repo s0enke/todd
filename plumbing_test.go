@@ -1122,21 +1122,9 @@ func TestTestEditTwiceReusesMutantRuns(t *testing.T) {
 	}
 }
 
-// A checkpoint gives the exec prefix the project root as TODD_ROOT, e.g. to
-// mount vendor/ (#287): only the root, not the shadow copy, has .git.
-func TestCheckTreeGivesPrefixTheRoot(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-
-	got := check.CheckTree(golang.Go{}, check.ConfigFrom(append(corpusEnv, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)), dir, "HEAD")
-
-	if got.Verdict != "allow" || got.Cause != "green" {
-		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// So does a check of one edit, the hook's (#287).
+// A check of one edit, the hook's, gives the exec prefix the project root as
+// TODD_ROOT, e.g. to mount vendor/ (#287): only the root, not the shadow
+// copy, has .git. A checkpoint's: e2e TestCheckTree "prefix sees the root".
 func TestCheckGivesPrefixTheRoot(t *testing.T) {
 	t.Parallel()
 	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
