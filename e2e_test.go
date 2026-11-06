@@ -1143,7 +1143,7 @@ func TestCheckTreeLastCommit(t *testing.T) {
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
 	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1))
 	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "red") // committed: red
-	write(t, filepath.Join(dir, "calc_test.go"), test)                                     // edited since: green
+	write(t, filepath.Join(dir, "calc_test.go"), test)                                // edited since: green
 
 	stdout, code := toddExec(t, dir, "", nil, "check-tree", "HEAD^", "HEAD")
 
