@@ -439,7 +439,12 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			defer func() { <-slots }()
 			start := time.Now()
 			defer func() { took[i] = time.Since(start) }()
-			mutated, err := judge.ApplyDiff(files[filepath.Clean(m.File)], m.Diff)
+			src, ok := files[filepath.Clean(m.File)]
+			if !ok { // a file the edit did not change (#429)
+				b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: the diff does not apply
+				src = string(b)
+			}
+			mutated, err := judge.ApplyDiff(src, m.Diff)
 			if err != nil {
 				problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
 				return

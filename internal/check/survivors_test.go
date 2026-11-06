@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"gopkg.in/yaml.v3"
 )
@@ -95,6 +96,25 @@ func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content stri
 		}
 	}
 	return n
+}
+
+// The second pass applies a mutant in a file the edit did not change to the
+// file as the project holds it (#429), as caught does.
+func TestSurvivingAllTestsMutantInUnchangedFile(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+
+	left, problem := survivingAllTests(golang.Go{}, LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
+
+	if problem != "" || len(left) != 0 {
+		t.Errorf("survivors %v, problem %q; want none: TestAdd catches it", left, problem)
+	}
 }
 
 func readCorpus(t *testing.T, path string, v any) {
