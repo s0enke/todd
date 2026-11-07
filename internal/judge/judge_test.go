@@ -113,6 +113,23 @@ func TestRefactorTests(t *testing.T) {
 	}
 }
 
+// RefactorTests names the lost mutants in order, not in map order: eight
+// come out in order by chance once in 40320.
+func TestRefactorTestsLostInOrder(t *testing.T) {
+	lost := map[lang.Mutant]bool{}
+	var names []string
+	for line := 1; line <= 8; line++ {
+		lost[lang.Mutant{File: "a.go", Line: line, Mutator: "branch/if"}] = true
+		names = append(names, fmt.Sprintf("a.go:%d branch/if", line))
+	}
+
+	got := RefactorTests(lost, lost)
+
+	if want := "after this test edit the tests no longer detect " + strings.Join(names, ", ") + ": keep the checks that detected these mutants"; got.Reason != want {
+		t.Errorf("reason %q, want %q", got.Reason, want)
+	}
+}
+
 // A changed statement no test runs is denied without mutation (#260):
 // over-implemented on the way to green, untested-change in a refactor.
 func TestUnrun(t *testing.T) {

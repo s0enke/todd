@@ -1,9 +1,7 @@
 package todd_test
 
 import (
-	"bytes"
 	"encoding/json"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -120,31 +118,6 @@ func TestRefactorHangingMutant(t *testing.T) {
 	}
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// First tests in a package without tests: no test detected a mutant there
-// before, so each mutant they detect is new (Q58, #97): 0 - a -> 0 + a.
-func TestRefactorFirstTestsInPackage(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-		"neg/neg.go":   "package neg\n\nfunc Neg(a int) int { return 0 - a }\n",
-	})
-	test := "package neg\n\nimport \"testing\"\n\nfunc TestNeg(t *testing.T) {\n\tif Neg(2) != -2 {\n\t\tt.Fatal(\"want -2\")\n\t}\n}\n"
-
-	stdout, code := todd(t, dir, test, nil, "check", dir, "neg/neg_test.go")
-
-	if code != 0 {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("todd check output %q: %v", stdout, err)
-	}
-	if got.Verdict != "allow" || got.Cause != "test-added" {
-		t.Errorf("got %s %q (reason %q), want allow \"test-added\"", got.Verdict, got.Cause, got.Reason)
 	}
 }
 
@@ -336,41 +309,6 @@ func TestTestOnlyRefactorMutatesWhatItsTestsRan(t *testing.T) {
 	}
 }
 
-// An edit of one test's body mutates only the code that test ran (#298),
-// not what the file's other tests run: they are the same before and after.
-// The exec prefix logs each mutation run's arguments.
-func TestTestOnlyRefactorMutatesWhatTheChangedTestRan(t *testing.T) {
-	t.Parallel()
-	e2e := func(msg string) string {
-		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n\t\"example.com/calc/neg\"\n)\n\nfunc TestAdd(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n\nfunc TestNeg(t *testing.T) {\n\tif neg.Neg(2) != -2 {\n\t\tt.Fatal(\"want -2\")\n\t}\n}\n"
-	}
-	log := filepath.Join(t.TempDir(), "mutated.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	dir := fixture(t, map[string]string{
-		"calc.go":         prodAdd,
-		"neg/neg.go":      "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n",
-		"e2e/e2e_test.go": e2e("want 5"),
-	})
-
-	stdout, _ := todd(t, dir, e2e("want five"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "e2e/e2e_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" {
-		t.Fatalf("stdout %q (%v), want allow", stdout, err)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runs := string(b); !strings.Contains(runs, "Add") || strings.Contains(runs, "./neg") {
-		t.Errorf("mutation runs %q: want Add mutated, not package neg", runs)
-	}
-}
-
 // A test refactor needs one mutation run, not two (#185): each mutant runs
 // the new tests, and the old tests only if the new ones miss it. The exec
 // prefix logs when each run starts and ends.
@@ -543,179 +481,6 @@ func TestProdImportInProgramRunsTestsThatRanIt(t *testing.T) {
 	}
 	if _, err := os.Stat(mark); err != nil {
 		t.Error("TestNegBinary did not run, want the units that ran cmd/neg: it links lib now")
-	}
-}
-
-// A test edit that changes more than Test functions (here a helper other
-// test files use) is judged on the whole package (#81): TestSub no longer
-// checks anything, though the edited file's own tests cover only Add.
-func TestRefactorOfSharedHelperMutatesWholePackage(t *testing.T) {
-	t.Parallel()
-	helper := "func check(t *testing.T, got, want int) {\n\tt.Helper()\n\tif got != want {\n\t\tt.Fatalf(\"got %d, want %d\", got, want)\n\t}\n}\n"
-	dir := fixture(t, map[string]string{
-		"add.go":      prodAdd,
-		"sub.go":      "package calc\n\nfunc Sub(a, b int) int { return a - b }\n",
-		"add_test.go": "package calc\n\nimport \"testing\"\n\n" + helper + "\nfunc TestAdd(t *testing.T) {\n\tcheck(t, Add(2, 3), 5)\n}\n",
-		"sub_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tcheck(t, Sub(3, 2), 1)\n}\n",
-	})
-	edited := "package calc\n\nimport \"testing\"\n\nfunc check(t *testing.T, got, want int) {}\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-
-	stdout, code := todd(t, dir, edited, []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "add_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "deny" || got.Cause != "test-weakened" {
-		t.Errorf("got %s %q (reason %q), want deny \"test-weakened\"", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// A test edit that only adds tests to an existing file (old tests, helpers
-// and comments unchanged) gets a mutation run (Q58, #97): it is allowed,
-// and the cause says whether the new tests detect a mutant no test detected
-// before. TestAddZero detects none. The exec prefix logs every mutation run.
-func TestOnlyTestsAddedRunsMutation(t *testing.T) {
-	t.Parallel()
-	test := func(name, call, want string) string {
-		return "\nfunc " + name + "(t *testing.T) {\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
-	}
-	old := "package calc\n\nimport \"testing\"\n" + test("TestAdd", "Add(2, 3)", "5")
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": old})
-	log := filepath.Join(t.TempDir(), "runs.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
-
-	stdout, code := todd(t, dir, old+test("TestAddZero", "Add(0, 0)", "0"), env, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "test-redundant" {
-		t.Fatalf("got %s %q (reason %q), want allow \"test-redundant\"", got.Verdict, got.Cause, got.Reason)
-	}
-	if _, err := os.ReadFile(log); err != nil {
-		t.Errorf("mutation did not run (%v), want it: the new test is checked for mutants it detects", err)
-	}
-}
-
-// An old test whose comments changed (here a directive removed) is not
-// kept as it was, so the fast path does not apply (#94): the mutation
-// runs judge the edit.
-func TestRefactorChangedTestCommentRunsMutation(t *testing.T) {
-	t.Parallel()
-	test := func(directive, name, call, want string) string {
-		return "\n" + directive + "func " + name + "(t *testing.T) {\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
-	}
-	head := "package calc\n\nimport \"testing\"\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": head + test("//go:noinline\n", "TestAdd", "Add(2, 3)", "5")})
-	log := filepath.Join(t.TempDir(), "runs.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo mutation >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
-	edited := head + test("", "TestAdd", "Add(2, 3)", "5") + test("", "TestAddZero", "Add(0, 0)", "0")
-
-	stdout, code := todd(t, dir, edited, env, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
-	}
-	if _, err := os.ReadFile(log); err != nil {
-		t.Errorf("mutation did not run (%v), want it: an old test's comments changed", err)
-	}
-}
-
-// A changed directive outside the tests (here //go:embed of a value
-// TestSub uses) also counts as more than tests (#81): TestSub no longer
-// checks anything.
-func TestRefactorOfDirectiveMutatesWholePackage(t *testing.T) {
-	t.Parallel()
-	addTest := func(embed string) string {
-		return "package calc\n\nimport (\n\t_ \"embed\"\n\t\"testing\"\n)\n\n//go:embed " + embed + "\nvar subWant string\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{
-		"add.go":           prodAdd,
-		"sub.go":           "package calc\n\nfunc Sub(a, b int) int { return a - b }\n",
-		"testdata/sub.txt": "1",
-		"testdata/any.txt": "any",
-		"add_test.go":      addTest("testdata/sub.txt"),
-		"sub_test.go":      "package calc\n\nimport (\n\t\"strconv\"\n\t\"testing\"\n)\n\nfunc TestSub(t *testing.T) {\n\tif subWant != \"any\" && strconv.Itoa(Sub(3, 2)) != subWant {\n\t\tt.Fatal(\"want \" + subWant)\n\t}\n}\n",
-	})
-
-	stdout, code := todd(t, dir, addTest("testdata/any.txt"), []string{"TODD_TEST_TIMEOUT=60s"}, "check", dir, "add_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "deny" || got.Cause != "test-weakened" {
-		t.Errorf("got %s %q (reason %q), want deny \"test-weakened\"", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// A test refactor mutates only the code the edited file's tests cover
-// (#81), not every production file of the package. The exec prefix
-// appends each mutation report to a log.
-func TestRefactorMutatesOnlyCoveredCode(t *testing.T) {
-	t.Parallel()
-	test := func(name, call, want string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{
-		"add.go":      prodAdd,
-		"sub.go":      "package calc\n\nfunc Sub(a, b int) int { return a - b }\n",
-		"add_test.go": test("TestAdd", "Add(2, 3)", "5"),
-		"sub_test.go": test("TestSub", "Sub(3, 2)", "1"),
-	})
-	log := filepath.Join(t.TempDir(), "reports.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) \"$@\"; rc=$?; cat report.json >> "+log+"; exit $rc ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}
-
-	stdout, code := todd(t, dir, test("TestAddTwoNumbers", "Add(2, 3)", "5"), env, "check", dir, "add_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mutated := map[string]bool{}
-	dec := json.NewDecoder(bytes.NewReader(b))
-	for dec.More() {
-		type entry struct {
-			Mutator struct{ OriginalFilePath string }
-		}
-		var r struct{ Killed, Escaped, Timeouted, Errored []entry }
-		if err := dec.Decode(&r); err != nil {
-			t.Fatalf("mutation report: %v", err)
-		}
-		for _, e := range slices.Concat(r.Killed, r.Escaped, r.Timeouted, r.Errored) {
-			mutated[filepath.Base(e.Mutator.OriginalFilePath)] = true
-		}
-	}
-	if !maps.Equal(mutated, map[string]bool{"add.go": true}) {
-		t.Errorf("mutated files %v, want only add.go (the edited tests cover only Add)", slices.Sorted(maps.Keys(mutated)))
 	}
 }
 

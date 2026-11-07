@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -44,5 +45,29 @@ func TestCovered(t *testing.T) {
 		if got, err := (Go{}).Covered(root, "calc", []byte("mode: set\n"+bad+"\n")); err == nil {
 			t.Errorf("profile line %q: got %q, want an error", bad, got)
 		}
+	}
+}
+
+// Covered names the functions in sorted order, not in map order: eight
+// functions in reverse order come out sorted by chance once in 40320.
+func TestCoveredSorted(t *testing.T) {
+	root := t.TempDir()
+	names := []string{"H", "G", "F", "E", "D", "C", "B", "A"}
+	src, profile := "package calc\n", "mode: set\n"
+	for i, name := range names {
+		src += "\nfunc " + name + "() {}\n"
+		profile += "example.com/calc/calc.go:" + strconv.Itoa(3+2*i) + ".10," + strconv.Itoa(3+2*i) + ".12 1 1\n"
+	}
+	if err := os.MkdirAll(filepath.Join(root, "calc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "calc", "calc.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Go{}.Covered(root, "calc", []byte(profile))
+
+	if want := slices.Sorted(slices.Values(names)); err != nil || !slices.Equal(got, want) {
+		t.Errorf("Covered = %q, %v; want %q", got, err, want)
 	}
 }
