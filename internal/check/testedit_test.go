@@ -65,6 +65,31 @@ func TestOldTestsKept(t *testing.T) {
 	}
 }
 
+// covered mutates the whole package (nil), with no coverage run, for an
+// edit to more than tests (#81): a helper or a directive outside the tests
+// other files' tests may use; or a new file.
+func TestCoveredWholePackage(t *testing.T) {
+	head := "package calc\n\nimport \"testing\"\n"
+	add := "\nfunc TestAdd(t *testing.T) {}\n"
+	old := head + "\n//go:embed testdata/sub.txt\nvar subWant string\n" + add
+	for _, c := range []struct{ name, file, content string }{
+		{"a helper added", "calc_test.go", old + "\nfunc helper() {}\n"},
+		{"a directive changed", "calc_test.go", head + "\n//go:embed testdata/any.txt\nvar subWant string\n" + add},
+		{"a new file", "sub_test.go", head + add},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, "calc_test.go"), old)
+
+			funcs, problem := covered(golang.Go{}, Config{}, root, ".", c.file, c.content)
+
+			if funcs != nil || problem != "" {
+				t.Errorf("got %v, problem %q; want nil, the whole package", funcs, problem)
+			}
+		})
+	}
+}
+
 // ranTargets are the functions the tests an edit adds ran (#97), not all
 // the package's tests.
 func TestRanTargetsAddedTests(t *testing.T) {
