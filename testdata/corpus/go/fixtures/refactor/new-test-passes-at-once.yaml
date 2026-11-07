@@ -1,4 +1,23 @@
 base: pair
+files:
+  # A weak check: Add's + -> - survives before the edit, and TestAddZero
+  # does not detect it either (0 - 0 is 0).
+  ops_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(3, 0) != 3 {
+    		t.Fatal("want 3")
+    	}
+    }
+
+    func TestSub(t *testing.T) {
+    	if Sub(5, 3) != 2 {
+    		t.Fatal("want 2")
+    	}
+    }
 steps:
   - file: ops_test.go
     append: |
