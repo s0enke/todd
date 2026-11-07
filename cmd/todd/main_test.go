@@ -44,3 +44,13 @@ func TestHookPreShowsCheckLog(t *testing.T) {
 		t.Errorf("systemMessage has no %s: %q", want, b)
 	}
 }
+
+// An empty old_string is not found, as in Claude, even with replace_all:
+// it would match between every character.
+func TestReplaceEmptyOldString(t *testing.T) {
+	got, err := replace("abc", "calc_test.go", "", "x", true)
+
+	if err == nil {
+		t.Errorf("replace with an empty old_string = %q, want an error", got)
+	}
+}
