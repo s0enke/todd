@@ -34,6 +34,20 @@ func TestOverImplemented(t *testing.T) {
 	}
 }
 
+// Exactly MaxListed survivors are all named, with no "and 0 more".
+func TestListedExactlyMax(t *testing.T) {
+	var left []lang.Mutant
+	for i := range MaxListed {
+		left = append(left, lang.Mutant{File: "b.go", Line: i + 1, Mutator: "statement/remove"})
+	}
+
+	got := listed(left)
+
+	if strings.Contains(got, " more") {
+		t.Errorf("listed(%d mutants) = %q, want no count of more", MaxListed, got)
+	}
+}
+
 // A green -> green test edit (Q56) loses a mutant the tests after it miss
 // and the tests before it detected.
 func TestRefactorTests(t *testing.T) {
