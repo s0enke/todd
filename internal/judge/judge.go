@@ -85,6 +85,18 @@ func Weakened(tests []string, lost []lang.Mutant) Verdict {
 	return Denied("test-weakened", "after this test edit no passing test catches "+listed(lost)+", which "+strings.Join(tests, ", ")+" caught before: keep the check, or change the test once the tree is green")
 }
 
+// AddedTests judges an edit that only adds tests, which pass at once (Q58,
+// #97): kills are the mutants the new tests detect that no test detected
+// before.
+func AddedTests(kills []lang.Mutant) Verdict {
+	if len(kills) == 0 {
+		return Allowed("test-redundant", State{Result: lang.Green})
+	}
+	v := Allowed("test-added", State{Result: lang.Green})
+	v.Reason = "the new tests detect " + listed(kills) + ", which no test detected before"
+	return v
+}
+
 // listed names the first MaxListed of left, in line order.
 func listed(left []lang.Mutant) string {
 	slices.SortFunc(left, func(a, b lang.Mutant) int {
