@@ -646,11 +646,12 @@ func packageDeps(l lang.Language, c Config, dir string) map[string][]string {
 	return deps
 }
 
-// beforeResult is the test result of root before an edit. A clean tree is
-// the last commit, and committed counts as green (Q57): once its coverage
-// map is built with no failed unit, it is green without a run (#193).
+// beforeResult is the test result of root before an edit. A clean tree has
+// the last commit's code (docs may differ, #294), and committed counts as
+// green (Q57): once its coverage map is built with no failed unit, it is
+// green without a run (#193).
 func beforeResult(l lang.Language, c Config, root string) (judge.State, string) {
-	if cycle.Clean(root) {
+	if cycle.CodeClean(l, root) {
 		m, timedOut, problem := coverageMap(l, c, root, nil)
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
@@ -748,7 +749,7 @@ func unitsRun(l lang.Language, c Config, root string, files map[string]string, u
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
 func checkTest(l lang.Language, c Config, root, file, content string) judge.Verdict {
-	if cycle.Clean(root) {
+	if cycle.CodeClean(l, root) {
 		_, _ = beforeResult(l, c, root) // saves the map of HEAD for the edits after it (#259)
 	}
 	after, problem := shadowUnits(l, c, root, map[string]string{file: content}, false)

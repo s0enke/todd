@@ -209,10 +209,11 @@ func TestChangedLinesGitDiffFails(t *testing.T) {
 	}
 }
 
-// Clean asks git at root, not in the working dir: a tree is clean when it
-// is the last commit, with no new file that is not ignored; without git it
-// is not.
-func TestClean(t *testing.T) {
+// CodeClean asks git at root, not in the working dir: a tree is clean when
+// its code files are the last commit's, with no new code file that is not
+// ignored; without git it is not. Other files (docs, notes, config) don't
+// count (#294): a dirty doc would keep the map of HEAD from being saved.
+func TestCodeClean(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		change func(dir string) error
@@ -223,25 +224,34 @@ func TestClean(t *testing.T) {
 		{"a file changed", func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "calc", "calc.go"), []byte("package calc\n\nvar x = 1\n"), 0o644)
 		}, true, false},
+		{"a test file changed", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "calc", "calc_test.go"), []byte("package calc\n\nvar y = 1\n"), 0o644)
+		}, true, false},
 		{"a new file", func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "calc", "mul.go"), []byte("package calc\n"), 0o644)
 		}, true, false},
 		{"an ignored new file", func(dir string) error {
 			return os.WriteFile(filepath.Join(dir, "calc", "out.log"), []byte("x"), 0o644)
 		}, true, true},
+		{"a doc changed", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "README.md"), []byte("# calc, edited\n"), 0o644)
+		}, true, true},
+		{"a new doc", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "notes", "idea.md"), []byte("x"), 0o644)
+		}, true, true},
 		{"no git", func(string) error { return nil }, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
 			if c.git {
-				dir = committed(t, map[string]string{".gitignore": "*.log\n", "calc/calc.go": "package calc\n"})
+				dir = committed(t, map[string]string{".gitignore": "*.log\n", "README.md": "# calc\n", "calc/calc.go": "package calc\n", "calc/calc_test.go": "package calc\n", "notes/.keep": ""})
 			}
 			if err := c.change(dir); err != nil {
 				t.Fatal(err)
 			}
 			t.Chdir(t.TempDir())
 
-			if got := Clean(dir); got != c.want {
+			if got := CodeClean(golang.Go{}, dir); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
