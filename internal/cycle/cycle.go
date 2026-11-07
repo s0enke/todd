@@ -78,16 +78,29 @@ func ChangedLines(root, file, content string) (map[int]bool, string) {
 	return changed, ""
 }
 
-// Clean says nothing differs from git HEAD and there is no new file that is
-// not ignored: the tree is the last commit (#193). Without git or a HEAD it
-// is not clean.
-func Clean(root string) bool {
-	diff := exec.Command("git", "diff", "--quiet", "HEAD")
-	diff.Dir = root
-	others := exec.Command("git", "ls-files", "--others", "--exclude-standard")
-	others.Dir = root
-	out, err := others.Output()
-	return diff.Run() == nil && err == nil && len(out) == 0
+// CodeClean says the code files of root are git HEAD's, with no new code
+// file that is not ignored: other files (docs, notes, config) may differ
+// (#294). Without git or a HEAD it is not clean.
+func CodeClean(l lang.Language, root string) bool {
+	var out []byte
+	for _, args := range [][]string{
+		{"diff", "--name-only", "-z", "HEAD"},
+		{"ls-files", "--others", "--exclude-standard", "-z"},
+	} {
+		git := exec.Command("git", args...)
+		git.Dir = root
+		names, err := git.Output()
+		if err != nil {
+			return false
+		}
+		out = append(out, names...)
+	}
+	for _, name := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
+		if l.Classify(name) != lang.Other {
+			return false
+		}
+	}
+	return true
 }
 
 // ChangedFiles maps each file of this kind that differs from git HEAD or is
