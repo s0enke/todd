@@ -195,10 +195,10 @@ func TestCheckTreePHPStaged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stdout, code := toddExec(t, dir, "", append(corpusEnv, phpExec, "TODD_TEST_TIMEOUT=2m"), "check-tree", "HEAD", strings.TrimSpace(string(tree)))
+	got := check.CheckTreeOf(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD", strings.TrimSpace(string(tree)))
 
-	if code != 1 || !strings.Contains(stdout, `"cause":"red"`) {
-		t.Errorf("exit %d, want 1 (deny red): %s", code, stdout)
+	if got.Verdict != "deny" || got.Cause != "red" {
+		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
 	}
 }
 
