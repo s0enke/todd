@@ -33,6 +33,14 @@ func Denied(cause, reason string) Verdict {
 	return Verdict{Verdict: "deny", Cause: cause, Reason: reason}
 }
 
+// Problem is the todd-error deny for problem, or no verdict without one.
+func Problem(problem string) Verdict {
+	if problem == "" {
+		return Verdict{}
+	}
+	return Denied("todd-error", problem)
+}
+
 // MaxListed is how many surviving mutants a deny names.
 const MaxListed = 10
 

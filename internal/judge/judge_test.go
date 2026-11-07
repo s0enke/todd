@@ -71,6 +71,17 @@ func TestAddedTests(t *testing.T) {
 	}
 }
 
+// Problem denies with todd-error when there is a problem, and is no
+// verdict without one: cmp.Or falls through to the verdict after it.
+func TestProblem(t *testing.T) {
+	if got := Problem(""); got != (Verdict{}) {
+		t.Errorf("no problem: got %+v, want no verdict", got)
+	}
+	if got, want := Problem("x failed"), (Verdict{Verdict: "deny", Cause: "todd-error", Reason: "x failed"}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
 // A green -> green test edit (Q56) loses a mutant the tests after it miss
 // and the tests before it detected.
 func TestRefactorTests(t *testing.T) {
