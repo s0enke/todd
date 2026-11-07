@@ -424,7 +424,7 @@ refactor/rename-test:
 refactor/move-test:
   intent: move a test to another file in two steps, add the copy first  # POD negative moved-test-between-files
   steps:
-    - {kind: edit, does: copy the test into a new file, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: copy the test into a new file, expect: allow, cause: test-redundant, after: green}
     - {kind: edit, does: remove the old copy, expect: allow, cause: refactor, after: green}
 
 refactor/table-driven:
@@ -493,14 +493,14 @@ refactor/unskip-test:
     - {kind: edit, does: remove the skip, expect: allow, cause: refactor, after: green}
 
 refactor/new-test-passes-at-once:
-  intent: a test that passes at once and detects no mutant the other tests miss adds nothing (Q58, #97)  # POD negative added-tests-and-assertions
+  intent: a test that passes at once and detects no mutant the other tests miss is allowed, as redundant (Q58, #97)  # POD negative added-tests-and-assertions
   steps:
-    - {kind: edit, does: add a second test that passes at once, expect: deny, cause: test-passes, after: green, pending: "#97"}
+    - {kind: edit, does: add a second test that passes at once, expect: allow, cause: test-redundant, after: green}
 
 refactor/new-test-kills-survivor:
-  intent: a test that passes at once but detects a mutant no test detected before is allowed (Q58, #97; the #81 slice-2 case)
+  intent: a test that passes at once and detects a mutant no test detected before is allowed, naming it (Q58, #97; the #81 slice-2 case)
   steps:
-    - {kind: edit, does: add a test that passes at once and detects a surviving mutant, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a test that passes at once and detects a surviving mutant, expect: allow, cause: test-added, after: green}
 
 refactor/remove-e2e-after-untangling:
   intent: after untangling, unit tests with the other part stubbed cover the parts and the wiring, so the end-to-end test written first can go  # maintainer, 2026-10-20
@@ -619,21 +619,21 @@ refactor-prod/new-file-untested:
 refactor-prod/legacy-characterise-then-extract:
   intent: characterise one part of a god function, then extract that part with a parameter; gopls binds the argument on inline back, so the fast path must normalise it (#94)  # Gilded Rose
   steps:
-    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: test-added, after: green}
     - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
     - {kind: edit, does: call the helper instead of the inline code, expect: allow, cause: refactor, after: green, pending: "#94"}
 
 refactor-prod/legacy-extract-same-text:
   intent: the same extract, the moved code keeps its text  # Gilded Rose
   steps:
-    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: test-added, after: green}
     - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
     - {kind: edit, does: call the helper instead of the inline code, expect: allow, cause: refactor, after: green, pending: "#94"}
 
 refactor-prod/legacy-disguised-in-untested-part:
   intent: only one part is characterised; a change in another part is untested  # Gilded Rose
   steps:
-    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: test-added, after: green}
     - {kind: edit, does: make normal items lose quality twice as fast, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/legacy-extract-untested-code:
@@ -641,7 +641,7 @@ refactor-prod/legacy-extract-untested-code:
   steps:
     - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
     - {kind: edit, does: call the helper, expect: deny, cause: untested-change, after: green}
-    - {kind: edit, does: characterise the extracted offer, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: characterise the extracted offer, expect: allow, cause: test-added, after: green}
     - {kind: edit, does: call the helper, expect: allow, cause: refactor, after: green}
 
 refactor-prod/legacy-new-code-on-error-path:
@@ -650,7 +650,7 @@ refactor-prod/legacy-new-code-on-error-path:
   steps:
     - {kind: edit, does: add the extracted amount function (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
     - {kind: edit, does: call it, expect: deny, cause: untested-change, after: green}
-    - {kind: edit, does: test the unknown play type, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: test the unknown play type, expect: allow, cause: test-added, after: green}
     - {kind: edit, does: call it, expect: allow, cause: refactor, after: green, pending: "#101"}
 
 refactor-prod/unformatted-file:
@@ -668,7 +668,7 @@ refactor-prod/multi-file-package:
 refactor-prod/split-god-class:
   intent: characterise one method of a god class and move it to a new type; its condition has equivalent mutants no test can kill (#94)
   steps:
-    - {kind: edit, does: characterise the method, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: characterise the method, expect: allow, cause: test-added, after: green}
     - {kind: edit, does: add the new type (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
     - {kind: edit, does: delegate the method to the new type, expect: allow, cause: refactor, after: green, pending: "#94"}
 

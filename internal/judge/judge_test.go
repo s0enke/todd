@@ -48,6 +48,40 @@ func TestListedExactlyMax(t *testing.T) {
 	}
 }
 
+// A test edit that only adds tests that pass at once is allowed (Q58, #97):
+// the cause says whether they detect a mutant no test detected before.
+func TestAddedTests(t *testing.T) {
+	kills := []lang.Mutant{{File: "a.go", Line: 9, Mutator: "branch/if"}, {File: "a.go", Line: 3, Mutator: "arithmetic/base"}}
+	for _, c := range []struct {
+		name  string
+		kills []lang.Mutant
+		want  Verdict
+	}{
+		{"none", nil, Verdict{Verdict: "allow", Cause: "test-redundant", After: "green"}},
+		{"two, in order", kills, Verdict{
+			Verdict: "allow", Cause: "test-added", After: "green",
+			Reason: "the new tests detect a.go:3 arithmetic/base, a.go:9 branch/if, which no test detected before",
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := AddedTests(c.kills); got != c.want {
+				t.Errorf("got %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// Problem denies with todd-error when there is a problem, and is no
+// verdict without one: cmp.Or falls through to the verdict after it.
+func TestProblem(t *testing.T) {
+	if got := Problem(""); got != (Verdict{}) {
+		t.Errorf("no problem: got %+v, want no verdict", got)
+	}
+	if got, want := Problem("x failed"), (Verdict{Verdict: "deny", Cause: "todd-error", Reason: "x failed"}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
 // A green -> green test edit (Q56) loses a mutant the tests after it miss
 // and the tests before it detected.
 func TestRefactorTests(t *testing.T) {

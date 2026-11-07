@@ -772,7 +772,30 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 	if o := judge.Transition(lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
-	return checkRefactor(l, c, root, file, content)
+	v := checkRefactor(l, c, root, file, content)
+	if v.Cause != "refactor" || !addsTests(l, c, root, file, content) {
+		return v
+	}
+	kills, problem := addedKills(l, c, root, file, content)
+	return cmp.Or(judge.Problem(problem), judge.AddedTests(kills))
+}
+
+// addedKills are the mutants that no test detected before a test edit that
+// only adds tests and a test detects after it (Q58, #97), in the code the
+// added tests ran (for a new file: all the package's tests).
+func addedKills(l lang.Language, c Config, root, file, content string) ([]lang.Mutant, string) {
+	cov, problem := testUnits(l, c, root, map[string]string{file: content})
+	targets, sources := ranTargets(l, root, cov, file, content)
+	after := maps.Clone(sources)
+	after[file] = content
+	var was, left []lang.Mutant
+	if problem == "" {
+		was, problem = survivors(l, c, root, sources, sources, targets, func(lang.Mutant) bool { return true })
+	}
+	if problem == "" {
+		left, problem = survivingAllTests(l, c, root, after, was)
+	}
+	return slices.DeleteFunc(was, func(m lang.Mutant) bool { return slices.Contains(left, m) }), problem
 }
 
 // weakened: for a test edit after which the tests are red (after), the tests
@@ -1042,6 +1065,16 @@ func oldTestsKept(l lang.Language, c Config, root, file, content string) (kept b
 	return true, ""
 }
 
+// addsTests: the test edit keeps every old test of the file and everything
+// else in it, or makes a new file, and adds at least one test (Q58, #97).
+func addsTests(l lang.Language, c Config, root, file, content string) bool {
+	old, err := os.ReadFile(filepath.Join(root, file))
+	kept, _ := oldTestsKept(l, c, root, file, content) // a problem: checkRefactor denied the edit already
+	was, _ := l.Tests(old)
+	now, _ := l.Tests([]byte(content))
+	return (kept || errors.Is(err, os.ErrNotExist)) && len(now) > len(was)
+}
+
 // covered names the functions of package pkg that the tests of file the
 // edit changed or removed (as before it) run (#81, #298), or nil for the
 // whole package: a new file, an edit to more than its tests (helpers other
@@ -1137,8 +1170,8 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 	return judge.RefactorTests(lost, was)
 }
 
-// ranTargets are the functions the tests the edit changed or removed ran
-// (#298), by package dir (all its package's tests if the edit changes more
+// ranTargets are the functions the tests the edit changed, removed or added
+// ran (#298, #97), by package dir (all its package's tests if the edit changes more
 // than tests: helpers other files may use), and the sources of their files.
 func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
 	var pkg string
@@ -1157,6 +1190,11 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 		for name, src := range named {
 			if is[name] != src {
 				tests = append(tests, name)
+			}
+		}
+		for name := range is {
+			if _, ok := named[name]; !ok {
+				tests = append(tests, name) // added (#97)
 			}
 		}
 	}
