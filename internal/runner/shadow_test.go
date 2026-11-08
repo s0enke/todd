@@ -118,6 +118,117 @@ func TestShadowCopyDirMode(t *testing.T) {
 	}
 }
 
+// Without a temp folder there is no shadow copy.
+func TestShadowCopyWithoutTempDir(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("TMPDIR", filepath.Join(root, "gone"))
+
+	if shadow, err := ShadowCopy(root); err == nil {
+		t.Errorf("got %q, want an error", shadow)
+	}
+}
+
+// made is the mode of a folder made with 0755 and of a file made with 0644,
+// under this process's umask.
+func made(t *testing.T) (dir, file os.FileMode) {
+	ref := t.TempDir()
+	if err := os.Mkdir(filepath.Join(ref, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ref, "f"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := os.Stat(filepath.Join(ref, "d"))
+	f, _ := os.Stat(filepath.Join(ref, "f"))
+	return d.Mode(), f.Mode()
+}
+
+// written checks that dir holds sub/b.go with content b, in a new folder
+// of mode 0755 and a file of 0644.
+func written(t *testing.T, dir string) {
+	t.Helper()
+	wantDir, wantFile := made(t)
+	if b, err := os.ReadFile(filepath.Join(dir, "sub", "b.go")); err != nil || string(b) != "b" {
+		t.Errorf("sub/b.go: %q (%v), want b", b, err)
+	}
+	if d, err := os.Stat(filepath.Join(dir, "sub")); err != nil || d.Mode() != wantDir {
+		t.Errorf("sub/: %v, want mode %v", err, wantDir)
+	}
+	if f, err := os.Stat(filepath.Join(dir, "sub", "b.go")); err != nil || f.Mode() != wantFile {
+		t.Errorf("sub/b.go: %v, want mode %v", err, wantFile)
+	}
+}
+
+// ShadowWith sets each of files in a new copy of root, a new file with mode
+// 0644 in new folders of 0755 (before the umask).
+func TestShadowWith(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a.go"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	shadow, problem := ShadowWith(root, map[string]string{"a.go": "new", "sub/b.go": "b"})
+
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	if b, err := os.ReadFile(filepath.Join(shadow, "a.go")); err != nil || string(b) != "new" {
+		t.Errorf("a.go: %q (%v), want new", b, err)
+	}
+	written(t, shadow)
+}
+
+// ShadowWith fails, and leaves no copy behind, when root does not copy or a
+// file cannot be written.
+func TestShadowWithFails(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+
+	for name, c := range map[string]struct {
+		root  string
+		files map[string]string
+	}{
+		"a root that is not there": {filepath.Join(root, "gone"), nil},
+		"a file under a file":      {root, map[string]string{"a/b": "x"}},
+	} {
+		if shadow, problem := ShadowWith(c.root, c.files); shadow != "" || problem == "" {
+			t.Errorf("%s: got %q, problem %q; want no copy and a problem", name, shadow, problem)
+		}
+	}
+	if left, _ := filepath.Glob(filepath.Join(tmp, "todd-shadow-*")); len(left) > 0 {
+		t.Errorf("left %v", left)
+	}
+}
+
+// WriteFiles writes each of files into dir, a new file with mode 0644 in
+// new folders of 0755 (before the umask).
+func TestWriteFiles(t *testing.T) {
+	dir := t.TempDir()
+
+	if err := WriteFiles(dir, map[string][]byte{"sub/b.go": []byte("b")}); err != nil {
+		t.Fatal(err)
+	}
+
+	written(t, dir)
+}
+
+// WriteFiles fails on a file it cannot write.
+func TestWriteFilesFails(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := WriteFiles(dir, map[string][]byte{"d": []byte("x")}); err == nil {
+		t.Error("wrote over a folder")
+	}
+}
+
 // A symlink stays a symlink in the shadow copy, with the same target.
 func TestShadowCopyKeepsSymlinks(t *testing.T) {
 	root := t.TempDir()
