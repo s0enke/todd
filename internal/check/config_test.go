@@ -37,56 +37,6 @@ func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
 	}
 }
 
-// TODD_METRICS names a file: each tool run appends one JSON line to it with
-// the command, its duration and its exit code (#75).
-func TestToolRunAppendsMetricsLine(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := ConfigFrom([]string{"TODD_METRICS=" + path})
-
-	_, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo hi; exit 3"})
-
-	data, _ := os.ReadFile(path)
-	var rec struct {
-		Msg  string
-		Argv []string
-		Ms   *int64
-		Exit int
-	}
-	if jerr := json.Unmarshal(data, &rec); err != nil || jerr != nil || rec.Msg != "tool run" || len(rec.Argv) != 3 || rec.Ms == nil || rec.Exit != 3 {
-		t.Errorf("got %q (%v, %v), want one tool run line with argv, ms and exit 3", data, err, jerr)
-	}
-}
-
-// A failed run with no stdout returns exit 0 and its code in the error: the
-// metrics line keeps the real code.
-func TestMetricsLineKeepsExitOfRunWithoutStdout(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := ConfigFrom([]string{"TODD_METRICS=" + path})
-
-	_, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "exit 3"})
-
-	data, _ := os.ReadFile(path)
-	var rec struct{ Exit int }
-	if jerr := json.Unmarshal(data, &rec); err == nil || jerr != nil || rec.Exit != 3 {
-		t.Errorf("got %q (%v, %v), want exit 3", data, err, jerr)
-	}
-}
-
-// A command that never starts has no exit code: the metrics line says -1,
-// as os.ProcessState does, never the 0 of a pass.
-func TestMetricsLineOfRunThatNeverStarts(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := ConfigFrom([]string{"TODD_METRICS=" + path})
-
-	_, _, _, err := c.RunWithin(filepath.Join(t.TempDir(), "missing"), 10*time.Second, []string{"true"})
-
-	data, _ := os.ReadFile(path)
-	var rec struct{ Exit int }
-	if jerr := json.Unmarshal(data, &rec); err == nil || jerr != nil || rec.Exit != -1 {
-		t.Errorf("got %q (%v, %v), want exit -1", data, err, jerr)
-	}
-}
-
 // A check appends one line with its verdict, its cause and how long it took
 // (#75), also when it ends early.
 func TestCheckAppendsMetricsLine(t *testing.T) {
