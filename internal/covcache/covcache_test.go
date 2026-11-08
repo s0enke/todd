@@ -746,6 +746,34 @@ func TestSaveWithoutCacheDir(t *testing.T) {
 	}
 }
 
+// The cache dir is made with mode 0755, before the umask: the user writes
+// it, others may read it (#442).
+func TestSaveCacheDirMode(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
+	root := t.TempDir()
+	want := filepath.Join(t.TempDir(), "want")
+	if err := os.Mkdir(want, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := SaveKillers(root, map[string][2]string{}); err != nil {
+		t.Fatal(err)
+	}
+
+	path, err := file(root, "killers.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := os.Stat(want); got.Mode() != w.Mode() {
+		t.Errorf("cache dir mode %v, want %v", got.Mode(), w.Mode())
+	}
+}
+
 // A killers store that does not read is no store: no killers, in a map the
 // check can add to (#375).
 func TestLoadKillersCorrupt(t *testing.T) {
