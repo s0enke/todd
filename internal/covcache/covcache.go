@@ -162,8 +162,8 @@ func load[T any](root, name string) (v T, ok bool) {
 	if err != nil {
 		return v, false
 	}
-	b, err := os.ReadFile(path)
-	if err != nil || json.Unmarshal(b, &v) != nil {
+	b, _ := os.ReadFile(path) // no file: no JSON
+	if json.Unmarshal(b, &v) != nil {
 		var zero T
 		return zero, false
 	}
