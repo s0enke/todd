@@ -3,6 +3,7 @@ package check
 import (
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -149,5 +150,47 @@ func TestRanTargetsTestOnlyPackage(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// recorded is Go that keeps the units of each run of named units.
+type recorded struct {
+	golang.Go
+	mu   *sync.Mutex
+	runs *[][]lang.Unit
+}
+
+func (r recorded) UnitsCommand(timeout string, units []lang.Unit) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	*r.runs = append(*r.runs, units)
+	return r.Go.UnitsCommand(timeout, units)
+}
+
+// An edit that only adds tests runs them alone on the mutants of the code
+// they ran, and the old tests only on what they detect (#445): the weak
+// TestDouble, which runs Double too, never shares a run with the added
+// TestTwice. The kills stay Q58's.
+func TestAddedKillsRunsAddedTestsAlone(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	old := "package calc\n\nimport \"testing\"\n\nfunc TestDouble(t *testing.T) {\n\t_ = Double(2)\n}\n"
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Double(a int) int {\n\treturn a * 2\n}\n",
+		"calc_test.go": old,
+	})
+	var runs [][]lang.Unit
+	l := recorded{mu: &sync.Mutex{}, runs: &runs}
+
+	kills, problem := addedKills(l, LoadConfig(), root, "calc_test.go", old+"\nfunc TestTwice(t *testing.T) {\n\tif Double(3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n")
+
+	if problem != "" || len(kills) == 0 {
+		t.Fatalf("kills %v, problem %q; want TestTwice's kills", kills, problem)
+	}
+	for _, units := range runs {
+		if len(units) > 1 {
+			t.Errorf("a run of %v: want the added test alone, the old one only on what it detects", units)
+		}
 	}
 }
