@@ -23,6 +23,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/parsing"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Check is todd's harness-free core: may file (relative to the project
@@ -218,7 +219,7 @@ func copyIgnored(l lang.Language, root, dst string) {
 	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
 	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(vendorOf(l), p) {
-			_ = copyTree(filepath.Join(root, p), filepath.Join(dst, p))
+			_ = runner.CopyTree(filepath.Join(root, p), filepath.Join(dst, p))
 		}
 	}
 }
@@ -270,7 +271,7 @@ func PrintResult(l lang.Language, c Config, dir string) {
 		os.Exit(1)
 	}
 	c = withRoot(c, dir)
-	shadow, err := shadowCopy(dir, vendorOf(l)...)
+	shadow, err := runner.ShadowCopy(dir, vendorOf(l)...)
 	if err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
 	} else {
@@ -500,7 +501,7 @@ func testUnits(l lang.Language, c Config, root string, files map[string]string) 
 // at the test timeout. The map is cached (#145): only the units the
 // changes since the cached map may affect run again.
 func coverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
-	shadow, problem := shadowWith(root, files, vendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return lang.CoverageMap{}, false, problem
 	}
@@ -523,7 +524,7 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 		}
 	}
 	a := l.Units(c.testTimeout, only)
-	werr := writeFiles(shadow, a.Files)
+	werr := runner.WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := run(c, shadow, c.testTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
@@ -552,27 +553,6 @@ func vendorOf(l lang.Language) []string {
 	return nil
 }
 
-// shadowWith copies root to a new shadow copy, with each of files (relative
-// path -> content) set, and vendor (vendorOf) left out. The caller removes it.
-func shadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
-	shadow, err := shadowCopy(root, vendor...)
-	if err != nil {
-		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
-	}
-	for file, content := range files {
-		path := filepath.Join(shadow, file)
-		err := os.MkdirAll(filepath.Dir(path), 0o755)
-		if err == nil {
-			err = os.WriteFile(path, []byte(content), 0o644)
-		}
-		if err != nil {
-			_ = os.RemoveAll(shadow)
-			return "", "todd could not write the shadow copy (" + err.Error() + ")"
-		}
-	}
-	return shadow, ""
-}
-
 // shadowResult runs the tests in a shadow copy of root, with files (relative
 // path -> content) set. The project is never changed. Only green needs every
 // test (Q59): red from the dirty tests is the answer.
@@ -585,7 +565,7 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 // affected, red dirty tests do not end the runs: the affected tests run
 // too, so a production edit on red sees each test it breaks (Q67).
 func shadowUnits(l lang.Language, c Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
-	shadow, problem := shadowWith(root, files, vendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return s, problem
 	}
@@ -662,7 +642,7 @@ func beforeResult(l lang.Language, c Config, root string) (judge.State, string) 
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
 		if cached, ok := covcache.Load(root); ok && problem == "" {
-			if shadow, err := shadowCopy(root, vendorOf(l)...); err == nil {
+			if shadow, err := runner.ShadowCopy(root, vendorOf(l)...); err == nil {
 				cached.Deps = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 				_ = os.RemoveAll(shadow)
 			}
@@ -713,7 +693,7 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 
 // namedResult runs only the tests of these names in a shadow copy of root.
 func namedResult(l lang.Language, c Config, root string, names []string) (r lang.Result, cause, problem string) {
-	shadow, problem := shadowWith(root, nil, vendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, nil, vendorOf(l)...)
 	if problem != "" {
 		return 0, "", problem
 	}
@@ -741,7 +721,7 @@ func unitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	if !c.until.IsZero() && !time.Now().Before(c.until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.deadline + ")"
 	}
-	shadow, problem := shadowWith(root, files, vendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return r, cause, results, problem
 	}
@@ -1113,7 +1093,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		}
 	}
 	sort.Strings(names)
-	shadow, problem := shadowWith(root, nil, vendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, nil, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
@@ -1324,7 +1304,7 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 
 // mutationReport is the report of mutantSet's tool run.
 func mutationReport(l lang.Language, c Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
-	shadow, problem := shadowWith(root, files, vendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
@@ -1511,20 +1491,6 @@ func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.R
 	}
 	r, cause := l.Parse(stdout)
 	return r, cause, stdout, nil
-}
-
-// writeFiles writes files (relative path -> content) into dir.
-func writeFiles(dir string, files map[string][]byte) error {
-	for name, content := range files {
-		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(path, content, 0o644); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // run runs a test command like runWithin, the watchdog grace on top of
