@@ -59,3 +59,52 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		t.Errorf("pass 2 mutant lines (line -> survived) %v, want 4 detected and 8 survived", got)
 	}
 }
+
+// A pass-2 run is stored (#349, Q74): the same pass in the next check takes
+// it from the outcome store, runs no mutant and logs a stored run.
+func TestPass2RunStoredLogsStoredRun(t *testing.T) {
+	t.Parallel()
+	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      calc,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	c := LoadConfig()
+	c.testTimeout, c.cache, c.Metrics = "60s", t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	pass := func() { // a new check's pass 2 on m
+		t.Helper()
+		c.outcomes = &outcomeCache{l: golang.Go{}, root: root}
+		left, problem := survivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
+		if problem != "" || len(left) != 0 {
+			t.Fatalf("survivors %v, problem %q; want none: TestAdd detects the mutant", left, problem)
+		}
+	}
+	pass()
+	ran := failedRuns(t, c.Metrics) // the mutant's run fails: TestAdd detects it
+
+	pass()
+
+	if n := failedRuns(t, c.Metrics) - ran; ran == 0 || n != 0 {
+		t.Errorf("second check: %d mutant runs (first: %d), want none: the first's run is stored", n, ran)
+	}
+	f, err := os.Open(c.Metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	stored := 0
+	for d := json.NewDecoder(f); d.More(); {
+		var rec struct{ Msg string }
+		if err := d.Decode(&rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Msg == "stored run" {
+			stored++
+		}
+	}
+	if stored == 0 {
+		t.Error("no stored run logged, want the second check's")
+	}
+}
