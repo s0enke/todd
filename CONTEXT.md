@@ -89,6 +89,14 @@ _Avoid_: plugin (that is how the Claude harness adapter ships), integration
 The command todd puts in front of every tool it runs (tests, mutation, coverage, linters), e.g. `docker compose run --rm -T app`. Empty means the host.
 _Avoid_: runner, wrapper, container command
 
+**Shadow copy**:
+A temporary copy of the project root in which todd runs tests and mutants, so the project itself never changes. It holds what a run can see; files listed in `.toddignore` are left out.
+_Avoid_: sandbox, temp dir, scratch copy
+
+**.toddignore**:
+A file in the project root that lists, in `.gitignore` syntax, files todd ignores completely, tracked or not: no shadow copy, no stored-outcome key, no coverage map. Independent of `.gitignore`.
+_Avoid_: todd's gitignore, exclude list
+
 ## Proving todd
 
 **Scenario**:
