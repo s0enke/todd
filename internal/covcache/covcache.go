@@ -59,15 +59,11 @@ func Scan(root string, l Shaper) (Tree, error) {
 	if v, ok := l.(lang.Vendored); ok {
 		vendor, _ = v.Vendor()
 	}
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	tree := os.DirFS(root)
+	err := fs.WalkDir(tree, ".", func(rel string, d fs.DirEntry, err error) error { // rel: slash-separated, under root
 		if err != nil {
 			return err
 		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
 		if rel == vendor && d.IsDir() {
 			return fs.SkipDir
 		}
@@ -75,12 +71,12 @@ func Scan(root string, l Shaper) (Tree, error) {
 			return nil
 		}
 		if d.Type()&fs.ModeSymlink != 0 { // by its target: it may be a directory
-			target, err := os.Readlink(path)
+			target, err := fs.ReadLink(tree, rel)
 			sum := sha256.Sum256([]byte("symlink " + target))
 			t.Files[rel] = hex.EncodeToString(sum[:])
 			return err
 		}
-		b, err := os.ReadFile(path)
+		b, err := fs.ReadFile(tree, rel)
 		if err != nil {
 			return err
 		}
