@@ -90,7 +90,7 @@ func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 	if problem != "" || len(mutants) == 0 {
 		t.Fatalf("listMutants: %d mutants, problem %q", len(mutants), problem)
 	}
-	c.until = time.Now().Add(-time.Second)
+	c.Until = time.Now().Add(-time.Second)
 
 	got, problem := caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
