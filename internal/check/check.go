@@ -1371,18 +1371,23 @@ func testRun(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.R
 	return result, cause, stdout, ""
 }
 
-type Config struct {
-	testTimeout     string
-	mutationTimeout string   // the whole mutation run
-	deadline        string   // the whole check (#82)
-	ExecPrefix      string   // put in front of every command todd runs; "" = host
-	Env             []string // KEY=VALUE added to every command todd runs
-	Metrics         string   // file each tool run appends a JSON line to (#75); "" = none
-	cache           string   // the outcome store's directory (#348); "" = in the user cache dir
-	Log             string   // a second such file, for the hook to show; "" = none
+// Exec is how todd runs a command (#158).
+type Exec struct {
+	ExecPrefix string   // put in front of every command todd runs; "" = host
+	Env        []string // KEY=VALUE added to every command todd runs
+	Metrics    string   // file each tool run appends a JSON line to (#75); "" = none
+	Log        string   // a second such file, for the hook to show; "" = none
 	// Until is the deadline from the start of the check; zero outside one.
 	Until time.Time
 	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
+}
+
+type Config struct {
+	Exec
+	testTimeout     string
+	mutationTimeout string // the whole mutation run
+	deadline        string // the whole check (#82)
+	cache           string // the outcome store's directory (#348); "" = in the user cache dir
 	// outcomes is the check's outcome cache; nil outside one.
 	outcomes *outcomeCache
 	// unitTimeout is the test runner's own timeout for a run of units; ""
@@ -1495,7 +1500,7 @@ func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.R
 
 // run runs a test command like runWithin, the watchdog grace on top of
 // timeout: the test runner stops itself at timeout.
-func (c Config) run(dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+func (c Exec) run(dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
 	limit, err := time.ParseDuration(timeout)
 	if err != nil {
 		return nil, 0, false, fmt.Errorf("timeout %q: %w", timeout, err)
@@ -1505,7 +1510,7 @@ func (c Config) run(dir, timeout string, argv []string) (stdout []byte, exit int
 
 // runWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
-func (c Config) runWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+func (c Exec) runWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
 	if !c.Until.IsZero() {
 		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
 	}

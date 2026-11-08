@@ -9,13 +9,13 @@ import (
 // logRun appends one JSON line for a tool run to the metrics file (#75).
 // A write failure is ignored: metrics never change a verdict. A failed
 // open leaves f nil, and a nil *os.File only returns os.ErrInvalid.
-func (c Config) logRun(argv []string, took time.Duration, exit int, timedOut bool) {
+func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool) {
 	c.logLine("tool run", "argv", argv, "ms", took.Milliseconds(), "exit", exit, "timed_out", timedOut)
 }
 
 // logLine appends one JSON line with msg and the key/value args to the
 // metrics file and the log file, if there are any.
-func (c Config) logLine(msg string, args ...any) {
+func (c Exec) logLine(msg string, args ...any) {
 	for _, path := range []string{c.Metrics, c.Log} {
 		if path == "" {
 			continue
