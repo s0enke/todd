@@ -54,3 +54,43 @@ func TestConfirmedRerunProblem(t *testing.T) {
 		t.Errorf("confirmed %v, problem %q; want none and the rerun's problem", got, problem)
 	}
 }
+
+// The lost mutants of a test edit, detected before it (was) and missed after
+// it, run again with the tests of the edited package from the coverage map,
+// as the mutation tool ran them; the others don't run. Here a catches again,
+// b does not, c was detected before but not missed, d missed but never
+// detected.
+func TestRerunLostWithPackageTests(t *testing.T) {
+	a := lang.Mutant{File: "calc/calc.go", Line: 4, Mutator: "statement/remove"}
+	b := lang.Mutant{File: "calc/calc.go", Line: 8, Mutator: "statement/remove"}
+	c := lang.Mutant{File: "calc/calc.go", Line: 12, Mutator: "statement/remove"}
+	d := lang.Mutant{File: "calc/calc.go", Line: 16, Mutator: "statement/remove"}
+	cov := lang.CoverageMap{
+		Units:    []lang.Unit{{Package: "example.com/calc", Test: "TestA"}, {Package: "example.com/other", Test: "TestO"}},
+		Packages: map[string]string{"example.com/calc": "calc", "example.com/other": "other"},
+	}
+	ran := map[lang.Mutant]bool{}
+	var tests []string
+
+	got, problem := Rerun(map[lang.Mutant]bool{a: true, b: true, d: true}, map[lang.Mutant]bool{a: true, b: true, c: true}, cov, "calc", func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		hit := make([]bool, len(ms))
+		for i, m := range ms {
+			ran[m] = true
+			for _, u := range units(m) {
+				tests = append(tests, u.Test)
+			}
+			hit[i] = m == a
+		}
+		return hit, ""
+	})
+
+	if problem != "" || len(got) != 1 || !got[a] {
+		t.Errorf("lost %v, problem %q; want only %v", got, problem, a)
+	}
+	if len(ran) != 2 || !ran[a] || !ran[b] {
+		t.Errorf("ran %v again, want only the lost %v and %v", ran, a, b)
+	}
+	if !slices.Equal(tests, []string{"TestA", "TestA"}) {
+		t.Errorf("ran with %v, want TestA for each: the package's tests only", tests)
+	}
+}

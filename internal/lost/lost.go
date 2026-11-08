@@ -4,6 +4,7 @@
 package lost
 
 import (
+	"path/filepath"
 	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -25,4 +26,28 @@ func Confirmed(lost []lang.Mutant, units func(lang.Mutant) []lang.Unit, caught f
 		}
 	}
 	return confirmed, ""
+}
+
+// Rerun confirms the mutants a test edit lost, those detected before it
+// (was) and missed after it, with the tests of the package in dir from the
+// coverage map cov, as the mutation tool ran them.
+func Rerun(missed, was map[lang.Mutant]bool, cov lang.CoverageMap, dir string, caught func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
+	var gone []lang.Mutant
+	for m := range missed {
+		if was[m] {
+			gone = append(gone, m)
+		}
+	}
+	var units []lang.Unit
+	for _, u := range cov.Units {
+		if cov.Packages[u.Package] == filepath.ToSlash(dir) {
+			units = append(units, u)
+		}
+	}
+	confirmed, problem := Confirmed(gone, func(lang.Mutant) []lang.Unit { return units }, caught)
+	kept := map[lang.Mutant]bool{}
+	for _, m := range confirmed {
+		kept[m] = true
+	}
+	return kept, problem
 }
