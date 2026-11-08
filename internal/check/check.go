@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/s0enke/todd/internal/added"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -353,18 +354,21 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 // place: first each package's own tests, in a mutation run with mutated set
 // (files and what the run needs), then the tests that ran their lines.
 func survivors(l lang.Language, c Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	left, result, s, shouldReturn := passOne(targets, l, c, root, mutated, keep)
-	if shouldReturn {
-		return result, s
+	left, problem := passOne(targets, l, c, root, mutated, keep)
+	if problem != "" {
+		return nil, problem
 	}
-	left, problem := survivingAllTests(l, c, root, files, left)
+	left, problem = survivingAllTests(l, c, root, files, left)
 	if problem != "" {
 		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
 	}
 	return left, ""
 }
 
-func passOne(targets map[string]cycle.Target, l lang.Language, c Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, []lang.Mutant, string, bool) {
+// passOne are the mutants of targets (package dir -> functions) on lines
+// keep accepts that each package's own tests do not detect, in a mutation
+// run with mutated set (files and what the run needs).
+func passOne(targets map[string]cycle.Target, l lang.Language, c Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
@@ -373,7 +377,7 @@ func passOne(targets map[string]cycle.Target, l lang.Language, c Config, root st
 		}
 		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, mutated, names)
 		if problem != "" {
-			return nil, nil, problem, true
+			return nil, problem
 		}
 		for m := range set {
 			if keep(m) {
@@ -381,7 +385,7 @@ func passOne(targets map[string]cycle.Target, l lang.Language, c Config, root st
 			}
 		}
 	}
-	return left, nil, "", false
+	return left, ""
 }
 
 // dirtyTests names the tests in every test file that differs from git HEAD
@@ -767,21 +771,33 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 }
 
 // addedKills are the mutants that no test detected before a test edit that
-// only adds tests and a test detects after it (Q58, #97), in the code the
-// added tests ran (for a new file: all the package's tests).
+// only adds tests and an added test detects after it (Q58, #97), in the
+// code the added tests ran (for a new file: all the package's tests).
 func addedKills(l lang.Language, c Config, root, file, content string) ([]lang.Mutant, string) {
-	cov, problem := testUnits(l, c, root, map[string]string{file: content})
+	after := map[string]string{file: content}
+	cov, problem := testUnits(l, c, root, after)
 	targets, sources := ranTargets(l, root, cov, file, content)
-	after := maps.Clone(sources)
-	after[file] = content
-	var was, left []lang.Mutant
-	if problem == "" {
-		was, problem = survivors(l, c, root, sources, sources, targets, func(lang.Mutant) bool { return true })
+	pkg, tests := editedTests(cov, file, root, l, content)
+	if tests == nil { // a new file: all its tests are added
+		now, _ := l.Tests([]byte(content)) // parses: its tests ran
+		tests = slices.Collect(maps.Keys(now))
 	}
+	var was []lang.Mutant
 	if problem == "" {
-		left, problem = survivingAllTests(l, c, root, after, was)
+		was, problem = passOne(targets, l, c, root, sources, func(lang.Mutant) bool { return true })
 	}
-	return slices.DeleteFunc(was, func(m lang.Mutant) bool { return slices.Contains(left, m) }), problem
+	if problem != "" {
+		return nil, problem
+	}
+	units := func(m lang.Mutant) []lang.Unit {
+		at := atStatement(l, []byte(sources[filepath.Clean(m.File)]), m)
+		return added.Units(covcache.PlanFor(cov, at, [2]string{}).Among, pkg, tests)
+	}
+	return added.Kills(was, units, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return caught(l, c, root, after, ms, units)
+	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
+		return survivingAllTests(l, c, root, sources, ms)
+	})
 }
 
 // weakened: for a test edit after which the tests are red (after), the tests

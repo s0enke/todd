@@ -194,3 +194,16 @@ func TestAddedKillsRunsAddedTestsAlone(t *testing.T) {
 		}
 	}
 }
+
+// A coverage map that fails is a problem, never a verdict without kills:
+// here the project has no go.mod.
+func TestAddedKillsCoverageMapFails(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := committed(t, map[string]string{"calc.go": "package calc\n"})
+
+	kills, problem := addedKills(golang.Go{}, LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestNew(t *testing.T) {}\n")
+
+	if problem == "" {
+		t.Errorf("kills %v; want a problem: no coverage map without go.mod", kills)
+	}
+}
