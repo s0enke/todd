@@ -15,7 +15,7 @@ import (
 func (Go) ChangedFuncs(src []byte, changed map[int]bool) ([]string, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
-	if err != nil || changed == nil {
+	if err != nil {
 		return nil, err
 	}
 	names := map[string]bool{}
