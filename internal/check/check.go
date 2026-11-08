@@ -353,6 +353,18 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 // place: first each package's own tests, in a mutation run with mutated set
 // (files and what the run needs), then the tests that ran their lines.
 func survivors(l lang.Language, c Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	left, result, s, shouldReturn := passOne(targets, l, c, root, mutated, keep)
+	if shouldReturn {
+		return result, s
+	}
+	left, problem := survivingAllTests(l, c, root, files, left)
+	if problem != "" {
+		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
+	}
+	return left, ""
+}
+
+func passOne(targets map[string]cycle.Target, l lang.Language, c Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, []lang.Mutant, string, bool) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
@@ -361,7 +373,7 @@ func survivors(l lang.Language, c Config, root string, files, mutated map[string
 		}
 		set, problem := mutantSet(l, c, l.ParseSurvivors, root, pkg, mutated, names)
 		if problem != "" {
-			return nil, problem
+			return nil, nil, problem, true
 		}
 		for m := range set {
 			if keep(m) {
@@ -369,11 +381,7 @@ func survivors(l lang.Language, c Config, root string, files, mutated map[string
 			}
 		}
 	}
-	left, problem := survivingAllTests(l, c, root, files, left)
-	if problem != "" {
-		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
-	}
-	return left, ""
+	return left, nil, "", false
 }
 
 // dirtyTests names the tests in every test file that differs from git HEAD
@@ -1152,6 +1160,23 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 // ran (#298, #97), by package dir (all its package's tests if the edit changes more
 // than tests: helpers other files may use), and the sources of their files.
 func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
+	pkg, tests := editedTests(cov, file, root, l, content)
+	targets, sources := map[string]cycle.Target{}, map[string]string{}
+	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
+		if l.Classify(f) != lang.Production {
+			continue // a test file the tests ran (#224): mutation mutates production code only
+		}
+		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
+		sources[f] = string(b)
+		// Coverage counts lines in functions only, so each line has one.
+		names, _ := l.ChangedFuncs(b, lines)
+		dir := filepath.Dir(f)
+		targets[dir] = cycle.Target{Funcs: append(targets[dir].Funcs, names...)}
+	}
+	return targets, sources
+}
+
+func editedTests(cov lang.CoverageMap, file string, root string, l lang.Language, content string) (string, []string) {
 	var pkg string
 	for p, dir := range cov.Packages {
 		if dir == filepath.ToSlash(filepath.Dir(file)) || dir == filepath.ToSlash(file) { // a PHP class maps to its file
@@ -1176,19 +1201,7 @@ func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 			}
 		}
 	}
-	targets, sources := map[string]cycle.Target{}, map[string]string{}
-	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
-		if l.Classify(f) != lang.Production {
-			continue // a test file the tests ran (#224): mutation mutates production code only
-		}
-		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
-		sources[f] = string(b)
-		// Coverage counts lines in functions only, so each line has one.
-		names, _ := l.ChangedFuncs(b, lines)
-		dir := filepath.Dir(f)
-		targets[dir] = cycle.Target{Funcs: append(targets[dir].Funcs, names...)}
-	}
-	return targets, sources
+	return pkg, tests
 }
 
 // parallel calls f(0..n-1), at most limit at a time.
