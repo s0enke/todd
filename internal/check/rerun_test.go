@@ -71,12 +71,12 @@ func (hangs) Parse(stdout []byte) (lang.Result, string) {
 
 // A Q71 mutant run that times out runs again (#397): a hanging mutant
 // meets its test twice and stays caught. Its runs stop at twice the
-// unmutated run plus 10 s, not at the test timeout. A real hang:
-// plumbing TestRedTestEditTimesMutantsOnTheirTests.
+// unmutated run plus 10 s (#335), not at the test timeout.
 func TestCaughtRerunsTimeout(t *testing.T) {
+	t.Parallel()
 	root := committed(t, hangCalc)
-	t.Setenv("TODD_TEST_TIMEOUT", "7m")
 	c := LoadConfig()
+	c.testTimeout = "7m"
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var timeouts []string
 	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
@@ -154,5 +154,83 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 	wg.Wait()
 	if most.Load() != 1 {
 		t.Errorf("a rerun ran beside %d other runs, want alone", most.Load()-1)
+	}
+}
+
+// A pass-2 run that times out runs again, alone (#397), and is not stored
+// (#349, Q74): the next check runs it again. The hang mutant meets TestMul
+// twice in each check and stays detected. A real kill at the
+// timeout: TestRunTestsKilledAtTimeoutIsTimeout.
+func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
+	t.Parallel()
+	root := committed(t, hangCalc)
+	c := LoadConfig()
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.cache = t.TempDir()
+	l := hangs{mu: &sync.Mutex{}, timeouts: &[]string{}}
+	check := func() []lang.Mutant {
+		c.outcomes = &outcomeCache{l: l, root: root} // each check starts its own
+		left, problem := survivingAllTests(l, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
+		if problem != "" {
+			t.Fatal(problem)
+		}
+		return left
+	}
+
+	first := check()
+	firstRuns := failedRuns(t, c.Metrics)
+	second := check()
+
+	if len(first) != 0 || len(second) != 0 {
+		t.Errorf("survivors %v, then %v; want none: a hanging mutant counts as detected", first, second)
+	}
+	if firstRuns != 2 {
+		t.Errorf("first check: %d failed runs, want 2: the timeout, then alone", firstRuns)
+	}
+	if n := failedRuns(t, c.Metrics); n != 4 {
+		t.Errorf("%d failed runs in both checks, want 4: a timeout is not stored", n)
+	}
+}
+
+// A pass-2 run whose mutant hangs stops at twice its tests' time in the
+// coverage map plus 10 s (#390, #396), as Q71's runs do, not at the test
+// timeout. It runs again alone (#397) and counts as detected.
+func TestPass2HangStopsAtItsTestsTime(t *testing.T) {
+	t.Parallel()
+	root := committed(t, hangCalc)
+	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=7m"})
+	var timeouts []string
+	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
+
+	left, problem := survivingAllTests(l, c, root, map[string]string{}, []lang.Mutant{hang})
+
+	if problem != "" || len(left) != 0 {
+		t.Fatalf("survivors %v, problem %q; want none: a hanging mutant counts as detected", left, problem)
+	}
+	if len(timeouts) != 2 || timeouts[0] != timeouts[1] {
+		t.Fatalf("timeouts %v, want two equal ones: the run and its rerun alone", timeouts)
+	}
+	if d, err := time.ParseDuration(timeouts[0]); err != nil || d < 10*time.Second || d >= time.Minute {
+		t.Errorf("runner timeout %q, want twice TestMul's mapped time plus 10 s, not the 7m test timeout", timeouts[0])
+	}
+}
+
+// sleeps is Go whose unit runs outlast a short test timeout.
+type sleeps struct{ golang.Go }
+
+func (sleeps) UnitsCommand(string, []lang.Unit) []string { return []string{"sleep", "30"} }
+
+// A run the exec prefix kills at the test timeout is amber "timeout",
+// whatever its output parses as: the cause the reruns (#397) and the
+// outcome store (#349) read.
+func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
+	t.Parallel()
+	c := LoadConfig()
+	c.testTimeout = "1s"
+
+	r, cause, _, err := runTests(sleeps{}, c, t.TempDir(), []lang.Unit{{Package: "p", Test: "TestP"}})
+
+	if err != nil || r != lang.Amber || cause != "timeout" {
+		t.Errorf("got %v %q, err %v; want amber \"timeout\"", r, cause, err)
 	}
 }

@@ -100,3 +100,35 @@ func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 		t.Errorf("past the deadline: caught %v, want a problem and no runs", got)
 	}
 }
+
+// A Q71 mutant run is stored the moment it ends (Q74): the next check takes
+// it from the outcome store and does not run the mutant again.
+func TestCaughtStoresMutantRuns(t *testing.T) {
+	t.Parallel()
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	l, c := golang.Go{}, LoadConfig()
+	c.testTimeout, c.cache, c.Metrics = "60s", t.TempDir(), t.TempDir()+"/metrics.jsonl"
+	check := func() { // a new check's Q71 run of m
+		t.Helper()
+		c.outcomes = &outcomeCache{l: l, root: root}
+		got, problem := caught(l, c, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+			return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+		})
+		if problem != "" || !slices.Equal(got, []bool{true}) {
+			t.Fatalf("caught %v, problem %q; want caught by TestAdd", got, problem)
+		}
+	}
+	check()
+	ran := failedRuns(t, c.Metrics) // the mutant's run fails: TestAdd detects it
+
+	check()
+
+	if n := failedRuns(t, c.Metrics) - ran; ran == 0 || n != 0 {
+		t.Errorf("second check: %d mutant runs (first: %d), want none: the first's run is stored", n, ran)
+	}
+}

@@ -1,6 +1,9 @@
 package golang
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -275,5 +278,29 @@ func TestUnitsCommandStable(t *testing.T) {
 func TestParseDepsBrokenOutput(t *testing.T) {
 	if _, err := (Go{}).ParseDeps([]byte(`{"ImportPath": "example.com/calc"`)); err == nil {
 		t.Error("truncated go list output: want an error")
+	}
+}
+
+// UnitsCommand runs the units under the timeout it is given (#396): a test
+// that hangs ends at it, and Parse reads the run as a timeout.
+func TestUnitsCommandStopsAtTimeout(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	for name, src := range map[string]string{
+		"go.mod":       "module example.com/p\n\ngo 1.24\n",
+		"hang_test.go": "package p\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestHang(t *testing.T) { time.Sleep(time.Hour) }\n",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	argv := Go{}.UnitsCommand("2s", []lang.Unit{{Package: "example.com/p", Test: "TestHang"}})
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir = root
+
+	stdout, _ := cmd.Output() // exits non-zero: the test timed out
+
+	if r, cause := (Go{}).Parse(stdout); r != lang.Amber || cause != "timeout" {
+		t.Errorf("got %v %q, want amber \"timeout\"", r, cause)
 	}
 }

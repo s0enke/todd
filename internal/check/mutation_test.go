@@ -36,3 +36,31 @@ func TestMutationGetsFuncsSorted(t *testing.T) {
 		}
 	}
 }
+
+// A mutation-tool call's report is stored (#350): the next check takes it
+// and the tool does not run, here under a limit it could not run with.
+func TestMutationReportStored(t *testing.T) {
+	t.Parallel()
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	l, c := golang.Go{}, LoadConfig()
+	c.testTimeout, c.mutationTimeout, c.cache = "60s", "60s", t.TempDir()
+	set := func() (map[lang.Mutant]bool, string) { // a new check's mutation-tool call
+		c.outcomes = &outcomeCache{l: l, root: root}
+		return mutantSet(l, c, l.ParseMutation, root, ".", nil, []string{"Add"})
+	}
+	first, problem := set()
+	if problem != "" || len(first) == 0 {
+		t.Fatalf("first check: %d mutants, problem %q; want TestAdd's kills", len(first), problem)
+	}
+	c.mutationTimeout = "unparsable"
+
+	second, problem := set()
+
+	if problem != "" || len(second) != len(first) {
+		t.Errorf("second check: %d mutants, problem %q; want the first's %d from its stored report", len(second), problem, len(first))
+	}
+}
