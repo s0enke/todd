@@ -117,6 +117,24 @@ func TestSurvivingAllTestsMutantInUnchangedFile(t *testing.T) {
 	}
 }
 
+// A mutation run that fails is a problem, never a pass without survivors:
+// here the target package does not exist.
+func TestSurvivorsMutationRunFails(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+
+	left, problem := survivors(golang.Go{}, LoadConfig(), root, nil, nil, map[string]cycle.Target{"missing": {Whole: true}}, func(lang.Mutant) bool { return true })
+
+	if problem == "" {
+		t.Errorf("survivors %v; want a problem: the mutation run failed", left)
+	}
+}
+
 func readCorpus(t *testing.T, path string, v any) {
 	t.Helper()
 	b, err := os.ReadFile(path)
