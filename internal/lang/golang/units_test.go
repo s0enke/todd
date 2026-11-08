@@ -206,6 +206,19 @@ func TestParseGoTestJSON(t *testing.T) {
 	}
 }
 
+// Build output that reads like a panic is no test's panic: only test output
+// says timeout or panic (#442).
+func TestParseBuildOutputIsNoPanic(t *testing.T) {
+	stdout := `{"ImportPath":"example.com/calc [example.com/calc.test]","Action":"build-output","Output":"panic: test timed out\n"}
+{"ImportPath":"example.com/calc [example.com/calc.test]","Action":"build-fail"}
+{"Action":"start","Package":"example.com/calc"}
+{"Action":"fail","Package":"example.com/calc","FailedBuild":"example.com/calc [example.com/calc.test]"}
+`
+	if r, cause := (Go{}).Parse([]byte(stdout)); r != lang.Amber || cause != "compile-error" {
+		t.Errorf("got %v/%q, want amber/compile-error", r, cause)
+	}
+}
+
 // A _test.go file is a test, any other .go file production code; the rest
 // (docs, the manifest) is not gated.
 func TestClassifyGoFiles(t *testing.T) {
