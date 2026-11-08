@@ -77,7 +77,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	root := committed(t, hangCalc)
 	t.Setenv("TODD_TEST_TIMEOUT", "7m")
 	c := LoadConfig()
-	c.metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var timeouts []string
 	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
 
@@ -88,7 +88,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	if problem != "" || len(got) != 1 || !got[0] {
 		t.Fatalf("caught %v, problem %q; want caught", got, problem)
 	}
-	if n := failedRuns(t, c.metrics); n != 2 {
+	if n := failedRuns(t, c.Metrics); n != 2 {
 		t.Errorf("%d failed runs, want 2: the timeout and its rerun", n)
 	}
 	if len(timeouts) != 3 || timeouts[1] != timeouts[2] || timeouts[1] == "7m" {

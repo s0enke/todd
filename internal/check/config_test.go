@@ -16,11 +16,11 @@ import (
 // env (#174): in-process checks in parallel each get their own.
 func TestConfigFrom(t *testing.T) {
 	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=7s", "TODD_MUTATION_TIMEOUT=3s", "TODD_EXEC=env X=1", "TODD_DEADLINE=8s", "TODD_CACHE=/srv/todd-cache"})
-	if c.testTimeout != "7s" || c.mutationTimeout != "3s" || c.execPrefix != "env X=1" || c.deadline != "8s" || c.cache != "/srv/todd-cache" || len(c.env) != 0 {
+	if c.testTimeout != "7s" || c.mutationTimeout != "3s" || c.ExecPrefix != "env X=1" || c.deadline != "8s" || c.cache != "/srv/todd-cache" || len(c.Env) != 0 {
 		t.Errorf("got %+v", c)
 	}
 	// 9m: below the plugin's 600 s hook timeout (TestProjectHooksMatchPluginHooks).
-	if d := ConfigFrom(nil); d.testTimeout != "5m" || d.mutationTimeout != "4m" || d.execPrefix != "" || d.deadline != "9m" {
+	if d := ConfigFrom(nil); d.testTimeout != "5m" || d.mutationTimeout != "4m" || d.ExecPrefix != "" || d.deadline != "9m" {
 		t.Errorf("defaults: got %+v", d)
 	}
 }
@@ -30,7 +30,7 @@ func TestConfigFrom(t *testing.T) {
 func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
 	c := ConfigFrom([]string{"MARK=hello"})
 
-	out, _, _, err := runWithin(c, t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo $MARK"})
+	out, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo $MARK"})
 
 	if err != nil || string(out) != "hello\n" {
 		t.Errorf("got %q, %v, want \"hello\\n\"", out, err)
@@ -43,7 +43,7 @@ func TestToolRunAppendsMetricsLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	_, _, _, err := runWithin(c, t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo hi; exit 3"})
+	_, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo hi; exit 3"})
 
 	data, _ := os.ReadFile(path)
 	var rec struct {
@@ -63,7 +63,7 @@ func TestMetricsLineKeepsExitOfRunWithoutStdout(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	_, _, _, err := runWithin(c, t.TempDir(), 10*time.Second, []string{"sh", "-c", "exit 3"})
+	_, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "exit 3"})
 
 	data, _ := os.ReadFile(path)
 	var rec struct{ Exit int }
@@ -78,7 +78,7 @@ func TestMetricsLineOfRunThatNeverStarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	_, _, _, err := runWithin(c, filepath.Join(t.TempDir(), "missing"), 10*time.Second, []string{"true"})
+	_, _, _, err := c.RunWithin(filepath.Join(t.TempDir(), "missing"), 10*time.Second, []string{"true"})
 
 	data, _ := os.ReadFile(path)
 	var rec struct{ Exit int }

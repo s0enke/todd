@@ -21,7 +21,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) { _ = Sub(5, 3) }\n",
 	})
 	c := LoadConfig()
-	c.metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	mutants := []lang.Mutant{
 		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"},
 		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n"},
@@ -31,7 +31,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	f, err := os.Open(c.metrics)
+	f, err := os.Open(c.Metrics)
 	if err != nil {
 		t.Fatal(err)
 	}
