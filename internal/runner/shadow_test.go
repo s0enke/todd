@@ -1,4 +1,4 @@
-package check
+package runner
 
 import (
 	"os"
@@ -31,7 +31,7 @@ func TestShadowCopyLeavesOutGit(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module m\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			shadow, err := shadowCopy(root)
+			shadow, err := ShadowCopy(root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,7 +51,7 @@ func TestShadowCopyFailsClean(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 
-	if _, err := shadowCopy(filepath.Join(tmp, "gone")); err == nil {
+	if _, err := ShadowCopy(filepath.Join(tmp, "gone")); err == nil {
 		t.Fatal("got no error for a root that is not there")
 	}
 	if left, _ := filepath.Glob(filepath.Join(tmp, "todd-shadow-*")); len(left) > 0 {
@@ -81,7 +81,7 @@ func TestShadowCopyLeavesOutVendor(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "C.php"), []byte("<?php\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			shadow, err := shadowCopy(root, c.vendor...)
+			shadow, err := ShadowCopy(root, c.vendor...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -104,7 +104,7 @@ func TestShadowCopyDirMode(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(root, "ro"), 0o500); err != nil {
 		t.Fatal(err)
 	}
-	shadow, err := shadowCopy(root)
+	shadow, err := ShadowCopy(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestShadowCopyKeepsSymlinks(t *testing.T) {
 	if err := os.Symlink("lib", filepath.Join(root, "lib64")); err != nil {
 		t.Fatal(err)
 	}
-	shadow, err := shadowCopy(root)
+	shadow, err := ShadowCopy(root)
 	if err != nil {
 		t.Fatal(err)
 	}
