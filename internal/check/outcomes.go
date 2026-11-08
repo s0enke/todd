@@ -24,7 +24,7 @@ func (oc *outcomeCache) start(c Config) *outcomes.Check {
 	}
 	oc.once.Do(func() {
 		oc.c = outcomes.Start(c.cache, oc.l, outcomes.Run{Root: oc.root, ExecPrefix: c.ExecPrefix, Env: c.Env}, func(argv []string) ([]byte, int, bool, error) {
-			return c.run(oc.root, c.testTimeout, argv)
+			return c.Run(oc.root, c.testTimeout, argv)
 		})
 	})
 	return oc.c
@@ -71,7 +71,7 @@ func storedUnits(l lang.Language, c Config, set map[string]string, units []lang.
 	command := func(timeout string) []string { return l.UnitsCommand(timeout, units) }
 	o, ok := c.outcomes.start(c).Get(set, command)
 	if ok {
-		c.logLine("stored run", "argv", command(c.testTimeout))
+		c.LogLine("stored run", "argv", command(c.testTimeout))
 	}
 	return o, ok
 }

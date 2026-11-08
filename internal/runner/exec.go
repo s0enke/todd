@@ -1,0 +1,146 @@
+package runner
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// Exec is how todd runs a command (#158).
+type Exec struct {
+	ExecPrefix string   // put in front of every command todd runs; "" = host
+	Env        []string // KEY=VALUE added to every command todd runs
+	Metrics    string   // file each tool run appends a JSON line to (#75); "" = none
+	Log        string   // a second such file, for the hook to show; "" = none
+	// Until is the deadline from the start of the check; zero outside one.
+	Until time.Time
+	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
+}
+
+// Run runs a test command like runWithin, the watchdog grace on top of
+// timeout: the test runner stops itself at timeout.
+func (c Exec) Run(dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	limit, err := time.ParseDuration(timeout)
+	if err != nil {
+		return nil, 0, false, fmt.Errorf("timeout %q: %w", timeout, err)
+	}
+	return c.RunWithin(dir, limit+watchdogGrace, argv)
+}
+
+// RunWithin runs argv behind the exec prefix from dir and returns its
+// stdout and exit code. timedOut: killed after limit.
+func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	if !c.Until.IsZero() {
+		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
+	}
+	start := time.Now()
+	defer func() {
+		code := exit
+		var tc ErrTestCommand
+		if errors.As(err, &tc) {
+			code = tc.Exit
+		} else if err != nil {
+			code = -1 // never started or never waited for: no exit code
+		}
+		c.logRun(argv, time.Since(start), code, timedOut)
+	}()
+	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
+	cmd := exec.Command("/bin/sh", "-c", line)
+	cmd.Dir = dir
+	cmd.Stdin = bytes.NewReader(c.Stdin)
+	// Never the caller's coverage dir: todd may itself run under coverage (#171).
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	if err := cmd.Start(); err != nil {
+		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
+	}
+	done := make(chan struct{})
+	go func() { err = cmd.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(limit):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+		select {
+		case <-done:
+		case <-time.After(killGrace):
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			<-done
+		}
+		return nil, 0, true, nil
+	}
+	var failed *exec.ExitError
+	if err != nil && !errors.As(err, &failed) {
+		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
+	}
+	if failed == nil {
+		return out.Bytes(), 0, false, nil
+	}
+	if len(bytes.TrimSpace(out.Bytes())) == 0 {
+		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
+	}
+	return out.Bytes(), failed.ExitCode(), false, nil
+}
+
+// logRun appends one JSON line for a tool run to the metrics file (#75).
+// A write failure is ignored: metrics never change a verdict. A failed
+// open leaves f nil, and a nil *os.File only returns os.ErrInvalid.
+func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool) {
+	c.LogLine("tool run", "argv", argv, "ms", took.Milliseconds(), "exit", exit, "timed_out", timedOut)
+}
+
+// LogLine appends one JSON line with msg and the key/value args to the
+// metrics file and the log file, if there are any.
+func (c Exec) LogLine(msg string, args ...any) {
+	for _, path := range []string{c.Metrics, c.Log} {
+		if path == "" {
+			continue
+		}
+		f, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		slog.New(slog.NewJSONHandler(f, nil)).Info(msg, args...)
+		_ = f.Close()
+	}
+}
+
+// ErrTestCommand: the test command exited non-zero and printed nothing on
+// stdout, so no tests ran (e.g. Docker unreachable).
+type ErrTestCommand struct {
+	Exit   int
+	Stderr string
+}
+
+func (e ErrTestCommand) Error() string {
+	return fmt.Sprintf("test command failed (exit %d): %s", e.Exit, e.Stderr)
+}
+
+// Watchdog: todd kills a command this long after its timeout, so a hang
+// outside the test runner never reaches the hook timeout.
+const watchdogGrace = 10 * time.Second
+
+const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
+
+// shellQuote joins argv for sh, single-quoting every word.
+func shellQuote(argv []string) string {
+	q := make([]string, len(argv))
+	for i, a := range argv {
+		q[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+	}
+	return strings.Join(q, " ")
+}
+
+// tail returns the last n non-empty lines of s, joined by " | ".
+func tail(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, " | ")
+}

@@ -30,7 +30,7 @@ func TestConfigFrom(t *testing.T) {
 func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
 	c := ConfigFrom([]string{"MARK=hello"})
 
-	out, _, _, err := c.runWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo $MARK"})
+	out, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo $MARK"})
 
 	if err != nil || string(out) != "hello\n" {
 		t.Errorf("got %q, %v, want \"hello\\n\"", out, err)
@@ -43,7 +43,7 @@ func TestToolRunAppendsMetricsLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	_, _, _, err := c.runWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo hi; exit 3"})
+	_, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo hi; exit 3"})
 
 	data, _ := os.ReadFile(path)
 	var rec struct {
@@ -63,7 +63,7 @@ func TestMetricsLineKeepsExitOfRunWithoutStdout(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	_, _, _, err := c.runWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "exit 3"})
+	_, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "exit 3"})
 
 	data, _ := os.ReadFile(path)
 	var rec struct{ Exit int }
@@ -78,7 +78,7 @@ func TestMetricsLineOfRunThatNeverStarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	_, _, _, err := c.runWithin(filepath.Join(t.TempDir(), "missing"), 10*time.Second, []string{"true"})
+	_, _, _, err := c.RunWithin(filepath.Join(t.TempDir(), "missing"), 10*time.Second, []string{"true"})
 
 	data, _ := os.ReadFile(path)
 	var rec struct{ Exit int }

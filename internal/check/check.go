@@ -1,7 +1,6 @@
 package check
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -32,7 +30,7 @@ import (
 // timeout lets the edit through unjudged (#82).
 func Check(l lang.Language, c Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
-		c.logLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
+		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
@@ -95,7 +93,7 @@ func CheckTreeOf(l lang.Language, c Config, root, base, tree string) judge.Verdi
 // prefix (lang.Parser) parses from root, once for all its files (#305).
 func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
-		c.logLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
+		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
@@ -104,7 +102,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c
 		c.Stdin = stdin
-		stdout, _, _, err := c.run(root, c.testTimeout, argv)
+		stdout, _, _, err := c.Run(root, c.testTimeout, argv)
 		return stdout, err
 	})
 	verify := exec.Command("git", "rev-parse", "--verify", base)
@@ -474,7 +472,7 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			return nil, problems[i]
 		}
 		if !plans[i].Skip {
-			c.logLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "units", len(fulls[i].Among), "survived", survives[i], "ms", took[i].Milliseconds())
+			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "units", len(fulls[i].Among), "survived", survives[i], "ms", took[i].Milliseconds())
 		}
 		if survives[i] {
 			left = append(left, m)
@@ -525,7 +523,7 @@ func coverageMap(l lang.Language, c Config, root string, files map[string]string
 	}
 	a := l.Units(c.testTimeout, only)
 	werr := runner.WriteFiles(shadow, a.Files)
-	stdout, _, timedOut, err := c.run(shadow, c.testTimeout, a.Argv)
+	stdout, _, timedOut, err := c.Run(shadow, c.testTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		return lang.CoverageMap{}, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
@@ -570,7 +568,7 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.run(shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, dirtyTests(l, root, files)))
+	stdout, _, _, _ := c.Run(shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, dirtyTests(l, root, files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
@@ -623,7 +621,7 @@ func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 // packageDeps is the adapter's dependency tree of the project in dir; nil if
 // it cannot be listed.
 func packageDeps(l lang.Language, c Config, dir string) map[string][]string {
-	stdout, _, _, err := c.run(dir, c.testTimeout, l.DepsCommand())
+	stdout, _, _, err := c.Run(dir, c.testTimeout, l.DepsCommand())
 	deps, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
 		return nil
@@ -698,7 +696,7 @@ func namedResult(l lang.Language, c Config, root string, names []string) (r lang
 		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, timedOut, err := c.run(shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, names))
+	stdout, _, timedOut, err := c.Run(shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, names))
 	if timedOut {
 		return lang.Amber, "timeout", ""
 	}
@@ -1099,7 +1097,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	argv, profile := l.Coverage(pkg, names)
-	_, exit, timedOut, err := c.run(shadow, c.testTimeout, argv)
+	_, exit, timedOut, err := c.Run(shadow, c.testTimeout, argv)
 	switch {
 	case timedOut:
 		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.testTimeout + ")"
@@ -1319,13 +1317,13 @@ func mutationReport(l lang.Language, c Config, root, pkg string, files map[strin
 		return nil, "TODD_MUTATION_TIMEOUT: " + err.Error()
 	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
-	_, exit, timedOut, err := c.runWithin(shadow, limit, argv)
-	var failed errTestCommand
+	_, exit, timedOut, err := c.RunWithin(shadow, limit, argv)
+	var failed runner.ErrTestCommand
 	switch {
 	case timedOut:
 		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.mutationTimeout + ")"
 	case errors.As(err, &failed):
-		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.exit, failed.stderr)
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.Exit, failed.Stderr)
 	case err != nil:
 		return nil, "todd could not run the mutation tool (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
 	case exit != 0:
@@ -1361,7 +1359,7 @@ func testResult(l lang.Language, c Config, dir string, units []lang.Unit) (r lan
 // testRun is testResult and the test command's stdout.
 func testRun(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
 	result, cause, stdout, err := runTests(l, c, dir, units)
-	var failed errTestCommand
+	var failed runner.ErrTestCommand
 	if errors.As(err, &failed) {
 		return 0, "", nil, failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"
 	}
@@ -1371,19 +1369,8 @@ func testRun(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.R
 	return result, cause, stdout, ""
 }
 
-// Exec is how todd runs a command (#158).
-type Exec struct {
-	ExecPrefix string   // put in front of every command todd runs; "" = host
-	Env        []string // KEY=VALUE added to every command todd runs
-	Metrics    string   // file each tool run appends a JSON line to (#75); "" = none
-	Log        string   // a second such file, for the hook to show; "" = none
-	// Until is the deadline from the start of the check; zero outside one.
-	Until time.Time
-	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
-}
-
 type Config struct {
-	Exec
+	runner.Exec
 	testTimeout     string
 	mutationTimeout string // the whole mutation run
 	deadline        string // the whole check (#82)
@@ -1462,23 +1449,6 @@ func ConfigFrom(kvs []string) Config {
 	return c
 }
 
-// errTestCommand: the test command exited non-zero and printed nothing on
-// stdout, so no tests ran (e.g. Docker unreachable).
-type errTestCommand struct {
-	exit   int
-	stderr string
-}
-
-func (e errTestCommand) Error() string {
-	return fmt.Sprintf("test command failed (exit %d): %s", e.exit, e.stderr)
-}
-
-// Watchdog: todd kills a command this long after its timeout, so a hang
-// outside the test runner never reaches the hook timeout.
-const watchdogGrace = 10 * time.Second
-
-const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
-
 // runTests runs the language's test command (only units unless nil),
 // behind the exec prefix, from the project root and returns its result and
 // stdout.
@@ -1487,7 +1457,7 @@ func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.R
 	if units != nil {
 		argv = l.UnitsCommand(cmp.Or(c.unitTimeout, c.testTimeout), units)
 	}
-	stdout, _, timedOut, err := c.run(root, c.testTimeout, argv)
+	stdout, _, timedOut, err := c.Run(root, c.testTimeout, argv)
 	if timedOut {
 		return lang.Amber, "timeout", nil, nil
 	}
@@ -1496,88 +1466,4 @@ func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.R
 	}
 	r, cause := l.Parse(stdout)
 	return r, cause, stdout, nil
-}
-
-// run runs a test command like runWithin, the watchdog grace on top of
-// timeout: the test runner stops itself at timeout.
-func (c Exec) run(dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
-	limit, err := time.ParseDuration(timeout)
-	if err != nil {
-		return nil, 0, false, fmt.Errorf("timeout %q: %w", timeout, err)
-	}
-	return c.runWithin(dir, limit+watchdogGrace, argv)
-}
-
-// runWithin runs argv behind the exec prefix from dir and returns its
-// stdout and exit code. timedOut: killed after limit.
-func (c Exec) runWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
-	if !c.Until.IsZero() {
-		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
-	}
-	start := time.Now()
-	defer func() {
-		code := exit
-		var tc errTestCommand
-		if errors.As(err, &tc) {
-			code = tc.exit
-		} else if err != nil {
-			code = -1 // never started or never waited for: no exit code
-		}
-		c.logRun(argv, time.Since(start), code, timedOut)
-	}()
-	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
-	cmd := exec.Command("/bin/sh", "-c", line)
-	cmd.Dir = dir
-	cmd.Stdin = bytes.NewReader(c.Stdin)
-	// Never the caller's coverage dir: todd may itself run under coverage (#171).
-	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
-	var out, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &stderr
-	if err := cmd.Start(); err != nil {
-		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
-	}
-	done := make(chan struct{})
-	go func() { err = cmd.Wait(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(limit):
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
-		select {
-		case <-done:
-		case <-time.After(killGrace):
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			<-done
-		}
-		return nil, 0, true, nil
-	}
-	var failed *exec.ExitError
-	if err != nil && !errors.As(err, &failed) {
-		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
-	}
-	if failed == nil {
-		return out.Bytes(), 0, false, nil
-	}
-	if len(bytes.TrimSpace(out.Bytes())) == 0 {
-		return nil, 0, false, errTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
-	}
-	return out.Bytes(), failed.ExitCode(), false, nil
-}
-
-// shellQuote joins argv for sh, single-quoting every word.
-func shellQuote(argv []string) string {
-	q := make([]string, len(argv))
-	for i, a := range argv {
-		q[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
-	}
-	return strings.Join(q, " ")
-}
-
-// tail returns the last n non-empty lines of s, joined by " | ".
-func tail(s string, n int) string {
-	lines := strings.Split(strings.TrimSpace(s), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, " | ")
 }
