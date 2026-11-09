@@ -165,8 +165,17 @@ func (mapFails) ParseUnits([]byte) (lang.CoverageMap, error) {
 	return lang.CoverageMap{}, errors.ErrUnsupported
 }
 
+// namesAll is Go whose name search says any test may see the names.
+type namesAll struct{ golang.Go }
+
+func (namesAll) Mentions(map[string][]byte, []string) ([]string, map[string]map[int]bool, bool, error) {
+	return nil, nil, true, nil
+}
+
 // In a package without production code, a changed helper mutates what the
-// tests that ran it ran (#298), not what all the package's tests ran.
+// tests that ran it ran (#298), not what all the package's tests ran. No
+// type or const changed: it needs no name search, one that says "all
+// tests" changes nothing.
 func TestRanTargetsChangedHelper(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
@@ -183,10 +192,102 @@ func TestRanTargetsChangedHelper(t *testing.T) {
 		},
 	}
 
-	targets, _ := ranTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("Log"))
+	targets, _ := ranTargets(namesAll{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("Log"))
 
 	if len(targets) != 1 || !slices.Equal(targets["."].Funcs, []string{"Add"}) {
 		t.Errorf("got %v, want only Add: what TestAdd, which ran check, ran", targets)
+	}
+}
+
+// A changed const mutates what the tests that name it, or ran a helper that
+// does, ran (#298), next to the changed TestSlack (Add): TestAdd names
+// slack, TestMul runs near, TestSub neither; Sub's local of that name is
+// production code, which can't name a test's const. If init names it, any
+// test may see it: the whole package.
+func TestCoveredChangedConst(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	tests := "package calc\n\nimport \"testing\"\n\nfunc near(t *testing.T, got, want int) {\n\tif got-want > slack || want-got > slack {\n\t\tt.Fatal(\"far\")\n\t}\n}\n\n" +
+		"func TestAdd(t *testing.T) {\n\tif d := Add(1, 2) - 3; d > slack || d < -slack {\n\t\tt.Fatal(\"want 3\")\n\t}\n}\n\n" +
+		"func TestMul(t *testing.T) { near(t, Mul(2, 3), 6) }\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
+	slackTest := func(slack, msg string) string {
+		return "package calc\n\nimport \"testing\"\n\nconst slack = " + slack + "\n\nfunc TestSlack(t *testing.T) {\n\tif Add(0, 0) != 0 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
+	}
+	for _, c := range []struct {
+		name, extra string
+		want        []string
+	}{
+		{"named or run through a helper", "", []string{"Add", "Mul"}},
+		{"init names it", "\nfunc init() { _ = slack }\n", nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := committed(t, map[string]string{
+				"go.mod":        "module example.com/calc\n\ngo 1.24\n",
+				"calc.go":       "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\tslack := 0\n\treturn a - b + slack\n}\n\nfunc Mul(a, b int) int {\n\treturn a * b\n}\n",
+				"slack_test.go": slackTest("0", "want 0") + c.extra,
+				"calc_test.go":  tests,
+			})
+
+			funcs, problem := covered(golang.Go{}, LoadConfig(), root, ".", "slack_test.go", slackTest("100", "want zero")+c.extra)
+
+			if problem != "" || !slices.Equal(funcs, c.want) {
+				t.Errorf("got %v, problem %q; want %v", funcs, problem, c.want)
+			}
+		})
+	}
+}
+
+// In a package without production code, a changed const mutates what the
+// tests that name it ran (#298); if init names it, what all the package's
+// tests ran.
+func TestRanTargetsChangedConst(t *testing.T) {
+	e2e := func(slack, extra string) string {
+		return "package e2e\n\nimport \"testing\"\n\nconst slack = " + slack + "\n\nfunc TestAdd(t *testing.T) { _ = slack }\n\nfunc TestNeg(t *testing.T) {}\n" + extra
+	}
+	cov := lang.CoverageMap{
+		Packages: map[string]string{"example.com/calc/e2e": "e2e"},
+		Units: []lang.Unit{
+			{Package: "example.com/calc/e2e", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
+			{Package: "example.com/calc/e2e", Test: "TestNeg", Ran: []lang.Block{{File: "neg/neg.go", From: 4, To: 4}}},
+		},
+	}
+	for _, c := range []struct {
+		name, extra string
+		want        map[string][]string
+	}{
+		{"named by one test", "", map[string][]string{".": {"Add"}}},
+		{"init names it", "\nfunc init() { _ = slack }\n", map[string][]string{".": {"Add"}, "neg": {"Neg"}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
+			writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
+			writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e("0", c.extra))
+
+			targets, _ := ranTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("100", c.extra))
+
+			if len(targets) != len(c.want) {
+				t.Fatalf("got %v, want %v", targets, c.want)
+			}
+			for dir, funcs := range c.want {
+				if !slices.Equal(targets[dir].Funcs, funcs) {
+					t.Errorf("%s: got %v, want %v", dir, targets[dir].Funcs, funcs)
+				}
+			}
+		})
+	}
+}
+
+// A changed const is a change, never an edit that keeps the old tests:
+// they may read it (#298).
+func TestOldTestsKeptConstChanged(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "calc_test.go"), "package calc\n\nimport \"testing\"\n\nconst slack = 0\n\nfunc TestAdd(t *testing.T) { _ = slack }\n")
+
+	kept, problem := oldTestsKept(golang.Go{}, Config{}, root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nconst slack = 1\n\nfunc TestAdd(t *testing.T) { _ = slack }\n")
+
+	if kept || problem != "" {
+		t.Errorf("got %v, problem %q; want a changed const to be a change", kept, problem)
 	}
 }
 
