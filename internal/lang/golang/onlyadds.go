@@ -12,13 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// NonTestChanges is TestFileEdit with a changed type or const as another
-// change.
-func (g Go) NonTestChanges(old, new []byte) (helpers map[int]bool, other bool, err error) {
-	e, err := g.TestFileEdit(old, new)
-	return e.Helpers, e.Other || len(e.Decls) > 0, err
-}
-
 // TestFileEdit: what the edit from old to new changes in a _test.go file
 // next to its Test functions (#298): the lines, in old, of the functions it
 // changes or removes (helpers), the types and consts it changes or removes

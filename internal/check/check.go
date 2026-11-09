@@ -1086,11 +1086,11 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 	if err != nil {
 		return nil, "todd could not read " + file + " (" + err.Error() + ")"
 	}
-	helpers, other, err := nonTestChanges(l, old, []byte(content))
+	e, err := testFileEdit(l, old, []byte(content))
 	if err != nil {
 		return nil, "todd could not read " + file + " (" + err.Error() + ")"
 	}
-	if other {
+	if e.Other {
 		return nil, ""
 	}
 	tests, err := l.Tests(old)
@@ -1104,14 +1104,18 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 			names = append(names, name)
 		}
 	}
-	if len(helpers) > 0 { // the tests that ran a changed helper (#298)
+	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
 		cov, problem := testUnits(l, c, root, nil)
 		if problem != "" {
 			return nil, problem
 		}
 		for p, dir := range cov.Packages {
 			if dir == filepath.ToSlash(pkg) {
-				names = append(names, covcache.Reaching(cov.Units, p, file, helpers)...)
+				more, whole := reached(l, cov.Units, p, root, file, e)
+				if whole {
+					return nil, ""
+				}
+				names = append(names, more...)
 			}
 		}
 	}
@@ -1202,8 +1206,12 @@ func editedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 	}
 	var tests []string
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
-	if helpers, other, _ := nonTestChanges(l, old, []byte(content)); !other {
-		tests = covcache.Reaching(cov.Units, pkg, file, helpers) // the tests that ran a changed helper (#298)
+	if e, _ := testFileEdit(l, old, []byte(content)); !e.Other {
+		more, whole := reached(l, cov.Units, pkg, root, file, e) // the tests a changed helper, type or const reaches (#298)
+		if whole {
+			return pkg, nil
+		}
+		tests = more
 		named, _ := l.Tests(old)
 		is, _ := l.Tests([]byte(content))
 		for name, src := range named {

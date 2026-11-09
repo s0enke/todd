@@ -135,10 +135,13 @@ type TestFileEdit struct {
 // Additive is an adapter that tells what a test edit changes next to the
 // tests (#298).
 type Additive interface {
-	// NonTestChanges: the lines, in the test file old, of the helpers the
-	// edit to new changes or removes, and whether it changes anything else
-	// than adding declarations no old test can use (other).
-	NonTestChanges(old, new []byte) (helpers map[int]bool, other bool, err error)
+	// TestFileEdit: what the edit from the test file old to new changes
+	// next to its tests.
+	TestFileEdit(old, new []byte) (TestFileEdit, error)
+	// Mentions: the tests of the test files files (path -> source) that
+	// name one of names, and the lines (file -> lines) of the helpers that
+	// do; whole: something that runs before every test names one.
+	Mentions(files map[string][]byte, names []string) (tests []string, helpers map[string]map[int]bool, whole bool, err error)
 }
 
 // Language is a language adapter.
