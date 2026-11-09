@@ -48,7 +48,8 @@ func TestOldTestsKept(t *testing.T) {
 	}{
 		{"a test appended", "calc_test.go", old + test("", "TestSub"), true, false},
 		{"an old test's directive removed", "calc_test.go", head + test("", "TestAdd") + test("", "TestSub"), false, false},
-		{"a helper added", "calc_test.go", old + "\nfunc helper() {}\n", false, false},
+		{"a helper added (#298)", "calc_test.go", old + "\nfunc helper() {}\n", true, false},
+		{"a var added", "calc_test.go", old + "\nvar seed = 1\n", false, false},
 		{"an old test removed", "calc_test.go", head + test("", "TestSub"), false, false},
 		{"a new file", "sub_test.go", head + test("", "TestSub"), false, false},
 		{"content that does not parse", "calc_test.go", "package", false, true},
@@ -66,6 +67,24 @@ func TestOldTestsKept(t *testing.T) {
 	}
 }
 
+// textOnly is a language that can't tell an edit that only adds
+// declarations (#298): only the methods of lang.Language.
+type textOnly struct{ lang.Language }
+
+// A language that can't tell compares everything but the tests as text: an
+// added helper is a change.
+func TestOldTestsKeptTextOnly(t *testing.T) {
+	old := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "calc_test.go"), old)
+
+	kept, problem := oldTestsKept(textOnly{golang.Go{}}, Config{}, root, "calc_test.go", old+"\nfunc helper() {}\n")
+
+	if kept || problem != "" {
+		t.Errorf("got %v, problem %q; want an added helper to be a change", kept, problem)
+	}
+}
+
 // covered mutates the whole package (nil), with no coverage run, for an
 // edit to more than tests (#81): a helper or a directive outside the tests
 // other files' tests may use; or a new file.
@@ -74,7 +93,7 @@ func TestCoveredWholePackage(t *testing.T) {
 	add := "\nfunc TestAdd(t *testing.T) {}\n"
 	old := head + "\n//go:embed testdata/sub.txt\nvar subWant string\n" + add
 	for _, c := range []struct{ name, file, content string }{
-		{"a helper added", "calc_test.go", old + "\nfunc helper() {}\n"},
+		{"a var added", "calc_test.go", old + "\nvar seed = 1\n"},
 		{"a directive changed", "calc_test.go", head + "\n//go:embed testdata/any.txt\nvar subWant string\n" + add},
 		{"a new file", "sub_test.go", head + add},
 	} {
@@ -88,6 +107,27 @@ func TestCoveredWholePackage(t *testing.T) {
 				t.Errorf("got %v, problem %q; want nil, the whole package", funcs, problem)
 			}
 		})
+	}
+}
+
+// An edit that adds a helper type and an import next to the tests and
+// changes one test mutates only what that test ran (#298), not the whole
+// package.
+func TestCoveredAddedHelper(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	sub := "\nfunc TestSub(t *testing.T) {\n\t_ = Sub(3, 2)\n}\n"
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n" + sub,
+	})
+	edit := "package calc\n\nimport (\n\t\"strconv\"\n\t\"testing\"\n)\n\ntype sum struct{ n int }\n\nfunc (s sum) String() string { return strconv.Itoa(s.n) }\n" +
+		"\nfunc TestAdd(t *testing.T) {\n\tif got := Add(1, 2); got != 3 {\n\t\tt.Fatal(sum{got}.String())\n\t}\n}\n" + sub
+
+	funcs, problem := covered(golang.Go{}, LoadConfig(), root, ".", "calc_test.go", edit)
+
+	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
+		t.Errorf("got %v, problem %q; want [Add]: what the changed TestAdd ran", funcs, problem)
 	}
 }
 
@@ -136,7 +176,8 @@ func TestRanTargetsTestOnlyPackage(t *testing.T) {
 		want          map[string][]string
 	}{
 		{"one test's body", e2e("want five", ""), map[string][]string{".": {"Add"}}},
-		{"a helper added", e2e("want 5", "\nfunc helper() {}\n"), map[string][]string{".": {"Add"}, "neg": {"Neg"}}},
+		{"a helper added and one test's body (#298)", e2e("want five", "\nfunc helper() {}\n"), map[string][]string{".": {"Add"}}},
+		{"a var added", e2e("want 5", "\nvar seed = 1\n"), map[string][]string{".": {"Add"}, "neg": {"Neg"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			targets, _ := ranTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), c.content)
