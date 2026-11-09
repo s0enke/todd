@@ -124,6 +124,14 @@ type Vendored interface {
 	Vendor() (dir, lock string)
 }
 
+// TestFileEdit is what an edit to a test file changes next to its tests
+// (#298).
+type TestFileEdit struct {
+	Helpers map[int]bool // lines, in the old file, of the functions it changes or removes
+	Decls   []string     // the types and consts it changes or removes, sorted
+	Other   bool         // more than those and adding what no old test can use
+}
+
 // Additive is an adapter that tells what a test edit changes next to the
 // tests (#298).
 type Additive interface {

@@ -6,41 +6,71 @@ import (
 	"go/printer"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
-// NonTestChanges: what the edit from old to new changes in a _test.go file
+// NonTestChanges is TestFileEdit with a changed type or const as another
+// change.
+func (g Go) NonTestChanges(old, new []byte) (helpers map[int]bool, other bool, err error) {
+	e, err := g.TestFileEdit(old, new)
+	return e.Helpers, e.Other || len(e.Decls) > 0, err
+}
+
+// TestFileEdit: what the edit from old to new changes in a _test.go file
 // next to its Test functions (#298): the lines, in old, of the functions it
-// changes or removes (helpers), and whether it changes more than those and
-// adds more than functions, types, consts, imports and methods of an added
-// type (other). What runs before the tests (var, init, TestMain), a test
-// that is no Test function (Example, Fuzz), how the file builds (//go:
-// comments, blank and dot imports), a predeclared name shadowed, an old type
-// given a method and a change to any other declaration or group are other
-// changes. A declaration's comments belong to it.
-func (Go) NonTestChanges(old, new []byte) (helpers map[int]bool, other bool, err error) {
+// changes or removes (helpers), the types and consts it changes or removes
+// (decls), and whether it changes more than those and adds more than
+// functions, types, consts, imports and methods of an added type (other).
+// What runs before the tests (var, init, TestMain), a test that is no Test
+// function (Example, Fuzz), how the file builds (//go: comments, blank and
+// dot imports), a predeclared name shadowed, an old type given a method and
+// a changed import are other changes. A declaration's comments belong to it.
+func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	was, err := nonTestParts(old)
 	if err != nil {
-		return nil, false, err
+		return lang.TestFileEdit{}, err
 	}
 	now, err := nonTestParts(new)
 	if err != nil {
-		return nil, false, err
+		return lang.TestFileEdit{}, err
 	}
-	helpers = map[int]bool{}
+	e := lang.TestFileEdit{Helpers: map[int]bool{}}
+	other := lang.TestFileEdit{Other: true}
 	changed := map[string]bool{} // the changed or removed helpers, by funcKey
 	for text, nodes := range was.parts {
 		for _, n := range nodes[min(len(now.parts[text]), len(nodes)):] {
-			fn, ok := n.(*ast.FuncDecl)
-			if !ok || !helper(fn) {
-				return nil, true, nil
-			}
-			changed[funcKey(fn)] = true
-			for line := was.fset.Position(fn.Pos()).Line; line <= was.fset.Position(fn.End()).Line; line++ {
-				helpers[line] = true
+			switch n := n.(type) {
+			case *ast.FuncDecl:
+				if !helper(n) {
+					return other, nil
+				}
+				changed[funcKey(n)] = true
+				for line := was.fset.Position(n.Pos()).Line; line <= was.fset.Position(n.End()).Line; line++ {
+					e.Helpers[line] = true
+				}
+			case *ast.GenDecl: // a type, const or var: an import is a spec
+				if n.Tok == token.VAR {
+					return other, nil
+				}
+				for _, s := range n.Specs {
+					switch s := s.(type) {
+					case *ast.TypeSpec:
+						e.Decls = append(e.Decls, s.Name.Name)
+					case *ast.ValueSpec:
+						for _, id := range s.Names {
+							e.Decls = append(e.Decls, id.Name)
+						}
+					}
+				}
+			default:
+				return other, nil
 			}
 		}
 	}
+	slices.Sort(e.Decls)
 	var added []ast.Node
 	own := map[string]bool{} // the added types
 	for text, nodes := range now.parts {
@@ -57,10 +87,10 @@ func (Go) NonTestChanges(old, new []byte) (helpers map[int]bool, other bool, err
 		fn, ok := n.(*ast.FuncDecl)
 		version := ok && changed[funcKey(fn)] // a changed helper's new version
 		if !version && !addition(n, own) {
-			return nil, true, nil
+			return other, nil
 		}
 	}
-	return helpers, false, nil
+	return e, nil
 }
 
 // nonTest is a _test.go file but its tests, in parts by their text: the
