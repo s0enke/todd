@@ -32,6 +32,22 @@ func RanBy(units []lang.Unit, pkg string, tests []string) map[string]map[int]boo
 	return out
 }
 
+// Reaching are the top-level tests of package pkg whose units ran a block
+// that starts on one of lines of file, each once (#224, #298): the tests
+// that reach a helper there.
+func Reaching(units []lang.Unit, pkg, file string, lines map[int]bool) []string {
+	var out []string
+	for _, u := range units {
+		top, _, _ := strings.Cut(u.Test, "/")
+		for _, b := range u.Ran {
+			if u.Package == pkg && filepath.Clean(b.File) == filepath.Clean(file) && lines[b.From] && !slices.Contains(out, top) {
+				out = append(out, top)
+			}
+		}
+	}
+	return out
+}
+
 // Covering are the units that ran the line of mutant m.
 func Covering(units []lang.Unit, m lang.Mutant) []lang.Unit {
 	var out []lang.Unit

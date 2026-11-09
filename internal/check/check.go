@@ -847,12 +847,9 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 			pkg = p
 		}
 	}
-	for _, u := range before.Units {
-		top, _, _ := strings.Cut(u.Test, "/")
-		for _, b := range u.Ran {
-			if u.Package == pkg && filepath.Clean(b.File) == filepath.Clean(file) && helpers[b.From] && !slices.Contains(changed, top) {
-				changed = append(changed, top)
-			}
+	for _, name := range covcache.Reaching(before.Units, pkg, file, helpers) {
+		if !slices.Contains(changed, name) {
+			changed = append(changed, name)
 		}
 	}
 	var units []lang.Unit
