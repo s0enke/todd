@@ -9,13 +9,6 @@ import (
 	"strings"
 )
 
-// OnlyAdds: NonTestChanges finds neither a changed helper nor another
-// change.
-func (g Go) OnlyAdds(old, new []byte) (bool, error) {
-	helpers, other, err := g.NonTestChanges(old, new)
-	return len(helpers) == 0 && !other, err
-}
-
 // NonTestChanges: what the edit from old to new changes in a _test.go file
 // next to its Test functions (#298): the lines, in old, of the functions it
 // changes or removes (helpers), and whether it changes more than those and
