@@ -110,6 +110,27 @@ func TestCoveredWholePackage(t *testing.T) {
 	}
 }
 
+// An edit that adds a helper type and an import next to the tests and
+// changes one test mutates only what that test ran (#298), not the whole
+// package.
+func TestCoveredAddedHelper(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	sub := "\nfunc TestSub(t *testing.T) {\n\t_ = Sub(3, 2)\n}\n"
+	root := committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n" + sub,
+	})
+	edit := "package calc\n\nimport (\n\t\"strconv\"\n\t\"testing\"\n)\n\ntype sum struct{ n int }\n\nfunc (s sum) String() string { return strconv.Itoa(s.n) }\n" +
+		"\nfunc TestAdd(t *testing.T) {\n\tif got := Add(1, 2); got != 3 {\n\t\tt.Fatal(sum{got}.String())\n\t}\n}\n" + sub
+
+	funcs, problem := covered(golang.Go{}, LoadConfig(), root, ".", "calc_test.go", edit)
+
+	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
+		t.Errorf("got %v, problem %q; want [Add]: what the changed TestAdd ran", funcs, problem)
+	}
+}
+
 // ranTargets are the functions the tests an edit adds ran (#97), not all
 // the package's tests.
 func TestRanTargetsAddedTests(t *testing.T) {
