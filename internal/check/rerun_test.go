@@ -227,6 +227,7 @@ func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
 	t.Parallel()
 	c := LoadConfig()
 	c.testTimeout = "1s"
+	c.Until = time.Now().Add(time.Second) // the check's deadline kills it, not the 10 s watchdog grace
 
 	r, cause, _, err := runTests(sleeps{}, c, t.TempDir(), []lang.Unit{{Package: "p", Test: "TestP"}})
 
