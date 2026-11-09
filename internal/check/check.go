@@ -231,7 +231,7 @@ func copyIgnored(l lang.Language, root, dst string) {
 func baseGreen(l lang.Language, c Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(l, root, lang.Production) {
-		show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(f))
+		show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(f)) // from root, not the repo's top
 		show.Dir = root
 		head, _ := show.Output() // a new file: none
 		base[f] = string(head)
