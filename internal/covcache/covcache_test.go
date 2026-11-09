@@ -300,14 +300,18 @@ func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 // #237): the stale ones, the failed ones, and for a package the map cannot
 // answer for (fallback) or that links other packages than at HEAD, its
 // importers' tests whole plus the units that ran their code (a program run
-// as a child, #194); nil for all. The dependency tree is listed only when a
-// fallback or an import change needs it.
+// as a child, #194), none of a package that runs whole (#473); nil for all.
+// The dependency tree is listed only when a fallback or an import change
+// needs it.
 func TestAffected(t *testing.T) {
-	// calc/app (dir app) imports calc and calc/sub; TestCLI ran app's code.
+	// calc/app (dir app) imports calc and calc/sub; its TestCLI ran app's
+	// code, and so did calc's TestRunsApp (app as a child, #194).
 	base := func() Cache {
 		c := cached()
 		c.Map.Packages["calc/app"] = "app"
-		c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc/app", Test: "TestCLI", Ran: []lang.Block{{File: "app/main.go", From: 5, To: 5}}})
+		c.Map.Units = append(c.Map.Units,
+			lang.Unit{Package: "calc/app", Test: "TestCLI", Ran: []lang.Block{{File: "app/main.go", From: 5, To: 5}}},
+			lang.Unit{Package: "calc", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.go", From: 5, To: 5}}})
 		c.Deps = map[string][]string{"calc": nil, "calc/app": {"calc", "calc/sub"}, "calc/sub": nil}
 		return c
 	}
@@ -336,13 +340,13 @@ func TestAffected(t *testing.T) {
 		{"a failed unit runs again", func(c *Cache) { c.Map.Units[0].Failed = true }, func(*Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
 		{"no units in the map", func(c *Cache) { c.Map.Units = nil }, func(*Tree) {}, headDeps, nil, false},
 		{"the map is rebuilt", func(c *Cache) { delete(c.Map.Packages, "calc") }, func(n *Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
-		{"fallback: its importers whole and the units that ran them", func(*Cache) {}, skeleton, headDeps,
-			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc/app:TestCLI"}, true},
+		{"fallback: its importers whole and the other units that ran them", func(*Cache) {}, skeleton, headDeps,
+			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc:TestRunsApp"}, true},
 		{"imports changed, same links", func(*Cache) {}, imports, headDeps, []string{}, true},
 		{"imports changed, same links in another order", func(*Cache) {}, imports,
 			map[string][]string{"calc": nil, "calc/app": {"calc/sub", "calc", "calc"}, "calc/sub": nil}, []string{}, true},
-		{"relinked: its tests whole and the units that ran it", func(*Cache) {}, imports,
-			map[string][]string{"calc": nil, "calc/app": {"calc"}, "calc/sub": nil}, []string{"calc/app:", "calc/app:TestCLI"}, true},
+		{"relinked: its tests whole and the other units that ran it", func(*Cache) {}, imports,
+			map[string][]string{"calc": nil, "calc/app": {"calc"}, "calc/sub": nil}, []string{"calc/app:", "calc:TestRunsApp"}, true},
 		{"the dependency tree cannot be listed", func(*Cache) {}, imports, nil, nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
