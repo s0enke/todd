@@ -32,8 +32,8 @@ func TestOverImplementedSurvivors(t *testing.T) {
 	}
 	readCorpus(t, filepath.Join(corpus, "catalogue.yaml"), &catalogue)
 	var ids []string
-	for id := range catalogue {
-		if strings.HasPrefix(id, "over-implemented/") {
+	for id, sc := range catalogue {
+		if strings.HasPrefix(id, "over-implemented/") && (len(sc.Languages) == 0 || slices.Contains(sc.Languages, "go")) {
 			ids = append(ids, id)
 		}
 	}

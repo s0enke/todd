@@ -15,4 +15,9 @@ final class Calc
         }
         return $a - $b;
     }
+
+    public static function mul(int $a, int $b): int
+    {
+        return $a * $b;
+    }
 }

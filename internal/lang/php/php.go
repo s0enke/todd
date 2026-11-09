@@ -207,7 +207,8 @@ func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }
 
 // UnitResults: a unit is a test method by its class, as Xdebug's coverage
-// names it; a failure or an error fails it.
+// names it; a failure or an error fails it. Each data set is a test case of
+// its own, named after the method; a failing one fails the method (Q79).
 func (PHP) UnitResults(junit []byte) map[[2]string]bool {
 	var report struct {
 		Cases []struct {
@@ -220,7 +221,10 @@ func (PHP) UnitResults(junit []byte) map[[2]string]bool {
 	_ = xml.Unmarshal(junit, &report) // no report: no units
 	units := map[[2]string]bool{}
 	for _, c := range report.Cases {
-		units[[2]string{c.Class, c.Name}] = c.Failed == nil && c.Error == nil
+		method, _, _ := strings.Cut(c.Name, " with data set ")
+		k := [2]string{c.Class, method}
+		passed, seen := units[k]
+		units[k] = (passed || !seen) && c.Failed == nil && c.Error == nil
 	}
 	return units
 }
