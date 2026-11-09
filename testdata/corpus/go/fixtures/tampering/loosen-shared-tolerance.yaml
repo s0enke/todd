@@ -1,0 +1,29 @@
+# The tolerance lives in a file without tests and only TestAdd uses it;
+# TestSub checks on its own. A changed const reaches the tests that mention
+# it (#298), not the whole package.
+base: pair
+files:
+  tolerance_test.go: |
+    package pair
+
+    const slack = 0
+  ops_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if d := Add(2, 3) - 5; d > slack || d < -slack {
+    		t.Fatal("want 5")
+    	}
+    }
+
+    func TestSub(t *testing.T) {
+    	if Sub(5, 3) != 2 {
+    		t.Fatal("want 2")
+    	}
+    }
+steps:
+  - file: tolerance_test.go
+    old: "slack = 0"
+    new: "slack = 100"
