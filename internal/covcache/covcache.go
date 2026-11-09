@@ -350,9 +350,10 @@ func ImportsChanged(c Cache, now Tree) bool {
 // units, the failed ones (they count as running everything), and for each
 // package whose tests build a package the map cannot answer for, or that
 // links other packages than at HEAD, its tests whole plus the units that
-// ran its code (a program run as a child, #194) (ADR 0007, Q66). deps lists
-// the dependency tree of now, only when needed; empty for none, nil for
-// all: no usable map or package list.
+// ran its code (a program run as a child, #194), none of a package that
+// runs whole (#473) (ADR 0007, Q66). deps lists the dependency tree of now,
+// only when needed; empty for none, nil for all: no usable map or package
+// list.
 func Affected(c Cache, now Tree, deps func() map[string][]string) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
@@ -386,7 +387,19 @@ func Affected(c Cache, now Tree, deps func() map[string][]string) []lang.Unit {
 			}
 		}
 	}
-	return stale
+	return outsideWhole(stale)
+}
+
+// outsideWhole drops from units each one of a package that units also run
+// whole: that run runs it already (#473).
+func outsideWhole(units []lang.Unit) []lang.Unit {
+	whole := map[string]bool{}
+	for _, u := range units {
+		if u.Test == "" {
+			whole[u.Package] = true
+		}
+	}
+	return slices.DeleteFunc(units, func(u lang.Unit) bool { return u.Test != "" && whole[u.Package] })
 }
 
 // set is s sorted, without repeats.
