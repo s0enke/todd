@@ -853,6 +853,39 @@ func TestCheckTreeOfLastCommit(t *testing.T) {
 	}
 }
 
+// A project in a subdir of its git repo reads HEAD's files from the project
+// root, not the repo root: a checkpoint judges the changed lines only, not
+// untested code it did not touch.
+func TestCheckTreeProjectInSubdir(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	prod := prodAdd + "\nfunc Mul(a, b int) int {\n\treturn a * b\n}\n"
+	dir := gitRepo(t, map[string]string{"sub/go.mod": fixtureGoMod, "sub/calc.go": prod, "sub/calc_test.go": test})
+	write(t, filepath.Join(dir, "sub", "calc.go"), strings.Replace(prod, "a + b", "b + a", 1))
+
+	got := check.CheckTree(golang.Go{}, check.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
+
+	if got.Verdict != "allow" {
+		t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// In a subdir project, changed tests run on the base's production code as
+// HEAD has it there: they pass, so the change is a refactor (Q75).
+func TestCheckTreeProjectInSubdirBaseGreen(t *testing.T) {
+	t.Parallel()
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	dir := gitRepo(t, map[string]string{"sub/go.mod": fixtureGoMod, "sub/calc.go": prodAdd, "sub/calc_test.go": test})
+	write(t, filepath.Join(dir, "sub", "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
+	write(t, filepath.Join(dir, "sub", "calc.go"), strings.Replace(prodAdd, "a + b", "b + a", 1))
+
+	got := check.CheckTree(golang.Go{}, check.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
+
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
 // A base or a tree git does not know is todd's error (#280).
 func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 	t.Parallel()

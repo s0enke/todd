@@ -13,9 +13,10 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// headFile is file as it is at git HEAD in root.
+// headFile is file as it is at git HEAD in root. "./" reads file from root,
+// which may be a subdir of the repo.
 func headFile(root, file string) ([]byte, error) {
-	show := exec.Command("git", "show", "HEAD:"+filepath.ToSlash(file))
+	show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
 }
