@@ -124,12 +124,13 @@ type Vendored interface {
 	Vendor() (dir, lock string)
 }
 
-// Additive is an adapter that tells a test edit that only adds declarations
-// next to the tests (#298).
+// Additive is an adapter that tells what a test edit changes next to the
+// tests (#298).
 type Additive interface {
-	// OnlyAdds: new keeps everything in the test file old but its tests and
-	// adds only declarations no old test can use.
-	OnlyAdds(old, new []byte) (bool, error)
+	// NonTestChanges: the lines, in the test file old, of the helpers the
+	// edit to new changes or removes, and whether it changes anything else
+	// than adding declarations no old test can use (other).
+	NonTestChanges(old, new []byte) (helpers map[int]bool, other bool, err error)
 }
 
 // Language is a language adapter.

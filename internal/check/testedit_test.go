@@ -1,6 +1,7 @@
 package check
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -112,7 +113,8 @@ func TestCoveredWholePackage(t *testing.T) {
 
 // An edit that adds a helper type and an import next to the tests and
 // changes one test mutates only what that test ran (#298), not the whole
-// package.
+// package. With no changed helper it needs no coverage map: one that can't
+// be read changes nothing.
 func TestCoveredAddedHelper(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	sub := "\nfunc TestSub(t *testing.T) {\n\t_ = Sub(3, 2)\n}\n"
@@ -124,10 +126,67 @@ func TestCoveredAddedHelper(t *testing.T) {
 	edit := "package calc\n\nimport (\n\t\"strconv\"\n\t\"testing\"\n)\n\ntype sum struct{ n int }\n\nfunc (s sum) String() string { return strconv.Itoa(s.n) }\n" +
 		"\nfunc TestAdd(t *testing.T) {\n\tif got := Add(1, 2); got != 3 {\n\t\tt.Fatal(sum{got}.String())\n\t}\n}\n" + sub
 
-	funcs, problem := covered(golang.Go{}, LoadConfig(), root, ".", "calc_test.go", edit)
+	funcs, problem := covered(mapFails{}, LoadConfig(), root, ".", "calc_test.go", edit)
 
 	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
 		t.Errorf("got %v, problem %q; want [Add]: what the changed TestAdd ran", funcs, problem)
+	}
+}
+
+// A changed helper in a file without tests mutates what the tests that ran
+// it ran (#298): only TestAdd uses eq, TestSub checks on its own.
+func TestCoveredChangedHelper(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := committed(t, map[string]string{
+		"go.mod":          "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":         "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
+		"helpers_test.go": "package calc\n\nimport \"testing\"\n\nfunc eq(t *testing.T, got, want int) {\n\tif got != want {\n\t\tt.Fatal(\"wrong\")\n\t}\n}\n",
+		"calc_test.go":    "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { eq(t, Add(1, 2), 3) }\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n",
+	})
+	weak := "package calc\n\nimport \"testing\"\n\nfunc eq(t *testing.T, got, want int) {\n\tif got != want {\n\t\tt.Log(\"wrong\")\n\t}\n}\n"
+
+	// Without the map todd can't tell which tests reach eq: a problem, not
+	// a scope without them. First, before a map is stored.
+	if funcs, problem := covered(mapFails{}, LoadConfig(), root, ".", "helpers_test.go", weak); problem == "" {
+		t.Errorf("got %v and no problem; want one: the coverage map failed", funcs)
+	}
+	funcs, problem := covered(golang.Go{}, LoadConfig(), root, ".", "helpers_test.go", weak)
+
+	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
+		t.Errorf("got %v, problem %q; want [Add]: what TestAdd, which ran eq, ran", funcs, problem)
+	}
+}
+
+// mapFails is Go whose coverage map can't be read.
+type mapFails struct{ golang.Go }
+
+func (mapFails) ParseUnits([]byte) (lang.CoverageMap, error) {
+	return lang.CoverageMap{}, errors.ErrUnsupported
+}
+
+// In a package without production code, a changed helper mutates what the
+// tests that ran it ran (#298), not what all the package's tests ran.
+func TestRanTargetsChangedHelper(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
+	writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
+	e2e := func(fail string) string {
+		return "package e2e\n\nimport \"testing\"\n\nfunc check(t *testing.T, ok bool) {\n\tif !ok {\n\t\tt." + fail + "(\"wrong\")\n\t}\n}\n\nfunc TestAdd(t *testing.T) { check(t, true) }\n\nfunc TestNeg(t *testing.T) {}\n"
+	}
+	writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e("Fatal"))
+	cov := lang.CoverageMap{
+		Packages: map[string]string{"example.com/calc/e2e": "e2e"},
+		Units: []lang.Unit{
+			{Package: "example.com/calc/e2e", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}, {File: "e2e/e2e_test.go", From: 6, To: 6}}},
+			{Package: "example.com/calc/e2e", Test: "TestNeg", Ran: []lang.Block{{File: "neg/neg.go", From: 4, To: 4}}},
+		},
+	}
+
+	targets, _ := ranTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("Log"))
+
+	if len(targets) != 1 || !slices.Equal(targets["."].Funcs, []string{"Add"}) {
+		t.Errorf("got %v, want only Add: what TestAdd, which ran check, ran", targets)
 	}
 }
 

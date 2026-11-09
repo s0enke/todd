@@ -128,6 +128,26 @@ func TestRanBy(t *testing.T) {
 	}
 }
 
+// Reaching are the top-level tests of a package whose units ran a block on
+// the given lines of a file (#224, #298): the tests that reach a helper
+// there, each once.
+func TestReaching(t *testing.T) {
+	units := []lang.Unit{
+		{Package: "calc", Test: "TestA", Ran: []lang.Block{{File: "helpers_test.go", From: 6, To: 8}}},
+		{Package: "calc", Test: "TestA/row", Ran: []lang.Block{{File: "helpers_test.go", From: 7, To: 7}}},
+		{Package: "calc", Test: "TestB", Ran: []lang.Block{{File: "ops.go", From: 6, To: 6}}},
+		{Package: "calc", Test: "TestC", Ran: []lang.Block{{File: "helpers_test.go", From: 12, To: 12}}},
+		{Package: "other", Test: "TestD", Ran: []lang.Block{{File: "helpers_test.go", From: 6, To: 6}}},
+		{Package: "calc", Test: "TestE", Ran: []lang.Block{{File: "./helpers_test.go", From: 7, To: 7}}},
+	}
+
+	got := Reaching(units, "calc", "helpers_test.go", map[int]bool{6: true, 7: true, 8: true})
+
+	if want := []string{"TestA", "TestE"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // A map is green once some unit ran and none failed (#193).
 func TestGreen(t *testing.T) {
 	passed := lang.Unit{Package: "calc", Test: "TestAdd"}
