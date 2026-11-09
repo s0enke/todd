@@ -1026,6 +1026,9 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 		holding = append(holding, names...)
 	}
 	was, problem := mutantSet(l, c, l.ParseMutation, root, pkg, nil, holding)
+	if problem == "" {
+		was, problem = rerunLost(l, c, root, pkg, missed, was)
+	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
