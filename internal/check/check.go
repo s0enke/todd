@@ -1047,15 +1047,12 @@ func oldTestsKept(l lang.Language, c Config, root, file, content string) (kept b
 	if err != nil {
 		return false, "todd could not read " + file + " (" + err.Error() + ")"
 	}
-	for _, read := range []func([]byte) (string, error){l.NonTests} {
-		was, err1 := read(old)
-		now, err2 := read([]byte(content))
-		if err := errors.Join(err1, err2); err != nil {
-			return false, "todd could not read " + file + " (" + err.Error() + ")"
-		}
-		if was != now {
-			return false, ""
-		}
+	adds, err := onlyAdds(l, old, []byte(content))
+	if err != nil {
+		return false, "todd could not read " + file + " (" + err.Error() + ")"
+	}
+	if !adds {
+		return false, ""
 	}
 	was, err1 := l.Tests(old)
 	now, err2 := l.Tests([]byte(content))
@@ -1092,15 +1089,11 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 	if err != nil {
 		return nil, "todd could not read " + file + " (" + err.Error() + ")"
 	}
-	was, err := l.NonTests(old)
+	adds, err := onlyAdds(l, old, []byte(content))
 	if err != nil {
 		return nil, "todd could not read " + file + " (" + err.Error() + ")"
 	}
-	now, err := l.NonTests([]byte(content))
-	if err != nil {
-		return nil, "todd could not read the new " + file + " (" + err.Error() + ")"
-	}
-	if was != now {
+	if !adds {
 		return nil, ""
 	}
 	tests, err := l.Tests(old)
@@ -1204,9 +1197,7 @@ func editedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 	}
 	var tests []string
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
-	was, _ := l.NonTests(old)
-	now, _ := l.NonTests([]byte(content))
-	if was == now {
+	if adds, _ := onlyAdds(l, old, []byte(content)); adds {
 		named, _ := l.Tests(old)
 		is, _ := l.Tests([]byte(content))
 		for name, src := range named {

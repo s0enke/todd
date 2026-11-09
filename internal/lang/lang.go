@@ -124,6 +124,14 @@ type Vendored interface {
 	Vendor() (dir, lock string)
 }
 
+// Additive is an adapter that tells a test edit that only adds declarations
+// next to the tests (#298).
+type Additive interface {
+	// OnlyAdds: new keeps everything in the test file old but its tests and
+	// adds only declarations no old test can use.
+	OnlyAdds(old, new []byte) (bool, error)
+}
+
 // Language is a language adapter.
 type Language interface {
 	// Classify says what the file at path is.
