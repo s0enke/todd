@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // covered mutates the whole package (nil), with no coverage run, for an
@@ -27,7 +28,7 @@ func TestCoveredWholePackage(t *testing.T) {
 			root := t.TempDir()
 			writeFile(t, filepath.Join(root, "calc_test.go"), old)
 
-			funcs, problem := covered(golang.Go{}, Config{}, root, ".", c.file, c.content)
+			funcs, problem := covered(golang.Go{}, runner.Config{}, root, ".", c.file, c.content)
 
 			if funcs != nil || problem != "" {
 				t.Errorf("got %v, problem %q; want nil, the whole package", funcs, problem)
@@ -51,7 +52,7 @@ func TestCoveredAddedHelper(t *testing.T) {
 	edit := "package calc\n\nimport (\n\t\"strconv\"\n\t\"testing\"\n)\n\ntype sum struct{ n int }\n\nfunc (s sum) String() string { return strconv.Itoa(s.n) }\n" +
 		"\nfunc TestAdd(t *testing.T) {\n\tif got := Add(1, 2); got != 3 {\n\t\tt.Fatal(sum{got}.String())\n\t}\n}\n" + sub
 
-	funcs, problem := covered(mapFails{}, LoadConfig(), root, ".", "calc_test.go", edit)
+	funcs, problem := covered(mapFails{}, runner.LoadConfig(), root, ".", "calc_test.go", edit)
 
 	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
 		t.Errorf("got %v, problem %q; want [Add]: what the changed TestAdd ran", funcs, problem)
@@ -73,10 +74,10 @@ func TestCoveredChangedHelper(t *testing.T) {
 
 	// Without the map todd can't tell which tests reach eq: a problem, not
 	// a scope without them. First, before a map is stored.
-	if funcs, problem := covered(mapFails{}, LoadConfig(), root, ".", "helpers_test.go", weak); problem == "" {
+	if funcs, problem := covered(mapFails{}, runner.LoadConfig(), root, ".", "helpers_test.go", weak); problem == "" {
 		t.Errorf("got %v and no problem; want one: the coverage map failed", funcs)
 	}
-	funcs, problem := covered(golang.Go{}, LoadConfig(), root, ".", "helpers_test.go", weak)
+	funcs, problem := covered(golang.Go{}, runner.LoadConfig(), root, ".", "helpers_test.go", weak)
 
 	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
 		t.Errorf("got %v, problem %q; want [Add]: what TestAdd, which ran eq, ran", funcs, problem)
@@ -119,7 +120,7 @@ func TestCoveredChangedConst(t *testing.T) {
 				"calc_test.go":  tests,
 			})
 
-			funcs, problem := covered(golang.Go{}, LoadConfig(), root, ".", "slack_test.go", slackTest("100", "want zero")+c.extra)
+			funcs, problem := covered(golang.Go{}, runner.LoadConfig(), root, ".", "slack_test.go", slackTest("100", "want zero")+c.extra)
 
 			if problem != "" || !slices.Equal(funcs, c.want) {
 				t.Errorf("got %v, problem %q; want %v", funcs, problem, c.want)
@@ -158,7 +159,7 @@ func TestAddedKillsRunsAddedTestsAlone(t *testing.T) {
 	var runs [][]lang.Unit
 	l := recorded{mu: &sync.Mutex{}, runs: &runs}
 
-	kills, problem := addedKills(l, LoadConfig(), root, "calc_test.go", old+"\nfunc TestTwice(t *testing.T) {\n\tif Double(3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n")
+	kills, problem := addedKills(l, runner.LoadConfig(), root, "calc_test.go", old+"\nfunc TestTwice(t *testing.T) {\n\tif Double(3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n")
 
 	if problem != "" || len(kills) == 0 {
 		t.Fatalf("kills %v, problem %q; want TestTwice's kills", kills, problem)
@@ -176,7 +177,7 @@ func TestAddedKillsCoverageMapFails(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := committed(t, map[string]string{"calc.go": "package calc\n"})
 
-	kills, problem := addedKills(golang.Go{}, LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestNew(t *testing.T) {}\n")
+	kills, problem := addedKills(golang.Go{}, runner.LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestNew(t *testing.T) {}\n")
 
 	if problem == "" {
 		t.Errorf("kills %v; want a problem: no coverage map without go.mod", kills)

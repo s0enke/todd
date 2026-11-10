@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // parallel calls every job, at most limit at a time, and as many as that
@@ -16,7 +18,7 @@ func TestParallelRunsUpToLimit(t *testing.T) {
 	ran := make([]bool, n)
 	full := make(chan struct{})
 	var once sync.Once
-	parallel(n, limit, func(i int) {
+	runner.Parallel(n, limit, func(i int) {
 		mu.Lock()
 		active++
 		most = max(most, active)

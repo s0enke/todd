@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A changed statement no test runs is denied before any mutation, naming
@@ -47,7 +48,7 @@ func TestUnrunChangedStatementDenied(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": c.head["calc.go"], "calc_test.go": c.head["calc_test.go"]})
 
-			got := Check(golang.Go{}, LoadConfig(), root, "calc.go", c.edit)
+			got := Check(golang.Go{}, runner.LoadConfig(), root, "calc.go", c.edit)
 
 			if got != c.verdict {
 				t.Errorf("got %+v, want %+v", got, c.verdict)

@@ -10,17 +10,18 @@ import (
 
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // ConfigFrom reads the config from KEY=VALUE pairs instead of the process
 // env (#174): in-process checks in parallel each get their own.
 func TestConfigFrom(t *testing.T) {
-	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=7s", "TODD_MUTATION_TIMEOUT=3s", "TODD_EXEC=env X=1", "TODD_DEADLINE=8s", "TODD_CACHE=/srv/todd-cache"})
-	if c.testTimeout != "7s" || c.mutationTimeout != "3s" || c.ExecPrefix != "env X=1" || c.deadline != "8s" || c.cache != "/srv/todd-cache" || len(c.Env) != 0 {
+	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=7s", "TODD_MUTATION_TIMEOUT=3s", "TODD_EXEC=env X=1", "TODD_DEADLINE=8s", "TODD_CACHE=/srv/todd-cache"})
+	if c.TestTimeout != "7s" || c.MutationTimeout != "3s" || c.ExecPrefix != "env X=1" || c.Deadline != "8s" || c.Cache != "/srv/todd-cache" || len(c.Env) != 0 {
 		t.Errorf("got %+v", c)
 	}
 	// 9m: below the plugin's 600 s hook timeout (TestProjectHooksMatchPluginHooks).
-	if d := ConfigFrom(nil); d.testTimeout != "5m" || d.mutationTimeout != "4m" || d.ExecPrefix != "" || d.deadline != "9m" {
+	if d := runner.ConfigFrom(nil); d.TestTimeout != "5m" || d.MutationTimeout != "4m" || d.ExecPrefix != "" || d.Deadline != "9m" {
 		t.Errorf("defaults: got %+v", d)
 	}
 }
@@ -28,7 +29,7 @@ func TestConfigFrom(t *testing.T) {
 // Other pairs go to every tool run, e.g. a marker file a fixture's test
 // writes.
 func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
-	c := ConfigFrom([]string{"MARK=hello"})
+	c := runner.ConfigFrom([]string{"MARK=hello"})
 
 	out, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo $MARK"})
 
@@ -41,7 +42,7 @@ func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
 // (#75), also when it ends early.
 func TestCheckAppendsMetricsLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := ConfigFrom([]string{"TODD_METRICS=" + path})
+	c := runner.ConfigFrom([]string{"TODD_METRICS=" + path})
 
 	Check(nil, c, t.TempDir(), "calc.go", "")
 
@@ -60,7 +61,7 @@ func TestCheckAppendsMetricsLine(t *testing.T) {
 func TestCheckAppendsToLogFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log.jsonl")
 
-	Check(nil, ConfigFrom(nil).LogTo(path), t.TempDir(), "calc.go", "")
+	Check(nil, runner.ConfigFrom(nil).LogTo(path), t.TempDir(), "calc.go", "")
 
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), `"msg":"check","file":"calc.go","verdict":"deny","cause":"todd-error"`) {
@@ -71,7 +72,7 @@ func TestCheckAppendsToLogFile(t *testing.T) {
 // A checkpoint appends one line too, with its base instead of a file.
 func TestCheckTreeAppendsMetricsLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := ConfigFrom([]string{"TODD_METRICS=" + path})
+	c := runner.ConfigFrom([]string{"TODD_METRICS=" + path})
 
 	CheckTree(nil, c, t.TempDir(), "HEAD")
 
@@ -88,7 +89,7 @@ func TestCheckTreeAppendsMetricsLine(t *testing.T) {
 // A TODD_DEADLINE that is no duration denies every edit, before anything
 // runs: without it no check can end in time (#82).
 func TestBadDeadlineDenied(t *testing.T) {
-	c := ConfigFrom([]string{"TODD_DEADLINE=soon"})
+	c := runner.ConfigFrom([]string{"TODD_DEADLINE=soon"})
 
 	v := Check(golang.Go{}, c, t.TempDir(), "notes.txt", "")
 
@@ -104,8 +105,8 @@ func TestNoLanguageDenied(t *testing.T) {
 	root := committed(t, map[string]string{"calc.go": "package calc\n"})
 
 	for name, v := range map[string]judge.Verdict{
-		"check":      Check(nil, LoadConfig(), root, "calc.go", "package calc\n\nvar x = 1\n"),
-		"check-tree": CheckTree(nil, LoadConfig(), root, "HEAD"),
+		"check":      Check(nil, runner.LoadConfig(), root, "calc.go", "package calc\n\nvar x = 1\n"),
+		"check-tree": CheckTree(nil, runner.LoadConfig(), root, "HEAD"),
 	} {
 		if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "project root") {
 			t.Errorf("%s: got %+v, want deny todd-error naming the project root", name, v)

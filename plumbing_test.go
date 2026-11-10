@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Plumbing tests run `todd check` in-process (#174, Q65) on a temp git repo
@@ -789,7 +790,7 @@ func TestCheckTreeOfStagedTree(t *testing.T) {
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
 	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1)) // unstaged: red
 
-	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(append(corpusEnv, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)), dir, "HEAD", "HEAD^{tree}")
+	got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(append(corpusEnv, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)), dir, "HEAD", "HEAD^{tree}")
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
@@ -804,7 +805,7 @@ func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test, ".gitignore": "limit.txt\n"})
 	write(t, filepath.Join(dir, "limit.txt"), "5")
 
-	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, "HEAD", "HEAD^{tree}")
+	got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(corpusEnv), dir, "HEAD", "HEAD^{tree}")
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
@@ -817,7 +818,7 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	t.Parallel()
 	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	c := check.ConfigFrom(corpusEnv)
+	c := runner.ConfigFrom(corpusEnv)
 
 	check.CheckTreeOf(golang.Go{}, c, dir, "HEAD", "HEAD^{tree}")
 	head, ok := covcache.LoadHead(dir)
@@ -846,7 +847,7 @@ func TestCheckTreeOfLastCommit(t *testing.T) {
 	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "red")
 	write(t, filepath.Join(dir, "calc_test.go"), test)
 
-	got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, "HEAD^", "HEAD")
+	got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(corpusEnv), dir, "HEAD^", "HEAD")
 
 	if got.Verdict != "deny" || got.Cause != "red" {
 		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
@@ -863,7 +864,7 @@ func TestCheckTreeProjectInSubdir(t *testing.T) {
 	dir := gitRepo(t, map[string]string{"sub/go.mod": fixtureGoMod, "sub/calc.go": prod, "sub/calc_test.go": test})
 	write(t, filepath.Join(dir, "sub", "calc.go"), strings.Replace(prod, "a + b", "b + a", 1))
 
-	got := check.CheckTree(golang.Go{}, check.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
+	got := check.CheckTree(golang.Go{}, runner.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
@@ -879,7 +880,7 @@ func TestCheckTreeProjectInSubdirBaseGreen(t *testing.T) {
 	write(t, filepath.Join(dir, "sub", "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
 	write(t, filepath.Join(dir, "sub", "calc.go"), strings.Replace(prodAdd, "a + b", "b + a", 1))
 
-	got := check.CheckTree(golang.Go{}, check.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
+	got := check.CheckTree(golang.Go{}, runner.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)
@@ -892,7 +893,7 @@ func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
 	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
 	for _, args := range [][2]string{{"nope", "HEAD^{tree}"}, {"HEAD", "nope"}} {
-		got := check.CheckTreeOf(golang.Go{}, check.ConfigFrom(corpusEnv), dir, args[0], args[1])
+		got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(corpusEnv), dir, args[0], args[1])
 
 		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
 			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
@@ -926,7 +927,7 @@ func TestPHPCheckpointSkipsChangedLock(t *testing.T) {
 	dir := gitRepo(t, map[string]string{"composer.json": "{}\n", "composer.lock": "{}\n", "src/Calc.php": "<?php\n"})
 	write(t, filepath.Join(dir, "composer.lock"), "{\"packages\": []}\n")
 
-	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, "TODD_EXEC=false")), dir, "HEAD")
+	got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, "TODD_EXEC=false")), dir, "HEAD")
 
 	if got.Verdict != "allow" || got.Cause != "skipped" || !strings.Contains(got.Reason, "composer.lock") {
 		t.Errorf("got %s %q (%s), want allow skipped naming composer.lock", got.Verdict, got.Cause, got.Reason)
@@ -942,7 +943,7 @@ func TestPHPShadowCopyLeavesOutVendor(t *testing.T) {
 	write(t, filepath.Join(dir, "vendor", "autoload.php"), "<?php\n")
 	prefix := `TODD_EXEC=[ ! -e vendor ] && echo '<testsuites><testsuite tests="1"/></testsuites>' && exit 0;`
 
-	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, prefix)), dir, "HEAD")
+	got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, prefix)), dir, "HEAD")
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)

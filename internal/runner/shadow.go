@@ -63,7 +63,7 @@ func CopyTree(src, dst string, vendor ...string) error {
 }
 
 // ShadowWith copies root to a new shadow copy, with each of files (relative
-// path -> content) set, and vendor (vendorOf) left out. The caller removes it.
+// path -> content) set, and vendor (VendorOf) left out. The caller removes it.
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
 	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {

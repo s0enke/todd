@@ -30,23 +30,23 @@ import (
 // root) get this new content? The project is never changed. A check that
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
 // timeout lets the edit through unjudged (#82).
-func Check(l lang.Language, c Config, root, file, content string) (verdict judge.Verdict) {
+func Check(l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
-	limit, err := time.ParseDuration(c.deadline)
+	limit, err := time.ParseDuration(c.Deadline)
 	if err != nil {
 		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
 	}
 	c.Until = time.Now().Add(limit)
-	c.outcomes = &outcomeCache{l: l, root: root}
+	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	c = withRoot(c, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.Until) {
-		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.deadline+"): raise it, and the hook's timeout above it")
+		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline+"): raise it, and the hook's timeout above it")
 	}
 	return v
 }
@@ -54,7 +54,7 @@ func Check(l lang.Language, c Config, root, file, content string) (verdict judge
 // withRoot is c that gives the exec prefix the project root as TODD_ROOT,
 // e.g. to mount vendor/ into the shadow copy (#287). A root c has stays:
 // CheckTreeOf's project, not its worktree (#280).
-func withRoot(c Config, root string) Config {
+func withRoot(c runner.Config, root string) runner.Config {
 	if slices.ContainsFunc(c.Env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") }) {
 		return c
 	}
@@ -66,7 +66,7 @@ func withRoot(c Config, root string) Config {
 // CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
 // (git write-tree), against base (#280): in a git worktree of base that holds
 // tree's files. The project at root is never changed.
-func CheckTreeOf(l lang.Language, c Config, root, base, tree string) judge.Verdict {
+func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
 	dir, done, problem := worktree(root, base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -93,7 +93,7 @@ func CheckTreeOf(l lang.Language, c Config, root, base, tree string) judge.Verdi
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verdict) {
+func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
@@ -104,7 +104,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c
 		c.Stdin = stdin
-		stdout, _, _, err := c.Run(root, c.testTimeout, argv)
+		stdout, _, _, err := c.Run(root, c.TestTimeout, argv)
 		return stdout, err
 	})
 	verify := exec.Command("git", "rev-parse", "--verify", base)
@@ -148,7 +148,7 @@ func CheckTree(l lang.Language, c Config, root, base string) (verdict judge.Verd
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
 // changed test file, as an edit to a git worktree of the base. ponytail: a
 // deleted test file and dirty files of other kinds are not in that worktree.
-func testsSinceBase(l lang.Language, c Config, root string) judge.Verdict {
+func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(l, root, lang.Test)
 	if len(tests) == 0 {
 		return judge.Allow("green")
@@ -194,7 +194,7 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 // in a git worktree of HEAD, as on a clean tree. A problem leaves it out:
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
-func headMap(l lang.Language, c Config, root string) {
+func headMap(l lang.Language, c runner.Config, root string) {
 	if _, ok := covcache.LoadHead(root); ok {
 		return
 	}
@@ -218,7 +218,7 @@ func headMap(l lang.Language, c Config, root string) {
 func copyIgnored(l lang.Language, root, dst string) {
 	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
 	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
-		if p = strings.TrimSuffix(p, "/"); !slices.Contains(vendorOf(l), p) {
+		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			_ = runner.CopyTree(filepath.Join(root, p), filepath.Join(dst, p))
 		}
 	}
@@ -229,7 +229,7 @@ func copyIgnored(l lang.Language, root, dst string) {
 // checks after it report it. ponytail: a new production file is emptied, not
 // removed; an empty file that builds reads as absent, one that does not is
 // red, as a test of missing code is.
-func baseGreen(l lang.Language, c Config, root string) bool {
+func baseGreen(l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(l, root, lang.Production) {
 		show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(f)) // from root, not the repo's top
@@ -241,7 +241,7 @@ func baseGreen(l lang.Language, c Config, root string) bool {
 	return s.Result == lang.Green
 }
 
-func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verdict {
+func checkEdit(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
@@ -264,14 +264,14 @@ func checkEdit(l lang.Language, c Config, root, file, content string) judge.Verd
 // PrintResult prints the test result of the project at dir as JSON. The
 // tests run in a shadow copy, so the analysis never touches the project.
 // A problem goes to stderr as the hook's reason, exit 1.
-func PrintResult(l lang.Language, c Config, dir string) {
+func PrintResult(l lang.Language, c runner.Config, dir string) {
 	problem := ""
 	if l == nil {
 		fmt.Fprintln(os.Stderr, "todd-error: todd found no project root at or above "+dir+": run todd inside a project (a go.mod marks one)")
 		os.Exit(1)
 	}
 	c = withRoot(c, dir)
-	shadow, err := runner.ShadowCopy(dir, vendorOf(l)...)
+	shadow, err := runner.ShadowCopy(dir, runner.VendorOf(l)...)
 	if err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
 	} else {
@@ -292,7 +292,7 @@ func PrintResult(l lang.Language, c Config, dir string) {
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(l lang.Language, c Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	after, problem := shadowUnits(l, c, root, map[string]string{file: content}, !green)
 	if problem != "" {
@@ -300,7 +300,7 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	}
 	o := judge.Transition(lang.Production, before, after)
 	if o.Next == judge.RunBeforeFailed {
-		_, results, problem := unitsResult(l, c, root, nil, judge.RerunBefore(before, after))
+		_, results, problem := runner.UnitsResult(l, c, root, nil, judge.RerunBefore(before, after))
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
@@ -321,7 +321,7 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 	}
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
-	cov, problem := testUnits(l, c, root, files)
+	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -354,7 +354,7 @@ func checkRed(l lang.Language, c Config, root, file, content string, before judg
 // lines keep accepts that no test detects, with files (path -> content) in
 // place: first each package's own tests, in a mutation run with mutated set
 // (files and what the run needs), then the tests that ran their lines.
-func survivors(l lang.Language, c Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func survivors(l lang.Language, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	left, problem := passOne(targets, l, c, root, mutated, keep)
 	if problem != "" {
 		return nil, problem
@@ -369,7 +369,7 @@ func survivors(l lang.Language, c Config, root string, files, mutated map[string
 // passOne are the mutants of targets (package dir -> functions) on lines
 // keep accepts that each package's own tests do not detect, in a mutation
 // run with mutated set (files and what the run needs).
-func passOne(targets map[string]cycle.Target, l lang.Language, c Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
@@ -420,8 +420,8 @@ func atStatement(l lang.Language, src []byte, m lang.Mutant) lang.Mutant {
 // test ran survives without a run. A mutant in an embedded file meets all
 // tests: a copy of it may run where coverage cannot see. At most GOMAXPROCS
 // runs at a time (default: one per CPU).
-func survivingAllTests(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
-	cov, problem := testUnits(l, c, root, files)
+func survivingAllTests(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
 		return nil, problem
 	}
@@ -464,17 +464,17 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 			set := maps.Clone(files)
 			set[filepath.Clean(m.File)] = mutated
 			if p.Alone != nil {
-				if o, ok := storedUnits(l, c, set, fulls[i].Rest); ok { // all its units at once, stored before the hint
+				if o, ok := runner.StoredUnits(l, c, set, fulls[i].Rest); ok { // all its units at once, stored before the hint
 					survives[i], detected[i] = o.Result == lang.Green, covcache.FirstFailed(fulls[i].Among, o.Units)
 					return
 				}
-				result, results, problem := unitsOutcome(l, unitsLimit(c, p.Alone), root, set, p.Alone)
+				result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
 				if problem != "" || result != lang.Green {
 					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
 					return
 				}
 			}
-			result, results, problem := unitsOutcome(l, unitsLimit(c, p.Rest), root, set, p.Rest)
+			result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
 			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
 		}()
 	}
@@ -500,74 +500,10 @@ func survivingAllTests(l lang.Language, c Config, root string, files map[string]
 	return left, ""
 }
 
-// testUnits is coverageMap without telling a timeout apart.
-func testUnits(l lang.Language, c Config, root string, files map[string]string) (lang.CoverageMap, string) {
-	m, _, problem := coverageMap(l, c, root, files)
-	return m, problem
-}
-
-// coverageMap runs each test unit alone with coverage in a shadow copy of
-// root (with files set) and returns the code each one ran. Any failure is
-// one problem: the map is all or nothing; timedOut says the run was killed
-// at the test timeout. The map is cached (#145): only the units the
-// changes since the cached map may affect run again.
-func coverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
-	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
-	if problem != "" {
-		return lang.CoverageMap{}, false, problem
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	now, err := covcache.Scan(shadow, l)
-	if err != nil {
-		return lang.CoverageMap{}, false, "todd could not read the shadow copy (" + err.Error() + ")"
-	}
-	cached, ok := covcache.Load(root)
-	var only []lang.Unit
-	if ok {
-		stale, all := covcache.Stale(cached, now)
-		if !all && len(stale) == 0 {
-			m := covcache.Moved(cached.Map, cached.Tree, now)
-			_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
-			return m, false, ""
-		}
-		if !all {
-			only = stale
-		}
-	}
-	a := l.Units(c.testTimeout, only)
-	werr := runner.WriteFiles(shadow, a.Files)
-	stdout, _, timedOut, err := c.Run(shadow, c.testTimeout, a.Argv)
-	cov, perr := l.ParseUnits(stdout)
-	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		return lang.CoverageMap{}, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
-	}
-	if only != nil {
-		var whole []string // packages re-run whole
-		for _, u := range only {
-			if u.Test == "" {
-				whole = append(whole, u.Package)
-			}
-		}
-		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
-	}
-	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
-	return cov, false, ""
-}
-
-// vendorOf is the folder of l's dependencies that the exec prefix mounts, for
-// shadowCopy; none if l is not lang.Vendored (#287).
-func vendorOf(l lang.Language) []string {
-	if v, ok := l.(lang.Vendored); ok {
-		dir, _ := v.Vendor()
-		return []string{dir}
-	}
-	return nil
-}
-
 // shadowResult runs the tests in a shadow copy of root, with files (relative
 // path -> content) set. The project is never changed. Only green needs every
 // test (Q59): red from the dirty tests is the answer.
-func shadowResult(l lang.Language, c Config, root string, files map[string]string) (r lang.Result, cause, problem string) {
+func shadowResult(l lang.Language, c runner.Config, root string, files map[string]string) (r lang.Result, cause, problem string) {
 	s, problem := shadowUnits(l, c, root, files, false)
 	return s.Result, s.Cause, problem
 }
@@ -575,13 +511,13 @@ func shadowResult(l lang.Language, c Config, root string, files map[string]strin
 // shadowUnits is shadowResult with whether each unit that ran passed. With
 // affected, red dirty tests do not end the runs: the affected tests run
 // too, so a production edit on red sees each test it breaks (Q67).
-func shadowUnits(l lang.Language, c Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
-	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
+func shadowUnits(l lang.Language, c runner.Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
+	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, dirtyTests(l, root, files)))
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, dirtyTests(l, root, files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
@@ -603,11 +539,11 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 	} else {
 		var r lang.Result
 		var cause string
-		r, cause, stdout, problem = testRun(l, c, shadow, units)
+		r, cause, stdout, problem = runner.Tests(l, c, shadow, units)
 		if units != nil && r == lang.Amber && cause == "zero-tests" {
 			// None of them is left, e.g. a package's last test deleted (#277):
 			// all tests say whether the project has any.
-			r, cause, stdout, problem = testRun(l, c, shadow, nil)
+			r, cause, stdout, problem = runner.Tests(l, c, shadow, nil)
 		}
 		maps.Copy(s.Units, l.UnitResults(stdout))
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
@@ -619,7 +555,7 @@ func shadowUnits(l lang.Language, c Config, root string, files map[string]string
 // affectedUnits are covcache.Affected for the code in shadow against root's
 // HEAD map (ADR 0007, Q66); empty for none, nil for all: no map of HEAD,
 // shadow unreadable, or no usable map or package list.
-func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
+func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	cached, ok := covcache.LoadHead(root)
 	if !ok {
 		return nil
@@ -633,8 +569,8 @@ func affectedUnits(l lang.Language, c Config, root, shadow string) []lang.Unit {
 
 // packageDeps is the adapter's dependency tree of the project in dir; nil if
 // it cannot be listed.
-func packageDeps(l lang.Language, c Config, dir string) map[string][]string {
-	stdout, _, _, err := c.Run(dir, c.testTimeout, l.DepsCommand())
+func packageDeps(l lang.Language, c runner.Config, dir string) map[string][]string {
+	stdout, _, _, err := c.Run(dir, c.TestTimeout, l.DepsCommand())
 	deps, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
 		return nil
@@ -646,14 +582,14 @@ func packageDeps(l lang.Language, c Config, dir string) map[string][]string {
 // the last commit's code (docs may differ, #294), and committed counts as
 // green (Q57): once its coverage map is built with no failed unit, it is
 // green without a run (#193).
-func beforeResult(l lang.Language, c Config, root string) (judge.State, string) {
+func beforeResult(l lang.Language, c runner.Config, root string) (judge.State, string) {
 	if cycle.CodeClean(l, root) {
-		m, timedOut, problem := coverageMap(l, c, root, nil)
+		m, timedOut, problem := runner.CoverageMap(l, c, root, nil)
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
 		if cached, ok := covcache.Load(root); ok && problem == "" {
-			if shadow, err := runner.ShadowCopy(root, vendorOf(l)...); err == nil {
+			if shadow, err := runner.ShadowCopy(root, runner.VendorOf(l)...); err == nil {
 				cached.Deps = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 				_ = os.RemoveAll(shadow)
 			}
@@ -703,13 +639,13 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 }
 
 // namedResult runs only the tests of these names in a shadow copy of root.
-func namedResult(l lang.Language, c Config, root string, names []string) (r lang.Result, cause, problem string) {
-	shadow, problem := runner.ShadowWith(root, nil, vendorOf(l)...)
+func namedResult(l lang.Language, c runner.Config, root string, names []string) (r lang.Result, cause, problem string) {
+	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
 	if problem != "" {
 		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, timedOut, err := c.Run(shadow, c.testTimeout, l.NamedTestsCommand(c.testTimeout, names))
+	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, names))
 	if timedOut {
 		return lang.Amber, "timeout", ""
 	}
@@ -720,31 +656,10 @@ func namedResult(l lang.Language, c Config, root string, names []string) (r lang
 	return r, cause, ""
 }
 
-// unitsResult is shadowResult for only these test units, or all if nil,
-// and whether each unit passed (#230).
-func unitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[[2]string]bool, problem string) {
-	r, _, results, problem = unitsRun(l, c, root, files, units)
-	return r, results, problem
-}
-
-// unitsRun is unitsResult with why a result is amber.
-func unitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
-	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
-		return r, cause, results, "the check is past TODD_DEADLINE (" + c.deadline + ")"
-	}
-	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
-	if problem != "" {
-		return r, cause, results, problem
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	r, cause, stdout, problem := testRun(l, c, shadow, units)
-	return r, cause, l.UnitResults(stdout), problem
-}
-
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
-func checkTest(l lang.Language, c Config, root, file, content string) judge.Verdict {
+func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	if cycle.CodeClean(l, root) {
 		_, _ = beforeResult(l, c, root) // saves the map of HEAD for the edits after it (#259)
 	}
@@ -774,9 +689,9 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 // addedKills are the mutants that no test detected before a test edit that
 // only adds tests and an added test detects after it (Q58, #97), in the
 // code the added tests ran (for a new file: all the package's tests).
-func addedKills(l lang.Language, c Config, root, file, content string) ([]lang.Mutant, string) {
+func addedKills(l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
-	cov, problem := testUnits(l, c, root, after)
+	cov, problem := runner.UnitsMap(l, c, root, after)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	if tests == nil { // a new file: all its tests are added
@@ -806,7 +721,7 @@ func addedKills(l lang.Language, c Config, root, file, content string) ([]lang.M
 // that no passing test catches after it (Q71). Only the code the changed
 // tests ran before is mutated (#298); after it, a mutant meets the passing
 // tests that ran its line.
-func weakened(l lang.Language, c Config, root, file, content string, after judge.State) (touched []string, lost []lang.Mutant, problem string) {
+func weakened(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, lost []lang.Mutant, problem string) {
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests
 	was, _ := l.Tests(old)
 	now, _ := l.Tests([]byte(content)) // parses: its tests ran
@@ -841,7 +756,7 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	if !maybe {
 		return nil, nil, ""
 	}
-	before, problem := testUnits(l, c, root, nil)
+	before, problem := runner.UnitsMap(l, c, root, nil)
 	var pkg string
 	for p, dir := range before.Packages {
 		if dir == filepath.ToSlash(filepath.Dir(file)) {
@@ -887,7 +802,7 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
-		cov, problem = testUnits(l, c, root, files)
+		cov, problem = runner.UnitsMap(l, c, root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
 	var run []lang.Mutant
@@ -935,7 +850,7 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 // refactor step if they passed before too and still detect every mutant
 // they detected before (production files of the test file's package; in a
 // package without any, the code its tests ran, #180).
-func checkRefactor(l lang.Language, c Config, root, file, content string) judge.Verdict {
+func checkRefactor(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	pkg := filepath.Dir(file)
 	var before lang.Result
 	var cause, problem string
@@ -1041,7 +956,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 // only other packages' code (#484), or nil for the whole package: a new
 // file, an edit to more than its tests (helpers other tests may use), or no
 // tests in it.
-func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs []string, problem string) {
+func covered(l lang.Language, c runner.Config, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ""
@@ -1068,7 +983,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		}
 	}
 	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
-		cov, problem := testUnits(l, c, root, nil)
+		cov, problem := runner.UnitsMap(l, c, root, nil)
 		if problem != "" {
 			return nil, problem
 		}
@@ -1083,16 +998,16 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		}
 	}
 	sort.Strings(names)
-	shadow, problem := runner.ShadowWith(root, nil, vendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	argv, profile := l.Coverage(pkg, names)
-	_, exit, timedOut, err := c.Run(shadow, c.testTimeout, argv)
+	_, exit, timedOut, err := c.Run(shadow, c.TestTimeout, argv)
 	switch {
 	case timedOut:
-		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.testTimeout + ")"
+		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.TestTimeout + ")"
 	case err != nil:
 		return nil, "todd could not run the coverage run (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
 	case exit != 0:
@@ -1116,8 +1031,8 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 // (#180): its mutants are in the code the edited tests ran, in other
 // packages. A mutant is lost if a test detected it before the edit and none
 // does after it.
-func testOnlyRefactor(l lang.Language, c Config, root, file, content string) judge.Verdict {
-	cov, problem := testUnits(l, c, root, nil)
+func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	cov, problem := runner.UnitsMap(l, c, root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	after := maps.Clone(sources)
 	after[file] = content
@@ -1140,25 +1055,9 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 	return judge.RefactorTests(lost, was)
 }
 
-// parallel calls f(0..n-1), at most limit at a time.
-func parallel(n, limit int, f func(i int)) {
-	slots := make(chan struct{}, limit)
-	var wg sync.WaitGroup
-	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			f(i)
-		}()
-	}
-	wg.Wait()
-}
-
 // listMutants are the mutants of package pkg in a shadow copy of root (with
 // files set), only of the functions funcs unless nil; no test runs (#223).
-func listMutants(l lang.Language, c Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
+func listMutants(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
 	set, problem := mutantSet(listing{l}, c, l.ParseMutation, root, pkg, files, funcs)
 	return slices.Collect(maps.Keys(set)), problem
 }
@@ -1175,7 +1074,7 @@ func (l listing) Mutation(dir string, funcs []string) ([]string, string) {
 // A run stops at twice the unmutated run of all those units plus 10 s
 // (#335; Q56 times only the test binary, these runs build it too): a
 // mutant that hangs times out, which counts as caught.
-func caught(l lang.Language, c Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+func caught(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	out := make([]bool, len(mutants))
 	if len(mutants) == 0 {
 		return out, ""
@@ -1191,11 +1090,11 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 		}
 	}
 	start := time.Now()
-	_, _, _ = unitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
-	c.testTimeout = (2*time.Since(start) + 10*time.Second).Round(time.Second).String()
+	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
+	c.TestTimeout = (2*time.Since(start) + 10*time.Second).Round(time.Second).String()
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
-	parallel(len(mutants), limit, func(i int) {
+	runner.Parallel(len(mutants), limit, func(i int) {
 		m := mutants[i]
 		set := map[string]string{}
 		maps.Copy(set, files)
@@ -1228,8 +1127,8 @@ func caught(l lang.Language, c Config, root string, files map[string]string, mut
 // goes through the check's outcome cache: a call stored before does not
 // run again; a call is stored only once its report reads, so a timeout, a
 // failure or an unreadable report runs again (#350, Q74).
-func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	oc := c.outcomes.start(c)
+func mutantSet(l lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
 	command := func(string) []string {
 		argv, _ := l.Mutation(pkg, funcs)
@@ -1250,8 +1149,8 @@ func mutantSet(l lang.Language, c Config, parse func([]byte) ([]lang.Mutant, err
 }
 
 // mutationReport is the report of mutantSet's tool run.
-func mutationReport(l lang.Language, c Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
-	shadow, problem := runner.ShadowWith(root, files, vendorOf(l)...)
+func mutationReport(l lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
+	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
@@ -1261,7 +1160,7 @@ func mutationReport(l lang.Language, c Config, root, pkg string, files map[strin
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
 	}
-	limit, err := time.ParseDuration(c.mutationTimeout)
+	limit, err := time.ParseDuration(c.MutationTimeout)
 	if err != nil {
 		return nil, "TODD_MUTATION_TIMEOUT: " + err.Error()
 	}
@@ -1270,7 +1169,7 @@ func mutationReport(l lang.Language, c Config, root, pkg string, files map[strin
 	var failed runner.ErrTestCommand
 	switch {
 	case timedOut:
-		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.mutationTimeout + ")"
+		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.MutationTimeout + ")"
 	case errors.As(err, &failed):
 		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.Exit, failed.Stderr)
 	case err != nil:
@@ -1300,119 +1199,7 @@ func mutantsIn(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mu
 
 // testResult runs the tests in dir (only units unless nil). problem says
 // why the tests could not run, or is "".
-func testResult(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Result, cause, problem string) {
-	r, cause, _, problem = testRun(l, c, dir, units)
+func testResult(l lang.Language, c runner.Config, dir string, units []lang.Unit) (r lang.Result, cause, problem string) {
+	r, cause, _, problem = runner.Tests(l, c, dir, units)
 	return r, cause, problem
-}
-
-// testRun is testResult and the test command's stdout.
-func testRun(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
-	result, cause, stdout, err := runTests(l, c, dir, units)
-	var failed runner.ErrTestCommand
-	if errors.As(err, &failed) {
-		return 0, "", nil, failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"
-	}
-	if err != nil {
-		return 0, "", nil, "todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH"
-	}
-	return result, cause, stdout, ""
-}
-
-type Config struct {
-	runner.Exec
-	testTimeout     string
-	mutationTimeout string // the whole mutation run
-	deadline        string // the whole check (#82)
-	cache           string // the outcome store's directory (#348); "" = in the user cache dir
-	// outcomes is the check's outcome cache; nil outside one.
-	outcomes *outcomeCache
-	// unitTimeout is the test runner's own timeout for a run of units; ""
-	// = testTimeout (#396).
-	unitTimeout string
-}
-
-// unitsLimit is c for a pass-2 run of units: the test runner stops at twice
-// their times in the coverage map plus 10 s (#396), as caught's limit (#335)
-// but without a timing run. The watchdog follows that limit when it is
-// longer than the plain timeout. A unit the map has not timed keeps the
-// plain timeout.
-func unitsLimit(c Config, units []lang.Unit) Config {
-	var sum time.Duration
-	for _, u := range units {
-		if u.Elapsed <= 0 {
-			return c
-		}
-		sum += u.Elapsed
-	}
-	limit := (2*sum + 10*time.Second).Round(time.Second)
-	c.unitTimeout = limit.String()
-	if plain, _ := time.ParseDuration(c.testTimeout); limit > plain {
-		c.testTimeout = c.unitTimeout
-	}
-	return c
-}
-
-// LogTo returns c that also appends its metrics lines to file.
-func (c Config) LogTo(file string) Config {
-	c.Log = file
-	return c
-}
-
-// LoadConfig reads the config from the process env (later also from
-// todd.yaml).
-func LoadConfig() Config {
-	return ConfigFrom([]string{
-		"TODD_TEST_TIMEOUT=" + os.Getenv("TODD_TEST_TIMEOUT"),
-		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
-		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
-		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
-		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
-		"TODD_CACHE=" + os.Getenv("TODD_CACHE"),
-	})
-}
-
-// ConfigFrom builds the config from KEY=VALUE pairs as an env holds them
-// (#174): TODD_* set the config (empty = default), every other pair goes
-// to each command todd runs.
-func ConfigFrom(kvs []string) Config {
-	c := Config{testTimeout: "5m", mutationTimeout: "4m", deadline: "9m"}
-	for _, kv := range kvs {
-		k, v, _ := strings.Cut(kv, "=")
-		switch k {
-		case "TODD_TEST_TIMEOUT":
-			c.testTimeout = cmp.Or(v, c.testTimeout)
-		case "TODD_MUTATION_TIMEOUT":
-			c.mutationTimeout = cmp.Or(v, c.mutationTimeout)
-		case "TODD_DEADLINE":
-			c.deadline = cmp.Or(v, c.deadline)
-		case "TODD_EXEC":
-			c.ExecPrefix = v
-		case "TODD_METRICS":
-			c.Metrics = v
-		case "TODD_CACHE":
-			c.cache = v
-		default:
-			c.Env = append(c.Env, kv)
-		}
-	}
-	return c
-}
-
-// runTests runs the language's test command (only units unless nil),
-// behind the exec prefix, from the project root and returns its result and
-// stdout.
-func runTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
-	argv := l.TestCommand(c.testTimeout)
-	if units != nil {
-		argv = l.UnitsCommand(cmp.Or(c.unitTimeout, c.testTimeout), units)
-	}
-	stdout, _, timedOut, err := c.Run(root, c.testTimeout, argv)
-	if timedOut {
-		return lang.Amber, "timeout", nil, nil
-	}
-	if err != nil {
-		return 0, "", nil, err
-	}
-	r, cause := l.Parse(stdout)
-	return r, cause, stdout, nil
 }
