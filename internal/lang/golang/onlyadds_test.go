@@ -8,8 +8,9 @@ import (
 )
 
 // Next to the tests, an edit may change or remove helpers (their lines in
-// the old file), types and consts (their names), and add declarations no
-// old test can use (#298). Anything else is another change: what runs
+// the old file), types and consts (their names), drop imports only removed
+// tests used (#484), and add declarations no old test can use (#298).
+// Anything else is another change: what runs
 // before the tests, how the file builds, a predeclared name shadowed, an
 // old type given a method, a test that is no Test function (Example, Fuzz).
 func TestTestFileEdit(t *testing.T) {
@@ -83,8 +84,12 @@ func TestA(t *testing.T) { _ = helper() }
 		{"TestMain changed", main, strings.Replace(main, "m.Run()", "_ = m.Run()", 1), nil, nil, true},
 		{"an example's output changed", example, strings.Replace(example, "Output: 1", "Output: 2", 1), nil, nil, true},
 		{"a fuzz test's seed changed", fuzz, strings.Replace(fuzz, "f.Add(1)", "f.Add(2)", 1), nil, nil, true},
+		{"import removed with its test", imports("\t\"strings\"\n") + "func TestB(t *testing.T) { _ = strings.ToUpper(\"\") }\n", old, nil, nil, false},
+		{"named import removed with its test", imports("\tstr \"strings\"\n") + "func TestB(t *testing.T) { _ = str.ToUpper(\"\") }\n", old, nil, nil, false},
 		{"blank import", old, imports("\t_ \"embed\"\n"), nil, nil, true},
+		{"blank import removed", imports("\t_ \"embed\"\n"), old, nil, nil, true},
 		{"dot import", old, imports("\t. \"strings\"\n"), nil, nil, true},
+		{"dot import removed with its test", imports("\t. \"strings\"\n") + "func TestB(t *testing.T) { _ = ToUpper(\"\") }\n", old, nil, nil, true},
 		{"import alias changed", old, edit(`import "testing"`, `import tt "testing"`), nil, nil, true},
 		{"build constraint", old, "//go:build linux\n\n" + old, nil, nil, true},
 		{"function shadows a predeclared one", old, old + "func len(s string) int { return 0 }\n", nil, nil, true},

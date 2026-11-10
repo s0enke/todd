@@ -989,6 +989,9 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
+	if funcs != nil && len(funcs) == 0 {
+		return testOnlyRefactor(l, c, root, file, content) // what they ran is elsewhere (#484)
+	}
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so the tests before it run only on the functions holding the
 	// rest, if any.
@@ -1103,7 +1106,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		return nil, "todd could not read the coverage profile (" + err.Error() + ")"
 	}
 	if len(funcs) == 0 {
-		return nil, ""
+		return []string{}, "" // none here: the tests ran only other packages' code (#484)
 	}
 	return funcs, ""
 }

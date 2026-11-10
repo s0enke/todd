@@ -58,6 +58,10 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 						}
 					}
 				}
+			case *ast.ImportSpec: // gone with the tests that used it: the build checks nothing else does (#484)
+				if n.Name != nil && (n.Name.Name == "_" || n.Name.Name == ".") || imports(now, n.Path.Value) {
+					return other, nil
+				}
 			default:
 				return other, nil
 			}
@@ -84,6 +88,18 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		}
 	}
 	return e, nil
+}
+
+// imports: f imports path (quoted, as in the source), under any name.
+func imports(f nonTest, path string) bool {
+	for _, nodes := range f.parts {
+		for _, n := range nodes {
+			if s, ok := n.(*ast.ImportSpec); ok && s.Path.Value == path {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // nonTest is a _test.go file but its tests, in parts by their text: the
