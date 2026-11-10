@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -31,7 +32,7 @@ func TestMutationGetsFuncsSorted(t *testing.T) {
 	} {
 		var got []string
 		// No TODD_MUTATION_TIMEOUT: the call is made, the tool never runs.
-		mutantSet(recording{golang.Go{}, &got}, runner.Config{}, nil, t.TempDir(), ".", nil, c.funcs)
+		mutation.Set(recording{golang.Go{}, &got}, runner.Config{}, nil, t.TempDir(), ".", nil, c.funcs)
 		if !slices.Equal(got, c.want) || (got == nil) != (c.want == nil) {
 			t.Errorf("%q: the mutation call got %q, want %q", c.funcs, got, c.want)
 		}
@@ -51,7 +52,7 @@ func TestMutationReportStored(t *testing.T) {
 	c.TestTimeout, c.MutationTimeout, c.Cache = "60s", "60s", t.TempDir()
 	set := func() (map[lang.Mutant]bool, string) { // a new check's mutation-tool call
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		return mutantSet(l, c, l.ParseMutation, root, ".", nil, []string{"Add"})
+		return mutation.Set(l, c, l.ParseMutation, root, ".", nil, []string{"Add"})
 	}
 	first, problem := set()
 	if problem != "" || len(first) == 0 {

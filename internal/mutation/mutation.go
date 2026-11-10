@@ -1,0 +1,316 @@
+package mutation
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// List are the mutants of package pkg in a shadow copy of root (with
+// files set), only of the functions funcs unless nil; no test runs (#223).
+func List(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
+	set, problem := Set(listing{l}, c, l.ParseMutation, root, pkg, files, funcs)
+	return slices.Collect(maps.Keys(set)), problem
+}
+
+// Caught says for each mutant whether one of the units chosen for it fails
+// with the mutant applied in a shadow copy of root (with files set) (Q71).
+// A run stops at twice the unmutated run of all those units plus 10 s
+// (#335; Q56 times only the test binary, these runs build it too): a
+// mutant that hangs times out, which counts as Caught.
+func Caught(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	out := make([]bool, len(mutants))
+	if len(mutants) == 0 {
+		return out, ""
+	}
+	var all []lang.Unit
+	seen := map[[2]string]bool{}
+	for _, m := range mutants {
+		for _, u := range units(m) {
+			if k := [2]string{u.Package, u.Test}; !seen[k] {
+				seen[k] = true
+				all = append(all, u)
+			}
+		}
+	}
+	start := time.Now()
+	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
+	c.TestTimeout = (2*time.Since(start) + 10*time.Second).Round(time.Second).String()
+	problems := make([]string, len(mutants))
+	limit := runtime.GOMAXPROCS(0)
+	runner.Parallel(len(mutants), limit, func(i int) {
+		m := mutants[i]
+		set := map[string]string{}
+		maps.Copy(set, files)
+		file := filepath.Clean(m.File)
+		src, ok := set[file]
+		if !ok {
+			b, _ := os.ReadFile(filepath.Join(root, file)) // unreadable: the diff does not apply
+			src = string(b)
+		}
+		mutated, err := judge.ApplyDiff(src, m.Diff)
+		if err != nil {
+			problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+			return
+		}
+		set[file] = mutated
+		r := MutantResult(problems, i, l, c, root, set, units, m)
+		out[i] = r != lang.Green
+	})
+	for _, problem := range problems {
+		if problem != "" {
+			return nil, problem
+		}
+	}
+	return out, ""
+}
+
+// Set is the mutants parse reads from the report of the mutation
+// tool's run on the production files of package pkg in a shadow copy of
+// root (with files set); only the functions funcs unless nil. The report
+// goes through the check's outcome cache: a call stored before does not
+// run again; a call is stored only once its report reads, so a timeout, a
+// failure or an unreadable report runs again (#350, Q74).
+func Set(l lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	oc := c.Outcomes.Start(c)
+	slices.Sort(funcs) // the same call, the same command (#347)
+	command := func(string) []string {
+		argv, _ := l.Mutation(pkg, funcs)
+		return argv
+	}
+	if b, ok := oc.Report(files, command); ok {
+		return Parse(parse, b)
+	}
+	b, problem := Report(l, c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, problem
+	}
+	set, problem := Parse(parse, b)
+	if problem == "" {
+		oc.PutReport(files, command, b)
+	}
+	return set, problem
+}
+
+// Report is the report of Set's tool run.
+func Report(l lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
+	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
+	if problem != "" {
+		return nil, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	argv, report := l.Mutation(pkg, funcs)
+	path := filepath.Join(shadow, report)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
+	}
+	limit, err := time.ParseDuration(c.MutationTimeout)
+	if err != nil {
+		return nil, "TODD_MUTATION_TIMEOUT: " + err.Error()
+	}
+	// The tool has no limit of its own for the whole run: stop it at the limit.
+	_, exit, timedOut, err := c.RunWithin(shadow, limit, argv)
+	var failed runner.ErrTestCommand
+	switch {
+	case timedOut:
+		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.MutationTimeout + ")"
+	case errors.As(err, &failed):
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.Exit, failed.Stderr)
+	case err != nil:
+		return nil, "todd could not run the mutation tool (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
+	case exit != 0:
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d)", exit)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "todd could not read the mutation report (" + err.Error() + ")"
+	}
+	return b, ""
+}
+
+// Parse are the mutants parse reads from report b.
+func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant]bool, string) {
+	mutants, err := parse(b)
+	if err != nil {
+		return nil, "todd could not read the mutation report (" + err.Error() + ")"
+	}
+	set := map[lang.Mutant]bool{}
+	for _, m := range mutants {
+		set[m] = true
+	}
+	return set, ""
+}
+
+// Survivors are the mutants of targets (package dir -> functions) on
+// lines keep accepts that no test detects, with files (path -> content) in
+// place: first each package's own tests, in a mutation run with mutated set
+// (files and what the run needs), then the tests that ran their lines.
+func Survivors(l lang.Language, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	left, problem := PassOne(targets, l, c, root, mutated, keep)
+	if problem != "" {
+		return nil, problem
+	}
+	left, problem = SurvivingAllTests(l, c, root, files, left)
+	if problem != "" {
+		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
+	}
+	return left, ""
+}
+
+// PassOne are the mutants of targets (package dir -> functions) on lines
+// keep accepts that each package's own tests do not detect, in a mutation
+// run with mutated set (files and what the run needs).
+func PassOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	var left []lang.Mutant
+	for pkg, t := range targets {
+		names := t.Funcs
+		if t.Whole {
+			names = nil
+		}
+		set, problem := Set(l, c, l.ParseSurvivors, root, pkg, mutated, names)
+		if problem != "" {
+			return nil, problem
+		}
+		for m := range set {
+			if keep(m) {
+				left = append(left, m)
+			}
+		}
+	}
+	return left, ""
+}
+
+// SurvivingAllTests keeps the mutants that the project's tests do not
+// detect either, with files (path -> content) in place and each mutant
+// applied to its file. Mutation runs only the tests of the mutated package;
+// tests elsewhere, e.g. of a binary they build, may detect a mutant (#118).
+// Each mutant meets only the tests that ran its statement; a statement no
+// test ran survives without a run. A mutant in an embedded file meets all
+// tests: a copy of it may run where coverage cannot see. At most GOMAXPROCS
+// runs at a time (default: one per CPU).
+func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	cov, problem := runner.UnitsMap(l, c, root, files)
+	if problem != "" {
+		return nil, problem
+	}
+	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
+	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
+	fulls := make([]covcache.Plan, len(mutants)) // without the hint: what a check runs before it knows a killer (#349)
+	for i, m := range mutants {
+		at := AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
+		plans[i], fulls[i] = covcache.PlanFor(cov, at, killers[m.ID]), covcache.PlanFor(cov, at, [2]string{})
+	}
+	survives := make([]bool, len(mutants))
+	problems := make([]string, len(mutants))
+	detected := make([][2]string, len(mutants)) // by its first failing unit; zero if none can be told
+	took := make([]time.Duration, len(mutants))
+	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
+	var wg sync.WaitGroup
+	for i, m := range mutants {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p := plans[i]
+			if p.Skip {
+				survives[i] = true
+				return
+			}
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			start := time.Now()
+			defer func() { took[i] = time.Since(start) }()
+			src, ok := files[filepath.Clean(m.File)]
+			if !ok { // a file the edit did not change (#429)
+				b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: the diff does not apply
+				src = string(b)
+			}
+			mutated, err := judge.ApplyDiff(src, m.Diff)
+			if err != nil {
+				problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+				return
+			}
+			set := maps.Clone(files)
+			set[filepath.Clean(m.File)] = mutated
+			if p.Alone != nil {
+				if o, ok := runner.StoredUnits(l, c, set, fulls[i].Rest); ok { // all its units at once, stored before the hint
+					survives[i], detected[i] = o.Result == lang.Green, covcache.FirstFailed(fulls[i].Among, o.Units)
+					return
+				}
+				result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
+				if problem != "" || result != lang.Green {
+					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
+					return
+				}
+			}
+			result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
+			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
+		}()
+	}
+	wg.Wait()
+	var left []lang.Mutant
+	for i, m := range mutants {
+		if problems[i] != "" {
+			return nil, problems[i]
+		}
+		if !plans[i].Skip {
+			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "units", len(fulls[i].Among), "survived", survives[i], "ms", took[i].Milliseconds())
+		}
+		if survives[i] {
+			left = append(left, m)
+		}
+		if detected[i] == ([2]string{}) {
+			delete(killers, m.ID)
+		} else {
+			killers[m.ID] = detected[i]
+		}
+	}
+	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
+	return left, ""
+}
+
+// MutantResult is a Q71 mutant run through the check's outcome cache: a
+// run stored before does not run again, a new one is stored the moment it
+// ends (Q74).
+func MutantResult(problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
+	oc := c.Outcomes.Start(c)
+	command := func(timeout string) []string { return l.UnitsCommand(timeout, units(m)) }
+	if o, ok := oc.Get(set, command); ok {
+		return o.Result
+	}
+	r, cause, results, problem := runner.RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+		return runner.UnitsRun(l, c, root, set, units(m))
+	})
+	oc.Put(set, command, outcomes.Outcome{Result: r, Cause: cause, Units: results})
+	problems[i] = problem
+	return r
+}
+
+// AtStatement is mutant m, from source src, at the start of its statement,
+// where coverage counts it: a switch runs its case lines (#331).
+func AtStatement(l lang.Language, src []byte, m lang.Mutant) lang.Mutant {
+	stmts, _ := l.StatementLines(src) // unreadable: it does not build either
+	if s, ok := stmts[m.Line]; ok {
+		m.Line = s
+	}
+	return m
+}
+
+// listing is a language adapter whose mutation run only lists the mutants.
+type listing struct{ lang.Language }
+
+func (l listing) Mutation(dir string, funcs []string) ([]string, string) {
+	return l.MutantList(dir, funcs)
+}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -28,7 +29,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n"},
 	}
 
-	if _, problem := survivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, mutants); problem != "" {
+	if _, problem := mutation.SurvivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, mutants); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -77,7 +78,7 @@ func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 	pass := func() { // a new check's pass 2 on m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: root}
-		left, problem := survivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
+		left, problem := mutation.SurvivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none: TestAdd detects the mutant", left, problem)
 		}
