@@ -152,6 +152,14 @@ type Additive interface {
 	Mentions(files map[string][]byte, names []string) (tests []string, helpers map[string]map[int]bool, whole bool, err error)
 }
 
+// FailFast is an adapter whose units run can stop at the first failing test
+// (Q80): for runs that only ask whether any test fails.
+type FailFast interface {
+	// FirstFailureCommand is UnitsCommand that stops at the first failing
+	// test; the units it did not run have no result.
+	FirstFailureCommand(timeout string, units []Unit) []string
+}
+
 // Language is a language adapter.
 type Language interface {
 	// Classify says what the file at path is.

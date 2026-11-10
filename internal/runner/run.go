@@ -25,6 +25,19 @@ type Config struct {
 	// UnitTimeout is the test runner's own timeout for a run of units; ""
 	// = testTimeout (#396).
 	UnitTimeout string
+	// FirstFailure: a run of units stops at the first failing test if the
+	// language can (lang.FailFast, Q80), for runs that only ask whether any
+	// test fails. Off: every test runs, as before and after an edit.
+	FirstFailure bool
+}
+
+// UnitsCommand is l's command for a run of units under c: the one that
+// stops at the first failing test if c asks for it and l has one (Q80).
+func UnitsCommand(l lang.Language, c Config, timeout string, units []lang.Unit) []string {
+	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
+		return f.FirstFailureCommand(timeout, units)
+	}
+	return l.UnitsCommand(timeout, units)
 }
 
 // LogTo returns c that also appends its metrics lines to file.
@@ -117,7 +130,7 @@ func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) 
 // StoredUnits is the stored run of units with files set, if a check stored
 // one (#349); a hit is logged as a stored run.
 func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
-	command := func(timeout string) []string { return l.UnitsCommand(timeout, units) }
+	command := func(timeout string) []string { return UnitsCommand(l, c, timeout, units) }
 	o, ok := c.Outcomes.Start(c).Get(set, command)
 	if ok {
 		c.LogLine("stored run", "argv", command(c.TestTimeout))
@@ -135,7 +148,7 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	r, cause, results, problem := RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
 		return UnitsRun(l, c, root, set, units)
 	})
-	c.Outcomes.Start(c).Put(set, func(timeout string) []string { return l.UnitsCommand(timeout, units) }, outcomes.Outcome{Result: r, Cause: cause, Units: results})
+	c.Outcomes.Start(c).Put(set, func(timeout string) []string { return UnitsCommand(l, c, timeout, units) }, outcomes.Outcome{Result: r, Cause: cause, Units: results})
 	return r, results, problem
 }
 
@@ -233,7 +246,7 @@ func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Res
 func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
 	argv := l.TestCommand(c.TestTimeout)
 	if units != nil {
-		argv = l.UnitsCommand(cmp.Or(c.UnitTimeout, c.TestTimeout), units)
+		argv = UnitsCommand(l, c, cmp.Or(c.UnitTimeout, c.TestTimeout), units)
 	}
 	stdout, _, timedOut, err := c.Run(root, c.TestTimeout, argv)
 	if timedOut {
