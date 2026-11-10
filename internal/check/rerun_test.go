@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -76,7 +77,7 @@ func (hangs) Parse(stdout []byte) (lang.Result, string) {
 // unmutated run plus 10 s (#335), not at the test timeout.
 func TestCaughtRerunsTimeout(t *testing.T) {
 	t.Parallel()
-	root := committed(t, hangCalc)
+	root := fixture.Committed(t, hangCalc)
 	c := runner.LoadConfig()
 	c.TestTimeout = "7m"
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
@@ -165,7 +166,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 // timeout: TestRunTestsKilledAtTimeoutIsTimeout.
 func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	t.Parallel()
-	root := committed(t, hangCalc)
+	root := fixture.Committed(t, hangCalc)
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	c.Cache = t.TempDir()
@@ -199,7 +200,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 // timeout. It runs again alone (#397) and counts as detected.
 func TestPass2HangStopsAtItsTestsTime(t *testing.T) {
 	t.Parallel()
-	root := committed(t, hangCalc)
+	root := fixture.Committed(t, hangCalc)
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=7m"})
 	var timeouts []string
 	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}

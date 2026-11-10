@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -26,7 +27,7 @@ func TestCoveredWholePackage(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
-			writeFile(t, filepath.Join(root, "calc_test.go"), old)
+			fixture.WriteFile(t, filepath.Join(root, "calc_test.go"), old)
 
 			funcs, problem := covered(golang.Go{}, runner.Config{}, root, ".", c.file, c.content)
 
@@ -44,7 +45,7 @@ func TestCoveredWholePackage(t *testing.T) {
 func TestCoveredAddedHelper(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	sub := "\nfunc TestSub(t *testing.T) {\n\t_ = Sub(3, 2)\n}\n"
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n" + sub,
@@ -64,7 +65,7 @@ func TestCoveredAddedHelper(t *testing.T) {
 func TestCoveredChangedHelper(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":          "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":         "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
 		"helpers_test.go": "package calc\n\nimport \"testing\"\n\nfunc eq(t *testing.T, got, want int) {\n\tif got != want {\n\t\tt.Fatal(\"wrong\")\n\t}\n}\n",
@@ -113,7 +114,7 @@ func TestCoveredChangedConst(t *testing.T) {
 		{"init names it", "\nfunc init() { _ = slack }\n", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			root := committed(t, map[string]string{
+			root := fixture.Committed(t, map[string]string{
 				"go.mod":        "module example.com/calc\n\ngo 1.24\n",
 				"calc.go":       "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\tslack := 0\n\treturn a - b + slack\n}\n\nfunc Mul(a, b int) int {\n\treturn a * b\n}\n",
 				"slack_test.go": slackTest("0", "want 0") + c.extra,
@@ -129,20 +130,6 @@ func TestCoveredChangedConst(t *testing.T) {
 	}
 }
 
-// recorded is Go that keeps the units of each run of named units.
-type recorded struct {
-	golang.Go
-	mu   *sync.Mutex
-	runs *[][]lang.Unit
-}
-
-func (r recorded) UnitsCommand(timeout string, units []lang.Unit) []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	*r.runs = append(*r.runs, units)
-	return r.Go.UnitsCommand(timeout, units)
-}
-
 // An edit that only adds tests runs them alone on the mutants of the code
 // they ran, and the old tests only on what they detect (#445): the weak
 // TestDouble, which runs Double too, never shares a run with the added
@@ -151,13 +138,13 @@ func TestAddedKillsRunsAddedTestsAlone(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	old := "package calc\n\nimport \"testing\"\n\nfunc TestDouble(t *testing.T) {\n\t_ = Double(2)\n}\n"
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      "package calc\n\nfunc Double(a int) int {\n\treturn a * 2\n}\n",
 		"calc_test.go": old,
 	})
 	var runs [][]lang.Unit
-	l := recorded{mu: &sync.Mutex{}, runs: &runs}
+	l := fixture.Recorded{Mu: &sync.Mutex{}, Runs: &runs}
 
 	kills, problem := addedKills(l, runner.LoadConfig(), root, "calc_test.go", old+"\nfunc TestTwice(t *testing.T) {\n\tif Double(3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n")
 
@@ -175,7 +162,7 @@ func TestAddedKillsRunsAddedTestsAlone(t *testing.T) {
 // here the project has no go.mod.
 func TestAddedKillsCoverageMapFails(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := committed(t, map[string]string{"calc.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"calc.go": "package calc\n"})
 
 	kills, problem := addedKills(golang.Go{}, runner.LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestNew(t *testing.T) {}\n")
 

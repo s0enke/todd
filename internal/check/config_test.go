@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -102,7 +103,7 @@ func TestBadDeadlineDenied(t *testing.T) {
 // No language (no manifest marks a project root, #278) denies every edit
 // and every checkpoint as todd's own error: nothing can run the tests.
 func TestNoLanguageDenied(t *testing.T) {
-	root := committed(t, map[string]string{"calc.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"calc.go": "package calc\n"})
 
 	for name, v := range map[string]judge.Verdict{
 		"check":      Check(nil, runner.LoadConfig(), root, "calc.go", "package calc\n\nvar x = 1\n"),

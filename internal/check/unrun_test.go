@@ -3,6 +3,7 @@ package check
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -46,7 +47,7 @@ func TestUnrunChangedStatementDenied(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			root := committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": c.head["calc.go"], "calc_test.go": c.head["calc_test.go"]})
+			root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": c.head["calc.go"], "calc_test.go": c.head["calc_test.go"]})
 
 			got := Check(golang.Go{}, runner.LoadConfig(), root, "calc.go", c.edit)
 
