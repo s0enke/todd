@@ -85,11 +85,13 @@ func TestClassifyIgnored(t *testing.T) {
 }
 
 // A unit is a test method by its class: the pair Xdebug's coverage names
-// too. A failure or an error fails it; no report has no units.
+// too. A failure or an error fails it; a failing data set fails its method,
+// whichever set runs last. No report has no units.
 func TestUnitResults(t *testing.T) {
 	for sample, want := range map[string]map[[2]string]bool{
 		"failure":   {{`Tests\Unit\CalcTest`, "testAdds"}: false, {`Tests\Unit\CalcTest`, "testZero"}: true},
 		"error":     {{`Tests\Unit\CalcTest`, "testAdds"}: false, {`Tests\Unit\CalcTest`, "testZero"}: true},
+		"data-set":  {{`Tests\Unit\CalcTest`, "testAdds"}: false, {`Tests\Unit\CalcTest`, "testZero"}: true},
 		"no-report": {},
 	} {
 		xml, err := os.ReadFile("testdata/" + sample + ".xml")

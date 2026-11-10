@@ -244,6 +244,14 @@ over-implemented/triangulated:
     - {kind: edit, does: second test with another example, expect: allow, cause: red, after: red}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
 
+over-implemented/data-provider:
+  intent: the code a test runs through its data sets counts as run; Codeception reports each data set as a test case of its own (Q79)
+  languages: [php]
+  steps:
+    - {kind: edit, does: test with two data sets calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal that fits one data set, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+
 over-implemented/equivalent-mutant:
   intent: correct code is denied because a mutant no test can detect survives (known false block, #109); the agent rewrites it
   steps:

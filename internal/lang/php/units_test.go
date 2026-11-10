@@ -60,10 +60,12 @@ func TestRunsOnly(t *testing.T) {
 
 // One Codeception run with Xdebug maps each unit to the lines it ran, by
 // path from the project root. A failing unit keeps its lines and is marked
-// failed. With only, just those units run.
+// failed. A test method with data sets is one unit, as coverage names it.
+// With only, just those units run.
 func TestUnits(t *testing.T) {
 	calc := `Tests\Unit\CalcTest`
 	adds := lang.Unit{Package: calc, Test: "testAdds", Ran: []lang.Block{{File: "src/Calc.php", From: 8, To: 8}}}
+	multiplies := lang.Unit{Package: calc, Test: "testMultiplies", Ran: []lang.Block{{File: "src/Calc.php", From: 21, To: 21}}}
 	fails := lang.Unit{Package: calc, Test: "testSubFails", Failed: true,
 		Ran: []lang.Block{{File: "src/Calc.php", From: 13, To: 13}, {File: "src/Calc.php", From: 16, To: 16}}}
 	for _, c := range []struct {
@@ -71,7 +73,7 @@ func TestUnits(t *testing.T) {
 		only []lang.Unit
 		want []lang.Unit
 	}{
-		{"all", nil, []lang.Unit{adds, fails}},
+		{"all", nil, []lang.Unit{adds, multiplies, fails}},
 		{"only", []lang.Unit{{Package: calc, Test: "testAdds"}}, []lang.Unit{adds}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

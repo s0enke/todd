@@ -1,0 +1,11 @@
+base: calc
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n    public static function differences(): array\n    {\n        return ['small' => [5, 3, 2], 'large' => [7, 2, 5]];\n    }\n\n    #[\\Codeception\\Attribute\\DataProvider('differences')]\n    public function testSubtracts(int $a, int $b, int $want): void\n    {\n        $this->assertSame($want, Calc::sub($a, $b));\n    }\n"
+  - file: src/Calc.php
+    old: "        return $a + $b;\n    }\n"
+    new: "        return $a + $b;\n    }\n\n    public static function sub(int $a, int $b): int { return 2; }\n"
+  - file: src/Calc.php
+    old: "return 2;"
+    new: "return $a - $b;"
