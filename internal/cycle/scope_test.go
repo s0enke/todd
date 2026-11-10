@@ -191,6 +191,24 @@ func TestChangedLinesUnchanged(t *testing.T) {
 	}
 }
 
+// The diff of a file with HEAD does not depend on the working directory
+// (#489): there, a linked worktree's .git names a gitdir the container does
+// not mount, and a git that discovers it exits 128.
+func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
+	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+	cwd := t.TempDir()
+	if err := os.WriteFile(filepath.Join(cwd, ".git"), []byte("gitdir: /nowhere/.git/worktrees/w\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(cwd)
+
+	changed, problem := ChangedLines(dir, "calc/calc.go", "package calc\n\nvar x = 1\n")
+
+	if problem != "" || !changed[3] {
+		t.Errorf("got %v, %q; want line 3 changed", changed, problem)
+	}
+}
+
 // A diff git cannot make is a problem, not an empty set of changed lines.
 func TestChangedLinesGitDiffFails(t *testing.T) {
 	git, err := exec.LookPath("git")
