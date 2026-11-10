@@ -52,8 +52,11 @@ func ChangedLines(root, file, content string) (map[int]bool, string) {
 	if err := errors.Join(os.WriteFile(a, head, 0o600), os.WriteFile(b, []byte(content), 0o600)); err != nil {
 		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
-	// Exit 1 means the files differ.
-	out, err := exec.Command("git", "diff", "--no-index", "--unified=0", "--no-color", a, b).Output()
+	// Exit 1 means the files differ. In the temp dir: git discovers no
+	// repository there, a working dir's may not open (#489).
+	diff := exec.Command("git", "diff", "--no-index", "--unified=0", "--no-color", a, b)
+	diff.Dir = dir
+	out, err := diff.Output()
 	var exit *exec.ExitError
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
 		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
