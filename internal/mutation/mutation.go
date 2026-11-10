@@ -155,12 +155,15 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 	return set, ""
 }
 
-// Survivors are the mutants of targets (package dir -> functions) on
+// SurvivorsWith are the mutants of targets (package dir -> functions) on
 // lines keep accepts that no test detects, with files (path -> content) in
-// place: first each package's own tests, in a mutation run with mutated set
-// (files and what the run needs), then the tests that ran their lines.
-func Survivors(l lang.Language, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	left, problem := PassOne(targets, l, c, root, mutated, keep)
+// place: first each package's own tests, in mutator's mutation run with
+// mutated set (files and what the run needs), then the tests that ran
+// their lines, with l. mutator may wrap l for that run only (diff mode,
+// the test selection); it hides l's optional interfaces, so pass 2 runs l
+// (Q80).
+func SurvivorsWith(l, mutator lang.Language, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	left, problem := PassOne(targets, mutator, c, root, mutated, keep)
 	if problem != "" {
 		return nil, problem
 	}

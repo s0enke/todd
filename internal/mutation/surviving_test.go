@@ -133,7 +133,7 @@ func TestSurvivorsMutationRunFails(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
 
-	left, problem := Survivors(golang.Go{}, runner.LoadConfig(), root, nil, nil, map[string]cycle.Target{"missing": {Whole: true}}, func(lang.Mutant) bool { return true })
+	left, problem := SurvivorsWith(golang.Go{}, golang.Go{}, runner.LoadConfig(), root, nil, nil, map[string]cycle.Target{"missing": {Whole: true}}, func(lang.Mutant) bool { return true })
 
 	if problem == "" {
 		t.Errorf("survivors %v; want a problem: the mutation run failed", left)
