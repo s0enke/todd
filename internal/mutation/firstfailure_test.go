@@ -1,0 +1,49 @@
+package mutation
+
+import (
+	"slices"
+	"sync/atomic"
+	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// firstFailures is Go that counts its runs that stop at the first failing
+// test.
+type firstFailures struct {
+	golang.Go
+	n *atomic.Int32
+}
+
+func (f firstFailures) FirstFailureCommand(timeout string, units []lang.Unit) []string {
+	f.n.Add(1)
+	return f.Go.FirstFailureCommand(timeout, units)
+}
+
+// A mutant's runs only ask whether any test fails: pass 2 and Q71's runs
+// stop at the first failing test (Q80).
+func TestMutantRunsStopAtFirstFailure(t *testing.T) {
+	t.Parallel()
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	m := lang.Mutant{ID: "add-sub", File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	l, c := firstFailures{n: &atomic.Int32{}}, runner.LoadConfig()
+
+	left, problem := SurvivingAllTests(l, c, root, map[string]string{}, []lang.Mutant{m})
+	if problem != "" || len(left) != 0 || l.n.Load() == 0 {
+		t.Errorf("pass 2: survivors %v, problem %q, %d runs that stop at the first failure; want none, some", left, problem, l.n.Load())
+	}
+	l.n.Store(0)
+	caught, problem := Caught(l, c, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+	})
+	if problem != "" || !slices.Equal(caught, []bool{true}) || l.n.Load() == 0 {
+		t.Errorf("Q71: caught %v, problem %q, %d runs that stop at the first failure; want caught, some", caught, problem, l.n.Load())
+	}
+}

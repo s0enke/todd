@@ -49,6 +49,7 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	start := time.Now()
 	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
 	c.TestTimeout = (2*time.Since(start) + 10*time.Second).Round(time.Second).String()
+	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
 	runner.Parallel(len(mutants), limit, func(i int) {
@@ -202,6 +203,7 @@ func PassOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, 
 // tests: a copy of it may run where coverage cannot see. At most GOMAXPROCS
 // runs at a time (default: one per CPU).
 func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	c.FirstFailure = true // a mutant's run only asks whether any test fails (Q80)
 	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
 		return nil, problem

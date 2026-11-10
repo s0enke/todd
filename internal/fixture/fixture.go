@@ -55,3 +55,11 @@ func (r Recorded) UnitsCommand(timeout string, units []lang.Unit) []string {
 	*r.Runs = append(*r.Runs, units)
 	return r.Go.UnitsCommand(timeout, units)
 }
+
+// FirstFailureCommand keeps its run's units too (Q80).
+func (r Recorded) FirstFailureCommand(timeout string, units []lang.Unit) []string {
+	r.Mu.Lock()
+	defer r.Mu.Unlock()
+	*r.Runs = append(*r.Runs, units)
+	return r.Go.FirstFailureCommand(timeout, units)
+}
