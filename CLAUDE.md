@@ -12,7 +12,9 @@
   (`plumbing_test.go`): `todd check` runs in-process (`check.Check`, real
   tools); only the hook, the CLI and `todd result` go through the todd binary
   (`e2e_test.go`, Q65).
-- **Deterministic refactoring tools are preferred.** Prefer gopls (pinned
+- **Deterministic refactoring tools first**, even in several steps (e.g. move
+  shared test helpers into a package so rf can move the tests); the only
+  alternative is guarded edits. Prefer gopls (pinned
   release) for renames, extracts and inlines; rf (`rsc.io/rf`, pinned commit, no
   releases) only for what gopls can't do from the CLI, like moves between
   packages. Run them in Docker. Their type-checked output
