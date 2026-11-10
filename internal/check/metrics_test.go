@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -17,7 +18,7 @@ import (
 // survivors that cost the most runs can be named (#402).
 func TestPass2MutantMetricsLine(t *testing.T) {
 	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      calc,
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) { _ = Sub(5, 3) }\n",
@@ -67,7 +68,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 	t.Parallel()
 	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      calc,
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",

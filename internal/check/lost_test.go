@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -36,7 +37,7 @@ func TestRefactorTestsRerunsLostMutants(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			root := committed(t, map[string]string{
+			root := fixture.Committed(t, map[string]string{
 				"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 				"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 				"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",

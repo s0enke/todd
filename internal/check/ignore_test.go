@@ -3,6 +3,7 @@ package check
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
@@ -12,7 +13,7 @@ import (
 // only reads the setting, so 0 -> -1 is a mutant no test can detect (#109).
 // Debt: a source line pattern in mutago's config, not the resolved call.
 func TestMutationSkipsReadingGOMAXPROCS(t *testing.T) {
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      "package calc\n\nimport \"runtime\"\n\nfunc Add(a, b int) int {\n\tlimit := runtime.GOMAXPROCS(0)\n\t_ = limit\n\treturn a + b\n}\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",

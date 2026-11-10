@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -15,7 +16,7 @@ import (
 // the mutant applied (Q71): the real mutation tool lists the mutants
 // without running tests, then only the chosen tests run.
 func TestCaughtByChosenTests(t *testing.T) {
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestWeak(t *testing.T) {\n\t_ = Add(2, 3)\n}\n",
@@ -62,7 +63,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 // A shadow copy todd can't write is a problem, never a result: here a file
 // set below another file.
 func TestCaughtShadowCopyFails(t *testing.T) {
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":  "module example.com/calc\n\ngo 1.24\n",
 		"calc.go": "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 	})
@@ -82,7 +83,7 @@ func TestCaughtShadowCopyFails(t *testing.T) {
 // counted the mutant caught (a timeout); with hundreds left, the hook's
 // timeout came before the deadline deny.
 func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
@@ -107,7 +108,7 @@ func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 // it from the outcome store and does not run the mutant again.
 func TestCaughtStoresMutantRuns(t *testing.T) {
 	t.Parallel()
-	root := committed(t, map[string]string{
+	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
