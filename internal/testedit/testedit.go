@@ -1,0 +1,154 @@
+package testedit
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// Changes: what the edit from old to new of a test file changes next
+// to its tests (#298). A language that can't tell compares everything but
+// the tests as text.
+func Changes(l lang.Language, old, new []byte) (lang.TestFileEdit, error) {
+	if a, ok := l.(lang.Additive); ok {
+		return a.TestFileEdit(old, new)
+	}
+	was, err1 := l.NonTests(old)
+	now, err2 := l.NonTests(new)
+	return lang.TestFileEdit{Other: was != now}, errors.Join(err1, err2)
+}
+
+// OnlyAdds: the edit from old to new of a test file keeps everything but its
+// tests and only adds what no old test can use (#298).
+func OnlyAdds(l lang.Language, old, new []byte) (bool, error) {
+	e, err := Changes(l, old, new)
+	return len(e.Helpers) == 0 && len(e.Decls) == 0 && !e.Other, err
+}
+
+// Reached are the tests of package pkg (units: its coverage map) that the
+// edit e of file reaches besides the tests it changes (#298): those that
+// ran a changed helper's lines, and those that name a changed type or const
+// or ran a helper that does, in the test files of file's dir before the
+// edit. whole: something that runs before every test names one.
+func Reached(l lang.Language, units []lang.Unit, pkg, root, file string, e lang.TestFileEdit) (tests []string, whole bool) {
+	tests = covcache.Reaching(units, pkg, file, e.Helpers)
+	if len(e.Decls) == 0 {
+		return tests, false
+	}
+	dir := filepath.Dir(file)
+	files := map[string][]byte{}
+	entries, _ := os.ReadDir(filepath.Join(root, dir)) // file's own dir
+	for _, entry := range entries {
+		if f := filepath.Join(dir, entry.Name()); l.Classify(f) == lang.Test {
+			files[f], _ = os.ReadFile(filepath.Join(root, f))
+		}
+	}
+	// Only a language that tells names them; its old files parse: their
+	// tests ran.
+	named, helpers, whole, _ := l.(lang.Additive).Mentions(files, e.Decls)
+	if whole {
+		return nil, true
+	}
+	tests = append(tests, named...)
+	for f, lines := range helpers {
+		tests = append(tests, covcache.Reaching(units, pkg, f, lines)...)
+	}
+	return tests, false
+}
+
+// OldTestsKept: the edit to an existing test file keeps every old test and
+// everything else in it (helpers, imports, comments) and at most adds tests
+// (#94). Then no old check changed and no detected mutant can be lost;
+// shared state a new test changes is left to todd ci (#102).
+func OldTestsKept(l lang.Language, root, file, content string) (kept bool, problem string) {
+	old, err := os.ReadFile(filepath.Join(root, file))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, ""
+	}
+	if err != nil {
+		return false, "todd could not read " + file + " (" + err.Error() + ")"
+	}
+	adds, err := OnlyAdds(l, old, []byte(content))
+	if err != nil {
+		return false, "todd could not read " + file + " (" + err.Error() + ")"
+	}
+	if !adds {
+		return false, ""
+	}
+	was, err1 := l.Tests(old)
+	now, err2 := l.Tests([]byte(content))
+	if err := errors.Join(err1, err2); err != nil {
+		return false, "todd could not read the tests in " + file + " (" + err.Error() + ")"
+	}
+	for name, src := range was {
+		if now[name] != src {
+			return false, ""
+		}
+	}
+	return true, ""
+}
+
+// AddsTests: the test edit keeps every old test of the file and everything
+// else in it, or makes a new file, and adds at least one test (Q58, #97).
+func AddsTests(l lang.Language, root, file, content string) bool {
+	old, err := os.ReadFile(filepath.Join(root, file))
+	kept, _ := OldTestsKept(l, root, file, content) // a problem: checkRefactor denied the edit already
+	was, _ := l.Tests(old)
+	now, _ := l.Tests([]byte(content))
+	return (kept || errors.Is(err, os.ErrNotExist)) && len(now) > len(was)
+}
+
+func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language, content string) (string, []string) {
+	var pkg string
+	for p, dir := range cov.Packages {
+		if dir == filepath.ToSlash(filepath.Dir(file)) || dir == filepath.ToSlash(file) { // a PHP class maps to its file
+			pkg = p
+		}
+	}
+	var tests []string
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
+	if e, _ := Changes(l, old, []byte(content)); !e.Other {
+		more, whole := Reached(l, cov.Units, pkg, root, file, e) // the tests a changed helper, type or const reaches (#298)
+		if whole {
+			return pkg, nil
+		}
+		tests = more
+		named, _ := l.Tests(old)
+		is, _ := l.Tests([]byte(content))
+		for name, src := range named {
+			if is[name] != src {
+				tests = append(tests, name)
+			}
+		}
+		for name := range is {
+			if _, ok := named[name]; !ok {
+				tests = append(tests, name) // added (#97)
+			}
+		}
+	}
+	return pkg, tests
+}
+
+// RanTargets are the functions the tests the edit changed, removed or added
+// ran (#298, #97), by package dir (all its package's tests if the edit changes more
+// than tests: helpers other files may use), and the sources of their files.
+func RanTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
+	pkg, tests := EditedTests(cov, file, root, l, content)
+	targets, sources := map[string]cycle.Target{}, map[string]string{}
+	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
+		if l.Classify(f) != lang.Production {
+			continue // a test file the tests ran (#224): mutation mutates production code only
+		}
+		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
+		sources[f] = string(b)
+		// Coverage counts lines in functions only, so each line has one.
+		names, _ := l.ChangedFuncs(b, lines)
+		dir := filepath.Dir(f)
+		targets[dir] = cycle.Target{Funcs: append(targets[dir].Funcs, names...)}
+	}
+	return targets, sources
+}

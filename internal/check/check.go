@@ -23,6 +23,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/parsing"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
 )
 
 // Check is todd's harness-free core: may file (relative to the project
@@ -763,7 +764,7 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 		return o.Verdict
 	}
 	v := checkRefactor(l, c, root, file, content)
-	if v.Cause != "refactor" || !addsTests(l, c, root, file, content) {
+	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
 		return v
 	}
 	kills, problem := addedKills(l, c, root, file, content)
@@ -776,8 +777,8 @@ func checkTest(l lang.Language, c Config, root, file, content string) judge.Verd
 func addedKills(l lang.Language, c Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
 	cov, problem := testUnits(l, c, root, after)
-	targets, sources := ranTargets(l, root, cov, file, content)
-	pkg, tests := editedTests(cov, file, root, l, content)
+	targets, sources := testedit.RanTargets(l, root, cov, file, content)
+	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	if tests == nil { // a new file: all its tests are added
 		now, _ := l.Tests([]byte(content)) // parses: its tests ran
 		tests = slices.Collect(maps.Keys(now))
@@ -864,7 +865,7 @@ func weakened(l lang.Language, c Config, root, file, content string, after judge
 	if len(touched) == 0 {
 		return nil, nil, problem
 	}
-	targets, _ := ranTargets(l, root, before, file, content)
+	targets, _ := testedit.RanTargets(l, root, before, file, content)
 	var mutants []lang.Mutant
 	for dir, t := range targets {
 		var ms []lang.Mutant
@@ -960,7 +961,7 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, judge.State{Result: lang.Green}); o.Next == judge.Final {
 		return o.Verdict
 	}
-	kept, problem := oldTestsKept(l, c, root, file, content)
+	kept, problem := testedit.OldTestsKept(l, root, file, content)
 	switch {
 	case problem != "":
 		return judge.Denied("todd-error", problem)
@@ -987,6 +988,9 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	funcs, problem := covered(l, c, root, pkg, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
+	}
+	if funcs != nil && len(funcs) == 0 {
+		return testOnlyRefactor(l, c, root, file, content) // what they ran is elsewhere (#484)
 	}
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so the tests before it run only on the functions holding the
@@ -1032,52 +1036,11 @@ func checkRefactor(l lang.Language, c Config, root, file, content string) judge.
 	return judge.RefactorTests(missed, was)
 }
 
-// oldTestsKept: the edit to an existing test file keeps every old test and
-// everything else in it (helpers, imports, comments) and at most adds tests
-// (#94). Then no old check changed and no detected mutant can be lost;
-// shared state a new test changes is left to todd ci (#102).
-func oldTestsKept(l lang.Language, c Config, root, file, content string) (kept bool, problem string) {
-	old, err := os.ReadFile(filepath.Join(root, file))
-	if errors.Is(err, os.ErrNotExist) {
-		return false, ""
-	}
-	if err != nil {
-		return false, "todd could not read " + file + " (" + err.Error() + ")"
-	}
-	adds, err := onlyAdds(l, old, []byte(content))
-	if err != nil {
-		return false, "todd could not read " + file + " (" + err.Error() + ")"
-	}
-	if !adds {
-		return false, ""
-	}
-	was, err1 := l.Tests(old)
-	now, err2 := l.Tests([]byte(content))
-	if err := errors.Join(err1, err2); err != nil {
-		return false, "todd could not read the tests in " + file + " (" + err.Error() + ")"
-	}
-	for name, src := range was {
-		if now[name] != src {
-			return false, ""
-		}
-	}
-	return true, ""
-}
-
-// addsTests: the test edit keeps every old test of the file and everything
-// else in it, or makes a new file, and adds at least one test (Q58, #97).
-func addsTests(l lang.Language, c Config, root, file, content string) bool {
-	old, err := os.ReadFile(filepath.Join(root, file))
-	kept, _ := oldTestsKept(l, c, root, file, content) // a problem: checkRefactor denied the edit already
-	was, _ := l.Tests(old)
-	now, _ := l.Tests([]byte(content))
-	return (kept || errors.Is(err, os.ErrNotExist)) && len(now) > len(was)
-}
-
 // covered names the functions of package pkg that the tests of file the
-// edit changed or removed (as before it) run (#81, #298), or nil for the
-// whole package: a new file, an edit to more than its tests (helpers other
-// tests may use), no tests in it, or nothing covered.
+// edit changed or removed (as before it) run (#81, #298), none if they ran
+// only other packages' code (#484), or nil for the whole package: a new
+// file, an edit to more than its tests (helpers other tests may use), or no
+// tests in it.
 func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
@@ -1086,7 +1049,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 	if err != nil {
 		return nil, "todd could not read " + file + " (" + err.Error() + ")"
 	}
-	e, err := testFileEdit(l, old, []byte(content))
+	e, err := testedit.Changes(l, old, []byte(content))
 	if err != nil {
 		return nil, "todd could not read " + file + " (" + err.Error() + ")"
 	}
@@ -1111,7 +1074,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		}
 		for p, dir := range cov.Packages {
 			if dir == filepath.ToSlash(pkg) {
-				more, whole := reached(l, cov.Units, p, root, file, e)
+				more, whole := testedit.Reached(l, cov.Units, p, root, file, e)
 				if whole {
 					return nil, ""
 				}
@@ -1144,7 +1107,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 		return nil, "todd could not read the coverage profile (" + err.Error() + ")"
 	}
 	if len(funcs) == 0 {
-		return nil, ""
+		return []string{}, "" // none here: the tests ran only other packages' code (#484)
 	}
 	return funcs, ""
 }
@@ -1155,7 +1118,7 @@ func covered(l lang.Language, c Config, root, pkg, file, content string) (funcs 
 // does after it.
 func testOnlyRefactor(l lang.Language, c Config, root, file, content string) judge.Verdict {
 	cov, problem := testUnits(l, c, root, nil)
-	targets, sources := ranTargets(l, root, cov, file, content)
+	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	after := maps.Clone(sources)
 	after[file] = content
 	var missed, left []lang.Mutant
@@ -1175,57 +1138,6 @@ func testOnlyRefactor(l lang.Language, c Config, root, file, content string) jud
 		lost[m], was[m] = true, !slices.Contains(left, m)
 	}
 	return judge.RefactorTests(lost, was)
-}
-
-// ranTargets are the functions the tests the edit changed, removed or added
-// ran (#298, #97), by package dir (all its package's tests if the edit changes more
-// than tests: helpers other files may use), and the sources of their files.
-func ranTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
-	pkg, tests := editedTests(cov, file, root, l, content)
-	targets, sources := map[string]cycle.Target{}, map[string]string{}
-	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
-		if l.Classify(f) != lang.Production {
-			continue // a test file the tests ran (#224): mutation mutates production code only
-		}
-		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
-		sources[f] = string(b)
-		// Coverage counts lines in functions only, so each line has one.
-		names, _ := l.ChangedFuncs(b, lines)
-		dir := filepath.Dir(f)
-		targets[dir] = cycle.Target{Funcs: append(targets[dir].Funcs, names...)}
-	}
-	return targets, sources
-}
-
-func editedTests(cov lang.CoverageMap, file string, root string, l lang.Language, content string) (string, []string) {
-	var pkg string
-	for p, dir := range cov.Packages {
-		if dir == filepath.ToSlash(filepath.Dir(file)) || dir == filepath.ToSlash(file) { // a PHP class maps to its file
-			pkg = p
-		}
-	}
-	var tests []string
-	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
-	if e, _ := testFileEdit(l, old, []byte(content)); !e.Other {
-		more, whole := reached(l, cov.Units, pkg, root, file, e) // the tests a changed helper, type or const reaches (#298)
-		if whole {
-			return pkg, nil
-		}
-		tests = more
-		named, _ := l.Tests(old)
-		is, _ := l.Tests([]byte(content))
-		for name, src := range named {
-			if is[name] != src {
-				tests = append(tests, name)
-			}
-		}
-		for name := range is {
-			if _, ok := named[name]; !ok {
-				tests = append(tests, name) // added (#97)
-			}
-		}
-	}
-	return pkg, tests
 }
 
 // parallel calls f(0..n-1), at most limit at a time.
