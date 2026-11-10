@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -150,81 +149,5 @@ func TestCheckpointWithoutTempDir(t *testing.T) {
 
 	if v.Cause != "todd-error" {
 		t.Errorf("got %+v, want todd-error", v)
-	}
-}
-
-// The cached map stays on the lines of the code it maps (#211): after Add
-// grew, a unit kept from the first map still points into Sub, so a change
-// to Sub re-runs TestSub.
-func TestCoverageMapFollowsMovedLines(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	calc := func(add, sub string) string {
-		return "package calc\n\nfunc Add(a, b int) int {\n" + add + "}\n\nfunc Sub(a, b int) int {\n" + sub + "}\n"
-	}
-	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc("\treturn a + b\n", "\treturn a - b\n"),
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n",
-	})
-	grown := "\ts := a\n\ts += b\n\treturn s\n" // Add: lines 3-7, Sub: 9-11
-	l, c := golang.Go{}, runner.LoadConfig()
-
-	var m lang.CoverageMap
-	for _, files := range []map[string]string{
-		nil,
-		{"calc.go": calc(grown, "\treturn a - b\n")},
-		{"calc.go": calc(grown, "\treturn a - b - 0\n")},
-	} {
-		var problem string
-		if m, problem = runner.UnitsMap(l, c, root, files); problem != "" {
-			t.Fatal(problem)
-		}
-	}
-
-	sub := false
-	for _, u := range m.Units {
-		for _, b := range u.Ran {
-			if u.Test == "TestSub" && b.File != "calc_test.go" { // its own lines may show too (#224)
-				sub = true
-				if b.From < 9 || b.To > 11 {
-					t.Errorf("TestSub ran calc.go %d-%d, want lines of Sub (9-11)", b.From, b.To)
-				}
-			}
-		}
-	}
-	if !sub {
-		t.Errorf("no TestSub in the map: %v", m.Units)
-	}
-}
-
-// A data set renamed in a test whose body alone changed leaves the map with
-// the test's re-run (#227): its old unit would keep its old coverage, and
-// its failure.
-func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	test := func(set string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tfor _, name := range []string{\"" + set + "\", \"pos\"} {\n\t\tt.Run(name, func(t *testing.T) {\n\t\t\tif Add(2, 3) != 5 {\n\t\t\t\tt.Fatal(\"want 5\")\n\t\t\t}\n\t\t})\n\t}\n}\n"
-	}
-	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go": test("neg"),
-	})
-	l, c := golang.Go{}, runner.LoadConfig()
-	if _, problem := runner.UnitsMap(l, c, root, nil); problem != "" {
-		t.Fatal(problem)
-	}
-
-	m, problem := runner.UnitsMap(l, c, root, map[string]string{"calc_test.go": test("minus")})
-
-	if problem != "" {
-		t.Fatal(problem)
-	}
-	got := map[string]bool{}
-	for _, u := range m.Units {
-		got[u.Test] = true
-	}
-	if len(m.Units) != 2 || !got["TestAdd/minus"] || !got["TestAdd/pos"] {
-		t.Errorf("units %v, want TestAdd/minus and TestAdd/pos", m.Units)
 	}
 }

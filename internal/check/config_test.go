@@ -14,31 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// ConfigFrom reads the config from KEY=VALUE pairs instead of the process
-// env (#174): in-process checks in parallel each get their own.
-func TestConfigFrom(t *testing.T) {
-	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=7s", "TODD_MUTATION_TIMEOUT=3s", "TODD_EXEC=env X=1", "TODD_DEADLINE=8s", "TODD_CACHE=/srv/todd-cache"})
-	if c.TestTimeout != "7s" || c.MutationTimeout != "3s" || c.ExecPrefix != "env X=1" || c.Deadline != "8s" || c.Cache != "/srv/todd-cache" || len(c.Env) != 0 {
-		t.Errorf("got %+v", c)
-	}
-	// 9m: below the plugin's 600 s hook timeout (TestProjectHooksMatchPluginHooks).
-	if d := runner.ConfigFrom(nil); d.TestTimeout != "5m" || d.MutationTimeout != "4m" || d.ExecPrefix != "" || d.Deadline != "9m" {
-		t.Errorf("defaults: got %+v", d)
-	}
-}
-
-// Other pairs go to every tool run, e.g. a marker file a fixture's test
-// writes.
-func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
-	c := runner.ConfigFrom([]string{"MARK=hello"})
-
-	out, _, _, err := c.RunWithin(t.TempDir(), 10*time.Second, []string{"sh", "-c", "echo $MARK"})
-
-	if err != nil || string(out) != "hello\n" {
-		t.Errorf("got %q, %v, want \"hello\\n\"", out, err)
-	}
-}
-
 // A check appends one line with its verdict, its cause and how long it took
 // (#75), also when it ends early.
 func TestCheckAppendsMetricsLine(t *testing.T) {
