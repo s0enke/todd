@@ -11,6 +11,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -82,7 +83,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	var timeouts []string
 	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
 
-	got, problem := caught(l, c, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
+	got, problem := mutation.Caught(l, c, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: "example.com/calc", Test: "TestMul"}}
 	})
 
@@ -171,7 +172,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	l := hangs{mu: &sync.Mutex{}, timeouts: &[]string{}}
 	check := func() []lang.Mutant {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // each check starts its own
-		left, problem := survivingAllTests(l, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
+		left, problem := mutation.SurvivingAllTests(l, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
 		if problem != "" {
 			t.Fatal(problem)
 		}
@@ -203,7 +204,7 @@ func TestPass2HangStopsAtItsTestsTime(t *testing.T) {
 	var timeouts []string
 	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
 
-	left, problem := survivingAllTests(l, c, root, map[string]string{}, []lang.Mutant{hang})
+	left, problem := mutation.SurvivingAllTests(l, c, root, map[string]string{}, []lang.Mutant{hang})
 
 	if problem != "" || len(left) != 0 {
 		t.Fatalf("survivors %v, problem %q; want none: a hanging mutant counts as detected", left, problem)
