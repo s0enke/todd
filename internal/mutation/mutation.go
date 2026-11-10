@@ -314,3 +314,25 @@ type listing struct{ lang.Language }
 func (l listing) Mutation(dir string, funcs []string) ([]string, string) {
 	return l.MutantList(dir, funcs)
 }
+
+// Running is l with mutation runs of only tests against each mutant, each
+// stopped after limit, when l has such runs (#497). Otherwise it is l.
+func Running(l lang.Language, tests []string, limit time.Duration) lang.Language {
+	t, ok := l.(lang.TestsMutator)
+	if !ok {
+		return l
+	}
+	return running{l, t, tests, limit}
+}
+
+// running is a language adapter whose mutation run runs only its tests.
+type running struct {
+	lang.Language
+	t     lang.TestsMutator
+	tests []string
+	limit time.Duration
+}
+
+func (l running) Mutation(dir string, funcs []string) ([]string, string) {
+	return l.t.TestsMutation(dir, funcs, l.tests, l.limit)
+}
