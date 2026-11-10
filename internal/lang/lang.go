@@ -116,6 +116,14 @@ type DiffMutator interface {
 	DiffMutation(dir string) (argv []string, report string)
 }
 
+// TestsMutator is an adapter whose mutation tool can run only some tests
+// against each mutant, with a per-mutant limit todd sets (#497).
+type TestsMutator interface {
+	// TestsMutation is Mutation with only tests run against each mutant,
+	// each run stopped after limit.
+	TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, report string)
+}
+
 // Vendored is an adapter whose dependencies live in a folder the exec prefix
 // mounts, not in the shadow copy (#287).
 type Vendored interface {

@@ -22,6 +22,16 @@ func (r recording) Mutation(dir string, funcs []string) ([]string, string) {
 	return r.Language.Mutation(dir, funcs)
 }
 
+// An adapter whose tool cannot run only some tests keeps its mutation run
+// (#497): PHP's has none yet.
+func TestRunningLeavesOtherAdaptersAlone(t *testing.T) {
+	var plain lang.Language
+
+	if l := Running(plain, []string{"TestAdd"}, 0); l != plain {
+		t.Errorf("got %v, want the adapter unchanged", l)
+	}
+}
+
 // The mutation tool gets the functions in sorted order, whatever order they
 // were collected in (#347): the same call has the same command, so its
 // stored report can be found (#350). nil still means the whole package.

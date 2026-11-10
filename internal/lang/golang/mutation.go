@@ -2,8 +2,10 @@ package golang
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -29,7 +31,7 @@ const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_wit
 // on the affected tests was too short for the package's (#309). The whole
 // run stays under TODD_MUTATION_TIMEOUT.
 func (Go) Mutation(dir string, funcs []string) (argv []string, reportFile string) {
-	return mutagoArgv("--timeout-coefficient=1.5", dir, funcs), "report.json"
+	return mutagoArgv(dir, funcs, "--timeout-coefficient=1.5"), "report.json"
 }
 
 // DiffMutation is Mutation of only the lines `git diff HEAD` in the root
@@ -38,17 +40,25 @@ func (Go) DiffMutation(dir string) (argv []string, reportFile string) {
 	return []string{"sh", "-c", mutagoRun, "sh", "--timeout-coefficient=1.5", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
 }
 
+// TestsMutation is Mutation with only tests run against each mutant (`go
+// test -run`), each run stopped after limit. mutago would time its limit on
+// the shorter run of only those tests, and it counts a timeout as killed
+// (#497).
+func (Go) TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, reportFile string) {
+	return mutagoArgv(dir, funcs, fmt.Sprintf("--exec-timeout=%d", int(limit.Seconds())), "--test-flags=-run=^("+strings.Join(tests, "|")+")$"), "report.json"
+}
+
 // MutantList lists the mutants Mutation would run, without running tests:
 // `true` is each mutant's test, so every mutant lands under killed
 // (research/one-pass-poc.md). ParseMutation reads the list.
 func (Go) MutantList(dir string, funcs []string) (argv []string, reportFile string) {
-	return mutagoArgv("--exec=true", dir, funcs), "report.json"
+	return mutagoArgv(dir, funcs, "--exec=true"), "report.json"
 }
 
-// mutagoArgv runs mutago with flag on the package in dir, only the
+// mutagoArgv runs mutago with flags on the package in dir, only the
 // functions funcs unless nil.
-func mutagoArgv(flag, dir string, funcs []string) []string {
-	argv := []string{"sh", "-c", mutagoRun, "sh", flag}
+func mutagoArgv(dir string, funcs []string, flags ...string) []string {
+	argv := append([]string{"sh", "-c", mutagoRun, "sh"}, flags...)
 	if funcs != nil {
 		argv = append(argv, "--match=^("+strings.Join(funcs, "|")+")$")
 	}

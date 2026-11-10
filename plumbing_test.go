@@ -347,6 +347,117 @@ func TestTestOnlyRefactorMutatesOnlyTheLinesItsTestsRan(t *testing.T) {
 	}
 }
 
+// A test refactor's mutants run only the tests that ran the mutated code,
+// per the coverage map (#497): TestAdd and TestAddAgain, not TestSub. The
+// per-mutant limit is todd's own, from the map's times, not mutago's
+// derived from the selected tests' shorter run. The exec prefix logs each
+// mutation run's arguments.
+func TestRefactorMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
+	t.Parallel()
+	test := func(msg string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n",
+		"calc_test.go": test("want 5"),
+		"add_test.go":  "package calc\n\nimport \"testing\"\n\nfunc TestAddAgain(t *testing.T) {\n\tif Add(1, 1) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
+	})
+	log := filepath.Join(t.TempDir(), "mutated.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, code := todd(t, dir, test("want five"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := string(b) // each run's script spans lines: count its flags
+	if n := strings.Count(runs, "--config="); n == 0 || strings.Count(runs, "--test-flags=-run=^(TestAdd|TestAddAgain)$") != n || strings.Count(runs, "--exec-timeout=") != n || strings.Contains(runs, "--timeout-coefficient") {
+		t.Errorf("mutation runs %q: want each with -run=^(TestAdd|TestAddAgain)$ and todd's --exec-timeout", runs)
+	}
+}
+
+// A test edit that drops a check lets mutants of Add escape, so they run
+// again on the tree before the edit (#497): there too only TestAdd, the one
+// test that ran Add, not TestSub. The exec prefix logs each mutation run's
+// arguments.
+func TestWeakenedTestsMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
+	t.Parallel()
+	sub := "\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}" + sub,
+	})
+	log := filepath.Join(t.TempDir(), "mutated.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	weakened := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}" + sub
+
+	stdout, code := todd(t, dir, weakened, []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("exit %d, stdout %q", code, stdout)
+	}
+	if got.Verdict != "deny" || got.Cause != "test-weakened" {
+		t.Fatalf("got %s %q (reason %q), want deny \"test-weakened\"", got.Verdict, got.Cause, got.Reason)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := string(b) // each run's script spans lines: count its flags
+	if n := strings.Count(runs, "--config="); n != 2 || strings.Count(runs, "--test-flags=-run=^(TestAdd)$") != n || strings.Contains(runs, "--timeout-coefficient") {
+		t.Errorf("mutation runs %q: want two, each with -run=^(TestAdd)$ and todd's --exec-timeout", runs)
+	}
+}
+
+// Without a coverage map, a test refactor's mutants run all the package's
+// tests with mutago's limit, as before #497: the map only saves time. The
+// exec prefix fails the runs that build the map and logs each mutation run's
+// arguments.
+func TestRefactorWithoutCoverageMapRunsAllTests(t *testing.T) {
+	t.Parallel()
+	test := func(msg string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
+	}
+	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test("want 5")})
+	log := filepath.Join(t.TempDir(), "mutated.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\nif [ -d .todd-units ]; then echo map broken >&2; exit 1; fi\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, _ := todd(t, dir, test("want five"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc_test.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Fatalf("stdout %q (%v), want allow refactor", stdout, err)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runs := string(b); !strings.Contains(runs, "--timeout-coefficient=1.5") || strings.Contains(runs, "--test-flags") {
+		t.Errorf("mutation runs %q: want mutago's limit, all tests", runs)
+	}
+}
+
 // A test refactor needs one mutation run, not two (#185): each mutant runs
 // the new tests, and the old tests only if the new ones miss it. The exec
 // prefix logs when each run starts and ends.

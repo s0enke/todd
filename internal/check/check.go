@@ -778,7 +778,11 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so the tests before it run only on the functions holding the
 	// rest, if any.
-	missed, problem := mutation.Set(l, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
+	run := l
+	if funcs != nil {
+		run = testsRunning(l, c, root, pkg, file, content, funcs)
+	}
+	missed, problem := mutation.Set(run, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -809,7 +813,11 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 		}
 		holding = append(holding, names...)
 	}
-	was, problem := mutation.Set(l, c, l.ParseMutation, root, pkg, nil, holding)
+	run = l
+	if holding != nil {
+		run = testsRunning(l, c, root, pkg, file, content, holding)
+	}
+	was, problem := mutation.Set(run, c, l.ParseMutation, root, pkg, nil, holding)
 	if problem == "" {
 		was, problem = rerunLost(l, c, root, pkg, missed, was)
 	}
@@ -817,6 +825,46 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 		return judge.Denied("todd-error", problem)
 	}
 	return judge.RefactorTests(missed, was)
+}
+
+// testsRunning is l with mutation runs of only the tests of package dir pkg
+// that ran funcs, per the coverage map, and the tests the edit of file
+// changes or adds (#497): no other test runs a mutant of funcs. Each
+// mutant stops after pass two's limit for all the package's tests (Q82),
+// not mutago's limit from the shorter run of the selected tests. It is l
+// if the map fails (it only saves time), a test of the package has no time
+// in it or none ran funcs.
+func testsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
+	cov, _ := runner.UnitsMap(l, c, root, nil)
+	_, edited := testedit.EditedTests(cov, file, root, l, content)
+	tests := map[string]bool{}
+	for _, name := range edited {
+		tests[name] = true
+	}
+	var units []lang.Unit
+	ran := false
+	for _, u := range cov.Units {
+		if cov.Packages[u.Package] != filepath.ToSlash(pkg) {
+			continue
+		}
+		units = append(units, u)
+		for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+			if filepath.Dir(f) != pkg || l.Classify(f) != lang.Production {
+				continue
+			}
+			src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
+			names, _ := l.ChangedFuncs(src, lines)
+			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
+				top, _, _ := strings.Cut(u.Test, "/")
+				tests[top], ran = true, true
+			}
+		}
+	}
+	limit, err := time.ParseDuration(runner.UnitsLimit(c, units).UnitTimeout)
+	if !ran || err != nil {
+		return l
+	}
+	return mutation.Running(l, slices.Sorted(maps.Keys(tests)), limit)
 }
 
 // covered names the functions of package pkg that the tests of file the

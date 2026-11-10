@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -19,6 +20,11 @@ type canned struct {
 
 func (k canned) Mutation(string, []string) ([]string, string) {
 	return []string{"sh", "-c", `if grep -q 'should be' calc_test.go; then cp "$2" report.json; else cp "$1" report.json; fi`, "sh", k.before, k.after}, "report.json"
+}
+
+// TestsMutation reports as Mutation: the run of only some tests too (#497).
+func (k canned) TestsMutation(dir string, funcs, _ []string, _ time.Duration) ([]string, string) {
+	return k.Mutation(dir, funcs)
 }
 
 // A mutant lost by a test edit, killed before it and escaped after, runs
