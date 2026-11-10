@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A pass-2 run of units gets a test-runner timeout of twice their times in
@@ -14,17 +15,17 @@ import (
 // units before their runner timeout. A unit the map has not timed (a map
 // from before #396) leaves the plain timeout.
 func TestUnitsLimit(t *testing.T) {
-	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=15m"})
+	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=15m"})
 	timed := []lang.Unit{{Test: "TestA", Elapsed: time.Second}, {Test: "TestB", Elapsed: 2 * time.Second}}
 
-	if got := unitsLimit(c, timed); got.unitTimeout != "16s" || got.testTimeout != "15m" {
-		t.Errorf("timed units: runner timeout %q, watchdog %q; want 16s (2×3 s + 10 s), 15m", got.unitTimeout, got.testTimeout)
+	if got := runner.UnitsLimit(c, timed); got.UnitTimeout != "16s" || got.TestTimeout != "15m" {
+		t.Errorf("timed units: runner timeout %q, watchdog %q; want 16s (2×3 s + 10 s), 15m", got.UnitTimeout, got.TestTimeout)
 	}
 	slow := []lang.Unit{{Test: "TestA", Elapsed: 4 * time.Minute}, {Test: "TestB", Elapsed: 6 * time.Minute}}
-	if got := unitsLimit(c, slow); got.unitTimeout != "20m10s" || got.testTimeout != "20m10s" {
-		t.Errorf("slow units: runner timeout %q, watchdog %q; want 20m10s (2×10 m + 10 s) for both", got.unitTimeout, got.testTimeout)
+	if got := runner.UnitsLimit(c, slow); got.UnitTimeout != "20m10s" || got.TestTimeout != "20m10s" {
+		t.Errorf("slow units: runner timeout %q, watchdog %q; want 20m10s (2×10 m + 10 s) for both", got.UnitTimeout, got.TestTimeout)
 	}
-	if got := unitsLimit(c, append(timed, lang.Unit{Test: "TestOld"})); got.unitTimeout != "" {
-		t.Errorf("a unit not timed: runner timeout %q, want none (the plain timeout)", got.unitTimeout)
+	if got := runner.UnitsLimit(c, append(timed, lang.Unit{Test: "TestOld"})); got.UnitTimeout != "" {
+		t.Errorf("a unit not timed: runner timeout %q, want none (the plain timeout)", got.UnitTimeout)
 	}
 }

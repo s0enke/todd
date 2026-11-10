@@ -14,19 +14,20 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "result" {
 		l, _ := languageAt(os.Args[2])
-		check.PrintResult(l, check.LoadConfig(), os.Args[2])
+		check.PrintResult(l, runner.LoadConfig(), os.Args[2])
 		return
 	}
 	if len(os.Args) == 4 && os.Args[1] == "check" {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v = check.Check(l, check.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			v = check.Check(l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
@@ -35,9 +36,9 @@ func main() {
 		l, _ := languageAt(".")
 		var v judge.Verdict
 		if len(os.Args) == 4 { // a tree-ish, e.g. the staged tree (#280)
-			v = check.CheckTreeOf(l, check.LoadConfig(), ".", os.Args[2], os.Args[3])
+			v = check.CheckTreeOf(l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
 		} else {
-			v = check.CheckTree(l, check.LoadConfig(), ".", os.Args[2])
+			v = check.CheckTree(l, runner.LoadConfig(), ".", os.Args[2])
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
@@ -103,7 +104,7 @@ func hookPre() bool {
 	logFile, _ := os.CreateTemp("", "todd-log-") // none: Name panics, which blocks the edit
 	_ = logFile.Close()
 	defer func() { _ = os.Remove(logFile.Name()) }()
-	v := check.Check(language, check.LoadConfig().LogTo(logFile.Name()), root, rel, after)
+	v := check.Check(language, runner.LoadConfig().LogTo(logFile.Name()), root, rel, after)
 	log, _ := os.ReadFile(logFile.Name())
 	if v.Verdict == "deny" {
 		deny(v.Cause, v.Reason, string(log))

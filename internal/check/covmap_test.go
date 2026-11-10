@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The map of HEAD is the map of the clean tree (#194), even when the latest
@@ -24,11 +25,11 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		"calc.go":      calc("a * b"),
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
-	l, c := golang.Go{}, LoadConfig()
-	if _, problem := testUnits(l, c, root, nil); problem != "" {
+	l, c := golang.Go{}, runner.LoadConfig()
+	if _, problem := runner.UnitsMap(l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	if _, problem := testUnits(l, c, root, map[string]string{"calc.go": calc("b * a")}); problem != "" {
+	if _, problem := runner.UnitsMap(l, c, root, map[string]string{"calc.go": calc("b * a")}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -55,7 +56,7 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 	})
 	mulTest := "package calc\n\nimport \"testing\"\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n"
 
-	v := Check(golang.Go{}, LoadConfig(), root, "mul_test.go", mulTest)
+	v := Check(golang.Go{}, runner.LoadConfig(), root, "mul_test.go", mulTest)
 
 	if v.Verdict != "allow" {
 		t.Fatalf("test edit: %+v", v)
@@ -82,7 +83,7 @@ func TestCheckpointBuildsHeadMap(t *testing.T) {
 	})
 	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int { return b + a }\n")
 
-	v := CheckTree(golang.Go{}, LoadConfig(), root, "HEAD")
+	v := CheckTree(golang.Go{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "allow" {
 		t.Fatalf("checkpoint: %+v", v)
@@ -105,7 +106,7 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 	})
 	writeFile(t, filepath.Join(root, ".env"), "SECRET=x\n")
 
-	headMap(golang.Go{}, LoadConfig(), root)
+	headMap(golang.Go{}, runner.LoadConfig(), root)
 
 	if head, ok := covcache.LoadHead(root); !ok || head.Tree.Files[".env"] == "" {
 		t.Errorf("map of HEAD (found %v) has files %v, want .env among them", ok, head.Tree.Files)
@@ -125,7 +126,7 @@ func TestCheckpointKeepsHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	headMap(golang.Go{}, LoadConfig(), root)
+	headMap(golang.Go{}, runner.LoadConfig(), root)
 
 	if head, _ := covcache.LoadHead(root); head.Tree.Files["kept"] != "x" {
 		t.Errorf("map of HEAD has files %v, want the one saved before", head.Tree.Files)
@@ -144,7 +145,7 @@ func TestCheckpointWithoutTempDir(t *testing.T) {
 	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int { return b + a }\n")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone"))
 
-	v := CheckTree(golang.Go{}, LoadConfig(), root, "HEAD")
+	v := CheckTree(golang.Go{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Cause != "todd-error" {
 		t.Errorf("got %+v, want todd-error", v)
@@ -165,7 +166,7 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n",
 	})
 	grown := "\ts := a\n\ts += b\n\treturn s\n" // Add: lines 3-7, Sub: 9-11
-	l, c := golang.Go{}, LoadConfig()
+	l, c := golang.Go{}, runner.LoadConfig()
 
 	var m lang.CoverageMap
 	for _, files := range []map[string]string{
@@ -174,7 +175,7 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 		{"calc.go": calc(grown, "\treturn a - b - 0\n")},
 	} {
 		var problem string
-		if m, problem = testUnits(l, c, root, files); problem != "" {
+		if m, problem = runner.UnitsMap(l, c, root, files); problem != "" {
 			t.Fatal(problem)
 		}
 	}
@@ -208,12 +209,12 @@ func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
 		"calc_test.go": test("neg"),
 	})
-	l, c := golang.Go{}, LoadConfig()
-	if _, problem := testUnits(l, c, root, nil); problem != "" {
+	l, c := golang.Go{}, runner.LoadConfig()
+	if _, problem := runner.UnitsMap(l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, problem := testUnits(l, c, root, map[string]string{"calc_test.go": test("minus")})
+	m, problem := runner.UnitsMap(l, c, root, map[string]string{"calc_test.go": test("minus")})
 
 	if problem != "" {
 		t.Fatal(problem)

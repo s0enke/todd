@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Removing the only test of another package's code from a package with
@@ -20,7 +21,7 @@ func TestRemovedTestOfAnotherPackagesCodeIsJudged(t *testing.T) {
 		"other/other.go": "package other\n\nfunc Double(a int) int {\n\treturn a + a\n}\n",
 	})
 
-	got := Check(golang.Go{}, LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n")
+	got := Check(golang.Go{}, runner.LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n")
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)

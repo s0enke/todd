@@ -15,6 +15,7 @@ import (
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // End-to-end tests run todd on a temp git repo with a Go fixture project,
@@ -94,7 +95,7 @@ func hookPre(t *testing.T, dir, stdin string, env ...string) (string, int) {
 func todd(t *testing.T, dir, stdin string, env []string, args ...string) (string, int) {
 	t.Helper()
 	if len(args) == 3 && args[0] == "check" {
-		c := check.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=2s"}, env...))
+		c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=2s"}, env...))
 		b, err := json.Marshal(check.Check(golang.Go{}, c, args[1], args[2], stdin))
 		if err != nil {
 			t.Fatal(err)

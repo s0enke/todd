@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Each pass-2 mutant that meets tests gets a metrics line: where it is, how
@@ -20,7 +21,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		"calc.go":      calc,
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) { _ = Sub(5, 3) }\n",
 	})
-	c := LoadConfig()
+	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	mutants := []lang.Mutant{
 		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"},
@@ -71,11 +72,11 @@ func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
 	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
-	c := LoadConfig()
-	c.testTimeout, c.cache, c.Metrics = "60s", t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c := runner.LoadConfig()
+	c.TestTimeout, c.Cache, c.Metrics = "60s", t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	pass := func() { // a new check's pass 2 on m
 		t.Helper()
-		c.outcomes = &outcomeCache{l: golang.Go{}, root: root}
+		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: root}
 		left, problem := survivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none: TestAdd detects the mutant", left, problem)

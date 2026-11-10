@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A mutant is caught by the tests chosen for it when one of them fails with
@@ -18,7 +19,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestWeak(t *testing.T) {\n\t_ = Add(2, 3)\n}\n",
 	})
-	l, c := golang.Go{}, LoadConfig()
+	l, c := golang.Go{}, runner.LoadConfig()
 
 	mutants, problem := listMutants(l, c, root, nil, ".", []string{"Add"})
 	if problem != "" || len(mutants) == 0 {
@@ -66,7 +67,7 @@ func TestCaughtShadowCopyFails(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
 
-	got, problem := caught(golang.Go{}, LoadConfig(), root, map[string]string{"calc.go/x.go": "package x\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	got, problem := caught(golang.Go{}, runner.LoadConfig(), root, map[string]string{"calc.go/x.go": "package x\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
 	})
 
@@ -85,7 +86,7 @@ func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
-	l, c := golang.Go{}, LoadConfig()
+	l, c := golang.Go{}, runner.LoadConfig()
 	mutants, problem := listMutants(l, c, root, nil, ".", []string{"Add"})
 	if problem != "" || len(mutants) == 0 {
 		t.Fatalf("listMutants: %d mutants, problem %q", len(mutants), problem)
@@ -111,11 +112,11 @@ func TestCaughtStoresMutantRuns(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
 	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
-	l, c := golang.Go{}, LoadConfig()
-	c.testTimeout, c.cache, c.Metrics = "60s", t.TempDir(), t.TempDir()+"/metrics.jsonl"
+	l, c := golang.Go{}, runner.LoadConfig()
+	c.TestTimeout, c.Cache, c.Metrics = "60s", t.TempDir(), t.TempDir()+"/metrics.jsonl"
 	check := func() { // a new check's Q71 run of m
 		t.Helper()
-		c.outcomes = &outcomeCache{l: l, root: root}
+		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		got, problem := caught(l, c, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 			return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
 		})

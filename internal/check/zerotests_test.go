@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Deleting the last test of a package is a test refactor, judged by its
@@ -20,7 +21,7 @@ func TestDeletingLastTestOfPackageIsJudged(t *testing.T) {
 		"other/other_test.go": "package other\n\nimport \"testing\"\n\nfunc TestDouble(t *testing.T) {\n\tif Double(2) != 4 {\n\t\tt.Fatal(\"want 4\")\n\t}\n}\n",
 	})
 
-	got := Check(golang.Go{}, LoadConfig(), root, "other/other_test.go", "package other\n")
+	got := Check(golang.Go{}, runner.LoadConfig(), root, "other/other_test.go", "package other\n")
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)

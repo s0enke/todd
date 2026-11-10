@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 	"gopkg.in/yaml.v3"
 )
 
@@ -89,7 +90,7 @@ func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content stri
 		if target.Whole {
 			names = nil
 		}
-		survivors, problem := mutantSet(l, LoadConfig(), l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
+		survivors, problem := mutantSet(l, runner.LoadConfig(), l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
 		if problem != "" {
 			t.Fatal(problem)
 		}
@@ -114,7 +115,7 @@ func TestSurvivingAllTestsMutantInUnchangedFile(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
 
-	left, problem := survivingAllTests(golang.Go{}, LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
+	left, problem := survivingAllTests(golang.Go{}, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
 
 	if problem != "" || len(left) != 0 {
 		t.Errorf("survivors %v, problem %q; want none: TestAdd catches it", left, problem)
@@ -166,9 +167,9 @@ func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 	pass := func(store string) (ran [][]string, stored int) { // a new check's pass 2 with the outcome store in store
 		t.Helper()
 		runs = nil
-		c := LoadConfig()
-		c.testTimeout, c.cache, c.Metrics = "60s", store, filepath.Join(t.TempDir(), "metrics.jsonl")
-		c.outcomes = &outcomeCache{l: l, root: root}
+		c := runner.LoadConfig()
+		c.TestTimeout, c.Cache, c.Metrics = "60s", store, filepath.Join(t.TempDir(), "metrics.jsonl")
+		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		left, problem := survivingAllTests(l, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none: TestB detects the mutant", left, problem)
@@ -219,7 +220,7 @@ func TestSurvivorsMutationRunFails(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
 
-	left, problem := survivors(golang.Go{}, LoadConfig(), root, nil, nil, map[string]cycle.Target{"missing": {Whole: true}}, func(lang.Mutant) bool { return true })
+	left, problem := survivors(golang.Go{}, runner.LoadConfig(), root, nil, nil, map[string]cycle.Target{"missing": {Whole: true}}, func(lang.Mutant) bool { return true })
 
 	if problem == "" {
 		t.Errorf("survivors %v; want a problem: the mutation run failed", left)
@@ -294,7 +295,7 @@ func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 	check := func() [][]string {
 		t.Helper()
 		runs = nil
-		left, problem := survivingAllTests(l, LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
+		left, problem := survivingAllTests(l, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none", left, problem)
 		}

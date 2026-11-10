@@ -1,0 +1,294 @@
+package runner
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/outcomes"
+)
+
+type Config struct {
+	Exec
+	TestTimeout     string
+	MutationTimeout string // the whole mutation run
+	Deadline        string // the whole check (#82)
+	Cache           string // the outcome store's directory (#348); "" = in the user cache dir
+	// Outcomes is the check's outcome cache; nil outside one.
+	Outcomes *OutcomeCache
+	// UnitTimeout is the test runner's own timeout for a run of units; ""
+	// = testTimeout (#396).
+	UnitTimeout string
+}
+
+// LogTo returns c that also appends its metrics lines to file.
+func (c Config) LogTo(file string) Config {
+	c.Log = file
+	return c
+}
+
+// LoadConfig reads the config from the process env (later also from
+// todd.yaml).
+func LoadConfig() Config {
+	return ConfigFrom([]string{
+		"TODD_TEST_TIMEOUT=" + os.Getenv("TODD_TEST_TIMEOUT"),
+		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
+		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
+		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
+		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
+		"TODD_CACHE=" + os.Getenv("TODD_CACHE"),
+	})
+}
+
+// ConfigFrom builds the config from KEY=VALUE pairs as an env holds them
+// (#174): TODD_* set the config (empty = default), every other pair goes
+// to each command todd runs.
+func ConfigFrom(kvs []string) Config {
+	c := Config{TestTimeout: "5m", MutationTimeout: "4m", Deadline: "9m"}
+	for _, kv := range kvs {
+		k, v, _ := strings.Cut(kv, "=")
+		switch k {
+		case "TODD_TEST_TIMEOUT":
+			c.TestTimeout = cmp.Or(v, c.TestTimeout)
+		case "TODD_MUTATION_TIMEOUT":
+			c.MutationTimeout = cmp.Or(v, c.MutationTimeout)
+		case "TODD_DEADLINE":
+			c.Deadline = cmp.Or(v, c.Deadline)
+		case "TODD_EXEC":
+			c.ExecPrefix = v
+		case "TODD_METRICS":
+			c.Metrics = v
+		case "TODD_CACHE":
+			c.Cache = v
+		default:
+			c.Env = append(c.Env, kv)
+		}
+	}
+	return c
+}
+
+// OutcomeCache is a check's outcome cache (#348) for language l in root,
+// started at its first lookup: the toolchain fingerprint runs once per
+// check.
+type OutcomeCache struct {
+	Lang lang.Language
+	Root string
+	once sync.Once
+	c    *outcomes.Check
+}
+
+// Start starts the cache; nil outside a check.
+func (oc *OutcomeCache) Start(c Config) *outcomes.Check {
+	if oc == nil {
+		return nil
+	}
+	oc.once.Do(func() {
+		oc.c = outcomes.Start(c.Cache, oc.Lang, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, func(argv []string) ([]byte, int, bool, error) {
+			return c.Run(oc.Root, c.TestTimeout, argv)
+		})
+	})
+	return oc.c
+}
+
+// Alone keeps other mutant runs out while a timed-out one runs again (#397).
+var Alone sync.RWMutex
+
+// RerunTimeout is run's result. A run that timed out may only have been
+// slow under load, so it runs once more, alone, and that result stands
+// (#397); a mutant that hangs times out again.
+func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) (lang.Result, string, map[[2]string]bool, string) {
+	Alone.RLock()
+	r, cause, results, problem := run()
+	Alone.RUnlock()
+	if cause != "timeout" {
+		return r, cause, results, problem
+	}
+	Alone.Lock()
+	defer Alone.Unlock()
+	return run()
+}
+
+// StoredUnits is the stored run of units with files set, if a check stored
+// one (#349); a hit is logged as a stored run.
+func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
+	command := func(timeout string) []string { return l.UnitsCommand(timeout, units) }
+	o, ok := c.Outcomes.Start(c).Get(set, command)
+	if ok {
+		c.LogLine("stored run", "argv", command(c.TestTimeout))
+	}
+	return o, ok
+}
+
+// UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a
+// run stored before does not run again, a new one is stored the moment it
+// ends (Q74).
+func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string, units []lang.Unit) (lang.Result, map[[2]string]bool, string) {
+	if o, ok := StoredUnits(l, c, set, units); ok {
+		return o.Result, o.Units, ""
+	}
+	r, cause, results, problem := RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+		return UnitsRun(l, c, root, set, units)
+	})
+	c.Outcomes.Start(c).Put(set, func(timeout string) []string { return l.UnitsCommand(timeout, units) }, outcomes.Outcome{Result: r, Cause: cause, Units: results})
+	return r, results, problem
+}
+
+// UnitsResult is shadowResult for only these test units, or all if nil,
+// and whether each unit passed (#230).
+func UnitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[[2]string]bool, problem string) {
+	r, _, results, problem = UnitsRun(l, c, root, files, units)
+	return r, results, problem
+}
+
+// UnitsRun is unitsResult with why a result is amber.
+func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
+	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
+		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline + ")"
+	}
+	shadow, problem := ShadowWith(root, files, VendorOf(l)...)
+	if problem != "" {
+		return r, cause, results, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	r, cause, stdout, problem := Tests(l, c, shadow, units)
+	return r, cause, l.UnitResults(stdout), problem
+}
+
+// UnitsMap is coverageMap without telling a timeout apart.
+func UnitsMap(l lang.Language, c Config, root string, files map[string]string) (lang.CoverageMap, string) {
+	m, _, problem := CoverageMap(l, c, root, files)
+	return m, problem
+}
+
+// CoverageMap runs each test unit alone with coverage in a shadow copy of
+// root (with files set) and returns the code each one ran. Any failure is
+// one problem: the map is all or nothing; timedOut says the run was killed
+// at the test timeout. The map is cached (#145): only the units the
+// changes since the cached map may affect run again.
+func CoverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
+	shadow, problem := ShadowWith(root, files, VendorOf(l)...)
+	if problem != "" {
+		return lang.CoverageMap{}, false, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	now, err := covcache.Scan(shadow, l)
+	if err != nil {
+		return lang.CoverageMap{}, false, "todd could not read the shadow copy (" + err.Error() + ")"
+	}
+	cached, ok := covcache.Load(root)
+	var only []lang.Unit
+	if ok {
+		stale, all := covcache.Stale(cached, now)
+		if !all && len(stale) == 0 {
+			m := covcache.Moved(cached.Map, cached.Tree, now)
+			_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
+			return m, false, ""
+		}
+		if !all {
+			only = stale
+		}
+	}
+	a := l.Units(c.TestTimeout, only)
+	werr := WriteFiles(shadow, a.Files)
+	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
+	cov, perr := l.ParseUnits(stdout)
+	if err := errors.Join(werr, err, perr); err != nil || timedOut {
+		return lang.CoverageMap{}, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
+	}
+	if only != nil {
+		var whole []string // packages re-run whole
+		for _, u := range only {
+			if u.Test == "" {
+				whole = append(whole, u.Package)
+			}
+		}
+		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
+	}
+	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
+	return cov, false, ""
+}
+
+// Tests is testResult and the test command's stdout.
+func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
+	result, cause, stdout, err := RunTests(l, c, dir, units)
+	var failed ErrTestCommand
+	if errors.As(err, &failed) {
+		return 0, "", nil, failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"
+	}
+	if err != nil {
+		return 0, "", nil, "todd could not run the tests (" + err.Error() + "): check that the toolchain is installed and on PATH"
+	}
+	return result, cause, stdout, ""
+}
+
+// RunTests runs the language's test command (only units unless nil),
+// behind the exec prefix, from the project root and returns its result and
+// stdout.
+func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
+	argv := l.TestCommand(c.TestTimeout)
+	if units != nil {
+		argv = l.UnitsCommand(cmp.Or(c.UnitTimeout, c.TestTimeout), units)
+	}
+	stdout, _, timedOut, err := c.Run(root, c.TestTimeout, argv)
+	if timedOut {
+		return lang.Amber, "timeout", nil, nil
+	}
+	if err != nil {
+		return 0, "", nil, err
+	}
+	r, cause := l.Parse(stdout)
+	return r, cause, stdout, nil
+}
+
+// UnitsLimit is c for a pass-2 run of units: the test runner stops at twice
+// their times in the coverage map plus 10 s (#396), as caught's limit (#335)
+// but without a timing run. The watchdog follows that limit when it is
+// longer than the plain timeout. A unit the map has not timed keeps the
+// plain timeout.
+func UnitsLimit(c Config, units []lang.Unit) Config {
+	var sum time.Duration
+	for _, u := range units {
+		if u.Elapsed <= 0 {
+			return c
+		}
+		sum += u.Elapsed
+	}
+	limit := (2*sum + 10*time.Second).Round(time.Second)
+	c.UnitTimeout = limit.String()
+	if plain, _ := time.ParseDuration(c.TestTimeout); limit > plain {
+		c.TestTimeout = c.UnitTimeout
+	}
+	return c
+}
+
+// Parallel calls f(0..n-1), at most limit at a time.
+func Parallel(n, limit int, f func(i int)) {
+	slots := make(chan struct{}, limit)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			f(i)
+		}()
+	}
+	wg.Wait()
+}
+
+// VendorOf is the folder of l's dependencies that the exec prefix mounts, for
+// shadowCopy; none if l is not lang.Vendored (#287).
+func VendorOf(l lang.Language) []string {
+	if v, ok := l.(lang.Vendored); ok {
+		dir, _ := v.Vendor()
+		return []string{dir}
+	}
+	return nil
+}

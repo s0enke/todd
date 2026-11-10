@@ -11,6 +11,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // hangCalc is a project whose mutant hangs: without i++ the loop never ends.
@@ -75,8 +76,8 @@ func (hangs) Parse(stdout []byte) (lang.Result, string) {
 func TestCaughtRerunsTimeout(t *testing.T) {
 	t.Parallel()
 	root := committed(t, hangCalc)
-	c := LoadConfig()
-	c.testTimeout = "7m"
+	c := runner.LoadConfig()
+	c.TestTimeout = "7m"
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var timeouts []string
 	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
@@ -109,7 +110,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 		{"hangs", lang.Amber, lang.Amber, "timeout", "timeout"},
 	} {
 		calls := 0
-		r, cause, _, _ := rerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+		r, cause, _, _ := runner.RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
 			calls++
 			if calls == 1 {
 				return lang.Amber, "timeout", nil, ""
@@ -122,7 +123,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 	}
 
 	calls := 0
-	if r, _, _, _ := rerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+	if r, _, _, _ := runner.RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
 		calls++
 		return lang.Red, "", nil, ""
 	}); r != lang.Red || calls != 1 {
@@ -136,7 +137,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			first := true
-			rerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+			runner.RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
 				n := running.Add(1)
 				defer running.Add(-1)
 				if !first && n > most.Load() {
@@ -164,12 +165,12 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	t.Parallel()
 	root := committed(t, hangCalc)
-	c := LoadConfig()
+	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-	c.cache = t.TempDir()
+	c.Cache = t.TempDir()
 	l := hangs{mu: &sync.Mutex{}, timeouts: &[]string{}}
 	check := func() []lang.Mutant {
-		c.outcomes = &outcomeCache{l: l, root: root} // each check starts its own
+		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // each check starts its own
 		left, problem := survivingAllTests(l, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
 		if problem != "" {
 			t.Fatal(problem)
@@ -198,7 +199,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 func TestPass2HangStopsAtItsTestsTime(t *testing.T) {
 	t.Parallel()
 	root := committed(t, hangCalc)
-	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=7m"})
+	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=7m"})
 	var timeouts []string
 	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
 
@@ -225,11 +226,11 @@ func (sleeps) UnitsCommand(string, []lang.Unit) []string { return []string{"slee
 // outcome store (#349) read.
 func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
 	t.Parallel()
-	c := LoadConfig()
-	c.testTimeout = "1s"
+	c := runner.LoadConfig()
+	c.TestTimeout = "1s"
 	c.Until = time.Now().Add(time.Second) // the check's deadline kills it, not the 10 s watchdog grace
 
-	r, cause, _, err := runTests(sleeps{}, c, t.TempDir(), []lang.Unit{{Package: "p", Test: "TestP"}})
+	r, cause, _, err := runner.RunTests(sleeps{}, c, t.TempDir(), []lang.Unit{{Package: "p", Test: "TestP"}})
 
 	if err != nil || r != lang.Amber || cause != "timeout" {
 		t.Errorf("got %v %q, err %v; want amber \"timeout\"", r, cause, err)

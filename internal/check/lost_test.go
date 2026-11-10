@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // canned is Go whose mutation tool reports the file before (old tests) or
@@ -48,8 +49,8 @@ func TestRefactorTestsRerunsLostMutants(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			c := LoadConfig()
-			c.testTimeout = "60s"
+			c := runner.LoadConfig()
+			c.TestTimeout = "60s"
 			edit := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"Add(2, 3) should be 5\")\n\t}\n}\n"
 
 			got := checkRefactor(l, c, root, "calc_test.go", edit)
