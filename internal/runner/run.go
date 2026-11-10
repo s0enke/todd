@@ -25,6 +25,19 @@ type Config struct {
 	// UnitTimeout is the test runner's own timeout for a run of units; ""
 	// = testTimeout (#396).
 	UnitTimeout string
+	// FirstFailure: a run of units stops at the first failing test if the
+	// language can (lang.FailFast, Q80), for runs that only ask whether any
+	// test fails. Off: every test runs, as before and after an edit.
+	FirstFailure bool
+}
+
+// UnitsCommand is l's command for a run of units under c: the one that
+// stops at the first failing test if c asks for it and l has one (Q80).
+func UnitsCommand(l lang.Language, c Config, timeout string, units []lang.Unit) []string {
+	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
+		return f.FirstFailureCommand(timeout, units)
+	}
+	return l.UnitsCommand(timeout, units)
 }
 
 // LogTo returns c that also appends its metrics lines to file.

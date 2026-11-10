@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -188,6 +189,32 @@ func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
 		t.Errorf("got %v %q, err %v; want amber \"timeout\"", r, cause, err)
 	}
 }
+
+// A run of units stops at the first failing test only if the config asks
+// for it and the language can (Q80); before and after an edit every test
+// runs.
+func TestUnitsCommandFirstFailure(t *testing.T) {
+	units := []lang.Unit{{Package: "p", Test: "TestP"}}
+	for _, c := range []struct {
+		name  string
+		l     lang.Language
+		first bool
+		want  []string
+	}{
+		{"every test", golang.Go{}, false, golang.Go{}.UnitsCommand("1m", units)},
+		{"first failure", golang.Go{}, true, golang.Go{}.FirstFailureCommand("1m", units)},
+		{"language without it", plain{golang.Go{}}, true, golang.Go{}.UnitsCommand("1m", units)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := UnitsCommand(c.l, Config{FirstFailure: c.first}, "1m", units); !slices.Equal(got, c.want) {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// plain is a language with only the methods of lang.Language.
+type plain struct{ lang.Language }
 
 // sleeps is Go whose unit runs outlast a short test timeout.
 type sleeps struct{ golang.Go }
