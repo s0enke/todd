@@ -146,7 +146,7 @@ func UnitsResult(l lang.Language, c Config, root string, files map[string]string
 	return r, results, problem
 }
 
-// UnitsRun is unitsResult with why a result is amber.
+// UnitsRun is UnitsResult with why a result is amber.
 func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline + ")"
@@ -160,7 +160,7 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	return r, cause, l.UnitResults(stdout), problem
 }
 
-// UnitsMap is coverageMap without telling a timeout apart.
+// UnitsMap is CoverageMap without telling a timeout apart.
 func UnitsMap(l lang.Language, c Config, root string, files map[string]string) (lang.CoverageMap, string) {
 	m, _, problem := CoverageMap(l, c, root, files)
 	return m, problem
