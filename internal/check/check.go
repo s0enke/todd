@@ -339,7 +339,10 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
 	dl, mutated := cycle.Diffing(l, root, files)
-	left, problem := mutation.SurvivorsWith(l, dl, c, root, files, mutated, scope.Packages, scope.Changed)
+	run := testsSelecting(dl, func(pkg string, funcs []string) lang.Language {
+		return testsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
+	})
+	left, problem := mutation.SurvivorsWith(l, run, c, root, files, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -839,6 +842,13 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 // in it or none ran funcs.
 func testsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
 	cov, _ := runner.UnitsMap(l, c, root, nil)
+	return testsRunningIn(l, c, cov, root, pkg, file, content, funcs)
+}
+
+// testsRunningIn is testsRunning with the coverage map cov, e.g. of the
+// tree after a production edit (#496): a test the cycle added may run only
+// there.
+func testsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
 	of, edited := testedit.EditedTests(cov, file, root, l, content)
 	tests := map[string]bool{}
 	if cov.Packages[of] == filepath.ToSlash(pkg) { // another package's tests never run here

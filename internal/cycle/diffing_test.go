@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -18,6 +19,11 @@ type diffTool struct {
 }
 
 func (d diffTool) DiffMutation(string) ([]string, string) { return d.argv, "report.json" }
+
+// TestsDiffMutation is DiffMutation: the double runs no tests (#496).
+func (d diffTool) TestsDiffMutation(dir string, _ []string, _ time.Duration) ([]string, string) {
+	return d.DiffMutation(dir)
+}
 
 // In diff mode the mutation tool runs in a git repo whose HEAD holds the
 // HEAD versions of the cycle's changed files, with the new files added, so

@@ -114,6 +114,9 @@ type Parser interface {
 type DiffMutator interface {
 	// DiffMutation is Mutation of the package in dir on those lines only.
 	DiffMutation(dir string) (argv []string, report string)
+	// TestsDiffMutation is DiffMutation with only tests run against each
+	// mutant, each run stopped after limit (#496).
+	TestsDiffMutation(dir string, tests []string, limit time.Duration) (argv []string, report string)
 }
 
 // TestsMutator is an adapter whose mutation tool can run only some tests

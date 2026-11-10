@@ -3,6 +3,7 @@ package cycle
 import (
 	"maps"
 	"path/filepath"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -61,5 +62,12 @@ type diffing struct {
 // Mutation ignores funcs: the diff names the lines.
 func (l diffing) Mutation(dir string, _ []string) ([]string, string) {
 	argv, report := l.d.DiffMutation(dir)
+	return append([]string{"sh", "-c", baseRepo, "sh"}, argv...), report
+}
+
+// TestsMutation is Mutation with only tests run against each mutant, each
+// run stopped after limit (#496).
+func (l diffing) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
+	argv, report := l.d.TestsDiffMutation(dir, tests, limit)
 	return append([]string{"sh", "-c", baseRepo, "sh"}, argv...), report
 }
