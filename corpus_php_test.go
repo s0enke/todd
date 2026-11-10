@@ -13,6 +13,7 @@ import (
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The PHP corpus (#276) needs PHP and Codeception, so it runs only in the php
@@ -95,7 +96,7 @@ func TestPHPSuitesFromConfig(t *testing.T) {
 		p := php.New(dir)
 		p.Suites = "dieter"
 
-		got := check.CheckTree(p, check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+		got := check.CheckTree(p, runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
 
 		if got.Verdict != "allow" {
 			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
@@ -108,7 +109,7 @@ func TestPHPSuitesFromConfig(t *testing.T) {
 		decoyVendor(t, dir)
 		p := php.New(dir)
 		p.Suites = "dieter"
-		c := check.ConfigFrom(append(corpusEnv, phpExec))
+		c := runner.ConfigFrom(append(corpusEnv, phpExec))
 		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $a, int $b): int\n    {\n        return $b + $a;\n    }\n}\n")
 		check.CheckTree(p, c, dir, "HEAD")
 		write(t, filepath.Join(dir, "src", "Calc.php"), "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    public static function add(int $x, int $y): int\n    {\n        return $y + $x;\n    }\n}\n")
@@ -141,7 +142,7 @@ func TestPHPCheckpointRunsTestsThatNameChangedClass(t *testing.T) {
 	}
 	write(t, filepath.Join(dir, "src", "Consts.php"), strings.Replace(base.Files["src/Consts.php"], "MAX = 5", "MAX = 6", 1))
 
-	got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+	got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
 
 	if got.Verdict != "deny" || got.Cause != "red" {
 		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
@@ -195,7 +196,7 @@ func TestCheckTreePHPStaged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := check.CheckTreeOf(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD", strings.TrimSpace(string(tree)))
+	got := check.CheckTreeOf(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD", strings.TrimSpace(string(tree)))
 
 	if got.Verdict != "deny" || got.Cause != "red" {
 		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
@@ -227,7 +228,7 @@ func TestCorpusPHPCheckpoints(t *testing.T) {
 				ch := fx.Steps[i]
 				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
 
-				got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+				got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
 
 				if got.Verdict != "deny" || got.Cause != step.Cause {
 					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
@@ -258,7 +259,7 @@ func TestCorpusPHPEnds(t *testing.T) {
 			decoyVendor(t, dir)
 			replay(t, dir, sc, fx, len(sc.Steps))
 
-			got := check.CheckTree(php.New(dir), check.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
+			got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
 
 			if got.Verdict != "allow" {
 				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
