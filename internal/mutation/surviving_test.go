@@ -104,9 +104,8 @@ func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 		return runs, stored
 	}
 	store := t.TempDir()
-	// One run of both, which stops at TestB (Q80): TestA may not have run.
-	if first, _ := pass(store); len(first) != 1 || !slices.Contains(first[0], "TestB") {
-		t.Fatalf("first pass ran %v, want TestA and TestB together, TestB among those reported", first)
+	if first, _ := pass(store); !slices.EqualFunc(first, [][]string{{"TestA", "TestB"}}, slices.Equal) {
+		t.Fatalf("first pass ran %v, want TestA and TestB together", first)
 	}
 
 	second, stored := pass(store)
