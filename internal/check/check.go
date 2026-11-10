@@ -643,13 +643,19 @@ func weakened(l lang.Language, c runner.Config, root, file, content string, afte
 		return nil, nil, problem
 	}
 	targets, _ := testedit.RanTargets(l, root, before, file, content)
+	ran := covcache.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
 	var mutants []lang.Mutant
 	for dir, t := range targets {
 		var ms []lang.Mutant
 		if problem == "" {
 			ms, problem = mutation.List(l, c, root, nil, dir, t.Funcs)
 		}
-		mutants = append(mutants, ms...)
+		for _, m := range ms {
+			src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
+			if ran[filepath.Clean(m.File)][mutation.AtStatement(l, src, m).Line] {
+				mutants = append(mutants, m)
+			}
+		}
 	}
 	var hit []bool
 	if problem == "" {
@@ -896,12 +902,15 @@ func covered(l lang.Language, c runner.Config, root, pkg, file, content string) 
 func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	cov, problem := runner.UnitsMap(l, c, root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
+	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
+	ran := covcache.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
 	after := maps.Clone(sources)
 	after[file] = content
 	var missed, left []lang.Mutant
 	if problem == "" {
-		missed, problem = mutation.Survivors(l, c, root, after, after, targets, func(lang.Mutant) bool {
-			return true
+		missed, problem = mutation.Survivors(l, c, root, after, after, targets, func(m lang.Mutant) bool {
+			f := filepath.Clean(m.File)
+			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
 	}
 	if problem == "" {
