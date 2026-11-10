@@ -155,6 +155,40 @@ func TestOverImplementedMutatesChangedLinesOnly(t *testing.T) {
 	}
 }
 
+// A production edit's mutants on the changed lines run only the tests that
+// ran their code, per the coverage map after the edit (#496): TestSub, not
+// TestAdd, under todd's limit, in diff mode. The exec prefix logs each
+// mutation run's arguments.
+func TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
+	})
+	log := filepath.Join(t.TempDir(), "mutated.log")
+	prefix := filepath.Join(t.TempDir(), "prefix.sh")
+	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	if err := os.Chmod(prefix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	green := "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n"
+
+	stdout, code := todd(t, dir, green, []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc.go")
+
+	var got struct{ Verdict, Cause, Reason string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" {
+		t.Fatalf("exit %d, stdout %q (%v), want allow", code, stdout, err)
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs := string(b) // each run's script spans lines: count its flags
+	if n := strings.Count(runs, "--config="); n == 0 || strings.Count(runs, "--git-diff-lines") != n || strings.Count(runs, "--test-flags=-run=^(TestSub)$") != n || strings.Count(runs, "--exec-timeout=") != n {
+		t.Errorf("mutation runs %q: want each in diff mode with -run=^(TestSub)$ and todd's --exec-timeout", runs)
+	}
+}
+
 // renameCheck runs `todd check` on a green -> green test refactor (TestAdd
 // renamed) with an exec prefix that runs onMutation (sh) in place of the
 // mutation tool; "$@" is the real command. It returns the verdict and how

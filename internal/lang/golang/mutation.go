@@ -45,7 +45,20 @@ func (Go) DiffMutation(dir string) (argv []string, reportFile string) {
 // the shorter run of only those tests, and it counts a timeout as killed
 // (#497).
 func (Go) TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, reportFile string) {
-	return mutagoArgv(dir, funcs, fmt.Sprintf("--exec-timeout=%d", int(limit.Seconds())), "--test-flags=-run=^("+strings.Join(tests, "|")+")$"), "report.json"
+	return mutagoArgv(dir, funcs, testsFlags(tests, limit)...), "report.json"
+}
+
+// TestsDiffMutation is DiffMutation with only tests run against each
+// mutant, each run stopped after limit, as in TestsMutation (#496).
+func (Go) TestsDiffMutation(dir string, tests []string, limit time.Duration) (argv []string, reportFile string) {
+	argv = append([]string{"sh", "-c", mutagoRun, "sh"}, testsFlags(tests, limit)...)
+	return append(argv, "--git-diff-lines", "--git-diff-base=HEAD", "./"+filepath.ToSlash(dir)), "report.json"
+}
+
+// testsFlags are mutago's flags to run only tests against each mutant,
+// each run stopped after limit.
+func testsFlags(tests []string, limit time.Duration) []string {
+	return []string{fmt.Sprintf("--exec-timeout=%d", int(limit.Seconds())), "--test-flags=-run=^(" + strings.Join(tests, "|") + ")$"}
 }
 
 // MutantList lists the mutants Mutation would run, without running tests:
