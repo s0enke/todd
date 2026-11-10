@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/testedit"
 )
 
 // A test edit only adds tests (Q58, #97) when it keeps every old test and
@@ -30,7 +31,7 @@ func TestAddsTests(t *testing.T) {
 			root := t.TempDir()
 			writeFile(t, filepath.Join(root, "calc_test.go"), old)
 
-			if got := addsTests(golang.Go{}, Config{}, root, c.file, c.content); got != c.want {
+			if got := testedit.AddsTests(golang.Go{}, root, c.file, c.content); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
@@ -59,7 +60,7 @@ func TestOldTestsKept(t *testing.T) {
 			root := t.TempDir()
 			writeFile(t, filepath.Join(root, "calc_test.go"), old)
 
-			kept, problem := oldTestsKept(golang.Go{}, Config{}, root, c.file, c.content)
+			kept, problem := testedit.OldTestsKept(golang.Go{}, root, c.file, c.content)
 
 			if kept != c.want || (problem != "") != c.problem {
 				t.Errorf("got %v, problem %q; want %v, a problem: %v", kept, problem, c.want, c.problem)
@@ -79,7 +80,7 @@ func TestOldTestsKeptTextOnly(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "calc_test.go"), old)
 
-	kept, problem := oldTestsKept(textOnly{golang.Go{}}, Config{}, root, "calc_test.go", old+"\nfunc helper() {}\n")
+	kept, problem := testedit.OldTestsKept(textOnly{golang.Go{}}, root, "calc_test.go", old+"\nfunc helper() {}\n")
 
 	if kept || problem != "" {
 		t.Errorf("got %v, problem %q; want an added helper to be a change", kept, problem)
@@ -192,7 +193,7 @@ func TestRanTargetsChangedHelper(t *testing.T) {
 		},
 	}
 
-	targets, _ := ranTargets(namesAll{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("Log"))
+	targets, _ := testedit.RanTargets(namesAll{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("Log"))
 
 	if len(targets) != 1 || !slices.Equal(targets["."].Funcs, []string{"Add"}) {
 		t.Errorf("got %v, want only Add: what TestAdd, which ran check, ran", targets)
@@ -264,7 +265,7 @@ func TestRanTargetsChangedConst(t *testing.T) {
 			writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
 			writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e("0", c.extra))
 
-			targets, _ := ranTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("100", c.extra))
+			targets, _ := testedit.RanTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("100", c.extra))
 
 			if len(targets) != len(c.want) {
 				t.Fatalf("got %v, want %v", targets, c.want)
@@ -284,7 +285,7 @@ func TestOldTestsKeptConstChanged(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "calc_test.go"), "package calc\n\nimport \"testing\"\n\nconst slack = 0\n\nfunc TestAdd(t *testing.T) { _ = slack }\n")
 
-	kept, problem := oldTestsKept(golang.Go{}, Config{}, root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nconst slack = 1\n\nfunc TestAdd(t *testing.T) { _ = slack }\n")
+	kept, problem := testedit.OldTestsKept(golang.Go{}, root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nconst slack = 1\n\nfunc TestAdd(t *testing.T) { _ = slack }\n")
 
 	if kept || problem != "" {
 		t.Errorf("got %v, problem %q; want a changed const to be a change", kept, problem)
@@ -306,7 +307,7 @@ func TestRanTargetsAddedTests(t *testing.T) {
 		},
 	}
 
-	targets, _ := ranTargets(golang.Go{}, root, cov, "calc_test.go", old+"\nfunc TestSub(t *testing.T) {}\n")
+	targets, _ := testedit.RanTargets(golang.Go{}, root, cov, "calc_test.go", old+"\nfunc TestSub(t *testing.T) {}\n")
 
 	if got := targets["."].Funcs; !slices.Equal(got, []string{"Sub"}) {
 		t.Errorf("got %v, want [Sub]: the code the added TestSub ran", got)
@@ -340,7 +341,7 @@ func TestRanTargetsTestOnlyPackage(t *testing.T) {
 		{"a var added", e2e("want 5", "\nvar seed = 1\n"), map[string][]string{".": {"Add"}, "neg": {"Neg"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			targets, _ := ranTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), c.content)
+			targets, _ := testedit.RanTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), c.content)
 
 			if len(targets) != len(c.want) {
 				t.Fatalf("got %v, want %v", targets, c.want)
