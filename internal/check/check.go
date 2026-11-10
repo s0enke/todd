@@ -339,7 +339,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
 	dl, mutated := cycle.Diffing(l, root, files)
-	left, problem := mutation.Survivors(dl, c, root, files, mutated, scope.Packages, scope.Changed)
+	left, problem := mutation.SurvivorsWith(l, dl, c, root, files, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -986,7 +986,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 		run := testsSelecting(l, func(pkg string, funcs []string) lang.Language {
 			return testsRunning(l, c, root, pkg, file, content, funcs)
 		})
-		missed, problem = mutation.Survivors(run, c, root, after, after, targets, func(m lang.Mutant) bool {
+		missed, problem = mutation.SurvivorsWith(l, run, c, root, after, after, targets, func(m lang.Mutant) bool {
 			f := filepath.Clean(m.File)
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
