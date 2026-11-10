@@ -105,7 +105,7 @@ func Set(l lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, er
 	return set, problem
 }
 
-// Report is the report of mutantSet's tool run.
+// Report is the report of Set's tool run.
 func Report(l lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
