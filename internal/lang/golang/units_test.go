@@ -304,3 +304,37 @@ func TestUnitsCommandStopsAtTimeout(t *testing.T) {
 		t.Errorf("got %v %q, want amber \"timeout\"", r, cause)
 	}
 }
+
+// FirstFailureCommand runs the units like UnitsCommand but stops at the
+// first failing test (Q80): no later test of its package starts, and no
+// later go test runs.
+func TestFirstFailureCommandStops(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	for name, src := range map[string]string{
+		"go.mod":      "module example.com/m\n\ngo 1.24\n",
+		"m_test.go":   "package m\n\nimport \"testing\"\n\nfunc TestFail(t *testing.T) { t.Fatal(\"fails\") }\n\nfunc TestLater(t *testing.T) {}\n",
+		"q/q_test.go": "package q\n\nimport \"testing\"\n\nfunc TestQ(t *testing.T) { t.Run(\"x\", func(t *testing.T) {}) }\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	argv := Go{}.FirstFailureCommand("1m", []lang.Unit{
+		{Package: "example.com/m", Test: "TestFail"},
+		{Package: "example.com/m", Test: "TestLater"},
+		{Package: "example.com/m/q", Test: "TestQ/x"}, // its own go test, after the first
+	})
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir = root
+
+	stdout, _ := cmd.Output() // exits non-zero: a test failed
+
+	got := unitResults(stdout)
+	if len(got) != 1 || got[[2]string{"example.com/m", "TestFail"}] {
+		t.Errorf("got %v, want only TestFail failed", got)
+	}
+}

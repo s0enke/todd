@@ -86,6 +86,15 @@ func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
 	return argv
 }
 
+// FirstFailureCommand is UnitsCommand that stops at the first failing test
+// (Q80): go test -failfast, and no go test after a failed one.
+func (g Go) FirstFailureCommand(timeout string, units []lang.Unit) []string {
+	argv := g.UnitsCommand(timeout, units)
+	argv[2] = `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -failfast -timeout ` + timeout +
+		` -run "$1" $2 || { st=$?; break; }; shift 2; done; exit $st`
+	return argv
+}
+
 // levelPattern is a -run pattern for these test names (split at "/"): each
 // level allows the names any of them has there, down to the shallowest.
 func levelPattern(levels [][]string) string {
