@@ -562,9 +562,9 @@ func addedKills(l lang.Language, c runner.Config, root, file, content string) ([
 	}
 	var was []lang.Mutant
 	if problem == "" {
-		run := selecting{l, func(pkg string, funcs []string) lang.Language {
+		run := testsSelecting(l, func(pkg string, funcs []string) lang.Language {
 			return testsRunning(l, c, root, pkg, file, content, funcs)
-		}}
+		})
 		was, problem = mutation.PassOne(targets, run, c, root, sources, func(lang.Mutant) bool { return true })
 	}
 	if problem != "" {
@@ -884,6 +884,16 @@ func (s selecting) Mutation(pkg string, funcs []string) ([]string, string) {
 	return s.pick(pkg, funcs).Mutation(pkg, funcs)
 }
 
+// testsSelecting is selecting with l and pick if l can run only some tests;
+// otherwise it is l, whose other abilities a wrapper would hide (PHP's
+// vendor folder).
+func testsSelecting(l lang.Language, pick func(pkg string, funcs []string) lang.Language) lang.Language {
+	if _, ok := l.(lang.TestsMutator); !ok {
+		return l
+	}
+	return selecting{l, pick}
+}
+
 // covered names the functions of package pkg that the tests of file the
 // edit changed or removed (as before it) run (#81, #298), none if they ran
 // only other packages' code (#484), or nil for the whole package: a new
@@ -973,9 +983,9 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	after[file] = content
 	var missed, left []lang.Mutant
 	if problem == "" {
-		run := selecting{l, func(pkg string, funcs []string) lang.Language {
+		run := testsSelecting(l, func(pkg string, funcs []string) lang.Language {
 			return testsRunning(l, c, root, pkg, file, content, funcs)
-		}}
+		})
 		missed, problem = mutation.Survivors(run, c, root, after, after, targets, func(m lang.Mutant) bool {
 			f := filepath.Clean(m.File)
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
