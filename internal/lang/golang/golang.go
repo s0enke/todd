@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"iter"
 	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -38,6 +39,11 @@ func (Go) Fingerprint() []string {
 // test runs a binary built from the module (#128).
 func (Go) TestCommand(timeout string) []string {
 	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "./..."}
+}
+
+// TestCommandD is TestCommand with the limit a duration (Q84).
+func (Go) TestCommandD(limit time.Duration) []string {
+	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", limit.String(), "./..."}
 }
 
 // trimpath runs argv with -trimpath in GOFLAGS, so the go builds it starts,

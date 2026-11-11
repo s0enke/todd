@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -269,10 +270,10 @@ func TestClassifyGoFiles(t *testing.T) {
 // .todd-units/only.json; without, there is no list and the helper runs
 // every test.
 func TestUnitsOnlyList(t *testing.T) {
-	if _, ok := (Go{}).Units("1m", nil).Files[".todd-units/only.json"]; ok {
+	if _, ok := (Go{}).UnitsD(time.Minute, nil).Files[".todd-units/only.json"]; ok {
 		t.Error("only.json without only")
 	}
-	got := string(Go{}.Units("1m", []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "q", Test: "TestB/x"}}).Files[".todd-units/only.json"])
+	got := string(Go{}.UnitsD(time.Minute, []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "q", Test: "TestB/x"}}).Files[".todd-units/only.json"])
 	if want := `[{"Package":"p","Test":"TestA"},{"Package":"q","Test":"TestB/x"}]`; got != want {
 		t.Errorf("only.json %s, want %s", got, want)
 	}
@@ -302,6 +303,47 @@ func TestUnitsCommandStable(t *testing.T) {
 	}
 }
 
+// The commands that run every test, the named tests or the coverage map's
+// units stop at the limit they are given (Q84).
+func TestCommandsTakeTheLimit(t *testing.T) {
+	for name, c := range map[string]struct {
+		argv  []string
+		after string // the argument the limit follows
+	}{
+		"every test":   {Go{}.TestCommandD(90 * time.Second), "-timeout"},
+		"named tests":  {Go{}.NamedTestsCommandD(90*time.Second, []string{"TestA"}), "-timeout"},
+		"coverage map": {Go{}.UnitsD(90*time.Second, nil).Argv, "./.todd-units/main.go"}, // the helper's test timeout
+	} {
+		if i := slices.Index(c.argv, c.after); i < 0 || i+1 >= len(c.argv) || c.argv[i+1] != "1m30s" {
+			t.Errorf("%s: argv %q, want 1m30s after %q", name, c.argv, c.after)
+		}
+	}
+}
+
+// A units command asks its limit once per go test call, with exactly that
+// call's units, and the call stops at that answer (Q84): todd owns the
+// rule, the adapter the split into calls.
+func TestUnitsCommandAsksLimitPerCall(t *testing.T) {
+	units := []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "r", Test: ""}, {Package: "q", Test: "TestB/x"}, {Package: "q", Test: "TestC"}, {Package: "q", Test: "TestB/y"}}
+	for range 20 { // the calls in the same order every time (#347)
+		var asked [][]lang.Unit
+		limit := func(call []lang.Unit) time.Duration {
+			asked = append(asked, call)
+			return time.Duration(len(asked)) * time.Minute
+		}
+
+		argv := Go{}.UnitsCommandD(limit, units)
+
+		// sh -c <script> sh <pattern> <packages> <limit>...: one go test per pattern.
+		if want := []string{"", "r", "1m0s", "^(TestA|TestC)$", "p q", "2m0s", "^(TestB)$/^(x|y)$", "q", "3m0s"}; len(argv) < 4 || !slices.Equal(argv[4:], want) {
+			t.Fatalf("argv %q, want sh -c <script> sh %q", argv, want)
+		}
+		if want := [][]lang.Unit{{units[1]}, {units[0], units[3]}, {units[2], units[4]}}; !reflect.DeepEqual(asked, want) {
+			t.Fatalf("asked for %v, want once per call with its units: %v", asked, want)
+		}
+	}
+}
+
 // go list output that does not read is an error.
 func TestParseDepsBrokenOutput(t *testing.T) {
 	if _, err := (Go{}).ParseDeps([]byte(`{"ImportPath": "example.com/calc"`)); err == nil {
@@ -322,7 +364,7 @@ func TestUnitsCommandStopsAtTimeout(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	argv := Go{}.UnitsCommand("2s", []lang.Unit{{Package: "example.com/p", Test: "TestHang"}})
+	argv := Go{}.UnitsCommandD(func([]lang.Unit) time.Duration { return 2 * time.Second }, []lang.Unit{{Package: "example.com/p", Test: "TestHang"}})
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = root
 
@@ -351,7 +393,7 @@ func TestFirstFailureCommandStops(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	argv := Go{}.FirstFailureCommand("1m", []lang.Unit{
+	argv := Go{}.FirstFailureCommandD(func([]lang.Unit) time.Duration { return time.Minute }, []lang.Unit{
 		{Package: "example.com/m", Test: "TestFail"},
 		{Package: "example.com/m", Test: "TestLater"},
 		{Package: "example.com/m/q", Test: "TestQ/x"}, // its own go test, after the first
