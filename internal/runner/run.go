@@ -170,7 +170,35 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	r, cause, stdout, problem := Tests(l, c, shadow, units)
+	logPackageTimes(l, c, units, stdout)
 	return r, cause, l.UnitResults(stdout), problem
+}
+
+// logPackageTimes appends one metrics line per package of a units run: its
+// time and result, its units' time in the coverage map (none if the map has
+// not timed one) and the run's limit (#515, Q83).
+func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte) {
+	t, ok := l.(lang.PackageTimer)
+	if !ok {
+		return
+	}
+	sum, untimed := map[string]time.Duration{}, map[string]bool{}
+	for _, u := range units {
+		sum[u.Package] += u.Elapsed
+		untimed[u.Package] = untimed[u.Package] || u.Elapsed == 0
+	}
+	for pkg, p := range t.PackageTimes(stdout) {
+		var expected any
+		if !untimed[pkg] {
+			expected = sum[pkg].Milliseconds()
+		}
+		result := "fail"
+		if p.Passed {
+			result = "pass"
+		}
+		c.LogLine("package time", "package", pkg, "expected_ms", expected, "actual_ms", p.Elapsed.Milliseconds(),
+			"result", result, "limit", cmp.Or(c.UnitTimeout, c.TestTimeout))
+	}
 }
 
 // UnitsMap is CoverageMap without telling a timeout apart.

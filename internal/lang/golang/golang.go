@@ -79,7 +79,10 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 }
 
 // event is one `go test -json` event.
-type event struct{ Action, Package, Test, Output, FailedBuild string }
+type event struct {
+	Action, Package, Test, Output, FailedBuild string
+	Elapsed                                    float64 // seconds, on pass and fail
+}
 
 // events are the events in stdout; a line that is no event is skipped.
 func events(stdout []byte) iter.Seq[event] {

@@ -1,11 +1,13 @@
 package golang
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -47,6 +49,32 @@ func TestUnitResults(t *testing.T) {
 		if r, ok := got[u]; !ok || r != passed {
 			t.Errorf("%v: got %v (has result: %v), want %v", u, r, ok, passed)
 		}
+	}
+}
+
+// Each package with a final pass or fail event has its time and result
+// (#515); test events do not count, so a package whose stream stops first
+// has none. A package cut short by -timeout ends with fail like any other:
+// go test -json has no timeout field (Q83).
+func TestPackageTimes(t *testing.T) {
+	stdout := `{"Action":"start","Package":"example.com/calc/cut"}
+{"Action":"run","Package":"example.com/calc/cut","Test":"TestCut"}
+{"Action":"pass","Package":"example.com/calc/cut","Test":"TestCut","Elapsed":0.3}
+{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"pass","Package":"example.com/calc","Test":"TestAdd","Elapsed":0.4}
+{"Action":"pass","Package":"example.com/calc","Elapsed":1.5}
+{"Action":"run","Package":"example.com/calc/slow","Test":"TestSlow"}
+{"Action":"output","Package":"example.com/calc/slow","Test":"TestSlow","Output":"panic: test timed out after 2s\n"}
+{"Action":"fail","Package":"example.com/calc/slow","Elapsed":2.01}
+`
+	got := packageTimes([]byte(stdout))
+
+	want := map[string]lang.PackageTime{
+		"example.com/calc":      {Elapsed: 1500 * time.Millisecond, Passed: true},
+		"example.com/calc/slow": {Elapsed: 2010 * time.Millisecond},
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
