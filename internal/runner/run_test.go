@@ -213,6 +213,28 @@ func TestUnitsCommandFirstFailure(t *testing.T) {
 	}
 }
 
+// TestUnitsCommandFirstFailure for UnitsCommandD (#522's expand step).
+func TestUnitsCommandDFirstFailure(t *testing.T) {
+	units := []lang.Unit{{Package: "p", Test: "TestP"}}
+	minute := func([]lang.Unit) time.Duration { return time.Minute }
+	for _, c := range []struct {
+		name  string
+		l     lang.Language
+		first bool
+		want  []string
+	}{
+		{"every test", golang.Go{}, false, golang.Go{}.UnitsCommandD(minute, units)},
+		{"first failure", golang.Go{}, true, golang.Go{}.FirstFailureCommandD(minute, units)},
+		{"language without it", plain{golang.Go{}}, true, golang.Go{}.UnitsCommandD(minute, units)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := UnitsCommandD(c.l, Config{FirstFailure: c.first}, minute, units); !slices.Equal(got, c.want) {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // plain is a language with only the methods of lang.Language.
 type plain struct{ lang.Language }
 

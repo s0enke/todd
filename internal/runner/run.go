@@ -40,6 +40,14 @@ func UnitsCommand(l lang.Language, c Config, timeout string, units []lang.Unit) 
 	return l.UnitsCommand(timeout, units)
 }
 
+// UnitsCommandD is UnitsCommand with a limit per call (Q84).
+func UnitsCommandD(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
+		return f.FirstFailureCommandD(limit, units)
+	}
+	return l.UnitsCommandD(limit, units)
+}
+
 // LogTo returns c that also appends its metrics lines to file.
 func (c Config) LogTo(file string) Config {
 	c.Log = file
