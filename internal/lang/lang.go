@@ -127,6 +127,15 @@ type TestsMutator interface {
 	TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, report string)
 }
 
+// CrossTester is an adapter whose mutation run of a package can run tests
+// of other packages (#477): PHP's runs Codeception's suites. Without it, a
+// mutation run runs only the package's own tests (Go).
+type CrossTester interface {
+	// MutationRuns: a mutation run of the package in dir runs the tests of
+	// the package at path, as a coverage map's Packages names it.
+	MutationRuns(dir, path string) bool
+}
+
 // Vendored is an adapter whose dependencies live in a folder the exec prefix
 // mounts, not in the shadow copy (#287).
 type Vendored interface {

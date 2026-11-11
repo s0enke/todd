@@ -839,13 +839,14 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 	return judge.RefactorTests(missed, was)
 }
 
-// testsRunning is l with mutation runs of only the tests of package dir pkg
-// that ran funcs, per the coverage map, and the tests the edit of file
-// changes or adds (#497): no other test runs a mutant of funcs. Each
-// mutant stops after pass two's limit for all the package's tests (Q82),
-// not mutago's limit from the shorter run of the selected tests. It is l
-// if the map fails (it only saves time), a test of the package has no time
-// in it or none ran funcs.
+// testsRunning is l with mutation runs of only the tests that ran funcs,
+// per the coverage map, and the tests the edit of file changes or adds
+// (#497): no other test runs a mutant of funcs. Of those, only the tests a
+// mutation run of package dir pkg can run: the package's own, or any with
+// lang.CrossTester (#477). Each mutant stops after pass two's limit for all
+// those tests (Q82), not mutago's limit from the shorter run of the
+// selected tests. It is l if the map fails (it only saves time), one of
+// those tests has no time in it or none ran funcs.
 func testsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
 	cov, _ := runner.UnitsMap(l, c, root, nil)
 	return testsRunningIn(l, c, cov, root, pkg, file, content, funcs)
@@ -855,9 +856,13 @@ func testsRunning(l lang.Language, c runner.Config, root, pkg, file, content str
 // tree after a production edit (#496): a test the cycle added may run only
 // there.
 func testsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
+	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
+	if x, ok := l.(lang.CrossTester); ok {
+		runs = func(p string) bool { return x.MutationRuns(pkg, cov.Packages[p]) }
+	}
 	of, edited := testedit.EditedTests(cov, file, root, l, content)
 	tests := map[string]bool{}
-	if cov.Packages[of] == filepath.ToSlash(pkg) { // another package's tests never run here
+	if runs(of) { // tests the run of pkg cannot run never run here
 		for _, name := range edited {
 			tests[name] = true
 		}
@@ -865,7 +870,7 @@ func testsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 	var units []lang.Unit
 	ran := false
 	for _, u := range cov.Units {
-		if cov.Packages[u.Package] != filepath.ToSlash(pkg) {
+		if !runs(u.Package) {
 			continue
 		}
 		units = append(units, u)

@@ -32,17 +32,22 @@ const (
 	infectionSHA = "b2049ae1bff43d9dc82831c2833005005eb62d5180cd518892af93fc8e23ddc5"
 )
 
-// infectionRun fetches the PHAR into the user's cache once and checks it,
-// writes Infection's config for the source dir $1 with the fields $3 and
-// runs Infection for the suites $2 on one thread with Xdebug coverage and
-// the flags after $3. The report wraps Infection's log with the root the
-// run saw. ponytail: the first run needs the network; an offline image can
-// put the PHAR in the cache.
-const infectionRun = `p=${XDG_CACHE_HOME:-$HOME/.cache}/todd/infection-0.35.8.phar
+// infectionFunc fetches the PHAR into the user's cache once and checks it,
+// and defines infection: it writes Infection's config for the source dir
+// $1 with the fields $3 and runs Infection for the suites $2 on one thread
+// with Xdebug coverage and the flags after $3. ponytail: the first run
+// needs the network; an offline image can put the PHAR in the cache.
+const infectionFunc = `p=${XDG_CACHE_HOME:-$HOME/.cache}/todd/infection-0.35.8.phar
 [ -f "$p" ] || { mkdir -p "${p%/*}" && curl -fsSL -o "$p.$$" ` + infectionURL + ` && echo "` + infectionSHA + `  $p.$$" | sha256sum -c - >/dev/null && mv "$p.$$" "$p"; } || exit 1
+infection() {
 printf '{"source": {"directories": ["%s"]}, "logs": {"json": ".todd-infection.log"}, "testFramework": "codeception", "tmpDir": ".todd-infection"%s}' "$1" "$3" > .todd-infection.json5
 s=$2; shift 3
-XDEBUG_MODE=coverage php "$p" --configuration=.todd-infection.json5 --threads=1 --no-interaction --no-progress --test-framework-options="$s" "$@" >&2 || exit $?
+XDEBUG_MODE=coverage php "$p" --configuration=.todd-infection.json5 --threads=1 --no-interaction --no-progress --test-framework-options="$s" "$@" >&2
+}
+`
+
+// infectionReport wraps Infection's log with the root the run saw.
+const infectionReport = `
 { printf '{"root": "%s", "log": ' "$(pwd -P)"; cat .todd-infection.log; echo '}'; } > .todd-mutation.json`
 
 // testsCoverage runs the tests Codeception's suites and filter $1 match
@@ -58,18 +63,25 @@ shift
 // Infection cannot pick functions, so funcs is ignored and the whole dir is
 // mutated; todd keeps the mutants on changed lines.
 func (p PHP) Mutation(dir string, _ []string) ([]string, string) {
-	return []string{"sh", "-c", infectionRun, "sh", dir, p.Suites, "", "--with-uncovered"}, ".todd-mutation.json"
+	return []string{"sh", "-c", infectionFunc + `infection "$@" || exit $?` + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, ".todd-mutation.json"
 }
 
 // TestsMutation is Mutation with only the test methods named tests run
 // against each mutant, each run stopped after limit (#477). Infection
-// takes their coverage and skips its initial run of all tests: it mutates
-// only the lines they ran.
+// takes their coverage and skips its initial run of all tests: it runs
+// only the mutants of the lines they ran and lists the others as uncovered,
+// survivors as in Go: a test edit that stops running a line loses them.
+// Infection refuses coverage that ran no code of dir (exit 1, as any
+// failure): then Mutation's run, after a run of all tests, stands in.
 func (p PHP) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
 	named := p.NamedTestsCommand("", tests) // its last argument: suites and filter
-	return []string{"sh", "-c", testsCoverage + infectionRun, "sh", named[len(named)-1], dir, p.Suites,
-		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds())), "--coverage=.todd-coverage", "--skip-initial-tests"}, ".todd-mutation.json"
+	run := `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || infection "$1" "$2" "" --with-uncovered || exit $?`
+	return []string{"sh", "-c", infectionFunc + testsCoverage + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
+		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
 }
+
+// MutationRuns: Infection runs Codeception's suites, any test of any dir.
+func (PHP) MutationRuns(string, string) bool { return true }
 
 // ParseSurvivors reads the report: the escaped mutants and those no test
 // ran.
