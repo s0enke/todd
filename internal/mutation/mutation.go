@@ -22,7 +22,7 @@ import (
 // List are the mutants of package pkg in a shadow copy of root (with
 // files set), only of the functions funcs unless nil; no test runs (#223).
 func List(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
-	set, problem := Set(listing{l}, c, l.ParseMutation, root, pkg, files, funcs)
+	set, problem := Set(l, listing{l}, c, l.ParseMutation, root, pkg, files, funcs)
 	return slices.Collect(maps.Keys(set)), problem
 }
 
@@ -79,23 +79,24 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	return out, ""
 }
 
-// Set is the mutants parse reads from the report of the mutation
-// tool's run on the production files of package pkg in a shadow copy of
-// root (with files set); only the functions funcs unless nil. The report
+// Set is the mutants parse reads from the report of mutator's mutation
+// run on the production files of package pkg in a shadow copy of root
+// (with files set) for l, which mutator may wrap (#477); only the
+// functions funcs unless nil. The report
 // goes through the check's outcome cache: a call stored before does not
 // run again; a call is stored only once its report reads, so a timeout, a
 // failure or an unreadable report runs again (#350, Q74).
-func Set(l lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
 	command := func(string) []string {
-		argv, _ := l.Mutation(pkg, funcs)
+		argv, _ := mutator.Mutation(pkg, funcs)
 		return argv
 	}
 	if b, ok := oc.Report(files, command); ok {
 		return Parse(parse, b)
 	}
-	b, problem := Report(l, c, root, pkg, files, funcs)
+	b, problem := Report(l, mutator, c, root, pkg, files, funcs)
 	if problem != "" {
 		return nil, problem
 	}
@@ -106,14 +107,15 @@ func Set(l lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, er
 	return set, problem
 }
 
-// Report is the report of Set's tool run.
-func Report(l lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
+// Report is the report of Set's tool run: mutator's mutation run in a
+// shadow copy without l's vendor folder (a wrapper hides it).
+func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	argv, report := l.Mutation(pkg, funcs)
+	argv, report := mutator.Mutation(pkg, funcs)
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
@@ -163,7 +165,7 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 // the test selection); it hides l's optional interfaces, so pass 2 runs l
 // (Q80).
 func SurvivorsWith(l, mutator lang.Language, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	left, problem := PassOne(targets, mutator, c, root, mutated, keep)
+	left, problem := PassOne(targets, l, mutator, c, root, mutated, keep)
 	if problem != "" {
 		return nil, problem
 	}
@@ -175,16 +177,16 @@ func SurvivorsWith(l, mutator lang.Language, c runner.Config, root string, files
 }
 
 // PassOne are the mutants of targets (package dir -> functions) on lines
-// keep accepts that each package's own tests do not detect, in a mutation
-// run with mutated set (files and what the run needs).
-func PassOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+// keep accepts that each package's own tests do not detect, in mutator's
+// mutation run for l with mutated set (files and what the run needs).
+func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		set, problem := Set(l, c, l.ParseSurvivors, root, pkg, mutated, names)
+		set, problem := Set(l, mutator, c, mutator.ParseSurvivors, root, pkg, mutated, names)
 		if problem != "" {
 			return nil, problem
 		}
