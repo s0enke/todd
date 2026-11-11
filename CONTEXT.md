@@ -55,6 +55,10 @@ _Avoid_: changed test (the test itself may be unchanged, its file is not), new t
 
 Files that are neither (docs, config) are not gated.
 
+**Code-unchanged edit**:
+An edit to a code file after which its code is the same: only formatting, or comments the language does not act on, changed. A comment the language acts on (a directive, a build constraint) is code. todd ignores a code-unchanged edit, as it ignores a file that is neither: no test runs, whatever the tree's result.
+_Avoid_: comment-only edit (formatting counts too), no-op edit
+
 ## Mutation
 
 **Mutant**:
