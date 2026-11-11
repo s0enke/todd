@@ -7,6 +7,22 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// A run expected to take some time stops at twice that plus 10 s, rounded
+// to the second (Q84): pass 2's units, mutago's mutants and caught's runs
+// all take their limit from this one rule.
+func TestLimit(t *testing.T) {
+	for _, tc := range []struct{ expected, want time.Duration }{
+		{3 * time.Second, 16 * time.Second},
+		{1400 * time.Millisecond, 13 * time.Second},
+		{1200 * time.Millisecond, 12 * time.Second},
+		{10 * time.Minute, 20*time.Minute + 10*time.Second},
+	} {
+		if got := Limit(tc.expected); got != tc.want {
+			t.Errorf("Limit(%v) = %v, want %v (2× + 10 s, rounded to 1 s)", tc.expected, got, tc.want)
+		}
+	}
+}
+
 // A pass-2 run of units gets a test-runner timeout of twice their times in
 // the coverage map plus 10 s (#396), no timing run. The watchdog keeps the
 // plain test timeout, so building the tests never counts, unless the units'
