@@ -1029,8 +1029,8 @@ func TestCheck(t *testing.T) {
 	for _, c := range []struct {
 		name, testFile, file, content, verdict, cause, after string // after: the tests' result after an allow (#173)
 	}{
-		{"production unchanged, tests green", green, "calc.go", prodAdd, "allow", "refactor", "green"},
-		{"production, tests red", red, "calc.go", prodAdd, "allow", "red", "red"},
+		{"production unchanged, tests green", green, "calc.go", strings.Replace(prodAdd, "a + b", "b + a", 1), "allow", "refactor", "green"}, // behaviour unchanged, code not (Q85)
+		{"production, tests red", red, "calc.go", strings.Replace(prodAdd, "a + b", "b + a", 1), "allow", "red", "red"},
 		{"test ends red", green, "calc_test.go", red, "allow", "red", "red"},
 		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor", "green"},
 		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes", ""},

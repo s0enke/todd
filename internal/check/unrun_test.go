@@ -41,7 +41,8 @@ func TestUnrunChangedStatementDenied(t *testing.T) {
 		{
 			"green to green, a comment in code no test runs",
 			map[string]string{"calc.go": sub("subtract"), "calc_test.go": addTest},
-			sub("b from a"),
+			// and a tested change, so the edit is not code-unchanged (Q85)
+			"package calc\n\nfunc Add(a, b int) int {\n\treturn b + a\n}\n\n// Sub is not tested.\nfunc Sub(a, b int) int {\n\t// b from a\n\treturn a - b\n}\n",
 			judge.Verdict{Verdict: "allow", Cause: "refactor", After: "green"},
 		},
 	} {
