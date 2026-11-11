@@ -29,6 +29,24 @@ type Config struct {
 	// language can (lang.FailFast, Q80), for runs that only ask whether any
 	// test fails. Off: every test runs, as before and after an edit.
 	FirstFailure bool
+	// handed, if not nil, keeps the limit each package's go test call got
+	// in a units run (#522), for its package time line.
+	handed map[string]time.Duration
+}
+
+// unitsLimit is the limit of each go test call of a run of units under c:
+// its runner timeout, the same for every call (Q84). It notes each call's
+// packages in c.handed.
+func (c Config) unitsLimit() func([]lang.Unit) time.Duration {
+	d, _ := time.ParseDuration(cmp.Or(c.UnitTimeout, c.TestTimeout))
+	return func(call []lang.Unit) time.Duration {
+		for _, u := range call {
+			if c.handed != nil {
+				c.handed[u.Package] = d
+			}
+		}
+		return d
+	}
 }
 
 // UnitsCommand is l's command for a run of units under c: the one that
@@ -177,6 +195,7 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 		return r, cause, results, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
+	c.handed = map[string]time.Duration{}
 	r, cause, stdout, problem := Tests(l, c, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, l.UnitResults(stdout), problem
@@ -205,7 +224,7 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 			result = "pass"
 		}
 		c.LogLine("package time", "package", pkg, "expected_ms", expected, "actual_ms", p.Elapsed.Milliseconds(),
-			"result", result, "limit", cmp.Or(c.UnitTimeout, c.TestTimeout))
+			"result", result, "limit", c.handed[pkg].String())
 	}
 }
 
@@ -280,9 +299,10 @@ func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Res
 // behind the exec prefix, from the project root and returns its result and
 // stdout.
 func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
-	argv := l.TestCommand(c.TestTimeout)
+	timeout, _ := time.ParseDuration(c.TestTimeout)
+	argv := l.TestCommandD(timeout)
 	if units != nil {
-		argv = UnitsCommand(l, c, cmp.Or(c.UnitTimeout, c.TestTimeout), units)
+		argv = UnitsCommandD(l, c, c.unitsLimit(), units)
 	}
 	stdout, _, timedOut, err := c.Run(root, c.TestTimeout, argv)
 	if timedOut {

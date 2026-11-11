@@ -34,11 +34,11 @@ func TestUnitsRunLogsPackageTimes(t *testing.T) {
 	got := packageTimeLines(t, golang.Go{}, root, units)
 
 	calc, sub := got["example.com/calc"], got["example.com/calc/sub"]
-	if len(got) != 2 || calc.Expected == nil || *calc.Expected != 3000 || calc.Actual == nil || calc.Result != "pass" || calc.Limit != "1m" {
-		t.Errorf("calc: got %+v of %d lines, want expected 3000 ms, an actual time, pass, limit 1m", calc, len(got))
+	if len(got) != 2 || calc.Expected == nil || *calc.Expected != 3000 || calc.Actual == nil || calc.Result != "pass" || calc.Limit != "1m0s" {
+		t.Errorf("calc: got %+v of %d lines, want expected 3000 ms, an actual time, pass, limit 1m0s", calc, len(got))
 	}
-	if sub.Expected != nil || sub.Actual == nil || sub.Result != "fail" || sub.Limit != "1m" {
-		t.Errorf("sub: got %+v, want no expected time, an actual time, fail, limit 1m", sub)
+	if sub.Expected != nil || sub.Actual == nil || sub.Result != "fail" || sub.Limit != "1m0s" {
+		t.Errorf("sub: got %+v, want no expected time, an actual time, fail, limit 1m0s (its go test call's)", sub)
 	}
 	if got := packageTimeLines(t, plain{golang.Go{}}, root, units); len(got) != 0 {
 		t.Errorf("a language without package times: got %v, want no lines", got)
