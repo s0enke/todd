@@ -48,7 +48,7 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	}
 	start := time.Now()
 	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
-	c.TestTimeout = (2*time.Since(start) + 10*time.Second).Round(time.Second).String()
+	c.TestTimeout = runner.Limit(time.Since(start)).String()
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
