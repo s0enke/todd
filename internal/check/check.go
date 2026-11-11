@@ -624,7 +624,13 @@ func weakened(l lang.Language, c runner.Config, root, file, content string, afte
 	if !maybe {
 		return nil, nil, ""
 	}
-	before, problem := runner.UnitsMap(l, c, root, nil)
+	before, timedOut, problem := runner.CoverageMap(l, c, root, nil)
+	if problem != "" && !timedOut { // a run of it would only time out again
+		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
+		if prev, _ := shadowUnits(l, c, root, nil, false); prev.Cause == "compile-error" {
+			return nil, nil, ""
+		}
+	}
 	var pkg string
 	for p, dir := range before.Packages {
 		if dir == filepath.ToSlash(filepath.Dir(file)) {
