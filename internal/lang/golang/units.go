@@ -2,16 +2,13 @@ package golang
 
 import (
 	"bytes"
-	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"io"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -90,28 +87,11 @@ func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
 }
 
 // FirstFailureCommand is UnitsCommand that stops at the first failing test
-// (Q80): go test -failfast, one package at a time, the fastest first by its
-// units' times in the coverage map (#458), and no go test after a failed
-// one. Ties go by name.
+// (Q80): go test -failfast, and no go test after a failed one.
 func (g Go) FirstFailureCommand(timeout string, units []lang.Unit) []string {
-	took := map[string]time.Duration{} // package -> its units' times
-	for _, u := range units {
-		took[u.Package] += u.Elapsed
-	}
-	pkgs := slices.SortedFunc(maps.Keys(took), func(a, b string) int {
-		return cmp.Or(cmp.Compare(took[a], took[b]), strings.Compare(a, b))
-	})
-	argv := []string{"sh", "-c", `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -failfast -timeout ` + timeout +
-		` -run "$1" $2 || { st=$?; break; }; shift 2; done; exit $st`, "sh"}
-	for _, p := range pkgs {
-		var in []lang.Unit
-		for _, u := range units {
-			if u.Package == p {
-				in = append(in, u)
-			}
-		}
-		argv = append(argv, g.UnitsCommand(timeout, in)[4:]...) // its patterns, each with p
-	}
+	argv := g.UnitsCommand(timeout, units)
+	argv[2] = `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -failfast -timeout ` + timeout +
+		` -run "$1" $2 || { st=$?; break; }; shift 2; done; exit $st`
 	return argv
 }
 

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -337,43 +336,5 @@ func TestFirstFailureCommandStops(t *testing.T) {
 	got := unitResults(stdout)
 	if len(got) != 1 || got[[2]string{"example.com/m", "TestFail"}] {
 		t.Errorf("got %v, want only TestFail failed", got)
-	}
-}
-
-// FirstFailureCommand runs one package at a time, the fastest first by the
-// sum of its units' times in the coverage map (#458), and stops at the first
-// that fails (Q80): a slower package after it does not run.
-func TestFirstFailureCommandFastestPackageFirst(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	fails := func(pkg, test string) string {
-		return "package " + pkg + "\n\nimport \"testing\"\n\nfunc " + test + "(t *testing.T) { t.Fatal(\"fails\") }\n"
-	}
-	for name, src := range map[string]string{
-		"go.mod":       "module example.com/m\n\ngo 1.24\n",
-		"a/a_test.go":  fails("a", "TestA"),
-		"a/a2_test.go": fails("a", "TestA2"),
-		"b/b_test.go":  fails("b", "TestB"),
-	} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	argv := Go{}.FirstFailureCommand("1m", []lang.Unit{
-		{Package: "example.com/m/a", Test: "TestA", Elapsed: time.Second},
-		{Package: "example.com/m/a", Test: "TestA2", Elapsed: time.Second}, // a: 2 s in all
-		{Package: "example.com/m/b", Test: "TestB", Elapsed: 1500 * time.Millisecond},
-	})
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir = root
-
-	stdout, _ := cmd.Output() // exits non-zero: a test failed
-
-	got := unitResults(stdout)
-	if passed, ok := got[[2]string{"example.com/m/b", "TestB"}]; len(got) != 1 || !ok || passed {
-		t.Errorf("got %v, want only TestB failed", got)
 	}
 }
