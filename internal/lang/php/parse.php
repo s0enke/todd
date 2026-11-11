@@ -12,12 +12,17 @@ $parser = (new PhpParser\ParserFactory())->createForHostVersion();
 $printer = new PhpParser\PrettyPrinter\Standard();
 $hash = fn(array $nodes): string => hash('sha256', $printer->prettyPrint($nodes));
 
-// noComments drops every comment, so hashes see only code. A comment at the
-// end of a block is a statement of its own (Nop).
+// noComments drops every comment but a declaration's docblock, so hashes see
+// only code (Q85): reflection reads that docblock (getDocComment), and
+// PHPUnit, Codeception and their extensions act on its tags; it stays as
+// written. A comment at the end of a block is a statement of its own (Nop).
 $noComments = new PhpParser\NodeTraverser(new class extends PhpParser\NodeVisitorAbstract {
     public function enterNode(Node $node)
     {
-        $node->setAttribute('comments', []);
+        $declaration = $node instanceof Stmt\ClassLike || $node instanceof Stmt\Function_ || $node instanceof Stmt\ClassMethod
+            || $node instanceof Stmt\Property || $node instanceof Stmt\ClassConst || $node instanceof Stmt\EnumCase;
+        $doc = $declaration ? $node->getDocComment() : null;
+        $node->setAttribute('comments', $doc ? [$doc] : []);
         return null;
     }
 
