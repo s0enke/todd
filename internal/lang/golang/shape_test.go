@@ -81,9 +81,15 @@ func TestShapeCompare(t *testing.T) {
 		{"body formatting", "return a - b", "return a -   b // c", false, nil},
 		{"line shift", "type C struct{}", "type C struct{}\n\n", false, nil},
 		{"doc comment", "// Join joins.", "// Join joins two.", false, nil},
+		{"body comment", "\treturn a - b", "\t// the difference\n\treturn a - b", false, nil},
+		// Comments Go acts on are code (Q85): +build, //line and cgo's //export.
+		{"plus build", "package calc", "// +build linux\n\npackage calc", true, nil},
+		{"line directive", "\treturn a - b", "//line other.go:1\n\treturn a - b", true, nil},
+		{"cgo export", "// Join joins.", "// Join joins.\n//export Join", true, nil},
 		{"signature", "Sub(a, b int) int", "Sub(a, b int64) int", false, []string{"C.Sub"}},
 		{"directive", "//go:embed data.txt", "//go:embed other.txt", true, nil},
 		{"var", "var data string", "var data = \"x\"", true, nil},
+		{"var comment", "var data string", "var data string // the data", false, nil},
 		{"import", `import "strings"`, "import \"strings\"\nimport _ \"fmt\"", false, nil}, // in Imports (Q66)
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -120,6 +126,30 @@ func TestShapeSkeletonPackageAndBuildConstraint(t *testing.T) {
 			t.Errorf("%s change left the skeleton unchanged", c.name)
 		}
 	}
+}
+
+// cgo's preamble, the comment before an import of "C", is C code (Q85):
+// it counts in the imports, before a lone import and inside a group.
+func TestShapeCgoPreamble(t *testing.T) {
+	for _, form := range []string{
+		"package p\n\n// #include <stdio.h>\nimport \"C\"\n",
+		"package p\n\nimport (\n\t\"fmt\"\n\n\t// #include <stdio.h>\n\t\"C\"\n)\n\nvar _ = fmt.Sprint\n",
+		"package p\n\n// The imports.\nimport (\n\t// #include <stdio.h>\n\t\"C\"\n)\n",
+	} {
+		was, is := shape(t, form), shape(t, strings.Replace(form, "stdio", "stdlib", 1))
+		if was.Imports == is.Imports {
+			t.Errorf("preamble changed, imports did not:\n%s", form)
+		}
+	}
+	// A group's own doc comment is no preamble, even with "C" in it, nor is
+	// the doc comment of another import.
+	group := "package p\n\n// The imports.\nimport (\n\t// Sprint.\n\t\"fmt\"\n\t\"C\"\n)\n\nvar _ = fmt.Sprint\n"
+	for old, new := range map[string]string{"The imports.": "Imports.", "Sprint.": "For Sprint."} {
+		if was, is := shape(t, group), shape(t, strings.Replace(group, old, new, 1)); was.Imports != is.Imports {
+			t.Errorf("comment %q changed the imports", old)
+		}
+	}
+	shape(t, "package p\n\nimport \"C\"\n") // no preamble
 }
 
 // Source that does not parse has no shape.

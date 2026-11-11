@@ -5,20 +5,23 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"go/ast"
-	"go/format"
+	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"reflect"
 	"strconv"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// Shape is src without positions and formatting (#145). A function's key is
-// its receiver's type and its name ("C.Sub"); the n-th init is "init#n".
-// A function's hash covers its signature and body. The skeleton is the
-// package clause, every declaration but functions (comments left out), and
-// the //go: directives.
+// Shape is src without positions, formatting and the comments Go does not
+// act on (#145, Q85). A function's key is its receiver's type and its name
+// ("C.Sub"); the n-th init is "init#n". A function's hash covers its
+// signature and body. The skeleton is the package clause, every declaration
+// but functions and imports, and every comment Go acts on: a directive
+// (go/ast leaves it out of a comment's text: //go:, //line, //export) or a
+// build constraint (//go:build, // +build). The imports hold cgo's preamble.
 func (Go) Shape(src []byte) (lang.Shape, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
@@ -35,18 +38,13 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 			out := &skeleton
 			if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.IMPORT {
 				out = &imports
+				imports.WriteString(preamble(g))
 			}
-			if err := format.Node(out, fset, d); err != nil {
-				return lang.Shape{}, err
-			}
+			code(out, d)
 			continue
 		}
 		var body bytes.Buffer
-		decl := *fn
-		decl.Doc = nil
-		if err := format.Node(&body, fset, &decl); err != nil {
-			return lang.Shape{}, err
-		}
+		code(&body, fn)
 		key := fn.Name.Name
 		if fn.Recv != nil {
 			key = recvType(fn.Recv.List[0].Type) + "." + key
@@ -59,7 +57,7 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 	}
 	for _, g := range f.Comments {
 		for _, c := range g.List {
-			if strings.HasPrefix(c.Text, "//go:") {
+			if (&ast.CommentGroup{List: []*ast.Comment{c}}).Text() == "" || constraint.IsPlusBuild(c.Text) {
 				skeleton.WriteString(c.Text + "\n")
 			}
 		}
@@ -67,6 +65,39 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 	s.Skeleton = hash(skeleton.Bytes())
 	s.Imports = hash(imports.Bytes())
 	return s, nil
+}
+
+var (
+	posType      = reflect.TypeFor[token.Pos]()
+	commentsType = reflect.TypeFor[*ast.CommentGroup]()
+)
+
+// code writes node's syntax tree without positions and comments, so two
+// nodes that differ only in formatting or comments write the same.
+func code(out *bytes.Buffer, node any) {
+	_ = ast.Fprint(out, nil, node, func(_ string, v reflect.Value) bool { // a buffer write never fails
+		return v.Type() != posType && v.Type() != commentsType
+	})
+}
+
+// preamble is cgo's preamble in g: the comment before an import of "C",
+// C code that cgo compiles. As cgo reads it: the import's doc comment, or
+// the declaration's when it imports "C" alone.
+func preamble(g *ast.GenDecl) string {
+	var out strings.Builder
+	for _, spec := range g.Specs {
+		is := spec.(*ast.ImportSpec)
+		doc := is.Doc
+		if doc == nil && len(g.Specs) == 1 {
+			doc = g.Doc
+		}
+		if is.Path.Value == `"C"` && doc != nil {
+			for _, c := range doc.List {
+				out.WriteString(c.Text + "\n")
+			}
+		}
+	}
+	return out.String()
 }
 
 // recvType is the name of a receiver's type: T for *T, T[K] and T[K, V].
