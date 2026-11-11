@@ -151,7 +151,7 @@ func TestShapeDocblocks(t *testing.T) {
 		}
 		return true
 	}
-	const src = "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    const ONE = 1;\n    public int $n = 0;\n\n    public function add(int $a, int $b): int\n    {\n        return $a + $b;\n    }\n}\n\nenum Suit\n{\n    case Hearts;\n}\n\nfunction helper(): int { return 1; }\n"
+	const src = "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    const ONE = 1;\n    public int $n = 0;\n\n    public function __construct(private int $x = 0) {}\n\n    public function add(int $a, int $b): int\n    {\n        return $a + $b;\n    }\n}\n\nenum Suit\n{\n    case Hearts;\n}\n\nfunction helper(): int { return 1; }\n"
 	base := shape(src)
 	for _, c := range []struct {
 		name, old, new string
@@ -160,6 +160,7 @@ func TestShapeDocblocks(t *testing.T) {
 		{"class", "final class Calc", "/** @group a */\nfinal class Calc", true},
 		{"constant", "    const ONE", "    /** @var int */\n    const ONE", true},
 		{"property", "    public int $n", "    /** @var int */\n    public int $n", true},
+		{"promoted property", "(private int $x", "(/** @var int */ private int $x", true}, // reflection reads it as a property's
 		{"method", "    public function add", "    /** @dataProvider rows */\n    public function add", true},
 		{"enum case", "    case Hearts", "    /** @deprecated */\n    case Hearts", true},
 		{"function", "function helper", "/** @test */\nfunction helper", true},
