@@ -57,7 +57,7 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 	}
 	for _, g := range f.Comments {
 		for _, c := range g.List {
-			if (&ast.CommentGroup{List: []*ast.Comment{c}}).Text() == "" || constraint.IsPlusBuild(c.Text) {
+			if directive(c) || constraint.IsPlusBuild(c.Text) {
 				skeleton.WriteString(c.Text + "\n")
 			}
 		}
@@ -73,11 +73,29 @@ var (
 )
 
 // code writes node's syntax tree without positions and comments, so two
-// nodes that differ only in formatting or comments write the same.
-func code(out *bytes.Buffer, node any) {
+// nodes that differ only in formatting or comments write the same. Two
+// facts the tree keeps only as a position count: whether a call spreads
+// its last argument (f(xs...)) and whether a type is an alias (type T = U).
+func code(out *bytes.Buffer, node ast.Node) {
 	_ = ast.Fprint(out, nil, node, func(_ string, v reflect.Value) bool { // a buffer write never fails
 		return v.Type() != posType && v.Type() != commentsType
 	})
+	ast.Inspect(node, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.CallExpr:
+			out.WriteString(strconv.FormatBool(x.Ellipsis.IsValid()))
+		case *ast.TypeSpec:
+			out.WriteString(strconv.FormatBool(x.Assign.IsValid()))
+		}
+		return true
+	})
+}
+
+// directive: go/ast reads c as a directive (//go:, //line, //export):
+// between two lines of text it leaves c out of the comment's text, where
+// an empty comment stays an empty line.
+func directive(c *ast.Comment) bool {
+	return (&ast.CommentGroup{List: []*ast.Comment{{Text: "// a"}, c, {Text: "// b"}}}).Text() == "a\nb\n"
 }
 
 // preamble is cgo's preamble in g: the comment before an import of "C",

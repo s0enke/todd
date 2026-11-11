@@ -81,6 +81,7 @@ func TestShapeCompare(t *testing.T) {
 		{"body formatting", "return a - b", "return a -   b // c", false, nil},
 		{"line shift", "type C struct{}", "type C struct{}\n\n", false, nil},
 		{"doc comment", "// Join joins.", "// Join joins two.", false, nil},
+		{"doc paragraph", "// Join joins.", "// Join joins.\n//\n// More.", false, nil},
 		{"body comment", "\treturn a - b", "\t// the difference\n\treturn a - b", false, nil},
 		// Comments Go acts on are code (Q85): +build, //line and cgo's //export.
 		{"plus build", "package calc", "// +build linux\n\npackage calc", true, nil},
@@ -150,6 +151,19 @@ func TestShapeCgoPreamble(t *testing.T) {
 		}
 	}
 	shape(t, "package p\n\nimport \"C\"\n") // no preamble
+}
+
+// A call's spread (f(xs...)) and an alias (type T = U) live only in a
+// position of the syntax tree, yet they change what the code does.
+func TestShapeSpreadAndAlias(t *testing.T) {
+	const call = "package p\n\nfunc F(xs ...any) {}\n\nfunc G(xs []any) { F(xs...) }\n"
+	if was, is := shape(t, call), shape(t, strings.Replace(call, "F(xs...)", "F(xs)", 1)); was.Funcs["G"].Body == is.Funcs["G"].Body {
+		t.Error("spread dropped, body unchanged")
+	}
+	const alias = "package p\n\nimport \"time\"\n\ntype T = time.Duration\n"
+	if was, is := shape(t, alias), shape(t, strings.Replace(alias, "T = time", "T time", 1)); was.Skeleton == is.Skeleton {
+		t.Error("alias made a defined type, skeleton unchanged")
+	}
 }
 
 // Source that does not parse has no shape.
