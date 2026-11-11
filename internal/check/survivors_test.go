@@ -87,7 +87,7 @@ func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content stri
 		if target.Whole {
 			names = nil
 		}
-		survivors, problem := mutation.Set(l, runner.LoadConfig(), l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
+		survivors, problem := mutation.Set(l, l, runner.LoadConfig(), l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
 		if problem != "" {
 			t.Fatal(problem)
 		}

@@ -568,7 +568,7 @@ func addedKills(l lang.Language, c runner.Config, root, file, content string) ([
 		run := testsSelecting(l, func(pkg string, funcs []string) lang.Language {
 			return testsRunning(l, c, root, pkg, file, content, funcs)
 		})
-		was, problem = mutation.PassOne(targets, run, c, root, sources, func(lang.Mutant) bool { return true })
+		was, problem = mutation.PassOne(targets, l, run, c, root, sources, func(lang.Mutant) bool { return true })
 	}
 	if problem != "" {
 		return nil, problem
@@ -788,7 +788,7 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 	if funcs != nil {
 		run = testsRunning(l, c, root, pkg, file, content, funcs)
 	}
-	missed, problem := mutation.Set(run, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
+	missed, problem := mutation.Set(l, run, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -823,7 +823,7 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 	if holding != nil {
 		run = testsRunning(l, c, root, pkg, file, content, holding)
 	}
-	was, problem := mutation.Set(run, c, l.ParseMutation, root, pkg, nil, holding)
+	was, problem := mutation.Set(l, run, c, l.ParseMutation, root, pkg, nil, holding)
 	if problem == "" {
 		was, problem = rerunLost(l, c, root, pkg, missed, was)
 	}
