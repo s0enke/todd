@@ -220,3 +220,7 @@ type plain struct{ lang.Language }
 type sleeps struct{ golang.Go }
 
 func (sleeps) UnitsCommand(string, []lang.Unit) []string { return []string{"sleep", "30"} }
+
+func (sleeps) UnitsCommandD(func([]lang.Unit) time.Duration, []lang.Unit) []string {
+	return []string{"sleep", "30"}
+}

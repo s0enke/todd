@@ -49,17 +49,23 @@ func failedRuns(t *testing.T, path string) int {
 
 // hangs is Go whose unit runs report a timeout while the hang mutant is
 // applied, so a rerun shows without a run that really hangs (#420). It
-// keeps the timeout each run was given.
+// keeps the limit each run was given.
 type hangs struct {
 	golang.Go
-	mu       *sync.Mutex
-	timeouts *[]string
+	mu     *sync.Mutex
+	limits *[]time.Duration
 }
 
-func (h hangs) UnitsCommand(timeout string, _ []lang.Unit) []string {
+// UnitsCommand is UnitsCommandD at the limit timeout (#522's expand step).
+func (h hangs) UnitsCommand(timeout string, units []lang.Unit) []string {
+	d, _ := time.ParseDuration(timeout)
+	return h.UnitsCommandD(func([]lang.Unit) time.Duration { return d }, units)
+}
+
+func (h hangs) UnitsCommandD(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	*h.timeouts = append(*h.timeouts, timeout)
+	*h.limits = append(*h.limits, limit(units))
 	return []string{"sh", "-c", "if grep -q '_ = i' calc.go; then echo hangs; exit 1; fi"}
 }
 
@@ -67,6 +73,11 @@ func (h hangs) UnitsCommand(timeout string, _ []lang.Unit) []string {
 // failing test hangs the same (Q80).
 func (h hangs) FirstFailureCommand(timeout string, units []lang.Unit) []string {
 	return h.UnitsCommand(timeout, units)
+}
+
+// FirstFailureCommandD is UnitsCommandD, as FirstFailureCommand.
+func (h hangs) FirstFailureCommandD(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	return h.UnitsCommandD(limit, units)
 }
 
 func (hangs) Parse(stdout []byte) (lang.Result, string) {
@@ -85,8 +96,8 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = "7m"
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-	var timeouts []string
-	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
+	var limits []time.Duration
+	l := hangs{mu: &sync.Mutex{}, limits: &limits}
 
 	got, problem := Caught(l, c, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: "example.com/calc", Test: "TestMul"}}
@@ -98,8 +109,8 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	if n := failedRuns(t, c.Metrics); n != 2 {
 		t.Errorf("%d failed runs, want 2: the timeout and its rerun", n)
 	}
-	if len(timeouts) != 3 || timeouts[1] != timeouts[2] || timeouts[1] == "7m" {
-		t.Errorf("timeouts %v, want the unmutated run's at 7m, then twice its time plus 10 s for the mutant and its rerun", timeouts)
+	if len(limits) != 3 || limits[1] != limits[2] || limits[1] == 7*time.Minute {
+		t.Errorf("limits %v, want the unmutated run's at 7m, then twice its time plus 10 s for the mutant and its rerun", limits)
 	}
 }
 
@@ -113,7 +124,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	c.Cache = t.TempDir()
-	l := hangs{mu: &sync.Mutex{}, timeouts: &[]string{}}
+	l := hangs{mu: &sync.Mutex{}, limits: &[]time.Duration{}}
 	check := func() []lang.Mutant {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // each check starts its own
 		left, problem := SurvivingAllTests(l, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
@@ -145,18 +156,18 @@ func TestPass2HangStopsAtItsTestsTime(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, hangCalc)
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=7m"})
-	var timeouts []string
-	l := hangs{mu: &sync.Mutex{}, timeouts: &timeouts}
+	var limits []time.Duration
+	l := hangs{mu: &sync.Mutex{}, limits: &limits}
 
 	left, problem := SurvivingAllTests(l, c, root, map[string]string{}, []lang.Mutant{hang})
 
 	if problem != "" || len(left) != 0 {
 		t.Fatalf("survivors %v, problem %q; want none: a hanging mutant counts as detected", left, problem)
 	}
-	if len(timeouts) != 2 || timeouts[0] != timeouts[1] {
-		t.Fatalf("timeouts %v, want two equal ones: the run and its rerun alone", timeouts)
+	if len(limits) != 2 || limits[0] != limits[1] {
+		t.Fatalf("limits %v, want two equal ones: the run and its rerun alone", limits)
 	}
-	if d, err := time.ParseDuration(timeouts[0]); err != nil || d < 10*time.Second || d >= time.Minute {
-		t.Errorf("runner timeout %q, want twice TestMul's mapped time plus 10 s, not the 7m test timeout", timeouts[0])
+	if d := limits[0]; d < 10*time.Second || d >= time.Minute {
+		t.Errorf("runner limit %v, want twice TestMul's mapped time plus 10 s, not the 7m test timeout", d)
 	}
 }
