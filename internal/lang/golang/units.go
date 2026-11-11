@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -177,6 +178,22 @@ func unitResults(stdout []byte) map[[2]string]bool {
 }
 
 func (Go) UnitResults(stdout []byte) map[[2]string]bool { return unitResults(stdout) }
+
+// packageTimes reads `go test -json` events: each package's final pass or
+// fail event, its Elapsed (seconds, a float: rounded to ms) and result
+// (#515).
+func packageTimes(stdout []byte) map[string]lang.PackageTime {
+	out := map[string]lang.PackageTime{}
+	for ev := range events(stdout) {
+		if ev.Test == "" && (ev.Action == "pass" || ev.Action == "fail") {
+			elapsed := time.Duration(ev.Elapsed * float64(time.Second)).Round(time.Millisecond)
+			out[ev.Package] = lang.PackageTime{Elapsed: elapsed, Passed: ev.Action == "pass"}
+		}
+	}
+	return out
+}
+
+func (Go) PackageTimes(stdout []byte) map[string]lang.PackageTime { return packageTimes(stdout) }
 
 // NamedTestsCommand is TestCommand for only the tests of these names.
 func (Go) NamedTestsCommand(timeout string, tests []string) []string {

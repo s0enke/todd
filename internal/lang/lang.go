@@ -155,6 +155,20 @@ type Additive interface {
 	Mentions(files map[string][]byte, names []string) (tests []string, helpers map[string]map[int]bool, whole bool, err error)
 }
 
+// PackageTimer is an adapter that reads how long each package of a units
+// run took (#515, Q83).
+type PackageTimer interface {
+	// PackageTimes reads the test command's stdout: each package's time
+	// and result, by package; one without a result is absent.
+	PackageTimes(stdout []byte) map[string]PackageTime
+}
+
+// PackageTime is how long a package's tests ran and whether they passed.
+type PackageTime struct {
+	Elapsed time.Duration
+	Passed  bool
+}
+
 // FailFast is an adapter whose units run can stop at the first failing test
 // (Q80): for runs that only ask whether any test fails.
 type FailFast interface {
