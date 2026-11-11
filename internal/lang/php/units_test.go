@@ -3,6 +3,8 @@
 package php
 
 import (
+	"archive/tar"
+	"bytes"
 	"cmp"
 	"maps"
 	"os"
@@ -10,9 +12,34 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
+
+// A test method's time is the sum of its data sets' (#477): it is one unit,
+// and UnitsLimit sizes its run by it.
+func TestUnitTimeSumsDataSets(t *testing.T) {
+	junit := `<testsuites><testsuite>` +
+		`<testcase name="testAdds with data set #0" class="Tests\Unit\CalcTest" time="0.25"/>` +
+		`<testcase name="testAdds with data set #1" class="Tests\Unit\CalcTest" time="0.5"/>` +
+		`</testsuite></testsuites>`
+	var b bytes.Buffer
+	w := tar.NewWriter(&b)
+	err := w.WriteHeader(&tar.Header{Name: "junit.xml", Mode: 0o644, Size: int64(len(junit))})
+	if err == nil {
+		_, err = w.Write([]byte(junit))
+	}
+	if err = cmp.Or(err, w.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := PHP{}.ParseUnits(b.Bytes())
+
+	if err != nil || len(m.Units) != 1 || m.Units[0].Elapsed != 750*time.Millisecond {
+		t.Errorf("got %+v, %v; want one unit of 750ms", m.Units, err)
+	}
+}
 
 // Codeception 5 runs only the units or the named test methods asked for: a
 // method by its class, a whole class, a name in any class. A name is not a
@@ -59,9 +86,9 @@ func TestRunsOnly(t *testing.T) {
 }
 
 // One Codeception run with Xdebug maps each unit to the lines it ran, by
-// path from the project root. A failing unit keeps its lines and is marked
-// failed. A test method with data sets is one unit, as coverage names it.
-// With only, just those units run.
+// path from the project root, and how long it ran. A failing unit keeps its
+// lines and is marked failed. A test method with data sets is one unit, as
+// coverage names it. With only, just those units run.
 func TestUnits(t *testing.T) {
 	calc := `Tests\Unit\CalcTest`
 	adds := lang.Unit{Package: calc, Test: "testAdds", Ran: []lang.Block{{File: "src/Calc.php", From: 8, To: 8}}}
@@ -91,6 +118,12 @@ func TestUnits(t *testing.T) {
 
 			m, err := PHP{}.ParseUnits(stdout)
 
+			for i, u := range m.Units {
+				if u.Elapsed <= 0 {
+					t.Errorf("%s: no time, want how long it ran (UnitsLimit needs it)", u.Test)
+				}
+				m.Units[i].Elapsed = 0 // varies
+			}
 			if err != nil || !reflect.DeepEqual(m.Units, c.want) {
 				t.Errorf("got %+v, %v\nwant %+v", m.Units, err, c.want)
 			}

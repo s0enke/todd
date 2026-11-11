@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -24,6 +25,9 @@ func Wrap(l lang.Language, root string, run Run) lang.Language {
 	if p, ok := l.(lang.Parser); ok {
 		w := &parsing{Language: l, parser: p, root: root, run: run}
 		if _, ok := l.(lang.Vendored); ok {
+			if _, ok := l.(lang.TestsMutator); ok {
+				return selecting{vendored{w}}
+			}
 			return vendored{w}
 		}
 		return w
@@ -35,6 +39,19 @@ func Wrap(l lang.Language, root string, run Run) lang.Language {
 type vendored struct{ *parsing }
 
 func (v vendored) Vendor() (dir, lock string) { return v.Language.(lang.Vendored).Vendor() }
+
+// selecting is a vendored parsing that keeps l's lang.TestsMutator and
+// lang.CrossTester (#477). shortcut: it takes a vendored TestsMutator to be
+// a CrossTester too, as PHP is; split it when an adapter is only one.
+type selecting struct{ vendored }
+
+func (s selecting) TestsMutation(dir string, funcs, tests []string, limit time.Duration) ([]string, string) {
+	return s.Language.(lang.TestsMutator).TestsMutation(dir, funcs, tests, limit)
+}
+
+func (s selecting) MutationRuns(dir, path string) bool {
+	return s.Language.(lang.CrossTester).MutationRuns(dir, path)
+}
 
 // parsing answers the parse methods of a lang.Parser: the first parse runs
 // over every production and test file of root too, as the coverage cache

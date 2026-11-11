@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -146,10 +147,10 @@ func (p PHP) Units(_ string, only []lang.Unit) *lang.Analysis {
 }
 
 // ParseUnits reads Units' tar: each unit of the JUnit report, failed or
-// not, and the lines it ran by path from the project root. A coverage file
-// names its path from the common source directory (index.xml). A unit's
-// package is its test class, mapped to its file: a dir holds many classes.
-// No output gives no units.
+// not, the lines it ran by path from the project root, and how long it ran
+// (its data sets summed). A coverage file names its path from the common
+// source directory (index.xml). A unit's package is its test class, mapped
+// to its file: a dir holds many classes. No output gives no units.
 func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	files := map[string][]byte{}
 	r := tar.NewReader(bytes.NewReader(stdout))
@@ -189,17 +190,22 @@ func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	results := p.UnitResults(files["junit.xml"])
 	var report struct {
 		Cases []struct {
-			Class string `xml:"class,attr"`
-			File  string `xml:"file,attr"`
+			Name  string  `xml:"name,attr"`
+			Class string  `xml:"class,attr"`
+			File  string  `xml:"file,attr"`
+			Time  float64 `xml:"time,attr"` // seconds
 		} `xml:"testsuite>testcase"`
 	}
 	_ = xml.Unmarshal(files["junit.xml"], &report) // no report: no packages
 	m := lang.CoverageMap{Packages: map[string]string{}}
+	took := map[[2]string]time.Duration{}
 	for _, c := range report.Cases {
 		m.Packages[c.Class] = strings.TrimPrefix(c.File, root+"/")
+		method, _, _ := strings.Cut(c.Name, " with data set ")
+		took[[2]string{c.Class, method}] += time.Duration(c.Time * float64(time.Second))
 	}
 	for _, k := range slices.SortedFunc(maps.Keys(results), func(a, b [2]string) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
-		m.Units = append(m.Units, lang.Unit{Package: k[0], Test: k[1], Ran: ran[k], Failed: !results[k]})
+		m.Units = append(m.Units, lang.Unit{Package: k[0], Test: k[1], Ran: ran[k], Failed: !results[k], Elapsed: took[k]})
 	}
 	return m, nil
 }
