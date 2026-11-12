@@ -192,7 +192,7 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	return r, results, problem
 }
 
-// UnitsResult is shadowResult for only these test units, or all if nil,
+// UnitsResult is result.Of for only these test units, or all if nil,
 // and whether each unit passed (#230).
 func UnitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[[2]string]bool, problem string) {
 	r, _, results, problem = UnitsRun(l, c, root, files, units)

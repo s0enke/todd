@@ -20,6 +20,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
 )
@@ -149,7 +150,7 @@ func headMap(l lang.Language, c runner.Config, root string) {
 	// judges too: without them each would be a change. ponytail: a copy
 	// that fails leaves that change in, its tests run.
 	copyIgnored(l, root, base)
-	_, _ = beforeResult(l, c, base)
+	_, _ = result.Before(l, c, base)
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)
 	}
@@ -179,7 +180,7 @@ func baseGreen(l lang.Language, c runner.Config, root string) bool {
 		head, _ := show.Output() // a new file: none
 		base[f] = string(head)
 	}
-	s, _ := shadowUnits(l, c, root, base, false)
+	s, _ := result.State(l, c, root, base, false)
 	return s.Result == lang.Green
 }
 
@@ -217,7 +218,7 @@ func PrintResult(l lang.Language, c runner.Config, dir string) {
 // detects (or no test runs): then it does more than the tests demand.
 func checkRed(l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
-	after, problem := shadowUnits(l, c, root, map[string]string{file: content}, !green)
+	after, problem := result.State(l, c, root, map[string]string{file: content}, !green)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -276,132 +277,6 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	return judge.OverImplemented(left)
 }
 
-// dirtyTests names the tests in every test file that differs from git HEAD
-// or is new (Q59), with files (relative path -> content) set.
-func dirtyTests(l lang.Language, root string, files map[string]string) []string {
-	changed := cycle.ChangedFiles(l, root, lang.Test)
-	maps.Copy(changed, files)
-	var names []string
-	for _, content := range changed {
-		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
-		names = slices.AppendSeq(names, maps.Keys(tests))
-	}
-	return names
-}
-
-// shadowResult runs the tests in a shadow copy of root, with files (relative
-// path -> content) set. The project is never changed. Only green needs every
-// test (Q59): red from the dirty tests is the answer.
-func shadowResult(l lang.Language, c runner.Config, root string, files map[string]string) (r lang.Result, cause, problem string) {
-	s, problem := shadowUnits(l, c, root, files, false)
-	return s.Result, s.Cause, problem
-}
-
-// shadowUnits is shadowResult with whether each unit that ran passed. With
-// affected, red dirty tests do not end the runs: the affected tests run
-// too, so a production edit on red sees each test it breaks (Q67).
-func shadowUnits(l lang.Language, c runner.Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
-	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
-	if problem != "" {
-		return s, problem
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, dirtyTests(l, root, files)))
-	s.Units = l.UnitResults(stdout)
-	s.Result, s.Cause = l.Parse(stdout)
-	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
-		return s, ""
-	}
-	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
-	// A failed build is final (#197): no further test turns it red or green.
-	// With affected the affected tests still run, so a test the edit breaks
-	// in another package is seen (#222).
-	if s.Cause == "compile-error" {
-		runs[0].Final = true
-		if !affected {
-			return s, ""
-		}
-	}
-	units := affectedUnits(l, c, root, shadow)
-	if units != nil && len(units) == 0 {
-		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
-	} else {
-		var r lang.Result
-		var cause string
-		r, cause, stdout, problem = runner.Tests(l, c, shadow, units)
-		if units != nil && r == lang.Amber && cause == "zero-tests" {
-			// None of them is left, e.g. a package's last test deleted (#277):
-			// all tests say whether the project has any.
-			r, cause, stdout, problem = runner.Tests(l, c, shadow, nil)
-		}
-		maps.Copy(s.Units, l.UnitResults(stdout))
-		runs = append(runs, judge.Run{Result: r, Cause: cause})
-	}
-	s.Result, s.Cause = judge.Settle(runs)
-	return s, problem
-}
-
-// affectedUnits are covcache.Affected for the code in shadow against root's
-// HEAD map (ADR 0007, Q66); empty for none, nil for all: no map of HEAD,
-// shadow unreadable, or no usable map or package list.
-func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
-	cached, ok := covcache.LoadHead(root)
-	if !ok {
-		return nil
-	}
-	now, err := covcache.Scan(shadow, l)
-	if err != nil {
-		return nil
-	}
-	return covcache.Affected(cached, now, func() map[string][]string { return packageDeps(l, c, shadow) })
-}
-
-// packageDeps is the adapter's dependency tree of the project in dir; nil if
-// it cannot be listed.
-func packageDeps(l lang.Language, c runner.Config, dir string) map[string][]string {
-	stdout, _, _, err := c.Run(dir, c.TestTimeout, l.DepsCommand())
-	deps, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
-		return nil
-	}
-	return deps
-}
-
-// beforeResult is the test result of root before an edit. A clean tree has
-// the last commit's code (docs may differ, #294), and committed counts as
-// green (Q57): once its coverage map is built with no failed unit, it is
-// green without a run (#193).
-func beforeResult(l lang.Language, c runner.Config, root string) (judge.State, string) {
-	if cycle.CodeClean(l, root) {
-		m, timedOut, problem := runner.CoverageMap(l, c, root, nil)
-		if timedOut {
-			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
-		}
-		if cached, ok := covcache.Load(root); ok && problem == "" {
-			if shadow, err := runner.ShadowCopy(root, runner.VendorOf(l)...); err == nil {
-				cached.Deps = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
-				_ = os.RemoveAll(shadow)
-			}
-			_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
-		}
-		if covcache.Green(m) { // a problem comes with an empty map: not green
-			return judge.State{Result: lang.Green}, ""
-		}
-	}
-	return shadowUnits(l, c, root, nil, false)
-}
-
-// testOnly: no production file differs from git HEAD, with files set. Then
-// the dirty tests are the affected tests (ADR 0007, #187).
-func testOnly(l lang.Language, root string, files map[string]string) bool {
-	for f := range files {
-		if l.Classify(f) == lang.Production {
-			return false
-		}
-	}
-	return len(cycle.ChangedFiles(l, root, lang.Production)) == 0
-}
-
 // packageTests names the tests in the test files of the package in dir
 // (relative to root), as they are on disk.
 func packageTests(l lang.Language, root, dir string) ([]string, string) {
@@ -450,9 +325,9 @@ func namedResult(l lang.Language, c runner.Config, root string, names []string) 
 // refactor step.
 func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	if cycle.CodeClean(l, root) {
-		_, _ = beforeResult(l, c, root) // saves the map of HEAD for the edits after it (#259)
+		_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259)
 	}
-	after, problem := shadowUnits(l, c, root, map[string]string{file: content}, false)
+	after, problem := result.State(l, c, root, map[string]string{file: content}, false)
 	var touched []string
 	var lost []lang.Mutant
 	if problem == "" && after.Result == lang.Red {
@@ -551,7 +426,7 @@ func weakened(l lang.Language, c runner.Config, root, file, content string, afte
 	before, timedOut, problem := runner.CoverageMap(l, c, root, nil)
 	if problem != "" && !timedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
-		if prev, _ := shadowUnits(l, c, root, nil, false); prev.Cause == "compile-error" {
+		if prev, _ := result.State(l, c, root, nil, false); prev.Cause == "compile-error" {
 			return nil, nil, ""
 		}
 	}
@@ -658,12 +533,12 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 	pkg := filepath.Dir(file)
 	var before lang.Result
 	var cause, problem string
-	if testOnly(l, root, nil) {
+	if result.TestOnly(l, root, nil) {
 		// The package's tests, old version: they include the dirty tests and
 		// are what the mutants run, so they also time the per-mutant timeout.
 		var names []string
 		names, problem = packageTests(l, root, pkg)
-		names = append(names, dirtyTests(l, root, nil)...)
+		names = append(names, result.DirtyTests(l, root, nil)...)
 		switch {
 		case problem != "":
 		case len(names) == 0: // no affected test: green without a run
@@ -672,7 +547,7 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 			before, cause, problem = namedResult(l, c, root, names)
 		}
 	} else {
-		before, cause, problem = shadowResult(l, c, root, nil)
+		before, cause, problem = result.Of(l, c, root, nil)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/parsing"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -52,7 +53,7 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 		return judge.Allow("code-unchanged")
 	}
 	headMap(l, c, root)
-	r, _, problem := shadowResult(l, c, root, nil)
+	r, _, problem := result.Of(l, c, root, nil)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
