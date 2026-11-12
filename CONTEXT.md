@@ -20,6 +20,10 @@ _Avoid_: pass (in prose)
 A test that passed before an edit and, after it, fails, does not build, or has no result (an earlier test panicked, the run timed out). On a tree that isn't green, an edit that leaves a broken test is denied `breaks-passing-test` (ADR 0008).
 _Avoid_: failing test (that includes tests red before the edit), regression
 
+**Pre-existing failure**:
+A test that was failing at the last green, or at T0, and that no change since touches: neither its file nor the code it ran then. It counts toward no test result: not red, not amber, and it does not stop green. Once a change touches it, it counts again.
+_Avoid_: known failure, failing before, flaky test (that one fails by chance), broken test (that one passed before)
+
 **Affected test**:
 A test a change may break: a dirty test, or a test that ran a function the change touches at the last green. Where no test ran the changed code (a new function, code outside any function), every test in a package that imports the changed package.
 _Avoid_: related test, impacted test
@@ -32,9 +36,9 @@ _Avoid_: state change, step (that is a scenario's word)
 A moment todd judges a whole tree against a base tree, not one edit: before a commit, in CI, at a Stop. A checkpoint cannot see the order of the edits between the two trees.
 _Avoid_: gate run, commit check
 
-**Cycle**:
-One TDD cycle: from the last green, through red, to the edit that makes the tests green again. Its changes are everything changed since that last green.
-_Avoid_: iteration, round
+**Last green**:
+The last tree a verdict found green after judging every change since the last green before it. A commit is not a last green, nor is a green no verdict saw. Before there is one, T0 stands in: the tree before the first transition todd judged. Everything changed since the last green is what the next green verdict judges, including changes no transition made. Code from before T0 is never judged.
+_Avoid_: HEAD, last commit, baseline, cycle start
 
 **Refactor step**:
 A step that keeps the tests green before and after and changes only test code or only production code.
@@ -69,7 +73,7 @@ A mutant is detected when the tests fail or time out with it in place. A timeout
 _Avoid_: killed (go-mutesting's word for failing only)
 
 **Over-implemented**:
-A red production edit that ends green is over-implemented when a production line its cycle changed, in any file, is covered by no test or has a mutant that is not detected: the code does more than the tests demand. The deny lands on that last edit, the only moment todd can act. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
+A red production edit that ends green is over-implemented when a production line changed since the last green, in any file, is covered by no test or has a mutant that is not detected: the code does more than the tests demand. The deny lands on that last edit, the only moment todd can act. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
 _Avoid_: untested change (that is the refactor rules' word), gold plating
 
 **Weakened test**:
