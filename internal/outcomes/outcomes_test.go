@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 )
 
@@ -130,5 +132,24 @@ func TestKey(t *testing.T) {
 		if r.Key() == key {
 			t.Errorf("%s changed: want another key", name)
 		}
+	}
+}
+
+// The key gives a run's command the limit 0 (Q84): a run is found whatever
+// limit it ran under.
+func TestKeyLimitIsZero(t *testing.T) {
+	root := project(t)
+	run := func(argv func(limit func([]lang.Unit) time.Duration) []string) outcomes.Run {
+		return outcomes.Run{Root: root, Tree: scan(t, root), Command: outcomes.Of(argv)}
+	}
+	limited := run(func(limit func([]lang.Unit) time.Duration) []string {
+		return []string{"go", "test", "-timeout", limit(nil).String(), "./..."}
+	})
+	zero := run(func(func([]lang.Unit) time.Duration) []string {
+		return []string{"go", "test", "-timeout", "0s", "./..."}
+	})
+
+	if limited.Key() != zero.Key() {
+		t.Error("want the limit 0 in the key")
 	}
 }

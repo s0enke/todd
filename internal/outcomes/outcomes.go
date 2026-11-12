@@ -12,6 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // Tree is every file under a project root by path (slash-separated,
@@ -69,6 +72,12 @@ type Run struct {
 // Command is a run's argv for a timeout; a timeout is never stored, so its
 // value is no input.
 type Command func(timeout string) []string
+
+// Of is the Command of a run whose argv takes a limit per call (Q84): the
+// limit 0, as no limit is an input.
+func Of(argv func(limit func([]lang.Unit) time.Duration) []string) Command {
+	return func(string) []string { return argv(func([]lang.Unit) time.Duration { return 0 }) }
+}
 
 // anyTimeout stands in for the timeout in the key's command.
 const anyTimeout = "TIMEOUT"
