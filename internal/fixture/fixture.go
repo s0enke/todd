@@ -65,10 +65,3 @@ func (r Recorded) FirstFailureCommand(limit func([]lang.Unit) time.Duration, uni
 	*r.Runs = append(*r.Runs, units)
 	return r.Go.FirstFailureCommand(limit, units)
 }
-
-// text is the limit timeout (a Go duration) for every call: the text
-// commands until their callers take a limit function (#522).
-func text(timeout string) func([]lang.Unit) time.Duration {
-	d, _ := time.ParseDuration(timeout)
-	return func([]lang.Unit) time.Duration { return d }
-}
