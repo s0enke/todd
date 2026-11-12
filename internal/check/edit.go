@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -25,7 +26,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if kind == lang.Test {
 		return checkTest(l, c, root, file, content)
 	}
-	before, problem := beforeResult(l, c, root)
+	before, problem := result.Before(l, c, root)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}

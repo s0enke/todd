@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -33,7 +34,7 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	if _, problem := beforeResult(l, c, root); problem != "" {
+	if _, problem := result.Before(l, c, root); problem != "" {
 		t.Fatal(problem)
 	}
 
