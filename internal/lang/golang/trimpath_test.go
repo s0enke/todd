@@ -3,6 +3,7 @@ package golang
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // Mutation and coverage runs build with -trimpath, child builds included:
@@ -14,7 +15,7 @@ func TestToolBuildsTrimPaths(t *testing.T) {
 	for name, argv := range map[string][]string{
 		"mutation": mutation,
 		"coverage": coverage,
-		"units":    Go{}.Units("1m", nil).Argv,
+		"units":    Go{}.UnitsD(time.Minute, nil).Argv,
 	} {
 		if !strings.Contains(strings.Join(argv, " "), `GOFLAGS="-trimpath $GOFLAGS"`) {
 			t.Errorf("%s should run with -trimpath in GOFLAGS: %q", name, argv)
