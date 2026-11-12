@@ -27,6 +27,9 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
+	if c.Bad != nil {
+		return judge.Denied("todd-error", c.Bad.Error())
+	}
 	c = withRoot(c, root)
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c

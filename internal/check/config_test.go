@@ -90,6 +90,18 @@ func TestBadTimeoutsDenied(t *testing.T) {
 	}
 }
 
+// A checkpoint denies a time setting that is no duration at its start too,
+// as an edit does, instead of running with the default (#523).
+func TestBadTimeSettingDeniesCheckpoint(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n"})
+
+	v := CheckTree(golang.Go{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), root, "HEAD")
+
+	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "TODD_TEST_TIMEOUT") {
+		t.Errorf("got %+v, want deny todd-error naming TODD_TEST_TIMEOUT", v)
+	}
+}
+
 // No language (no manifest marks a project root, #278) denies every edit
 // and every checkpoint as todd's own error: nothing can run the tests.
 func TestNoLanguageDenied(t *testing.T) {
