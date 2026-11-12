@@ -70,7 +70,7 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 		var r lang.Result
 		var cause string
 		r, cause, stdout, problem = runner.Tests(l, c, shadow, units)
-		if units != nil && r == lang.Amber && cause == "zero-tests" {
+		if units != nil && cause == "zero-tests" {
 			// None of them is left, e.g. a package's last test deleted (#277):
 			// all tests say whether the project has any.
 			r, cause, stdout, problem = runner.Tests(l, c, shadow, nil)
@@ -118,15 +118,12 @@ func TestOnly(l lang.Language, root string, files map[string]string) bool {
 // HEAD map (ADR 0007, Q66); empty for none, nil for all: no map of HEAD,
 // shadow unreadable, or no usable map or package list.
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
-	cached, ok := covcache.LoadHead(root)
-	if !ok {
-		return nil
+	if cached, ok := covcache.LoadHead(root); ok {
+		if now, err := covcache.Scan(shadow, l); err == nil {
+			return covcache.Affected(cached, now, func() map[string][]string { return packageDeps(l, c, shadow) })
+		}
 	}
-	now, err := covcache.Scan(shadow, l)
-	if err != nil {
-		return nil
-	}
-	return covcache.Affected(cached, now, func() map[string][]string { return packageDeps(l, c, shadow) })
+	return nil
 }
 
 // packageDeps is the adapter's dependency tree of the project in dir; nil if
