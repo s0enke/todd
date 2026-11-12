@@ -1,0 +1,91 @@
+package check
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// A code-unchanged edit (Q85) is allowed at once: only formatting or
+// comments Go does not act on change, so no test can change and no tool
+// runs. A comment Go acts on is code: that edit is judged as before.
+func TestCodeUnchangedEditRunsNothing(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      calc,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	for _, c := range []struct {
+		name, content string
+		unchanged     bool
+	}{
+		{"doc comment", strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1), true},
+		{"reformat and comment", strings.Replace(calc, "\treturn a + b", "\t// the sum\n\treturn a+b // of both", 1), true},
+		{"directive", strings.Replace(calc, "func Add", "//go:noinline\nfunc Add", 1), false},
+		{"new function", calc + "\nfunc Sub(a, b int) int { return a - b }\n", false},
+		{"import", strings.Replace(calc, "package calc\n", "package calc\n\nimport _ \"fmt\"\n", 1), false},
+		{"body", strings.Replace(calc, "a + b", "b + a", 1), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			conf := runner.LoadConfig()
+			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+
+			got := Check(golang.Go{}, conf, root, "calc.go", c.content)
+
+			if unchanged := got.Verdict == "allow" && got.Cause == "code-unchanged"; unchanged != c.unchanged {
+				t.Errorf("got %s %q (reason %q), want code-unchanged: %v", got.Verdict, got.Cause, got.Reason, c.unchanged)
+			}
+			if runs := toolRuns(t, conf.Metrics); c.unchanged && runs != 0 {
+				t.Errorf("%d tool runs, want none", runs)
+			}
+		})
+	}
+}
+
+// A file that does not parse, before or after the edit, has no shape to
+// compare: the edit is judged as before.
+func TestCodeUnchangedNeedsParsingFiles(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":   "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":  "package calc\n\nfunc Add(a, b int) int {\n\treturn a +\n}\n",
+		"other.go": "package calc\n",
+	})
+
+	if got := Check(golang.Go{}, runner.LoadConfig(), root, "calc.go", "package calc\n\nfunc Add(a, b int) int {\n\treturn a -\n}\n"); got.Cause == "code-unchanged" {
+		t.Errorf("got %+v, want it judged", got)
+	}
+}
+
+// toolRuns counts the tool runs in metrics file path; no file, none.
+func toolRuns(t *testing.T, path string) int {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for d := json.NewDecoder(strings.NewReader(string(b))); d.More(); {
+		var rec struct{ Msg string }
+		if err := d.Decode(&rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Msg == "tool run" {
+			n++
+		}
+	}
+	return n
+}

@@ -112,7 +112,7 @@ func TestShapeHashes(t *testing.T) {
 		src                     string
 		skeleton, imports, adds bool // changed?
 	}{
-		{"reformatted", "<?php\nnamespace Kata;\nuse Foo\\Bar;\n// a comment\nfinal class Calc {\n    /** doc */\n    public static function add(int $a, int $b): int { return $a+$b; } // trailing\n}\nfunction helper(): int\n{\n    return 1;\n}\n", false, false, false},
+		{"reformatted", "<?php\nnamespace Kata;\nuse Foo\\Bar;\n// a comment\nfinal class Calc {\n    # hash\n    public static function add(int $a, int $b): int { /* block */ return $a+$b; } // trailing\n}\nfunction helper(): int\n{\n    return 1;\n}\n", false, false, false},
 		{"body", strings.Replace(calc, "$a + $b", "$a - $b", 1), false, false, true},
 		{"use", strings.Replace(calc, "use Foo\\Bar;", "use Foo\\Bar;\nuse Foo\\Baz;", 1), false, true, false},
 		{"property", strings.Replace(calc, "{\n    public static", "{\n    private int $n = 0;\n\n    public static", 1), true, false, false},
@@ -125,6 +125,62 @@ func TestShapeHashes(t *testing.T) {
 				c.name, s.Skeleton != base.Skeleton, s.Imports != base.Imports, s.Funcs[`Kata\Calc::add`].Body != add,
 				c.skeleton, c.imports, c.adds)
 		}
+	}
+}
+
+// A docblock on a declaration is code: reflection reads it, and PHPUnit,
+// Codeception and their extensions act on its tags (Q85). Every other
+// comment, and a docblock on no declaration, leaves the shape alone.
+func TestShapeDocblocks(t *testing.T) {
+	l := shaper(t)
+	shape := func(src string) lang.Shape {
+		s, err := l.Shape([]byte(src))
+		if err != nil {
+			t.Fatalf("%v\n%s", err, src)
+		}
+		return s
+	}
+	same := func(a, b lang.Shape) bool {
+		if a.Skeleton != b.Skeleton || a.Imports != b.Imports || len(a.Funcs) != len(b.Funcs) {
+			return false
+		}
+		for k, f := range a.Funcs {
+			if b.Funcs[k].Body != f.Body {
+				return false
+			}
+		}
+		return true
+	}
+	const src = "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    const ONE = 1;\n    public int $n = 0;\n\n    public function __construct(private int $x = 0, private int $y = 0) {}\n\n    public function add(int $a, int $b): int\n    {\n        return $a + $b;\n    }\n}\n\nenum Suit\n{\n    case Hearts;\n}\n\nfunction helper(): int { return 1; }\n"
+	base := shape(src)
+	for _, c := range []struct {
+		name, old, new string
+		code           bool
+	}{
+		{"class", "final class Calc", "/** @group a */\nfinal class Calc", true},
+		{"constant", "    const ONE", "    /** @var int */\n    const ONE", true},
+		{"property", "    public int $n", "    /** @var int */\n    public int $n", true},
+		{"promoted property", "(private int $x", "(/** @var int */ private int $x", true}, // reflection reads it as a property's
+		{"method", "    public function add", "    /** @dataProvider rows */\n    public function add", true},
+		{"enum case", "    case Hearts", "    /** @deprecated */\n    case Hearts", true},
+		{"function", "function helper", "/** @test */\nfunction helper", true},
+		{"line comment", "        return $a", "        // the sum\n        return $a", false},
+		{"hash comment", "        return $a", "        # the sum\n        return $a", false},
+		{"block comment", "        return $a", "        /* the sum */\n        return $a", false},
+		{"docblock on no declaration", "        return $a", "        /** @var int $a */\n        return $a", false},
+	} {
+		if !strings.Contains(src, c.old) {
+			t.Fatalf("%s: %q not in source", c.name, c.old)
+		}
+		if changed := !same(base, shape(strings.Replace(src, c.old, c.new, 1))); changed != c.code {
+			t.Errorf("%s: shape changed %v, want %v", c.name, changed, c.code)
+		}
+	}
+	// A promoted property's docblock is its own, not just its method's.
+	onX := strings.Replace(src, "(private int $x", "(/** @var int */ private int $x", 1)
+	onY := strings.Replace(src, ", private int $y", ", /** @var int */ private int $y", 1)
+	if same(shape(onX), shape(onY)) {
+		t.Error("a docblock moved to another promoted property, shape unchanged")
 	}
 }
 
@@ -172,6 +228,7 @@ func TestTestsAndNonTests(t *testing.T) {
 	}{
 		{"reformatted", strings.Replace(calcTest, "    public function testAdds(): void\n    {\n", "    // adds\n    public function testAdds(): void {\n", 1), false, false},
 		{"test", strings.Replace(calcTest, "Calc::add(2, 3)", "Calc::add(3, 2)", 1), true, false},
+		{"docblock", strings.Replace(calcTest, "    public function testAdds", "    /** @dataProvider rows */\n    public function testAdds", 1), true, false}, // Q85
 		{"helper", strings.Replace(calcTest, "return 1;", "return 2;", 1), false, true},
 		{"use", strings.Replace(calcTest, "use Kata\\Calc;", "use Kata\\Calc;\nuse Kata\\Sub;", 1), false, true},
 	} {
