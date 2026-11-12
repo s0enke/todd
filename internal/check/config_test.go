@@ -75,6 +75,21 @@ func TestBadDeadlineDenied(t *testing.T) {
 	}
 }
 
+// A TODD_TEST_TIMEOUT or TODD_MUTATION_TIMEOUT that is no duration denies
+// every edit at the check's start, as a bad TODD_DEADLINE does (#523).
+func TestBadTimeoutsDenied(t *testing.T) {
+	for _, name := range []string{"TODD_TEST_TIMEOUT", "TODD_MUTATION_TIMEOUT"} {
+		c := runner.ConfigFrom([]string{name + "=soon"})
+
+		v := Check(golang.Go{}, c, t.TempDir(), "notes.txt", "")
+
+		_, bad := time.ParseDuration("soon")
+		if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, name) || !strings.Contains(v.Reason, bad.Error()) {
+			t.Errorf("%s: got %+v, want deny todd-error naming it and %q", name, v, bad)
+		}
+	}
+}
+
 // No language (no manifest marks a project root, #278) denies every edit
 // and every checkpoint as todd's own error: nothing can run the tests.
 func TestNoLanguageDenied(t *testing.T) {

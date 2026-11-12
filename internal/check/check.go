@@ -35,10 +35,10 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
-	limit, err := time.ParseDuration(c.Deadline)
-	if err != nil {
-		return judge.Denied("todd-error", "TODD_DEADLINE: "+err.Error())
+	if c.Bad != nil {
+		return judge.Denied("todd-error", c.Bad.Error())
 	}
+	limit, _ := time.ParseDuration(c.Deadline)
 	c.Until = time.Now().Add(limit)
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	c = withRoot(c, root)

@@ -20,6 +20,9 @@ type Config struct {
 	MutationTimeout string // the whole mutation run
 	Deadline        string // the whole check (#82)
 	Cache           string // the outcome store's directory (#348); "" = in the user cache dir
+	// Bad names each TODD_* time setting that is no duration; a check
+	// denies at its start (#523).
+	Bad error
 	// Outcomes is the check's outcome cache; nil outside one.
 	Outcomes *OutcomeCache
 	// UnitTimeout is the test runner's own timeout for a run of units; ""
@@ -100,6 +103,11 @@ func ConfigFrom(kvs []string) Config {
 			c.Cache = v
 		default:
 			c.Env = append(c.Env, kv)
+		}
+	}
+	for _, s := range []struct{ k, v string }{{"TODD_TEST_TIMEOUT", c.TestTimeout}, {"TODD_MUTATION_TIMEOUT", c.MutationTimeout}, {"TODD_DEADLINE", c.Deadline}} {
+		if _, err := time.ParseDuration(s.v); err != nil {
+			c.Bad = errors.Join(c.Bad, fmt.Errorf("%s: %w", s.k, err))
 		}
 	}
 	return c
