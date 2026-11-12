@@ -262,7 +262,8 @@ func CoverageMap(l lang.Language, c Config, root string, files map[string]string
 			only = stale
 		}
 	}
-	a := l.Units(c.TestTimeout, only)
+	limit, _ := time.ParseDuration(c.TestTimeout)
+	a := l.UnitsD(limit, only)
 	werr := WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
