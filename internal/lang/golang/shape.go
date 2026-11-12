@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"go/ast"
 	"go/build/constraint"
+	"go/doc"
 	"go/parser"
 	"go/token"
 	"reflect"
@@ -18,10 +19,11 @@ import (
 // Shape is src without positions, formatting and the comments Go does not
 // act on (#145, Q85). A function's key is its receiver's type and its name
 // ("C.Sub"); the n-th init is "init#n". A function's hash covers its
-// signature and body. The skeleton is the package clause, every declaration
-// but functions and imports, and every comment Go acts on: a directive
-// (go/ast leaves it out of a comment's text: //go:, //line, //export) or a
-// build constraint (//go:build, // +build). The imports hold cgo's preamble.
+// signature and body, and an example's expected output. The skeleton is the
+// package clause, every declaration but functions and imports, and every
+// comment Go acts on: a directive (go/ast leaves it out of a comment's
+// text: //go:, //line, //export) or a build constraint (//go:build,
+// // +build). The imports hold cgo's preamble.
 func (Go) Shape(src []byte) (lang.Shape, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
@@ -54,6 +56,12 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 			inits++
 		}
 		s.Funcs[key] = lang.Func{Body: hash(body.Bytes()), From: fset.Position(fn.Pos()).Line, To: fset.Position(fn.End()).Line, Implicit: fn.Recv != nil || fn.Name.Name == "init"}
+	}
+	// go test runs an example with an output comment and compares (Q85).
+	for _, ex := range doc.Examples(f) {
+		fn := s.Funcs["Example"+ex.Name]
+		fn.Body = hash([]byte(fn.Body + "\n" + ex.Output + "\n" + strconv.FormatBool(ex.Unordered) + strconv.FormatBool(ex.EmptyOutput)))
+		s.Funcs["Example"+ex.Name] = fn
 	}
 	for _, g := range f.Comments {
 		for _, c := range g.List {
