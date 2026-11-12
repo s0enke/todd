@@ -473,6 +473,19 @@ func TestUnknownCommandFails(t *testing.T) {
 	}
 }
 
+// todd result with a time setting that is no duration is todd's own error
+// naming it, before any test runs (#523).
+func TestResultBadTimeSettingFails(t *testing.T) {
+	t.Parallel()
+	dir := fixture(t, map[string]string{})
+
+	stdout, stderr, code := toddResult(t, dir, "TODD_TEST_TIMEOUT=soon", "TODD_EXEC=true")
+
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "todd-error: TODD_TEST_TIMEOUT") {
+		t.Errorf("exit %d, stdout %q, stderr %q; want exit 1, todd-error naming TODD_TEST_TIMEOUT", code, stdout, stderr)
+	}
+}
+
 // A dir in no project root (no manifest at or above it) is todd's own error
 // (#278): no adapter knows its language. Each command reports it its way.
 func TestNoProjectRootFails(t *testing.T) {

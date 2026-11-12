@@ -193,8 +193,9 @@ func PrintResult(l lang.Language, c runner.Config, dir string) {
 		os.Exit(1)
 	}
 	c = withRoot(c, dir)
-	shadow, err := runner.ShadowCopy(dir, runner.VendorOf(l)...)
-	if err != nil {
+	if c.Bad != nil {
+		problem = c.Bad.Error()
+	} else if shadow, err := runner.ShadowCopy(dir, runner.VendorOf(l)...); err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
 	} else {
 		var r lang.Result
