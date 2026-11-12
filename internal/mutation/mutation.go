@@ -89,7 +89,7 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
-	command := func(string) []string {
+	command := func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := mutator.Mutation(pkg, funcs)
 		return argv
 	}
@@ -293,7 +293,7 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 // ends (Q74).
 func MutantResult(problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
 	oc := c.Outcomes.Start(c)
-	command := func(timeout string) []string { return runner.UnitsCommand(l, c, timeout, units(m)) }
+	command := runner.UnitsOutcomeCommand(l, c, units(m))
 	if o, ok := oc.Get(set, command); ok {
 		return o.Result
 	}

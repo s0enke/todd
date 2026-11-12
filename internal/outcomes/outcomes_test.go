@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 )
 
@@ -56,8 +58,8 @@ func TestScanUnreadable(t *testing.T) {
 	}
 }
 
-func goTest(timeout string) []string {
-	return []string{"go", "test", "-timeout", timeout, "-run", "^TestAdd$", "./..."}
+func goTest(limit func([]lang.Unit) time.Duration) []string {
+	return []string{"go", "test", "-timeout", limit(nil).String(), "-run", "^TestAdd$", "./..."}
 }
 
 // A run's key is the same for the same run and changes with every input
@@ -111,17 +113,19 @@ func TestKey(t *testing.T) {
 		},
 		"env and command split elsewhere": func(r *outcomes.Run) {
 			r.Env = append(r.Env, "go")
-			r.Command = func(timeout string) []string { return goTest(timeout)[1:] }
+			r.Command = func(limit func([]lang.Unit) time.Duration) []string { return goTest(limit)[1:] }
 		},
 		"no files set": func(r *outcomes.Run) { r.Files = nil },
 		"file set":     func(r *outcomes.Run) { r.Files = map[string]string{"calc_test.go": "package calc // other\n"} },
 		"mutant set": func(r *outcomes.Run) {
 			r.Files = map[string]string{"calc_test.go": base.Files["calc_test.go"], "calc.go": "package calc // mutant\n"}
 		},
-		"fingerprint":   func(r *outcomes.Run) { r.Fingerprint = "go version go1.26.7 linux/amd64\n{}\n" },
-		"exec prefix":   func(r *outcomes.Run) { r.ExecPrefix = "" },
-		"env":           func(r *outcomes.Run) { r.Env = []string{"A=2"} },
-		"command":       func(r *outcomes.Run) { r.Command = func(string) []string { return []string{"go", "test", "./..."} } },
+		"fingerprint": func(r *outcomes.Run) { r.Fingerprint = "go version go1.26.7 linux/amd64\n{}\n" },
+		"exec prefix": func(r *outcomes.Run) { r.ExecPrefix = "" },
+		"env":         func(r *outcomes.Run) { r.Env = []string{"A=2"} },
+		"command": func(r *outcomes.Run) {
+			r.Command = func(func([]lang.Unit) time.Duration) []string { return []string{"go", "test", "./..."} }
+		},
 		"file to other": func(r *outcomes.Run) { r.Files = map[string]string{"calc.go": base.Files["calc_test.go"]} },
 	}
 	for name, change := range changed {
@@ -130,5 +134,24 @@ func TestKey(t *testing.T) {
 		if r.Key() == key {
 			t.Errorf("%s changed: want another key", name)
 		}
+	}
+}
+
+// The key gives a run's command the limit 0 (Q84): a run is found whatever
+// limit it ran under.
+func TestKeyLimitIsZero(t *testing.T) {
+	root := project(t)
+	run := func(argv outcomes.Command) outcomes.Run {
+		return outcomes.Run{Root: root, Tree: scan(t, root), Command: argv}
+	}
+	limited := run(func(limit func([]lang.Unit) time.Duration) []string {
+		return []string{"go", "test", "-timeout", limit(nil).String(), "./..."}
+	})
+	zero := run(func(func([]lang.Unit) time.Duration) []string {
+		return []string{"go", "test", "-timeout", "0s", "./..."}
+	})
+
+	if limited.Key() != zero.Key() {
+		t.Error("want the limit 0 in the key")
 	}
 }

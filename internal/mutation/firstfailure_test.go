@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
@@ -19,9 +20,9 @@ type firstFailures struct {
 	n *atomic.Int32
 }
 
-func (f firstFailures) FirstFailureCommand(timeout string, units []lang.Unit) []string {
+func (f firstFailures) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	f.n.Add(1)
-	return f.Go.FirstFailureCommand(timeout, units)
+	return f.Go.FirstFailureCommand(limit, units)
 }
 
 // hiding is a language adapter that wraps another for its mutation run, as

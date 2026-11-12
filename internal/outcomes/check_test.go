@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
@@ -58,7 +59,9 @@ func TestStartKeepsReportsForTheNextCheck(t *testing.T) {
 	}
 }
 
-func mutago(string) []string { return []string{"mutago", "--match=^(Add)$", "./calc"} }
+func mutago(func([]lang.Unit) time.Duration) []string {
+	return []string{"mutago", "--match=^(Add)$", "./calc"}
+}
 
 // Without a fingerprint, a tree or a store, a check runs uncached: it
 // keeps nothing and finds nothing.

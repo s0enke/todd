@@ -183,7 +183,7 @@ type PackageTime struct {
 type FailFast interface {
 	// FirstFailureCommand is UnitsCommand that stops at the first failing
 	// test; the units it did not run have no result.
-	FirstFailureCommand(timeout string, units []Unit) []string
+	FirstFailureCommand(limit func([]Unit) time.Duration, units []Unit) []string
 }
 
 // Unbuilt is an adapter whose toolchain leaves some code files out of every
@@ -199,8 +199,8 @@ type Language interface {
 	Classify(path string) Kind
 	// Manifest is the file that marks a project root (e.g. go.mod).
 	Manifest() string
-	// TestCommand runs all tests of a project, as argv.
-	TestCommand(timeout string) []string
+	// TestCommand runs all tests of a project, as argv, within limit (Q84).
+	TestCommand(limit time.Duration) []string
 	// Parse reads the test command's stdout. cause says why a result is amber,
 	// as a code from the fixed list (e.g. "compile-error"; deny reasons show it
 	// as "amber/compile-error").
@@ -242,7 +242,7 @@ type Language interface {
 	// Units runs each test unit of the project alone with coverage, tests
 	// in other packages and binaries the tests run included (#118); only
 	// these units unless only is nil (#145).
-	Units(timeout string, only []Unit) *Analysis
+	Units(limit time.Duration, only []Unit) *Analysis
 	// Shape is a production file's source without positions and formatting.
 	Shape(src []byte) (Shape, error)
 	// ParseUnits reads its stdout: each unit and the code it ran, and the
@@ -254,11 +254,13 @@ type Language interface {
 	// (package, "") false (#221).
 	UnitResults(stdout []byte) map[[2]string]bool
 	// UnitsCommand runs only these units, like TestCommand; a unit with Test
-	// "" runs its whole package.
-	UnitsCommand(timeout string, units []Unit) []string
+	// "" runs its whole package. It asks limit once per go test call (or the
+	// language's own split), with that call's units: todd owns the rule, the
+	// adapter the split (Q84).
+	UnitsCommand(limit func([]Unit) time.Duration, units []Unit) []string
 	// NamedTestsCommand builds every package, like TestCommand, but runs
 	// only the tests with these names, in any package (none if empty).
-	NamedTestsCommand(timeout string, tests []string) []string
+	NamedTestsCommand(limit time.Duration, tests []string) []string
 	// DepsCommand lists the project's packages and their dependencies.
 	DepsCommand() []string
 	// ParseDeps reads its stdout: each package of the project -> the

@@ -29,15 +29,34 @@ type Config struct {
 	// language can (lang.FailFast, Q80), for runs that only ask whether any
 	// test fails. Off: every test runs, as before and after an edit.
 	FirstFailure bool
+	// handed, if not nil, keeps the limit each package's go test call got
+	// in a units run (#522), for its package time line.
+	handed map[string]time.Duration
+}
+
+// unitsLimit is the limit of each go test call of a run of units under c:
+// its runner timeout, the same for every call (Q84). It notes each call's
+// packages in c.handed.
+func (c Config) unitsLimit() func([]lang.Unit) time.Duration {
+	d, _ := time.ParseDuration(cmp.Or(c.UnitTimeout, c.TestTimeout))
+	return func(call []lang.Unit) time.Duration {
+		for _, u := range call {
+			if c.handed != nil {
+				c.handed[u.Package] = d
+			}
+		}
+		return d
+	}
 }
 
 // UnitsCommand is l's command for a run of units under c: the one that
 // stops at the first failing test if c asks for it and l has one (Q80).
-func UnitsCommand(l lang.Language, c Config, timeout string, units []lang.Unit) []string {
+// limit gives each go test call its limit (Q84).
+func UnitsCommand(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
-		return f.FirstFailureCommand(timeout, units)
+		return f.FirstFailureCommand(limit, units)
 	}
-	return l.UnitsCommand(timeout, units)
+	return l.UnitsCommand(limit, units)
 }
 
 // LogTo returns c that also appends its metrics lines to file.
@@ -130,12 +149,16 @@ func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) 
 // StoredUnits is the stored run of units with files set, if a check stored
 // one (#349); a hit is logged as a stored run.
 func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
-	command := func(timeout string) []string { return UnitsCommand(l, c, timeout, units) }
-	o, ok := c.Outcomes.Start(c).Get(set, command)
+	o, ok := c.Outcomes.Start(c).Get(set, UnitsOutcomeCommand(l, c, units))
 	if ok {
-		c.LogLine("stored run", "argv", command(c.TestTimeout))
+		c.LogLine("stored run", "argv", UnitsCommand(l, c, c.unitsLimit(), units))
 	}
 	return o, ok
+}
+
+// UnitsOutcomeCommand is a units run's command in the outcome store.
+func UnitsOutcomeCommand(l lang.Language, c Config, units []lang.Unit) outcomes.Command {
+	return func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommand(l, c, limit, units) }
 }
 
 // UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a
@@ -148,7 +171,7 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	r, cause, results, problem := RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
 		return UnitsRun(l, c, root, set, units)
 	})
-	c.Outcomes.Start(c).Put(set, func(timeout string) []string { return UnitsCommand(l, c, timeout, units) }, outcomes.Outcome{Result: r, Cause: cause, Units: results})
+	c.Outcomes.Start(c).Put(set, UnitsOutcomeCommand(l, c, units), outcomes.Outcome{Result: r, Cause: cause, Units: results})
 	return r, results, problem
 }
 
@@ -169,6 +192,7 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 		return r, cause, results, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
+	c.handed = map[string]time.Duration{}
 	r, cause, stdout, problem := Tests(l, c, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, l.UnitResults(stdout), problem
@@ -197,7 +221,7 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 			result = "pass"
 		}
 		c.LogLine("package time", "package", pkg, "expected_ms", expected, "actual_ms", p.Elapsed.Milliseconds(),
-			"result", result, "limit", cmp.Or(c.UnitTimeout, c.TestTimeout))
+			"result", result, "limit", c.handed[pkg].String())
 	}
 }
 
@@ -235,7 +259,8 @@ func CoverageMap(l lang.Language, c Config, root string, files map[string]string
 			only = stale
 		}
 	}
-	a := l.Units(c.TestTimeout, only)
+	limit, _ := time.ParseDuration(c.TestTimeout)
+	a := l.Units(limit, only)
 	werr := WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
@@ -272,9 +297,10 @@ func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Res
 // behind the exec prefix, from the project root and returns its result and
 // stdout.
 func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
-	argv := l.TestCommand(c.TestTimeout)
+	timeout, _ := time.ParseDuration(c.TestTimeout)
+	argv := l.TestCommand(timeout)
 	if units != nil {
-		argv = UnitsCommand(l, c, cmp.Or(c.UnitTimeout, c.TestTimeout), units)
+		argv = UnitsCommand(l, c, c.unitsLimit(), units)
 	}
 	stdout, _, timedOut, err := c.Run(root, c.TestTimeout, argv)
 	if timedOut {

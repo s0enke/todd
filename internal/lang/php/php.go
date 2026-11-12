@@ -73,19 +73,6 @@ func (p PHP) Classify(path string) lang.Kind {
 // Vendor is Composer's vendor/ and composer.lock (#287).
 func (PHP) Vendor() (dir, lock string) { return "vendor", "composer.lock" }
 
-// TestCommand runs Codeception and prints only its JUnit report, from a
-// fresh file: a parse error writes none. Codeception's own output goes to
-// stderr. todd's watchdog stops a run at the timeout.
-func (p PHP) TestCommand(string) []string {
-	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" "$1" >&2; cat "$f"; rm -f "$f"`, "sh", p.Suites}
-}
-
-// UnitsCommand is TestCommand for only these units: a test method by its
-// class, or the whole class if Test is "".
-func (p PHP) UnitsCommand(_ string, units []lang.Unit) []string {
-	return p.codecept(unitsFilter(units))
-}
-
 // unitsFilter matches these units' "Class:method", or none.
 func unitsFilter(units []lang.Unit) string {
 	var alts []string
@@ -100,16 +87,6 @@ func unitsFilter(units []lang.Unit) string {
 		return `(?!)` // none: \A(?:) would match every test
 	}
 	return `\A(?:` + strings.Join(alts, "|") + `)`
-}
-
-// NamedTestsCommand is TestCommand for only the test methods of these
-// names, in any class.
-func (p PHP) NamedTestsCommand(_ string, tests []string) []string {
-	var alts []string
-	for _, name := range tests {
-		alts = append(alts, regexp.QuoteMeta(name))
-	}
-	return p.codecept(`:(?:` + strings.Join(alts, "|") + `)(?: |$)`)
 }
 
 // DepsCommand lists nothing: PHP has no package graph, classes load at run
@@ -128,22 +105,6 @@ func (PHP) ParseDeps([]byte) (map[string][]string, error) {
 // Its first "^" becomes ":": anchor with \A.
 func (p PHP) codecept(filter string) []string {
 	return []string{"sh", "-c", `f=$(mktemp) && vendor/bin/codecept run --no-colors --xml "$f" "$1" >&2; cat "$f"; rm -f "$f"`, "sh", p.Suites + ":/" + filter + "/"}
-}
-
-// Units runs the units (all if only is nil) in one Codeception run with
-// Xdebug: php-code-coverage records which test ran each line. It prints a
-// tar of the JUnit report, the coverage XML per file and the project root
-// as the run saw it. ponytail: vendor/ and tests/ are hardcoded as no code.
-func (p PHP) Units(_ string, only []lang.Unit) *lang.Analysis {
-	argv := []string{"sh", "-c", `d=$(mktemp -d) && XDEBUG_MODE=coverage vendor/bin/codecept run --no-colors --xml "$d/junit.xml" ` +
-		`-o 'coverage: {enabled: true, include: ["./*"], exclude: ["vendor/*", "tests/*"]}' --coverage-phpunit "$d/cov" "$@" >&2; ` +
-		`pwd > "$d/root"; tar -C "$d" -cf - .; rm -rf "$d"`, "sh"}
-	if only != nil {
-		argv = append(argv, p.Suites+":/"+unitsFilter(only)+"/")
-	} else {
-		argv = append(argv, p.Suites)
-	}
-	return &lang.Analysis{Argv: argv}
 }
 
 // ParseUnits reads Units' tar: each unit of the JUnit report, failed or

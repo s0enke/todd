@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"iter"
 	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -36,8 +37,8 @@ func (Go) Fingerprint() []string {
 // TestCommand: -trimpath keeps Go's build cache valid across shadow copies
 // at new paths (#63). -count=1: no cached test results, they go stale when a
 // test runs a binary built from the module (#128).
-func (Go) TestCommand(timeout string) []string {
-	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "./..."}
+func (Go) TestCommand(limit time.Duration) []string {
+	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", limit.String(), "./..."}
 }
 
 // trimpath runs argv with -trimpath in GOFLAGS, so the go builds it starts,
