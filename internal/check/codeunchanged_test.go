@@ -110,9 +110,9 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 		{"go.mod too", with(map[string]string{"go.mod": "module example.com/calc\n\ngo 1.25\n"}), nil, nil, false},
 		{"a new testdata file too", with(map[string]string{"testdata/golden.txt": "5\n"}), nil, nil, false},
 		{"a doc file deleted too", comments, []string{"README.md"}, nil, false},
-		{"a data file's comment too", with(map[string]string{"testdata/src.txt": "package calc\n\n// read as text\n"}), nil, nil, false}, // it parses as Go
+		{"a data file's comment too", with(map[string]string{"testdata/src.txt": "package calc\n\n// read as text\n"}), nil, nil, false},      // it parses as Go
 		{"a testdata Go file's comment too", with(map[string]string{"testdata/src/a/a.go": "package a\n\n// want \"x\"\n"}), nil, nil, false}, // go never builds it
-		{"an embedded file's comment too", with(map[string]string{"query.txt": "package calc\n\n// read as text\n"}), nil, nil, false}, // not testdata, parses as Go
+		{"an embedded file's comment too", with(map[string]string{"query.txt": "package calc\n\n// read as text\n"}), nil, nil, false},        // not testdata, parses as Go
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
