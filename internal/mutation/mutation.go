@@ -293,7 +293,7 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 // ends (Q74).
 func MutantResult(problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
 	oc := c.Outcomes.Start(c)
-	command := func(timeout string) []string { return runner.UnitsCommand(l, c, timeout, units(m)) }
+	command := runner.UnitsOutcomeCommand(l, c, units(m))
 	if o, ok := oc.Get(set, command); ok {
 		return o.Result
 	}

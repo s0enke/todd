@@ -156,12 +156,16 @@ func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) 
 // StoredUnits is the stored run of units with files set, if a check stored
 // one (#349); a hit is logged as a stored run.
 func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
-	command := func(timeout string) []string { return UnitsCommand(l, c, timeout, units) }
-	o, ok := c.Outcomes.Start(c).Get(set, command)
+	o, ok := c.Outcomes.Start(c).Get(set, UnitsOutcomeCommand(l, c, units))
 	if ok {
-		c.LogLine("stored run", "argv", command(c.TestTimeout))
+		c.LogLine("stored run", "argv", UnitsCommandD(l, c, c.unitsLimit(), units))
 	}
 	return o, ok
+}
+
+// UnitsOutcomeCommand is a units run's command in the outcome store.
+func UnitsOutcomeCommand(l lang.Language, c Config, units []lang.Unit) outcomes.Command {
+	return outcomes.Of(func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommandD(l, c, limit, units) })
 }
 
 // UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a
@@ -174,7 +178,7 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	r, cause, results, problem := RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
 		return UnitsRun(l, c, root, set, units)
 	})
-	c.Outcomes.Start(c).Put(set, func(timeout string) []string { return UnitsCommand(l, c, timeout, units) }, outcomes.Outcome{Result: r, Cause: cause, Units: results})
+	c.Outcomes.Start(c).Put(set, UnitsOutcomeCommand(l, c, units), outcomes.Outcome{Result: r, Cause: cause, Units: results})
 	return r, results, problem
 }
 
