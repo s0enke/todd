@@ -6,7 +6,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/runner"
 )
+
+// todd reads its time settings from the process env, as durations (#523).
+func TestLoadConfigReadsTimeSettings(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "7s")
+	t.Setenv("TODD_MUTATION_TIMEOUT", "3s")
+	t.Setenv("TODD_DEADLINE", "8s")
+
+	c := runner.LoadConfig()
+
+	if c.TestTimeout != 7*time.Second || c.MutationTimeout != 3*time.Second || c.Deadline != 8*time.Second {
+		t.Errorf("got %v, %v, %v; want 7s, 3s, 8s", c.TestTimeout, c.MutationTimeout, c.Deadline)
+	}
+}
 
 // The hook shows the user what the check logged, in systemMessage (ctrl+o),
 // also for a deny. A TODD_DEADLINE that is no duration denies at once.

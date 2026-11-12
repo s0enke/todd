@@ -26,12 +26,8 @@ type Exec struct {
 
 // Run runs a test command like runWithin, the watchdog grace on top of
 // timeout: the test runner stops itself at timeout.
-func (c Exec) Run(dir, timeout string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
-	limit, err := time.ParseDuration(timeout)
-	if err != nil {
-		return nil, 0, false, fmt.Errorf("timeout %q: %w", timeout, err)
-	}
-	return c.RunWithin(dir, limit+watchdogGrace, argv)
+func (c Exec) Run(dir string, timeout time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	return c.RunWithin(dir, timeout+watchdogGrace, argv)
 }
 
 // RunWithin runs argv behind the exec prefix from dir and returns its

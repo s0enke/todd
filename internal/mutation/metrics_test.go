@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
@@ -74,7 +75,7 @@ func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = "60s", t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	pass := func() { // a new check's pass 2 on m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: root}

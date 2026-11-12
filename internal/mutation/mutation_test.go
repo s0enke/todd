@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
@@ -36,6 +37,28 @@ func (listingFiles) Mutation(string, []string) ([]string, string) {
 	return []string{"sh", "-c", "ls > report"}, "report"
 }
 
+// sleeping is a mutation run that takes 5 s.
+type sleeping struct{ lang.Language }
+
+func (sleeping) Mutation(string, []string) ([]string, string) {
+	return []string{"sleep", "5"}, "report"
+}
+
+// A mutation run cut off at its limit is a problem that names the limit as
+// a Go duration (#523).
+func TestSetTimedOut(t *testing.T) {
+	t.Parallel()
+	root := fixture.Committed(t, map[string]string{"src/Calc.php": "<?php\n"})
+	c := runner.Config{MutationTimeout: 4 * time.Minute}
+	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
+
+	_, problem := Set(vendoring{}, sleeping{}, c, nil, root, "src", nil, nil)
+
+	if want := "the mutation run took longer than TODD_MUTATION_TIMEOUT (4m0s)"; problem != want {
+		t.Errorf("got %q, want %q", problem, want)
+	}
+}
+
 // An adapter that cannot run only some tests keeps its mutation run
 // (#497): PHP's has none yet.
 func TestRunningLeavesOtherAdaptersAlone(t *testing.T) {
@@ -61,7 +84,7 @@ func TestSetLeavesOutVendorOfRealAdapter(t *testing.T) {
 		return nil, nil
 	}
 
-	_, problem := Set(vendoring{}, listingFiles{}, runner.Config{MutationTimeout: "60s"}, parse, root, "src", nil, nil)
+	_, problem := Set(vendoring{}, listingFiles{}, runner.Config{MutationTimeout: 60 * time.Second}, parse, root, "src", nil, nil)
 
 	if problem != "" || !slices.Contains(listed, "src") || slices.Contains(listed, "vendor") {
 		t.Errorf("shadow copy %q, problem %q; want src without vendor", listed, problem)
@@ -95,7 +118,7 @@ func TestMutationReportStored(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
 	l, c := golang.Go{}, runner.LoadConfig()
-	c.TestTimeout, c.MutationTimeout, c.Cache = "60s", "60s", t.TempDir()
+	c.TestTimeout, c.MutationTimeout, c.Cache = 60*time.Second, 60*time.Second, t.TempDir()
 	set := func() (map[lang.Mutant]bool, string) { // a new check's mutation-tool call
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		return Set(l, l, c, l.ParseMutation, root, ".", nil, []string{"Add"})
@@ -104,7 +127,7 @@ func TestMutationReportStored(t *testing.T) {
 	if problem != "" || len(first) == 0 {
 		t.Fatalf("first check: %d mutants, problem %q; want TestAdd's kills", len(first), problem)
 	}
-	c.MutationTimeout = "unparsable"
+	c.MutationTimeout = 0 // the tool would be killed at once
 
 	second, problem := set()
 

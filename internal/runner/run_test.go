@@ -16,12 +16,16 @@ import (
 // env (#174): in-process checks in parallel each get their own.
 func TestConfigFrom(t *testing.T) {
 	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=7s", "TODD_MUTATION_TIMEOUT=3s", "TODD_EXEC=env X=1", "TODD_DEADLINE=8s", "TODD_CACHE=/srv/todd-cache"})
-	if c.TestTimeout != "7s" || c.MutationTimeout != "3s" || c.ExecPrefix != "env X=1" || c.Deadline != "8s" || c.Cache != "/srv/todd-cache" || len(c.Env) != 0 {
+	if c.TestTimeout != 7*time.Second || c.MutationTimeout != 3*time.Second || c.ExecPrefix != "env X=1" || c.Deadline != 8*time.Second || c.Cache != "/srv/todd-cache" || len(c.Env) != 0 || c.Bad != nil {
 		t.Errorf("got %+v", c)
 	}
 	// 9m: below the plugin's 600 s hook timeout (TestProjectHooksMatchPluginHooks).
-	if d := ConfigFrom(nil); d.TestTimeout != "5m" || d.MutationTimeout != "4m" || d.ExecPrefix != "" || d.Deadline != "9m" {
+	if d := ConfigFrom(nil); d.TestTimeout != 5*time.Minute || d.MutationTimeout != 4*time.Minute || d.ExecPrefix != "" || d.Deadline != 9*time.Minute {
 		t.Errorf("defaults: got %+v", d)
+	}
+	// A value that is no duration keeps its default; the check denies it (#523).
+	if b := ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon", "TODD_MUTATION_TIMEOUT=soon", "TODD_DEADLINE=soon"}); b.TestTimeout != 5*time.Minute || b.MutationTimeout != 4*time.Minute || b.Deadline != 9*time.Minute || b.Bad == nil {
+		t.Errorf("malformed: got %+v, want the defaults and Bad", b)
 	}
 }
 
@@ -180,7 +184,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
 	t.Parallel()
 	c := LoadConfig()
-	c.TestTimeout = "1s"
+	c.TestTimeout = time.Second
 	c.Until = time.Now().Add(time.Second) // the check's deadline kills it, not the 10 s watchdog grace
 
 	r, cause, _, err := RunTests(sleeps{}, c, t.TempDir(), []lang.Unit{{Package: "p", Test: "TestP"}})

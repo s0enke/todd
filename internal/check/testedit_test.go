@@ -4,8 +4,10 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
@@ -90,6 +92,48 @@ type mapFails struct{ golang.Go }
 
 func (mapFails) ParseUnits([]byte) (lang.CoverageMap, error) {
 	return lang.CoverageMap{}, errors.ErrUnsupported
+}
+
+// A coverage run cut off at its limit is a problem that names the limit as
+// a Go duration (#523).
+func TestCoveredTimeout(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n",
+	})
+	c := runner.Config{TestTimeout: 4 * time.Minute}
+	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
+
+	_, problem := covered(slowCoverage{}, c, root, ".", "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n}\n")
+
+	if want := "the coverage run took longer than TODD_TEST_TIMEOUT (4m0s)"; problem != want {
+		t.Errorf("got %q, want %q", problem, want)
+	}
+}
+
+// A test the coverage map has not timed leaves the adapter's whole mutation
+// run: there is no limit to give a run of only the tests (#396).
+func TestTestsRunningInUntimed(t *testing.T) {
+	add := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": add})
+	cov := lang.CoverageMap{
+		Packages: map[string]string{"example.com/calc": "."},
+		Units:    []lang.Unit{{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}},
+	}
+
+	got := testsRunningIn(golang.Go{}, runner.Config{}, cov, root, ".", "calc.go", strings.Replace(add, "+", "-", 1), []string{"Add"})
+
+	if _, ok := got.(golang.Go); !ok {
+		t.Errorf("got %T, want the adapter itself", got)
+	}
+}
+
+// slowCoverage's coverage run takes 5 s.
+type slowCoverage struct{ golang.Go }
+
+func (slowCoverage) Coverage(string, []string) ([]string, string) {
+	return []string{"sleep", "5"}, "cover.out"
 }
 
 // A changed const mutates what the tests that name it, or ran a helper that

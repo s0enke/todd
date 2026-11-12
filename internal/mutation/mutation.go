@@ -48,7 +48,7 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	}
 	start := time.Now()
 	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
-	c.TestTimeout = runner.Limit(time.Since(start)).String()
+	c.TestTimeout = runner.Limit(time.Since(start))
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
@@ -120,16 +120,12 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
 	}
-	limit, err := time.ParseDuration(c.MutationTimeout)
-	if err != nil {
-		return nil, "TODD_MUTATION_TIMEOUT: " + err.Error()
-	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
-	_, exit, timedOut, err := c.RunWithin(shadow, limit, argv)
+	_, exit, timedOut, err := c.RunWithin(shadow, c.MutationTimeout, argv)
 	var failed runner.ErrTestCommand
 	switch {
 	case timedOut:
-		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.MutationTimeout + ")"
+		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.MutationTimeout.String() + ")"
 	case errors.As(err, &failed):
 		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.Exit, failed.Stderr)
 	case err != nil:

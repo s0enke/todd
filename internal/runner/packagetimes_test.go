@@ -58,7 +58,7 @@ func packageTimeLines(t *testing.T, l lang.Language, root string, units []lang.U
 	t.Helper()
 	c := LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-	c.UnitTimeout = "1m"
+	c.UnitTimeout = time.Minute
 	if _, _, _, problem := UnitsRun(l, c, root, nil, units); problem != "" {
 		t.Fatal(problem)
 	}

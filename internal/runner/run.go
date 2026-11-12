@@ -16,15 +16,18 @@ import (
 
 type Config struct {
 	Exec
-	TestTimeout     string
-	MutationTimeout string // the whole mutation run
-	Deadline        string // the whole check (#82)
-	Cache           string // the outcome store's directory (#348); "" = in the user cache dir
+	TestTimeout     time.Duration
+	MutationTimeout time.Duration // the whole mutation run
+	Deadline        time.Duration // the whole check (#82)
+	Cache           string        // the outcome store's directory (#348); "" = in the user cache dir
+	// Bad names each TODD_* time setting that is no duration; a check
+	// denies at its start (#523).
+	Bad error
 	// Outcomes is the check's outcome cache; nil outside one.
 	Outcomes *OutcomeCache
-	// UnitTimeout is the test runner's own timeout for a run of units; ""
-	// = testTimeout (#396).
-	UnitTimeout string
+	// UnitTimeout is the test runner's own timeout for a run of units; 0
+	// = TestTimeout (#396).
+	UnitTimeout time.Duration
 	// FirstFailure: a run of units stops at the first failing test if the
 	// language can (lang.FailFast, Q80), for runs that only ask whether any
 	// test fails. Off: every test runs, as before and after an edit.
@@ -38,7 +41,7 @@ type Config struct {
 // its runner timeout, the same for every call (Q84). It notes each call's
 // packages in c.handed.
 func (c Config) unitsLimit() func([]lang.Unit) time.Duration {
-	d, _ := time.ParseDuration(cmp.Or(c.UnitTimeout, c.TestTimeout))
+	d := cmp.Or(c.UnitTimeout, c.TestTimeout)
 	return func(call []lang.Unit) time.Duration {
 		for _, u := range call {
 			if c.handed != nil {
@@ -82,16 +85,16 @@ func LoadConfig() Config {
 // (#174): TODD_* set the config (empty = default), every other pair goes
 // to each command todd runs.
 func ConfigFrom(kvs []string) Config {
-	c := Config{TestTimeout: "5m", MutationTimeout: "4m", Deadline: "9m"}
+	c := Config{TestTimeout: 5 * time.Minute, MutationTimeout: 4 * time.Minute, Deadline: 9 * time.Minute}
 	for _, kv := range kvs {
 		k, v, _ := strings.Cut(kv, "=")
 		switch k {
 		case "TODD_TEST_TIMEOUT":
-			c.TestTimeout = cmp.Or(v, c.TestTimeout)
+			c.TestTimeout = c.duration(k, v, c.TestTimeout)
 		case "TODD_MUTATION_TIMEOUT":
-			c.MutationTimeout = cmp.Or(v, c.MutationTimeout)
+			c.MutationTimeout = c.duration(k, v, c.MutationTimeout)
 		case "TODD_DEADLINE":
-			c.Deadline = cmp.Or(v, c.Deadline)
+			c.Deadline = c.duration(k, v, c.Deadline)
 		case "TODD_EXEC":
 			c.ExecPrefix = v
 		case "TODD_METRICS":
@@ -103,6 +106,20 @@ func ConfigFrom(kvs []string) Config {
 		}
 	}
 	return c
+}
+
+// duration is time setting k's value v, or def if v is empty. A v that is
+// no duration keeps def and is noted in c.Bad.
+func (c *Config) duration(k, v string, def time.Duration) time.Duration {
+	if v == "" {
+		return def
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		c.Bad = errors.Join(c.Bad, fmt.Errorf("%s: %w", k, err))
+		return def
+	}
+	return d
 }
 
 // OutcomeCache is a check's outcome cache (#348) for language l in root,
@@ -185,7 +202,7 @@ func UnitsResult(l lang.Language, c Config, root string, files map[string]string
 // UnitsRun is UnitsResult with why a result is amber.
 func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
-		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline + ")"
+		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"
 	}
 	shadow, problem := ShadowWith(root, files, VendorOf(l)...)
 	if problem != "" {
@@ -259,8 +276,7 @@ func CoverageMap(l lang.Language, c Config, root string, files map[string]string
 			only = stale
 		}
 	}
-	limit, _ := time.ParseDuration(c.TestTimeout)
-	a := l.Units(limit, only)
+	a := l.Units(c.TestTimeout, only)
 	werr := WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
@@ -297,8 +313,7 @@ func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Res
 // behind the exec prefix, from the project root and returns its result and
 // stdout.
 func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
-	timeout, _ := time.ParseDuration(c.TestTimeout)
-	argv := l.TestCommand(timeout)
+	argv := l.TestCommand(c.TestTimeout)
 	if units != nil {
 		argv = UnitsCommand(l, c, c.unitsLimit(), units)
 	}

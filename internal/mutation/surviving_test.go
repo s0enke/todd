@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
@@ -81,7 +82,7 @@ func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 		t.Helper()
 		runs = nil
 		c := runner.LoadConfig()
-		c.TestTimeout, c.Cache, c.Metrics = "60s", store, filepath.Join(t.TempDir(), "metrics.jsonl")
+		c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, store, filepath.Join(t.TempDir(), "metrics.jsonl")
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		left, problem := SurvivingAllTests(l, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
