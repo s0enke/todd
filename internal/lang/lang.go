@@ -181,8 +181,8 @@ type PackageTime struct {
 // FailFast is an adapter whose units run can stop at the first failing test
 // (Q80): for runs that only ask whether any test fails.
 type FailFast interface {
-	// FirstFailureCommand is FirstFailureCommand with a limit per call,
-	// as UnitsCommandD.
+	// FirstFailureCommand is UnitsCommand that stops at the first failing
+	// test; the units it did not run have no result.
 	FirstFailureCommand(limit func([]Unit) time.Duration, units []Unit) []string
 }
 
@@ -199,7 +199,7 @@ type Language interface {
 	Classify(path string) Kind
 	// Manifest is the file that marks a project root (e.g. go.mod).
 	Manifest() string
-	// TestCommand is TestCommand with the limit a duration (Q84).
+	// TestCommand runs all tests of a project, as argv, within limit (Q84).
 	TestCommand(limit time.Duration) []string
 	// Parse reads the test command's stdout. cause says why a result is amber,
 	// as a code from the fixed list (e.g. "compile-error"; deny reasons show it
@@ -239,7 +239,9 @@ type Language interface {
 	// ParseSurvivors reads the report: the mutants no test detected,
 	// including those on code no test ran.
 	ParseSurvivors(report []byte) ([]Mutant, error)
-	// Units is Units with the test timeout a duration.
+	// Units runs each test unit of the project alone with coverage, tests
+	// in other packages and binaries the tests run included (#118); only
+	// these units unless only is nil (#145).
 	Units(limit time.Duration, only []Unit) *Analysis
 	// Shape is a production file's source without positions and formatting.
 	Shape(src []byte) (Shape, error)
@@ -251,11 +253,13 @@ type Language interface {
 	// first) is absent (#229). A package whose tests do not build is
 	// (package, "") false (#221).
 	UnitResults(stdout []byte) map[[2]string]bool
-	// UnitsCommand is UnitsCommand with a limit per go test call (or the
-	// language's own split): it asks limit once per call, with that call's
-	// units. todd owns the rule, the adapter the split (Q84).
+	// UnitsCommand runs only these units, like TestCommand; a unit with Test
+	// "" runs its whole package. It asks limit once per go test call (or the
+	// language's own split), with that call's units: todd owns the rule, the
+	// adapter the split (Q84).
 	UnitsCommand(limit func([]Unit) time.Duration, units []Unit) []string
-	// NamedTestsCommand is NamedTestsCommand with the limit a duration.
+	// NamedTestsCommand builds every package, like TestCommand, but runs
+	// only the tests with these names, in any package (none if empty).
 	NamedTestsCommand(limit time.Duration, tests []string) []string
 	// DepsCommand lists the project's packages and their dependencies.
 	DepsCommand() []string

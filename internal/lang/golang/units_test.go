@@ -129,8 +129,11 @@ func TestParseDepsTestBinaries(t *testing.T) {
 	}
 }
 
-// TestUnitsCommandRun for UnitsCommandD (Q84's expand step): each call
-// also carries its limit.
+// Go matches -run level by level, so one pattern for units of different
+// depths runs more than they are (#183): top-level units share one go test,
+// each test with data sets gets its own, at its own depth. A pattern runs
+// only in the packages whose units need it (#269). Each call carries its
+// limit (Q84).
 func TestUnitsCommandRun(t *testing.T) {
 	p := func(tests ...string) []lang.Unit {
 		var units []lang.Unit
@@ -166,7 +169,8 @@ func TestUnitsCommandRun(t *testing.T) {
 	}
 }
 
-// TestUnitsCommandDeeperDataSetFirst for UnitsCommandD.
+// The order of units does not matter: a test's pattern is cut at its
+// shallowest data set also when a deeper one comes first (#183).
 func TestUnitsCommandDeeperDataSetFirst(t *testing.T) {
 	argv := Go{}.UnitsCommand(minute, []lang.Unit{{Package: "p", Test: "TestP/b/c"}, {Package: "p", Test: "TestP/a"}})
 	if want := []string{"^(TestP)$/^(a|b)$", "p", "1m0s"}; len(argv) < 4 || !slices.Equal(argv[4:], want) {
@@ -174,7 +178,8 @@ func TestUnitsCommandDeeperDataSetFirst(t *testing.T) {
 	}
 }
 
-// TestUnitsCommandStable for UnitsCommandD.
+// The same units give the same command, its runs sorted: the command is part
+// of a stored run's key (#347, Q74).
 func TestUnitsCommandStable(t *testing.T) {
 	units := []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "p", Test: "TestB/x"}, {Package: "q", Test: "TestC/y"}, {Package: "r", Test: ""}}
 	first := Go{}.UnitsCommand(minute, units)

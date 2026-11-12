@@ -63,7 +63,8 @@ func (h hangs) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.
 	return []string{"sh", "-c", "if grep -q '_ = i' calc.go; then echo hangs; exit 1; fi"}
 }
 
-// FirstFailureCommand is UnitsCommandD, as FirstFailureCommand.
+// FirstFailureCommand is UnitsCommand: a run that stops at the first
+// failing test hangs the same (Q80).
 func (h hangs) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	return h.UnitsCommand(limit, units)
 }

@@ -190,7 +190,9 @@ func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
 	}
 }
 
-// TestUnitsCommandFirstFailure for UnitsCommandD (#522's expand step).
+// A run of units stops at the first failing test only if the config asks
+// for it and the language can (Q80); before and after an edit every test
+// runs.
 func TestUnitsCommandFirstFailure(t *testing.T) {
 	units := []lang.Unit{{Package: "p", Test: "TestP"}}
 	minute := func([]lang.Unit) time.Duration { return time.Minute }

@@ -49,7 +49,9 @@ func (c Config) unitsLimit() func([]lang.Unit) time.Duration {
 	}
 }
 
-// UnitsCommand is UnitsCommand with a limit per call (Q84).
+// UnitsCommand is l's command for a run of units under c: the one that
+// stops at the first failing test if c asks for it and l has one (Q80).
+// limit gives each go test call its limit (Q84).
 func UnitsCommand(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
 		return f.FirstFailureCommand(limit, units)
