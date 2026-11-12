@@ -14,14 +14,15 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
-	switch l.Classify(file) {
-	case lang.Other:
+	kind := l.Classify(file)
+	if kind == lang.Other {
 		return judge.Allow("other")
-	case lang.Test:
-		return checkTest(l, c, root, file, content)
 	}
 	if codeUnchanged(l, root, file, content) {
 		return judge.Allow("code-unchanged")
+	}
+	if kind == lang.Test {
+		return checkTest(l, c, root, file, content)
 	}
 	before, problem := beforeResult(l, c, root)
 	if problem != "" {
