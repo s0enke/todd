@@ -1,3 +1,5 @@
+// Package result is the test result of a project's tree before an edit, or
+// with an edit's files set, run in a shadow copy (Q59, ADR 0007).
 package result
 
 import (
@@ -36,7 +38,7 @@ func Before(l lang.Language, c runner.Config, root string) (judge.State, string)
 	return State(l, c, root, nil, false)
 }
 
-// State is shadowResult with whether each unit that ran passed. With
+// State is Of with whether each unit that ran passed. With
 // affected, red dirty tests do not end the runs: the affected tests run
 // too, so a production edit on red sees each test it breaks (Q67).
 func State(l lang.Language, c runner.Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
