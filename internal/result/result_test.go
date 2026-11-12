@@ -1,6 +1,8 @@
 package result
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -271,10 +273,29 @@ func TestBeforeMapTimesOut(t *testing.T) {
 
 	s, problem := Before(slow{canned{log: log}}, c, root)
 
-	metrics, _ := os.ReadFile(c.Metrics) // every tool run, a killed one too
-	if n := strings.Count(string(metrics), `"msg":"tool run"`); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || n != 1 {
+	if n := toolRuns(t, c.Metrics); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || n != 1 {
 		t.Errorf("got %v %q %q, %d tool runs; want amber timeout, only the map's", s.Result, s.Cause, problem, n)
 	}
+}
+
+// toolRuns counts the tool runs in the metrics file path, a killed one too.
+func toolRuns(t *testing.T, path string) int {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
+		var rec struct{ Msg string }
+		if err := d.Decode(&rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Msg == "tool run" {
+			n++
+		}
+	}
+	return n
 }
 
 // slow is canned whose coverage map hangs.
