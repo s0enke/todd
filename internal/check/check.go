@@ -307,7 +307,7 @@ func shadowUnits(l lang.Language, c runner.Config, root string, files map[string
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	limit, _ := time.ParseDuration(c.TestTimeout)
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommandD(limit, dirtyTests(l, root, files)))
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(limit, dirtyTests(l, root, files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
@@ -436,7 +436,7 @@ func namedResult(l lang.Language, c runner.Config, root string, names []string) 
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	limit, _ := time.ParseDuration(c.TestTimeout)
-	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommandD(limit, names))
+	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(limit, names))
 	if timedOut {
 		return lang.Amber, "timeout", ""
 	}

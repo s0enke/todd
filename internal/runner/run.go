@@ -49,21 +49,12 @@ func (c Config) unitsLimit() func([]lang.Unit) time.Duration {
 	}
 }
 
-// UnitsCommand is l's command for a run of units under c: the one that
-// stops at the first failing test if c asks for it and l has one (Q80).
-func UnitsCommand(l lang.Language, c Config, timeout string, units []lang.Unit) []string {
+// UnitsCommand is UnitsCommand with a limit per call (Q84).
+func UnitsCommand(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
-		return f.FirstFailureCommand(timeout, units)
+		return f.FirstFailureCommand(limit, units)
 	}
-	return l.UnitsCommand(timeout, units)
-}
-
-// UnitsCommandD is UnitsCommand with a limit per call (Q84).
-func UnitsCommandD(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
-		return f.FirstFailureCommandD(limit, units)
-	}
-	return l.UnitsCommandD(limit, units)
+	return l.UnitsCommand(limit, units)
 }
 
 // LogTo returns c that also appends its metrics lines to file.
@@ -158,14 +149,14 @@ func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) 
 func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
 	o, ok := c.Outcomes.Start(c).Get(set, UnitsOutcomeCommand(l, c, units))
 	if ok {
-		c.LogLine("stored run", "argv", UnitsCommandD(l, c, c.unitsLimit(), units))
+		c.LogLine("stored run", "argv", UnitsCommand(l, c, c.unitsLimit(), units))
 	}
 	return o, ok
 }
 
 // UnitsOutcomeCommand is a units run's command in the outcome store.
 func UnitsOutcomeCommand(l lang.Language, c Config, units []lang.Unit) outcomes.Command {
-	return func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommandD(l, c, limit, units) }
+	return func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommand(l, c, limit, units) }
 }
 
 // UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a
@@ -267,7 +258,7 @@ func CoverageMap(l lang.Language, c Config, root string, files map[string]string
 		}
 	}
 	limit, _ := time.ParseDuration(c.TestTimeout)
-	a := l.UnitsD(limit, only)
+	a := l.Units(limit, only)
 	werr := WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
@@ -305,9 +296,9 @@ func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Res
 // stdout.
 func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
 	timeout, _ := time.ParseDuration(c.TestTimeout)
-	argv := l.TestCommandD(timeout)
+	argv := l.TestCommand(timeout)
 	if units != nil {
-		argv = UnitsCommandD(l, c, c.unitsLimit(), units)
+		argv = UnitsCommand(l, c, c.unitsLimit(), units)
 	}
 	stdout, _, timedOut, err := c.Run(root, c.TestTimeout, argv)
 	if timedOut {

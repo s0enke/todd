@@ -17,28 +17,8 @@ import (
 //go:embed units/main.go
 var unitsSrc []byte
 
-// Units runs the embedded units helper: each top-level test alone with
-// coverage, binaries it builds included. Only these units, if only is not
-// nil: the helper reads them from .todd-units/only.json.
-func (Go) Units(timeout string, only []lang.Unit) *lang.Analysis {
-	const file = ".todd-units/main.go"
-	a := &lang.Analysis{
-		Files: map[string][]byte{file: unitsSrc},
-		Argv:  trimpath("go", "run", "./"+file, timeout),
-	}
-	if only != nil {
-		var names []struct{ Package, Test string }
-		for _, u := range only {
-			names = append(names, struct{ Package, Test string }{u.Package, u.Test})
-		}
-		b, _ := json.Marshal(names) // strings only: cannot fail
-		a.Files[".todd-units/only.json"] = b
-	}
-	return a
-}
-
-// UnitsD is Units with the test timeout a duration (Q84).
-func (Go) UnitsD(limit time.Duration, only []lang.Unit) *lang.Analysis {
+// Units is Units with the test timeout a duration (Q84).
+func (Go) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 	const file = ".todd-units/main.go"
 	a := &lang.Analysis{
 		Files: map[string][]byte{file: unitsSrc},
@@ -62,52 +42,9 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	return m, err
 }
 
-// UnitsCommand is TestCommand for only these tests and data sets. Go matches
-// -run level by level ("/"), so one pattern for units of different depths
-// runs more than they are (#183): the top-level units share one go test,
-// each test with data sets gets its own, cut at its shallowest data set.
-// A pattern runs only in the packages whose units need it (#269), as
-// gotestsum --rerun-fails pairs a test with its package. The patterns and
-// packages are arguments of the script, never quoted into it; import paths
-// hold no spaces or glob characters, so a pattern's packages are one
-// argument. Extra tests may still run (a test of the same name in another
-// package of the pattern, data sets below a cut), which only costs time.
-func (Go) UnitsCommand(timeout string, units []lang.Unit) []string {
-	in := map[string][]string{}       // pattern -> the packages it runs in
-	groups := map[string][][]string{} // test with data sets -> their levels; "" -> top-level units
-	pkgs := map[string][]string{}     // the same key -> the units' packages
-	for _, u := range units {
-		if u.Test == "" { // the whole package: "" matches every test
-			in[""] = append(in[""], u.Package)
-			continue
-		}
-		l := strings.Split(u.Test, "/")
-		key := ""
-		if len(l) > 1 {
-			key = l[0]
-		}
-		groups[key] = append(groups[key], l)
-		pkgs[key] = append(pkgs[key], u.Package)
-	}
-	var runs []string
-	for key, levels := range groups {
-		in[levelPattern(levels)] = pkgs[key]
-	}
-	for r := range in {
-		runs = append(runs, r)
-	}
-	slices.Sort(runs)
-	argv := []string{"sh", "-c", `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -timeout ` + timeout +
-		` -run "$1" $2 || st=$?; shift 2; done; exit $st`, "sh"}
-	for _, r := range runs {
-		argv = append(argv, r, strings.Join(slices.Compact(slices.Sorted(slices.Values(in[r]))), " "))
-	}
-	return argv
-}
-
-// UnitsCommandD is UnitsCommand with a limit per go test call: it asks
+// UnitsCommand is UnitsCommand with a limit per go test call: it asks
 // limit once per call, with that call's units (Q84).
-func (Go) UnitsCommandD(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	of := map[string][]lang.Unit{}      // pattern -> the units of its go test call
 	groups := map[string][][]string{}   // test with data sets -> their levels; "" -> top-level units
 	grouped := map[string][]lang.Unit{} // the same key -> its units
@@ -144,19 +81,10 @@ func (Go) UnitsCommandD(limit func([]lang.Unit) time.Duration, units []lang.Unit
 	return argv
 }
 
-// FirstFailureCommand is UnitsCommand that stops at the first failing test
-// (Q80): go test -failfast, and no go test after a failed one.
-func (g Go) FirstFailureCommand(timeout string, units []lang.Unit) []string {
-	argv := g.UnitsCommand(timeout, units)
-	argv[2] = `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -failfast -timeout ` + timeout +
-		` -run "$1" $2 || { st=$?; break; }; shift 2; done; exit $st`
-	return argv
-}
-
-// FirstFailureCommandD is FirstFailureCommand with a limit per go test
+// FirstFailureCommand is FirstFailureCommand with a limit per go test
 // call, as UnitsCommandD.
-func (g Go) FirstFailureCommandD(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	argv := g.UnitsCommandD(limit, units)
+func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	argv := g.UnitsCommand(limit, units)
 	argv[2] = `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -failfast -timeout "$3"` +
 		` -run "$1" $2 || { st=$?; break; }; shift 3; done; exit $st`
 	return argv
@@ -261,14 +189,8 @@ func packageTimes(stdout []byte) map[string]lang.PackageTime {
 
 func (Go) PackageTimes(stdout []byte) map[string]lang.PackageTime { return packageTimes(stdout) }
 
-// NamedTestsCommandD is NamedTestsCommand with the limit a duration (Q84).
-func (Go) NamedTestsCommandD(limit time.Duration, tests []string) []string {
+// NamedTestsCommand is NamedTestsCommand with the limit a duration (Q84).
+func (Go) NamedTestsCommand(limit time.Duration, tests []string) []string {
 	run := "^(" + strings.Join(tests, "|") + ")$"
 	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", limit.String(), "-run", run, "./..."}
-}
-
-// NamedTestsCommand is TestCommand for only the tests of these names.
-func (Go) NamedTestsCommand(timeout string, tests []string) []string {
-	run := "^(" + strings.Join(tests, "|") + ")$"
-	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "-run", run, "./..."}
 }

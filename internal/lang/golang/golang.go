@@ -34,15 +34,8 @@ func (Go) Fingerprint() []string {
 	return []string{"sh", "-c", "go version && go env -json -changed"}
 }
 
-// TestCommand: -trimpath keeps Go's build cache valid across shadow copies
-// at new paths (#63). -count=1: no cached test results, they go stale when a
-// test runs a binary built from the module (#128).
-func (Go) TestCommand(timeout string) []string {
-	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", timeout, "./..."}
-}
-
-// TestCommandD is TestCommand with the limit a duration (Q84).
-func (Go) TestCommandD(limit time.Duration) []string {
+// TestCommand is TestCommand with the limit a duration (Q84).
+func (Go) TestCommand(limit time.Duration) []string {
 	return []string{"go", "test", "-json", "-trimpath", "-count=1", "-timeout", limit.String(), "./..."}
 }
 

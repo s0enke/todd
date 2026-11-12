@@ -190,31 +190,8 @@ func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
 	}
 }
 
-// A run of units stops at the first failing test only if the config asks
-// for it and the language can (Q80); before and after an edit every test
-// runs.
-func TestUnitsCommandFirstFailure(t *testing.T) {
-	units := []lang.Unit{{Package: "p", Test: "TestP"}}
-	for _, c := range []struct {
-		name  string
-		l     lang.Language
-		first bool
-		want  []string
-	}{
-		{"every test", golang.Go{}, false, golang.Go{}.UnitsCommand("1m", units)},
-		{"first failure", golang.Go{}, true, golang.Go{}.FirstFailureCommand("1m", units)},
-		{"language without it", plain{golang.Go{}}, true, golang.Go{}.UnitsCommand("1m", units)},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			if got := UnitsCommand(c.l, Config{FirstFailure: c.first}, "1m", units); !slices.Equal(got, c.want) {
-				t.Errorf("got %q, want %q", got, c.want)
-			}
-		})
-	}
-}
-
 // TestUnitsCommandFirstFailure for UnitsCommandD (#522's expand step).
-func TestUnitsCommandDFirstFailure(t *testing.T) {
+func TestUnitsCommandFirstFailure(t *testing.T) {
 	units := []lang.Unit{{Package: "p", Test: "TestP"}}
 	minute := func([]lang.Unit) time.Duration { return time.Minute }
 	for _, c := range []struct {
@@ -223,12 +200,12 @@ func TestUnitsCommandDFirstFailure(t *testing.T) {
 		first bool
 		want  []string
 	}{
-		{"every test", golang.Go{}, false, golang.Go{}.UnitsCommandD(minute, units)},
-		{"first failure", golang.Go{}, true, golang.Go{}.FirstFailureCommandD(minute, units)},
-		{"language without it", plain{golang.Go{}}, true, golang.Go{}.UnitsCommandD(minute, units)},
+		{"every test", golang.Go{}, false, golang.Go{}.UnitsCommand(minute, units)},
+		{"first failure", golang.Go{}, true, golang.Go{}.FirstFailureCommand(minute, units)},
+		{"language without it", plain{golang.Go{}}, true, golang.Go{}.UnitsCommand(minute, units)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := UnitsCommandD(c.l, Config{FirstFailure: c.first}, minute, units); !slices.Equal(got, c.want) {
+			if got := UnitsCommand(c.l, Config{FirstFailure: c.first}, minute, units); !slices.Equal(got, c.want) {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 		})
@@ -241,8 +218,6 @@ type plain struct{ lang.Language }
 // sleeps is Go whose unit runs outlast a short test timeout.
 type sleeps struct{ golang.Go }
 
-func (sleeps) UnitsCommand(string, []lang.Unit) []string { return []string{"sleep", "30"} }
-
-func (sleeps) UnitsCommandD(func([]lang.Unit) time.Duration, []lang.Unit) []string {
+func (sleeps) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
 	return []string{"sleep", "30"}
 }

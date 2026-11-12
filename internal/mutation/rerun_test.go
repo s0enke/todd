@@ -56,28 +56,16 @@ type hangs struct {
 	limits *[]time.Duration
 }
 
-// UnitsCommand is UnitsCommandD at the limit timeout (#522's expand step).
-func (h hangs) UnitsCommand(timeout string, units []lang.Unit) []string {
-	d, _ := time.ParseDuration(timeout)
-	return h.UnitsCommandD(func([]lang.Unit) time.Duration { return d }, units)
-}
-
-func (h hangs) UnitsCommandD(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+func (h hangs) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	*h.limits = append(*h.limits, limit(units))
 	return []string{"sh", "-c", "if grep -q '_ = i' calc.go; then echo hangs; exit 1; fi"}
 }
 
-// FirstFailureCommand is UnitsCommand: a run that stops at the first
-// failing test hangs the same (Q80).
-func (h hangs) FirstFailureCommand(timeout string, units []lang.Unit) []string {
-	return h.UnitsCommand(timeout, units)
-}
-
-// FirstFailureCommandD is UnitsCommandD, as FirstFailureCommand.
-func (h hangs) FirstFailureCommandD(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	return h.UnitsCommandD(limit, units)
+// FirstFailureCommand is UnitsCommandD, as FirstFailureCommand.
+func (h hangs) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	return h.UnitsCommand(limit, units)
 }
 
 func (hangs) Parse(stdout []byte) (lang.Result, string) {

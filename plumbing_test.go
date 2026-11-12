@@ -618,7 +618,7 @@ func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := strings.Join(golang.Go{}.TestCommandD(60*time.Second), " ")
+	full := strings.Join(golang.Go{}.TestCommand(60*time.Second), " ")
 	if n := strings.Count(string(b)+"\n", full+"\n"); n != 0 {
 		t.Errorf("full suite ran %d times, want never:\n%s", n, b)
 	}

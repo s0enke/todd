@@ -52,14 +52,14 @@ func TestRunsOnly(t *testing.T) {
 		argv []string
 		want [][2]string
 	}{
-		{"unit", PHP{}.UnitsCommand("1m", []lang.Unit{{Package: calc, Test: "testAdds"}}),
+		{"unit", PHP{}.UnitsCommand(nil, []lang.Unit{{Package: calc, Test: "testAdds"}}),
 			[][2]string{{calc, "testAdds"}}},
-		{"unit and class", PHP{}.UnitsCommand("1m", []lang.Unit{{Package: calc, Test: "testAdds"}, {Package: other}}),
+		{"unit and class", PHP{}.UnitsCommand(nil, []lang.Unit{{Package: calc, Test: "testAdds"}, {Package: other}}),
 			[][2]string{{calc, "testAdds"}, {other, "testAdds"}, {other, "testZero"}}},
-		{"units none", PHP{}.UnitsCommand("1m", []lang.Unit{}), nil},
-		{"named", PHP{}.NamedTestsCommand("1m", []string{"testAdds"}),
+		{"units none", PHP{}.UnitsCommand(nil, []lang.Unit{}), nil},
+		{"named", PHP{}.NamedTestsCommand(0, []string{"testAdds"}),
 			[][2]string{{calc, "testAdds"}, {other, "testAdds"}}},
-		{"named none", PHP{}.NamedTestsCommand("1m", nil), nil},
+		{"named none", PHP{}.NamedTestsCommand(0, nil), nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -111,7 +111,7 @@ func TestUnits(t *testing.T) {
 			if err := os.Symlink("/opt/todd-php/vendor", dir+"/vendor"); err != nil {
 				t.Fatal(err)
 			}
-			a := PHP{}.Units("1m", c.only)
+			a := PHP{}.Units(0, c.only)
 			cmd := exec.Command(a.Argv[0], a.Argv[1:]...)
 			cmd.Dir = dir
 			stdout, _ := cmd.Output() // a failing test fails the run
@@ -142,7 +142,7 @@ func TestUnitsPackages(t *testing.T) {
 	if err := os.Symlink("/opt/todd-php/vendor", dir+"/vendor"); err != nil {
 		t.Fatal(err)
 	}
-	a := PHP{}.Units("1m", nil)
+	a := PHP{}.Units(0, nil)
 	cmd := exec.Command(a.Argv[0], a.Argv[1:]...)
 	cmd.Dir = dir
 	stdout, _ := cmd.Output() // a failing test fails the run

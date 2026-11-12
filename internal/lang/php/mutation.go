@@ -74,7 +74,7 @@ func (p PHP) Mutation(dir string, _ []string) ([]string, string) {
 // Infection refuses coverage that ran no code of dir (exit 1, as any
 // failure): then Mutation's run, after a run of all tests, stands in.
 func (p PHP) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
-	named := p.NamedTestsCommand("", tests) // its last argument: suites and filter
+	named := p.NamedTestsCommand(0, tests) // its last argument: suites and filter
 	run := `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || infection "$1" "$2" "" --with-uncovered || exit $?`
 	return []string{"sh", "-c", infectionFunc + testsCoverage + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
 		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"

@@ -129,48 +129,9 @@ func TestParseDepsTestBinaries(t *testing.T) {
 	}
 }
 
-// Go matches -run level by level, so one pattern for units of different
-// depths runs more than they are (#183): top-level units share one go test,
-// each test with data sets gets its own, at its own depth. A pattern runs
-// only in the packages whose units need it (#269).
-func TestUnitsCommandRun(t *testing.T) {
-	p := func(tests ...string) []lang.Unit {
-		var units []lang.Unit
-		for _, name := range tests {
-			units = append(units, lang.Unit{Package: "p", Test: name})
-		}
-		return units
-	}
-	q := func(test string) lang.Unit { return lang.Unit{Package: "q", Test: test} }
-	for _, c := range []struct {
-		name  string
-		units []lang.Unit
-		want  []string // pattern, its packages, ...
-	}{
-		{"top-level", p("TestB", "TestA"), []string{"^(TestA|TestB)$", "p"}},
-		{"data sets", p("TestCorpus/go/b", "TestCorpus/go/a"), []string{"^(TestCorpus)$/^(go)$/^(a|b)$", "p"}},
-		{"top-level and data sets", p("TestA", "TestCorpus/go/a"), []string{"^(TestA)$", "p", "^(TestCorpus)$/^(go)$/^(a)$", "p"}},
-		{"data sets of two tests", p("TestX/a", "TestCorpus/go/a"), []string{"^(TestCorpus)$/^(go)$/^(a)$", "p", "^(TestX)$/^(a)$", "p"}},
-		{"data sets of two depths in one test", p("TestP/a", "TestP/b/c"), []string{"^(TestP)$/^(a|b)$", "p"}},
-		{"quoted", p("TestX/a.b"), []string{`^(TestX)$/^(a\.b)$`, "p"}},
-		{"whole package", p("", "TestA"), []string{"", "p", "^(TestA)$", "p"}}, // Test "": every test (#194)
-		{"whole package twice", p("", ""), []string{"", "p"}},
-		{"whole package and a test elsewhere", append(p(""), q("TestA")), []string{"", "p", "^(TestA)$", "q"}},
-		{"top-level of two packages", append(p("TestB"), q("TestA"), q("TestC")), []string{"^(TestA|TestB|TestC)$", "p q"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			argv := Go{}.UnitsCommand("1m", c.units)
-			// sh -c <script> sh <pattern> <packages>...: one go test per pattern.
-			if len(argv) < 4 || argv[0] != "sh" || argv[1] != "-c" || argv[3] != "sh" || !slices.Equal(argv[4:], c.want) {
-				t.Errorf("argv %q, want sh -c <script> sh %q", argv, c.want)
-			}
-		})
-	}
-}
-
 // TestUnitsCommandRun for UnitsCommandD (Q84's expand step): each call
 // also carries its limit.
-func TestUnitsCommandDRun(t *testing.T) {
+func TestUnitsCommandRun(t *testing.T) {
 	p := func(tests ...string) []lang.Unit {
 		var units []lang.Unit
 		for _, name := range tests {
@@ -196,7 +157,7 @@ func TestUnitsCommandDRun(t *testing.T) {
 		{"top-level of two packages", append(p("TestB"), q("TestA"), q("TestC")), []string{"^(TestA|TestB|TestC)$", "p q", "1m0s"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			argv := Go{}.UnitsCommandD(minute, c.units)
+			argv := Go{}.UnitsCommand(minute, c.units)
 			// sh -c <script> sh <pattern> <packages> <limit>...: one go test per pattern.
 			if len(argv) < 4 || argv[0] != "sh" || argv[1] != "-c" || argv[3] != "sh" || !slices.Equal(argv[4:], c.want) {
 				t.Errorf("argv %q, want sh -c <script> sh %q", argv, c.want)
@@ -206,19 +167,19 @@ func TestUnitsCommandDRun(t *testing.T) {
 }
 
 // TestUnitsCommandDeeperDataSetFirst for UnitsCommandD.
-func TestUnitsCommandDDeeperDataSetFirst(t *testing.T) {
-	argv := Go{}.UnitsCommandD(minute, []lang.Unit{{Package: "p", Test: "TestP/b/c"}, {Package: "p", Test: "TestP/a"}})
+func TestUnitsCommandDeeperDataSetFirst(t *testing.T) {
+	argv := Go{}.UnitsCommand(minute, []lang.Unit{{Package: "p", Test: "TestP/b/c"}, {Package: "p", Test: "TestP/a"}})
 	if want := []string{"^(TestP)$/^(a|b)$", "p", "1m0s"}; len(argv) < 4 || !slices.Equal(argv[4:], want) {
 		t.Errorf("argv %q, want sh -c <script> sh %q", argv, want)
 	}
 }
 
 // TestUnitsCommandStable for UnitsCommandD.
-func TestUnitsCommandDStable(t *testing.T) {
+func TestUnitsCommandStable(t *testing.T) {
 	units := []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "p", Test: "TestB/x"}, {Package: "q", Test: "TestC/y"}, {Package: "r", Test: ""}}
-	first := Go{}.UnitsCommandD(minute, units)
+	first := Go{}.UnitsCommand(minute, units)
 	for range 20 {
-		if again := (Go{}).UnitsCommandD(minute, units); !slices.Equal(again, first) {
+		if again := (Go{}).UnitsCommand(minute, units); !slices.Equal(again, first) {
 			t.Fatalf("argv %q, then %q: want the same", first, again)
 		}
 	}
@@ -329,36 +290,12 @@ func TestClassifyGoFiles(t *testing.T) {
 // .todd-units/only.json; without, there is no list and the helper runs
 // every test.
 func TestUnitsOnlyList(t *testing.T) {
-	if _, ok := (Go{}).UnitsD(time.Minute, nil).Files[".todd-units/only.json"]; ok {
+	if _, ok := (Go{}).Units(time.Minute, nil).Files[".todd-units/only.json"]; ok {
 		t.Error("only.json without only")
 	}
-	got := string(Go{}.UnitsD(time.Minute, []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "q", Test: "TestB/x"}}).Files[".todd-units/only.json"])
+	got := string(Go{}.Units(time.Minute, []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "q", Test: "TestB/x"}}).Files[".todd-units/only.json"])
 	if want := `[{"Package":"p","Test":"TestA"},{"Package":"q","Test":"TestB/x"}]`; got != want {
 		t.Errorf("only.json %s, want %s", got, want)
-	}
-}
-
-// The order of units does not matter: a test's pattern is cut at its
-// shallowest data set also when a deeper one comes first (#183).
-func TestUnitsCommandDeeperDataSetFirst(t *testing.T) {
-	argv := Go{}.UnitsCommand("1m", []lang.Unit{{Package: "p", Test: "TestP/b/c"}, {Package: "p", Test: "TestP/a"}})
-	if want := []string{"^(TestP)$/^(a|b)$", "p"}; len(argv) < 4 || !slices.Equal(argv[4:], want) {
-		t.Errorf("argv %q, want sh -c <script> sh %q", argv, want)
-	}
-}
-
-// The same units give the same command, its runs sorted: the command is part
-// of a stored run's key (#347, Q74).
-func TestUnitsCommandStable(t *testing.T) {
-	units := []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "p", Test: "TestB/x"}, {Package: "q", Test: "TestC/y"}, {Package: "r", Test: ""}}
-	first := Go{}.UnitsCommand("1m", units)
-	for range 20 {
-		if again := (Go{}).UnitsCommand("1m", units); !slices.Equal(again, first) {
-			t.Fatalf("argv %q, then %q: want the same", first, again)
-		}
-	}
-	if runs := []string{first[4], first[6], first[8], first[10]}; !slices.IsSorted(runs) {
-		t.Errorf("runs %q, want sorted", runs)
 	}
 }
 
@@ -372,9 +309,9 @@ func TestCommandsTakeTheLimit(t *testing.T) {
 		argv  []string
 		after string // the argument the limit follows
 	}{
-		"every test":   {Go{}.TestCommandD(90 * time.Second), "-timeout"},
-		"named tests":  {Go{}.NamedTestsCommandD(90*time.Second, []string{"TestA"}), "-timeout"},
-		"coverage map": {Go{}.UnitsD(90*time.Second, nil).Argv, "./.todd-units/main.go"}, // the helper's test timeout
+		"every test":   {Go{}.TestCommand(90 * time.Second), "-timeout"},
+		"named tests":  {Go{}.NamedTestsCommand(90*time.Second, []string{"TestA"}), "-timeout"},
+		"coverage map": {Go{}.Units(90*time.Second, nil).Argv, "./.todd-units/main.go"}, // the helper's test timeout
 	} {
 		if i := slices.Index(c.argv, c.after); i < 0 || i+1 >= len(c.argv) || c.argv[i+1] != "1m30s" {
 			t.Errorf("%s: argv %q, want 1m30s after %q", name, c.argv, c.after)
@@ -394,7 +331,7 @@ func TestUnitsCommandAsksLimitPerCall(t *testing.T) {
 			return time.Duration(len(asked)) * time.Minute
 		}
 
-		argv := Go{}.UnitsCommandD(limit, units)
+		argv := Go{}.UnitsCommand(limit, units)
 
 		// sh -c <script> sh <pattern> <packages> <limit>...: one go test per pattern.
 		if want := []string{"", "r", "1m0s", "^(TestA|TestC)$", "p q", "2m0s", "^(TestB)$/^(x|y)$", "q", "3m0s"}; len(argv) < 4 || !slices.Equal(argv[4:], want) {
@@ -426,7 +363,7 @@ func TestUnitsCommandStopsAtTimeout(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	argv := Go{}.UnitsCommandD(func([]lang.Unit) time.Duration { return 2 * time.Second }, []lang.Unit{{Package: "example.com/p", Test: "TestHang"}})
+	argv := Go{}.UnitsCommand(func([]lang.Unit) time.Duration { return 2 * time.Second }, []lang.Unit{{Package: "example.com/p", Test: "TestHang"}})
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = root
 
@@ -455,7 +392,7 @@ func TestFirstFailureCommandStops(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	argv := Go{}.FirstFailureCommandD(func([]lang.Unit) time.Duration { return time.Minute }, []lang.Unit{
+	argv := Go{}.FirstFailureCommand(func([]lang.Unit) time.Duration { return time.Minute }, []lang.Unit{
 		{Package: "example.com/m", Test: "TestFail"},
 		{Package: "example.com/m", Test: "TestLater"},
 		{Package: "example.com/m/q", Test: "TestQ/x"}, // its own go test, after the first
