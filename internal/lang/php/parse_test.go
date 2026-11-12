@@ -151,7 +151,7 @@ func TestShapeDocblocks(t *testing.T) {
 		}
 		return true
 	}
-	const src = "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    const ONE = 1;\n    public int $n = 0;\n\n    public function __construct(private int $x = 0) {}\n\n    public function add(int $a, int $b): int\n    {\n        return $a + $b;\n    }\n}\n\nenum Suit\n{\n    case Hearts;\n}\n\nfunction helper(): int { return 1; }\n"
+	const src = "<?php\nnamespace Kata;\n\nfinal class Calc\n{\n    const ONE = 1;\n    public int $n = 0;\n\n    public function __construct(private int $x = 0, private int $y = 0) {}\n\n    public function add(int $a, int $b): int\n    {\n        return $a + $b;\n    }\n}\n\nenum Suit\n{\n    case Hearts;\n}\n\nfunction helper(): int { return 1; }\n"
 	base := shape(src)
 	for _, c := range []struct {
 		name, old, new string
@@ -175,6 +175,12 @@ func TestShapeDocblocks(t *testing.T) {
 		if changed := !same(base, shape(strings.Replace(src, c.old, c.new, 1))); changed != c.code {
 			t.Errorf("%s: shape changed %v, want %v", c.name, changed, c.code)
 		}
+	}
+	// A promoted property's docblock is its own, not just its method's.
+	onX := strings.Replace(src, "(private int $x", "(/** @var int */ private int $x", 1)
+	onY := strings.Replace(src, ", private int $y", ", /** @var int */ private int $y", 1)
+	if same(shape(onX), shape(onY)) {
+		t.Error("a docblock moved to another promoted property, shape unchanged")
 	}
 }
 

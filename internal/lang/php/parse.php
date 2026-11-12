@@ -23,10 +23,12 @@ $noComments = new PhpParser\NodeTraverser(new class extends PhpParser\NodeVisito
             || $node instanceof Stmt\Property || $node instanceof Stmt\ClassConst || $node instanceof Stmt\EnumCase;
         $docs = $declaration && $node->getDocComment() ? [$node->getDocComment()] : [];
         // A promoted constructor property is a parameter, whose comments
-        // the printer drops: its docblock goes with its method's.
+        // the printer drops: its docblock goes with its method's, after its
+        // name, so it stays the property's.
         if ($node instanceof Stmt\ClassMethod) {
             foreach ($node->params as $p) {
                 if ($p->flags !== 0 && $p->getDocComment()) {
+                    $docs[] = new PhpParser\Comment('// $' . $p->var->name);
                     $docs[] = $p->getDocComment();
                 }
             }
