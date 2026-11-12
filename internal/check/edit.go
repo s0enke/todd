@@ -18,7 +18,8 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if kind == lang.Other {
 		return judge.Allow("other")
 	}
-	if codeUnchanged(l, root, file, content) {
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: none
+	if sameCode(l, old, []byte(content)) {
 		return judge.Allow("code-unchanged")
 	}
 	if kind == lang.Test {
@@ -34,14 +35,13 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	return checkRed(l, c, root, file, content, before)
 }
 
-// codeUnchanged: the file's code stays the same with content, as the
-// adapter's shape sees it (Q85): the same skeleton, imports and function
-// bodies, line numbers aside. No test can change, so nothing runs. A new
-// file, or a version that does not parse, has no shape to compare.
-func codeUnchanged(l lang.Language, root, file, content string) bool {
-	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: none
+// sameCode: old and new are the same code, as the adapter's shape sees it
+// (Q85): the same skeleton, imports and function bodies, line numbers
+// aside. No test can change, so nothing runs. A new file (no old), or a
+// version that does not parse, has no shape to compare.
+func sameCode(l lang.Language, old, new []byte) bool {
 	was, err1 := l.Shape(old)
-	is, err2 := l.Shape([]byte(content))
+	is, err2 := l.Shape(new)
 	if errors.Join(err1, err2) != nil || was.Skeleton != is.Skeleton || was.Imports != is.Imports || len(was.Funcs) != len(is.Funcs) {
 		return false
 	}

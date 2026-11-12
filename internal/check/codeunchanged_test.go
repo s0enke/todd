@@ -74,6 +74,60 @@ func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 	}
 }
 
+// A checkpoint whose changed code files all keep their shape since HEAD
+// allows code-unchanged and runs nothing (Q85, #539). A new or deleted code
+// file, or any code change, is judged as before.
+func TestCheckpointCodeUnchanged(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	comments := map[string]string{
+		"calc.go":      strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1),
+		"calc_test.go": strings.Replace(test, "func TestAdd", "// TestAdd adds.\nfunc TestAdd", 1),
+	}
+	for _, c := range []struct {
+		name      string
+		write     map[string]string
+		remove    []string
+		unchanged bool
+	}{
+		{"comments only", comments, nil, true},
+		{"a doc file deleted too", comments, []string{"README.md"}, true},
+		{"nothing changed", nil, nil, false},
+		{"a code change too", map[string]string{"calc.go": comments["calc.go"], "zero.go": "package calc\n\nfunc Zero() int { return 1 }\n"}, nil, false},
+		{"a test change too", map[string]string{"calc.go": comments["calc.go"], "calc_test.go": strings.Replace(test, "Add(2, 3)", "Add(3, 2)", 1)}, nil, false},
+		{"a code file deleted too", comments, []string{"zero.go"}, false},
+		{"a new file too", map[string]string{"calc.go": comments["calc.go"], "new.go": "package calc\n"}, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			root := fixture.Committed(t, map[string]string{
+				"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": calc, "calc_test.go": test,
+				"zero.go": "package calc\n\nfunc Zero() int { return 0 }\n", "README.md": "# calc\n",
+			})
+			for f, content := range c.write {
+				fixture.WriteFile(t, filepath.Join(root, f), content)
+			}
+			for _, f := range c.remove {
+				if err := os.Remove(filepath.Join(root, f)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			conf := runner.LoadConfig()
+			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+
+			got := CheckTree(golang.Go{}, conf, root, "HEAD")
+
+			if unchanged := got.Verdict == "allow" && got.Cause == "code-unchanged"; unchanged != c.unchanged {
+				t.Errorf("got %s %q (reason %q), want code-unchanged: %v", got.Verdict, got.Cause, got.Reason, c.unchanged)
+			}
+			if runs := toolRuns(t, conf.Metrics); c.unchanged && runs != 0 {
+				t.Errorf("%d tool runs, want none", runs)
+			}
+		})
+	}
+}
+
 // A file that does not parse, before or after the edit, has no shape to
 // compare: the edit is judged as before.
 func TestCodeUnchangedNeedsParsingFiles(t *testing.T) {

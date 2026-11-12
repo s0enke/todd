@@ -4,7 +4,9 @@ import (
 	"errors"
 	"maps"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
@@ -45,6 +47,9 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
 		}
 	}
+	if codeUnchangedSinceHead(l, root) {
+		return judge.Allow("code-unchanged")
+	}
 	headMap(l, c, root)
 	r, _, problem := shadowResult(l, c, root, nil)
 	if problem != "" {
@@ -67,4 +72,31 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
 	return checkRed(l, c, root, file, files[file], before)
+}
+
+// codeUnchangedSinceHead: the tree changes code files since HEAD, and each
+// keeps its shape (Q85): no code file is new or deleted. No test can change.
+func codeUnchangedSinceHead(l lang.Language, root string) bool {
+	diff := exec.Command("git", "diff", "--name-only", "--relative", "--diff-filter=D", "-z", "HEAD")
+	diff.Dir = root
+	deleted, _ := diff.Output() // no git or no HEAD: no change since HEAD below either
+	for _, name := range strings.FieldsFunc(string(deleted), func(r rune) bool { return r == 0 }) {
+		if l.Classify(filepath.FromSlash(name)) != lang.Other {
+			return false
+		}
+	}
+	changed := cycle.ChangedFiles(l, root, lang.Production)
+	maps.Copy(changed, cycle.ChangedFiles(l, root, lang.Test))
+	if len(changed) == 0 {
+		return false
+	}
+	for f, content := range changed {
+		show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(f)) // from root, not the repo's top
+		show.Dir = root
+		head, _ := show.Output() // a new file: none
+		if !sameCode(l, head, []byte(content)) {
+			return false
+		}
+	}
+	return true
 }
