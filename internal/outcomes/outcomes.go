@@ -63,8 +63,12 @@ type Run struct {
 	Fingerprint string            // the toolchain fingerprint's stdout
 	ExecPrefix  string
 	Env         []string
-	Command     func(timeout string) []string // the run's argv for a timeout; a timeout is never stored, so its value is no input
+	Command     Command
 }
+
+// Command is a run's argv for a timeout; a timeout is never stored, so its
+// value is no input.
+type Command func(timeout string) []string
 
 // anyTimeout stands in for the timeout in the key's command.
 const anyTimeout = "TIMEOUT"
