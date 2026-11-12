@@ -3,11 +3,8 @@ package check
 import (
 	"errors"
 	"maps"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
@@ -51,7 +48,7 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
 		}
 	}
-	if codeUnchangedSinceHead(l, root) {
+	if cycle.CodeUnchangedSinceHead(l, root) {
 		return judge.Allow("code-unchanged")
 	}
 	headMap(l, c, root)
@@ -76,39 +73,4 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
 	return checkRed(l, c, root, file, files[file], before)
-}
-
-// codeUnchangedSinceHead: the tree changes files since HEAD, and each is a
-// code file that keeps its shape (Q85). Any other file may change a test
-// (go.mod, testdata, an embedded file), and a deleted or new code file has
-// no shape on one side: then the checkpoint runs as before.
-func codeUnchangedSinceHead(l lang.Language, root string) bool {
-	var names []byte
-	for _, args := range [][]string{
-		{"diff", "--name-only", "--relative", "--no-renames", "-z", "HEAD"}, // a file moved away is deleted
-		{"ls-files", "--others", "--exclude-standard", "-z"},
-	} {
-		git := exec.Command("git", args...)
-		git.Dir = root
-		out, _ := git.Output() // no git or no HEAD: nothing changed
-		names = append(names, out...)
-	}
-	changed := strings.FieldsFunc(string(names), func(r rune) bool { return r == 0 })
-	if len(changed) == 0 {
-		return false
-	}
-	for _, name := range changed {
-		f := filepath.FromSlash(name)
-		if l.Classify(f) == lang.Other || unbuilt(l, f) {
-			return false
-		}
-		now, _ := os.ReadFile(filepath.Join(root, f))       // deleted: none
-		show := exec.Command("git", "show", "HEAD:./"+name) // from root, not the repo's top
-		show.Dir = root
-		head, _ := show.Output() // a new file: none
-		if !sameCode(l, head, now) {
-			return false
-		}
-	}
-	return true
 }
