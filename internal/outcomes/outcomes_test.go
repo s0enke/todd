@@ -58,9 +58,11 @@ func TestScanUnreadable(t *testing.T) {
 	}
 }
 
-func goTest(timeout string) []string {
-	return []string{"go", "test", "-timeout", timeout, "-run", "^TestAdd$", "./..."}
+func goTestArgv(limit func([]lang.Unit) time.Duration) []string {
+	return []string{"go", "test", "-timeout", limit(nil).String(), "-run", "^TestAdd$", "./..."}
 }
+
+var goTest = outcomes.Of(goTestArgv)
 
 // A run's key is the same for the same run and changes with every input
 // that can change its outcome (#348, Q74).
@@ -113,17 +115,19 @@ func TestKey(t *testing.T) {
 		},
 		"env and command split elsewhere": func(r *outcomes.Run) {
 			r.Env = append(r.Env, "go")
-			r.Command = func(timeout string) []string { return goTest(timeout)[1:] }
+			r.Command = outcomes.Of(func(limit func([]lang.Unit) time.Duration) []string { return goTestArgv(limit)[1:] })
 		},
 		"no files set": func(r *outcomes.Run) { r.Files = nil },
 		"file set":     func(r *outcomes.Run) { r.Files = map[string]string{"calc_test.go": "package calc // other\n"} },
 		"mutant set": func(r *outcomes.Run) {
 			r.Files = map[string]string{"calc_test.go": base.Files["calc_test.go"], "calc.go": "package calc // mutant\n"}
 		},
-		"fingerprint":   func(r *outcomes.Run) { r.Fingerprint = "go version go1.26.7 linux/amd64\n{}\n" },
-		"exec prefix":   func(r *outcomes.Run) { r.ExecPrefix = "" },
-		"env":           func(r *outcomes.Run) { r.Env = []string{"A=2"} },
-		"command":       func(r *outcomes.Run) { r.Command = func(string) []string { return []string{"go", "test", "./..."} } },
+		"fingerprint": func(r *outcomes.Run) { r.Fingerprint = "go version go1.26.7 linux/amd64\n{}\n" },
+		"exec prefix": func(r *outcomes.Run) { r.ExecPrefix = "" },
+		"env":         func(r *outcomes.Run) { r.Env = []string{"A=2"} },
+		"command": func(r *outcomes.Run) {
+			r.Command = outcomes.Of(func(func([]lang.Unit) time.Duration) []string { return []string{"go", "test", "./..."} })
+		},
 		"file to other": func(r *outcomes.Run) { r.Files = map[string]string{"calc.go": base.Files["calc_test.go"]} },
 	}
 	for name, change := range changed {
