@@ -3,6 +3,7 @@ package check
 import (
 	"errors"
 	"maps"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -74,27 +75,35 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	return checkRed(l, c, root, file, files[file], before)
 }
 
-// codeUnchangedSinceHead: the tree changes code files since HEAD, and each
-// keeps its shape (Q85): no code file is new or deleted. No test can change.
+// codeUnchangedSinceHead: the tree changes files since HEAD, and each is a
+// code file that keeps its shape (Q85). Any other file may change a test
+// (go.mod, testdata, an embedded file), and a deleted or new code file has
+// no shape on one side: then the checkpoint runs as before.
 func codeUnchangedSinceHead(l lang.Language, root string) bool {
-	diff := exec.Command("git", "diff", "--name-only", "--relative", "--diff-filter=D", "-z", "HEAD")
-	diff.Dir = root
-	deleted, _ := diff.Output() // no git or no HEAD: no change since HEAD below either
-	for _, name := range strings.FieldsFunc(string(deleted), func(r rune) bool { return r == 0 }) {
-		if l.Classify(filepath.FromSlash(name)) != lang.Other {
-			return false
-		}
+	var names []byte
+	for _, args := range [][]string{
+		{"diff", "--name-only", "--relative", "--no-renames", "-z", "HEAD"}, // a file moved away is deleted
+		{"ls-files", "--others", "--exclude-standard", "-z"},
+	} {
+		git := exec.Command("git", args...)
+		git.Dir = root
+		out, _ := git.Output() // no git or no HEAD: nothing changed
+		names = append(names, out...)
 	}
-	changed := cycle.ChangedFiles(l, root, lang.Production)
-	maps.Copy(changed, cycle.ChangedFiles(l, root, lang.Test))
+	changed := strings.FieldsFunc(string(names), func(r rune) bool { return r == 0 })
 	if len(changed) == 0 {
 		return false
 	}
-	for f, content := range changed {
-		show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(f)) // from root, not the repo's top
+	for _, name := range changed {
+		f := filepath.FromSlash(name)
+		if l.Classify(f) == lang.Other {
+			return false
+		}
+		now, _ := os.ReadFile(filepath.Join(root, f))       // deleted: none
+		show := exec.Command("git", "show", "HEAD:./"+name) // from root, not the repo's top
 		show.Dir = root
 		head, _ := show.Output() // a new file: none
-		if !sameCode(l, head, []byte(content)) {
+		if !sameCode(l, head, now) {
 			return false
 		}
 	}
