@@ -96,7 +96,7 @@ func codeUnchangedSinceHead(l lang.Language, root string) bool {
 	}
 	for _, name := range changed {
 		f := filepath.FromSlash(name)
-		if l.Classify(f) == lang.Other {
+		if l.Classify(f) == lang.Other || unbuilt(l, f) {
 			return false
 		}
 		now, _ := os.ReadFile(filepath.Join(root, f))       // deleted: none

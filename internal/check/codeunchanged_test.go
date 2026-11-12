@@ -111,12 +111,14 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 		{"a new testdata file too", with(map[string]string{"testdata/golden.txt": "5\n"}), nil, nil, false},
 		{"a doc file deleted too", comments, []string{"README.md"}, nil, false},
 		{"a data file's comment too", with(map[string]string{"testdata/src.txt": "package calc\n\n// read as text\n"}), nil, nil, false}, // it parses as Go
+		{"a testdata Go file's comment too", with(map[string]string{"testdata/src/a/a.go": "package a\n\n// want \"x\"\n"}), nil, nil, false}, // go never builds it
+		{"an embedded file's comment too", with(map[string]string{"query.txt": "package calc\n\n// read as text\n"}), nil, nil, false}, // not testdata, parses as Go
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{
 				"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": calc, "calc_test.go": test,
-				"zero.go": "package calc\n\nfunc Zero() int { return 0 }\n", "README.md": "# calc\n", "testdata/src.txt": "package calc\n",
+				"zero.go": "package calc\n\nfunc Zero() int { return 0 }\n", "README.md": "# calc\n", "testdata/src.txt": "package calc\n", "testdata/src/a/a.go": "package a\n", "query.txt": "package calc\n",
 			})
 			for f, content := range c.write {
 				fixture.WriteFile(t, filepath.Join(root, f), content)
@@ -145,6 +147,27 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 				t.Errorf("%d tool runs, want none", runs)
 			}
 		})
+	}
+}
+
+// A Go file the go tool never builds (under testdata) is data a test may
+// read, comments included: a comment edit there is no code-unchanged edit.
+func TestCodeUnchangedNotForUnbuiltFiles(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":              "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":             "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"testdata/src/a/a.go": "package a\n",
+	})
+
+	if got := Check(golang.Go{}, runner.LoadConfig(), root, "testdata/src/a/a.go", "package a\n\n// want \"x\"\n"); got.Cause == "code-unchanged" {
+		t.Errorf("got %+v, want it judged", got)
+	}
+	// An adapter that cannot tell (no lang.Unbuilt) sees code like any other.
+	if got := Check(vendoring{golang.Go{}}, runner.LoadConfig(), root, "testdata/src/a/a.go", "package a\n\n// want \"x\"\n"); got.Cause != "code-unchanged" {
+		t.Errorf("an adapter without Unbuilt: got %+v, want code-unchanged", got)
 	}
 }
 

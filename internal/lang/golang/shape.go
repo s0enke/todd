@@ -126,6 +126,18 @@ func preamble(g *ast.GenDecl) string {
 	return out.String()
 }
 
+// Unbuilt: the go tool leaves the file at path out of every build (go help
+// packages): it is under a dir named testdata, or its name or a dir's
+// starts with _ or . (Q85). path is clean and relative to the root.
+func (Go) Unbuilt(path string) bool {
+	for _, name := range strings.Split(path, "/") {
+		if name == "testdata" || strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
+			return true
+		}
+	}
+	return false
+}
+
 // recvType is the name of a receiver's type: T for *T, T[K] and T[K, V].
 func recvType(e ast.Expr) string {
 	for {

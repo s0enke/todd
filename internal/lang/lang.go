@@ -186,6 +186,13 @@ type FailFast interface {
 	FirstFailureCommand(timeout string, units []Unit) []string
 }
 
+// Unbuilt is an adapter whose toolchain leaves some code files out of every
+// build (Go: under testdata): data a test may read, comments included, so
+// an edit to one is never code-unchanged (Q85).
+type Unbuilt interface {
+	Unbuilt(path string) bool
+}
+
 // Language is a language adapter.
 type Language interface {
 	// Classify says what the file at path is.

@@ -19,7 +19,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		return judge.Allow("other")
 	}
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: none
-	if sameCode(l, old, []byte(content)) {
+	if !unbuilt(l, file) && sameCode(l, old, []byte(content)) {
 		return judge.Allow("code-unchanged")
 	}
 	if kind == lang.Test {
@@ -33,6 +33,13 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		return o.Verdict
 	}
 	return checkRed(l, c, root, file, content, before)
+}
+
+// unbuilt: l's toolchain builds no file at path (lang.Unbuilt): data a
+// test may read, comments included, so never code-unchanged (Q85).
+func unbuilt(l lang.Language, path string) bool {
+	u, ok := l.(lang.Unbuilt)
+	return ok && u.Unbuilt(path)
 }
 
 // sameCode: old and new are the same code, as the adapter's shape sees it

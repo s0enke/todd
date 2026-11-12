@@ -190,6 +190,26 @@ func TestShapeExampleOutput(t *testing.T) {
 	}
 }
 
+// The go tool builds no file under a dir named testdata, nor one whose
+// name, or a dir's, starts with _ or . (go help packages): such a file is
+// data a test may read, comments included (Q85).
+func TestUnbuilt(t *testing.T) {
+	for path, want := range map[string]bool{
+		"calc.go":             false,
+		"sub/calc_test.go":    false,
+		"testdata.go":         false,
+		"testdata/src/a/a.go": true,
+		"sub/testdata/x.go":   true,
+		"_tools/gen.go":       true,
+		".hidden/x.go":        true,
+		"sub/_scratch.go":     true,
+	} {
+		if got := (Go{}).Unbuilt(path); got != want {
+			t.Errorf("Unbuilt(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
 // Source that does not parse has no shape.
 func TestShapeBrokenSource(t *testing.T) {
 	if _, err := (Go{}).Shape([]byte("package")); err == nil {
