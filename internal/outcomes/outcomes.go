@@ -73,11 +73,6 @@ type Run struct {
 // stored, so its value is no input.
 type Command func(limit func([]lang.Unit) time.Duration) []string
 
-// Of is the Command of argv.
-func Of(argv func(limit func([]lang.Unit) time.Duration) []string) Command {
-	return argv
-}
-
 // Key identifies the run: a hash over each input, length-prefixed so no
 // two inputs run into each other. The command gets the limit 0.
 func (r Run) Key() [32]byte {

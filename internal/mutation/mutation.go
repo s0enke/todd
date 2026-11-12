@@ -89,10 +89,10 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
-	command := outcomes.Of(func(func([]lang.Unit) time.Duration) []string {
+	command := func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := mutator.Mutation(pkg, funcs)
 		return argv
-	})
+	}
 	if b, ok := oc.Report(files, command); ok {
 		return Parse(parse, b)
 	}

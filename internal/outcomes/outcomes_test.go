@@ -58,11 +58,9 @@ func TestScanUnreadable(t *testing.T) {
 	}
 }
 
-func goTestArgv(limit func([]lang.Unit) time.Duration) []string {
+func goTest(limit func([]lang.Unit) time.Duration) []string {
 	return []string{"go", "test", "-timeout", limit(nil).String(), "-run", "^TestAdd$", "./..."}
 }
-
-var goTest = outcomes.Of(goTestArgv)
 
 // A run's key is the same for the same run and changes with every input
 // that can change its outcome (#348, Q74).
@@ -115,7 +113,7 @@ func TestKey(t *testing.T) {
 		},
 		"env and command split elsewhere": func(r *outcomes.Run) {
 			r.Env = append(r.Env, "go")
-			r.Command = outcomes.Of(func(limit func([]lang.Unit) time.Duration) []string { return goTestArgv(limit)[1:] })
+			r.Command = func(limit func([]lang.Unit) time.Duration) []string { return goTest(limit)[1:] }
 		},
 		"no files set": func(r *outcomes.Run) { r.Files = nil },
 		"file set":     func(r *outcomes.Run) { r.Files = map[string]string{"calc_test.go": "package calc // other\n"} },
@@ -126,7 +124,7 @@ func TestKey(t *testing.T) {
 		"exec prefix": func(r *outcomes.Run) { r.ExecPrefix = "" },
 		"env":         func(r *outcomes.Run) { r.Env = []string{"A=2"} },
 		"command": func(r *outcomes.Run) {
-			r.Command = outcomes.Of(func(func([]lang.Unit) time.Duration) []string { return []string{"go", "test", "./..."} })
+			r.Command = func(func([]lang.Unit) time.Duration) []string { return []string{"go", "test", "./..."} }
 		},
 		"file to other": func(r *outcomes.Run) { r.Files = map[string]string{"calc.go": base.Files["calc_test.go"]} },
 	}
@@ -143,8 +141,8 @@ func TestKey(t *testing.T) {
 // limit it ran under.
 func TestKeyLimitIsZero(t *testing.T) {
 	root := project(t)
-	run := func(argv func(limit func([]lang.Unit) time.Duration) []string) outcomes.Run {
-		return outcomes.Run{Root: root, Tree: scan(t, root), Command: outcomes.Of(argv)}
+	run := func(argv outcomes.Command) outcomes.Run {
+		return outcomes.Run{Root: root, Tree: scan(t, root), Command: argv}
 	}
 	limited := run(func(limit func([]lang.Unit) time.Duration) []string {
 		return []string{"go", "test", "-timeout", limit(nil).String(), "./..."}

@@ -165,7 +165,7 @@ func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.
 
 // UnitsOutcomeCommand is a units run's command in the outcome store.
 func UnitsOutcomeCommand(l lang.Language, c Config, units []lang.Unit) outcomes.Command {
-	return outcomes.Of(func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommandD(l, c, limit, units) })
+	return func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommandD(l, c, limit, units) }
 }
 
 // UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a

@@ -59,9 +59,9 @@ func TestStartKeepsReportsForTheNextCheck(t *testing.T) {
 	}
 }
 
-var mutago = outcomes.Of(func(func([]lang.Unit) time.Duration) []string {
+func mutago(func([]lang.Unit) time.Duration) []string {
 	return []string{"mutago", "--match=^(Add)$", "./calc"}
-})
+}
 
 // Without a fingerprint, a tree or a store, a check runs uncached: it
 // keeps nothing and finds nothing.
