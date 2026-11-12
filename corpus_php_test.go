@@ -288,3 +288,32 @@ func TestCorpusPHPEnds(t *testing.T) {
 		})
 	}
 }
+
+// A PHP checkpoint whose only change is a // comment is code-unchanged
+// (Q85, #540): PHP's shape comes through the exec prefix, Go's does not. A
+// docblock is code: that checkpoint is judged.
+func TestPHPCheckpointCodeUnchanged(t *testing.T) {
+	t.Parallel()
+	var base struct{ Files map[string]string }
+	readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
+	for _, c := range []struct {
+		name, old, new string
+		unchanged      bool
+	}{
+		{"line comment", "        return $a + $b;", "        // the sum\n        return $a + $b;", true},
+		{"docblock tag", "    public static function add", "    /** @group slow */\n    public static function add", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := gitRepo(t, base.Files)
+			decoyVendor(t, dir)
+			write(t, filepath.Join(dir, "src", "Calc.php"), strings.Replace(base.Files["src/Calc.php"], c.old, c.new, 1))
+
+			got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec, "TODD_MUTATION_TIMEOUT=10s")), dir, "HEAD")
+
+			if unchanged := got.Verdict == "allow" && got.Cause == "code-unchanged"; unchanged != c.unchanged {
+				t.Errorf("got %s %q (%s), want code-unchanged: %v", got.Verdict, got.Cause, got.Reason, c.unchanged)
+			}
+		})
+	}
+}
