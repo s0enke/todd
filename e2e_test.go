@@ -823,7 +823,7 @@ func TestAdd(t *testing.T) {
 		want       string // "todd allow: ..." = allow hint, else deny cause
 	}{
 		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, "todd allow: red · after: red"},
-		{"write green", "Write", map[string]any{"content": green + "\n"}, "todd allow: refactor · after: green"},
+		{"write green", "Write", map[string]any{"content": strings.Replace(green, "Add(2, 3)", "Add(3, 2)", 1)}, "todd allow: refactor · after: green"}, // code changes (Q85)
 		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
 			{"old_string": "!= 5", "new_string": "!= 7"},
 			{"old_string": "want 5", "new_string": "want 7"},

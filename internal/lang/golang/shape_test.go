@@ -166,6 +166,30 @@ func TestShapeSpreadAndAlias(t *testing.T) {
 	}
 }
 
+// An example's expected output is code (Q85): go test runs the example
+// and compares, as go/doc reads it. Its other comments are not.
+func TestShapeExampleOutput(t *testing.T) {
+	const example = "package calc_test\n\nimport \"fmt\"\n\nfunc ExampleAdd() {\n\t// adds\n\tfmt.Println(5)\n\t// Output: 5\n}\n"
+	base := shape(t, example).Funcs["ExampleAdd"].Body
+	for _, c := range []struct {
+		name, old, new string
+		code           bool
+	}{
+		{"output", "// Output: 5", "// Output: 6", true},
+		{"unordered", "// Output: 5", "// Unordered output: 5", true},
+		{"no output, so not run", "\t// Output: 5\n", "", true},
+		{"other comment", "// adds", "// prints the sum", false},
+	} {
+		if got := shape(t, strings.Replace(example, c.old, c.new, 1)).Funcs["ExampleAdd"].Body; (got != base) != c.code {
+			t.Errorf("%s: body changed %v, want %v", c.name, got != base, c.code)
+		}
+	}
+	empty := strings.Replace(example, "// Output: 5", "// Output:", 1)
+	if shape(t, empty).Funcs["ExampleAdd"].Body == shape(t, strings.Replace(empty, "\t// Output:\n", "", 1)).Funcs["ExampleAdd"].Body {
+		t.Error("an empty output runs the example, no output does not: want different bodies")
+	}
+}
+
 // Source that does not parse has no shape.
 func TestShapeBrokenSource(t *testing.T) {
 	if _, err := (Go{}).Shape([]byte("package")); err == nil {

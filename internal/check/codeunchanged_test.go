@@ -51,6 +51,29 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 	}
 }
 
+// A code-unchanged edit to a test file is ignored too (Q85, #538).
+func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": test,
+	})
+	conf := runner.LoadConfig()
+	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+
+	got := Check(golang.Go{}, conf, root, "calc_test.go", strings.Replace(test, "func TestAdd", "// TestAdd adds two ints.\nfunc TestAdd", 1))
+
+	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
+		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
+	}
+	if runs := toolRuns(t, conf.Metrics); runs != 0 {
+		t.Errorf("%d tool runs, want none", runs)
+	}
+}
+
 // A file that does not parse, before or after the edit, has no shape to
 // compare: the edit is judged as before.
 func TestCodeUnchangedNeedsParsingFiles(t *testing.T) {
