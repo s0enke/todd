@@ -37,7 +37,9 @@ func (p PHP) UnitsCommand(_ func([]lang.Unit) time.Duration, units []lang.Unit) 
 // tar of the JUnit report, the coverage XML per file and the project root
 // as the run saw it. ponytail: vendor/ and tests/ are hardcoded as no code.
 func (p PHP) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
-	argv := []string{"sh", "-c", `d=$(mktemp -d) && XDEBUG_MODE=coverage vendor/bin/codecept run --no-colors --xml "$d/junit.xml" ` + `-o 'coverage: {enabled: true, include: ["./*"], exclude: ["vendor/*", "tests/*"]}' --coverage-phpunit "$d/cov" "$@" >&2; ` + `pwd > "$d/root"; tar -C "$d" -cf - .; rm -rf "$d"`, "sh"}
+	argv := []string{"sh", "-c", `d=$(mktemp -d) && XDEBUG_MODE=coverage vendor/bin/codecept run --no-colors --xml "$d/junit.xml" ` +
+		`-o 'coverage: {enabled: true, include: ["./*"], exclude: ["vendor/*", "tests/*"]}' --coverage-phpunit "$d/cov" "$@" >&2; ` +
+		`pwd > "$d/root"; tar -C "$d" -cf - .; rm -rf "$d"`, "sh"}
 	if only != nil {
 		argv = append(argv, p.Suites+":/"+unitsFilter(only)+"/")
 	} else {
