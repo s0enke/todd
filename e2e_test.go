@@ -743,14 +743,11 @@ func TestProjectHooksMatchPluginHooks(t *testing.T) {
 		if v.Hooks == nil {
 			t.Fatalf("%s has no hooks", path)
 		}
-		d := v.Env["TODD_DEADLINE"]
-		if d == "" {
-			d = "9m"
+		c := runner.ConfigFrom([]string{"TODD_DEADLINE=" + v.Env["TODD_DEADLINE"]})
+		if c.Bad != nil {
+			t.Fatalf("%s: %v", path, c.Bad)
 		}
-		deadline, err := time.ParseDuration(d)
-		if err != nil {
-			t.Fatalf("%s: TODD_DEADLINE: %v", path, err)
-		}
+		deadline := c.Deadline
 		for _, s := range timeouts(v.Hooks["PreToolUse"]) {
 			if time.Duration(s)*time.Second <= deadline {
 				t.Errorf("%s: pre hook timeout %vs, want above the deadline %s", path, s, deadline)

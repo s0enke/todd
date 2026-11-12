@@ -38,13 +38,12 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	if c.Bad != nil {
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
-	limit, _ := time.ParseDuration(c.Deadline)
-	c.Until = time.Now().Add(limit)
+	c.Until = time.Now().Add(c.Deadline)
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	c = withRoot(c, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.Until) {
-		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline+"): raise it, and the hook's timeout above it")
+		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
 	return v
 }
@@ -306,8 +305,7 @@ func shadowUnits(l lang.Language, c runner.Config, root string, files map[string
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	limit, _ := time.ParseDuration(c.TestTimeout)
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(limit, dirtyTests(l, root, files)))
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, dirtyTests(l, root, files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && testOnly(l, root, files) {
@@ -435,8 +433,7 @@ func namedResult(l lang.Language, c runner.Config, root string, names []string) 
 		return 0, "", problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	limit, _ := time.ParseDuration(c.TestTimeout)
-	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(limit, names))
+	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, names))
 	if timedOut {
 		return lang.Amber, "timeout", ""
 	}
@@ -812,8 +809,8 @@ func testsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 			}
 		}
 	}
-	limit, err := time.ParseDuration(runner.UnitsLimit(c, units).UnitTimeout)
-	if !ran || err != nil {
+	limit := runner.UnitsLimit(c, units).UnitTimeout
+	if !ran || limit == 0 {
 		return l
 	}
 	return mutation.Running(l, slices.Sorted(maps.Keys(tests)), limit)
@@ -897,7 +894,7 @@ func covered(l lang.Language, c runner.Config, root, pkg, file, content string) 
 	_, exit, timedOut, err := c.Run(shadow, c.TestTimeout, argv)
 	switch {
 	case timedOut:
-		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.TestTimeout + ")"
+		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.TestTimeout.String() + ")"
 	case err != nil:
 		return nil, "todd could not run the coverage run (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
 	case exit != 0:

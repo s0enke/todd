@@ -33,14 +33,14 @@ func TestUnitsLimit(t *testing.T) {
 	c := ConfigFrom([]string{"TODD_TEST_TIMEOUT=15m"})
 	timed := []lang.Unit{{Test: "TestA", Elapsed: time.Second}, {Test: "TestB", Elapsed: 2 * time.Second}}
 
-	if got := UnitsLimit(c, timed); got.UnitTimeout != "16s" || got.TestTimeout != "15m" {
-		t.Errorf("timed units: runner timeout %q, watchdog %q; want 16s (2×3 s + 10 s), 15m", got.UnitTimeout, got.TestTimeout)
+	if got := UnitsLimit(c, timed); got.UnitTimeout != 16*time.Second || got.TestTimeout != 15*time.Minute {
+		t.Errorf("timed units: runner timeout %v, watchdog %v; want 16s (2×3 s + 10 s), 15m", got.UnitTimeout, got.TestTimeout)
 	}
 	slow := []lang.Unit{{Test: "TestA", Elapsed: 4 * time.Minute}, {Test: "TestB", Elapsed: 6 * time.Minute}}
-	if got := UnitsLimit(c, slow); got.UnitTimeout != "20m10s" || got.TestTimeout != "20m10s" {
-		t.Errorf("slow units: runner timeout %q, watchdog %q; want 20m10s (2×10 m + 10 s) for both", got.UnitTimeout, got.TestTimeout)
+	if got := UnitsLimit(c, slow); got.UnitTimeout != 20*time.Minute+10*time.Second || got.TestTimeout != 20*time.Minute+10*time.Second {
+		t.Errorf("slow units: runner timeout %v, watchdog %v; want 20m10s (2×10 m + 10 s) for both", got.UnitTimeout, got.TestTimeout)
 	}
-	if got := UnitsLimit(c, append(timed, lang.Unit{Test: "TestOld"})); got.UnitTimeout != "" {
-		t.Errorf("a unit not timed: runner timeout %q, want none (the plain timeout)", got.UnitTimeout)
+	if got := UnitsLimit(c, append(timed, lang.Unit{Test: "TestOld"})); got.UnitTimeout != 0 {
+		t.Errorf("a unit not timed: runner timeout %v, want none (the plain timeout)", got.UnitTimeout)
 	}
 }

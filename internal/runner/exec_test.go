@@ -99,15 +99,11 @@ func TestRunWithinKillsAfterGrace(t *testing.T) {
 	}
 }
 
-// Run stops the command 10s after timeout, the test runner's own timeout;
-// a timeout that does not parse is an error.
+// Run stops the command 10s after timeout, the test runner's own timeout.
 func TestRun(t *testing.T) {
-	out, exit, timedOut, err := Exec{}.Run(t.TempDir(), "0s", []string{"sh", "-c", "sleep 0.2; echo hi"})
+	out, exit, timedOut, err := Exec{}.Run(t.TempDir(), 0, []string{"sh", "-c", "sleep 0.2; echo hi"})
 	if string(out) != "hi\n" || exit != 0 || timedOut || err != nil {
 		t.Errorf("got %q, exit %d, timed out %v, error %v; want hi within the 10s grace", out, exit, timedOut, err)
-	}
-	if out, exit, timedOut, err := (Exec{}).Run(t.TempDir(), "soon", []string{"true"}); err == nil || out != nil || exit != 0 || timedOut {
-		t.Errorf("got %q, exit %d, timed out %v, error %v; want an error", out, exit, timedOut, err)
 	}
 }
 

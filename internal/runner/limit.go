@@ -26,9 +26,7 @@ func UnitsLimit(c Config, units []lang.Unit) Config {
 		sum += u.Elapsed
 	}
 	limit := Limit(sum)
-	c.UnitTimeout = limit.String()
-	if plain, _ := time.ParseDuration(c.TestTimeout); limit > plain {
-		c.TestTimeout = c.UnitTimeout
-	}
+	c.UnitTimeout = limit
+	c.TestTimeout = max(c.TestTimeout, limit)
 	return c
 }

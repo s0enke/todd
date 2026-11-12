@@ -57,7 +57,7 @@ func TestRefactorTestsRerunsLostMutants(t *testing.T) {
 				}
 			}
 			c := runner.LoadConfig()
-			c.TestTimeout = "60s"
+			c.TestTimeout = 60 * time.Second
 			edit := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"Add(2, 3) should be 5\")\n\t}\n}\n"
 
 			got := checkRefactor(l, c, root, "calc_test.go", edit)

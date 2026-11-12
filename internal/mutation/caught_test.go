@@ -114,7 +114,7 @@ func TestCaughtStoresMutantRuns(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
 	l, c := golang.Go{}, runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = "60s", t.TempDir(), t.TempDir()+"/metrics.jsonl"
+	c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, t.TempDir(), t.TempDir()+"/metrics.jsonl"
 	check := func() { // a new check's Q71 run of m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}

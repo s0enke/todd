@@ -83,7 +83,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, hangCalc)
 	c := runner.LoadConfig()
-	c.TestTimeout = "7m"
+	c.TestTimeout = 7 * time.Minute
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var limits []time.Duration
 	l := hangs{mu: &sync.Mutex{}, limits: &limits}
