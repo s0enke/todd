@@ -69,21 +69,17 @@ type Run struct {
 	Command     Command
 }
 
-// Command is a run's argv for a timeout; a timeout is never stored, so its
-// value is no input.
-type Command func(timeout string) []string
+// Command is a run's argv for a limit per call (Q84); a limit is never
+// stored, so its value is no input.
+type Command func(limit func([]lang.Unit) time.Duration) []string
 
-// Of is the Command of a run whose argv takes a limit per call (Q84): the
-// limit 0, as no limit is an input.
+// Of is the Command of argv.
 func Of(argv func(limit func([]lang.Unit) time.Duration) []string) Command {
-	return func(string) []string { return argv(func([]lang.Unit) time.Duration { return 0 }) }
+	return argv
 }
 
-// anyTimeout stands in for the timeout in the key's command.
-const anyTimeout = "TIMEOUT"
-
 // Key identifies the run: a hash over each input, length-prefixed so no
-// two inputs run into each other.
+// two inputs run into each other. The command gets the limit 0.
 func (r Run) Key() [32]byte {
 	tree := Tree{}
 	maps.Copy(tree, r.Tree)
@@ -103,7 +99,7 @@ func (r Run) Key() [32]byte {
 		field(kv)
 	}
 	field("command")
-	for _, a := range r.Command(anyTimeout) {
+	for _, a := range r.Command(func([]lang.Unit) time.Duration { return 0 }) {
 		field(a)
 	}
 	return [32]byte(h.Sum(nil))
