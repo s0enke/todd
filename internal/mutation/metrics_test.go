@@ -14,8 +14,9 @@ import (
 )
 
 // Each pass-2 mutant that meets tests gets a metrics line: where it is, how
-// many units it met, whether it survived and how long its runs took, so the
-// survivors that cost the most runs can be named (#402).
+// many units it met, whether it survived, the test that detected it and how
+// long its runs took, so the survivors that cost the most runs can be named
+// (#402), and the hook can point at a unit test to write (#250).
 func TestPass2MutantMetricsLine(t *testing.T) {
 	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
 	root := fixture.Committed(t, map[string]string{
@@ -26,8 +27,8 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	mutants := []lang.Mutant{
-		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"},
-		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n"},
+		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n", ID: "m4"},
+		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n", ID: "m8"},
 	}
 
 	if _, problem := SurvivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, mutants); problem != "" {
@@ -39,13 +40,15 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
-	got := map[int]bool{} // line -> survived
+	got := map[int]bool{}  // line -> survived
+	by := map[int]string{} // line -> its ID, the package and test that detected it
 	for d := json.NewDecoder(f); d.More(); {
 		var rec struct {
-			Msg, File, Mutator string
-			Line, Units        int
-			Survived           bool
-			Ms                 *int64
+			Msg, File, Mutator, Package, Test string
+			ID                                string
+			Line, Units                       int
+			Survived                          bool
+			Ms                                *int64
 		}
 		if err := d.Decode(&rec); err != nil {
 			t.Fatal(err)
@@ -57,9 +60,13 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 			t.Errorf("line %+v, want calc.go, arithmetic/base, 1 unit and ms > 0 (a run takes time)", rec)
 		}
 		got[rec.Line] = rec.Survived
+		by[rec.Line] = rec.ID + " " + rec.Package + " " + rec.Test
 	}
 	if len(got) != 2 || got[4] || !got[8] {
 		t.Errorf("pass 2 mutant lines (line -> survived) %v, want 4 detected and 8 survived", got)
+	}
+	if by[4] != "m4 example.com/calc TestAdd" || by[8] != "m8  " {
+		t.Errorf("detected by (line -> ID package test) %q, want m4 by TestAdd and m8 by none", by)
 	}
 }
 
