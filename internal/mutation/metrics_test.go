@@ -27,8 +27,8 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	mutants := []lang.Mutant{
-		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"},
-		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n"},
+		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n", ID: "m4"},
+		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n", ID: "m8"},
 	}
 
 	if _, problem := SurvivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, mutants); problem != "" {
@@ -41,10 +41,11 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 	}
 	defer func() { _ = f.Close() }()
 	got := map[int]bool{}  // line -> survived
-	by := map[int]string{} // line -> package and test that detected it
+	by := map[int]string{} // line -> its ID, the package and test that detected it
 	for d := json.NewDecoder(f); d.More(); {
 		var rec struct {
 			Msg, File, Mutator, Package, Test string
+			ID                                string
 			Line, Units                       int
 			Survived                          bool
 			Ms                                *int64
@@ -59,13 +60,13 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 			t.Errorf("line %+v, want calc.go, arithmetic/base, 1 unit and ms > 0 (a run takes time)", rec)
 		}
 		got[rec.Line] = rec.Survived
-		by[rec.Line] = rec.Package + " " + rec.Test
+		by[rec.Line] = rec.ID + " " + rec.Package + " " + rec.Test
 	}
 	if len(got) != 2 || got[4] || !got[8] {
 		t.Errorf("pass 2 mutant lines (line -> survived) %v, want 4 detected and 8 survived", got)
 	}
-	if by[4] != "example.com/calc TestAdd" || by[8] != " " {
-		t.Errorf("detected by (line -> package test) %q, want 4 by TestAdd and 8 by none", by)
+	if by[4] != "m4 example.com/calc TestAdd" || by[8] != "m8  " {
+		t.Errorf("detected by (line -> ID package test) %q, want m4 by TestAdd and m8 by none", by)
 	}
 }
 

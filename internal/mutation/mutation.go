@@ -269,7 +269,7 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 			return nil, problems[i]
 		}
 		if !plans[i].Skip {
-			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "units", len(fulls[i].Among), "survived", survives[i], "package", detected[i][0], "test", detected[i][1], "ms", took[i].Milliseconds())
+			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "units", len(fulls[i].Among), "survived", survives[i], "package", detected[i][0], "test", detected[i][1], "ms", took[i].Milliseconds())
 		}
 		if survives[i] {
 			left = append(left, m)
