@@ -236,7 +236,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	}
 	// Every production file changed since HEAD, not only this one: the
 	// others may have changed while the tests stayed red (#134).
-	files := cycle.ChangedProduction(l, root, file, content)
+	files := cycle.ChangedProduction(l, root, "HEAD", file, content)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
 	scope, problem := cycle.ScopeOf(l, root, file, content)

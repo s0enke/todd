@@ -38,9 +38,9 @@ func (s Scope) Changed(m lang.Mutant) bool {
 // file set to content. Files count in path order.
 func ScopeOf(l lang.Language, root, file, content string) (Scope, string) {
 	s := Scope{Packages: map[string]Target{}, Lines: map[string]map[int]bool{}}
-	files := ChangedProduction(l, root, file, content)
+	files := ChangedProduction(l, root, "HEAD", file, content)
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		changed, problem := ChangedLines(root, f, files[f])
+		changed, problem := ChangedLines(root, "HEAD", f, files[f])
 		if problem != "" {
 			return Scope{}, problem
 		}

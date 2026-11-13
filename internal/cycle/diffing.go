@@ -39,7 +39,7 @@ func Diffing(l lang.Language, root string, files map[string]string) (lang.Langua
 	if !ok {
 		return l, files
 	}
-	heads, added := Heads(root, files)
+	heads, added := Heads(root, "HEAD", files)
 	out := maps.Clone(files)
 	for f, head := range heads {
 		out[filepath.Join(".todd-base", f)] = head
