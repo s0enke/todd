@@ -101,3 +101,29 @@ func TestSameCode(t *testing.T) {
 		})
 	}
 }
+
+// An edit keeps the code when the file it changes keeps its shape (Q85). A
+// file the go tool never builds is data a test may read, and a new file has
+// no shape to keep.
+func TestCodeUnchangedBy(t *testing.T) {
+	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	root := t.TempDir()
+	fixture.WriteFile(t, filepath.Join(root, "calc.go"), calc)
+	fixture.WriteFile(t, filepath.Join(root, "testdata/calc.go"), calc)
+	comment := strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1)
+	for _, c := range []struct {
+		name, file, content string
+		want                bool
+	}{
+		{"comment", "calc.go", comment, true},
+		{"body", "calc.go", strings.Replace(calc, "a + b", "b + a", 1), false},
+		{"unbuilt", "testdata/calc.go", comment, false},
+		{"new file", "mul.go", comment, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := CodeUnchangedBy(golang.Go{}, root, c.file, c.content); got != c.want {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
+	}
+}

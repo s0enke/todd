@@ -69,3 +69,10 @@ func Unbuilt(l lang.Language, path string) bool {
 	u, ok := l.(lang.Unbuilt)
 	return ok && u.Unbuilt(path)
 }
+
+// CodeUnchangedBy says an edit of file, relative to root, to content
+// changes no code (Q85): the file keeps its shape and is built (lang.Unbuilt).
+func CodeUnchangedBy(l lang.Language, root, file, content string) bool {
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: none
+	return !Unbuilt(l, file) && SameCode(l, old, []byte(content))
+}
