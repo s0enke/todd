@@ -283,7 +283,7 @@ func TestOf(t *testing.T) {
 				got := Of(k, cfg, root, file, c.content)
 
 				ran := runs(t, k.log)
-				if got.Verdict != c.verdict || got.Cause != c.cause || c.runs != nil && !slices.Equal(ran, c.runs) && !(len(c.runs) == 0 && ran == nil) {
+				if got.Verdict != c.verdict || got.Cause != c.cause || c.runs != nil && !slices.Equal(ran, c.runs) {
 					t.Errorf("got %s %q (%s), runs %v; want %s %q, runs %v", got.Verdict, got.Cause, got.Reason, ran, c.verdict, c.cause, c.runs)
 				}
 			}
