@@ -12,9 +12,9 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 )
 
-// Of are the mutants that no test detected before a test edit that
-// only adds tests and an added test detects after it (Q58, #97), in the
-// code the added tests ran (for a new file: all the package's tests).
+// Of are the mutants that no test detected before a test edit that only
+// adds tests and an added test detects after it (Q58, #97), in the code the
+// added tests ran (for a new file: all the package's tests).
 func Of(l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
 	cov, problem := runner.UnitsMap(l, c, root, after)
