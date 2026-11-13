@@ -313,7 +313,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 func addedKills(l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
 	cov, problem := runner.UnitsMap(l, c, root, after)
-	targets, sources := testedit.RanTargets(l, root, cov, file, content)
+	targets, sources := testedit.AddedTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	if tests == nil { // a new file: all its tests are added
 		now, _ := l.Tests([]byte(content)) // parses: its tests ran
