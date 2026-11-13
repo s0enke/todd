@@ -1,3 +1,6 @@
+// Package weakened judges a test edit after which the tests are red (Q71):
+// which mutants the tests it changed caught before it that no passing test
+// catches after it.
 package weakened
 
 import (
