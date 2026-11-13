@@ -152,3 +152,9 @@ func RanTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 	}
 	return targets, sources
 }
+
+// AddedTargets are the targets of a test edit that only adds tests (Q58):
+// for now those of RanTargets.
+func AddedTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
+	return RanTargets(l, root, cov, file, content)
+}
