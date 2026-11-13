@@ -18,8 +18,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if kind == lang.Other {
 		return judge.Allow("other")
 	}
-	unchanged := cycle.CodeUnchangedBy(l, root, file, content)
-	if unchanged {
+	if cycle.CodeUnchangedBy(l, root, file, content) {
 		return judge.Allow("code-unchanged")
 	}
 	if kind == lang.Test {
