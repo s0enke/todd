@@ -109,7 +109,8 @@ func CodeClean(l lang.Language, root, base string) bool {
 }
 
 // ChangedFiles maps each file of this kind that differs from base or is new
-// and not ignored (as on disk; without git or a base: none) to its content.
+// and not ignored (as on disk; without git: none; without a base: only the
+// new ones) to its content.
 func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string]string {
 	var out []byte
 	for _, args := range [][]string{
@@ -135,8 +136,8 @@ func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string
 }
 
 // ChangedProduction maps each production file that differs from base or is
-// new and not ignored (as on disk; without git or a base: none) to its
-// content, and file to the new content.
+// new and not ignored (as on disk; without git: none; without a base: only
+// the new ones) to its content, and file to the new content.
 func ChangedProduction(l lang.Language, root string, base string, file string, content string) map[string]string {
 	files := ChangedFiles(l, root, base, lang.Production)
 	files[filepath.Clean(file)] = content
