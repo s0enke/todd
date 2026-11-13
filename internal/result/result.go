@@ -47,10 +47,10 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, "HEAD", files)))
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, c.Base, files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
-	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, "HEAD", files) {
+	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, c.Base, files) {
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
