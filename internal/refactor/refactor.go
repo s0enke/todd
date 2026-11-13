@@ -1,3 +1,6 @@
+// Package refactor judges a test edit after which the tests pass (Q56): a
+// refactor step if they passed before it too and still detect every mutant
+// they detected before.
 package refactor
 
 import (
