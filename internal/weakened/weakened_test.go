@@ -152,6 +152,7 @@ func project(t *testing.T) (root, log string) {
 func config() runner.Config {
 	c := runner.LoadConfig()
 	c.TestTimeout = 10 * time.Second
+	c.Base = "HEAD"
 	return c
 }
 
