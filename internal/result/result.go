@@ -47,10 +47,10 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, files)))
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, "HEAD", files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
-	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, files) {
+	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, "HEAD", files) {
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
@@ -90,10 +90,7 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 	return s.Result, s.Cause, problem
 }
 
-// DirtyTests names the tests in every test file that differs from git HEAD
-// or is new (Q59), with files (relative path -> content) set.
-func DirtyTests(l lang.Language, root string, files map[string]string) []string {
-	base := "HEAD"
+func DirtyTests(l lang.Language, root string, base string, files map[string]string) []string {
 	changed := cycle.ChangedFiles(l, root, base, lang.Test)
 	maps.Copy(changed, files)
 	var names []string
@@ -104,10 +101,7 @@ func DirtyTests(l lang.Language, root string, files map[string]string) []string 
 	return names
 }
 
-// TestOnly: no production file differs from git HEAD, with files set. Then
-// the dirty tests are the affected tests (ADR 0007, #187).
-func TestOnly(l lang.Language, root string, files map[string]string) bool {
-	base := "HEAD"
+func TestOnly(l lang.Language, root, base string, files map[string]string) bool {
 	for f := range files {
 		if l.Classify(f) == lang.Production {
 			return false

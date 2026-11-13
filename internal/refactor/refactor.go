@@ -27,12 +27,12 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 	pkg := filepath.Dir(file)
 	var before lang.Result
 	var cause, problem string
-	if result.TestOnly(l, root, nil) {
+	if result.TestOnly(l, root, "HEAD", nil) {
 		// The package's tests, old version: they include the dirty tests and
 		// are what the mutants run, so they also time the per-mutant timeout.
 		var names []string
 		names, problem = packageTests(l, root, pkg)
-		names = append(names, result.DirtyTests(l, root, nil)...)
+		names = append(names, result.DirtyTests(l, root, "HEAD", nil)...)
 		switch {
 		case problem != "":
 		case len(names) == 0: // no affected test: green without a run

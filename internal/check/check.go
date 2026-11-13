@@ -239,7 +239,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	files := cycle.ChangedProduction(l, root, "HEAD", file, content)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
-	scope, problem := cycle.ScopeOf(l, root, file, content)
+	scope, problem := cycle.ScopeOf(l, root, "HEAD", file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -255,7 +255,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	}
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
-	dl, mutated := cycle.Diffing(l, root, files)
+	dl, mutated := cycle.Diffing(l, root, "HEAD", files)
 	run := mutation.Selecting(dl, func(pkg string, funcs []string) lang.Language {
 		return mutation.TestsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
 	})

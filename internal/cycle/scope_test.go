@@ -58,7 +58,7 @@ func Sub(a, b int) int {
 		t.Run(c.name, func(t *testing.T) {
 			dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": calc})
 
-			got, problem := ScopeOf(golang.Go{}, dir, c.file, c.content)
+			got, problem := ScopeOf(golang.Go{}, dir, "HEAD", c.file, c.content)
 
 			if problem != "" {
 				t.Fatal(problem)
@@ -97,7 +97,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got, problem := ScopeOf(golang.Go{}, dir, "calc/calc.go", c.calc)
+			got, problem := ScopeOf(golang.Go{}, dir, "HEAD", "calc/calc.go", c.calc)
 
 			if problem != "" {
 				t.Fatal(problem)
@@ -114,7 +114,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 func TestScopeOfUnparseable(t *testing.T) {
 	dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n\nfunc Add(\n"})
 
-	got, problem := ScopeOf(golang.Go{}, dir, "calc/calc.go", "package calc\n\nfunc Add(a\n")
+	got, problem := ScopeOf(golang.Go{}, dir, "HEAD", "calc/calc.go", "package calc\n\nfunc Add(a\n")
 
 	if problem != "" {
 		t.Fatal(problem)
@@ -129,7 +129,7 @@ func TestScopeOfProblem(t *testing.T) {
 	dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
-	if _, problem := ScopeOf(golang.Go{}, dir, "calc/calc.go", "package calc\n\nvar x = 1\n"); problem == "" {
+	if _, problem := ScopeOf(golang.Go{}, dir, "HEAD", "calc/calc.go", "package calc\n\nvar x = 1\n"); problem == "" {
 		t.Error("want a problem when the diff cannot be made")
 	}
 }
@@ -167,7 +167,7 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 	calc := "package calc\n\nfunc Mul(a, b int) int { return a * b }\n"
 	dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": calc})
 
-	got, problem := ScopeOf(golang.Go{}, dir, "calc/calc.go", strings.Replace(calc, "a * b", "b * a", 1))
+	got, problem := ScopeOf(golang.Go{}, dir, "HEAD", "calc/calc.go", strings.Replace(calc, "a * b", "b * a", 1))
 
 	if problem != "" {
 		t.Fatal(problem)
