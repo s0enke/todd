@@ -154,3 +154,79 @@ type slowCoverage struct{ golang.Go }
 func (slowCoverage) Coverage(string, []string) ([]string, string) {
 	return []string{"sleep", "5"}, "cover.out"
 }
+
+// profiled is Go whose coverage run writes profile and records the tests it
+// runs in tests, and whose coverage map is cov.
+type profiled struct {
+	golang.Go
+	profile, cov string
+	tests        *[]string
+}
+
+func (p profiled) Coverage(_ string, tests []string) ([]string, string) {
+	*p.tests = tests
+	return []string{"sh", "-c", `printf %s "$1" > .todd-cover.out`, "sh", p.profile}, ".todd-cover.out"
+}
+
+func (p profiled) Units(time.Duration, []lang.Unit) *lang.Analysis {
+	return &lang.Analysis{Argv: []string{"sh", "-c", `printf %s "$1"`, "sh", p.cov}}
+}
+
+// Changed tests that ran none of the package's code cover none of its
+// functions (#484): an empty list, not nil, which is the whole package.
+func TestCoveredNone(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n",
+	})
+	var tests []string
+
+	funcs, problem := Covered(profiled{profile: "mode: set\n", tests: &tests}, runner.LoadConfig(), root, ".", "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { t.Log() }\n")
+
+	if problem != "" || funcs == nil || len(funcs) != 0 {
+		t.Errorf("got %#v, problem %q; want none, not nil", funcs, problem)
+	}
+}
+
+// The coverage run names the changed tests sorted: the same edit, the same
+// command (#347).
+func TestCoveredSortsTests(t *testing.T) {
+	var old, edit string
+	for _, name := range []string{"TestE", "TestD", "TestC", "TestB", "TestA"} {
+		old += "\nfunc " + name + "(t *testing.T) {}\n"
+		edit += "\nfunc " + name + "(t *testing.T) { t.Log() }\n"
+	}
+	head := "package calc\n\nimport \"testing\"\n"
+	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc_test.go": head + old})
+	var tests []string
+
+	_, problem := Covered(profiled{profile: "mode: set\n", tests: &tests}, runner.LoadConfig(), root, ".", "calc_test.go", head+edit)
+
+	if want := []string{"TestA", "TestB", "TestC", "TestD", "TestE"}; problem != "" || !slices.Equal(tests, want) {
+		t.Errorf("ran %v, problem %q; want %v", tests, problem, want)
+	}
+}
+
+// A changed helper of one line reaches the tests that ran it (#298), as a
+// longer one does: TestSub runs two, TestAdd does not.
+func TestCoveredChangedOneLineHelper(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	tests := func(two string) string {
+		return "package calc\n\nimport \"testing\"\n\nfunc two() int { return " + two + " }\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n\nfunc TestSub(t *testing.T) {\n\t_ = Sub(3, two())\n}\n"
+	}
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
+		"calc_test.go": tests("2"),
+	})
+	cov := `{"Units":[{"Package":"example.com/calc","Test":"TestAdd","Ran":[{"File":"calc.go","From":3,"To":5}]},` +
+		`{"Package":"example.com/calc","Test":"TestSub","Ran":[{"File":"calc.go","From":7,"To":9},{"File":"calc_test.go","From":5,"To":5}]}],"Packages":{"example.com/calc":"."}}`
+	var ran []string
+
+	_, problem := Covered(profiled{profile: "mode: set\n", cov: cov, tests: &ran}, runner.LoadConfig(), root, ".", "calc_test.go", tests("1 + 1"))
+
+	if problem != "" || !slices.Equal(ran, []string{"TestSub"}) {
+		t.Errorf("ran %v, problem %q; want [TestSub]", ran, problem)
+	}
+}
