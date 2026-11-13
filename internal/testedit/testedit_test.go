@@ -245,3 +245,69 @@ func TestRanTargetsTestOnlyPackage(t *testing.T) {
 		})
 	}
 }
+
+// A changed test keeps RanTargets in every package it ran (Q56, Q71), also
+// in a package with production code: only added tests stay in their own
+// (Q87).
+func TestRanTargetsChangedTestEveryPackage(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
+	writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
+	writeFile(t, filepath.Join(root, "calc_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n")
+	cov := lang.CoverageMap{
+		Packages: map[string]string{"example.com/calc": "."},
+		Units:    []lang.Unit{{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}, {File: "neg/neg.go", From: 4, To: 4}}}},
+	}
+
+	targets, _ := RanTargets(golang.Go{}, root, cov, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { t.Log() }\n")
+
+	if len(targets) != 2 || !slices.Equal(targets["."].Funcs, []string{"Add"}) || !slices.Equal(targets["neg"].Funcs, []string{"Neg"}) {
+		t.Errorf("got %v, want Add in . and Neg in neg", targets)
+	}
+}
+
+// AddedTargets are the functions the added tests ran in their own package
+// only (Q87), a package in a subdir too; in a package without production
+// code, in every package, as RanTargets (#180).
+func TestAddedTargets(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n")
+	writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
+	old := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
+	writeFile(t, filepath.Join(root, "calc_test.go"), old)
+	negOld := "package neg\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
+	writeFile(t, filepath.Join(root, "neg", "neg_test.go"), negOld)
+	e2e := "package e2e\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
+	writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e)
+	both := []lang.Block{{File: "calc.go", From: 8, To: 8}, {File: "neg/neg.go", From: 4, To: 4}}
+	added := "\nfunc TestSub(t *testing.T) {}\n"
+	for _, c := range []struct {
+		name, file, content string
+		ran                 []lang.Block
+		want                map[string][]string
+	}{
+		{"its own package and another", "calc_test.go", old + added, both, map[string][]string{".": {"Sub"}}},
+		{"its own package in a subdir and another", filepath.Join("neg", "neg_test.go"), negOld + added, both, map[string][]string{"neg": {"Neg"}}},
+		{"only another package", "calc_test.go", old + added, []lang.Block{{File: "neg/neg.go", From: 4, To: 4}}, map[string][]string{}},
+		{"a package without production code", filepath.Join("e2e", "e2e_test.go"), e2e + added, both, map[string][]string{".": {"Sub"}, "neg": {"Neg"}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pkg := map[string]string{"calc_test.go": "example.com/calc", filepath.Join("neg", "neg_test.go"): "example.com/calc/neg", filepath.Join("e2e", "e2e_test.go"): "example.com/calc/e2e"}[c.file]
+			cov := lang.CoverageMap{
+				Packages: map[string]string{"example.com/calc": ".", "example.com/calc/neg": "neg", "example.com/calc/e2e": "e2e"},
+				Units:    []lang.Unit{{Package: pkg, Test: "TestSub", Ran: c.ran}},
+			}
+
+			targets, _ := AddedTargets(golang.Go{}, root, cov, c.file, c.content)
+
+			if len(targets) != len(c.want) {
+				t.Fatalf("got %v, want %v", targets, c.want)
+			}
+			for dir, funcs := range c.want {
+				if !slices.Equal(targets[dir].Funcs, funcs) {
+					t.Errorf("%s: got %v, want %v", dir, targets[dir].Funcs, funcs)
+				}
+			}
+		})
+	}
+}
