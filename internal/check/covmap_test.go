@@ -106,8 +106,10 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
 	fixture.WriteFile(t, filepath.Join(root, ".env"), "SECRET=x\n")
+	c := runner.LoadConfig()
+	c.Base = "HEAD"
 
-	headMap(golang.Go{}, runner.LoadConfig(), root)
+	headMap(golang.Go{}, c, root)
 
 	if head, ok := covcache.LoadHead(root); !ok || head.Tree.Files[".env"] == "" {
 		t.Errorf("map of HEAD (found %v) has files %v, want .env among them", ok, head.Tree.Files)
