@@ -41,6 +41,7 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	}
 	c.Until = time.Now().Add(c.Deadline)
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+	c.Base = "HEAD"
 	c = withRoot(c, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.Until) {
@@ -92,11 +93,11 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 // changed test file, as an edit to a git worktree of the base. ponytail: a
 // deleted test file and dirty files of other kinds are not in that worktree.
 func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict {
-	tests := cycle.ChangedFiles(l, root, "HEAD", lang.Test)
+	tests := cycle.ChangedFiles(l, root, c.Base, lang.Test)
 	if len(tests) == 0 {
 		return judge.Allow("green")
 	}
-	base, done, problem := worktree(root, "HEAD")
+	base, done, problem := worktree(root, c.Base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -174,8 +175,8 @@ func copyIgnored(l lang.Language, root, dst string) {
 // red, as a test of missing code is.
 func baseGreen(l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
-	for f := range cycle.ChangedFiles(l, root, "HEAD", lang.Production) {
-		show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(f)) // from root, not the repo's top
+	for f := range cycle.ChangedFiles(l, root, c.Base, lang.Production) {
+		show := exec.Command("git", "show", c.Base+":./"+filepath.ToSlash(f)) // from root, not the repo's top
 		show.Dir = root
 		head, _ := show.Output() // a new file: none
 		base[f] = string(head)
@@ -236,10 +237,10 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	}
 	// Every production file changed since HEAD, not only this one: the
 	// others may have changed while the tests stayed red (#134).
-	files := cycle.ChangedProduction(l, root, "HEAD", file, content)
+	files := cycle.ChangedProduction(l, root, c.Base, file, content)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
-	scope, problem := cycle.ScopeOf(l, root, "HEAD", file, content)
+	scope, problem := cycle.ScopeOf(l, root, c.Base, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -255,7 +256,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	}
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
-	dl, mutated := cycle.Diffing(l, root, "HEAD", files)
+	dl, mutated := cycle.Diffing(l, root, c.Base, files)
 	run := mutation.Selecting(dl, func(pkg string, funcs []string) lang.Language {
 		return mutation.TestsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
 	})
@@ -273,7 +274,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
 func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	if cycle.CodeClean(l, root, "HEAD") {
+	if cycle.CodeClean(l, root, c.Base) {
 		_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259)
 	}
 	after, problem := result.State(l, c, root, map[string]string{file: content}, false)
