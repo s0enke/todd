@@ -154,7 +154,21 @@ func RanTargets(l lang.Language, root string, cov lang.CoverageMap, file, conten
 }
 
 // AddedTargets are the targets of a test edit that only adds tests (Q58):
-// for now those of RanTargets.
+// those of RanTargets in the added tests' own package dir only (Q87). A dir
+// without production code (todd's root tests, e2e/, PHP's tests/) keeps all
+// of them, as RanTargets (#180).
 func AddedTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
-	return RanTargets(l, root, cov, file, content)
+	targets, sources := RanTargets(l, root, cov, file, content)
+	dir := filepath.Dir(file)
+	entries, _ := os.ReadDir(filepath.Join(root, dir)) // unreadable: no production code
+	for _, e := range entries {
+		if !e.IsDir() && l.Classify(filepath.Join(dir, e.Name())) == lang.Production {
+			own := map[string]cycle.Target{}
+			if t, ok := targets[dir]; ok {
+				own[dir] = t
+			}
+			return own, sources
+		}
+	}
+	return targets, sources
 }
