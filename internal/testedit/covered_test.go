@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// covered mutates the whole package (nil), with no coverage run, for an
+// Covered mutates the whole package (nil), with no coverage run, for an
 // edit to more than tests (#81): a helper or a directive outside the tests
 // other files' tests may use; or a new file.
 func TestCoveredWholePackage(t *testing.T) {

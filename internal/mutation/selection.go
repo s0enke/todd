@@ -26,7 +26,7 @@ func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content str
 	return TestsRunningIn(l, c, cov, root, pkg, file, content, funcs)
 }
 
-// TestsRunningIn is testsRunning with the coverage map cov, e.g. of the
+// TestsRunningIn is TestsRunning with the coverage map cov, e.g. of the
 // tree after a production edit (#496): a test the cycle added may run only
 // there.
 func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
