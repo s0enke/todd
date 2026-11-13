@@ -1,0 +1,90 @@
+package mutation
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
+)
+
+// TestsRunning is l with mutation runs of only the tests that ran funcs,
+// per the coverage map, and the tests the edit of file changes or adds
+// (#497): no other test runs a mutant of funcs. Of those, only the tests a
+// mutation run of package dir pkg can run: the package's own, or any with
+// lang.CrossTester (#477). Each mutant stops after pass two's limit for all
+// those tests (Q82), not mutago's limit from the shorter run of the
+// selected tests. It is l if the map fails (it only saves time), one of
+// those tests has no time in it or none ran funcs.
+func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
+	cov, _ := runner.UnitsMap(l, c, root, nil)
+	return TestsRunningIn(l, c, cov, root, pkg, file, content, funcs)
+}
+
+// TestsRunningIn is TestsRunning with the coverage map cov, e.g. of the
+// tree after a production edit (#496): a test the cycle added may run only
+// there.
+func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
+	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
+	if x, ok := l.(lang.CrossTester); ok {
+		runs = func(p string) bool { return x.MutationRuns(pkg, cov.Packages[p]) }
+	}
+	of, edited := testedit.EditedTests(cov, file, root, l, content)
+	tests := map[string]bool{}
+	if runs(of) { // tests the run of pkg cannot run never run here
+		for _, name := range edited {
+			tests[name] = true
+		}
+	}
+	var units []lang.Unit
+	ran := false
+	for _, u := range cov.Units {
+		if !runs(u.Package) {
+			continue
+		}
+		units = append(units, u)
+		for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+			if filepath.Dir(f) != pkg || l.Classify(f) != lang.Production {
+				continue
+			}
+			src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
+			names, _ := l.ChangedFuncs(src, lines)
+			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
+				top, _, _ := strings.Cut(u.Test, "/")
+				tests[top], ran = true, true
+			}
+		}
+	}
+	limit := runner.UnitsLimit(c, units).UnitTimeout
+	if !ran || limit == 0 {
+		return l
+	}
+	return Running(l, slices.Sorted(maps.Keys(tests)), limit)
+}
+
+// Selecting is selecting with l and pick if l can run only some tests;
+// otherwise it is l, whose other abilities a wrapper would hide (PHP's
+// vendor folder).
+func Selecting(l lang.Language, pick func(pkg string, funcs []string) lang.Language) lang.Language {
+	if _, ok := l.(lang.TestsMutator); !ok {
+		return l
+	}
+	return selecting{l, pick}
+}
+
+// selecting is a language adapter whose mutation run of a package's
+// functions is pick's for them (#497): a run of several packages picks its
+// tests per package.
+type selecting struct {
+	lang.Language
+	pick func(pkg string, funcs []string) lang.Language
+}
+
+func (s selecting) Mutation(pkg string, funcs []string) ([]string, string) {
+	return s.pick(pkg, funcs).Mutation(pkg, funcs)
+}

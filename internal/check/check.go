@@ -3,14 +3,12 @@ package check
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -265,8 +263,8 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
 	dl, mutated := cycle.Diffing(l, root, files)
-	run := testsSelecting(dl, func(pkg string, funcs []string) lang.Language {
-		return testsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
+	run := mutation.Selecting(dl, func(pkg string, funcs []string) lang.Language {
+		return mutation.TestsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
 	})
 	left, problem := mutation.SurvivorsWith(l, run, c, root, files, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
@@ -365,8 +363,8 @@ func addedKills(l lang.Language, c runner.Config, root, file, content string) ([
 	}
 	var was []lang.Mutant
 	if problem == "" {
-		run := testsSelecting(l, func(pkg string, funcs []string) lang.Language {
-			return testsRunning(l, c, root, pkg, file, content, funcs)
+		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
+			return mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
 		})
 		was, problem = mutation.PassOne(targets, l, run, c, root, sources, func(lang.Mutant) bool { return true })
 	}
@@ -438,7 +436,7 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 		// No tests before the edit: they detected no mutant, none is lost.
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	funcs, problem := covered(l, c, root, pkg, file, content)
+	funcs, problem := testedit.Covered(l, c, root, pkg, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -450,7 +448,7 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 	// rest, if any.
 	run := l
 	if funcs != nil {
-		run = testsRunning(l, c, root, pkg, file, content, funcs)
+		run = mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
 	}
 	missed, problem := mutation.Set(l, run, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
 	if problem != "" {
@@ -485,7 +483,7 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 	}
 	run = l
 	if holding != nil {
-		run = testsRunning(l, c, root, pkg, file, content, holding)
+		run = mutation.TestsRunning(l, c, root, pkg, file, content, holding)
 	}
 	was, problem := mutation.Set(l, run, c, l.ParseMutation, root, pkg, nil, holding)
 	if problem == "" {
@@ -495,158 +493,6 @@ func checkRefactor(l lang.Language, c runner.Config, root, file, content string)
 		return judge.Denied("todd-error", problem)
 	}
 	return judge.RefactorTests(missed, was)
-}
-
-// testsRunning is l with mutation runs of only the tests that ran funcs,
-// per the coverage map, and the tests the edit of file changes or adds
-// (#497): no other test runs a mutant of funcs. Of those, only the tests a
-// mutation run of package dir pkg can run: the package's own, or any with
-// lang.CrossTester (#477). Each mutant stops after pass two's limit for all
-// those tests (Q82), not mutago's limit from the shorter run of the
-// selected tests. It is l if the map fails (it only saves time), one of
-// those tests has no time in it or none ran funcs.
-func testsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
-	cov, _ := runner.UnitsMap(l, c, root, nil)
-	return testsRunningIn(l, c, cov, root, pkg, file, content, funcs)
-}
-
-// testsRunningIn is testsRunning with the coverage map cov, e.g. of the
-// tree after a production edit (#496): a test the cycle added may run only
-// there.
-func testsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
-	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
-	if x, ok := l.(lang.CrossTester); ok {
-		runs = func(p string) bool { return x.MutationRuns(pkg, cov.Packages[p]) }
-	}
-	of, edited := testedit.EditedTests(cov, file, root, l, content)
-	tests := map[string]bool{}
-	if runs(of) { // tests the run of pkg cannot run never run here
-		for _, name := range edited {
-			tests[name] = true
-		}
-	}
-	var units []lang.Unit
-	ran := false
-	for _, u := range cov.Units {
-		if !runs(u.Package) {
-			continue
-		}
-		units = append(units, u)
-		for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
-			if filepath.Dir(f) != pkg || l.Classify(f) != lang.Production {
-				continue
-			}
-			src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
-			names, _ := l.ChangedFuncs(src, lines)
-			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
-				top, _, _ := strings.Cut(u.Test, "/")
-				tests[top], ran = true, true
-			}
-		}
-	}
-	limit := runner.UnitsLimit(c, units).UnitTimeout
-	if !ran || limit == 0 {
-		return l
-	}
-	return mutation.Running(l, slices.Sorted(maps.Keys(tests)), limit)
-}
-
-// selecting is a language adapter whose mutation run of a package's
-// functions is pick's for them (#497): a run of several packages picks its
-// tests per package.
-type selecting struct {
-	lang.Language
-	pick func(pkg string, funcs []string) lang.Language
-}
-
-func (s selecting) Mutation(pkg string, funcs []string) ([]string, string) {
-	return s.pick(pkg, funcs).Mutation(pkg, funcs)
-}
-
-// testsSelecting is selecting with l and pick if l can run only some tests;
-// otherwise it is l, whose other abilities a wrapper would hide (PHP's
-// vendor folder).
-func testsSelecting(l lang.Language, pick func(pkg string, funcs []string) lang.Language) lang.Language {
-	if _, ok := l.(lang.TestsMutator); !ok {
-		return l
-	}
-	return selecting{l, pick}
-}
-
-// covered names the functions of package pkg that the tests of file the
-// edit changed or removed (as before it) run (#81, #298), none if they ran
-// only other packages' code (#484), or nil for the whole package: a new
-// file, an edit to more than its tests (helpers other tests may use), or no
-// tests in it.
-func covered(l lang.Language, c runner.Config, root, pkg, file, content string) (funcs []string, problem string) {
-	old, err := os.ReadFile(filepath.Join(root, file))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, ""
-	}
-	if err != nil {
-		return nil, "todd could not read " + file + " (" + err.Error() + ")"
-	}
-	e, err := testedit.Changes(l, old, []byte(content))
-	if err != nil {
-		return nil, "todd could not read " + file + " (" + err.Error() + ")"
-	}
-	if e.Other {
-		return nil, ""
-	}
-	tests, err := l.Tests(old)
-	if err != nil {
-		return nil, "todd could not read the tests in " + file + " (" + err.Error() + ")"
-	}
-	is, _ := l.Tests([]byte(content)) // parses: NonTests did
-	var names []string
-	for name, src := range tests {
-		if is[name] != src {
-			names = append(names, name)
-		}
-	}
-	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
-		cov, problem := runner.UnitsMap(l, c, root, nil)
-		if problem != "" {
-			return nil, problem
-		}
-		for p, dir := range cov.Packages {
-			if dir == filepath.ToSlash(pkg) {
-				more, whole := testedit.Reached(l, cov.Units, p, root, file, e)
-				if whole {
-					return nil, ""
-				}
-				names = append(names, more...)
-			}
-		}
-	}
-	sort.Strings(names)
-	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
-	if problem != "" {
-		return nil, problem
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	argv, profile := l.Coverage(pkg, names)
-	_, exit, timedOut, err := c.Run(shadow, c.TestTimeout, argv)
-	switch {
-	case timedOut:
-		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.TestTimeout.String() + ")"
-	case err != nil:
-		return nil, "todd could not run the coverage run (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
-	case exit != 0:
-		return nil, fmt.Sprintf("the coverage run failed (exit %d)", exit)
-	}
-	b, err := os.ReadFile(filepath.Join(shadow, profile))
-	if err != nil {
-		return nil, "todd could not read the coverage profile (" + err.Error() + ")"
-	}
-	funcs, err = l.Covered(shadow, pkg, b)
-	if err != nil {
-		return nil, "todd could not read the coverage profile (" + err.Error() + ")"
-	}
-	if len(funcs) == 0 {
-		return []string{}, "" // none here: the tests ran only other packages' code (#484)
-	}
-	return funcs, ""
 }
 
 // testOnlyRefactor judges a test edit in a package without production code
@@ -662,8 +508,8 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	after[file] = content
 	var missed, left []lang.Mutant
 	if problem == "" {
-		run := testsSelecting(l, func(pkg string, funcs []string) lang.Language {
-			return testsRunning(l, c, root, pkg, file, content, funcs)
+		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
+			return mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
 		})
 		missed, problem = mutation.SurvivorsWith(l, run, c, root, after, after, targets, func(m lang.Mutant) bool {
 			f := filepath.Clean(m.File)

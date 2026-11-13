@@ -65,3 +65,9 @@ func (r Recorded) FirstFailureCommand(limit func([]lang.Unit) time.Duration, uni
 	*r.Runs = append(*r.Runs, units)
 	return r.Go.FirstFailureCommand(limit, units)
 }
+
+// Vendoring is an adapter with a vendor folder that cannot run only some
+// tests, as PHP's.
+type Vendoring struct{ lang.Language }
+
+func (Vendoring) Vendor() (dir, lock string) { return "vendor", "composer.lock" }

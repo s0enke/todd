@@ -24,11 +24,6 @@ func (r recording) Mutation(dir string, funcs []string) ([]string, string) {
 	return r.Language.Mutation(dir, funcs)
 }
 
-// vendoring is an adapter with a vendor folder, as PHP's.
-type vendoring struct{ lang.Language }
-
-func (vendoring) Vendor() (dir, lock string) { return "vendor", "composer.lock" }
-
 // listingFiles is a mutation run whose report is the names at the top of
 // the shadow copy.
 type listingFiles struct{ lang.Language }
@@ -52,7 +47,7 @@ func TestSetTimedOut(t *testing.T) {
 	c := runner.Config{MutationTimeout: 4 * time.Minute}
 	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
 
-	_, problem := Set(vendoring{}, sleeping{}, c, nil, root, "src", nil, nil)
+	_, problem := Set(fixture.Vendoring{}, sleeping{}, c, nil, root, "src", nil, nil)
 
 	if want := "the mutation run took longer than TODD_MUTATION_TIMEOUT (4m0s)"; problem != want {
 		t.Errorf("got %q, want %q", problem, want)
@@ -84,7 +79,7 @@ func TestSetLeavesOutVendorOfRealAdapter(t *testing.T) {
 		return nil, nil
 	}
 
-	_, problem := Set(vendoring{}, listingFiles{}, runner.Config{MutationTimeout: 60 * time.Second}, parse, root, "src", nil, nil)
+	_, problem := Set(fixture.Vendoring{}, listingFiles{}, runner.Config{MutationTimeout: 60 * time.Second}, parse, root, "src", nil, nil)
 
 	if problem != "" || !slices.Contains(listed, "src") || slices.Contains(listed, "vendor") {
 		t.Errorf("shadow copy %q, problem %q; want src without vendor", listed, problem)
