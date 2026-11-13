@@ -70,7 +70,7 @@ func TestTestEditFromGreenToRedSkipsRerun(t *testing.T) {
 // A test edit that makes a timed-out tree red is denied as before, without
 // a plain run of the tree before it (#527): it would only time out again.
 func TestTestEditFromTimeoutToRedSkipsRerun(t *testing.T) {
-	t.Setenv("TODD_TEST_TIMEOUT", "10s")
+	t.Setenv("TODD_TEST_TIMEOUT", "2s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	log := plainRuns(t, "Sleep")
 	root := fixture.Committed(t, map[string]string{
