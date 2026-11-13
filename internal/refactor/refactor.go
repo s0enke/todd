@@ -1,0 +1,218 @@
+package refactor
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lost"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/result"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
+)
+
+// Of judges a test edit after which the tests pass (#12): a
+// refactor step if they passed before too and still detect every mutant
+// they detected before (production files of the test file's package; in a
+// package without any, the code its tests ran, #180).
+func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	pkg := filepath.Dir(file)
+	var before lang.Result
+	var cause, problem string
+	if result.TestOnly(l, root, nil) {
+		// The package's tests, old version: they include the dirty tests and
+		// are what the mutants run, so they also time the per-mutant timeout.
+		var names []string
+		names, problem = packageTests(l, root, pkg)
+		names = append(names, result.DirtyTests(l, root, nil)...)
+		switch {
+		case problem != "":
+		case len(names) == 0: // no affected test: green without a run
+			before = lang.Green
+		default:
+			before, cause, problem = namedResult(l, c, root, names)
+		}
+	} else {
+		before, cause, problem = result.Of(l, c, root, nil)
+	}
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, judge.State{Result: lang.Green}); o.Next == judge.Final {
+		return o.Verdict
+	}
+	kept, problem := testedit.OldTestsKept(l, root, file, content)
+	switch {
+	case problem != "":
+		return judge.Denied("todd-error", problem)
+	case kept:
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	}
+	entries, err := os.ReadDir(filepath.Join(root, pkg))
+	if err != nil {
+		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
+	}
+	production, tested := false, false
+	for _, e := range entries {
+		kind := l.Classify(filepath.Join(pkg, e.Name())) // by path: PHP's tests are what is under tests/
+		production = production || (!e.IsDir() && kind == lang.Production)
+		tested = tested || kind == lang.Test
+	}
+	if !production {
+		return testOnlyRefactor(l, c, root, file, content)
+	}
+	if !tested {
+		// No tests before the edit: they detected no mutant, none is lost.
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	}
+	funcs, problem := testedit.Covered(l, c, root, pkg, file, content)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if funcs != nil && len(funcs) == 0 {
+		return testOnlyRefactor(l, c, root, file, content) // what they ran is elsewhere (#484)
+	}
+	// The tests after the edit first (#185): a mutant they detect is not
+	// lost, so the tests before it run only on the functions holding the
+	// rest, if any.
+	run := l
+	if funcs != nil {
+		run = mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
+	}
+	missed, problem := mutation.Set(l, run, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if len(missed) == 0 {
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	}
+	lines := map[string]map[int]bool{} // file -> lines of missed mutants
+	for m := range missed {
+		f := filepath.Clean(m.File)
+		if lines[f] == nil {
+			lines[f] = map[int]bool{}
+		}
+		lines[f][m.Line] = true
+	}
+	var holding []string
+	for f, ls := range lines {
+		src, err := os.ReadFile(filepath.Join(root, f))
+		if err != nil {
+			return judge.Denied("todd-error", "todd could not read "+f+" ("+err.Error()+")")
+		}
+		names, err := l.ChangedFuncs(src, ls)
+		if err != nil {
+			return judge.Denied("todd-error", "todd could not read "+f+" ("+err.Error()+")")
+		}
+		if names == nil { // a mutant outside any function: the whole package
+			holding = nil
+			break
+		}
+		holding = append(holding, names...)
+	}
+	run = l
+	if holding != nil {
+		run = mutation.TestsRunning(l, c, root, pkg, file, content, holding)
+	}
+	was, problem := mutation.Set(l, run, c, l.ParseMutation, root, pkg, nil, holding)
+	if problem == "" {
+		was, problem = rerunLost(l, c, root, pkg, missed, was)
+	}
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	return judge.RefactorTests(missed, was)
+}
+
+// testOnlyRefactor judges a test edit in a package without production code
+// (#180): its mutants are in the code the edited tests ran, in other
+// packages. A mutant is lost if a test detected it before the edit and none
+// does after it.
+func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	cov, problem := runner.UnitsMap(l, c, root, nil)
+	targets, sources := testedit.RanTargets(l, root, cov, file, content)
+	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
+	ran := covcache.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
+	after := maps.Clone(sources)
+	after[file] = content
+	var missed, left []lang.Mutant
+	if problem == "" {
+		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
+			return mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
+		})
+		missed, problem = mutation.SurvivorsWith(l, run, c, root, after, after, targets, func(m lang.Mutant) bool {
+			f := filepath.Clean(m.File)
+			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
+		})
+	}
+	if problem == "" {
+		left, problem = mutation.SurvivingAllTests(l, c, root, sources, missed)
+	}
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	lost, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
+	for _, m := range missed {
+		lost[m], was[m] = true, !slices.Contains(left, m)
+	}
+	return judge.RefactorTests(lost, was)
+}
+
+// rerunLost is lost.Rerun through todd's own runs on root (#410): the
+// mutants a test edit lost run again with the package's tests, as mutago
+// counts a timeout as a kill. A map todd can't build has no tests, so
+// mutago's kills stand.
+func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
+	cov, _ := runner.UnitsMap(l, c, root, nil)
+	return lost.Rerun(missed, was, cov, pkg, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return mutation.Caught(l, c, root, nil, ms, units)
+	})
+}
+
+// packageTests names the tests in the test files of the package in dir
+// (relative to root), as they are on disk.
+func packageTests(l lang.Language, root, dir string) ([]string, string) {
+	entries, err := os.ReadDir(filepath.Join(root, dir))
+	if err != nil {
+		return nil, "todd could not list the package " + dir + " (" + err.Error() + ")"
+	}
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() || l.Classify(e.Name()) != lang.Test {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(root, dir, e.Name()))
+		if err != nil {
+			return nil, "todd could not read " + e.Name() + " (" + err.Error() + ")"
+		}
+		tests, err := l.Tests(src)
+		if err != nil {
+			return nil, "todd could not read the tests in " + e.Name() + " (" + err.Error() + ")"
+		}
+		names = slices.AppendSeq(names, maps.Keys(tests))
+	}
+	return names, ""
+}
+
+// namedResult runs only the tests of these names in a shadow copy of root.
+func namedResult(l lang.Language, c runner.Config, root string, names []string) (r lang.Result, cause, problem string) {
+	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
+	if problem != "" {
+		return 0, "", problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, names))
+	if timedOut {
+		return lang.Amber, "timeout", ""
+	}
+	if err != nil {
+		return 0, "", "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
+	}
+	r, cause = l.Parse(stdout)
+	return r, cause, ""
+}

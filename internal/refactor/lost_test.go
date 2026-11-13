@@ -1,4 +1,4 @@
-package check
+package refactor
 
 import (
 	"os"
@@ -10,22 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// canned is Go whose mutation tool reports the file before (old tests) or
-// after (the edited test) instead of running.
-type canned struct {
-	golang.Go
-	before, after string
-}
-
-func (k canned) Mutation(string, []string) ([]string, string) {
-	return []string{"sh", "-c", `if grep -q 'should be' calc_test.go; then cp "$2" report.json; else cp "$1" report.json; fi`, "sh", k.before, k.after}, "report.json"
-}
-
-// TestsMutation reports as Mutation: the run of only some tests too (#497).
-func (k canned) TestsMutation(dir string, funcs, _ []string, _ time.Duration) ([]string, string) {
-	return k.Mutation(dir, funcs)
-}
 
 // A mutant lost by a test edit, killed before it and escaped after, runs
 // again through todd's own runs with the package's tests before a verdict
@@ -60,11 +44,27 @@ func TestRefactorTestsRerunsLostMutants(t *testing.T) {
 			c.TestTimeout = 60 * time.Second
 			edit := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"Add(2, 3) should be 5\")\n\t}\n}\n"
 
-			got := checkRefactor(l, c, root, "calc_test.go", edit)
+			got := Of(l, c, root, "calc_test.go", edit)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %s %q (%s), want %s %q", got.Verdict, got.Cause, got.Reason, tc.verdict, tc.cause)
 			}
 		})
 	}
+}
+
+// canned is Go whose mutation tool reports the file before (old tests) or
+// after (the edited test) instead of running.
+type canned struct {
+	golang.Go
+	before, after string
+}
+
+func (k canned) Mutation(string, []string) ([]string, string) {
+	return []string{"sh", "-c", `if grep -q 'should be' calc_test.go; then cp "$2" report.json; else cp "$1" report.json; fi`, "sh", k.before, k.after}, "report.json"
+}
+
+// TestsMutation reports as Mutation: the run of only some tests too (#497).
+func (k canned) TestsMutation(dir string, funcs, _ []string, _ time.Duration) ([]string, string) {
+	return k.Mutation(dir, funcs)
 }
