@@ -15,9 +15,10 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 ```
 /
 ├── CONTEXT.md                 ← glossary
-├── docs/adr/
-│   └── 0001-<slug>.md
-├── docs/decisions.md   ← decision index
+├── docs/
+│   ├── adr/
+│   │   └── 0001-<slug>.md
+│   └── decisions.md           ← decision index
 └── cmd/, internal/
 ```
 
