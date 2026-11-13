@@ -1,6 +1,6 @@
 # todd plan
 
-Design: `research/00-decisions.md`. Each milestone ends green in Docker (`make test`).
+Design: `docs/decisions.md`. Each milestone ends green in Docker (`make test`).
 Scenario tests (kata steps + cheat cases, Q9) grow with every milestone: a scenario is a
 sequence of (tree change, expected verdict).
 

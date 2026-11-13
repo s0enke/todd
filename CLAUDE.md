@@ -4,7 +4,7 @@
   last resort. Use exit codes, structured output fields (JSON events, report
   schemas), error codes, AST and type information. If only message text is
   available, say so, get the maintainer's OK, and record it as debt in
-  `research/00-decisions.md`.
+  `docs/decisions.md`.
 - **Docker / docker compose are first class.** Never assume a toolchain on the
   host; todd runs tools through the exec prefix (`TODD_EXEC`).
 - **todd guards this repo.** Production code changes need a red test first (see
@@ -20,7 +20,7 @@
   packages. Run them in Docker. Their type-checked output
   may land outside the guard; run `go test ./...` once afterwards and name the tool
   and script in the commit.
-- Glossary: CONTEXT.md. Decisions: research/00-decisions.md.
+- Glossary: CONTEXT.md. Decisions: docs/decisions.md.
 - Commits: the human is the sole author. No `Co-Authored-By`, `Claude-Session`
   or "Generated with Claude Code" lines.
 
@@ -36,4 +36,4 @@ The five default labels (needs-triage, needs-info, ready-for-agent, ready-for-hu
 
 ### Domain docs
 
-Single-context: glossary in `CONTEXT.md`, ADRs in `docs/adr/`, decision index in `research/00-decisions.md`. See `docs/agents/domain.md`.
+Single-context: glossary in `CONTEXT.md`, ADRs in `docs/adr/`, decision index in `docs/decisions.md`. See `docs/agents/domain.md`.

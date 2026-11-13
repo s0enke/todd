@@ -47,7 +47,7 @@ todd already matches some of this, and parts of it are changing under #396 and #
 - **Bound it twice, as cargo-mutants does.** The plumbing test already has an outer bound: the 90 s check against a 3 min test timeout. A bound inside the fixture would stop a broken limit from leaving an orphan behind: the loop gives up after, say, 60 s and fails.
 - **todd uses both signals, and they disagree in kind.**
   - The watchdog sets `timedOut` from its own timer (`runWithin`): structured, the way Gremlins does it.
-  - A runner timeout is recognised by the output prefix `panic: test timed out` (`internal/lang/golang/golang.go:54`). That is the Q49 debt already recorded in `research/00-decisions.md`.
+  - A runner timeout is recognised by the output prefix `panic: test timed out` (`internal/lang/golang/golang.go:54`). That is the Q49 debt already recorded in `docs/decisions.md`.
   - The research found no structured replacement in Go's exit codes. Whether `go test -json` (test2json) marks a timeout panic in its own field is open.
 - **Who should fire first.** Gremlins lets the watchdog fire first, so the runner never decides. Since #396, todd deliberately does the opposite: the runner's limit is shorter, so build time never counts against a mutant. That's a valid choice. It means todd depends on the text match above for most mutant timeouts, so replacing that match gets more important.
 - **Load.** cargo-mutants' authors call short hang-test timeouts brittle on slow CI. With todd's tighter limits from #396, the hang test itself and pass 2 are both more exposed to #397.

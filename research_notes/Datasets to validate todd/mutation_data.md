@@ -1,6 +1,6 @@
 # Mutation-testing benchmark data usable as test data for todd
 
-Context: todd blocks over-general or special-cased production code with mutation testing plus "fake it" (Q1, Q14, Q17/R3, Q18 in `research/00-decisions.md`). Test data needs two kinds of labels. **Equivalent mutants** must never cause a false block: under Q18 an agent cannot "accept" a survivor, so one unkillable mutant leaves it stuck. **Killable or real-fault-coupled mutants** have an expected verdict of "block until killed". Repo facts below (license, stars, last push) come from the GitHub API, queried 2026-10-19.
+Context: todd blocks over-general or special-cased production code with mutation testing plus "fake it" (Q1, Q14, Q17/R3, Q18 in `docs/decisions.md`). Test data needs two kinds of labels. **Equivalent mutants** must never cause a false block: under Q18 an agent cannot "accept" a survivor, so one unkillable mutant leaves it stuck. **Killable or real-fault-coupled mutants** have an expected verdict of "block until killed". Repo facts below (license, stars, last push) come from the GitHub API, queried 2026-10-19.
 
 ## 1. Mutation benchmark datasets (equivalent mutants, mutant–real-fault coupling, Google, JS/TS/PHP)
 
@@ -124,7 +124,7 @@ Both tools can limit mutation to changed lines. StrykerJS does it via the mutate
   - `stryker` uploads to the Stryker Dashboard; `github` and `gitlab` loggers also exist.
   - [usage.md](https://github.com/infection/site/blob/master/src/guide/usage.md)
 - **Infection CLI versions**: `--only-covered` was removed in 0.31.0 (replaced by `--with-uncovered`), and `--filter` is deprecated since 0.34.0 — [command-line-options.md](https://github.com/infection/site/blob/master/src/guide/command-line-options.md)
-- **Timings (todd's own)**: vitest on 1 file 1.7 s; stryker on 1 file 11.9 s, or 17.6 s with the TS checker — [00-decisions.md Q21](research/00-decisions.md) (local)
+- **Timings (todd's own)**: vitest on 1 file 1.7 s; stryker on 1 file 11.9 s, or 17.6 s with the TS checker — [00-decisions.md Q21](docs/decisions.md) (local)
 
 ### Inferences
 - todd is stateless and works on snapshots (Q24), so Stryker's line-range `mutate` matches it better than `--incremental`. The incremental file is state, and it misses non-source changes. For Infection, `--git-diff-lines` needs a git base, so in a shadow copy todd would have to commit the BEFORE tree as the base, or filter Infection's JSON output by changed lines itself.

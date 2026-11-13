@@ -1,6 +1,6 @@
 # Datasets of step-by-step TDD histories usable as test data for todd
 
-Scope: datasets and repos that record TDD step by step (red/green/refactor per commit, per test run, or per IDE event), which todd could replay to show that (a) it **allows** valid TDD and (b) it **denies** violations. todd's rules come from `research/00-decisions.md`: Q7 red = 1 new/changed test, assertion failure; Q13 compile errors are not red; Q2/Q30 fake-it on first green; Q10 refactor with one side frozen; Q17 R1–R5; Q24 every check = f(before tree, after tree).
+Scope: datasets and repos that record TDD step by step (red/green/refactor per commit, per test run, or per IDE event), which todd could replay to show that (a) it **allows** valid TDD and (b) it **denies** violations. todd's rules come from `docs/decisions.md`: Q7 red = 1 new/changed test, assertion failure; Q13 compile errors are not red; Q2/Q30 fake-it on first green; Q10 refactor with one side frozen; Q17 R1–R5; Q24 every check = f(before tree, after tree).
 
 Method note: WebSearch and WebFetch hit a session rate limit midway. Many facts below were therefore checked straight from primary sources with `gh api`, the Zenodo/figshare REST APIs, curl and arXiv PDFs (text-extracted). Each item says how it was verified.
 

@@ -214,7 +214,7 @@ Sources: tags and commits as linked, read 2026-10-28. todd code is cited at `mai
 
 ## Open questions (mapped to #250)
 
-1. **Is the hint actionable under todd's own rules?** (Who it is for.) Following it means writing a test that passes at once. Q58 allows that only if it "kills >= 1 mutant no test killed before" ([00-decisions.md Q58](00-decisions.md)). Q56 scopes test-edit mutation to "that package's tests". If Q58 uses the same scope, the hinted mutant counts as new and the test is allowed. If not, the agent hits `test-passes` ([transition.go L137](../internal/judge/transition.go)). Needs a scenario: a mutant detected only by a root-package test, then a new passing test in the mutated package → allow?
+1. **Is the hint actionable under todd's own rules?** (Who it is for.) Following it means writing a test that passes at once. Q58 allows that only if it "kills >= 1 mutant no test killed before" ([00-decisions.md Q58](../docs/decisions.md)). Q56 scopes test-edit mutation to "that package's tests". If Q58 uses the same scope, the hinted mutant counts as new and the test is allowed. If not, the agent hits `test-passes` ([transition.go L137](../internal/judge/transition.go)). Needs a scenario: a mutant detected only by a root-package test, then a new passing test in the mutated package → allow?
 2. **When to hint.**
    - Choices: on allow (A, via the existing #173 channel), at Stop (C), or on demand (B).
    - Deny is ruled out: survivors come first there, and #114 owns deny hints.

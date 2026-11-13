@@ -123,7 +123,7 @@ Deterministic rails cost microseconds to milliseconds. LLM-based guards cost hun
 - Step-level guardrail feedback increased context length by about 36% (GPT-4o) and about 89% (Qwen2.5-14B) on AgentDojo, a token cost on top of latency. — [ToolSafe, arXiv 2601.10156](https://arxiv.org/pdf/2601.10156) (search snippet)
 - AgentSpec rule enforcement overhead is "milliseconds". — [arXiv 2503.18666](https://arxiv.org/abs/2503.18666)
 - Claude Code default timeouts: prompt hook 30 s, agent hook 60 s (up to 50 turns). — [Claude Code hooks guide](https://code.claude.com/docs/en/hooks-guide)
-- todd's own measurements: vitest on 1 file took 1.7 s, Stryker on 1 file 11.9 s. — research/00-decisions.md (Q21)
+- todd's own measurements: vitest on 1 file took 1.7 s, Stryker on 1 file 11.9 s. — docs/decisions.md (Q21)
 
 ### Inferences
 - An LLM judge on every Edit/Write would add roughly 0.3-1+ s and tokens per call, and reintroduce non-determinism. The check logic of todd's deterministic gates is near-free; its cost is dominated by test/mutation runs that an LLM judge could not replace anyway. A judge would only replace the *interpretation* step, which is the cheap part.

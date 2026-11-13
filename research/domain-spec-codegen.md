@@ -122,9 +122,9 @@ What the run shows:
 
 ## todd's domain, as the code and docs state it
 
-- **Stateless.** "Every check = f(before tree, after tree)" (Q24, [00-decisions.md L34](00-decisions.md#L34)).
+- **Stateless.** "Every check = f(before tree, after tree)" (Q24, [00-decisions.md L34](../docs/decisions.md#L34)).
 - **Inputs.** The edit kind comes from `Classify`: every `*.go` that is not `_test.go` is production ([../internal/lang/golang/golang.go L17-L25](../internal/lang/golang/golang.go#L17-L25)). Test results are the enum `Green, Red, Amber, Unscaffolded` ([../internal/lang/lang.go L16-L24](../internal/lang/lang.go#L16-L24)) plus an amber cause. Mutation and coverage results come in through the tool layer.
-- **Output.** `verdict{allow|deny, cause, reason}` ([../cmd/todd/main.go L98-L99](../cmd/todd/main.go#L98-L99)). The cause comes from Q54's fixed list ([00-decisions.md L63](00-decisions.md#L63)), and tools compare the code, never the prose ([ADR 0002](../docs/adr/0002-cause-codes-lead-deny-reasons.md)).
+- **Output.** `verdict{allow|deny, cause, reason}` ([../cmd/todd/main.go L98-L99](../cmd/todd/main.go#L98-L99)). The cause comes from Q54's fixed list ([00-decisions.md L63](../docs/decisions.md#L63)), and tools compare the code, never the prose ([ADR 0002](../docs/adr/0002-cause-codes-lead-deny-reasons.md)).
 - **Rules today.**
   - Production edits: `check` dispatches on the result before. Then `checkRed`, `checkScaffold` and `checkAmber` dispatch on the result after, plus survivors.
   - Test edits: `checkTest` dispatches on the result after ([L470-L483](../cmd/todd/main.go#L470-L483)). `checkRefactor` decides `test-passes`, `refactor`, `no-production-code` or `test-weakened` ([L488-L550](../cmd/todd/main.go#L488-L550)).
@@ -147,7 +147,7 @@ Inference, for any spec → Go generator, Weltenwanderer included if it had a Go
 
 ## Fit with the repo rules
 
-**Deterministic sources first (Q49, [L58](00-decisions.md#L58)).** Every tool here is deterministic. This rule is about reading tool output, and it does not rule any of them out. Only the Weltenwanderer CLI's validator output is text: its exit code (0/1, measured) is structured, the message is not.
+**Deterministic sources first (Q49, [L58](../docs/decisions.md#L58)).** Every tool here is deterministic. This rule is about reading tool output, and it does not rule any of them out. Only the Weltenwanderer CLI's validator output is text: its exit code (0/1, measured) is structured, the message is not.
 
 **Docker first-class (Q41).**
 - Weltenwanderer needs bun, and in my run also Node.
@@ -157,8 +157,8 @@ Inference, for any spec → Go generator, Weltenwanderer included if it had a Go
 
 **Test-first through a red test, and the guard.**
 - **Generated Go files are production code to todd.** `Classify` has no exception for `// Code generated … DO NOT EDIT.` headers ([golang.go L17-L25](../internal/lang/golang/golang.go#L17-L25); a grep for "generated" in `internal/` and `cmd/` finds nothing). So a regenerated file needs a red test before it is written.
-- **The guard blocks the generator itself.** The generator writes through Bash, not Edit/Write. Q23 counts a code change by a non-write tool as a bypass, to be reverted unless its command prefix is allowed in `todd.yaml` ([00-decisions.md L31](00-decisions.md#L31)). `todd.yaml` does not exist yet (Q20, Q28). So today a generator run would be denied or reverted. Checked against Q23's text, not run.
-- **The over-implemented gate judges generated lines like any other (Q57, [L66](00-decisions.md#L66)).** The cycle's changed lines include every changed production file, so each generated line must be covered and every mutant on it detected. Generators tend to emit defensive code no test demands, such as the `return Ok([])` after an exhaustive `if` in the measured output. Under Q57 and Q26 (no arid exceptions) that is a deny (inference). I found no skip for generated files in mutago v2.10.37: a code search for "generated" in `quality-gates/mutago` returned no hit, which is weak evidence.
+- **The guard blocks the generator itself.** The generator writes through Bash, not Edit/Write. Q23 counts a code change by a non-write tool as a bypass, to be reverted unless its command prefix is allowed in `todd.yaml` ([00-decisions.md L31](../docs/decisions.md#L31)). `todd.yaml` does not exist yet (Q20, Q28). So today a generator run would be denied or reverted. Checked against Q23's text, not run.
+- **The over-implemented gate judges generated lines like any other (Q57, [L66](../docs/decisions.md#L66)).** The cycle's changed lines include every changed production file, so each generated line must be covered and every mutant on it detected. Generators tend to emit defensive code no test demands, such as the `return Ok([])` after an exhaustive `if` in the measured output. Under Q57 and Q26 (no arid exceptions) that is a deny (inference). I found no skip for generated files in mutago v2.10.37: a code search for "generated" in `quality-gates/mutago` returned no hit, which is weak evidence.
 - **Net effect.** A generator adds a third kind of change: a spec edit with generated production code. todd has no rule for it today. The spec file would be "other" (not gated), and the generated code would be gated as if hand-written. Adding a rule just for that would go against ADR 0001's stance: only rules every project needs.
 
 ## Can `catalogue.yaml` be the spec instead?

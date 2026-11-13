@@ -1,6 +1,6 @@
 # Academic prior art: detecting TDD process conformance from developer activity
 
-Scope: how research tools (Zorro, Besouro, TDD-Guide, TDDViz, Wege, GitHub mining) detected and classified TDD conformance, the exact rules, how accurate they were, what they got wrong, and which of them enforce rather than only measure. Written for todd (deterministic TDD enforcement for AI agents; see research/00-decisions.md Q7, Q10, Q13, Q14, Q24).
+Scope: how research tools (Zorro, Besouro, TDD-Guide, TDDViz, Wege, GitHub mining) detected and classified TDD conformance, the exact rules, how accurate they were, what they got wrong, and which of them enforce rather than only measure. Written for todd (deterministic TDD enforcement for AI agents; see docs/decisions.md Q7, Q10, Q13, Q14, Q24).
 
 Primary-source note: the Besouro/Zorro Jess rule files were read directly from GitHub (`brunopedroso/besouro`, last commit 2014-03-09). The Pedroso 2011 thesis, Mishali 2008 (TDD-Guide), and Fucci 2014 PDFs were downloaded and text-extracted. The Kou/Johnson/Erdogmus 2010 Zorro journal paper and Kou's 2007 dissertation were behind a paywall or Cloudflare. Their numbers come from abstracts and from secondary citations (Fucci 2014, Pedroso 2011).
 
