@@ -93,7 +93,8 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 // DirtyTests names the tests in every test file that differs from git HEAD
 // or is new (Q59), with files (relative path -> content) set.
 func DirtyTests(l lang.Language, root string, files map[string]string) []string {
-	changed := cycle.ChangedFiles(l, root, "HEAD", lang.Test)
+	base := "HEAD"
+	changed := cycle.ChangedFiles(l, root, base, lang.Test)
 	maps.Copy(changed, files)
 	var names []string
 	for _, content := range changed {
@@ -106,12 +107,13 @@ func DirtyTests(l lang.Language, root string, files map[string]string) []string 
 // TestOnly: no production file differs from git HEAD, with files set. Then
 // the dirty tests are the affected tests (ADR 0007, #187).
 func TestOnly(l lang.Language, root string, files map[string]string) bool {
+	base := "HEAD"
 	for f := range files {
 		if l.Classify(f) == lang.Production {
 			return false
 		}
 	}
-	return len(cycle.ChangedFiles(l, root, "HEAD", lang.Production)) == 0
+	return len(cycle.ChangedFiles(l, root, base, lang.Production)) == 0
 }
 
 // affectedUnits are covcache.Affected for the code in shadow against root's
