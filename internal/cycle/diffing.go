@@ -29,6 +29,11 @@ rm -rf .todd-base .todd-new
 set +e
 "$@"`
 
+// Diffing is l with a mutation run on only the lines the cycle changes
+// against base, when l has one (#361, ADR 0010), and files (path ->
+// content, the cycle's changed production files) with what that run needs
+// in the shadow copy: their base versions and the list of new files.
+// Otherwise it is l and files.
 func Diffing(l lang.Language, root, base string, files map[string]string) (lang.Language, map[string]string) {
 	d, ok := l.(lang.DiffMutator)
 	if !ok {

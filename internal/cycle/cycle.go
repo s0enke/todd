@@ -13,12 +13,16 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// headFile is file as it is at base, a git tree-ish, in root. "./" reads
+// file from root, which may be a subdir of the repo.
 func headFile(root, base, file string) ([]byte, error) {
 	show := exec.Command("git", "show", base+":./"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
 }
 
+// Heads are the versions at base in root of files (path -> content), and
+// the files base lacks, in path order (#361).
 func Heads(root, base string, files map[string]string) (map[string]string, []string) {
 	heads := map[string]string{}
 	var added []string
@@ -32,6 +36,9 @@ func Heads(root, base string, files map[string]string) (map[string]string, []str
 	return heads, added
 }
 
+// ChangedLines are the lines of file that content changes against the file
+// at base (the hook's base, HEAD, counts as green, Q57), or nil for all
+// lines when base has no such file.
 func ChangedLines(root string, base string, file string, content string) (map[int]bool, string) {
 	head, err := headFile(root, base, file)
 	if err != nil {
@@ -76,6 +83,9 @@ func ChangedLines(root string, base string, file string, content string) (map[in
 	return changed, ""
 }
 
+// CodeClean says the code files of root are base's, with no new code file
+// that is not ignored: other files (docs, notes, config) may differ (#294).
+// Without git or a base it is not clean.
 func CodeClean(l lang.Language, root, base string) bool {
 	var out []byte
 	for _, args := range [][]string{
@@ -98,6 +108,8 @@ func CodeClean(l lang.Language, root, base string) bool {
 	return true
 }
 
+// ChangedFiles maps each file of this kind that differs from base or is new
+// and not ignored (as on disk; without git or a base: none) to its content.
 func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string]string {
 	var out []byte
 	for _, args := range [][]string{
@@ -122,6 +134,9 @@ func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string
 	return files
 }
 
+// ChangedProduction maps each production file that differs from base or is
+// new and not ignored (as on disk; without git or a base: none) to its
+// content, and file to the new content.
 func ChangedProduction(l lang.Language, root string, base string, file string, content string) map[string]string {
 	files := ChangedFiles(l, root, base, lang.Production)
 	files[filepath.Clean(file)] = content

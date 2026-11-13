@@ -19,6 +19,8 @@ import (
 // green (Q57): once its coverage map is built with no failed unit, it is
 // green without a run (#193).
 func Before(l lang.Language, c runner.Config, root string) (judge.State, string) {
+	// HEAD, not c.Base: the map a clean tree saves is HEAD's (#557), until
+	// the last green's record replaces it (#554).
 	if cycle.CodeClean(l, root, "HEAD") {
 		m, timedOut, problem := runner.CoverageMap(l, c, root, nil)
 		if timedOut {
@@ -90,6 +92,8 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 	return s.Result, s.Cause, problem
 }
 
+// DirtyTests names the tests in every test file that differs from base or
+// is new (Q59), with files (relative path -> content) set.
 func DirtyTests(l lang.Language, root string, base string, files map[string]string) []string {
 	changed := cycle.ChangedFiles(l, root, base, lang.Test)
 	maps.Copy(changed, files)
@@ -101,6 +105,8 @@ func DirtyTests(l lang.Language, root string, base string, files map[string]stri
 	return names
 }
 
+// TestOnly: no production file differs from base, with files set. Then the
+// dirty tests are the affected tests (ADR 0007, #187).
 func TestOnly(l lang.Language, root, base string, files map[string]string) bool {
 	for f := range files {
 		if l.Classify(f) == lang.Production {

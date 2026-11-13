@@ -10,6 +10,10 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// CodeUnchangedSince: the tree changes files since base, and each is a code
+// file that keeps its shape (Q85). Any other file may change a test (go.mod,
+// testdata, an embedded file), and a deleted or new code file has no shape
+// on one side: then the checkpoint runs as before.
 func CodeUnchangedSince(l lang.Language, root, base string) bool {
 	var names []byte
 	for _, args := range [][]string{
