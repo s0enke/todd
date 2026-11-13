@@ -15,7 +15,7 @@ import (
 // A tree is code-unchanged since HEAD when it changes files and each is a
 // code file that keeps its shape (Q85, #539). A new or deleted code file,
 // or any other file, may change a test.
-func TestCodeUnchangedSinceHead(t *testing.T) {
+func TestCodeUnchangedSince(t *testing.T) {
 	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
 	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
 	comments := map[string]string{
