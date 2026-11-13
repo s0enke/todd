@@ -74,7 +74,7 @@ func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 // A checkpoint whose changed code files all keep their shape since HEAD
 // allows code-unchanged and runs nothing (Q85, #539); with no change, or a
 // code change, it is judged as before. Which changes keep the shape is
-// cycle.TestCodeUnchangedSinceHead's (#569).
+// cycle.TestCodeUnchangedSince's (#569).
 func TestCheckpointCodeUnchanged(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
