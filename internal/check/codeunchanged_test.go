@@ -2,9 +2,7 @@ package check
 
 import (
 	"encoding/json"
-	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -77,8 +75,9 @@ func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 }
 
 // A checkpoint whose changed code files all keep their shape since HEAD
-// allows code-unchanged and runs nothing (Q85, #539). A new or deleted code
-// file, or any code change, is judged as before.
+// allows code-unchanged and runs nothing (Q85, #539); with no change, or a
+// code change, it is judged as before. Which changes keep the shape is
+// cycle.TestCodeUnchangedSinceHead's (#569).
 func TestCheckpointCodeUnchanged(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
@@ -87,42 +86,23 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 		"calc.go":      strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1),
 		"calc_test.go": strings.Replace(test, "func TestAdd", "// TestAdd adds.\nfunc TestAdd", 1),
 	}
-	with := func(files map[string]string) map[string]string {
-		out := map[string]string{"calc.go": comments["calc.go"]}
-		maps.Copy(out, files)
-		return out
-	}
 	for _, c := range []struct {
 		name      string
 		write     map[string]string
-		remove    []string
-		mv        []string // a staged git mv: from, to
 		unchanged bool
 	}{
-		{"comments only", comments, nil, nil, true},
-		{"nothing changed", nil, nil, nil, false},
-		{"a code change too", with(map[string]string{"zero.go": "package calc\n\nfunc Zero() int { return 1 }\n"}), nil, nil, false},
+		{"comments only", comments, true},
+		{"nothing changed", nil, false},
+		{"a code change too", map[string]string{"calc.go": comments["calc.go"], "zero.go": "package calc\n\nfunc Zero() int { return 1 }\n"}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{
 				"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": calc, "calc_test.go": test,
-				"zero.go": "package calc\n\nfunc Zero() int { return 0 }\n", "README.md": "# calc\n", "testdata/src.txt": "package calc\n", "testdata/src/a/a.go": "package a\n", "query.txt": "package calc\n",
+				"zero.go": "package calc\n\nfunc Zero() int { return 0 }\n",
 			})
 			for f, content := range c.write {
 				fixture.WriteFile(t, filepath.Join(root, f), content)
-			}
-			for _, f := range c.remove {
-				if err := os.Remove(filepath.Join(root, f)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if c.mv != nil {
-				mv := exec.Command("git", "mv", c.mv[0], c.mv[1])
-				mv.Dir = root
-				if out, err := mv.CombinedOutput(); err != nil {
-					t.Fatalf("git mv: %v\n%s", err, out)
-				}
 			}
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
