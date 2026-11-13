@@ -31,9 +31,9 @@ func allowContext(v judge.Verdict, log []byte) string {
 	var total time.Duration
 	for d := json.NewDecoder(bytes.NewReader(log)); d.More(); {
 		var rec struct {
-			Msg, File, Mutator, Package, Test string
-			Line                              int
-			Ms                                int64
+			Msg, File, Mutator, Package, Test, ID string
+			Line                                  int
+			Ms                                    int64
 		}
 		if d.Decode(&rec) != nil {
 			break // a torn line ends what can be read
@@ -41,11 +41,13 @@ func allowContext(v judge.Verdict, log []byte) string {
 		if rec.Msg != "pass 2 mutant" {
 			continue
 		}
+		// One mutant, run in more than one pass, is one entry: by its ID, as
+		// two mutants on one line can share file, line and mutator.
 		at := fmt.Sprintf("%s:%d %s", rec.File, rec.Line, rec.Mutator)
-		m := seen[at]
+		m := seen[at+" "+rec.ID]
 		if m == nil {
 			m = &mutant{at: at}
-			seen[at] = m
+			seen[at+" "+rec.ID] = m
 			mutants = append(mutants, m)
 		}
 		if rec.Test != "" {

@@ -9,8 +9,8 @@ import (
 )
 
 // pass2 is a check log line for a pass-2 mutant (mutation's metrics line).
-func pass2(file string, line int, pkg, test string, ms int) string {
-	return fmt.Sprintf(`{"msg":"pass 2 mutant","file":%q,"line":%d,"mutator":"branch/if","package":%q,"test":%q,"ms":%d}`+"\n", file, line, pkg, test, ms)
+func pass2(file string, line int, id, pkg, test string, ms int) string {
+	return fmt.Sprintf(`{"msg":"pass 2 mutant","file":%q,"line":%d,"mutator":"branch/if","id":%q,"package":%q,"test":%q,"ms":%d}`+"\n", file, line, id, pkg, test, ms)
 }
 
 // An allow tells the agent its cause and where the tests are (#173). When
@@ -22,18 +22,24 @@ func TestAllowContext(t *testing.T) {
 		name, log, want string
 	}{
 		{"no pass 2", `{"msg":"tool run","ms":5}` + "\n", "todd allow: refactor · after: green"},
-		{"pass 2, costliest first", pass2("a/a.go", 3, "", "", 2000) + `{"msg":"tool run","ms":5}` + "\n" + pass2("b/b.go", 7, "example.com/m", "TestB", 480000),
+		{"pass 2, costliest first", pass2("a/a.go", 3, "a", "", "", 2000) + `{"msg":"tool run","ms":5}` + "\n" + pass2("b/b.go", 7, "b", "example.com/m", "TestB", 480000),
 			"todd allow: refactor · after: green\n" +
 				"todd: 2 mutant(s) needed pass 2 (8m2s): their own package's tests miss them.\n" +
 				"  b/b.go:7 branch/if: caught by TestB (example.com/m, 8m0s)\n" +
 				"  a/a.go:3 branch/if: no test catches it (2s)\n" +
 				"A unit test in the mutant's own package would catch it in pass 1, in seconds."},
-		{"the same mutant twice", pass2("a/a.go", 3, "example.com/m", "TestA", 3000) + pass2("a/a.go", 3, "", "", 1000),
+		{"the same mutant twice", pass2("a/a.go", 3, "a", "example.com/m", "TestA", 3000) + pass2("a/a.go", 3, "a", "", "", 1000),
 			"todd allow: refactor · after: green\n" +
 				"todd: 1 mutant(s) needed pass 2 (4s): their own package's tests miss them.\n" +
 				"  a/a.go:3 branch/if: caught by TestA (example.com/m, 4s)\n" +
 				"A unit test in the mutant's own package would catch it in pass 1, in seconds."},
-		{"a torn last line", pass2("a/a.go", 3, "", "", 1000) + `{"msg":"pass 2 mu`,
+		{"two mutants on one line", pass2("a/a.go", 3, "a1", "example.com/m", "TestA", 3000) + pass2("a/a.go", 3, "a2", "", "", 1000),
+			"todd allow: refactor · after: green\n" +
+				"todd: 2 mutant(s) needed pass 2 (4s): their own package's tests miss them.\n" +
+				"  a/a.go:3 branch/if: caught by TestA (example.com/m, 3s)\n" +
+				"  a/a.go:3 branch/if: no test catches it (1s)\n" +
+				"A unit test in the mutant's own package would catch it in pass 1, in seconds."},
+		{"a torn last line", pass2("a/a.go", 3, "a", "", "", 1000) + `{"msg":"pass 2 mu`,
 			"todd allow: refactor · after: green\n" +
 				"todd: 1 mutant(s) needed pass 2 (1s): their own package's tests miss them.\n" +
 				"  a/a.go:3 branch/if: no test catches it (1s)\n" +
@@ -51,7 +57,7 @@ func TestAllowContext(t *testing.T) {
 func TestAllowContextCapped(t *testing.T) {
 	var log string
 	for i := 1; i <= 12; i++ {
-		log += pass2("a/a.go", i, "", "", i*1000)
+		log += pass2("a/a.go", i, "", "", "", i*1000)
 		got := allowContext(judge.Verdict{Cause: "refactor", After: "green"}, []byte(log))
 		if i == 10 && strings.Contains(got, "more") {
 			t.Errorf("ten mutants: got\n%s\nwant no line for more", got)
