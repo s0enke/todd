@@ -27,6 +27,11 @@ func TestConfigFrom(t *testing.T) {
 	if b := ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon", "TODD_MUTATION_TIMEOUT=soon", "TODD_DEADLINE=soon"}); b.TestTimeout != 5*time.Minute || b.MutationTimeout != 4*time.Minute || b.Deadline != 9*time.Minute || b.Bad == nil {
 		t.Errorf("malformed: got %+v, want the defaults and Bad", b)
 	}
+	// An empty value is the default, not malformed; TODD_METRICS names the
+	// metrics file.
+	if e := ConfigFrom([]string{"TODD_TEST_TIMEOUT=", "TODD_METRICS=/tmp/m.jsonl"}); e.TestTimeout != 5*time.Minute || e.Bad != nil || e.Metrics != "/tmp/m.jsonl" {
+		t.Errorf("empty value and metrics: got %+v", e)
+	}
 }
 
 // Other pairs go to every tool run, e.g. a marker file a fixture's test
