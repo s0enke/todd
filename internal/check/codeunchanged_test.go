@@ -14,7 +14,8 @@ import (
 
 // A code-unchanged edit (Q85) is allowed at once: only formatting or
 // comments Go does not act on change, so no test can change and no tool
-// runs. A comment Go acts on is code: that edit is judged as before.
+// runs. A code change is judged as before. Which changes keep the shape is
+// cycle.TestSameCode's (#569).
 func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -29,10 +30,6 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 		unchanged     bool
 	}{
 		{"doc comment", strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1), true},
-		{"reformat and comment", strings.Replace(calc, "\treturn a + b", "\t// the sum\n\treturn a+b // of both", 1), true},
-		{"directive", strings.Replace(calc, "func Add", "//go:noinline\nfunc Add", 1), false},
-		{"new function", calc + "\nfunc Sub(a, b int) int { return a - b }\n", false},
-		{"import", strings.Replace(calc, "package calc\n", "package calc\n\nimport _ \"fmt\"\n", 1), false},
 		{"body", strings.Replace(calc, "a + b", "b + a", 1), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
