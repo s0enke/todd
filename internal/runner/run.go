@@ -25,6 +25,9 @@ type Config struct {
 	Bad error
 	// Outcomes is the check's outcome cache; nil outside one.
 	Outcomes *OutcomeCache
+	// Base is the git tree-ish the check finds its changes against (#557):
+	// HEAD for the hook and, until #280, for checkpoints.
+	Base string
 	// UnitTimeout is the test runner's own timeout for a run of units; 0
 	// = TestTimeout (#396).
 	UnitTimeout time.Duration

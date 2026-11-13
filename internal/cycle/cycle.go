@@ -13,20 +13,21 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// headFile is file as it is at git HEAD in root. "./" reads file from root,
-// which may be a subdir of the repo.
-func headFile(root, file string) ([]byte, error) {
-	show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(file))
+// headFile is file as it is at base, a git tree-ish, in root. "./" reads
+// file from root, which may be a subdir of the repo.
+func headFile(root, base, file string) ([]byte, error) {
+	show := exec.Command("git", "show", base+":./"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
 }
 
-// Heads are the versions at git HEAD in root of files (path -> content),
-// and the files HEAD lacks, in path order (#361).
-func Heads(root string, files map[string]string) (heads map[string]string, added []string) {
-	heads = map[string]string{}
+// Heads are the versions at base in root of files (path -> content), and
+// the files base lacks, in path order (#361).
+func Heads(root, base string, files map[string]string) (map[string]string, []string) {
+	heads := map[string]string{}
+	var added []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if head, err := headFile(root, f); err == nil {
+		if head, err := headFile(root, base, f); err == nil {
 			heads[f] = string(head)
 		} else {
 			added = append(added, f)
@@ -36,10 +37,10 @@ func Heads(root string, files map[string]string) (heads map[string]string, added
 }
 
 // ChangedLines are the lines of file that content changes against the file
-// at git HEAD (the last commit counts as green, Q57), or nil for all lines
-// when HEAD has no such file.
-func ChangedLines(root, file, content string) (map[int]bool, string) {
-	head, err := headFile(root, file)
+// at base (the hook's base, HEAD, counts as green, Q57), or nil for all
+// lines when base has no such file.
+func ChangedLines(root string, base string, file string, content string) (map[int]bool, string) {
+	head, err := headFile(root, base, file)
 	if err != nil {
 		return nil, ""
 	}
@@ -82,13 +83,13 @@ func ChangedLines(root, file, content string) (map[int]bool, string) {
 	return changed, ""
 }
 
-// CodeClean says the code files of root are git HEAD's, with no new code
-// file that is not ignored: other files (docs, notes, config) may differ
-// (#294). Without git or a HEAD it is not clean.
-func CodeClean(l lang.Language, root string) bool {
+// CodeClean says the code files of root are base's, with no new code file
+// that is not ignored: other files (docs, notes, config) may differ (#294).
+// Without git or a base it is not clean.
+func CodeClean(l lang.Language, root, base string) bool {
 	var out []byte
 	for _, args := range [][]string{
-		{"diff", "--name-only", "-z", "HEAD"},
+		{"diff", "--name-only", "-z", base},
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
 		git := exec.Command("git", args...)
@@ -107,13 +108,13 @@ func CodeClean(l lang.Language, root string) bool {
 	return true
 }
 
-// ChangedFiles maps each file of this kind that differs from git HEAD or is
-// new and not ignored (as on disk; without git or a HEAD: none) to its
-// content.
-func ChangedFiles(l lang.Language, root string, kind lang.Kind) map[string]string {
+// ChangedFiles maps each file of this kind that differs from base or is new
+// and not ignored (as on disk; without git: none; without a base: only the
+// new ones) to its content.
+func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string]string {
 	var out []byte
 	for _, args := range [][]string{
-		{"diff", "--name-only", "--relative", "-z", "HEAD"},
+		{"diff", "--name-only", "--relative", "-z", base},
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
 		git := exec.Command("git", args...)
@@ -134,11 +135,11 @@ func ChangedFiles(l lang.Language, root string, kind lang.Kind) map[string]strin
 	return files
 }
 
-// ChangedProduction maps each production file that differs from git HEAD
-// or is new and not ignored (as on disk; without git or a HEAD: none) to its
-// content, and file to the new content.
-func ChangedProduction(l lang.Language, root, file, content string) map[string]string {
-	files := ChangedFiles(l, root, lang.Production)
+// ChangedProduction maps each production file that differs from base or is
+// new and not ignored (as on disk; without git: none; without a base: only
+// the new ones) to its content, and file to the new content.
+func ChangedProduction(l lang.Language, root string, base string, file string, content string) map[string]string {
+	files := ChangedFiles(l, root, base, lang.Production)
 	files[filepath.Clean(file)] = content
 	return files
 }

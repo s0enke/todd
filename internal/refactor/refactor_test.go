@@ -278,6 +278,7 @@ func TestOf(t *testing.T) {
 				k.log = filepath.Join(t.TempDir(), "runs")
 				cfg := runner.LoadConfig()
 				cfg.TestTimeout = 10 * time.Second
+				cfg.Base = "HEAD"
 				if c.hang {
 					cfg.Until = time.Now().Add(time.Second)
 				}

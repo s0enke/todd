@@ -27,6 +27,7 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
 	c = withRoot(c, root)
+	c.Base = "HEAD" // until #280
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c
 		c.Stdin = stdin
@@ -42,7 +43,7 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
 		}
 	}
-	if cycle.CodeUnchangedSinceHead(l, root) {
+	if cycle.CodeUnchangedSince(l, root, c.Base) {
 		return judge.Allow("code-unchanged")
 	}
 	headMap(l, c, root)
@@ -53,7 +54,7 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	if r != lang.Green {
 		return judge.Denied(r.String(), "a checkpoint needs a green tree: make the tests pass, then check again")
 	}
-	files := cycle.ChangedFiles(l, root, lang.Production)
+	files := cycle.ChangedFiles(l, root, c.Base, lang.Production)
 	if len(files) == 0 {
 		return testsSinceBase(l, c, root)
 	}
@@ -62,7 +63,7 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	// tests that pass on the base's production code, it is a refactor and
 	// meets the untested-change rule (Q75).
 	before := judge.State{Result: lang.Red}
-	if len(cycle.ChangedFiles(l, root, lang.Test)) == 0 || baseGreen(l, c, root) {
+	if len(cycle.ChangedFiles(l, root, c.Base, lang.Test)) == 0 || baseGreen(l, c, root) {
 		before.Result = lang.Green
 	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))

@@ -97,6 +97,7 @@ func project(t *testing.T) (root, log string) {
 func config() runner.Config {
 	c := runner.LoadConfig()
 	c.TestTimeout = 10 * time.Second
+	c.Base = "HEAD"
 	return c
 }
 
@@ -321,7 +322,7 @@ func TestDirtyTests(t *testing.T) {
 	root, _ := project(t)
 	fixture.WriteFile(t, filepath.Join(root, "extra_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestExtra(t *testing.T) {}\n")
 
-	got := DirtyTests(golang.Go{}, root, map[string]string{"calc_test.go": test + "\nfunc TestMore(t *testing.T) {}\n"})
+	got := DirtyTests(golang.Go{}, root, "HEAD", map[string]string{"calc_test.go": test + "\nfunc TestMore(t *testing.T) {}\n"})
 
 	if slices.Sort(got); !slices.Equal(got, []string{"TestAdd", "TestExtra", "TestMore"}) {
 		t.Errorf("got %v, want TestAdd, TestExtra, TestMore", got)
