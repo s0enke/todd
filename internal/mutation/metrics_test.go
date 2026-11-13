@@ -40,7 +40,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
-	got := map[int]bool{} // line -> survived
+	got := map[int]bool{}  // line -> survived
 	by := map[int]string{} // line -> package and test that detected it
 	for d := json.NewDecoder(f); d.More(); {
 		var rec struct {
