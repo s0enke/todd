@@ -249,15 +249,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	var unrun []string
-	for _, f := range slices.Sorted(maps.Keys(scope.Lines)) {
-		if !slices.Contains(cov.Embedded, f) {
-			stmts, _ := l.StatementLines([]byte(files[f])) // unreadable: it does not build either
-			for _, line := range covcache.Unrun(cov.Units, f, scope.Lines[f], stmts) {
-				unrun = append(unrun, fmt.Sprintf("%s:%d", f, line))
-			}
-		}
-	}
+	unrun := cycle.Unrun(l, scope, cov, files)
 	if len(unrun) > 0 {
 		return judge.Unrun(green, unrun)
 	}
