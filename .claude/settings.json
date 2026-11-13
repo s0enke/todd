@@ -11,7 +11,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "todd hook pre || exit 2",
+            "command": "${TODD_HOOK:-todd hook} pre || exit 2",
             "timeout": 1800,
             "onFailure": "block"
           }
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "todd hook post || exit 2",
+            "command": "${TODD_HOOK:-todd hook} post || exit 2",
             "timeout": 600
           }
         ]
@@ -35,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "todd hook stop || exit 2",
+            "command": "${TODD_HOOK:-todd hook} stop || exit 2",
             "timeout": 600
           }
         ]
@@ -46,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "todd hook stop || exit 2",
+            "command": "${TODD_HOOK:-todd hook} stop || exit 2",
             "timeout": 600
           }
         ]
