@@ -92,7 +92,7 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 // changed test file, as an edit to a git worktree of the base. ponytail: a
 // deleted test file and dirty files of other kinds are not in that worktree.
 func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict {
-	tests := cycle.ChangedFiles(l, root, lang.Test)
+	tests := cycle.ChangedFiles(l, root, "HEAD", lang.Test)
 	if len(tests) == 0 {
 		return judge.Allow("green")
 	}
@@ -174,7 +174,7 @@ func copyIgnored(l lang.Language, root, dst string) {
 // red, as a test of missing code is.
 func baseGreen(l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
-	for f := range cycle.ChangedFiles(l, root, lang.Production) {
+	for f := range cycle.ChangedFiles(l, root, "HEAD", lang.Production) {
 		show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(f)) // from root, not the repo's top
 		show.Dir = root
 		head, _ := show.Output() // a new file: none
@@ -273,7 +273,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
 func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	if cycle.CodeClean(l, root) {
+	if cycle.CodeClean(l, root, "HEAD") {
 		_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259)
 	}
 	after, problem := result.State(l, c, root, map[string]string{file: content}, false)

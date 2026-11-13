@@ -269,7 +269,7 @@ func TestCodeClean(t *testing.T) {
 			}
 			t.Chdir(t.TempDir())
 
-			if got := CodeClean(golang.Go{}, dir); got != c.want {
+			if got := CodeClean(golang.Go{}, dir, "HEAD"); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})

@@ -44,7 +44,7 @@ func ScopeOf(l lang.Language, root, file, content string) (Scope, string) {
 		if problem != "" {
 			return Scope{}, problem
 		}
-		if head, err := headFile(root, f); err == nil {
+		if head, err := headFile(root, "HEAD", f); err == nil {
 			changed = codeLines(l, head, []byte(files[f]), changed)
 		}
 		s.Lines[f] = changed

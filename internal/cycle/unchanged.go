@@ -10,12 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// CodeUnchangedSinceHead: the tree changes files since HEAD, and each is a
-// code file that keeps its shape (Q85). Any other file may change a test
-// (go.mod, testdata, an embedded file), and a deleted or new code file has
-// no shape on one side: then the checkpoint runs as before.
-func CodeUnchangedSinceHead(l lang.Language, root string) bool {
-	base := "HEAD"
+func CodeUnchangedSince(l lang.Language, root, base string) bool {
 	var names []byte
 	for _, args := range [][]string{
 		{"diff", "--name-only", "--relative", "--no-renames", "-z", base}, // a file moved away is deleted
@@ -35,7 +30,7 @@ func CodeUnchangedSinceHead(l lang.Language, root string) bool {
 		if l.Classify(f) == lang.Other || Unbuilt(l, f) {
 			return false
 		}
-		now, _ := os.ReadFile(filepath.Join(root, f))       // deleted: none
+		now, _ := os.ReadFile(filepath.Join(root, f))        // deleted: none
 		show := exec.Command("git", "show", base+":./"+name) // from root, not the repo's top
 		show.Dir = root
 		head, _ := show.Output() // a new file: none

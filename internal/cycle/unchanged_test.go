@@ -70,7 +70,7 @@ func TestCodeUnchangedSinceHead(t *testing.T) {
 				}
 			}
 
-			if got := CodeUnchangedSinceHead(golang.Go{}, root); got != c.unchanged {
+			if got := CodeUnchangedSince(golang.Go{}, root, "HEAD"); got != c.unchanged {
 				t.Errorf("got %v, want %v", got, c.unchanged)
 			}
 		})

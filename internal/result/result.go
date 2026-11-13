@@ -19,7 +19,7 @@ import (
 // green (Q57): once its coverage map is built with no failed unit, it is
 // green without a run (#193).
 func Before(l lang.Language, c runner.Config, root string) (judge.State, string) {
-	if cycle.CodeClean(l, root) {
+	if cycle.CodeClean(l, root, "HEAD") {
 		m, timedOut, problem := runner.CoverageMap(l, c, root, nil)
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
@@ -93,7 +93,7 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 // DirtyTests names the tests in every test file that differs from git HEAD
 // or is new (Q59), with files (relative path -> content) set.
 func DirtyTests(l lang.Language, root string, files map[string]string) []string {
-	changed := cycle.ChangedFiles(l, root, lang.Test)
+	changed := cycle.ChangedFiles(l, root, "HEAD", lang.Test)
 	maps.Copy(changed, files)
 	var names []string
 	for _, content := range changed {
@@ -111,7 +111,7 @@ func TestOnly(l lang.Language, root string, files map[string]string) bool {
 			return false
 		}
 	}
-	return len(cycle.ChangedFiles(l, root, lang.Production)) == 0
+	return len(cycle.ChangedFiles(l, root, "HEAD", lang.Production)) == 0
 }
 
 // affectedUnits are covcache.Affected for the code in shadow against root's
