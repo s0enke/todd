@@ -1,0 +1,76 @@
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/s0enke/todd/internal/judge"
+)
+
+// listed is how many pass-2 mutants an allow's hint names; a line counts
+// the rest.
+const listed = 10
+
+// allowContext is the hint an allow gives the agent (#173): its cause and
+// the tests' result after the edit. When the check's log has pass-2
+// mutants, it lists them too, costliest first (#250): each reached pass 2
+// because its own package's tests missed it.
+func allowContext(v judge.Verdict, log []byte) string {
+	head := "todd allow: " + v.Cause + " · after: " + v.After
+	type mutant struct {
+		at, pkg, test string
+		took          time.Duration
+	}
+	var mutants []*mutant
+	seen := map[string]*mutant{}
+	var total time.Duration
+	for d := json.NewDecoder(bytes.NewReader(log)); d.More(); {
+		var rec struct {
+			Msg, File, Mutator, Package, Test string
+			Line                              int
+			Ms                                int64
+		}
+		if d.Decode(&rec) != nil {
+			break // a torn line ends what can be read
+		}
+		if rec.Msg != "pass 2 mutant" {
+			continue
+		}
+		at := fmt.Sprintf("%s:%d %s", rec.File, rec.Line, rec.Mutator)
+		m := seen[at]
+		if m == nil {
+			m = &mutant{at: at}
+			seen[at] = m
+			mutants = append(mutants, m)
+		}
+		if rec.Test != "" {
+			m.pkg, m.test = rec.Package, rec.Test
+		}
+		took := time.Duration(rec.Ms) * time.Millisecond
+		m.took += took
+		total += took
+	}
+	if len(mutants) == 0 {
+		return head
+	}
+	slices.SortStableFunc(mutants, func(a, b *mutant) int { return cmp.Compare(b.took, a.took) })
+	var s strings.Builder
+	fmt.Fprintf(&s, "%s\ntodd: %d mutant(s) needed pass 2 (%s): their own package's tests miss them.\n", head, len(mutants), total)
+	for _, m := range mutants[:min(listed, len(mutants))] {
+		by := "no test catches it (" + m.took.String() + ")"
+		if m.test != "" {
+			by = "caught by " + m.test + " (" + m.pkg + ", " + m.took.String() + ")"
+		}
+		fmt.Fprintf(&s, "  %s: %s\n", m.at, by)
+	}
+	if n := len(mutants) - listed; n > 0 {
+		fmt.Fprintf(&s, "  … and %d more\n", n)
+	}
+	s.WriteString("A unit test in the mutant's own package would catch it in pass 1, in seconds.")
+	return s.String()
+}
