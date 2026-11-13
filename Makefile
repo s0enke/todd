@@ -29,11 +29,18 @@ check: lint vuln test
 # out via stdout, so no root-owned file lands in the tree.
 HOST_OS     := $(shell uname -s | tr A-Z a-z)
 HOST_ARCH   := $(subst aarch64,arm64,$(subst x86_64,amd64,$(shell uname -m)))
+# todd for the hosts poc/remote-exec/remote-hook.sh runs it on, installed as
+# todd-<goos>-<goarch> next to todd (empty: none)
+REMOTE_TARGETS ?= darwin-arm64
 install: volume
 	mkdir -p $(INSTALL_DIR)
 	$(COMPOSE) -e GOOS=$(HOST_OS) -e GOARCH=$(HOST_ARCH) go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd.new
 	chmod 755 $(INSTALL_DIR)/todd.new
 	mv $(INSTALL_DIR)/todd.new $(INSTALL_DIR)/todd
+	for t in $(REMOTE_TARGETS); do \
+	  $(COMPOSE) -e GOOS=$${t%-*} -e GOARCH=$${t#*-} go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd-$$t.new && \
+	  chmod 755 $(INSTALL_DIR)/todd-$$t.new && mv $(INSTALL_DIR)/todd-$$t.new $(INSTALL_DIR)/todd-$$t || exit 1; \
+	done
 
 volume:
 	@docker volume create todd-go >/dev/null
