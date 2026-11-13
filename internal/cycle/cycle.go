@@ -16,7 +16,8 @@ import (
 // headFile is file as it is at git HEAD in root. "./" reads file from root,
 // which may be a subdir of the repo.
 func headFile(root, file string) ([]byte, error) {
-	show := exec.Command("git", "show", "HEAD:./"+filepath.ToSlash(file))
+	base := "HEAD"
+	show := exec.Command("git", "show", base+":./"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
 }
@@ -86,9 +87,10 @@ func ChangedLines(root, file, content string) (map[int]bool, string) {
 // file that is not ignored: other files (docs, notes, config) may differ
 // (#294). Without git or a HEAD it is not clean.
 func CodeClean(l lang.Language, root string) bool {
+	base := "HEAD"
 	var out []byte
 	for _, args := range [][]string{
-		{"diff", "--name-only", "-z", "HEAD"},
+		{"diff", "--name-only", "-z", base},
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
 		git := exec.Command("git", args...)
@@ -111,9 +113,10 @@ func CodeClean(l lang.Language, root string) bool {
 // new and not ignored (as on disk; without git or a HEAD: none) to its
 // content.
 func ChangedFiles(l lang.Language, root string, kind lang.Kind) map[string]string {
+	base := "HEAD"
 	var out []byte
 	for _, args := range [][]string{
-		{"diff", "--name-only", "--relative", "-z", "HEAD"},
+		{"diff", "--name-only", "--relative", "-z", base},
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
 		git := exec.Command("git", args...)
