@@ -21,10 +21,12 @@ func headFile(root, base, file string) ([]byte, error) {
 
 // Heads are the versions at git HEAD in root of files (path -> content),
 // and the files HEAD lacks, in path order (#361).
-func Heads(root string, files map[string]string) (heads map[string]string, added []string) {
-	heads = map[string]string{}
+func Heads(root string, files map[string]string) (map[string]string, []string) {
+	base := "HEAD"
+	heads := map[string]string{}
+	var added []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if head, err := headFile(root, "HEAD", f); err == nil {
+		if head, err := headFile(root, base, f); err == nil {
 			heads[f] = string(head)
 		} else {
 			added = append(added, f)
@@ -37,7 +39,8 @@ func Heads(root string, files map[string]string) (heads map[string]string, added
 // at git HEAD (the last commit counts as green, Q57), or nil for all lines
 // when HEAD has no such file.
 func ChangedLines(root, file, content string) (map[int]bool, string) {
-	head, err := headFile(root, "HEAD", file)
+	base := "HEAD"
+	head, err := headFile(root, base, file)
 	if err != nil {
 		return nil, ""
 	}
@@ -130,7 +133,8 @@ func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string
 // or is new and not ignored (as on disk; without git or a HEAD: none) to its
 // content, and file to the new content.
 func ChangedProduction(l lang.Language, root, file, content string) map[string]string {
-	files := ChangedFiles(l, root, "HEAD", lang.Production)
+	base := "HEAD"
+	files := ChangedFiles(l, root, base, lang.Production)
 	files[filepath.Clean(file)] = content
 	return files
 }
