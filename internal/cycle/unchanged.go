@@ -69,3 +69,9 @@ func Unbuilt(l lang.Language, path string) bool {
 	u, ok := l.(lang.Unbuilt)
 	return ok && u.Unbuilt(path)
 }
+
+func CodeUnchangedBy(l lang.Language, root, file, content string) bool {
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: none
+	unchanged := !Unbuilt(l, file) && SameCode(l, old, []byte(content))
+	return unchanged
+}

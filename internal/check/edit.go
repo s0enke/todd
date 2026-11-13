@@ -1,7 +1,6 @@
 package check
 
 import (
-	"os"
 	"path/filepath"
 
 	"github.com/s0enke/todd/internal/cycle"
@@ -19,8 +18,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if kind == lang.Other {
 		return judge.Allow("other")
 	}
-	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: none
-	unchanged := !cycle.Unbuilt(l, file) && cycle.SameCode(l, old, []byte(content))
+	unchanged := cycle.CodeUnchangedBy(l, root, file, content)
 	if unchanged {
 		return judge.Allow("code-unchanged")
 	}
