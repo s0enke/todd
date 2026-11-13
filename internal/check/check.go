@@ -295,41 +295,8 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
 		return v
 	}
-	kills, problem := addedKills(l, c, root, file, content)
+	kills, problem := added.Of(l, c, root, file, content)
 	return cmp.Or(judge.Problem(problem), judge.AddedTests(kills))
-}
-
-// addedKills are the mutants that no test detected before a test edit that
-// only adds tests and an added test detects after it (Q58, #97), in the
-// code the added tests ran (for a new file: all the package's tests).
-func addedKills(l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
-	after := map[string]string{file: content}
-	cov, problem := runner.UnitsMap(l, c, root, after)
-	targets, sources := testedit.AddedTargets(l, root, cov, file, content)
-	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
-	if tests == nil { // a new file: all its tests are added
-		now, _ := l.Tests([]byte(content)) // parses: its tests ran
-		tests = slices.Collect(maps.Keys(now))
-	}
-	var was []lang.Mutant
-	if problem == "" {
-		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
-			return mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
-		})
-		was, problem = mutation.PassOne(targets, l, run, c, root, sources, func(lang.Mutant) bool { return true })
-	}
-	if problem != "" {
-		return nil, problem
-	}
-	units := func(m lang.Mutant) []lang.Unit {
-		at := mutation.AtStatement(l, []byte(sources[filepath.Clean(m.File)]), m)
-		return added.Units(covcache.PlanFor(cov, at, [2]string{}).Among, pkg, tests)
-	}
-	return added.Kills(was, units, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return mutation.Caught(l, c, root, after, ms, units)
-	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
-		return mutation.SurvivingAllTests(l, c, root, sources, ms)
-	})
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says
