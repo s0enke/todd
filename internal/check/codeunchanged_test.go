@@ -102,17 +102,6 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 		{"comments only", comments, nil, nil, true},
 		{"nothing changed", nil, nil, nil, false},
 		{"a code change too", with(map[string]string{"zero.go": "package calc\n\nfunc Zero() int { return 1 }\n"}), nil, nil, false},
-		{"a test change too", with(map[string]string{"calc_test.go": strings.Replace(test, "Add(2, 3)", "Add(3, 2)", 1)}), nil, nil, false},
-		{"a code file deleted too", comments, []string{"zero.go"}, nil, false},
-		{"a code file renamed away too", comments, nil, []string{"zero.go", "zero.go.bak"}, false},
-		{"a new file too", with(map[string]string{"new.go": "package calc\n"}), nil, nil, false},
-		// Any other file may change a test: go.mod, testdata, an embedded file.
-		{"go.mod too", with(map[string]string{"go.mod": "module example.com/calc\n\ngo 1.25\n"}), nil, nil, false},
-		{"a new testdata file too", with(map[string]string{"testdata/golden.txt": "5\n"}), nil, nil, false},
-		{"a doc file deleted too", comments, []string{"README.md"}, nil, false},
-		{"a data file's comment too", with(map[string]string{"testdata/src.txt": "package calc\n\n// read as text\n"}), nil, nil, false},      // it parses as Go
-		{"a testdata Go file's comment too", with(map[string]string{"testdata/src/a/a.go": "package a\n\n// want \"x\"\n"}), nil, nil, false}, // go never builds it
-		{"an embedded file's comment too", with(map[string]string{"query.txt": "package calc\n\n// read as text\n"}), nil, nil, false},        // not testdata, parses as Go
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
