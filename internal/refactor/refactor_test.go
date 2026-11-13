@@ -46,7 +46,7 @@ var (
 
 // Mutants of calc.go: add in Add, sub in Sub, outside in no function; two
 // in other.go, outside any function; gone's file is not there, torn's does
-// not parse.
+// not parse, astray's diff does not apply.
 var (
 	add     = lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
 	sub     = lang.Mutant{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n"}
@@ -54,6 +54,7 @@ var (
 	two     = lang.Mutant{File: "other.go", Line: 3, Mutator: "numbers/incrementer", Diff: "@@ -3 +3 @@\n-var two = 2\n+var two = 3\n"}
 	gone    = lang.Mutant{File: "gone.go", Line: 3, Mutator: "numbers/incrementer", Diff: "@@ -3 +3 @@\n-var two = 2\n+var two = 3\n"}
 	torn    = lang.Mutant{File: "torn.go", Line: 3, Mutator: "numbers/incrementer", Diff: "@@ -3 +3 @@\n-var two = 2\n+var two = 3\n"}
+	astray  = lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -9 +9 @@\n-\tnot in calc.go\n+\tnor this\n"}
 )
 
 // report is mutago's report with mutants under key (killed, escaped).
@@ -223,8 +224,13 @@ func TestOf(t *testing.T) {
 			verdict: "allow", cause: "refactor", runs: []string{"named+TestAdd+TestSub", "coverage+TestAdd", "map", "tests-mutation-after+Add", "tests-mutation-before+Add"}},
 		{name: "missed, detected before and again", content: reworded, k: scripted{named: green, profile: addRan, after: report(t, "escaped", add), before: report(t, "killed", add), catch: "a - b"},
 			verdict: "deny", cause: "test-weakened"},
+		// A lost mutant runs again through todd's own runs (#410): mutago
+		// counts a mutant that timed out as killed. One the old tests don't
+		// catch is no loss; one whose run can't be judged is a problem.
 		{name: "missed, detected before but not again", content: reworded, k: scripted{named: green, profile: addRan, after: report(t, "escaped", add), before: report(t, "killed", add)},
 			verdict: "allow", cause: "refactor"},
+		{name: "missed, detected before, its run again fails", content: reworded, k: scripted{named: green, profile: addRan, after: report(t, "escaped", astray), before: report(t, "killed", astray)},
+			verdict: "deny", cause: "todd-error"},
 		{name: "missed outside any function", content: reworded, k: scripted{named: green, profile: addRan, after: report(t, "escaped", outside), before: report(t, "killed")},
 			verdict: "allow", cause: "refactor", runs: []string{"named+TestAdd+TestSub", "coverage+TestAdd", "map", "tests-mutation-after+Add", "mutation-before+"}},
 		{name: "missed outside any function in another file", content: reworded, files: map[string]string{"other.go": "package calc\n\nvar two = 2\n", "sub.go": "package calc\n\nfunc Neg(a int) int {\n\treturn -a\n}\n"},
