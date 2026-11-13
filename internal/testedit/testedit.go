@@ -96,7 +96,7 @@ func OldTestsKept(l lang.Language, root, file, content string) (kept bool, probl
 // else in it, or makes a new file, and adds at least one test (Q58, #97).
 func AddsTests(l lang.Language, root, file, content string) bool {
 	old, err := os.ReadFile(filepath.Join(root, file))
-	kept, _ := OldTestsKept(l, root, file, content) // a problem: checkRefactor denied the edit already
+	kept, _ := OldTestsKept(l, root, file, content) // a problem: refactor.Of denied the edit already
 	was, _ := l.Tests(old)
 	now, _ := l.Tests([]byte(content))
 	return (kept || errors.Is(err, os.ErrNotExist)) && len(now) > len(was)
