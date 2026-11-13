@@ -1,0 +1,160 @@
+// Package weakened judges a test edit after which the tests are red (Q71):
+// which mutants the tests it changed caught before it that no passing test
+// catches after it.
+package weakened
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/result"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
+)
+
+// Of: for a test edit after which the tests are red (after), the tests
+// it changed that still pass (touched) and the mutants they caught before
+// that no passing test catches after it (Q71). Only the code the changed
+// tests ran before is mutated (#298); after it, a mutant meets the passing
+// tests that ran its line.
+func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, lost []lang.Mutant, problem string) {
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests
+	was, _ := l.Tests(old)
+	now, _ := l.Tests([]byte(content)) // parses: its tests ran
+	var changed []string
+	for name, src := range was {
+		if now[name] != src {
+			changed = append(changed, name)
+		}
+	}
+	// A changed helper (a function, not a test) changes every test that ran
+	// it (#224): its lines in the file before the edit.
+	helpers := map[int]bool{}
+	oldShape, _ := l.Shape(old) // a new file: no helpers
+	newShape, _ := l.Shape([]byte(content))
+	for name, f := range oldShape.Funcs {
+		if _, test := was[name]; !test && newShape.Funcs[name].Body != f.Body {
+			for line := f.From; line <= f.To; line++ {
+				helpers[line] = true
+			}
+		}
+	}
+	// A changed test passes after (in some package) or is deleted, or a
+	// helper changed: no run before that.
+	maybe := len(helpers) > 0
+	for u, ok := range after.Units {
+		maybe = maybe || ok && slices.Contains(changed, u[1])
+	}
+	for _, name := range changed {
+		_, kept := now[name]
+		maybe = maybe || !kept
+	}
+	if !maybe {
+		return nil, nil, ""
+	}
+	before, timedOut, problem := runner.CoverageMap(l, c, root, nil)
+	if problem != "" && !timedOut { // a run of it would only time out again
+		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
+		if prev, _ := result.State(l, c, root, nil, false); prev.Cause == "compile-error" {
+			return nil, nil, ""
+		}
+	}
+	var pkg string
+	for p, dir := range before.Packages {
+		if dir == filepath.ToSlash(filepath.Dir(file)) {
+			pkg = p
+		}
+	}
+	for _, name := range covcache.Reaching(before.Units, pkg, file, helpers) {
+		if !slices.Contains(changed, name) {
+			changed = append(changed, name)
+		}
+	}
+	var units []lang.Unit
+	for _, name := range changed {
+		_, kept := now[name]
+		passed := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Test == name && !u.Failed })
+		if after.Units[[2]string{pkg, name}] || !kept && passed {
+			touched = append(touched, name)
+			units = append(units, lang.Unit{Package: pkg, Test: name})
+		}
+	}
+	if len(touched) == 0 {
+		return nil, nil, problem
+	}
+	targets, _ := testedit.RanTargets(l, root, before, file, content)
+	ran := covcache.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
+	var mutants []lang.Mutant
+	for dir, t := range targets {
+		var ms []lang.Mutant
+		if problem == "" {
+			ms, problem = mutation.List(l, c, root, nil, dir, t.Funcs)
+		}
+		for _, m := range ms {
+			src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
+			if ran[filepath.Clean(m.File)][mutation.AtStatement(l, src, m).Line] {
+				mutants = append(mutants, m)
+			}
+		}
+	}
+	var hit []bool
+	if problem == "" {
+		hit, problem = mutation.Caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
+	}
+	var candidates []lang.Mutant
+	for i, m := range mutants {
+		if problem == "" && hit[i] {
+			candidates = append(candidates, m)
+		}
+	}
+	files := map[string]string{file: content}
+	var cov lang.CoverageMap
+	if problem == "" {
+		cov, problem = runner.UnitsMap(l, c, root, files)
+	}
+	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
+	var run []lang.Mutant
+	covering := map[lang.Mutant][]lang.Unit{} // before the runs: parses are not safe for parallel use
+	for _, m := range candidates {
+		src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
+		covering[m] = covcache.Covering(passing, mutation.AtStatement(l, src, m))
+		if len(covering[m]) == 0 {
+			lost = append(lost, m) // no passing test ran its line: lost without a run
+		} else {
+			run = append(run, m)
+		}
+	}
+	// The touched tests that still pass caught every candidate before: they
+	// meet it first, its other covering tests only if they miss it (#334).
+	var alive []lang.Unit
+	for _, u := range units {
+		if after.Units[[2]string{u.Package, u.Test}] {
+			alive = append(alive, u)
+		}
+	}
+	first := make([]bool, len(run))
+	if problem == "" && len(alive) > 0 { // no tests: nothing runs, which would count as caught
+		first, problem = mutation.Caught(l, c, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
+	}
+	var missed []lang.Mutant
+	for i, m := range run {
+		if problem == "" && !first[i] {
+			missed = append(missed, m)
+		}
+	}
+	var is []bool
+	if problem == "" {
+		is, problem = mutation.Caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
+	}
+	for i, m := range missed {
+		if problem == "" && !is[i] {
+			lost = append(lost, m)
+		}
+	}
+	return touched, lost, problem
+}
