@@ -87,6 +87,9 @@ func codeLines(l lang.Language, head, src []byte, changed map[int]bool) map[int]
 	return out
 }
 
+// Unrun are the statements, as file:line, on scope's changed lines that no
+// unit of cov ran (#260), in the files' order; files holds their contents.
+// An embedded file has none: a copy of it may run where coverage cannot see.
 func Unrun(l lang.Language, scope Scope, cov lang.CoverageMap, files map[string]string) []string {
 	var unrun []string
 	for _, f := range slices.Sorted(maps.Keys(scope.Lines)) {
