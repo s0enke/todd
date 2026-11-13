@@ -166,7 +166,7 @@ func TestCodeUnchangedNotForUnbuiltFiles(t *testing.T) {
 		t.Errorf("got %+v, want it judged", got)
 	}
 	// An adapter that cannot tell (no lang.Unbuilt) sees code like any other.
-	if got := Check(vendoring{golang.Go{}}, runner.LoadConfig(), root, "testdata/src/a/a.go", "package a\n\n// want \"x\"\n"); got.Cause != "code-unchanged" {
+	if got := Check(fixture.Vendoring{Language: golang.Go{}}, runner.LoadConfig(), root, "testdata/src/a/a.go", "package a\n\n// want \"x\"\n"); got.Cause != "code-unchanged" {
 		t.Errorf("an adapter without Unbuilt: got %+v, want code-unchanged", got)
 	}
 }

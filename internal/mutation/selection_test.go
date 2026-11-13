@@ -43,3 +43,16 @@ func TestTestsSelectingPicksPerPackage(t *testing.T) {
 		t.Errorf("picked %q, want [calc Add]", picked)
 	}
 }
+
+// An adapter that cannot run only some tests stays itself (#497): a wrapper
+// would hide its other abilities, as the vendor folder PHP's mutation run
+// needs in the shadow copy.
+func TestTestsSelectingLeavesOtherAdaptersAlone(t *testing.T) {
+	l := fixture.Vendoring{}
+
+	got := Selecting(l, func(string, []string) lang.Language { return l })
+
+	if dirs := runner.VendorOf(got); !slices.Equal(dirs, []string{"vendor"}) {
+		t.Errorf("vendor folders %q, want [vendor]", dirs)
+	}
+}
