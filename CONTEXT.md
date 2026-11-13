@@ -80,7 +80,7 @@ _Avoid_: untested change (that is the refactor rules' word), gold plating
 A test change after which a mutant that was detected before is no longer detected.
 
 **Code under inspection**:
-The production code lines a verdict is about, and the only code todd mutates for it. For a test edit: the lines the changed tests ran. For a production edit or a checkpoint: the lines the change touched.
+The production code lines a verdict is about, and the only code todd mutates for it. For a test edit: the lines the changed tests ran; for tests it adds, only those in the tests' own package. For a production edit or a checkpoint: the lines the change touched.
 _Avoid_: target, package (the tool's unit, not the domain's), affected code
 
 ## Project
