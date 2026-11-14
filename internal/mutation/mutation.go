@@ -204,10 +204,17 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 // tests: a copy of it may run where coverage cannot see. At most GOMAXPROCS
 // runs at a time (default: one per CPU).
 func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	left, _, problem := DetectedBy(l, c, root, files, mutants)
+	return left, problem
+}
+
+// DetectedBy is SurvivingAllTests with the unit that detected each
+// detected mutant, where one can be told (#549).
+func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
 	c.FirstFailure = true // a mutant's run only asks whether any test fails (Q80)
 	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
-		return nil, problem
+		return nil, nil, problem
 	}
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
@@ -264,9 +271,10 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 	}
 	wg.Wait()
 	var left []lang.Mutant
+	by := map[lang.Mutant][2]string{}
 	for i, m := range mutants {
 		if problems[i] != "" {
-			return nil, problems[i]
+			return nil, nil, problems[i]
 		}
 		if !plans[i].Skip {
 			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "units", len(fulls[i].Among), "survived", survives[i], "package", detected[i][0], "test", detected[i][1], "ms", took[i].Milliseconds())
@@ -277,11 +285,11 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 		if detected[i] == ([2]string{}) {
 			delete(killers, m.ID)
 		} else {
-			killers[m.ID] = detected[i]
+			killers[m.ID], by[m] = detected[i], detected[i]
 		}
 	}
 	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
-	return left, ""
+	return left, by, ""
 }
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a
