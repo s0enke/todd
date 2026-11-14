@@ -76,10 +76,7 @@ func Scan(root string, l Shaper) (Tree, error) {
 			t.Files[rel] = hex.EncodeToString(sum[:])
 			return err
 		}
-		b, err := fs.ReadFile(tree, rel)
-		if err != nil {
-			return err
-		}
+		b, err := fs.ReadFile(tree, rel) // unreadable (never as root in Docker): returned below, so every unit reruns (#556)
 		sum := sha256.Sum256(b)
 		t.Files[rel] = hex.EncodeToString(sum[:])
 		switch l.Classify(rel) {
@@ -176,10 +173,7 @@ func save(root, name string, c any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	b, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
+	b, _ := json.Marshal(c) // a Cache or the killers map: they always marshal (#556)
 	tmp, err := os.CreateTemp(filepath.Dir(path), "coverage-map-*.json")
 	if err != nil {
 		return err
