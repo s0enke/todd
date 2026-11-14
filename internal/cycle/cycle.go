@@ -72,7 +72,7 @@ func ChangedLines(root string, base string, file string, content string) (map[in
 			continue
 		}
 		var from, n int
-		span := strings.Fields(line)[2][1:]
+		span := strings.Fields(line)[2] // "+new[,n]": %d reads the sign
 		if _, err := fmt.Sscanf(span, "%d,%d", &from, &n); err != nil {
 			n = 1
 			if _, err := fmt.Sscanf(span, "%d", &from); err != nil {
