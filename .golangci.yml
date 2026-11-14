@@ -1,5 +1,14 @@
 version: "2"
 # Default linters: errcheck, govet, ineffassign, staticcheck, unused.
+# Complexity and duplicates gate new code only (#625): the findings main
+# already has are debt, listed in the issue.
+linters:
+  enable:
+    - dupl
+    - gocognit
+    - gocyclo
+issues:
+  new-from-merge-base: origin/main
 formatters:
   enable:
     - gofmt
