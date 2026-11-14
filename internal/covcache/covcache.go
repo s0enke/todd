@@ -76,10 +76,7 @@ func Scan(root string, l Shaper) (Tree, error) {
 			t.Files[rel] = hex.EncodeToString(sum[:])
 			return err
 		}
-		b, err := fs.ReadFile(tree, rel)
-		if err != nil {
-			return err
-		}
+		b, _ := fs.ReadFile(tree, rel) // unreadable (never as root in Docker): hashed as empty (#556)
 		sum := sha256.Sum256(b)
 		t.Files[rel] = hex.EncodeToString(sum[:])
 		switch l.Classify(rel) {
