@@ -564,6 +564,22 @@ func TestScanTestFileThatDoesNotParse(t *testing.T) {
 	}
 }
 
+// Scan keeps a test file's other code as declarations too, if the adapter
+// splits it (Q90).
+func TestScanDecls(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte(calcTest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Scan(root, golang.Go{})
+
+	want, _ := golang.Go{}.Decls([]byte(calcTest))
+	if decls := got.Tests["calc_test.go"].Decls; err != nil || !slices.Equal(decls, want) {
+		t.Errorf("declarations %+v (err %v), want %+v", decls, err, want)
+	}
+}
+
 // A symlink is recorded by its target, not read: one to a directory (a
 // Python venv's lib64 -> lib) cannot be read as a file.
 func TestScanSymlink(t *testing.T) {

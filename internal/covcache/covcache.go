@@ -50,6 +50,12 @@ type Shaper interface {
 	NonTests(src []byte) (string, error)
 }
 
+// declarer is an adapter that splits a test file's other code into
+// declarations (Q90).
+type declarer interface {
+	Decls(src []byte) ([]lang.Decl, error)
+}
+
 // Scan reads the tree under root: every file, the shape of each
 // production file, and the tests and the rest of each test file (#227).
 // A lang.Vendored adapter's folder is left out: the exec prefix mounts it
@@ -87,7 +93,11 @@ func Scan(root string, l Shaper) (Tree, error) {
 			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
 				nonTests, _ := l.NonTests(b) // the same parse as Tests
 				shape, _ := l.Shape(b)
-				t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names}
+				var decls []lang.Decl // none: the adapter can't tell (Q90)
+				if d, ok := l.(declarer); ok {
+					decls, _ = d.Decls(b)
+				}
+				t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names, Decls: decls}
 			}
 		}
 		return err
