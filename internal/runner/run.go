@@ -35,6 +35,9 @@ type Config struct {
 	// language can (lang.FailFast, Q80), for runs that only ask whether any
 	// test fails. Off: every test runs, as before and after an edit.
 	FirstFailure bool
+	// Confirm: a confirmation run of a lost mutant (Q89, #549). It takes no
+	// stored run and runs alone; its result replaces the stored one.
+	Confirm bool
 	// handed, if not nil, keeps the limit each package's go test call got
 	// in a units run (#522), for its package time line.
 	handed map[string]time.Duration
@@ -166,9 +169,25 @@ func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) 
 	return run()
 }
 
+// Rerun is run's result through RerunTimeout or, for a confirmation run
+// (Q89), one run alone: it waits for the runs in flight, and none starts
+// beside it.
+func (c Config) Rerun(run func() (lang.Result, string, map[[2]string]bool, string)) (lang.Result, string, map[[2]string]bool, string) {
+	if !c.Confirm {
+		return RerunTimeout(run)
+	}
+	Alone.Lock()
+	defer Alone.Unlock()
+	return run()
+}
+
 // StoredUnits is the stored run of units with files set, if a check stored
-// one (#349); a hit is logged as a stored run.
+// one (#349); a hit is logged as a stored run. A confirmation run takes
+// none (Q89).
 func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
+	if c.Confirm {
+		return outcomes.Outcome{}, false
+	}
 	o, ok := c.Outcomes.Start(c).Get(set, UnitsOutcomeCommand(l, c, units))
 	if ok {
 		c.LogLine("stored run", "argv", UnitsCommand(l, c, c.unitsLimit(), units))
@@ -188,7 +207,7 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	if o, ok := StoredUnits(l, c, set, units); ok {
 		return o.Result, o.Units, ""
 	}
-	r, cause, results, problem := RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {
 		return UnitsRun(l, c, root, set, units)
 	})
 	c.Outcomes.Start(c).Put(set, UnitsOutcomeCommand(l, c, units), outcomes.Outcome{Result: r, Cause: cause, Units: results})
