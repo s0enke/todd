@@ -1,0 +1,37 @@
+package runner
+
+import (
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
+)
+
+// emptyOnTimeout is Go whose coverage map run sleeps past any limit and
+// whose parse reads no output as an empty map, without an error.
+type emptyOnTimeout struct{ golang.Go }
+
+func (emptyOnTimeout) Units(time.Duration, []lang.Unit) *lang.Analysis {
+	return &lang.Analysis{Argv: []string{"sleep", "5"}}
+}
+
+func (emptyOnTimeout) ParseUnits([]byte) (lang.CoverageMap, error) {
+	return lang.CoverageMap{}, nil
+}
+
+// A coverage map run killed at its limit is a problem, also when what it
+// printed parses (#615): the map is all or nothing.
+func TestCoverageMapTimedOutIsProblem(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n"})
+	c := LoadConfig()
+	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
+
+	_, timedOut, problem := CoverageMap(emptyOnTimeout{}, c, root, nil)
+
+	if !timedOut || problem == "" {
+		t.Errorf("timed out %v, problem %q; want a timeout and a problem", timedOut, problem)
+	}
+}
