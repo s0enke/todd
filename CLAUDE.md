@@ -8,10 +8,15 @@
 - **Docker / docker compose are first class.** Never assume a toolchain on the
   host; todd runs tools through the exec prefix (`TODD_EXEC`).
 - **todd guards this repo.** Production code changes need a red test first (see
-  CONTRIBUTING.md). Work test-first through the corpus and the plumbing tests
-  (`plumbing_test.go`): `todd check` runs in-process (`check.Check`, real
-  tools); only the hook, the CLI and `todd result` go through the todd binary
-  (`e2e_test.go`, Q65).
+  CONTRIBUTING.md). The plumbing tests (`plumbing_test.go`) run `todd check`
+  in-process (`check.Check`, real tools); only the hook, the CLI and
+  `todd result` go through the todd binary (`e2e_test.go`, Q65).
+- **Unit tests first, where possible.** Write the red test as a unit test in
+  the package of the code it pins, with fakes where needed (e.g. a fake run
+  instead of the real runner): it runs fast and keeps the mutants in scope
+  few. Outside-in (corpus, plumbing, e2e) is fine for a new path through the
+  integration: one wiring test for that path, then its logic as unit tests
+  below it. A deterministic gate is to replace this rule later (#608).
 - **Deterministic refactoring tools first**, even in several steps (e.g. move
   shared test helpers into a package so rf can move the tests); the only
   alternative is guarded edits. Prefer gopls (pinned
