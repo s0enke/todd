@@ -32,6 +32,7 @@ type TestFile struct {
 	NonTests string            // everything but the tests, as the adapter prints it
 	Tests    map[string]string // each test's source by name
 	Names    []string          // the classes it names, as lang.Shape's (#286)
+	Decls    []lang.Decl       // NonTests split, if the adapter can (Q90)
 }
 
 // Cache is a coverage map and the tree it was built from.
@@ -47,6 +48,12 @@ type Shaper interface {
 	Shape(src []byte) (lang.Shape, error)
 	Tests(src []byte) (map[string]string, error)
 	NonTests(src []byte) (string, error)
+}
+
+// declarer is an adapter that splits a test file's other code into
+// declarations (Q90).
+type declarer interface {
+	Decls(src []byte) ([]lang.Decl, error)
 }
 
 // Scan reads the tree under root: every file, the shape of each
@@ -86,7 +93,11 @@ func Scan(root string, l Shaper) (Tree, error) {
 			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
 				nonTests, _ := l.NonTests(b) // the same parse as Tests
 				shape, _ := l.Shape(b)
-				t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names}
+				var decls []lang.Decl // none: the adapter can't tell (Q90)
+				if d, ok := l.(declarer); ok {
+					decls, _ = d.Decls(b)
+				}
+				t.Tests[rel] = TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names, Decls: decls}
 			}
 		}
 		return err
@@ -252,10 +263,13 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, true
 			}
-			// its tests alone changed (#227): a gone test re-runs nothing,
+			// its tests alone changed (#227), or it lost only removable
+			// other code (deleted, all of it): a gone test re-runs nothing,
 			// Moved forgets it (Q90)
-			if wt, ok := c.Tree.Tests[p]; ok && wt.NonTests == now.Tests[p].NonTests {
-				for name, src := range now.Tests[p].Tests {
+			wt, ok := c.Tree.Tests[p]
+			nt, parsed := now.Tests[p]
+			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wt.Decls, nt.Decls)) {
+				for name, src := range nt.Tests {
 					if wt.Tests[name] != src {
 						tests[[2]string{pkg, name}] = true
 					}
@@ -302,6 +316,31 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		}
 	}
 	return whole, dirs, changed, tests, false
+}
+
+// removedOnly says whether is keeps each declaration of was or lost it
+// removable, and adds none, each copy counted (Q90). A cache without
+// declarations can't tell.
+func removedOnly(was, is []lang.Decl) bool {
+	if was == nil {
+		return false
+	}
+	left := map[lang.Decl]int{}
+	for _, d := range was {
+		left[d]++
+	}
+	for _, d := range is {
+		if left[d] == 0 {
+			return false // new, or one more copy
+		}
+		left[d]--
+	}
+	for d, n := range left {
+		if n > 0 && !d.Removable {
+			return false
+		}
+	}
+	return true
 }
 
 // Gone are the tests of c's tree that their package no longer has in now

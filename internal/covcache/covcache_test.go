@@ -204,6 +204,69 @@ func TestGone(t *testing.T) {
 	}
 }
 
+// A test gone with other code of its file re-runs nothing if each other
+// declaration is kept or gone and removable, and none is new (Q90); else,
+// and with a cache without declarations, its package re-runs whole. A
+// file deleted is all gone; one that does not parse tells nothing.
+func TestStaleDecls(t *testing.T) {
+	rem := []lang.Decl{{Source: "package calc", Removable: true}, {Source: `"strings"`, Removable: true}, {Source: "func helper() {}", Removable: true}}
+	v := lang.Decl{Source: "var v = 1"}
+	build := lang.Decl{Source: "//go:build unix"}
+	setup := lang.Decl{Source: "func init() { setup() }"}
+	for _, c := range []struct {
+		name     string
+		old, now []lang.Decl
+		file     string // "deleted", "unparsable" or kept ("")
+		stale    []string
+	}{
+		{"removable ones gone", append(slices.Clone(rem), v), []lang.Decl{rem[0], v}, "", nil},
+		{"var gone", append(slices.Clone(rem), v), rem, "", []string{"calc:"}},
+		{"helper changed", rem, []lang.Decl{rem[0], rem[1], {Source: "func helper() { _ = 1 }", Removable: true}}, "", []string{"calc:"}},
+		{"helper new", rem, append(slices.Clone(rem), lang.Decl{Source: "func more() {}", Removable: true}), "", []string{"calc:"}},
+		{"directive gone", append(slices.Clone(rem), build), rem, "", []string{"calc:"}},
+		{"directive new", rem, append(slices.Clone(rem), build), "", []string{"calc:"}},
+		{"directive changed", append(slices.Clone(rem), build), append(slices.Clone(rem), lang.Decl{Source: "//go:build linux"}), "", []string{"calc:"}},
+		{"a copy of an init gone", append(slices.Clone(rem), setup, setup), append(slices.Clone(rem), setup), "", []string{"calc:"}},
+		{"a copy of an init new", append(slices.Clone(rem), setup), append(slices.Clone(rem), setup, setup), "", []string{"calc:"}},
+		{"file deleted", rem, nil, "deleted", nil},
+		{"file with a var deleted", append(slices.Clone(rem), v), nil, "deleted", []string{"calc:"}},
+		{"file that does not parse", rem, nil, "unparsable", []string{"calc:"}},
+		{"cache without declarations", nil, rem, "", []string{"calc:"}},
+		{"file deleted, cache without declarations", nil, nil, "deleted", []string{"calc:"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			old := cached()
+			f := old.Tree.Tests["calc_test.go"]
+			f.Decls = c.old
+			old.Tree.Tests["calc_test.go"] = f
+			now := cached().Tree
+			now.Files["calc_test.go"] = "t2"
+			g := now.Tests["calc_test.go"]
+			delete(g.Tests, "TestSub")
+			g.NonTests += "'"
+			g.Decls = c.now
+			now.Tests["calc_test.go"] = g
+			switch c.file {
+			case "deleted":
+				delete(now.Files, "calc_test.go")
+				delete(now.Tests, "calc_test.go")
+			case "unparsable":
+				delete(now.Tests, "calc_test.go")
+			}
+
+			stale, all := Stale(old, now)
+
+			var got []string
+			for _, u := range stale {
+				got = append(got, u.Package+":"+u.Test)
+			}
+			if all || !slices.Equal(got, c.stale) {
+				t.Errorf("got %v all=%v, want %v", got, all, c.stale)
+			}
+		})
+	}
+}
+
 // A test with data sets is only its data sets in the map (#156). Changed,
 // it re-runs by its name, once: that runs each of its data sets of now
 // (#227).
@@ -501,6 +564,22 @@ func TestScanTestFileThatDoesNotParse(t *testing.T) {
 	}
 	if f, ok := got.Tests["calc_test.go"]; ok {
 		t.Errorf("tests %+v of a file that does not parse", f)
+	}
+}
+
+// Scan keeps a test file's other code as declarations too, if the adapter
+// splits it (Q90).
+func TestScanDecls(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte(calcTest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Scan(root, golang.Go{})
+
+	want, _ := golang.Go{}.Decls([]byte(calcTest))
+	if decls := got.Tests["calc_test.go"].Decls; err != nil || !slices.Equal(decls, want) {
+		t.Errorf("declarations %+v (err %v), want %+v", decls, err, want)
 	}
 }
 
