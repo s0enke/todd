@@ -77,6 +77,26 @@ func TestDetectedByMapFails(t *testing.T) {
 	}
 }
 
+// A mutant whose run has a problem, here a diff that does not apply, is
+// DetectedBy's problem: no mutant is judged.
+func TestDetectedByMutantRunProblem(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      calc,
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+	})
+	astray := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a * b\n+\treturn a - b\n"}
+
+	left, by, problem := DetectedBy(golang.Go{}, runner.LoadConfig(), root, map[string]string{"calc.go": calc}, []lang.Mutant{astray})
+
+	if problem == "" || left != nil || by != nil {
+		t.Errorf("survivors %v, detected by %v, problem %q; want a problem and nothing judged", left, by, problem)
+	}
+}
+
 // unitsRan is Go that keeps, for each run of units, the tests it reports:
 // a run taken from the outcome store reports none.
 type unitsRan struct {
