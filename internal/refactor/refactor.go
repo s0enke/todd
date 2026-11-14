@@ -159,11 +159,11 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	lost, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
+	gone, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
 	for _, m := range missed {
-		lost[m], was[m] = true, !slices.Contains(left, m)
+		gone[m], was[m] = true, !slices.Contains(left, m)
 	}
-	return judge.RefactorTests(lost, was)
+	return judge.RefactorTests(gone, was)
 }
 
 // rerunLost is lost.Rerun through todd's own runs on root (#410): the
