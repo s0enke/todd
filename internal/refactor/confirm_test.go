@@ -12,7 +12,7 @@ import (
 
 // chancy is scripted whose run with the add mutant, before the edit, fails
 // only while once is missing, and makes it: a catch by chance under load,
-// which a run again does not repeat.
+// which a run again does not repeat. Each test reports its own package.
 type chancy struct {
 	scripted
 	once string
@@ -21,9 +21,9 @@ type chancy struct {
 func (k chancy) UnitsCommand(_ func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	argv := []string{"sh", "-c", `once=$1; mark=$2; shift 2; a=pass
 if grep -rqF --include='*_test.go' -- "$mark" .; then :; elif [ "$(grep -c 'a - b' calc.go)" = 2 ] && [ ! -e "$once" ]; then touch "$once"; a=fail; fi
-for t in "$@"; do printf '{"Action":"run","Package":"example.com/calc","Test":"%s"}\n{"Action":"%s","Package":"example.com/calc","Test":"%s"}\n' "$t" "$a" "$t"; done`, "sh", k.once, mark}
+while [ $# -gt 0 ]; do printf '{"Action":"run","Package":"%s","Test":"%s"}\n{"Action":"%s","Package":"%s","Test":"%s"}\n' "$1" "$2" "$a" "$1" "$2"; shift 2; done`, "sh", k.once, mark}
 	for _, u := range units {
-		argv = append(argv, u.Test)
+		argv = append(argv, u.Package, u.Test)
 	}
 	return argv
 }
