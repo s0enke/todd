@@ -233,11 +233,11 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
 func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
-	c.FirstFailure = true // a mutant's run only asks whether any test fails (Q80)
 	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}
+	c.FirstFailure = true // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
 	fulls := make([]covcache.Plan, len(mutants)) // without the hint: what a check runs before it knows a killer (#349)
