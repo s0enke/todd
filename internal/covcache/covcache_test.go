@@ -134,6 +134,41 @@ func TestStale(t *testing.T) {
 	}
 }
 
+// A test gone from its package is gone (Q90); one moved to another file of
+// the package is not.
+func TestGone(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		change func(*Tree)
+		gone   []string
+	}{
+		{"nothing changed", func(*Tree) {}, nil},
+		{"test gone", func(n *Tree) {
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+		}, []string{"calc:TestSub"}},
+		{"test moved", func(n *Tree) {
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+			n.Tests["more_test.go"] = TestFile{Tests: map[string]string{"TestSub": "ts1"}}
+		}, nil},
+		{"test moved to another package", func(n *Tree) {
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+			n.Tests["sub/sub_test.go"] = TestFile{Tests: map[string]string{"TestSub": "ts1"}}
+		}, []string{"calc:TestSub"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			now := cached().Tree
+			c.change(&now)
+			var got []string
+			for _, u := range Gone(cached(), now) {
+				got = append(got, u.Package+":"+u.Test)
+			}
+			if !slices.Equal(got, c.gone) {
+				t.Errorf("got %v, want %v", got, c.gone)
+			}
+		})
+	}
+}
+
 // A test with data sets is only its data sets in the map (#156). Changed,
 // it re-runs by its name, once: that runs each of its data sets of now
 // (#227).

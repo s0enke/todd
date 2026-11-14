@@ -303,6 +303,29 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	return whole, dirs, changed, tests, false
 }
 
+// Gone are the tests of c's tree that their package no longer has in now
+// (Q90): a test moved to another file of its package is not gone.
+// ponytail: a file in no package names package "": Stale rebuilds the map.
+func Gone(c Cache, now Tree) []lang.Unit {
+	has := map[[2]string]bool{}
+	for p, f := range now.Tests {
+		pkg, _ := packageOf(c.Map.Packages, p)
+		for name := range f.Tests {
+			has[[2]string{pkg, name}] = true
+		}
+	}
+	var gone []lang.Unit
+	for p, f := range c.Tree.Tests {
+		pkg, _ := packageOf(c.Map.Packages, p)
+		for name := range f.Tests {
+			if !has[[2]string{pkg, name}] {
+				gone = append(gone, lang.Unit{Package: pkg, Test: name})
+			}
+		}
+	}
+	return gone
+}
+
 // kept says whether each key of was is in is.
 func kept(was, is map[string]string) bool {
 	for k := range was {
