@@ -4,6 +4,7 @@
 package weakened
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lost"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
@@ -156,5 +158,10 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 			gone = append(gone, m)
 		}
 	}
-	return touched, gone, problem
+	// Each lost mutant's catch before the edit is confirmed (#549, Q89),
+	// for now by the run that caught it.
+	confirmed, confirming := lost.Confirmed(gone, func(lang.Mutant) []lang.Unit { return units }, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return slices.Repeat([]bool{true}, len(ms)), ""
+	})
+	return touched, confirmed, cmp.Or(problem, confirming)
 }
