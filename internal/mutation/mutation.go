@@ -237,7 +237,11 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 	if problem != "" {
 		return nil, nil, problem
 	}
-	c.FirstFailure = true // a mutant's run only asks whether any test fails (Q80)
+	return DetectedIn(l, c, root, files, mutants, cov)
+}
+
+func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+	c.FirstFailure = true                        // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
 	fulls := make([]covcache.Plan, len(mutants)) // without the hint: what a check runs before it knows a killer (#349)
