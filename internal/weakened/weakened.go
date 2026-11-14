@@ -22,7 +22,7 @@ import (
 // that no passing test catches after it (Q71). Only the code the changed
 // tests ran before is mutated (#298); after it, a mutant meets the passing
 // tests that ran its line.
-func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, lost []lang.Mutant, problem string) {
+func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, problem string) {
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests
 	was, _ := l.Tests(old)
 	now, _ := l.Tests([]byte(content)) // parses: its tests ran
@@ -124,7 +124,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
 		covering[m] = covcache.Covering(passing, mutation.AtStatement(l, src, m))
 		if len(covering[m]) == 0 {
-			lost = append(lost, m) // no passing test ran its line: lost without a run
+			gone = append(gone, m) // no passing test ran its line: lost without a run
 		} else {
 			run = append(run, m)
 		}
@@ -153,8 +153,8 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 	}
 	for i, m := range missed {
 		if problem == "" && !is[i] {
-			lost = append(lost, m)
+			gone = append(gone, m)
 		}
 	}
-	return touched, lost, problem
+	return touched, gone, problem
 }
