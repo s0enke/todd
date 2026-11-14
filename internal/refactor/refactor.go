@@ -153,15 +153,27 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
 	}
+	var by map[lang.Mutant][2]string
 	if problem == "" {
-		left, problem = mutation.SurvivingAllTests(l, c, root, sources, missed)
+		left, by, problem = mutation.DetectedBy(l, c, root, sources, missed)
+	}
+	var detected, kept []lang.Mutant
+	for _, m := range missed {
+		if !slices.Contains(left, m) {
+			detected = append(detected, m)
+		}
+	}
+	// A catch before the edit counts only once the unit that caught it,
+	// run alone, catches it again (#549, Q89).
+	if problem == "" {
+		kept, problem = lost.Confirmed(detected, mutation.UnitOf(by), mutation.Confirming(l, c, root, sources))
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	gone, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
 	for _, m := range missed {
-		gone[m], was[m] = true, !slices.Contains(left, m)
+		gone[m], was[m] = true, slices.Contains(kept, m)
 	}
 	return judge.RefactorTests(gone, was)
 }
