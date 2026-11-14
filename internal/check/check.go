@@ -39,15 +39,20 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	if c.Bad != nil {
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
-	c.Until = time.Now().Add(c.Deadline)
-	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	c.Base = "HEAD"
-	c = withRoot(c, root)
+	c = forEdit(c, l, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.Until) {
 		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
 	return v
+}
+
+func forEdit(c runner.Config, l lang.Language, root string) runner.Config {
+	c.Until = time.Now().Add(c.Deadline)
+	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+	c.Base = "HEAD"
+	c = withRoot(c, root)
+	return c
 }
 
 // withRoot is c that gives the exec prefix the project root as TODD_ROOT,
