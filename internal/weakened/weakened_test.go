@@ -88,14 +88,16 @@ func listed(t *testing.T, ms ...lang.Mutant) string {
 // toolchain. A tree after the edit has edited in calc_test.go. before and
 // after are its coverage maps (mapFails: none), list the mutants mutago
 // lists; a unit fails if calc.go has one of the lines (newline-separated)
-// that catch (before the edit) or catchAfter names for its test. Each run
-// appends its name to log: map, list, dirty, units+ its tests (units+TestAdd).
+// that catch (before the edit) or catchAfter names for its test; with once
+// (a file) set, a catch before the edit happens only the first time, by
+// chance. Each run appends its name to log: map, list, dirty, units+ its
+// tests (units+TestAdd).
 type canned struct {
 	golang.Go
 	before, after, list, dirty string
 	catch, catchAfter          map[string]string
 	mapFails, listFails        bool
-	log                        string
+	log, once                  string
 }
 
 func (k canned) Units(time.Duration, []lang.Unit) *lang.Analysis {
@@ -116,16 +118,17 @@ func (k canned) NamedTestsCommand(time.Duration, []string) []string {
 	return []string{"sh", "-c", `echo dirty >> "$1"; printf %s "$2"`, "sh", k.log, k.dirty}
 }
 
-const unitsScript = `log=$1; after=; if grep -qF -- "$2" calc_test.go; then after=1; fi; shift 2; names=
+const unitsScript = `log=$1; after=; if grep -qF -- "$2" calc_test.go; then after=1; fi; once=$3; shift 3; names=
 while [ $# -gt 0 ]; do
   t=$1; code=$2; [ -n "$after" ] && code=$3; shift 3; names=$names+$t
   a=pass; if [ -n "$code" ] && grep -qF -- "$code" calc.go; then a=fail; fi
+  if [ "$a" = fail ] && [ -z "$after" ] && [ -n "$once" ]; then if [ -e "$once" ]; then a=pass; else touch "$once"; fi; fi
   printf '{"Action":"run","Package":"example.com/calc","Test":"%s"}\n{"Action":"%s","Package":"example.com/calc","Test":"%s"}\n' "$t" "$a" "$t"
 done
 echo "units$names" >> "$log"`
 
 func (k canned) runs(units []lang.Unit) []string {
-	argv := []string{"sh", "-c", unitsScript, "sh", k.log, mark}
+	argv := []string{"sh", "-c", unitsScript, "sh", k.log, mark, k.once}
 	for _, u := range units {
 		argv = append(argv, u.Test, k.catch[u.Test], k.catchAfter[u.Test])
 	}
