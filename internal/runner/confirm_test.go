@@ -78,3 +78,24 @@ func TestConfirmRunsAlone(t *testing.T) {
 	Alone.RUnlock()
 	<-done
 }
+
+// Any other run goes beside the runs in flight; only a rerun waits (#397).
+func TestRunsBesideRunsInFlight(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n"})
+	k := chance{marker: filepath.Join(t.TempDir(), "ran")}
+	units := []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+	Alone.RLock() // a run in flight
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		UnitsOutcome(k, LoadConfig(), root, nil, units)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(30 * time.Second):
+		t.Error("the run waited for a run in flight")
+	}
+	Alone.RUnlock()
+	<-done
+}
