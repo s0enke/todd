@@ -1,4 +1,4 @@
-package check
+package runner
 
 import (
 	"path/filepath"
@@ -7,17 +7,16 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang/golang"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // forEdit is the config a check judges an edit with: its deadline, an
 // outcome store for the project, HEAD as the base, and TODD_ROOT for the
 // exec prefix (#615).
 func TestForEdit(t *testing.T) {
-	var c runner.Config
+	var c Config
 	c.Deadline = time.Hour
 
-	got := forEdit(c, golang.Go{}, "proj")
+	got := ForEdit(c, golang.Go{}, "proj")
 
 	abs, _ := filepath.Abs("proj")
 	if got.Base != "HEAD" || !slices.Equal(got.Env, []string{"TODD_ROOT=" + abs}) || got.Outcomes == nil || got.Outcomes.Root != "proj" || time.Until(got.Until) < 59*time.Minute {
@@ -36,10 +35,10 @@ func TestWithRoot(t *testing.T) {
 		{"none yet", []string{"A=1"}, []string{"A=1", "TODD_ROOT=" + abs}},
 		{"one there", []string{"TODD_ROOT=/elsewhere"}, []string{"TODD_ROOT=/elsewhere"}},
 	} {
-		var c runner.Config
+		var c Config
 		c.Env = tc.env
 
-		if got := withRoot(c, "proj").Env; !slices.Equal(got, tc.want) {
+		if got := WithRoot(c, "proj").Env; !slices.Equal(got, tc.want) {
 			t.Errorf("%s: env %q, want %q", tc.name, got, tc.want)
 		}
 	}

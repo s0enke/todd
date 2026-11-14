@@ -26,7 +26,7 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	if c.Bad != nil {
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
-	c = withRoot(c, root)
+	c = runner.WithRoot(c, root)
 	c.Base = "HEAD" // until #280
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c

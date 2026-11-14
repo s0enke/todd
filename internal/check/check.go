@@ -39,32 +39,12 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	if c.Bad != nil {
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
-	c = forEdit(c, l, root)
+	c = runner.ForEdit(c, l, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.Until) {
 		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
 	return v
-}
-
-func forEdit(c runner.Config, l lang.Language, root string) runner.Config {
-	c.Until = time.Now().Add(c.Deadline)
-	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	c.Base = "HEAD"
-	c = withRoot(c, root)
-	return c
-}
-
-// withRoot is c that gives the exec prefix the project root as TODD_ROOT,
-// e.g. to mount vendor/ into the shadow copy (#287). A root c has stays:
-// CheckTreeOf's project, not its worktree (#280).
-func withRoot(c runner.Config, root string) runner.Config {
-	if slices.ContainsFunc(c.Env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") }) {
-		return c
-	}
-	abs, _ := filepath.Abs(root) // ponytail: no working dir, no root; the prefix sees TODD_ROOT=
-	c.Env = append(slices.Clip(c.Env), "TODD_ROOT="+abs)
-	return c
 }
 
 // CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
@@ -87,7 +67,7 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 	if head, ok := covcache.LoadHead(root); ok {
 		_ = covcache.SaveHead(dir, head)
 	}
-	v := CheckTree(l, withRoot(c, root), dir, "HEAD")
+	v := CheckTree(l, runner.WithRoot(c, root), dir, "HEAD")
 	if head, ok := covcache.LoadHead(dir); ok {
 		_ = covcache.SaveHead(root, head)
 	}
@@ -199,7 +179,7 @@ func PrintResult(l lang.Language, c runner.Config, dir string) {
 		fmt.Fprintln(os.Stderr, "todd-error: todd found no project root at or above "+dir+": run todd inside a project (a go.mod marks one)")
 		os.Exit(1)
 	}
-	c = withRoot(c, dir)
+	c = runner.WithRoot(c, dir)
 	if c.Bad != nil {
 		problem = c.Bad.Error()
 	} else if shadow, err := runner.ShadowCopy(dir, runner.VendorOf(l)...); err != nil {

@@ -1,0 +1,30 @@
+package runner
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+func ForEdit(c Config, l lang.Language, root string) Config {
+	c.Until = time.Now().Add(c.Deadline)
+	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
+	c.Base = "HEAD"
+	c = WithRoot(c, root)
+	return c
+}
+
+// WithRoot is c that gives the exec prefix the project root as TODD_ROOT,
+// e.g. to mount vendor/ into the shadow copy (#287). A root c has stays:
+// CheckTreeOf's project, not its worktree (#280).
+func WithRoot(c Config, root string) Config {
+	if slices.ContainsFunc(c.Env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") }) {
+		return c
+	}
+	abs, _ := filepath.Abs(root) // ponytail: no working dir, no root; the prefix sees TODD_ROOT=
+	c.Env = append(slices.Clip(c.Env), "TODD_ROOT="+abs)
+	return c
+}
