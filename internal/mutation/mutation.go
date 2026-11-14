@@ -294,14 +294,14 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a
 // run stored before does not run again, a new one is stored the moment it
-// ends (Q74).
+// ends (Q74). A confirmation run (Q89) takes none and runs alone.
 func MutantResult(problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
 	oc := c.Outcomes.Start(c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
-	if o, ok := oc.Get(set, command); ok {
+	if o, ok := oc.Get(set, command); ok && !c.Confirm {
 		return o.Result
 	}
-	r, cause, results, problem := runner.RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {
 		return runner.UnitsRun(l, c, root, set, units(m))
 	})
 	oc.Put(set, command, outcomes.Outcome{Result: r, Cause: cause, Units: results})
