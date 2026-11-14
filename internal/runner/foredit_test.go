@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 )
 
-// forEdit is the config a check judges an edit with: its deadline, an
+// ForEdit is the config a check judges an edit with: its deadline, an
 // outcome store for the project, HEAD as the base, and TODD_ROOT for the
 // exec prefix (#615).
 func TestForEdit(t *testing.T) {

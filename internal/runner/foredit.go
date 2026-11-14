@@ -9,6 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// ForEdit is c as a check judges an edit of the project at root with: its
+// deadline from now, an outcome store, HEAD as the base, and the root for
+// the exec prefix.
 func ForEdit(c Config, l lang.Language, root string) Config {
 	c.Until = time.Now().Add(c.Deadline)
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
