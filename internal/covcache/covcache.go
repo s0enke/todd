@@ -173,10 +173,7 @@ func save(root, name string, c any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	b, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
+	b, _ := json.Marshal(c) // a Cache or the killers map: they always marshal (#556)
 	tmp, err := os.CreateTemp(filepath.Dir(path), "coverage-map-*.json")
 	if err != nil {
 		return err
