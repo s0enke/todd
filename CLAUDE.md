@@ -20,6 +20,11 @@
   packages. Run them in Docker. Their type-checked output
   may land outside the guard; run `go test ./...` once afterwards and name the tool
   and script in the commit.
+- **No test run of your own before a PR.** For guarded edits, the guard's
+  verdicts and CI are the evidence: open the PR without running the suite.
+  CI runs it anyway, and a local run costs time, loads the machine CI
+  shares, and blocks guarded edits meanwhile. Only output that landed
+  outside the guard (rf/gopls, above) gets its one `go test ./...`.
 - Glossary: CONTEXT.md. Decisions: docs/decisions.md.
 - Commits: the human is the sole author. No `Co-Authored-By`, `Claude-Session`
   or "Generated with Claude Code" lines.
