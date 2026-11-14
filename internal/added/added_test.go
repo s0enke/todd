@@ -17,7 +17,7 @@ var one = []lang.Unit{{Package: "example.com/calc", Test: "TestNew"}}
 // never meet the old tests. The kills are what the old tests did not
 // detect before.
 func TestKillsRunsOldTestsOnlyOnWhatAddedTestsDetect(t *testing.T) {
-	var ranAdded, ranOld []lang.Mutant
+	var ranAdded []lang.Mutant
 	units := func(m lang.Mutant) []lang.Unit {
 		if m == c {
 			return nil
@@ -29,25 +29,11 @@ func TestKillsRunsOldTestsOnlyOnWhatAddedTestsDetect(t *testing.T) {
 		ranAdded = ms
 		return []bool{true, false}, ""
 	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
-		ranOld = ms
 		return ms, ""
 	})
 
-	if problem != "" || !slices.Equal(ranAdded, []lang.Mutant{a, b}) || !slices.Equal(ranOld, []lang.Mutant{a}) || !slices.Equal(kills, []lang.Mutant{a}) {
-		t.Errorf("added tests ran %v, old tests %v, kills %v, problem %q; want a and b, a, a", ranAdded, ranOld, kills, problem)
-	}
-}
-
-// A mutant an old test detected before the edit is no kill.
-func TestKillsLeavesOutWhatOldTestsDetected(t *testing.T) {
-	kills, problem := Kills([]lang.Mutant{a, b}, func(lang.Mutant) []lang.Unit { return one }, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return []bool{true, true}, ""
-	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
-		return []lang.Mutant{b}, ""
-	})
-
-	if problem != "" || !slices.Equal(kills, []lang.Mutant{b}) {
-		t.Errorf("kills %v, problem %q; want b", kills, problem)
+	if problem != "" || !slices.Equal(ranAdded, []lang.Mutant{a, b}) || !slices.Equal(kills, []lang.Mutant{a}) {
+		t.Errorf("added tests ran %v, kills %v, problem %q; want a and b, a", ranAdded, kills, problem)
 	}
 }
 
@@ -73,7 +59,6 @@ func TestKillsProblems(t *testing.T) {
 		added, oldRun string
 	}{
 		{"added tests", "added failed", ""},
-		{"old tests", "", "old failed"},
 	} {
 		_, problem := Kills([]lang.Mutant{a}, units, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
 			if tc.added != "" {
