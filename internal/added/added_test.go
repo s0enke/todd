@@ -12,11 +12,11 @@ var a, b, c = lang.Mutant{File: "calc.go", Line: 4}, lang.Mutant{File: "calc.go"
 // one is a unit of the added test TestNew.
 var one = []lang.Unit{{Package: "example.com/calc", Test: "TestNew"}}
 
-// The added tests run first, the old tests only on what they detect
-// (#445): b, which the added tests miss, and c, which none of them ran,
-// never meet the old tests. The kills are what the old tests did not
-// detect before.
-func TestKillsRunsOldTestsOnlyOnWhatAddedTestsDetect(t *testing.T) {
+// The kills are what the added tests detect, of the mutants no test of
+// their own package detected (pass 1, #623): b, which they miss, and c,
+// which none of them ran, are none. No run of the project's tests (pass 2)
+// follows.
+func TestKillsAreWhatAddedTestsDetect(t *testing.T) {
 	var ranAdded []lang.Mutant
 	units := func(m lang.Mutant) []lang.Unit {
 		if m == c {
@@ -35,52 +35,14 @@ func TestKillsRunsOldTestsOnlyOnWhatAddedTestsDetect(t *testing.T) {
 	}
 }
 
-// The kills are what the added tests detect, of the mutants no test of
-// their own package detected (pass 1, #623): no run of the project's
-// tests (pass 2) follows.
-func TestKillsAreWhatAddedTestsDetect(t *testing.T) {
-	kills, problem := Kills([]lang.Mutant{a, b}, func(lang.Mutant) []lang.Unit {
-		return one
-	}, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return []bool{true, false}, ""
+// A problem in the added tests' run is the result's problem.
+func TestKillsProblem(t *testing.T) {
+	_, problem := Kills([]lang.Mutant{a}, func(lang.Mutant) []lang.Unit { return one }, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return nil, "added failed"
 	})
 
-	if problem != "" || !slices.Equal(kills, []lang.Mutant{a}) {
-		t.Errorf("kills %v, problem %q; want a", kills, problem)
-	}
-}
-
-// When the added tests detect nothing, the old tests don't run.
-func TestKillsNothingDetectedRunsNoOldTests(t *testing.T) {
-	kills, problem := Kills([]lang.Mutant{a}, func(lang.Mutant) []lang.Unit {
-		return one
-	}, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return []bool{false}, ""
-	})
-
-	if problem != "" || len(kills) != 0 {
-		t.Errorf("kills %v, problem %q; want none", kills, problem)
-	}
-}
-
-// A problem in either run is the result's problem.
-func TestKillsProblems(t *testing.T) {
-	units := func(lang.Mutant) []lang.Unit { return one }
-	for _, tc := range []struct {
-		name          string
-		added, oldRun string
-	}{
-		{"added tests", "added failed", ""},
-	} {
-		_, problem := Kills([]lang.Mutant{a}, units, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
-			if tc.added != "" {
-				return nil, tc.added
-			}
-			return []bool{true}, ""
-		})
-		if want := tc.added + tc.oldRun; problem != want {
-			t.Errorf("%s: problem %q, want %q", tc.name, problem, want)
-		}
+	if problem != "added failed" {
+		t.Errorf("problem %q, want %q", problem, "added failed")
 	}
 }
 
