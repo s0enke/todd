@@ -37,6 +37,22 @@ func TestKillsRunsOldTestsOnlyOnWhatAddedTestsDetect(t *testing.T) {
 	}
 }
 
+// The kills are what the added tests detect, of the mutants no test of
+// their own package detected (pass 1, #623): no run of the project's
+// tests (pass 2) follows.
+func TestKillsAreWhatAddedTestsDetect(t *testing.T) {
+	kills, problem := Kills([]lang.Mutant{a, b}, func(lang.Mutant) []lang.Unit { return one }, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return []bool{true, false}, ""
+	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
+		t.Error("the project's tests ran (pass 2)")
+		return ms, ""
+	})
+
+	if problem != "" || !slices.Equal(kills, []lang.Mutant{a}) {
+		t.Errorf("kills %v, problem %q; want a", kills, problem)
+	}
+}
+
 // When the added tests detect nothing, the old tests don't run.
 func TestKillsNothingDetectedRunsNoOldTests(t *testing.T) {
 	kills, problem := Kills([]lang.Mutant{a}, func(lang.Mutant) []lang.Unit { return one }, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {

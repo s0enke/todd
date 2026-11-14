@@ -29,10 +29,7 @@ func Kills(mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, caught fu
 			detected = append(detected, m)
 		}
 	}
-	if len(detected) == 0 {
-		return nil, ""
-	}
-	return survive(detected)
+	return detected, ""
 }
 
 // Units are the units among covering that run one of tests (by top-level
