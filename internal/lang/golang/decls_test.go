@@ -1,0 +1,91 @@
+package golang
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// Decls splits everything in a _test.go file but its Test functions into
+// declarations, each removable if a leftover use of it fails to compile
+// (Q90): not a var, init, TestMain, a method or a blank import, nor
+// anything with a directive.
+func TestDecls(t *testing.T) {
+	src := []byte(`//go:build unix
+
+// Package p is p.
+package p
+
+import (
+	str "strings"
+	_ "embed"
+)
+
+import "testing"
+
+// helper helps.
+func helper() int {
+	// one
+	return 1
+}
+
+func init() {}
+
+func TestMain(m *testing.M) {
+	m.Run()
+}
+
+// TestA checks a.
+func TestA(t *testing.T) {
+	// inside A
+	_ = helper()
+}
+
+const c = 1
+
+type s struct{}
+
+func (s) String() string {
+	return str.Repeat("s", c)
+}
+
+var v = 3
+
+//go:noinline
+func slow() {}
+
+//go:generate echo
+type g int// tail
+
+// free
+`)
+	want := []lang.Decl{
+		{Source: "package p", Removable: true},
+		{Source: `str "strings"`, Removable: true},
+		{Source: `_ "embed"`},
+		{Source: `"testing"`, Removable: true},
+		{Source: "// helper helps.\nfunc helper() int {\n\t// one\n\treturn 1\n}", Removable: true},
+		{Source: "func init() {}"},
+		{Source: "func TestMain(m *testing.M) {\n\tm.Run()\n}"},
+		{Source: "const c = 1", Removable: true},
+		{Source: "type s struct{}", Removable: true},
+		{Source: "func (s) String() string {\n\treturn str.Repeat(\"s\", c)\n}"},
+		{Source: "var v = 3"},
+		{Source: "//go:noinline\nfunc slow() {}"},
+		{Source: "//go:generate echo\ntype g int"},
+		{Source: "//go:build unix"},
+		{Source: "// Package p is p.", Removable: true},
+		{Source: "// tail", Removable: true},
+		{Source: "// free", Removable: true},
+	}
+
+	got, err := Go{}.Decls(src)
+
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %+v (err %v), want %+v", got, err, want)
+	}
+	if _, err := (Go{}).Decls([]byte("package p\n\nfunc {")); err == nil {
+		t.Error("source that does not parse: no error")
+	}
+}

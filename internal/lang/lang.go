@@ -100,6 +100,12 @@ type Parsed struct {
 	Stmts    map[int]int // as StatementLines
 }
 
+// Decl is one declaration of a test file's code but its tests (Q90).
+type Decl struct {
+	Source    string
+	Removable bool // gone, it cannot change other tests' outcome
+}
+
 // Parser is an adapter that parses through the exec prefix, in one run for
 // many sources, not in todd's process (#305).
 type Parser interface {
