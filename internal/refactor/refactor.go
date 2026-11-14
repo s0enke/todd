@@ -153,17 +153,29 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
 	}
+	var by map[lang.Mutant][2]string
 	if problem == "" {
-		left, problem = mutation.SurvivingAllTests(l, c, root, sources, missed)
+		left, by, problem = mutation.DetectedBy(l, c, root, sources, missed)
+	}
+	var detected, kept []lang.Mutant
+	for _, m := range missed {
+		if !slices.Contains(left, m) {
+			detected = append(detected, m)
+		}
+	}
+	// A catch before the edit counts only once the unit that caught it,
+	// run alone, catches it again (#549, Q89).
+	if problem == "" {
+		kept, problem = lost.Confirmed(detected, mutation.UnitOf(by), mutation.Confirming(l, c, root, sources))
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	lost, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
+	gone, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
 	for _, m := range missed {
-		lost[m], was[m] = true, !slices.Contains(left, m)
+		gone[m], was[m] = true, slices.Contains(kept, m)
 	}
-	return judge.RefactorTests(lost, was)
+	return judge.RefactorTests(gone, was)
 }
 
 // rerunLost is lost.Rerun through todd's own runs on root (#410): the
@@ -172,6 +184,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 // mutago's kills stand.
 func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
 	cov, _ := runner.UnitsMap(l, c, root, nil)
+	c.Confirm = true // a confirmation, alone (Q89, #549)
 	return lost.Rerun(missed, was, cov, pkg, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, root, nil, ms, units)
 	})

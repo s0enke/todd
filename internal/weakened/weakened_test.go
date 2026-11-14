@@ -88,14 +88,16 @@ func listed(t *testing.T, ms ...lang.Mutant) string {
 // toolchain. A tree after the edit has edited in calc_test.go. before and
 // after are its coverage maps (mapFails: none), list the mutants mutago
 // lists; a unit fails if calc.go has one of the lines (newline-separated)
-// that catch (before the edit) or catchAfter names for its test. Each run
-// appends its name to log: map, list, dirty, units+ its tests (units+TestAdd).
+// that catch (before the edit) or catchAfter names for its test; with once
+// (a file) set, a catch before the edit happens only the first time, by
+// chance. Each run appends its name to log: map, list, dirty, units+ its
+// tests (units+TestAdd).
 type canned struct {
 	golang.Go
 	before, after, list, dirty string
 	catch, catchAfter          map[string]string
 	mapFails, listFails        bool
-	log                        string
+	log, once                  string
 }
 
 func (k canned) Units(time.Duration, []lang.Unit) *lang.Analysis {
@@ -116,16 +118,17 @@ func (k canned) NamedTestsCommand(time.Duration, []string) []string {
 	return []string{"sh", "-c", `echo dirty >> "$1"; printf %s "$2"`, "sh", k.log, k.dirty}
 }
 
-const unitsScript = `log=$1; after=; if grep -qF -- "$2" calc_test.go; then after=1; fi; shift 2; names=
+const unitsScript = `log=$1; after=; if grep -qF -- "$2" calc_test.go; then after=1; fi; once=$3; shift 3; names=
 while [ $# -gt 0 ]; do
   t=$1; code=$2; [ -n "$after" ] && code=$3; shift 3; names=$names+$t
   a=pass; if [ -n "$code" ] && grep -qF -- "$code" calc.go; then a=fail; fi
+  if [ "$a" = fail ] && [ -z "$after" ] && [ -n "$once" ]; then if [ -e "$once" ]; then a=pass; else touch "$once"; fi; fi
   printf '{"Action":"run","Package":"example.com/calc","Test":"%s"}\n{"Action":"%s","Package":"example.com/calc","Test":"%s"}\n' "$t" "$a" "$t"
 done
 echo "units$names" >> "$log"`
 
 func (k canned) runs(units []lang.Unit) []string {
-	argv := []string{"sh", "-c", unitsScript, "sh", k.log, mark}
+	argv := []string{"sh", "-c", unitsScript, "sh", k.log, mark, k.once}
 	for _, u := range units {
 		argv = append(argv, u.Test, k.catch[u.Test], k.catchAfter[u.Test])
 	}
@@ -206,6 +209,10 @@ func TestOf(t *testing.T) {
 		{name: "weakened", content: weakAdd, after: passes("TestAdd"),
 			k:       canned{after: "ran", catchAfter: map[string]string{"TestSub": "a / b"}},
 			touched: []string{"TestAdd"}, lost: []string{"add"}},
+		// A catch before the edit counts only once confirmed alone (Q89, #549).
+		{name: "weakened, but caught by chance before", content: weakAdd, after: passes("TestAdd"),
+			k:       canned{after: "ran", catchAfter: map[string]string{"TestSub": "a / b"}, once: "once"},
+			touched: []string{"TestAdd"}},
 		{name: "still caught", content: weakAdd, after: passes("TestAdd"),
 			k:       canned{after: "ran", catchAfter: catches},
 			touched: []string{"TestAdd"}},
@@ -262,13 +269,18 @@ func TestOf(t *testing.T) {
 			}
 			k := c.k
 			k.log = log
+			cfg := config()
+			if k.once != "" { // by chance: with a store, whose catch must not stand either
+				k.once = filepath.Join(t.TempDir(), k.once)
+				cfg.Cache, cfg.Outcomes = t.TempDir(), &runner.OutcomeCache{Lang: k, Root: root}
+			}
 			k.before, k.after = covs[k.before], covs[k.after]
 			if k.catch == nil {
 				k.catch = catches
 			}
 			k.list = map[string]string{"": listed(t, add, sub), "bad": listed(t, bad)}[k.list]
 
-			touched, lost, problem := Of(k, config(), root, "calc_test.go", c.content, judge.State{Result: lang.Red, Units: c.after})
+			touched, lost, problem := Of(k, cfg, root, "calc_test.go", c.content, judge.State{Result: lang.Red, Units: c.after})
 
 			slices.Sort(touched)
 			ran := runs(t, log)

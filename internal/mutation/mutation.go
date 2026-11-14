@@ -79,6 +79,28 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	return out, ""
 }
 
+// Confirming is Caught as a confirmation run (Q89, #549), for
+// lost.Confirmed: alone, past the outcome store.
+func Confirming(l lang.Language, c runner.Config, root string, files map[string]string) func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	c.Confirm = true
+	return func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return Caught(l, c, root, files, ms, units)
+	}
+}
+
+// UnitOf is the unit that detected each mutant in by (DetectedBy's), as
+// a run takes it; none if it can't be told, so lost.Confirmed keeps the
+// catch.
+func UnitOf(by map[lang.Mutant][2]string) func(lang.Mutant) []lang.Unit {
+	return func(m lang.Mutant) []lang.Unit {
+		u, ok := by[m]
+		if !ok {
+			return nil
+		}
+		return []lang.Unit{{Package: u[0], Test: u[1]}}
+	}
+}
+
 // Set is the mutants parse reads from the report of mutator's mutation
 // run on the production files of package pkg in a shadow copy of root
 // (with files set) for l, which mutator may wrap (#477); only the
@@ -204,10 +226,17 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 // tests: a copy of it may run where coverage cannot see. At most GOMAXPROCS
 // runs at a time (default: one per CPU).
 func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	left, _, problem := DetectedBy(l, c, root, files, mutants)
+	return left, problem
+}
+
+// DetectedBy is SurvivingAllTests with the unit that detected each
+// detected mutant, where one can be told (#549).
+func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
 	c.FirstFailure = true // a mutant's run only asks whether any test fails (Q80)
 	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
-		return nil, problem
+		return nil, nil, problem
 	}
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
@@ -264,9 +293,10 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 	}
 	wg.Wait()
 	var left []lang.Mutant
+	by := map[lang.Mutant][2]string{}
 	for i, m := range mutants {
 		if problems[i] != "" {
-			return nil, problems[i]
+			return nil, nil, problems[i]
 		}
 		if !plans[i].Skip {
 			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "units", len(fulls[i].Among), "survived", survives[i], "package", detected[i][0], "test", detected[i][1], "ms", took[i].Milliseconds())
@@ -277,23 +307,23 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 		if detected[i] == ([2]string{}) {
 			delete(killers, m.ID)
 		} else {
-			killers[m.ID] = detected[i]
+			killers[m.ID], by[m] = detected[i], detected[i]
 		}
 	}
 	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
-	return left, ""
+	return left, by, ""
 }
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a
 // run stored before does not run again, a new one is stored the moment it
-// ends (Q74).
+// ends (Q74). A confirmation run (Q89) takes none and runs alone.
 func MutantResult(problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
 	oc := c.Outcomes.Start(c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
-	if o, ok := oc.Get(set, command); ok {
+	if o, ok := oc.Get(set, command); ok && !c.Confirm {
 		return o.Result
 	}
-	r, cause, results, problem := runner.RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {
 		return runner.UnitsRun(l, c, root, set, units(m))
 	})
 	oc.Put(set, command, outcomes.Outcome{Result: r, Cause: cause, Units: results})
