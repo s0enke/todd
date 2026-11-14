@@ -158,10 +158,12 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 			gone = append(gone, m)
 		}
 	}
-	// Each lost mutant's catch before the edit is confirmed (#549, Q89),
-	// for now by the run that caught it.
-	confirmed, confirming := lost.Confirmed(gone, func(lang.Mutant) []lang.Unit { return units }, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return slices.Repeat([]bool{true}, len(ms)), ""
+	// Each lost mutant's catch before the edit counts only once a run alone
+	// repeats it (#549, Q89): under load a test can fail by chance.
+	confirm := c
+	confirm.Confirm = true
+	confirmed, confirming := lost.Confirmed(gone, func(lang.Mutant) []lang.Unit { return units }, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return mutation.Caught(l, confirm, root, nil, ms, units)
 	})
 	return touched, confirmed, cmp.Or(problem, confirming)
 }

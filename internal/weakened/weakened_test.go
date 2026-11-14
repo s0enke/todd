@@ -209,6 +209,10 @@ func TestOf(t *testing.T) {
 		{name: "weakened", content: weakAdd, after: passes("TestAdd"),
 			k:       canned{after: "ran", catchAfter: map[string]string{"TestSub": "a / b"}},
 			touched: []string{"TestAdd"}, lost: []string{"add"}},
+		// A catch before the edit counts only once confirmed alone (Q89, #549).
+		{name: "weakened, but caught by chance before", content: weakAdd, after: passes("TestAdd"),
+			k:       canned{after: "ran", catchAfter: map[string]string{"TestSub": "a / b"}, once: "once"},
+			touched: []string{"TestAdd"}},
 		{name: "still caught", content: weakAdd, after: passes("TestAdd"),
 			k:       canned{after: "ran", catchAfter: catches},
 			touched: []string{"TestAdd"}},
@@ -265,13 +269,18 @@ func TestOf(t *testing.T) {
 			}
 			k := c.k
 			k.log = log
+			cfg := config()
+			if k.once != "" { // by chance: with a store, whose catch must not stand either
+				k.once = filepath.Join(t.TempDir(), k.once)
+				cfg.Cache, cfg.Outcomes = t.TempDir(), &runner.OutcomeCache{Lang: k, Root: root}
+			}
 			k.before, k.after = covs[k.before], covs[k.after]
 			if k.catch == nil {
 				k.catch = catches
 			}
 			k.list = map[string]string{"": listed(t, add, sub), "bad": listed(t, bad)}[k.list]
 
-			touched, lost, problem := Of(k, config(), root, "calc_test.go", c.content, judge.State{Result: lang.Red, Units: c.after})
+			touched, lost, problem := Of(k, cfg, root, "calc_test.go", c.content, judge.State{Result: lang.Red, Units: c.after})
 
 			slices.Sort(touched)
 			ran := runs(t, log)
