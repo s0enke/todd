@@ -319,25 +319,28 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 }
 
 // removedOnly says whether is keeps each declaration of was or lost it
-// removable, and adds none (Q90). A cache without declarations can't tell.
+// removable, and adds none, each copy counted (Q90). A cache without
+// declarations can't tell.
 func removedOnly(was, is []lang.Decl) bool {
 	if was == nil {
 		return false
 	}
-	sources := map[string]bool{}
+	left := map[lang.Decl]int{}
 	for _, d := range was {
-		sources[d.Source] = !d.Removable // true: it must stay
+		left[d]++
 	}
 	for _, d := range is {
-		must, ok := sources[d.Source]
-		if !ok {
-			return false // new
+		if left[d] == 0 {
+			return false // new, or one more copy
 		}
-		if must {
-			sources[d.Source] = false
+		left[d]--
+	}
+	for d, n := range left {
+		if n > 0 && !d.Removable {
+			return false
 		}
 	}
-	return !slices.Contains(slices.Collect(maps.Values(sources)), true)
+	return true
 }
 
 // Gone are the tests of c's tree that their package no longer has in now

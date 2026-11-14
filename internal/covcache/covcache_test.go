@@ -212,6 +212,7 @@ func TestStaleDecls(t *testing.T) {
 	rem := []lang.Decl{{Source: "package calc", Removable: true}, {Source: `"strings"`, Removable: true}, {Source: "func helper() {}", Removable: true}}
 	v := lang.Decl{Source: "var v = 1"}
 	build := lang.Decl{Source: "//go:build unix"}
+	setup := lang.Decl{Source: "func init() { setup() }"}
 	for _, c := range []struct {
 		name     string
 		old, now []lang.Decl
@@ -225,6 +226,8 @@ func TestStaleDecls(t *testing.T) {
 		{"directive gone", append(slices.Clone(rem), build), rem, "", []string{"calc:"}},
 		{"directive new", rem, append(slices.Clone(rem), build), "", []string{"calc:"}},
 		{"directive changed", append(slices.Clone(rem), build), append(slices.Clone(rem), lang.Decl{Source: "//go:build linux"}), "", []string{"calc:"}},
+		{"a copy of an init gone", append(slices.Clone(rem), setup, setup), append(slices.Clone(rem), setup), "", []string{"calc:"}},
+		{"a copy of an init new", append(slices.Clone(rem), setup), append(slices.Clone(rem), setup, setup), "", []string{"calc:"}},
 		{"file deleted", rem, nil, "deleted", nil},
 		{"file with a var deleted", append(slices.Clone(rem), v), nil, "deleted", []string{"calc:"}},
 		{"file that does not parse", rem, nil, "unparsable", []string{"calc:"}},
