@@ -2,6 +2,7 @@ package golang
 
 import (
 	"go/ast"
+	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"slices"
@@ -56,7 +57,7 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 	return decls, nil
 }
 
-// directed says whether g holds a directive.
+// directed says whether g holds a directive or a // +build line.
 func directed(g *ast.CommentGroup) bool {
-	return g != nil && slices.ContainsFunc(g.List, directive)
+	return g != nil && slices.ContainsFunc(g.List, func(c *ast.Comment) bool { return directive(c) || constraint.IsPlusBuild(c.Text) })
 }

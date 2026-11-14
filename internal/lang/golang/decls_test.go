@@ -10,9 +10,11 @@ import (
 // Decls splits everything in a _test.go file but its Test functions into
 // declarations, each removable if a leftover use of it fails to compile
 // (Q90): not a var, init, TestMain, a method or a blank import, nor
-// anything with a directive.
+// anything with a directive or a // +build line.
 func TestDecls(t *testing.T) {
 	src := []byte(`//go:build unix
+
+// +build unix
 
 // Package p is p.
 package p
@@ -75,6 +77,7 @@ type g int// tail
 		{Source: "//go:noinline\nfunc slow() {}"},
 		{Source: "//go:generate echo\ntype g int"},
 		{Source: "//go:build unix"},
+		{Source: "// +build unix"},
 		{Source: "// Package p is p.", Removable: true},
 		{Source: "// tail", Removable: true},
 		{Source: "// free", Removable: true},
