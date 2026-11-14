@@ -79,6 +79,28 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	return out, ""
 }
 
+// Confirming is Caught as a confirmation run (Q89, #549), for
+// lost.Confirmed: alone, past the outcome store.
+func Confirming(l lang.Language, c runner.Config, root string, files map[string]string) func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	c.Confirm = true
+	return func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return Caught(l, c, root, files, ms, units)
+	}
+}
+
+// UnitOf is the unit that detected each mutant in by (DetectedBy's), as
+// a run takes it; none if it can't be told, so lost.Confirmed keeps the
+// catch.
+func UnitOf(by map[lang.Mutant][2]string) func(lang.Mutant) []lang.Unit {
+	return func(m lang.Mutant) []lang.Unit {
+		u, ok := by[m]
+		if !ok {
+			return nil
+		}
+		return []lang.Unit{{Package: u[0], Test: u[1]}}
+	}
+}
+
 // Set is the mutants parse reads from the report of mutator's mutation
 // run on the production files of package pkg in a shadow copy of root
 // (with files set) for l, which mutator may wrap (#477); only the
