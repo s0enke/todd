@@ -32,6 +32,7 @@ type TestFile struct {
 	NonTests string            // everything but the tests, as the adapter prints it
 	Tests    map[string]string // each test's source by name
 	Names    []string          // the classes it names, as lang.Shape's (#286)
+	Decls    []lang.Decl       // NonTests split, if the adapter can (Q90)
 }
 
 // Cache is a coverage map and the tree it was built from.
@@ -252,10 +253,13 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, true
 			}
-			// its tests alone changed (#227): a gone test re-runs nothing,
+			// its tests alone changed (#227), or it lost only removable
+			// other code (deleted, all of it): a gone test re-runs nothing,
 			// Moved forgets it (Q90)
-			if wt, ok := c.Tree.Tests[p]; ok && wt.NonTests == now.Tests[p].NonTests {
-				for name, src := range now.Tests[p].Tests {
+			wt, ok := c.Tree.Tests[p]
+			nt, parsed := now.Tests[p]
+			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wt.Decls, nt.Decls)) {
+				for name, src := range nt.Tests {
 					if wt.Tests[name] != src {
 						tests[[2]string{pkg, name}] = true
 					}
@@ -302,6 +306,28 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		}
 	}
 	return whole, dirs, changed, tests, false
+}
+
+// removedOnly says whether is keeps each declaration of was or lost it
+// removable, and adds none (Q90). A cache without declarations can't tell.
+func removedOnly(was, is []lang.Decl) bool {
+	if was == nil {
+		return false
+	}
+	sources := map[string]bool{}
+	for _, d := range was {
+		sources[d.Source] = !d.Removable // true: it must stay
+	}
+	for _, d := range is {
+		must, ok := sources[d.Source]
+		if !ok {
+			return false // new
+		}
+		if must {
+			sources[d.Source] = false
+		}
+	}
+	return !slices.Contains(slices.Collect(maps.Values(sources)), true)
 }
 
 // Gone are the tests of c's tree that their package no longer has in now
