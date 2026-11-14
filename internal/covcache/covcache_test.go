@@ -59,9 +59,21 @@ func TestStale(t *testing.T) {
 			n.Files["calc_test.go"] = "t2"
 			n.Tests["calc_test.go"].Tests["TestMul"] = "tm1"
 		}, []string{"calc:TestMul"}, false},
-		// A test gone: the package re-runs whole, so its unit leaves the map.
+		// A test gone re-runs nothing: Gone names it (Q90). The changed and
+		// new tests beside it re-run by name; other code changed, the
+		// package whole.
 		{"test gone", func(n *Tree) {
 			n.Files["calc_test.go"] = "t2"
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+		}, nil, false},
+		{"test gone, one changed, one new", func(n *Tree) {
+			n.Files["calc_test.go"] = "t2"
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+			n.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
+			n.Tests["calc_test.go"].Tests["TestMul"] = "tm1"
+		}, []string{"calc:TestAdd", "calc:TestMul"}, false},
+		{"test gone and other code", func(n *Tree) {
+			changeHelpers(n, "calc_test.go")
 			delete(n.Tests["calc_test.go"].Tests, "TestSub")
 		}, []string{"calc:"}, false},
 		// Test files with other changes (helpers, imports) and other files:
@@ -129,6 +141,64 @@ func TestStale(t *testing.T) {
 			}
 			if all != c.all || !slices.Equal(got, c.stale) {
 				t.Errorf("got %v all=%v, want %v all=%v", got, all, c.stale, c.all)
+			}
+		})
+	}
+}
+
+// A test moved to another test file of its package re-runs by name there
+// (Q90): neither file re-runs the package.
+func TestStaleTestMoved(t *testing.T) {
+	old := cached()
+	old.Tree.Files["more_test.go"] = "m1"
+	old.Tree.Tests["more_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{}}
+	now := cached().Tree
+	now.Files["calc_test.go"] = "t2"
+	delete(now.Tests["calc_test.go"].Tests, "TestSub")
+	now.Files["more_test.go"] = "m2"
+	now.Tests["more_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{"TestSub": "ts1"}}
+
+	stale, all := Stale(old, now)
+
+	var got []string
+	for _, u := range stale {
+		got = append(got, u.Package+":"+u.Test)
+	}
+	if all || !slices.Equal(got, []string{"calc:TestSub"}) {
+		t.Errorf("got %v all=%v, want [calc:TestSub]", got, all)
+	}
+}
+
+// A test gone from its package is gone (Q90); one moved to another file of
+// the package is not.
+func TestGone(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		change func(*Tree)
+		gone   []string
+	}{
+		{"nothing changed", func(*Tree) {}, nil},
+		{"test gone", func(n *Tree) {
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+		}, []string{"calc:TestSub"}},
+		{"test moved", func(n *Tree) {
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+			n.Tests["more_test.go"] = TestFile{Tests: map[string]string{"TestSub": "ts1"}}
+		}, nil},
+		{"test moved to another package", func(n *Tree) {
+			delete(n.Tests["calc_test.go"].Tests, "TestSub")
+			n.Tests["sub/sub_test.go"] = TestFile{Tests: map[string]string{"TestSub": "ts1"}}
+		}, []string{"calc:TestSub"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			now := cached().Tree
+			c.change(&now)
+			var got []string
+			for _, u := range Gone(cached(), now) {
+				got = append(got, u.Package+":"+u.Test)
+			}
+			if !slices.Equal(got, c.gone) {
+				t.Errorf("got %v, want %v", got, c.gone)
 			}
 		})
 	}
@@ -598,7 +668,7 @@ func TestMoved(t *testing.T) {
 	is := Tree{Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s2", Funcs: map[string]lang.Func{
 		"Add": {Body: "add1", From: 4, To: 6},
 		"Sub": {Body: "sub1", From: 8, To: 10},
-	}}}}
+	}}}, Tests: c.Tree.Tests}
 
 	got := Moved(c.Map, c.Tree, is)
 
@@ -622,6 +692,20 @@ func TestMoved(t *testing.T) {
 	delete(is.Shapes["calc.go"].Funcs, "Add")
 	if got := Moved(c.Map, c.Tree, is); !slices.Equal(got.Units[0].Ran, c.Map.Units[0].Ran) {
 		t.Errorf("Add removed: TestAdd ran %v, want %v", got.Units[0].Ran, c.Map.Units[0].Ran)
+	}
+}
+
+// A test gone from its package leaves the map with its data sets (Q90).
+func TestMovedForgetsGoneTests(t *testing.T) {
+	c := cached()
+	c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc", Test: "TestSub/one"})
+	is := cached().Tree
+	delete(is.Tests["calc_test.go"].Tests, "TestSub")
+
+	got := Moved(c.Map, c.Tree, is)
+
+	if len(got.Units) != 1 || got.Units[0].Test != "TestAdd" {
+		t.Errorf("got %v, want TestAdd alone", got.Units)
 	}
 }
 

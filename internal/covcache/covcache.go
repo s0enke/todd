@@ -193,8 +193,9 @@ func save(root, name string, c any) error {
 // A change outside function bodies (types, vars) or a removed
 // production file re-runs every unit that ran code of that package. A
 // test file whose tests alone changed re-runs those tests by name, new
-// ones too (#227). A production file in a new dir runs its new package
-// whole (a unit with Test ""), and so does any other test or other file
+// ones too (#227); a gone one re-runs nothing (Q90). A production file
+// in a new dir runs its new package whole (a unit with Test ""), and so
+// does any other test or other file
 // changed, added or removed: the package of its dir, or of the nearest dir
 // above. Only a file in no package, or a new package whose path cannot be
 // told, rebuilds the map (#192).
@@ -251,9 +252,9 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, true
 			}
-			// its tests alone changed, none gone (#227): a gone test's unit
-			// leaves the map only with its package re-run whole
-			if wt, ok := c.Tree.Tests[p]; ok && wt.NonTests == now.Tests[p].NonTests && kept(wt.Tests, now.Tests[p].Tests) {
+			// its tests alone changed (#227): a gone test re-runs nothing,
+			// Moved forgets it (Q90)
+			if wt, ok := c.Tree.Tests[p]; ok && wt.NonTests == now.Tests[p].NonTests {
 				for name, src := range now.Tests[p].Tests {
 					if wt.Tests[name] != src {
 						tests[[2]string{pkg, name}] = true
@@ -303,14 +304,27 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	return whole, dirs, changed, tests, false
 }
 
-// kept says whether each key of was is in is.
-func kept(was, is map[string]string) bool {
-	for k := range was {
-		if _, ok := is[k]; !ok {
-			return false
+// Gone are the tests of c's tree that their package no longer has in now
+// (Q90): a test moved to another file of its package is not gone.
+// ponytail: a file in no package names package "": Stale rebuilds the map.
+func Gone(c Cache, now Tree) []lang.Unit {
+	has := map[[2]string]bool{}
+	for p, f := range now.Tests {
+		pkg, _ := packageOf(c.Map.Packages, p)
+		for name := range f.Tests {
+			has[[2]string{pkg, name}] = true
 		}
 	}
-	return true
+	var gone []lang.Unit
+	for p, f := range c.Tree.Tests {
+		pkg, _ := packageOf(c.Map.Packages, p)
+		for name := range f.Tests {
+			if !has[[2]string{pkg, name}] {
+				gone = append(gone, lang.Unit{Package: pkg, Test: name})
+			}
+		}
+	}
+	return gone
 }
 
 // Fallback names the packages of now whose change the map of c cannot
@@ -458,8 +472,10 @@ func newPackage(pkgs map[string]string, dir string) (string, bool) {
 
 // Moved is m with each unit's blocks on the lines of is: a block in a
 // function of was moves as far as that function moved (#211). A block of
-// a removed function stays; its units re-run anyway.
+// a removed function stays; its units re-run anyway. A test gone from its
+// package leaves, with its data sets (Q90).
 func Moved(m lang.CoverageMap, was, is Tree) lang.CoverageMap {
+	m = Forget(m, Gone(Cache{Tree: was, Map: m}, is))
 	out := m
 	out.Units = nil
 	for _, u := range m.Units {
