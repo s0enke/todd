@@ -28,8 +28,6 @@ func TestKillsRunsOldTestsOnlyOnWhatAddedTestsDetect(t *testing.T) {
 	kills, problem := Kills([]lang.Mutant{a, b, c}, units, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		ranAdded = ms
 		return []bool{true, false}, ""
-	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
-		return ms, ""
 	})
 
 	if problem != "" || !slices.Equal(ranAdded, []lang.Mutant{a, b}) || !slices.Equal(kills, []lang.Mutant{a}) {
@@ -41,11 +39,10 @@ func TestKillsRunsOldTestsOnlyOnWhatAddedTestsDetect(t *testing.T) {
 // their own package detected (pass 1, #623): no run of the project's
 // tests (pass 2) follows.
 func TestKillsAreWhatAddedTestsDetect(t *testing.T) {
-	kills, problem := Kills([]lang.Mutant{a, b}, func(lang.Mutant) []lang.Unit { return one }, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	kills, problem := Kills([]lang.Mutant{a, b}, func(lang.Mutant) []lang.Unit {
+		return one
+	}, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return []bool{true, false}, ""
-	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
-		t.Error("the project's tests ran (pass 2)")
-		return ms, ""
 	})
 
 	if problem != "" || !slices.Equal(kills, []lang.Mutant{a}) {
@@ -55,11 +52,10 @@ func TestKillsAreWhatAddedTestsDetect(t *testing.T) {
 
 // When the added tests detect nothing, the old tests don't run.
 func TestKillsNothingDetectedRunsNoOldTests(t *testing.T) {
-	kills, problem := Kills([]lang.Mutant{a}, func(lang.Mutant) []lang.Unit { return one }, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	kills, problem := Kills([]lang.Mutant{a}, func(lang.Mutant) []lang.Unit {
+		return one
+	}, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return []bool{false}, ""
-	}, func([]lang.Mutant) ([]lang.Mutant, string) {
-		t.Error("the old tests ran")
-		return nil, ""
 	})
 
 	if problem != "" || len(kills) != 0 {
@@ -81,11 +77,6 @@ func TestKillsProblems(t *testing.T) {
 				return nil, tc.added
 			}
 			return []bool{true}, ""
-		}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
-			if tc.added != "" {
-				t.Errorf("%s: the old tests ran after a problem", tc.name)
-			}
-			return nil, tc.oldRun
 		})
 		if want := tc.added + tc.oldRun; problem != want {
 			t.Errorf("%s: problem %q, want %q", tc.name, problem, want)

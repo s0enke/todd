@@ -17,7 +17,7 @@ import (
 // they detect (#445): adding a test does not change what an old test
 // detects (order-dependent tests are not guarded, Q62), so a mutant only an
 // old test detects after the edit was detected before it.
-func Kills(mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, caught func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string), survive func([]lang.Mutant) ([]lang.Mutant, string)) ([]lang.Mutant, string) {
+func Kills(mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, caught func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string)) ([]lang.Mutant, string) {
 	ran := slices.DeleteFunc(slices.Clone(mutants), func(m lang.Mutant) bool { return len(units(m)) == 0 })
 	hit, problem := caught(ran, units)
 	if problem != "" {

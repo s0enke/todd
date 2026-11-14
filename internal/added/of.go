@@ -40,7 +40,5 @@ func Of(l lang.Language, c runner.Config, root, file, content string) ([]lang.Mu
 	}
 	return Kills(was, units, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, root, after, ms, units)
-	}, func(ms []lang.Mutant) ([]lang.Mutant, string) {
-		return mutation.SurvivingAllTests(l, c, root, sources, ms)
 	})
 }
