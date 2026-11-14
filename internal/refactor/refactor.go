@@ -172,6 +172,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 // mutago's kills stand.
 func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
 	cov, _ := runner.UnitsMap(l, c, root, nil)
+	c.Confirm = true // a confirmation, alone (Q89, #549)
 	return lost.Rerun(missed, was, cov, pkg, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, root, nil, ms, units)
 	})
