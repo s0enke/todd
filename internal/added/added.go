@@ -1,5 +1,5 @@
 // Package added judges a test edit that only adds tests (Q58, #97): which
-// mutants the added tests detect that no test of their own package
+// mutants the added tests detect that no test of the mutant's own package
 // detected before it (#623).
 package added
 
@@ -10,8 +10,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// Kills are the mutants, of mutants (those no test of the added tests' own
-// package detected, pass 1), that an added test detects after the edit
+// Kills are the mutants, of mutants (those no test of their own package
+// detected, pass 1), that an added test detects after the edit
 // (Q58; #623: no run of the project's tests, pass 2). units(m) are the
 // added tests that ran m's line after the edit; caught says which mutants
 // they detect on the tree after it.
