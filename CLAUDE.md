@@ -17,6 +17,12 @@
   few. Outside-in (corpus, plumbing, e2e) is fine for a new path through the
   integration: one wiring test for that path, then its logic as unit tests
   below it. A deterministic gate is to replace this rule later (#608).
+- **A new test gets its own fakes.** Don't change a fake or helper that
+  passing tests use in the same edit as a new test: the edit then counts as
+  changing those tests (Q71, mutants in every package) instead of a pure add
+  (Q87, own package only). Give the new test its own small fake (a new type,
+  embedding the old one if useful). If a shared fake must change, make that
+  its own step.
 - **Deterministic refactoring tools first**, even in several steps (e.g. move
   shared test helpers into a package so rf can move the tests); the only
   alternative is guarded edits. Prefer gopls (pinned
