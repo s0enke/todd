@@ -233,7 +233,7 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 func namedResult(l lang.Language, c runner.Config, root string, names []string) (r lang.Result, cause, problem string) {
 	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
 	if problem != "" {
-		return 0, "", problem
+		return
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, names))
@@ -241,7 +241,8 @@ func namedResult(l lang.Language, c runner.Config, root string, names []string) 
 		return lang.Amber, "timeout", ""
 	}
 	if err != nil {
-		return 0, "", "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
+		problem = "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
+		return
 	}
 	r, cause = l.Parse(stdout)
 	return r, cause, ""
