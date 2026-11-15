@@ -14,8 +14,7 @@ import (
 
 // A code-unchanged edit (Q85) is allowed at once: only formatting or
 // comments Go does not act on change, so no test can change and no tool
-// runs. A code change is judged as before. Which changes keep the shape is
-// cycle.TestSameCode's (#569).
+// runs. Which changes keep the shape is cycle.TestSameCode's (#569).
 func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -30,7 +29,6 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 		unchanged     bool
 	}{
 		{"doc comment", strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1), true},
-		{"body", strings.Replace(calc, "a + b", "b + a", 1), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			conf := runner.LoadConfig()
