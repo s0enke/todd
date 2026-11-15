@@ -95,7 +95,7 @@ func TestCoveredWithoutShadowCopy(t *testing.T) {
 
 	funcs, problem := Covered(l, runner.ConfigFrom(nil), root, ".", "calc_test.go", reworded)
 
-	if problem == "" {
-		t.Errorf("funcs %v; want a problem", funcs)
+	if !strings.Contains(problem, "could not copy the project") {
+		t.Errorf("funcs %v, problem %q; want the copy's problem", funcs, problem)
 	}
 }

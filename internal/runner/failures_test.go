@@ -105,10 +105,11 @@ func TestStoredUnitsLogsHit(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"go.mod": "module p\n"})
 	l := commanded{argv: []string{"printf", `{"Action":"run","Package":"p","Test":"TestP"}\n{"Action":"pass","Package":"p","Test":"TestP"}\n`}}
 	c := ConfigFrom(nil)
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	units := []lang.Unit{{Package: "p", Test: "TestP"}}
 	UnitsOutcome(l, c, root, nil, units) // stores its outcome
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl") // the hit's lines only
 
 	_, ok := StoredUnits(l, c, nil, units)
 
