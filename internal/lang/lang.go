@@ -106,6 +106,8 @@ type Decl struct {
 	Removable bool   // gone, it cannot change other tests' outcome
 	Addable   bool   // new, it cannot either, if an import links nothing new (Q95)
 	Import    string // the path an import imports
+	Receiver  string // a method's receiver type: addable only if new too (Q95)
+	Type      string // the type a type declaration declares alone, not an alias
 }
 
 // Parser is an adapter that parses through the exec prefix, in one run for

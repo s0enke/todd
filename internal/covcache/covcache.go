@@ -347,9 +347,9 @@ func removedOnly(was, is []lang.Decl) bool {
 }
 
 // addedOnly says whether is keeps each declaration of was and adds only
-// addable ones, each copy counted, an import only of a path in used (Q95).
-// fresh: the file is new, was is nothing. A cache or an adapter without
-// declarations can't tell.
+// addable ones, each copy counted, an import only of a path in used, a
+// method only on a type it adds (Q95). fresh: the file is new, was is
+// nothing. A cache or an adapter without declarations can't tell.
 func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	if is == nil || was == nil && !fresh {
 		return false
@@ -358,13 +358,19 @@ func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	for _, d := range was {
 		left[d]++
 	}
+	var added []lang.Decl
+	types := map[string]bool{} // the added ones
 	for _, d := range is {
 		if left[d] > 0 {
 			left[d]--
 			continue
 		}
-		if !d.Addable || d.Import != "" && !used[d.Import] {
-			return false // its kind may run for old tests, or it links a new package
+		added = append(added, d)
+		types[d.Type] = true
+	}
+	for _, d := range added {
+		if !d.Addable || d.Import != "" && !used[d.Import] || d.Receiver != "" && !types[d.Receiver] {
+			return false // its kind may run for old tests, it links a new package, or an old test may call it
 		}
 	}
 	for _, n := range left {

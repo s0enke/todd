@@ -16,10 +16,10 @@ import (
 // declaration with its doc comment, and each comment outside them.
 // Removable is what a leftover use of fails to compile: not a var, init,
 // TestMain, a method or a blank import, nor what holds a directive.
-// Addable is what TestFileEdit's addition lets in (Q95), with no type of
-// the file's own yet: no method, nor an Example or Fuzz function, which
-// go test runs, nor what holds a directive. A new file's package clause is
-// addable.
+// Addable is what TestFileEdit's addition lets in (Q95), with the types
+// the file declares (Type) as its own: a method only on one of them, no
+// Example or Fuzz function, which go test runs, nor what holds a
+// directive. A new file's package clause is addable.
 func (Go) Decls(src []byte) ([]lang.Decl, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
@@ -36,12 +36,13 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 		spans = append(spans, [2]token.Pos{start, n.End()})
 		return string(src[fset.Position(start).Offset:fset.Position(n.End()).Offset])
 	}
+	own := typesOf(f.Decls)
 	for _, d := range f.Decls {
 		switch d := d.(type) {
 		case *ast.FuncDecl:
 			text := span(d.Doc, d)
 			if !isTest(d) {
-				decls = append(decls, lang.Decl{Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, nil) && !directed(d.Doc)})
+				decls = append(decls, lang.Decl{Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, own) && !directed(d.Doc), Receiver: method(d)})
 			}
 		case *ast.GenDecl:
 			if d.Tok == token.IMPORT {
@@ -51,7 +52,7 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 					decls = append(decls, lang.Decl{Source: span(s.Doc, s), Removable: s.Name == nil || s.Name.Name != "_", Addable: addition(s, nil) && !directed(s.Doc), Import: path})
 				}
 			} else {
-				decls = append(decls, lang.Decl{Source: span(d.Doc, d), Removable: d.Tok != token.VAR && !directed(d.Doc), Addable: addition(d, nil) && !directed(d.Doc)})
+				decls = append(decls, lang.Decl{Source: span(d.Doc, d), Removable: d.Tok != token.VAR && !directed(d.Doc), Addable: addition(d, nil) && !directed(d.Doc), Type: declares(d)})
 			}
 		}
 	}
@@ -61,6 +62,40 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 		}
 	}
 	return decls, nil
+}
+
+// typesOf are the types ds declare, as declares tells them.
+func typesOf(ds []ast.Decl) map[string]bool {
+	own := map[string]bool{}
+	for _, d := range ds {
+		if t := declares(d); t != "" {
+			own[t] = true
+		}
+	}
+	return own
+}
+
+// method is the type of fn's receiver; "" for a function or a generic
+// receiver.
+func method(fn *ast.FuncDecl) string {
+	if fn.Recv == nil {
+		return ""
+	}
+	return receiver(fn.Recv.List[0].Type)
+}
+
+// declares is the type d declares, the only one it declares and not an
+// alias, which adds no type; "" for none.
+func declares(d ast.Decl) string {
+	g, ok := d.(*ast.GenDecl)
+	if !ok || len(g.Specs) != 1 {
+		return ""
+	}
+	s, ok := g.Specs[0].(*ast.TypeSpec)
+	if !ok || s.Assign != 0 {
+		return ""
+	}
+	return s.Name.Name
 }
 
 // directed says whether g holds a directive or a // +build line.

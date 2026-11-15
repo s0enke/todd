@@ -68,6 +68,27 @@ func ExampleA() {}
 
 func FuzzA(f *testing.F) {}
 
+type fake struct{}
+
+func (fake) Value() {}
+
+func (*fake) Pointer() {}
+
+type alias = fake
+
+func (alias) Aliased() {}
+
+type (
+	a1 int
+	a2 int
+)
+
+func (a1) Grouped() {}
+
+type gen[T any] struct{}
+
+func (gen[T]) Generic() {}
+
 //go:noinline
 func slow() {}
 
@@ -87,15 +108,24 @@ type g int// tail
 		{Source: "func init() {}"},
 		{Source: "func TestMain(m *testing.M) {\n\tm.Run()\n}"},
 		{Source: "const c = 1", Removable: true, Addable: true},
-		{Source: "type s struct{}", Removable: true, Addable: true},
-		{Source: "func (s) String() string {\n\treturn str.Repeat(\"s\", c)\n}"},
+		{Source: "type s struct{}", Removable: true, Addable: true, Type: "s"},
+		{Source: "func (s) String() string {\n\treturn str.Repeat(\"s\", c)\n}", Addable: true, Receiver: "s"},
 		{Source: "var v = 3"},
 		{Source: "var w int"},
 		{Source: "func len() int { return 0 }", Removable: true},
 		{Source: "func ExampleA() {}", Removable: true},
 		{Source: "func FuzzA(f *testing.F) {}", Removable: true},
+		{Source: "type fake struct{}", Removable: true, Addable: true, Type: "fake"},
+		{Source: "func (fake) Value() {}", Addable: true, Receiver: "fake"},
+		{Source: "func (*fake) Pointer() {}", Addable: true, Receiver: "fake"},
+		{Source: "type alias = fake", Removable: true, Addable: true},
+		{Source: "func (alias) Aliased() {}", Receiver: "alias"},
+		{Source: "type (\n\ta1 int\n\ta2 int\n)", Removable: true, Addable: true},
+		{Source: "func (a1) Grouped() {}", Receiver: "a1"},
+		{Source: "type gen[T any] struct{}", Removable: true, Addable: true, Type: "gen"},
+		{Source: "func (gen[T]) Generic() {}"},
 		{Source: "//go:noinline\nfunc slow() {}"},
-		{Source: "//go:generate echo\ntype g int"},
+		{Source: "//go:generate echo\ntype g int", Type: "g"},
 		{Source: "//go:build unix"},
 		{Source: "// +build unix"},
 		{Source: "// Package p is p.", Removable: true, Addable: true},
