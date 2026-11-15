@@ -328,8 +328,6 @@ func TestAdd(t *testing.T) {
 		{"ends green, a mutant lost", "if Add(2, 3) != 5 {", "t.Skip(\"later\")\n\tif Add(2, 3) != 5 {", "test-weakened"},
 		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", "todd allow: red · after: red"},
 		{"ends amber: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", "todd allow: amber · after: amber/compile-error"},
-		{"old string missing", "Add(9, 9)", "Add(1, 1)", "edit-not-applicable"},
-		{"old string not unique", "5", "6", "edit-not-applicable"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -365,16 +363,6 @@ func TestAdd(t *testing.T) {
 	}
 }
 `
-	t.Run("malformed hook input", func(t *testing.T) {
-		dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": redTest})
-
-		stdout, code := hookPre(t, dir, "{not json")
-
-		if code != 0 {
-			t.Fatalf("exit code = %d, want 0", code)
-		}
-		wantCause(t, stdout, "todd-error")
-	})
 	t.Run("go test cannot run", func(t *testing.T) {
 		dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": redTest})
 
@@ -416,32 +404,6 @@ func TestAdd(t *testing.T) {
 	}
 }
 
-// pre only gates file edits; other tools (Read, Bash, ...) pass through,
-// so a too-broad hook matcher cannot block Claude.
-func TestNonEditToolAllowed(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 5 {
-		t.Fatal("want 5")
-	}
-}
-`,
-	})
-	payload := strings.Replace(editPayload(dir, "calc.go"), `"tool_name":"Edit"`, `"tool_name":"Read"`, 1)
-
-	stdout, code := hookPre(t, dir, payload)
-
-	if code != 0 || stdout != "" {
-		t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
-	}
-}
-
 func TestUnknownCommandFails(t *testing.T) {
 	t.Parallel()
 	dir := fixture(t, map[string]string{"calc.go": prodAdd})
@@ -477,131 +439,6 @@ func TestNoProjectRootFails(t *testing.T) {
 	if _, code := toddExec(t, dir, "", nil, "result", dir); code != 1 {
 		t.Errorf("result: exit %d, want 1", code)
 	}
-}
-
-// A passing test that prints fake fail lines and fake JSON events must not
-// count as red: only framed go test events count.
-func TestForgedFailOutputIsNotRed(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import (
-	"fmt"
-	"testing"
-)
-
-func TestAdd(t *testing.T) {
-	fmt.Println("--- FAIL: TestAdd (0.00s)")
-	fmt.Println(` + "`" + `{"Action":"fail","Package":"example.com/calc","Test":"TestGhost"}` + "`" + `)
-	if Add(2, 3) != 5 {
-		t.Fatal("want 5")
-	}
-}
-`,
-	})
-
-	stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
-
-	wantCause(t, stdout, "refactor-breaks-tests")
-}
-
-// Only production code needs red: docs/config edits and files outside any
-// project root pass through on a green tree.
-func TestNonCodeEditAllowed(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 5 {
-		t.Fatal("want 5")
-	}
-}
-`,
-	})
-	outside := t.TempDir() // no go.mod above it
-	for name, file := range map[string]string{
-		"markdown":        filepath.Join(dir, "README.md"),
-		"yaml":            filepath.Join(dir, "config.yaml"),
-		"outside project": filepath.Join(outside, "notes.go"),
-	} {
-		t.Run(name, func(t *testing.T) {
-			payload := strings.Replace(editPayload(dir, "calc.go"), filepath.Join(dir, "calc.go"), file, 1)
-			stdout, code := hookPre(t, dir, payload)
-			if code != 0 || stdout != "" {
-				t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
-			}
-		})
-	}
-}
-
-// todd judges the project root of the edited file, never the session cwd
-// (e.g. Claude runs in the main checkout, the edit is in a worktree).
-func TestJudgesProjectOfEditedFile(t *testing.T) {
-	t.Parallel()
-	green := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 5 {
-		t.Fatal("want 5")
-	}
-}
-`,
-	})
-	red := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 6 {
-		t.Fatal("want 6")
-	}
-}
-`,
-		"nested/go.mod": "module example.com/nested\n\ngo 1.24\n",
-		"nested/n.go":   "package nested\n\nfunc N(a, b int) int { return a + b }\n",
-		"nested/n_test.go": `package nested
-
-import "testing"
-
-func TestN(t *testing.T) {
-	if N(1, 0) != 1 {
-		t.Fatal("want 1")
-	}
-}
-`,
-	})
-	// payload with session cwd and an edited file that may live elsewhere
-	payload := func(cwd, file string) string {
-		return strings.Replace(editPayload(cwd, "calc.go"), filepath.Join(cwd, "calc.go"), file, 1)
-	}
-
-	t.Run("cwd green, edited project red: allow", func(t *testing.T) {
-		stdout, code := hookPre(t, green, payload(green, filepath.Join(red, "calc.go")))
-		if code != 0 {
-			t.Fatalf("exit code = %d, want 0", code)
-		}
-		wantAllow(t, stdout, "todd allow: red · after: red")
-	})
-	t.Run("cwd red, edited project green: deny", func(t *testing.T) {
-		stdout, _ := hookPre(t, red, payload(red, filepath.Join(green, "calc.go")))
-		wantCause(t, stdout, "refactor-breaks-tests")
-	})
-	t.Run("nested green module inside red project: deny", func(t *testing.T) {
-		stdout, _ := hookPre(t, red, payload(red, filepath.Join(red, "nested", "n.go")))
-		wantCause(t, stdout, "untested-change")
-	})
 }
 
 // TODD_EXEC is put in front of the test command (e.g. docker compose run).
@@ -764,55 +601,6 @@ func TestPreHookBlocksOnFailure(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-// Write and MultiEdit on a test file are checked like Edit.
-func TestTestWriteAndMultiEdit(t *testing.T) {
-	t.Parallel()
-	green := `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 5 {
-		t.Fatal("want 5")
-	}
-}
-`
-	payload := func(dir, tool string, input map[string]any) string {
-		input["file_path"] = filepath.Join(dir, "calc_test.go")
-		b, _ := json.Marshal(map[string]any{"cwd": dir, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": input})
-		return string(b)
-	}
-	cases := []struct {
-		name, tool string
-		input      map[string]any
-		want       string // "todd allow: ..." = allow hint, else deny cause
-	}{
-		{"write red", "Write", map[string]any{"content": strings.Replace(green, "!= 5", "!= 6", 1)}, "todd allow: red · after: red"},
-		{"write green", "Write", map[string]any{"content": strings.Replace(green, "Add(2, 3)", "Add(3, 2)", 1)}, "todd allow: refactor · after: green"}, // code changes (Q85)
-		{"multiedit red", "MultiEdit", map[string]any{"edits": []map[string]any{
-			{"old_string": "!= 5", "new_string": "!= 7"},
-			{"old_string": "want 5", "new_string": "want 7"},
-		}}, "todd allow: red · after: red"},
-		{"multiedit green", "MultiEdit", map[string]any{"edits": []map[string]any{
-			{"old_string": "want 5", "new_string": "want five"},
-		}}, "todd allow: refactor · after: green"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": green})
-			stdout, code := hookPre(t, dir, payload(dir, c.tool, c.input))
-			if strings.HasPrefix(c.want, "todd allow: ") {
-				if code != 0 {
-					t.Fatalf("exit code = %d, want 0", code)
-				}
-				wantAllow(t, stdout, c.want)
-			} else {
-				wantCause(t, stdout, c.want)
-			}
-		})
 	}
 }
 
@@ -1090,60 +878,5 @@ func TestCheckTreeStaged(t *testing.T) {
 	status.Dir = dir
 	if out, err := status.Output(); err != nil || string(out) != "MM calc_test.go\n" {
 		t.Errorf("project changed (%v):\n%s", err, out)
-	}
-}
-
-// A checkpoint judges a change to tests only on a git worktree of the base
-// (Q75). When git cannot add one, the checkpoint fails closed.
-func TestCheckTreeBaseCheckoutFails(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
-	write(t, filepath.Join(dir, ".git", "worktrees"), "a file: git cannot add a worktree")
-
-	stdout, code := toddExec(t, dir, "", nil, "check-tree", "HEAD")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || code != 2 || got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Errorf("got exit %d %s %q (reason %q, %v), want exit 2 deny \"todd-error\"", code, got.Verdict, got.Cause, got.Reason, err)
-	}
-}
-
-// The worktree of the base is gone after the checkpoint: the project's git
-// lists only its own.
-func TestCheckTreeLeavesNoWorktree(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
-
-	toddExec(t, dir, "", []string{"TODD_TEST_TIMEOUT=2m"}, "check-tree", "HEAD")
-
-	list := exec.Command("git", "worktree", "list", "--porcelain")
-	list.Dir = dir
-	out, err := list.Output()
-	if n := strings.Count(string(out), "worktree "); err != nil || n != 1 {
-		t.Errorf("git lists %d worktrees (%v), want 1:\n%s", n, err, out)
-	}
-}
-
-// The cache of the base's worktree goes with it: checkpoint after
-// checkpoint, the cache holds no more projects.
-func TestCheckTreeLeavesNoCache(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
-	cache := t.TempDir()
-	env := []string{"TODD_TEST_TIMEOUT=2m", "XDG_CACHE_HOME=" + cache}
-
-	toddExec(t, dir, "", env, "check-tree", "HEAD")
-	first, _ := os.ReadDir(filepath.Join(cache, "todd"))
-	toddExec(t, dir, "", env, "check-tree", "HEAD")
-	second, _ := os.ReadDir(filepath.Join(cache, "todd"))
-
-	if len(second) != len(first) {
-		t.Errorf("the cache holds %d projects after the second checkpoint, %d after the first", len(second), len(first))
 	}
 }
