@@ -26,6 +26,12 @@ import (
 
 import "testing"
 
+import (
+	//go:generate echo
+	"os"
+	. "fmt"
+)
+
 // helper helps.
 func helper() int {
 	// one
@@ -54,6 +60,14 @@ func (s) String() string {
 
 var v = 3
 
+var w int
+
+func len() int { return 0 }
+
+func ExampleA() {}
+
+func FuzzA(f *testing.F) {}
+
 //go:noinline
 func slow() {}
 
@@ -63,24 +77,30 @@ type g int// tail
 // free
 `)
 	want := []lang.Decl{
-		{Source: "package p", Removable: true},
-		{Source: `str "strings"`, Removable: true},
-		{Source: `_ "embed"`},
-		{Source: `"testing"`, Removable: true},
-		{Source: "// helper helps.\nfunc helper() int {\n\t// one\n\treturn 1\n}", Removable: true},
+		{Source: "package p", Removable: true, Addable: true},
+		{Source: `str "strings"`, Removable: true, Addable: true, Import: "strings"},
+		{Source: `_ "embed"`, Import: "embed"},
+		{Source: `"testing"`, Removable: true, Addable: true, Import: "testing"},
+		{Source: "//go:generate echo\n\t\"os\"", Removable: true, Import: "os"},
+		{Source: `. "fmt"`, Removable: true, Import: "fmt"},
+		{Source: "// helper helps.\nfunc helper() int {\n\t// one\n\treturn 1\n}", Removable: true, Addable: true},
 		{Source: "func init() {}"},
 		{Source: "func TestMain(m *testing.M) {\n\tm.Run()\n}"},
-		{Source: "const c = 1", Removable: true},
-		{Source: "type s struct{}", Removable: true},
+		{Source: "const c = 1", Removable: true, Addable: true},
+		{Source: "type s struct{}", Removable: true, Addable: true},
 		{Source: "func (s) String() string {\n\treturn str.Repeat(\"s\", c)\n}"},
 		{Source: "var v = 3"},
+		{Source: "var w int"},
+		{Source: "func len() int { return 0 }", Removable: true},
+		{Source: "func ExampleA() {}", Removable: true},
+		{Source: "func FuzzA(f *testing.F) {}", Removable: true},
 		{Source: "//go:noinline\nfunc slow() {}"},
 		{Source: "//go:generate echo\ntype g int"},
 		{Source: "//go:build unix"},
 		{Source: "// +build unix"},
-		{Source: "// Package p is p.", Removable: true},
-		{Source: "// tail", Removable: true},
-		{Source: "// free", Removable: true},
+		{Source: "// Package p is p.", Removable: true, Addable: true},
+		{Source: "// tail", Removable: true, Addable: true},
+		{Source: "// free", Removable: true, Addable: true},
 	}
 
 	got, err := Go{}.Decls(src)

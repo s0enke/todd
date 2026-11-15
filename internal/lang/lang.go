@@ -103,7 +103,9 @@ type Parsed struct {
 // Decl is one declaration of a test file's code but its tests (Q90).
 type Decl struct {
 	Source    string
-	Removable bool // gone, it cannot change other tests' outcome
+	Removable bool   // gone, it cannot change other tests' outcome
+	Addable   bool   // new, it cannot either, if an import links nothing new (Q95)
+	Import    string // the path an import imports
 }
 
 // Parser is an adapter that parses through the exec prefix, in one run for
