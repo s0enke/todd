@@ -92,9 +92,7 @@ func (Go) Coverage(dir string, tests []string) (argv []string, profile string) {
 // every block that ran to the function around it, from the package's
 // sources under root.
 func (Go) Covered(root, dir string, profile []byte) ([]string, error) {
-	fset := token.NewFileSet()
-	files := map[string]*ast.File{}
-	names := map[string]bool{}
+	ran := map[string][]int{} // file -> the lines its blocks that ran start on
 	sc := bufio.NewScanner(bytes.NewReader(profile))
 	for sc.Scan() {
 		line := sc.Text()
@@ -119,17 +117,20 @@ func (Go) Covered(root, dir string, profile []byte) ([]string, error) {
 		}
 		// The profile names files by import path; all are in this package.
 		name := filepath.Base(line[:colon])
-		f, ok := files[name]
-		if !ok {
-			f, err = parser.ParseFile(fset, filepath.Join(root, dir, name), nil, parser.SkipObjectResolution)
-			if err != nil {
-				return nil, err
-			}
-			files[name] = f
+		ran[name] = append(ran[name], n)
+	}
+	fset := token.NewFileSet()
+	names := map[string]bool{}
+	for name, lines := range ran {
+		f, err := parser.ParseFile(fset, filepath.Join(root, dir, name), nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil, err
 		}
 		for _, d := range f.Decls {
-			if fn, ok := d.(*ast.FuncDecl); ok && fset.Position(fn.Pos()).Line <= n && n <= fset.Position(fn.End()).Line {
-				names[fn.Name.Name] = true
+			for _, n := range lines {
+				if fn, ok := d.(*ast.FuncDecl); ok && fset.Position(fn.Pos()).Line <= n && n <= fset.Position(fn.End()).Line {
+					names[fn.Name.Name] = true
+				}
 			}
 		}
 	}
