@@ -66,28 +66,7 @@ func TestStaleAddedOnly(t *testing.T) {
 			if c.sub != nil {
 				was.Tree.Tests["sub/sub_test.go"] = TestFile{Decls: c.sub}
 			}
-			now := cached().Tree
-			if c.now != nil {
-				now.Files["calc_test.go"] = "t2"
-				now.Tests["calc_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1", "TestMore": "tm"}, Decls: c.now}
-				if c.gone {
-					delete(now.Tests["calc_test.go"].Tests, "TestSub")
-				}
-			} else {
-				g := now.Tests["calc_test.go"]
-				g.Decls = old
-				now.Tests["calc_test.go"] = g
-			}
-			fresh := path.Join(c.dir, "new_test.go")
-			if c.fresh != nil || c.blank || c.unparsed {
-				now.Files[fresh] = "n1"
-			}
-			if c.fresh != nil || c.blank {
-				now.Tests[fresh] = TestFile{NonTests: "nn", Tests: map[string]string{"TestNew": "tn"}, Decls: c.fresh}
-			}
-			if c.sub != nil {
-				now.Tests["sub/sub_test.go"] = TestFile{Decls: c.sub}
-			}
+			now := addedNow(c, old)
 
 			stale, all := Stale(was, now)
 
@@ -101,4 +80,41 @@ func TestStaleAddedOnly(t *testing.T) {
 			}
 		})
 	}
+}
+
+func addedNow(c struct {
+	name      string
+	now       []lang.Decl
+	gone      bool
+	fresh     []lang.Decl
+	dir       string
+	blank     bool
+	unparsed  bool
+	cacheless bool
+	sub       []lang.Decl
+	stale     []string
+}, old []lang.Decl) Tree {
+	now := cached().Tree
+	if c.now != nil {
+		now.Files["calc_test.go"] = "t2"
+		now.Tests["calc_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1", "TestMore": "tm"}, Decls: c.now}
+		if c.gone {
+			delete(now.Tests["calc_test.go"].Tests, "TestSub")
+		}
+	} else {
+		g := now.Tests["calc_test.go"]
+		g.Decls = old
+		now.Tests["calc_test.go"] = g
+	}
+	fresh := path.Join(c.dir, "new_test.go")
+	if c.fresh != nil || c.blank || c.unparsed {
+		now.Files[fresh] = "n1"
+	}
+	if c.fresh != nil || c.blank {
+		now.Tests[fresh] = TestFile{NonTests: "nn", Tests: map[string]string{"TestNew": "tn"}, Decls: c.fresh}
+	}
+	if c.sub != nil {
+		now.Tests["sub/sub_test.go"] = TestFile{Decls: c.sub}
+	}
+	return now
 }
