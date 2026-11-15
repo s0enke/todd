@@ -39,6 +39,22 @@ Method: a deep-research run (6 search angles, 22 sources fetched, 83 claims, the
 
 **Risks:** flaky or nondeterministic kills corrupt cells (run cells twice or drop unstable ones); order-dependent tests change kill sets; wiring checks no mutant reaches (hook, CLI, exit codes, the exec prefix) must stay as requirements of their own, one wiring test per path as CLAUDE.md asks; equivalent or unkilled mutants say nothing about a test's value; zero loss is in-sample and drifts; carved oracles may be shallower than the scenario tests'.
 
+## Spike on todd: a complete kill matrix for internal/judge (measured, 2026-11-15)
+
+Local Docker, mutago v2.10.37 with todd's config, a busy machine (load 12–44 on 4 cores), so times are pessimistic.
+
+- **Mutants:** 91 of judge's 181 (every second one): 80 killed, 2 survived, 9 don't compile. The survivors are `judge.go:45` `MaxListed = 10` → 9 / 11: a const has no coverage block, so no unit is selected, and judge's tests use it symbolically.
+- **Covering units per mutant:** median 10, max 45 (16 sampled root units: median 5, max 15).
+- **Cost:** 382 go test calls, 72 min summed, ~45 min wall. Non-root ~25 s per mutant; root (16 units) ~21 s per mutant. No timeouts (every call had `-timeout` = 3× the units' time, ≥ 60 s).
+- **Key result:** judge's own unit tests kill **80 of 80** killed mutants. All 41 mutants a sampled root unit kills are also killed by a judge unit test. All 16 sampled root units (7 corpus, 3 checkpoint, 3 plumbing, 3 e2e) have **zero unique kills** on judge's mutants. This covers judge only: root units also pin golang, runner, check, mutation and others.
+- **Extrapolation:** judge with all ~90 covering root units ≈ 4 h on the remote runner; all 2988 production mutants ≈ 3–4 machine-days. An offline batch job, not part of the guard.
+- **Findings on the way:**
+  - The e2e units can't be measured: the hook starts `todd check` as a grandchild, and the runner drops `GOCOVERDIR`, so judge's counters never arrive. The same blind spot is in todd's own coverage map.
+  - A real run needs `-vet=off` (as mutago runs): go test's default vet stopped judge's own test build on one mutant, which first made a root unit look like its only killer.
+  - Mutants with no coverage block (consts, types) need a fallback: run the package's own tests.
+
+**Cheaper order (inference):** a root unit's kill is unique only on a mutant no non-root test kills. So run the non-root tests first, and the root units only on the mutants they leave alive. For judge that set was empty, so no root run would have been needed. That is pass 1 / pass 2 again, without the stop at the first kill.
+
 ## Caveats and open questions
 
 - No claim about Go survived, and no open-source minimization tool for Go was found: Go-specific costs are unknown.
