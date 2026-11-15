@@ -328,3 +328,37 @@ func TestDirtyTests(t *testing.T) {
 		t.Errorf("got %v, want TestAdd, TestExtra, TestMore", got)
 	}
 }
+
+// The affected tests come from the map of HEAD, not the latest map (ADR
+// 0007, #194): against the latest map, of the edited tree, nothing changed,
+// yet TestAdd, which ran Add at HEAD, runs.
+func TestStateAffectedReadsHeadMap(t *testing.T) {
+	root, log := project(t)
+	l := canned{dirty: green, all: green, units: red, cov: covMap, log: log}
+	if s, problem := Before(l, config(), root); problem != "" || s.Result != lang.Green {
+		t.Fatalf("before: %v %q", s.Result, problem)
+	}
+	files := map[string]string{"calc.go": swap}
+	shadow, problem := runner.ShadowWith(root, files)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	edited, err := covcache.Scan(shadow, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _ := covcache.LoadHead(root)
+	if err := covcache.Save(root, covcache.Cache{Tree: edited, Map: head.Map}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(log); err != nil {
+		t.Fatal(err)
+	}
+
+	s, problem := State(l, config(), root, files, false)
+
+	if got := runs(t, log); problem != "" || s.Result != lang.Red || !slices.Equal(got, []string{"dirty", "units"}) {
+		t.Errorf("got %v %q, runs %v; want red, runs [dirty units]", s.Result, problem, got)
+	}
+}

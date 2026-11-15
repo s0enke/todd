@@ -126,8 +126,8 @@ func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string
 		out = append(out, names...)
 	}
 	files := map[string]string{}
-	for _, name := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
-		name = filepath.FromSlash(name)
+	for _, slashed := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
+		name := filepath.FromSlash(slashed)
 		if l.Classify(name) != kind {
 			continue
 		}

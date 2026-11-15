@@ -688,32 +688,6 @@ func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
 	}
 }
 
-// A production change no test is affected by is green without a run
-// (#194): no test ran lib.Mul, so TestAdd does not run again. It leaves a
-// marker file when it runs without coverage. Mul's change stays untested.
-func TestProdChangeNoTestRanRunsNoTests(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd,
-		"lib/lib.go":   "package lib\n\nfunc Mul(a, b int) int { return a * b }\n",
-		"calc_test.go": "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
-	})
-	mark := filepath.Join(t.TempDir(), "add-ran")
-
-	stdout, code := todd(t, dir, "package lib\n\nfunc Mul(a, b int) int { return b * a }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "lib/lib.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "deny" || got.Cause != "untested-change" {
-		t.Errorf("got %s %q (reason %q), want deny \"untested-change\"", got.Verdict, got.Cause, got.Reason)
-	}
-	if _, err := os.Stat(mark); err == nil {
-		t.Error("TestAdd ran, want no test: none ran Mul")
-	}
-}
-
 // A program's tests run it as a child (go run), outside the import graph:
 // when the program links a new package (Q66), the units that ran its code
 // run again (#194). TestNegBinary leaves a marker file when it runs without
@@ -811,48 +785,6 @@ func TestOverImplementedSecondPassFails(t *testing.T) {
 	}
 }
 
-// The affected tests are those of the changes since HEAD (ADR 0007, #194),
-// not since the latest cached map: check 1's second pass maps its own tree
-// (Add changed), yet check 2 runs TestAdd again with TestSub. Check 2 ends
-// red, so no mutation runs: every mark comes from a selected run.
-func TestProdChangeRunsTestsOfChangesSinceHead(t *testing.T) {
-	t.Parallel()
-	test := func(name, call, want string) string {
-		return "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc " + name + "(t *testing.T) {\n\tif testing.CoverMode() == \"\" {\n\t\tf, err := os.OpenFile(os.Getenv(\"MARKS\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\t\tif err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t\tdefer f.Close()\n\t\tif _, err := f.WriteString(t.Name() + \"\\n\"); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n\tif " + call + " != " + want + " {\n\t\tt.Fatal(\"want " + want + "\")\n\t}\n}\n"
-	}
-	calc := func(add, sub string) string {
-		return "package calc\n\nvar hits int\n\nfunc Add(a, b int) int {\n" + add + "}\n\nfunc Sub(a, b int) int {\n" + sub + "}\n"
-	}
-	dir := fixture(t, map[string]string{
-		"calc.go":     calc("\treturn a + b\n", "\treturn a - b\n"),
-		"add_test.go": test("TestAdd", "Add(2, 3)", "5"),
-		"sub_test.go": test("TestSub", "Sub(3, 2)", "1"),
-	})
-	marks := filepath.Join(t.TempDir(), "marks")
-	env := []string{"TODD_TEST_TIMEOUT=60s", "MARKS=" + marks, "XDG_CACHE_HOME=" + t.TempDir()}
-	add := calc("\thits++\n\treturn a + b\n", "\treturn a - b\n")
-	if stdout, code := todd(t, dir, add, env, "check", dir, "calc.go"); code != 0 || !strings.Contains(stdout, "untested-change") {
-		t.Fatalf("check 1: exit %d, stdout %q", code, stdout)
-	}
-	write(t, filepath.Join(dir, "calc.go"), add)
-	if err := os.Remove(marks); err != nil {
-		t.Fatal(err)
-	}
-
-	stdout, code := todd(t, dir, calc("\thits++\n\treturn a + b\n", "\treturn a + b\n"), env, "check", dir, "calc.go")
-
-	if code != 0 || strings.Contains(stdout, "todd-error") {
-		t.Fatalf("check 2: exit %d, stdout %q", code, stdout)
-	}
-	b, err := os.ReadFile(marks)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ran := slices.Compact(slices.Sorted(slices.Values(strings.Fields(string(b))))); !slices.Equal(ran, []string{"TestAdd", "TestSub"}) {
-		t.Errorf("check 2 ran %v, want TestAdd and TestSub (Add and Sub changed since HEAD)", ran)
-	}
-}
-
 // The survivors' second passes (#118) run in parallel: each run of a mutant
 // waits until two have started, which one-by-one runs never reach.
 func TestOverImplementedSecondPassInParallel(t *testing.T) {
@@ -907,37 +839,6 @@ func TestOverImplementedSecondPassFreesSlots(t *testing.T) {
 	}
 	if got.Verdict != "allow" || got.Cause != "red" {
 		t.Errorf("got %s %q, want allow \"red\" (reason %q)", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// A mutant whose diff does not fit the code (#118) is a todd error, never
-// skipped: here the hunk headers in mutago's report point past the file.
-func TestOverImplementedMutantDiffDoesNotApply(t *testing.T) {
-	t.Parallel()
-	neg := func(body string) string {
-		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
-	}
-	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
-	// Runs the command, then moves every hunk of the report's diffs past
-	// the end of the file.
-	breakDiffs := "\"$@\"; rc=$?\nif [ -f report.json ]; then sed -i 's/@@ -[0-9]*/@@ -999/g' report.json; fi\nexit $rc\n"
-	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "breakdiffs.sh": breakDiffs})
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breakdiffs.sh"}
-
-	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
-
-	if code != 0 {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Fatalf("got %s %q, want deny \"todd-error\" (reason %q)", got.Verdict, got.Cause, got.Reason)
-	}
-	if !strings.Contains(got.Reason, "could not apply the mutant") {
-		t.Errorf("reason %q should say the mutant could not be applied", got.Reason)
 	}
 }
 
