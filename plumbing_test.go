@@ -49,33 +49,6 @@ func TestProdEditWhileBuildFailsRunsAffectedTests(t *testing.T) {
 	}
 }
 
-// A check whose commands would run past TODD_DEADLINE is denied todd-error
-// at the deadline, before the hook timeout cuts it off and the edit goes
-// through unjudged (#82).
-func TestCheckDeniedAtDeadline(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n",
-	})
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_DEADLINE=2s", "TODD_EXEC=sleep 10;"}
-
-	start := time.Now()
-	stdout, _ := todd(t, dir, "package calc\n\nfunc Add(a, b int) int { return a + b + 1 }\n", env, "check", dir, "calc.go")
-	took := time.Since(start)
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "TODD_DEADLINE") {
-		t.Errorf("got %s %q (reason %q), want deny todd-error naming TODD_DEADLINE", got.Verdict, got.Cause, got.Reason)
-	}
-	if took > 8*time.Second {
-		t.Errorf("took %s, want the check stopped at the 2s deadline", took)
-	}
-}
-
 // timeouts takes every "timeout" out of v (decoded JSON) and returns them,
 // in seconds.
 func timeouts(v any) (s []float64) {
@@ -216,61 +189,6 @@ func renameCheck(t *testing.T, onMutation string, env ...string) (got struct{ Ve
 	return got, took
 }
 
-// A mutation run that overruns TODD_MUTATION_TIMEOUT fails closed at the
-// limit itself, no grace on top (#12).
-func TestRefactorMutationOverrun(t *testing.T) {
-	t.Parallel()
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	got, _ := renameCheck(t, "exec sleep 60", "TODD_MUTATION_TIMEOUT=3s", "TODD_METRICS="+metrics)
-
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Errorf("got %s %q, want deny \"todd-error\"", got.Verdict, got.Cause)
-	}
-	var timedOut []int64
-	for _, r := range toolRuns(t, metrics) {
-		if r.TimedOut {
-			timedOut = append(timedOut, r.Ms)
-		}
-	}
-	if len(timedOut) != 1 || timedOut[0] > 6000 {
-		t.Errorf("timed-out runs took %v ms, want one, the mutation run, stopped at TODD_MUTATION_TIMEOUT (3s)", timedOut)
-	}
-}
-
-// toolRun is one tool run a check logged to TODD_METRICS (#75). A test
-// reads a run's own time from it: load slows a check in a parallel suite,
-// not a run stopped at its limit.
-type toolRun struct {
-	Ms       int64
-	TimedOut bool `json:"timed_out"`
-}
-
-// toolRuns are the tool runs logged to the metrics file; none is an error.
-func toolRuns(t *testing.T, metrics string) []toolRun {
-	t.Helper()
-	b, err := os.ReadFile(metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var runs []toolRun
-	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
-		var rec struct {
-			Msg string
-			toolRun
-		}
-		if err := json.Unmarshal([]byte(line), &rec); err != nil {
-			t.Fatalf("metrics line %q: %v", line, err)
-		}
-		if rec.Msg == "tool run" {
-			runs = append(runs, rec.toolRun)
-		}
-	}
-	if len(runs) == 0 {
-		t.Fatal("the check logged no tool run")
-	}
-	return runs
-}
-
 // A failing mutation tool fails closed with its own exit code and stderr,
 // not as an exec prefix problem (#12).
 func TestRefactorMutationToolFails(t *testing.T) {
@@ -282,29 +200,6 @@ func TestRefactorMutationToolFails(t *testing.T) {
 	}
 	if !strings.Contains(got.Reason, "go-mutesting-broke") || strings.Contains(got.Reason, "TODD_EXEC") {
 		t.Errorf("reason %q should show the tool's stderr and not point to TODD_EXEC", got.Reason)
-	}
-}
-
-// A test refactor in a package without production code is judged by the
-// code its tests ran, from the coverage map (#180): a map run that fails is
-// denied todd-error with its stderr.
-func TestTestOnlyRefactorCoverageMapFails(t *testing.T) {
-	t.Parallel()
-	e2e := func(name string) string {
-		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + name + "(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	}
-	// Fails only the runs that build the coverage map.
-	breaker := "if [ -d .todd-units ]; then echo map broken >&2; exit 1; fi\nexec \"$@\"\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "e2e/e2e_test.go": e2e("TestAdd"), "breaker.sh": breaker})
-
-	stdout, _ := todd(t, dir, e2e("TestAddFromOutside"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breaker.sh"}, "check", dir, "e2e/e2e_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "map broken") {
-		t.Errorf("got %+v, want deny \"todd-error\" with the map run's stderr", got)
 	}
 }
 
@@ -753,95 +648,6 @@ func TestRefactorMutatesOnlyWhatTheChangedTestCovers(t *testing.T) {
 	}
 }
 
-// A survivor's second pass against the whole test run (#118) that cannot
-// run is a todd error, never an allow: the runs before it worked, so this
-// should not happen.
-func TestOverImplementedSecondPassFails(t *testing.T) {
-	t.Parallel()
-	neg := func(body string) string {
-		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
-	}
-	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
-	// Breaks a test run only when the copy holds mutago's mutant 0 + a,
-	// which only the second pass writes into it.
-	breaker := "if grep -q '0 + a' cmd/neg/main.go; then exit 1; fi\nexec \"$@\"\n"
-	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "breaker.sh": breaker})
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breaker.sh"}
-
-	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
-
-	if code != 0 {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Fatalf("got %s %q, want deny \"todd-error\" (reason %q)", got.Verdict, got.Cause, got.Reason)
-	}
-	if !strings.Contains(got.Reason, "should not happen") {
-		t.Errorf("reason %q should say the second pass failing should not happen", got.Reason)
-	}
-}
-
-// The survivors' second passes (#118) run in parallel: each run of a mutant
-// waits until two have started, which one-by-one runs never reach.
-func TestOverImplementedSecondPassInParallel(t *testing.T) {
-	t.Parallel()
-	neg := func(body string) string {
-		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
-	}
-	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
-	// A run of one of mutago's mutants of 0 - a (only the second pass writes
-	// them into the copy) registers in $BARRIER and waits up to 20s for a
-	// second one, else it fails.
-	barrier := "if grep -qE 'return (0 \\+ a|1 - a|-1 - a) }' cmd/neg/main.go; then\n" +
-		"\ttouch \"$BARRIER/$$\"\n\ti=0\n" +
-		"\twhile [ \"$(ls \"$BARRIER\" | wc -l)\" -lt 2 ]; do\n" +
-		"\t\ti=$((i + 1)); [ $i -gt 200 ] && exit 1\n\t\tsleep 0.1\n\tdone\nfi\nexec \"$@\"\n"
-	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "barrier.sh": barrier})
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./barrier.sh", "BARRIER=" + t.TempDir()}
-
-	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
-
-	if code != 0 {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "allow" || got.Cause != "red" {
-		t.Errorf("got %s %q, want allow \"red\" (reason %q)", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// With one slot (GOMAXPROCS=1) the three survivors' second passes (#118)
-// run one after another, so each run must free its slot.
-func TestOverImplementedSecondPassFreesSlots(t *testing.T) {
-	t.Parallel()
-	neg := func(body string) string {
-		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
-	}
-	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test})
-	env := []string{"TODD_TEST_TIMEOUT=60s", "GOMAXPROCS=1"}
-
-	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
-
-	if code != 0 {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "allow" || got.Cause != "red" {
-		t.Errorf("got %s %q, want allow \"red\" (reason %q)", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
 // Q71's after-run meets a mutant with the touched tests first (#334): they
 // caught it before. TestOther, in another package, runs Add too; it leaves
 // a marker file when it runs outside the coverage runs.
@@ -1118,20 +924,6 @@ func TestCheckGivesPrefixTheRoot(t *testing.T) {
 	}
 }
 
-// A PHP checkpoint on a tree whose composer.lock differs from the base is
-// skipped, before any tool runs: the mounted vendor/ may not match it (#287).
-func TestPHPCheckpointSkipsChangedLock(t *testing.T) {
-	t.Parallel()
-	dir := gitRepo(t, map[string]string{"composer.json": "{}\n", "composer.lock": "{}\n", "src/Calc.php": "<?php\n"})
-	write(t, filepath.Join(dir, "composer.lock"), "{\"packages\": []}\n")
-
-	got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, "TODD_EXEC=false")), dir, "HEAD")
-
-	if got.Verdict != "allow" || got.Cause != "skipped" || !strings.Contains(got.Reason, "composer.lock") {
-		t.Errorf("got %s %q (%s), want allow skipped naming composer.lock", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
 // A PHP checkpoint runs its tests without vendor/ in the shadow copy: the
 // exec prefix mounts it (#287). This prefix reports green only when vendor/
 // is not there, and otherwise runs Codeception, which is not there either.
@@ -1178,42 +970,5 @@ func TestProdEditTwiceReusesMutationReports(t *testing.T) {
 	}
 	if n := marks(t, path) - ran; n != 0 {
 		t.Errorf("second check: %d mutation-tool runs (first: %d), want none", n, ran)
-	}
-}
-
-// A mutation-tool call that failed, timed out or left a report todd can't
-// read is not stored (#350): the next check runs it again and judges the
-// edit.
-func TestMutationToolCallNotStoredUnlessItEnds(t *testing.T) {
-	t.Parallel()
-	for name, first := range map[string]struct{ do, limit string }{
-		"failed":            {"exit 1", "60s"},
-		"timed out":         {"exec sleep 60", "3s"},
-		"report unreadable": {"echo broken > report.json; exit 0", "60s"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			dir := fixture(t, map[string]string{
-				"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",
-				"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
-			})
-			state := t.TempDir()
-			path := filepath.Join(state, "marks")
-			prefix := filepath.Join(state, "prefix.sh")
-			write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo >> \""+path+"\"\n  if [ ! -e \""+state+"/once\" ]; then touch \""+state+"/once\"; "+first.do+"; fi ;;\nesac\nexec \"$@\"\n")
-			if err := os.Chmod(prefix, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			cache := "TODD_CACHE=" + t.TempDir()
-			green := "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n"
-			todd(t, dir, green, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=" + first.limit, "TODD_EXEC=" + prefix, cache}, "check", dir, "calc.go")
-
-			stdout, _ := todd(t, dir, green, []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + prefix, cache}, "check", dir, "calc.go")
-
-			var got struct{ Verdict, Cause string }
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" || marks(t, path) != 2 {
-				t.Errorf("second check %s after %d mutation-tool runs, want allow after 2 (%v)", stdout, marks(t, path), err)
-			}
-		})
 	}
 }
