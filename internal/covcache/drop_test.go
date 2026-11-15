@@ -7,6 +7,7 @@ import (
 // Drop deletes the cache of the project at root, and no other's (#383).
 func TestDrop(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	root, other := t.TempDir(), t.TempDir()
 	for _, r := range []string{root, other} {
 		if err := Save(r, Cache{}); err != nil {
