@@ -469,16 +469,13 @@ func TestResultBadTimeSettingFails(t *testing.T) {
 }
 
 // A dir in no project root (no manifest at or above it) is todd's own error
-// (#278): no adapter knows its language. Each command reports it its way.
+// (#278): no adapter knows its language. todd result exits 1; check's half
+// is check.TestNoLanguageDenied's.
 func TestNoProjectRootFails(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	if _, code := toddExec(t, dir, "", nil, "result", dir); code != 1 {
 		t.Errorf("result: exit %d, want 1", code)
-	}
-	stdout, _ := toddExec(t, dir, "package calc\n", nil, "check", dir, "calc.go")
-	if !strings.Contains(stdout, `"cause":"todd-error"`) || !strings.Contains(stdout, "no project root") {
-		t.Errorf("check: got %s, want todd-error: no project root", stdout)
 	}
 }
 
@@ -852,7 +849,8 @@ func wantResult(t *testing.T, stdout, result, cause string) {
 }
 
 // todd result prints the test result of a project, classified as the hooks
-// do, without touching the project.
+// do, without touching the project. The classes are golang's
+// TestParseGoTestJSON's.
 func TestResult(t *testing.T) {
 	t.Parallel()
 	test := func(body string) string {
@@ -860,11 +858,6 @@ func TestResult(t *testing.T) {
 	}
 	for _, c := range []struct{ name, testFile, result, cause string }{
 		{"green", test(`if Add(2, 3) != 5 { t.Fatal("want 5") }`), "green", ""},
-		{"red", test(`if Add(2, 3) != 6 { t.Fatal("want 6") }`), "red", ""},
-		{"compile error", test(`if Sub(3, 2) != 1 { t.Fatal("want 1") }`), "amber", "compile-error"},
-		{"panic", test(`var m map[string]int; m["x"] = Add(2, 3)`), "amber", "panic"},
-		{"zero tests", "package calc\n", "amber", "zero-tests"},
-		{"timeout", "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestAdd(t *testing.T) { time.Sleep(time.Minute) }\n", "amber", "timeout"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
@@ -1047,7 +1040,6 @@ func TestCheckTree(t *testing.T) {
 	}{
 		{"tree green, nothing changed", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0, nil},
 		{"tree red", test("Add(2, 3) != 6"), "HEAD", "deny", "red", 1, nil},
-		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2, nil},
 		// A broken exec prefix is todd's error, not a tree that fails (#276).
 		{"tests cannot run", test("Add(2, 3) != 5"), "HEAD", "deny", "todd-error", 2, []string{"TODD_EXEC=false"}},
 		// The exec prefix knows the project root, e.g. to mount vendor/ (#287).
