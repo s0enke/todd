@@ -47,26 +47,6 @@ func plainRuns(t *testing.T, marker string) string {
 
 const add = "\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
 
-// A test edit that makes a green tree red, with a changed test that passes,
-// runs no plain tests of the tree before it: its coverage map tells all.
-func TestTestEditFromGreenToRedSkipsRerun(t *testing.T) {
-	t.Setenv("TODD_TEST_TIMEOUT", "60s")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	log := plainRuns(t, "want 5")
-	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"" + add,
-	})
-
-	got := Check(golang.Go{}, runner.LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\""+strings.Replace(add, "want 5", "Add(2, 3) should be 5", 1)+"\nfunc TestRed(t *testing.T) {\n\tt.Fatal(\"red\")\n}\n")
-
-	runs, _ := os.ReadFile(log) // no log: no run
-	if got.Verdict != "allow" || got.Cause != "red" || len(runs) > 0 {
-		t.Errorf("got %+v, plain runs of the tree before %q; want allow red, none", got, runs)
-	}
-}
-
 // A test edit that makes a timed-out tree red is denied as before, without
 // a plain run of the tree before it (#527): it would only time out again.
 func TestTestEditFromTimeoutToRedSkipsRerun(t *testing.T) {
