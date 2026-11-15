@@ -25,9 +25,9 @@ func treeAdd(body string) string {
 }
 
 // A checkpoint's way through its rules (#276): an unknown base and a red
-// tree are denied, a changed lock file skips it, and the change since the
-// base is a refactor from green when no test changed (though the base was
-// red) or the changed tests pass on the base's code (Q75).
+// tree are denied, a changed lock file skips it, and a fix with no test
+// changed is a refactor (though the base was red). Whether the change since
+// the base is from green is TestBaseState's (Q75).
 func TestCheckTreePaths(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -41,8 +41,6 @@ func TestCheckTreePaths(t *testing.T) {
 		{name: "lock changed", head: map[string]string{"calc.go": treeAdd("a + b"), "calc_test.go": treeTest, "go.sum": "a\n"}, now: map[string]string{"go.sum": "b\n"}, verdict: "allow", cause: "skipped"},
 		{name: "red tree", head: map[string]string{"calc.go": treeAdd("a + b"), "calc_test.go": treeTest}, now: map[string]string{"calc.go": treeAdd("a - b")}, verdict: "deny", cause: "red"},
 		{name: "fix, no test changed", head: map[string]string{"calc.go": treeAdd("a - b"), "calc_test.go": treeTest}, now: map[string]string{"calc.go": treeAdd("a + b")}, verdict: "allow", cause: "refactor"},
-		{name: "refactor, a test added that passes on the base", head: map[string]string{"calc.go": treeAdd("a + b"), "calc_test.go": treeTest},
-			now: map[string]string{"calc.go": treeAdd("b + a"), "calc_test.go": treeTest + "\nfunc TestAddZero(t *testing.T) {\n\tif Add(0, 0) != 0 {\n\t\tt.Fatal(\"want 0\")\n\t}\n}\n"}, verdict: "allow", cause: "refactor"},
 	} {
 		files := map[string]string{"go.mod": treeMod}
 		for f, s := range c.head {
