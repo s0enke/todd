@@ -133,8 +133,5 @@ func shellQuote(argv []string) string {
 // tail returns the last n non-empty lines of s, joined by " | ".
 func tail(s string, n int) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")
-	if len(lines) > n {
-		lines = lines[len(lines)-n:]
-	}
-	return strings.Join(lines, " | ")
+	return strings.Join(lines[max(0, len(lines)-n):], " | ")
 }
