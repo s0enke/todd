@@ -85,11 +85,7 @@ func hookPre() bool {
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return true // docs, config: allowed
 	}
-	rel, err := filepath.Rel(root, in.ToolInput.FilePath)
-	if err != nil {
-		deny("todd-error", "todd could not place the edited file in the project ("+err.Error()+")")
-		return true
-	}
+	rel, _ := filepath.Rel(root, in.ToolInput.FilePath) // root is a dir the file is under: Rel cannot fail
 	before, err := os.ReadFile(in.ToolInput.FilePath)
 	if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
 		deny("todd-error", "todd could not read the edited file ("+err.Error()+")")
