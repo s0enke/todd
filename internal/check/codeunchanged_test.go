@@ -24,25 +24,16 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 		"calc.go":      calc,
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
-	for _, c := range []struct {
-		name, content string
-		unchanged     bool
-	}{
-		{"doc comment", strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1), true},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			conf := runner.LoadConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	conf := runner.LoadConfig()
+	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := Check(golang.Go{}, conf, root, "calc.go", c.content)
+	got := Check(golang.Go{}, conf, root, "calc.go", strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1))
 
-			if unchanged := got.Verdict == "allow" && got.Cause == "code-unchanged"; unchanged != c.unchanged {
-				t.Errorf("got %s %q (reason %q), want code-unchanged: %v", got.Verdict, got.Cause, got.Reason, c.unchanged)
-			}
-			if runs := toolRuns(t, conf.Metrics); c.unchanged && runs != 0 {
-				t.Errorf("%d tool runs, want none", runs)
-			}
-		})
+	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
+		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
+	}
+	if runs := toolRuns(t, conf.Metrics); runs != 0 {
+		t.Errorf("%d tool runs, want none", runs)
 	}
 }
 
