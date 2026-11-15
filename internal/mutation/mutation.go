@@ -187,11 +187,14 @@ func SurvivorsWith(l, mutator lang.Language, c runner.Config, root string, files
 	if problem != "" {
 		return nil, problem
 	}
-	return PassTwo(left, problem, l, c, root, files)
+	return PassTwo(left, l, c, root, files)
 }
 
-func PassTwo(left []lang.Mutant, problem string, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
-	left, problem = SurvivingAllTests(l, c, root, files, left)
+// PassTwo keeps the mutants of pass one's survivors left that the
+// project's tests do not detect either (SurvivingAllTests), with files in
+// place.
+func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
+	left, problem := SurvivingAllTests(l, c, root, files, left)
 	if problem != "" {
 		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
 	}
