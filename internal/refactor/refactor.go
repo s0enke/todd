@@ -26,7 +26,7 @@ import (
 // package without any, the code its tests ran, #180).
 func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	pkg := filepath.Dir(file)
-	var before lang.Result
+	before := lang.Green
 	var cause, problem string
 	if result.TestOnly(l, root, c.Base, nil) {
 		// The package's tests, old version: they include the dirty tests and
@@ -37,7 +37,6 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 		switch {
 		case problem != "":
 		case len(names) == 0: // no affected test: green without a run
-			before = lang.Green
 		default:
 			before, cause, problem = namedResult(l, c, root, names)
 		}
