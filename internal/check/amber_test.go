@@ -79,6 +79,9 @@ func TestTestEditFromTimeoutToRedSkipsRerun(t *testing.T) {
 		// go test's own timeout starts in m.Run: every run hangs until todd's
 		"calc_test.go": "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestMain(m *testing.M) {\n\ttime.Sleep(time.Minute)\n\tos.Exit(m.Run())\n}" + add,
 	})
+	// Another test file, not committed: the tree is not clean, so no map of
+	// HEAD is saved first (#259), which would hang as well.
+	fixture.WriteFile(t, filepath.Join(root, "other_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestOther(t *testing.T) {}\n")
 
 	got := Check(golang.Go{}, runner.LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\""+strings.Replace(add, "want 5", "Add(2, 3) should be 5", 1)+"\nfunc TestRed(t *testing.T) {\n\tt.Fatal(\"red\")\n}\n")
 
