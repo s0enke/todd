@@ -119,7 +119,7 @@ func PlanFor(cov lang.CoverageMap, m lang.Mutant, killer [2]string) Plan {
 	case len(covering) == 0:
 		return Plan{Skip: true}
 	}
-	if k := slices.IndexFunc(p.Among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killer }); k >= 0 {
+	if k := slices.IndexFunc(p.Among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killer }); k >= 0 && (len(p.Among) > 1 || p.Rest == nil) { // others to run after it (#637)
 		p.Alone = p.Among[k : k+1]
 		p.Among = slices.Delete(slices.Clone(p.Among), k, k+1)
 		if p.Rest != nil {

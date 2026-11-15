@@ -86,7 +86,8 @@ func TestPlanFor(t *testing.T) {
 		{"no unit ran the line", lang.Mutant{File: "calc.go", Line: 9}, [2]string{}, true, "nil", "nil", "nil"},
 		{"the units that ran it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
 		{"its killer first", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestSub"}, false, "[TestSub]", "[TestAdd]", "[TestAdd]"},
-		{"its killer alone ran it", lang.Mutant{File: "calc.go", Line: 3}, [2]string{"calc", "TestAdd"}, false, "[TestAdd]", "[]", "[]"},
+		{"its killer first, the first that ran it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestAdd"}, false, "[TestAdd]", "[TestSub]", "[TestSub]"},
+		{"its killer alone ran it: no other to run after it (#637)", lang.Mutant{File: "calc.go", Line: 3}, [2]string{"calc", "TestAdd"}, false, "nil", "[TestAdd]", "[TestAdd]"},
 		{"killer did not run it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestMul"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
 		{"killer in another package", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"other", "TestSub"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
 		{"embedded file", lang.Mutant{File: "./web/page.html", Line: 2}, [2]string{}, false, "nil", "nil", "[TestAdd TestSub TestMul]"},
@@ -98,6 +99,18 @@ func TestPlanFor(t *testing.T) {
 				t.Errorf("got skip, alone, rest, among %v, want %v", got, [4]any{c.skip, c.alone, c.rest, c.among})
 			}
 		})
+	}
+}
+
+// A mutant in an embedded file runs its killer first, alone, also when the
+// map has no other unit: all tests run after it (#637).
+func TestPlanForEmbeddedLoneKiller(t *testing.T) {
+	killer := lang.Unit{Package: "calc", Test: "TestAdd"}
+
+	p := PlanFor(lang.CoverageMap{Units: []lang.Unit{killer}, Embedded: []string{"page.html"}}, lang.Mutant{File: "page.html", Line: 1}, [2]string{"calc", "TestAdd"})
+
+	if len(p.Alone) != 1 || p.Rest != nil || len(p.Among) != 0 {
+		t.Errorf("alone %v, rest %v, among %v; want TestAdd alone, then all tests", p.Alone, p.Rest, p.Among)
 	}
 }
 
