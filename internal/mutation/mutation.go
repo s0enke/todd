@@ -233,11 +233,17 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
 func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
-	c.FirstFailure = true // a mutant's run only asks whether any test fails (Q80)
 	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}
+	return DetectedIn(l, c, root, files, mutants, cov)
+}
+
+// DetectedIn is DetectedBy with the coverage map cov: each mutant meets
+// only the units of cov that ran its statement.
+func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+	c.FirstFailure = true                        // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
 	fulls := make([]covcache.Plan, len(mutants)) // without the hint: what a check runs before it knows a killer (#349)
@@ -264,31 +270,7 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 			defer func() { <-slots }()
 			start := time.Now()
 			defer func() { took[i] = time.Since(start) }()
-			src, ok := files[filepath.Clean(m.File)]
-			if !ok { // a file the edit did not change (#429)
-				b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: the diff does not apply
-				src = string(b)
-			}
-			mutated, err := judge.ApplyDiff(src, m.Diff)
-			if err != nil {
-				problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
-				return
-			}
-			set := maps.Clone(files)
-			set[filepath.Clean(m.File)] = mutated
-			if p.Alone != nil {
-				if o, ok := runner.StoredUnits(l, c, set, fulls[i].Rest); ok { // all its units at once, stored before the hint
-					survives[i], detected[i] = o.Result == lang.Green, covcache.FirstFailed(fulls[i].Among, o.Units)
-					return
-				}
-				result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
-				if problem != "" || result != lang.Green {
-					problems[i], detected[i] = problem, covcache.FirstFailed(p.Alone, results)
-					return
-				}
-			}
-			result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
-			problems[i], survives[i], detected[i] = problem, result == lang.Green, covcache.FirstFailed(p.Among, results)
+			survives[i], detected[i], problems[i] = runMutant(l, c, root, files, m, p, fulls[i])
 		}()
 	}
 	wg.Wait()
@@ -312,6 +294,34 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 	}
 	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
 	return left, by, ""
+}
+
+// runMutant runs mutant m on files as plan p says; full is p without the
+// hint. It says whether m survived and the unit that detected it, where
+// one can be told.
+func runMutant(l lang.Language, c runner.Config, root string, files map[string]string, m lang.Mutant, p, full covcache.Plan) (survived bool, detector [2]string, problem string) {
+	src, ok := files[filepath.Clean(m.File)]
+	if !ok { // a file the edit did not change (#429)
+		b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: the diff does not apply
+		src = string(b)
+	}
+	mutated, err := judge.ApplyDiff(src, m.Diff)
+	if err != nil {
+		return false, [2]string{}, fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+	}
+	set := maps.Clone(files)
+	set[filepath.Clean(m.File)] = mutated
+	if p.Alone != nil {
+		if o, ok := runner.StoredUnits(l, c, set, full.Rest); ok { // all its units at once, stored before the hint
+			return o.Result == lang.Green, covcache.FirstFailed(full.Among, o.Units), ""
+		}
+		result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
+		if result != lang.Green { // a problem leaves no result
+			return false, covcache.FirstFailed(p.Alone, results), problem
+		}
+	}
+	result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
+	return result == lang.Green, covcache.FirstFailed(p.Among, results), problem
 }
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/judge"
@@ -154,8 +155,21 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 		})
 	}
 	var by map[lang.Mutant][2]string
+	var before lang.CoverageMap
 	if problem == "" {
-		left, by, problem = mutation.DetectedBy(l, c, root, sources, missed)
+		before, problem = runner.UnitsMap(l, c, root, sources)
+	}
+	if problem == "" {
+		// Before the edit only the tests it changed or deleted, and those
+		// that reach a helper it changed, differ: the others missed each
+		// survivor after it already (#630). Without their names, all run.
+		if tests != nil {
+			before.Units = slices.DeleteFunc(slices.Clone(before.Units), func(u lang.Unit) bool {
+				top, _, _ := strings.Cut(u.Test, "/")
+				return u.Package != pkg || !slices.Contains(tests, top)
+			})
+		}
+		left, by, problem = mutation.DetectedIn(l, c, root, sources, missed, before)
 	}
 	var detected, kept []lang.Mutant
 	for _, m := range missed {
