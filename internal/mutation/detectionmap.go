@@ -1,0 +1,179 @@
+package mutation
+
+import (
+	"encoding/json"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// testIDer is a language adapter that gives each test an id for the
+// detection map (#656).
+type testIDer interface {
+	TestIDs(pkg, testOnly []lang.Shape) map[string]string
+}
+
+// detection is a mutant of a function in the detection map, and whether
+// its package's tests detected it.
+type detection struct {
+	Mutant   lang.Mutant
+	Detected bool
+}
+
+// PassOneMapped is PassOne through the detection map (#657, Q94). A
+// function's mutants that a finished mutation run answered, under the
+// same production code and with the same tests in its package, take that
+// answer without a run. The other functions of a package run in one call,
+// and their answers are kept. A package's tests are what mutator's run of
+// it runs, so a test edit elsewhere keeps them. The whole package, an
+// adapter without test ids or a test file of the package that does not
+// parse runs as PassOne.
+func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	ider, ok := l.(testIDer)
+	test := func(path string) bool { return l.Classify(path) == lang.Test }
+	oc := c.Outcomes.Start(c).Production(test)
+	production := maps.Clone(mutated)
+	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
+	var left []lang.Mutant
+	for pkg, t := range targets {
+		names := t.Funcs
+		if t.Whole {
+			names = nil
+		}
+		ids, mapped := "", ok && len(names) > 0
+		if mapped {
+			ids, mapped = testIDs(l, ider, root, pkg, mutated)
+		}
+		var more []lang.Mutant
+		var problem string
+		if mapped {
+			more, problem = mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
+		} else {
+			more, problem = PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
+		}
+		if problem != "" {
+			return nil, problem
+		}
+		left = append(left, more...)
+	}
+	return left, ""
+}
+
+// mappedPackage is pass one of the functions funcs of package pkg through
+// the detection map oc: production are mutated's production files, ids the
+// package's test ids. It gives the mutants on lines keep accepts that no
+// test of pkg detects.
+func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	command := func(f string) outcomes.Command {
+		return func(func([]lang.Unit) time.Duration) []string {
+			argv, _ := l.Mutation(pkg, []string{f}) // no test selection, no limit: the package's tests are in ids
+			return append([]string{"detection map, pass one", pkg, f, ids}, argv...)
+		}
+	}
+	var all []lang.Mutant
+	var miss []string
+	for _, f := range funcs {
+		var ds []detection
+		b, _ := oc.Report(production, command(f))
+		if json.Unmarshal(b, &ds) != nil { // a miss has no bytes
+			miss = append(miss, f)
+			continue
+		}
+		for _, d := range ds {
+			if !d.Detected {
+				all = append(all, d.Mutant)
+			}
+		}
+	}
+	if len(miss) > 0 {
+		var detected []lang.Mutant
+		both := func(b []byte) ([]lang.Mutant, error) {
+			detected, _ = l.ParseMutation(b) // the report ParseSurvivors reads
+			return mutator.ParseSurvivors(b)
+		}
+		set, problem := Set(l, mutator, c, both, root, pkg, mutated, miss)
+		if problem != "" {
+			return nil, problem
+		}
+		survived := slices.Collect(maps.Keys(set))
+		if by, ok := byFunction(l, root, mutated, miss, detected, survived); ok {
+			for f, ds := range by {
+				b, _ := json.Marshal(ds) // a struct of strings, ints and a bool: no error
+				oc.PutReport(production, command(f), b)
+			}
+		}
+		all = append(all, survived...)
+	}
+	var left []lang.Mutant
+	for _, m := range all {
+		if keep(m) {
+			left = append(left, m)
+		}
+	}
+	return left, ""
+}
+
+// byFunction groups a run's mutants by the function of funcs each is in,
+// with files in place; not ok if one is in none of them (outside any
+// function, its file unreadable).
+func byFunction(l lang.Language, root string, files map[string]string, funcs []string, detected, survived []lang.Mutant) (map[string][]detection, bool) {
+	by := map[string][]detection{}
+	for _, f := range funcs {
+		by[f] = []detection{}
+	}
+	for i, m := range slices.Concat(detected, survived) {
+		file := filepath.Clean(m.File)
+		src, ok := files[file]
+		if !ok {
+			b, _ := os.ReadFile(filepath.Join(root, file)) // unreadable: it names no function
+			src = string(b)
+		}
+		names, _ := l.ChangedFuncs([]byte(src), map[int]bool{m.Line: true}) // unparsable: no name
+		if len(names) != 1 || by[names[0]] == nil {
+			return nil, false
+		}
+		by[names[0]] = append(by[names[0]], detection{m, i < len(detected)})
+	}
+	return by, true
+}
+
+// testIDs are the ids of the tests of package dir pkg, with files in place,
+// as one string; not ok if one of its test files does not parse.
+func testIDs(l lang.Language, ider testIDer, root, pkg string, files map[string]string) (string, bool) {
+	srcs := map[string]string{}
+	entries, _ := os.ReadDir(filepath.Join(root, pkg)) // unreadable: the mutation run fails on it
+	for _, e := range entries {
+		b, _ := os.ReadFile(filepath.Join(root, pkg, e.Name())) // unreadable: it does not parse
+		srcs[filepath.Join(pkg, e.Name())] = string(b)
+	}
+	for path, src := range files {
+		if filepath.Dir(path) == pkg {
+			srcs[path] = src
+		}
+	}
+	var shapes []lang.Shape
+	for _, path := range slices.Sorted(maps.Keys(srcs)) {
+		if l.Classify(path) != lang.Test {
+			continue
+		}
+		s, err := l.Shape([]byte(srcs[path]))
+		if err != nil {
+			return "", false
+		}
+		shapes = append(shapes, s)
+	}
+	ids := ider.TestIDs(shapes, nil)
+	var b strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(ids)) {
+		b.WriteString(name + "=" + ids[name] + "\n")
+	}
+	return b.String(), true
+}

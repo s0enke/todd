@@ -148,10 +148,15 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
 			return mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
 		})
-		missed, problem = mutation.SurvivorsWith(l, run, c, root, after, after, targets, func(m lang.Mutant) bool {
+		// Pass one through the detection map (#657): the mutated packages'
+		// tests are not the edited ones.
+		missed, problem = mutation.PassOneMapped(targets, l, run, c, root, after, func(m lang.Mutant) bool {
 			f := filepath.Clean(m.File)
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
+		if problem == "" {
+			missed, problem = mutation.PassTwo(missed, l, c, root, after)
+		}
 	}
 	var by map[lang.Mutant][2]string
 	var before lang.CoverageMap
