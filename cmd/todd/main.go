@@ -42,10 +42,10 @@ func main() {
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
-			os.Exit(2)
+			exit(2)
 		}
 		if v.Verdict == "deny" {
-			os.Exit(1)
+			exit(1)
 		}
 		return
 	}
@@ -55,7 +55,7 @@ func main() {
 		return // no rules yet: allow
 	default:
 		fmt.Fprintln(os.Stderr, "usage: todd hook pre|post|stop  (Claude hook JSON on stdin)\n       todd result <dir>  (test result as JSON)\n       todd check <dir> <file>  (new content on stdin; verdict as JSON)")
-		os.Exit(2)
+		exit(2)
 	}
 
 	hookPre()
@@ -85,11 +85,7 @@ func hookPre() bool {
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return true // docs, config: allowed
 	}
-	rel, err := filepath.Rel(root, in.ToolInput.FilePath)
-	if err != nil {
-		deny("todd-error", "todd could not place the edited file in the project ("+err.Error()+")")
-		return true
-	}
+	rel, _ := filepath.Rel(root, in.ToolInput.FilePath) // root is a dir the file is under: Rel cannot fail
 	before, err := os.ReadFile(in.ToolInput.FilePath)
 	if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
 		deny("todd-error", "todd could not read the edited file ("+err.Error()+")")
@@ -139,7 +135,7 @@ func deny(cause, prose string, log ...string) {
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, reason)
-		os.Exit(2)
+		exit(2)
 	}
 }
 
@@ -168,3 +164,6 @@ func languageAt(dir string) (lang.Language, string) {
 		}
 	}
 }
+
+// exit ends the process: os.Exit, which tests of main swap.
+var exit = os.Exit
