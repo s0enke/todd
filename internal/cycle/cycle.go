@@ -65,25 +65,40 @@ func ChangedLines(root string, base string, file string, content string) (map[in
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
 		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
+	return diffLines(file, string(out))
+}
+
+// diffLines is the changed lines in diff, a --unified=0 diff of file: its
+// hunks' new lines.
+func diffLines(file string, diff string) (map[int]bool, string) {
 	changed := map[int]bool{}
-	for _, line := range strings.Split(string(out), "\n") {
+	for _, line := range strings.Split(diff, "\n") {
 		// Hunk header: @@ -old[,n] +new[,n] @@
 		if !strings.HasPrefix(line, "@@ ") {
 			continue
 		}
-		var from, n int
-		span := strings.Fields(line)[2] // "+new[,n]": %d reads the sign
-		if _, err := fmt.Sscanf(span, "%d,%d", &from, &n); err != nil {
-			n = 1
-			if _, err := fmt.Sscanf(span, "%d", &from); err != nil {
-				return nil, "todd could not read the diff of " + file + " (" + line + ")"
-			}
+		from, n, ok := hunkLines(line)
+		if !ok {
+			return nil, "todd could not read the diff of " + file + " (" + line + ")"
 		}
 		for i := range n {
 			changed[from+i] = true
 		}
 	}
 	return changed, ""
+}
+
+// hunkLines is the new lines of hunk header: n from from, read from its
+// +new[,n] span; not ok if it does not read.
+func hunkLines(header string) (from, n int, ok bool) {
+	span := strings.Fields(header)[2] // "+new[,n]": %d reads the sign
+	if _, err := fmt.Sscanf(span, "%d,%d", &from, &n); err == nil {
+		return from, n, true
+	}
+	if _, err := fmt.Sscanf(span, "%d", &from); err != nil {
+		return 0, 0, false
+	}
+	return from, 1, true
 }
 
 // CodeClean says the code files of root are base's, with no new code file
