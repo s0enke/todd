@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // ShadowCopy copies the project root (without .git, a directory or, in a
@@ -23,8 +25,10 @@ func ShadowCopy(root string, vendor ...string) (string, error) {
 	return dst, nil
 }
 
-// CopyTree copies src, a folder or a file, to dst as shadowCopy does.
+// CopyTree copies src, a folder or a file, to dst as shadowCopy does, but
+// what src's .toddignore lists (Q78).
 func CopyTree(src, dst string, vendor ...string) error {
+	listed := toddignore.Listed(src)
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -43,6 +47,7 @@ func CopyTree(src, dst string, vendor ...string) error {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
+		case listed[filepath.ToSlash(rel)]: // a file: git lists no directory
 		case d.IsDir():
 			return os.MkdirAll(target, info.Mode().Perm()|0o700)
 		case d.Type()&fs.ModeSymlink != 0:
