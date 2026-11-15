@@ -21,7 +21,7 @@ Question (2026-11-15, grilled for #568 and #374): can todd keep which test detec
 - **Holds because** a test edit changes nothing the unchanged tests read. Test-on-test dependence is the accepted gap that remains.
 - **Use:** every check that can read it should (deletion / test-edit check, "only a test added" check, pass 1), in small slices.
 - **Later idea:** a per-row id for table tests, so that removing a row keeps the other rows' detections.
-- **P (not settled):** keyed on everything but test code, any production edit makes the whole map cold. The 2026-11-12 grilling (Q1/Q2) already allows a narrower key for a package's tests that start no programs: their test binary's build closure (`go list -deps -test`) plus the files they open. A pass-1 entry "detected by package X's tests" would then stay valid after a production edit outside X's closure. Tests that start programs (root scenarios, `internal/check`) keep the whole-tree key. Not measured: how much of the map such a key keeps warm after the production edits seen during thinning.
+- **P (decided in Q94: whole production first; closure key #661 after a measurement):** keyed on everything but test code, any production edit makes the whole map cold. The 2026-11-12 grilling (Q1/Q2) already allows a narrower key for a package's tests that start no programs: their test binary's build closure (`go list -deps -test`) plus the files they open. A pass-1 entry "detected by package X's tests" would then stay valid after a production edit outside X's closure. Tests that start programs (root scenarios, `internal/check`) keep the whole-tree key. Not measured: how much of the map such a key keeps warm after the production edits seen during thinning.
 
 ## Numbers
 
