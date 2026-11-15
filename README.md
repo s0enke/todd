@@ -1,14 +1,45 @@
 # todd
 
-todd enforces strict TDD deterministically (no LLM judge). First harness: AI
-coding agents (Claude Code); IDEs, git hooks and CI later.
-Right now: Claude may change Go production code only while a test fails on an
-assertion. Compile errors, panics, timeouts and zero tests do not count. Docs,
-config and files outside a Go module are not gated.
+**todd enforces test-driven development, deterministically.** It sits in front of an AI coding agent (Claude Code today) and judges every edit before it lands. Production code may change only while a test fails for the right reason, and no change may do more than the tests demand. No LLM judges anything: verdicts come from exit codes, structured test output, the AST, per-test coverage and mutation testing.
+
+```
+agent wants to edit calc.go
+        │
+        ▼
+todd hook pre ──► run the affected tests in a shadow copy, with and without the edit
+        │         compare: red → green? did a passing test break? does every changed
+        │         line have a mutant that some test kills?
+        ▼
+allow / deny + a cause code (e.g. "no failing test", "over-implemented")
+```
+
+## Status
+
+| | |
+|---|---|
+| **Go** | Full support: `go test`, per-test coverage, mutation testing with [mutago](https://github.com/quality-gates/mutago), and coverage-map shortcuts for test-file edits. |
+| **PHP** | Partly: Codeception projects, with tests, per-test coverage (Xdebug) and mutation testing with [Infection](https://infection.github.io). Some Go-only shortcuts (which test-file edits rerun what) aren't there yet. |
+| **Harness** | Claude Code hooks (`PreToolUse`, `PostToolUse`, `Stop`). IDEs, git hooks and CI checkpoints are next: `todd check-tree` already judges a whole tree against a base. |
+
+todd guards its own development: every change to its production code in this repo went through todd.
+
+## What it checks
+
+Every edit is one **transition** from the tree as it is to the tree with the edit. todd runs the tests on both and gives one verdict.
+
+- **Red before green.** A production edit needs a failing test first: one that fails on an **assertion**. A compile error, a panic, a timeout or zero tests is **amber**, not red, and doesn't count.
+- **No edit breaks a passing test.** On a red tree, an edit that makes a test fail that passed before is denied (`breaks-passing-test`).
+- **Nothing more than the tests demand.** When the tests go green, every changed line must have a mutant some test detects. Otherwise the edit is `over-implemented`, or `untested-change` when no test runs the line.
+- **Refactors keep behaviour.** A green→green edit to production code or to test code alone is a refactor. todd checks that no mutant a test detected before goes undetected after it (`refactor-breaks-tests`), and that a test edit doesn't weaken what the tests pin (`test-weakened`, `test-redundant`).
+- **Only the affected tests run.** A per-test coverage map picks the tests that ran the changed code. Where the map can't answer (code outside a function, a new method), every test of the importing packages runs. CI still runs everything.
+- **Every verdict carries a cause code**, so the agent (and you) see what todd saw: `test-passes`, `compile-error`, `zero-tests`, `over-implemented`, `breaks-passing-test`, `test-weakened`, `todd-error`, …
+- **Fail closed.** If todd is missing, crashes or times out, the edit is blocked.
+
+What a correct TDD step should get is written down once, in a language-neutral catalogue of 109 scenarios (`testdata/corpus/catalogue.yaml`). Go and PHP fixtures replay it, so the two adapters can't disagree on the same step.
 
 ## Install (Claude Code)
 
-1. Install the binary (needs Go 1.24+), make sure it is on `PATH`:
+1. Install the binary (Go 1.25+) and make sure it is on `PATH`:
 
        go install github.com/s0enke/todd/cmd/todd@latest
 
@@ -17,43 +48,78 @@ config and files outside a Go module are not gated.
        /plugin marketplace add s0enke/todd
        /plugin install todd@todd
 
-3. Restart Claude Code. In a Go project, ask Claude to change production code
-   while all tests pass: the edit is denied with "no failing test".
+3. Restart Claude Code. In a Go project, ask Claude to change production code while all tests pass: the edit is denied with "no failing test".
 
 If `todd` is missing or crashes, the hook exits 2 and the edit is blocked.
 
-## Tests in Docker
+## Run the tools in Docker
 
-Set `TODD_EXEC` to a command prefix and todd runs every tool through it, from
-the project root (the folder with `go.mod`), e.g.
+todd never assumes a toolchain on the host. Set `TODD_EXEC` to a command prefix, and todd runs every tool through it, from the project root (the folder with `go.mod`):
 
     TODD_EXEC="docker compose -p myproject-todd run --rm -T go"
 
-The container's working directory must be the project root. todd runs tests in
-temporary copies of the project; without `-p`, Compose names a new project (and
-network) after each copy and `run --rm` leaves the networks behind until Docker
-runs out of address pools. A fixed project name makes all runs share one network. Set it in the
-project's `.claude/settings.json` under `env`. If the command fails before any
-test runs (Docker unreachable, unknown service), todd denies with
-"test command failed (exit N): ..." and the last stderr lines.
+- **Working directory:** the container's working directory must be the project root.
+- **Project name:** todd runs tests in temporary copies of the project. Without `-p`, Compose names a new project (and network) after each copy, `run --rm` leaves the networks behind, and Docker eventually runs out of address pools. A fixed project name makes all runs share one network.
+- **Where to set it:** in the project's `.claude/settings.json` under `env`.
+- **When the command fails:** if it fails before any test runs, for example Docker is unreachable or the service unknown, todd denies with "test command failed (exit N): …" and the last stderr lines.
 
-In a PHP project, todd does not copy `vendor/` into the temporary copies.
-Mount it read-only instead. todd passes the project root as `TODD_ROOT`, and
-the path after the colon is the container's working directory:
+**PHP:** todd doesn't copy `vendor/` into the temporary copies, so mount it read-only. todd passes the project root as `TODD_ROOT`:
 
     TODD_EXEC='docker compose -p myproject-todd run --rm -T -v "$TODD_ROOT/vendor:/app/vendor:ro" php'
 
-A checkpoint (`todd check-tree <base>`) whose `composer.lock` differs from the
-base is skipped: allow, cause `skipped`. The mounted `vendor/` may not match the
-new lock.
+A checkpoint whose `composer.lock` differs from its base is skipped (allow, cause `skipped`), because the mounted `vendor/` may not match the new lock.
+
+## Commands
+
+| command | what it does |
+|---|---|
+| `todd hook pre` / `post` / `stop` | the Claude Code hooks (see `hooks/hooks.json`) |
+| `todd check <root> <file>` | judges one edit; the new content comes on stdin; prints the verdict as JSON |
+| `todd check-tree <base> [<tree>]` | a checkpoint: judges a whole tree against a base commit (before a commit, in CI). Exit 1 on deny, 2 on a todd error. |
+| `todd result <dir>` | the test result of a project as todd sees it: red, green or amber, plus the cause |
 
 ## Metrics
 
-Set `TODD_METRICS` to a file path. todd then appends one JSON line for each tool
-run: the command, its duration in ms, its exit code and whether it timed out.
-An exit code of -1 means the command never started. Each check and each
-checkpoint adds one more line: the file or base, the verdict, the cause and its
-duration in ms. This `jq` command sums
-the time per tool:
+Set `TODD_METRICS` to a file path, and todd appends one JSON line for each tool run:
+- the command;
+- its duration in ms;
+- its exit code (-1: it never started);
+- whether it timed out.
+
+Each check adds one more line with the file, the verdict, the cause and its duration. To sum the time per tool:
 
     jq -s 'map(select(.msg == "tool run")) | group_by(.argv[0]) | map({tool: .[0].argv[0], ms: (map(.ms) | add)})' metrics.jsonl
+
+## Working on todd
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): setup, daily work under todd's own guard, and what to do when todd blocks you.
+
+- **Terms:** [CONTEXT.md](CONTEXT.md).
+- **Design decisions:** [docs/adr/](docs/adr/) and [docs/decisions.md](docs/decisions.md).
+- **Measurements and prior-art notes:** [research/](research/).
+
+## On whose shoulders
+
+- **TDD itself:** Kent Beck, *Test-Driven Development: By Example*. Red, green, refactor, and "fake it till you make it", which todd's stub steps follow.
+- **Mutation testing as the measure of test strength:**
+  - [mutago](https://github.com/quality-gates/mutago) for Go;
+  - [Infection](https://infection.github.io) for PHP;
+  - earlier, [go-mutesting](https://github.com/jonbaldie/go-mutesting), whose mutators todd still enables.
+- **Test running and coverage:** the Go toolchain (`go test -json`, `-cover`, `GOCOVERDIR` for child processes) and [Codeception](https://codeception.com) with Xdebug for PHP.
+- **Storage:** [rogpeppe/go-internal](https://github.com/rogpeppe/go-internal)'s copy of Go's build cache stores outcomes, safe across processes. [go-yaml](https://github.com/go-yaml/yaml) reads the scenario catalogue.
+- **Refactoring tools for todd's own code:** [gopls](https://pkg.go.dev/golang.org/x/tools/gopls) and [rf](https://pkg.go.dev/rsc.io/rf).
+- **Prior art in guarding AI agents:**
+  - [TDD Guard](https://github.com/nizos/tdd-guard) and [Probity](https://github.com/nizos/probity) by nizos, both LLM judges in agent hooks. Their issue trackers taught todd most of what to avoid: bypasses, false blocks, and counting "red" from compile errors. See `research/tdd-guard-history.md` and `research/probity-history.md`.
+- **Research on test selection and test levels:**
+  - regression test selection and per-test coverage (Ekstazi, testmon and others, `research/papers-test-selection-full-text.md`);
+  - Google's test sizes;
+  - Trautsch et al. on unit vs integration tests (`research/test-level-gate.md`).
+- [Claude Code](https://claude.com/claude-code)'s hooks make a deterministic guard possible in the first place.
+
+## Made with Claude Code
+
+This repository has been co-authored by [Claude Code](https://claude.com/claude-code). The code, tests, research notes and docs were written by Claude Code under the maintainer's direction and review, and under todd's own guard. Treat it like any other open-source code: read it before you rely on it.
+
+## License
+
+[MIT](LICENSE). © 2026 Soenke Ruempler.
