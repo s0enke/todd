@@ -187,6 +187,10 @@ func SurvivorsWith(l, mutator lang.Language, c runner.Config, root string, files
 	if problem != "" {
 		return nil, problem
 	}
+	return PassTwo(left, problem, l, c, root, files)
+}
+
+func PassTwo(left []lang.Mutant, problem string, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
 	left, problem = SurvivingAllTests(l, c, root, files, left)
 	if problem != "" {
 		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
