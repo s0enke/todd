@@ -50,10 +50,9 @@ func ChangedLines(root string, base string, file string, content string) (map[in
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	a, b := filepath.Join(dir, "head"), filepath.Join(dir, "new")
-	// A write into todd's own 0700 temp dir fails only on a full disk; a test
-	// would need a fake filesystem to reach it (#556). Any mode: the dir is
-	// 0700, and a new file writes whatever its mode.
-	if err := errors.Join(os.WriteFile(a, head, os.ModePerm), os.WriteFile(b, []byte(content), os.ModePerm)); err != nil {
+	// A write into todd's own 0700 temp dir fails only on a full disk. Any
+	// mode: the dir is 0700, and a new file writes whatever its mode.
+	if err := errors.Join(writeFile(a, head, os.ModePerm), writeFile(b, []byte(content), os.ModePerm)); err != nil {
 		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
 	// Exit 1 means the files differ. In the temp dir: git discovers no
@@ -161,3 +160,7 @@ func ChangedProduction(l lang.Language, root string, base string, file string, c
 	files[filepath.Clean(file)] = content
 	return files
 }
+
+// writeFile writes the two files ChangedLines diffs: a test swaps it for
+// a write that fails.
+var writeFile = os.WriteFile
