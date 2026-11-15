@@ -47,8 +47,6 @@ func replace(content, file, old, new string, replaceAll bool) (string, error) {
 		return "", errors.New("old_string not found in " + file)
 	case n > 1 && !replaceAll:
 		return "", errors.New("old_string is not unique in " + file)
-	case replaceAll:
-		return strings.ReplaceAll(content, old, new), nil
 	}
-	return strings.Replace(content, old, new, 1), nil
+	return strings.ReplaceAll(content, old, new), nil // its one place, or all
 }
