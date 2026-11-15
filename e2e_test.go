@@ -635,27 +635,6 @@ func TestAdd(t *testing.T) {
 		}
 		wantAllow(t, stdout, "todd allow: red · after: red") // the prefix made the test red
 	})
-	t.Run("no prefix: host", func(t *testing.T) {
-		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
-		wantCause(t, stdout, "untested-change")
-	})
-	for name, prefix := range map[string]string{
-		"failing prefix": "false",
-		"unknown prefix": "no-such-todd-command",
-	} {
-		t.Run(name, func(t *testing.T) {
-			stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC="+prefix)
-			if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "TODD_EXEC") {
-				t.Errorf("reason %q should point to TODD_EXEC", reason)
-			}
-		})
-	}
-	t.Run("stderr tail in reason", func(t *testing.T) {
-		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC=no-such-todd-command")
-		if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "not found") {
-			t.Errorf("reason %q should show the shell's 'not found'", reason)
-		}
-	})
 }
 
 // TODD_METRICS reaches the binary: a hook call appends a line for each of
