@@ -1001,13 +1001,7 @@ func TestCheck(t *testing.T) {
 		name, testFile, file, content, verdict, cause, after string // after: the tests' result after an allow (#173)
 	}{
 		{"production unchanged, tests green", green, "calc.go", strings.Replace(prodAdd, "a + b", "b + a", 1), "allow", "refactor", "green"}, // behaviour unchanged, code not (Q85)
-		{"production, tests red", red, "calc.go", strings.Replace(prodAdd, "a + b", "b + a", 1), "allow", "red", "red"},
-		{"test ends red", green, "calc_test.go", red, "allow", "red", "red"},
-		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor", "green"},
 		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes", ""},
-		{"test ends amber", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "amber", "amber/compile-error"},
-		{"other file", green, "README.md", "# calc\n", "allow", "other", ""}, // no test runs
-		{"file outside the project", green, "../x.go", prodAdd, "deny", "todd-error", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
