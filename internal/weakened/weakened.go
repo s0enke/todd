@@ -140,21 +140,24 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 		}
 	}
 	first := make([]bool, len(run))
-	if problem == "" && len(alive) > 0 { // no tests: nothing runs, which would count as caught
+	if problem == "" && len(alive) > 0 { // none left: no units would run every test
 		first, problem = mutation.Caught(l, c, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
+	}
+	if problem != "" {
+		return touched, nil, problem
 	}
 	var missed []lang.Mutant
 	for i, m := range run {
-		if problem == "" && !first[i] {
+		if !first[i] {
 			missed = append(missed, m)
 		}
 	}
-	var is []bool
-	if problem == "" {
-		is, problem = mutation.Caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
+	is, problem := mutation.Caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
+	if problem != "" {
+		return touched, nil, problem
 	}
 	for i, m := range missed {
-		if problem == "" && !is[i] {
+		if !is[i] {
 			gone = append(gone, m)
 		}
 	}
