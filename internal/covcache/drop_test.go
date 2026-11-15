@@ -1,0 +1,25 @@
+package covcache
+
+import (
+	"testing"
+)
+
+// Drop deletes the cache of the project at root, and no other's (#383).
+func TestDrop(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root, other := t.TempDir(), t.TempDir()
+	for _, r := range []string{root, other} {
+		if err := Save(r, Cache{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	Drop(root)
+
+	if _, ok := Load(root); ok {
+		t.Error("the dropped project's cache is still there")
+	}
+	if _, ok := Load(other); !ok {
+		t.Error("the other project's cache is gone")
+	}
+}
