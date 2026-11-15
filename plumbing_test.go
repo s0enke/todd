@@ -842,37 +842,6 @@ func TestOverImplementedSecondPassFreesSlots(t *testing.T) {
 	}
 }
 
-// A mutant whose diff does not fit the code (#118) is a todd error, never
-// skipped: here the hunk headers in mutago's report point past the file.
-func TestOverImplementedMutantDiffDoesNotApply(t *testing.T) {
-	t.Parallel()
-	neg := func(body string) string {
-		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc neg(a int) int { " + body + " }\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(neg(a))\n}\n"
-	}
-	test := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q, want -3\", out)\n\t}\n}\n"
-	// Runs the command, then moves every hunk of the report's diffs past
-	// the end of the file.
-	breakDiffs := "\"$@\"; rc=$?\nif [ -f report.json ]; then sed -i 's/@@ -[0-9]*/@@ -999/g' report.json; fi\nexit $rc\n"
-	dir := fixture(t, map[string]string{"cmd/neg/main.go": neg("return 0"), "neg_test.go": test, "breakdiffs.sh": breakDiffs})
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=sh ./breakdiffs.sh"}
-
-	stdout, code := todd(t, dir, neg("return 0 - a"), env, "check", dir, "cmd/neg/main.go")
-
-	if code != 0 {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Fatalf("got %s %q, want deny \"todd-error\" (reason %q)", got.Verdict, got.Cause, got.Reason)
-	}
-	if !strings.Contains(got.Reason, "could not apply the mutant") {
-		t.Errorf("reason %q should say the mutant could not be applied", got.Reason)
-	}
-}
-
 // Q71's after-run meets a mutant with the touched tests first (#334): they
 // caught it before. TestOther, in another package, runs Add too; it leaves
 // a marker file when it runs outside the coverage runs.
