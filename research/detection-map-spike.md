@@ -17,7 +17,8 @@ Question (2026-11-15, grilled for #568 and #374): can todd keep which test detec
 - **Per mutant, on a test edit:**
   - if an unchanged-id test detected it, it is kept and needs no run;
   - if no covering test detected it, it isn't lost and needs no run;
-  - if only gone or changed ids detected it, only the changed tests run on it, and Q89's confirmation follows if it is lost.
+  - if every unchanged covering test is recorded as not detecting it, only the changed or new tests run on it;
+  - otherwise (e.g. its only recorded detector is gone: pass 2 stops at the first failure, Q80, so the others were never tried), the remaining covering tests run as today, minus those recorded as not detecting it. Q89's confirmation follows if it is lost.
 - **Holds because** a test edit changes nothing the unchanged tests read. Test-on-test dependence is the accepted gap that remains.
 - **Use:** every check that can read it should (deletion / test-edit check, "only a test added" check, pass 1), in small slices.
 - **Later idea:** a per-row id for table tests, so that removing a row keeps the other rows' detections.
