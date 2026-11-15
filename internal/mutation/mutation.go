@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -262,25 +261,17 @@ func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]
 	problems := make([]string, len(mutants))
 	detected := make([][2]string, len(mutants)) // by its first failing unit; zero if none can be told
 	took := make([]time.Duration, len(mutants))
-	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
-	var wg sync.WaitGroup
-	for i, m := range mutants {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			p := plans[i]
-			if p.Skip {
-				survives[i] = true
-				return
-			}
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			start := time.Now()
-			defer func() { took[i] = time.Since(start) }()
-			survives[i], detected[i], problems[i] = runMutant(l, c, root, files, m, p, fulls[i])
-		}()
-	}
-	wg.Wait()
+	limit := runtime.GOMAXPROCS(0)
+	runner.Parallel(len(mutants), limit, func(i int) {
+		p := plans[i]
+		if p.Skip {
+			survives[i] = true
+			return
+		}
+		start := time.Now()
+		defer func() { took[i] = time.Since(start) }()
+		survives[i], detected[i], problems[i] = runMutant(l, c, root, files, mutants[i], p, fulls[i])
+	})
 	var left []lang.Mutant
 	by := map[lang.Mutant][2]string{}
 	for i, m := range mutants {
