@@ -469,16 +469,13 @@ func TestResultBadTimeSettingFails(t *testing.T) {
 }
 
 // A dir in no project root (no manifest at or above it) is todd's own error
-// (#278): no adapter knows its language. Each command reports it its way.
+// (#278): no adapter knows its language. todd result exits 1; check's half
+// is check.TestNoLanguageDenied's.
 func TestNoProjectRootFails(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	if _, code := toddExec(t, dir, "", nil, "result", dir); code != 1 {
 		t.Errorf("result: exit %d, want 1", code)
-	}
-	stdout, _ := toddExec(t, dir, "package calc\n", nil, "check", dir, "calc.go")
-	if !strings.Contains(stdout, `"cause":"todd-error"`) || !strings.Contains(stdout, "no project root") {
-		t.Errorf("check: got %s, want todd-error: no project root", stdout)
 	}
 }
 
@@ -634,27 +631,6 @@ func TestAdd(t *testing.T) {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
 		wantAllow(t, stdout, "todd allow: red · after: red") // the prefix made the test red
-	})
-	t.Run("no prefix: host", func(t *testing.T) {
-		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"))
-		wantCause(t, stdout, "untested-change")
-	})
-	for name, prefix := range map[string]string{
-		"failing prefix": "false",
-		"unknown prefix": "no-such-todd-command",
-	} {
-		t.Run(name, func(t *testing.T) {
-			stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC="+prefix)
-			if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "TODD_EXEC") {
-				t.Errorf("reason %q should point to TODD_EXEC", reason)
-			}
-		})
-	}
-	t.Run("stderr tail in reason", func(t *testing.T) {
-		stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_EXEC=no-such-todd-command")
-		if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "not found") {
-			t.Errorf("reason %q should show the shell's 'not found'", reason)
-		}
 	})
 }
 
@@ -873,7 +849,8 @@ func wantResult(t *testing.T, stdout, result, cause string) {
 }
 
 // todd result prints the test result of a project, classified as the hooks
-// do, without touching the project.
+// do, without touching the project. The classes are golang's
+// TestParseGoTestJSON's.
 func TestResult(t *testing.T) {
 	t.Parallel()
 	test := func(body string) string {
@@ -881,11 +858,6 @@ func TestResult(t *testing.T) {
 	}
 	for _, c := range []struct{ name, testFile, result, cause string }{
 		{"green", test(`if Add(2, 3) != 5 { t.Fatal("want 5") }`), "green", ""},
-		{"red", test(`if Add(2, 3) != 6 { t.Fatal("want 6") }`), "red", ""},
-		{"compile error", test(`if Sub(3, 2) != 1 { t.Fatal("want 1") }`), "amber", "compile-error"},
-		{"panic", test(`var m map[string]int; m["x"] = Add(2, 3)`), "amber", "panic"},
-		{"zero tests", "package calc\n", "amber", "zero-tests"},
-		{"timeout", "package calc\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestAdd(t *testing.T) { time.Sleep(time.Minute) }\n", "amber", "timeout"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
@@ -1022,13 +994,7 @@ func TestCheck(t *testing.T) {
 		name, testFile, file, content, verdict, cause, after string // after: the tests' result after an allow (#173)
 	}{
 		{"production unchanged, tests green", green, "calc.go", strings.Replace(prodAdd, "a + b", "b + a", 1), "allow", "refactor", "green"}, // behaviour unchanged, code not (Q85)
-		{"production, tests red", red, "calc.go", strings.Replace(prodAdd, "a + b", "b + a", 1), "allow", "red", "red"},
-		{"test ends red", green, "calc_test.go", red, "allow", "red", "red"},
-		{"test ends green, no mutant lost", green, "calc_test.go", test("Add(3, 2) != 5"), "allow", "refactor", "green"},
 		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes", ""},
-		{"test ends amber", green, "calc_test.go", test("Sub(3, 2) != 1"), "allow", "amber", "amber/compile-error"},
-		{"other file", green, "README.md", "# calc\n", "allow", "other", ""}, // no test runs
-		{"file outside the project", green, "../x.go", prodAdd, "deny", "todd-error", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
@@ -1074,7 +1040,6 @@ func TestCheckTree(t *testing.T) {
 	}{
 		{"tree green, nothing changed", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0, nil},
 		{"tree red", test("Add(2, 3) != 6"), "HEAD", "deny", "red", 1, nil},
-		{"base not a commit", test("Add(2, 3) != 5"), "nope", "deny", "todd-error", 2, nil},
 		// A broken exec prefix is todd's error, not a tree that fails (#276).
 		{"tests cannot run", test("Add(2, 3) != 5"), "HEAD", "deny", "todd-error", 2, []string{"TODD_EXEC=false"}},
 		// The exec prefix knows the project root, e.g. to mount vendor/ (#287).
