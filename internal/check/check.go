@@ -265,7 +265,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	after, problem := result.State(l, c, root, map[string]string{file: content}, false)
 	var touched []string
 	var lost []lang.Mutant
-	if problem == "" && after.Result == lang.Red {
+	if after.Result == lang.Red { // a problem leaves no red result
 		touched, lost, problem = weakened.Of(l, c, root, file, content, after)
 	}
 	if problem != "" {
