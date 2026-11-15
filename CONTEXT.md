@@ -72,6 +72,10 @@ A small change to production code (e.g. `+` to `-`) that the tests should notice
 A mutant is detected when the tests fail or time out with it in place. A timeout counts once a rerun alone times out too (Q77); in the mutation tool's own run it counts at once (#410).
 _Avoid_: killed (go-mutesting's word for failing only)
 
+**Detection map**:
+For one state of the production code: which test detected which mutant, and which mutants no covering test detected. A test is known by its code's shape, so it keeps its detections while its code stays the same; a deleted or changed test loses them. A mutant needs no run when an unchanged test detected it, or when no covering test did.
+_Avoid_: kill map, mutant map, kill matrix (that one holds every detecting test; a detection map may hold only the first)
+
 **Over-implemented**:
 A red production edit that ends green is over-implemented when a production line changed since the last green, in any file, is covered by no test or has a mutant that is not detected: the code does more than the tests demand. The deny lands on that last edit, the only moment todd can act. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
 _Avoid_: untested change (that is the refactor rules' word), gold plating
