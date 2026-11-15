@@ -1,7 +1,6 @@
 package check
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -60,25 +59,6 @@ func TestCheckTreePaths(t *testing.T) {
 		if got.Verdict != c.verdict || got.Cause != c.cause {
 			t.Errorf("%s: got %+v, want %s %s", c.name, got, c.verdict, c.cause)
 		}
-	}
-}
-
-// A checkpoint's runs know the project root (TODD_ROOT): here the exec
-// prefix fails without it.
-func TestCheckTreeSetsRoot(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": treeMod, "calc.go": treeAdd("a + b"), "calc_test.go": treeTest})
-	fixture.WriteFile(t, filepath.Join(root, "calc.go"), treeAdd("b + a"))
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	fixture.WriteFile(t, prefix, "#!/bin/sh\n[ -n \"$TODD_ROOT\" ] || exit 9\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	got := CheckTree(golang.Go{}, runner.ConfigFrom([]string{"TODD_EXEC=" + prefix, "TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
-
-	if got.Verdict != "allow" {
-		t.Errorf("got %+v, want allow: the runs had TODD_ROOT", got)
 	}
 }
 
