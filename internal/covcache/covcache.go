@@ -265,10 +265,13 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			}
 			// its tests alone changed (#227), or it lost only removable
 			// other code (deleted, all of it): a gone test re-runs nothing,
-			// Moved forgets it (Q90)
+			// Moved forgets it (Q90); or it is new or gained only addable
+			// code (Q95) and kept its tests: no old test runs that. A dir
+			// the map has no package of may be a new one: its package runs
+			// whole
 			wt, ok := c.Tree.Tests[p]
 			nt, parsed := now.Tests[p]
-			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wt.Decls, nt.Decls)) {
+			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wt.Decls, nt.Decls)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wt.Decls, nt.Decls, !inOld, imported(c.Tree.Tests, p)) {
 				for name, src := range nt.Tests {
 					if wt.Tests[name] != src {
 						tests[[2]string{pkg, name}] = true
@@ -341,6 +344,59 @@ func removedOnly(was, is []lang.Decl) bool {
 		}
 	}
 	return true
+}
+
+// addedOnly says whether is keeps each declaration of was and adds only
+// addable ones, each copy counted, an import only of a path in used (Q95).
+// fresh: the file is new, was is nothing. A cache or an adapter without
+// declarations can't tell.
+func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
+	if is == nil || was == nil && !fresh {
+		return false
+	}
+	left := map[lang.Decl]int{}
+	for _, d := range was {
+		left[d]++
+	}
+	for _, d := range is {
+		if left[d] > 0 {
+			left[d]--
+			continue
+		}
+		if !d.Addable || d.Import != "" && !used[d.Import] {
+			return false // its kind may run for old tests, or it links a new package
+		}
+	}
+	for _, n := range left {
+		if n > 0 {
+			return false // changed or gone
+		}
+	}
+	return true
+}
+
+// kept says whether is still has each test of was.
+func kept(was, is map[string]string) bool {
+	for name := range was {
+		if _, ok := is[name]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// imported are the paths the test files of p's dir import in files: what
+// that dir's test binary links (Q95).
+func imported(files map[string]TestFile, p string) map[string]bool {
+	used := map[string]bool{}
+	for q, f := range files {
+		if path.Dir(q) == path.Dir(p) {
+			for _, d := range f.Decls {
+				used[d.Import] = true
+			}
+		}
+	}
+	return used
 }
 
 // Gone are the tests of c's tree that their package no longer has in now
