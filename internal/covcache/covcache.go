@@ -259,6 +259,13 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		if inNow && old == h {
 			continue
 		}
+		// A copy of an embedded file may run where coverage cannot see: every
+		// package re-runs whole, as its mutants meet every test (#696, PlanFor).
+		if slices.Contains(c.Map.Embedded, p) {
+			for pkg := range c.Map.Packages {
+				whole[pkg] = true
+			}
+		}
 		was, ok := c.Tree.Shapes[p]
 		is, ok2 := now.Shapes[p]
 		switch {
