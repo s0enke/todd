@@ -18,9 +18,8 @@ import (
 func TestResultProblems(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"" + pinsAdd,
+		"calc.toy":      toyTreeAdd("$1 + $2"),
+		"calc_test.toy": toyTreeTest,
 	})
 	for _, c := range []struct {
 		name string

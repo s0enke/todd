@@ -14,18 +14,10 @@ type lockedToy struct{ toy.Toy }
 
 func (lockedToy) Vendor() (dir, lock string) { return "vendor", "toy.lock" }
 
-const (
-	treeTest = "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	treeMod  = "module example.com/calc\n\ngo 1.24\n"
-	// toyTreeTest is treeTest in toy.
-	toyTreeTest = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
-)
+// toyTreeTest is calc_test.toy: a test that add 2 3 is 5.
+const toyTreeTest = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 
-func treeAdd(body string) string {
-	return "package calc\n\nfunc Add(a, b int) int {\n\treturn " + body + "\n}\n"
-}
-
-// toyTreeAdd is treeAdd in toy.
+// toyTreeAdd is calc.toy with add echoing body's arithmetic.
 func toyTreeAdd(body string) string {
 	return "add() {\n\techo $((" + body + "))\n}\n"
 }
