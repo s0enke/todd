@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -15,8 +15,8 @@ func TestCheckEditOfOtherOrOutsideFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"go.mod": treeMod, "calc.go": treeAdd("a + b")})
 
-	other := Check(golang.Go{}, runner.LoadConfig(), root, "README.md", "# calc\n")
-	outside := Check(golang.Go{}, runner.LoadConfig(), root, "../x.go", treeAdd("a + b"))
+	other := Check(toy.Toy{}, runner.LoadConfig(), root, "README.md", "# calc\n")
+	outside := Check(toy.Toy{}, runner.LoadConfig(), root, "../x.go", treeAdd("a + b"))
 
 	if other.Verdict != "allow" || other.Cause != "other" {
 		t.Errorf("README.md: got %+v, want allow other", other)
