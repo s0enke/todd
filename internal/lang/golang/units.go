@@ -177,6 +177,24 @@ func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
 	return out, nil
 }
 
+// ParseBuildDeps reads the same stream as ParseDeps, but each package of
+// the project lists only what its own build links, not what its tests
+// import (#716).
+func (Go) ParseBuildDeps(stdout []byte) (map[string][]string, error) {
+	all, err := listPackages(stdout)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for name, p := range all {
+		if len(p.Match) == 0 || p.ForTest != "" {
+			continue
+		}
+		out[name] = append([]string{name}, p.Deps...)
+	}
+	return out, nil
+}
+
 // unitResults reads `go test -json` events: whether each test and data set
 // passed, by package and name (#229). One without a pass or fail event (the
 // run stopped first, or its build failed) is absent. A package whose tests
