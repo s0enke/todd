@@ -200,7 +200,9 @@ func UnitsOutcomeCommand(l lang.Language, c Config, units []lang.Unit) outcomes.
 	return func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommand(l, c, limit, units) }
 }
 
-// UnitsOutcome is UnitsOutcome with why a result is amber.
+// UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a
+// run stored before does not run again, a new one is stored the moment it
+// ends (Q74). The outcome says why a result is amber (#707).
 func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string, units []lang.Unit) (outcomes.Outcome, string) {
 	if o, ok := StoredUnits(l, c, set, units); ok {
 		return o, ""
