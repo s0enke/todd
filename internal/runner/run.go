@@ -232,12 +232,15 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, stdout, problem := UnitsInShadow(l, c, shadow, units)
+	r, cause, stdout, problem := UnitsInShadow(l, c, root, files, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, l.UnitResults(stdout), problem
 }
 
-func UnitsInShadow(l lang.Language, c Config, shadow string, units []lang.Unit) (lang.Result, string, []byte, string) {
+// UnitsInShadow is Tests of units (all if nil) in shadow, a shadow copy of
+// root with files set: every units run of a tree goes through it (#593),
+// so the tree's stored results are looked up in one place (#594).
+func UnitsInShadow(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (lang.Result, string, []byte, string) {
 	r, cause, stdout, problem := Tests(l, c, shadow, units)
 	return r, cause, stdout, problem
 }
