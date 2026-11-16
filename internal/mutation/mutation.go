@@ -386,12 +386,12 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 		if o, ok := runner.StoredUnits(l, c, set, full.Rest); ok { // all its units at once, stored before the hint
 			return o.Result == lang.Green, covcache.FirstFailed(full.Among, o.Units), ""
 		}
-		o, problem := runner.UnitsOutcomeOf(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
+		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
 		if caught(o) { // a problem leaves no result
 			return false, covcache.FirstFailed(p.Alone, o.Units), problem
 		}
 	}
-	o, problem := runner.UnitsOutcomeOf(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
+	o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
 	return !caught(o), covcache.FirstFailed(p.Among, o.Units), problem
 }
 

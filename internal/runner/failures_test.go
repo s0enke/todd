@@ -108,7 +108,7 @@ func TestStoredUnitsLogsHit(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	units := []lang.Unit{{Package: "p", Test: "TestP"}}
-	UnitsOutcome(l, c, root, nil, units) // stores its outcome
+	UnitsOutcome(l, c, root, nil, units)                    // stores its outcome
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl") // the hit's lines only
 
 	_, ok := StoredUnits(l, c, nil, units)
