@@ -26,6 +26,7 @@ type Tree struct {
 	Files  map[string]string
 	Shapes map[string]lang.Shape
 	Tests  map[string]TestFile
+	Decls  map[string][]lang.Decl // a production file's declarations, if the adapter can split them (#720)
 }
 
 // TestFile is a test file as its tests and the rest see it (#227).
@@ -298,6 +299,8 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 					return nil, nil, nil, nil, true
 				}
 				whole[pkg] = true
+			} else if now.Decls[p] != nil && !addedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
+				dirs[dir] = true // what runs with no call that names it may change old code (#720)
 			}
 		case !ok2: // a production file gone
 			dirs[path.Dir(p)] = true
@@ -390,6 +393,16 @@ func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 		}
 	}
 	return true
+}
+
+// importsOf are the paths decls import: for a new production file, whether
+// they link new code is ImportsChanged's question (#720).
+func importsOf(decls []lang.Decl) map[string]bool {
+	paths := map[string]bool{}
+	for _, d := range decls {
+		paths[d.Import] = true
+	}
+	return paths
 }
 
 // kept says whether is still has each test of was.
