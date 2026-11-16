@@ -12,12 +12,13 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// commanded is Go whose every test run is argv.
+// commanded is toy whose every test run is argv. Its fingerprint lets a
+// check store its runs (outcomes.Fingerprinter), as Go's does.
 type commanded struct {
-	golang.Go
+	toy.Toy
 	argv []string
 }
 
@@ -30,6 +31,8 @@ func (k commanded) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []
 func (k commanded) FirstFailureCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
 	return k.argv
 }
+
+func (commanded) Fingerprint() []string { return []string{"echo", "commanded"} }
 
 // A run that fails has no result: never green, whatever a caller makes of
 // it (a mutant's run reads a problem as not green). Its problem says what
@@ -62,7 +65,7 @@ func TestUnitsRunWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "missing")
 
-	if _, _, _, problem := UnitsRun(commanded{argv: []string{"true"}}, ConfigFrom(nil), missing, nil, []lang.Unit{{Package: "p", Test: "TestP"}}); problem == "" {
+	if _, _, _, problem := UnitsRun(commanded{argv: []string{"true"}}, ConfigFrom(nil), missing, nil, []lang.Unit{{Package: ".", Test: "test_p"}}); problem == "" {
 		t.Error("want a problem")
 	}
 }
@@ -74,7 +77,7 @@ func TestUnitsRunPastDeadlineRunsNothing(t *testing.T) {
 	c := ConfigFrom(nil)
 	c.Until = time.Now().Add(-time.Second)
 
-	_, _, _, problem := UnitsRun(commanded{argv: []string{"touch", mark}}, c, fixture.Committed(t, map[string]string{"go.mod": "module p\n"}), nil, []lang.Unit{{Package: "p", Test: "TestP"}})
+	_, _, _, problem := UnitsRun(commanded{argv: []string{"touch", mark}}, c, fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}), nil, []lang.Unit{{Package: ".", Test: "test_p"}})
 
 	if _, err := os.Stat(mark); problem == "" || err == nil {
 		t.Errorf("problem %q, ran: %v; want a problem and no run", problem, err == nil)
@@ -85,29 +88,28 @@ func TestUnitsRunPastDeadlineRunsNothing(t *testing.T) {
 func TestUnitsResult(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	c := LoadConfig()
 	c.TestTimeout = time.Minute
 
-	r, results, problem := UnitsResult(golang.Go{}, c, root, nil, []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}})
+	r, results, problem := UnitsResult(toy.Toy{}, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}})
 
-	if r != lang.Green || !results[[2]string{"example.com/calc", "TestAdd"}] || problem != "" {
-		t.Errorf("got %v, units %v, problem %q; want green, TestAdd passed", r, results, problem)
+	if r != lang.Green || !results[[2]string{".", "test_add"}] || problem != "" {
+		t.Errorf("got %v, units %v, problem %q; want green, test_add passed", r, results, problem)
 	}
 }
 
 // A hit in the outcome store is logged as a stored run.
 func TestStoredUnitsLogsHit(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": "module p\n"})
-	l := commanded{argv: []string{"printf", `{"Action":"run","Package":"p","Test":"TestP"}\n{"Action":"pass","Package":"p","Test":"TestP"}\n`}}
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
+	l := commanded{argv: []string{"echo", "pass test_p"}}
 	c := ConfigFrom(nil)
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
-	units := []lang.Unit{{Package: "p", Test: "TestP"}}
+	units := []lang.Unit{{Package: ".", Test: "test_p"}}
 	UnitsOutcome(l, c, root, nil, units)                    // stores its outcome
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl") // the hit's lines only
 
@@ -133,7 +135,7 @@ func TestVendorOf(t *testing.T) {
 	if got := VendorOf(fixture.Vendoring{}); !slices.Equal(got, []string{"vendor"}) {
 		t.Errorf("vendoring: got %q, want [vendor]", got)
 	}
-	if got := VendorOf(golang.Go{}); got != nil {
-		t.Errorf("Go: got %q, want none", got)
+	if got := VendorOf(toy.Toy{}); got != nil {
+		t.Errorf("toy: got %q, want none", got)
 	}
 }
