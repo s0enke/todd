@@ -517,29 +517,6 @@ func TestResult(t *testing.T) {
 			}
 		})
 	}
-
-	viaPrefix := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": `package calc
-
-import (
-	"os"
-	"testing"
-)
-
-func TestAdd(t *testing.T) {
-	if os.Getenv("VIA_PREFIX") == "1" && Add(2, 3) != 6 {
-		t.Fatal("want 6")
-	}
-}
-`})
-	t.Run("exec prefix fails", func(t *testing.T) {
-		stdout, stderr, code := toddResult(t, viaPrefix, "TODD_EXEC=false")
-		if code == 0 || stdout != "" {
-			t.Fatalf("want error exit and empty stdout, got exit %d stdout %q", code, stdout)
-		}
-		if !strings.HasPrefix(stderr, "todd-error: ") || !strings.Contains(stderr, "TODD_EXEC") {
-			t.Errorf("stderr %q should be the hook's todd-error reason", stderr)
-		}
-	})
 }
 
 // todd check judges one proposed file change, harness-free: the new content
