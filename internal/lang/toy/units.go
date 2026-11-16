@@ -11,12 +11,13 @@ import (
 
 // trace sets up the coverage map's run: tracing, in a test's subshell,
 // writes bash's trace of it to its own file; traced, after it, turns that
-// file into a "ran <file> <line>" record per line of a .toy file it ran.
+// file into a "ran <file> <line>" record per line of a .toy file it ran,
+// and prints a "took <microseconds>" record of the test's run.
 const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
 toy_trace=.todd-toy-trace
 mkdir -p "$toy_trace"
 tracing() { exec 3>"$toy_trace/$t"; BASH_XTRACEFD=3; set -x; }
-traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$t" | sort -u; }`
+traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$t" | sort -u; echo "took $((${EPOCHREALTIME/./} - ${s/./}))"; }`
 
 // Units is the coverage map's run: the test runner, traced, for every
 // test, or only for the tests of only.
@@ -29,11 +30,13 @@ func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 }
 
 // ParseUnits reads the coverage map's run: a test ran the lines of the ran
-// records before its pass or fail record. All tests are of package ".". A
-// build-failed record is an error: the run built no map.
+// records before its pass or fail record, for the time of its took record.
+// All tests are of package ".". A build-failed record is an error: the run
+// built no map.
 func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	m := lang.CoverageMap{Packages: map[string]string{".": "."}}
 	var blocks []lang.Block
+	var took time.Duration
 	for line := range strings.Lines(string(stdout)) {
 		kind, rest, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		switch kind {
@@ -43,8 +46,11 @@ func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 			file, n, _ := strings.Cut(rest, " ")
 			l, _ := strconv.Atoi(n)
 			blocks = append(blocks, lang.Block{File: file, From: l, To: l})
+		case "took":
+			us, _ := strconv.Atoi(rest)
+			took = time.Duration(us) * time.Microsecond
 		case "pass", "fail":
-			m.Units = append(m.Units, lang.Unit{Package: ".", Test: rest, Ran: blocks, Failed: kind == "fail"})
+			m.Units = append(m.Units, lang.Unit{Package: ".", Test: rest, Ran: blocks, Failed: kind == "fail", Elapsed: took})
 			blocks = nil
 		}
 	}

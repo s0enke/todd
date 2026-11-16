@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -23,15 +23,14 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 	t.Setenv("TODD_EXEC", "")
 	cache := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	project := func(t *testing.T, changed bool) string {
 		root := fixture.Committed(t, map[string]string{
-			"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-			"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-			"calc_test.go": test,
+			"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+			"calc_test.toy": test,
 		})
 		if changed {
-			fixture.WriteFile(t, filepath.Join(root, "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
+			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(test, "= 5 ]", "-eq 5 ]", 1))
 		}
 		return root
 	}
@@ -39,9 +38,9 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 	t.Run("cleans up", func(t *testing.T) {
 		root := project(t, true)
 
-		first := CheckTree(golang.Go{}, runner.LoadConfig(), root, "HEAD")
+		first := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 		once, _ := os.ReadDir(filepath.Join(cache, "todd"))
-		CheckTree(golang.Go{}, runner.LoadConfig(), root, "HEAD")
+		CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 		twice, _ := os.ReadDir(filepath.Join(cache, "todd"))
 
 		out, err := exec.Command("git", "-C", root, "worktree", "list", "--porcelain").Output()
@@ -67,7 +66,7 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 			root := project(t, c.changed)
 			fixture.WriteFile(t, filepath.Join(root, ".git", "worktrees"), "a file: git cannot add a worktree")
 
-			got := CheckTree(golang.Go{}, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)

@@ -52,6 +52,9 @@ func TestUnits(t *testing.T) {
 
 			m, err := Toy{}.ParseUnits(stdout)
 
+			for i := range m.Units {
+				m.Units[i].Elapsed = 0 // a timing: TestUnitsElapsed's
+			}
 			want := lang.CoverageMap{Units: c.want, Packages: map[string]string{".": "."}}
 			if err != nil || !reflect.DeepEqual(m, want) {
 				t.Errorf("stdout %q: got %+v (%v), want %+v", stdout, m, err, want)

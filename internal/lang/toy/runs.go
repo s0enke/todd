@@ -19,6 +19,7 @@ for f in *_test.toy; do
 	[ -e "$f" ] || continue
 	for t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$f"); do
 		if [ $# -gt 0 ]; then case " $* " in *" $t "*) ;; *) continue ;; esac; fi
+		s=$EPOCHREALTIME
 		if (. "./$f" && ${toy_trace:+tracing} && "$t") >/dev/null; then r=pass; else r=fail; fi
 		${toy_trace:+traced}
 		echo "$r $t"
