@@ -40,7 +40,7 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		// None of them is left (#277): all tests say whether the project has any.
 		var r lang.Result
 		var cause string
-		r, cause, _, problem = runner.Tests(l, c, shadow, nil)
+		r, cause, _, problem = runner.UnitsInShadow(l, c, root, files, shadow, nil)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	case slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }):
 		runs = append(runs, judge.Run{Result: lang.Red})
