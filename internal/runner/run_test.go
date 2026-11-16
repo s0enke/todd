@@ -9,7 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
 
 // ConfigFrom reads the config from KEY=VALUE pairs instead of the process
@@ -46,27 +46,26 @@ func TestConfigFromPassesOtherEnvToTools(t *testing.T) {
 	}
 }
 
-// The cached map stays on the lines of the code it maps (#211): after Add
-// grew, a unit kept from the first map still points into Sub, so a change
-// to Sub re-runs TestSub.
+// The cached map stays on the lines of the code it maps (#211): after add
+// grew, a unit kept from the first map still points into sub, so a change
+// to sub re-runs test_sub.
 func TestCoverageMapFollowsMovedLines(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := func(add, sub string) string {
-		return "package calc\n\nfunc Add(a, b int) int {\n" + add + "}\n\nfunc Sub(a, b int) int {\n" + sub + "}\n"
+		return "add() {\n" + add + "}\nsub() {\n" + sub + "}\n"
 	}
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc("\treturn a + b\n", "\treturn a - b\n"),
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n",
+		"calc.toy":      calc("\techo $(($1 + $2))\n", "\techo $(($1 - $2))\n"),
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n",
 	})
-	grown := "\ts := a\n\ts += b\n\treturn s\n" // Add: lines 3-7, Sub: 9-11
-	l, c := golang.Go{}, LoadConfig()
+	grown := "\ts=$1\n\ts=$((s + $2))\n\techo $s\n" // add: lines 1-5, sub: 6-8
+	l, c := toy.Toy{}, LoadConfig()
 
 	var m lang.CoverageMap
 	for _, files := range []map[string]string{
 		nil,
-		{"calc.go": calc(grown, "\treturn a - b\n")},
-		{"calc.go": calc(grown, "\treturn a - b - 0\n")},
+		{"calc.toy": calc(grown, "\techo $(($1 - $2))\n")},
+		{"calc.toy": calc(grown, "\techo $(($1 - $2 - 0))\n")},
 	} {
 		var problem string
 		if m, problem = UnitsMap(l, c, root, files); problem != "" {
@@ -77,16 +76,16 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 	sub := false
 	for _, u := range m.Units {
 		for _, b := range u.Ran {
-			if u.Test == "TestSub" && b.File != "calc_test.go" { // its own lines may show too (#224)
+			if u.Test == "test_sub" && b.File != "calc_test.toy" { // its own lines may show too (#224)
 				sub = true
-				if b.From < 9 || b.To > 11 {
-					t.Errorf("TestSub ran calc.go %d-%d, want lines of Sub (9-11)", b.From, b.To)
+				if b.From < 6 || b.To > 8 {
+					t.Errorf("test_sub ran calc.toy %d-%d, want lines of sub (6-8)", b.From, b.To)
 				}
 			}
 		}
 	}
 	if !sub {
-		t.Errorf("no TestSub in the map: %v", m.Units)
+		t.Errorf("no test_sub in the map: %v", m.Units)
 	}
 }
 
@@ -96,19 +95,18 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	test := func(set string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tfor _, name := range []string{\"" + set + "\", \"pos\"} {\n\t\tt.Run(name, func(t *testing.T) {\n\t\t\tif Add(2, 3) != 5 {\n\t\t\t\tt.Fatal(\"want 5\")\n\t\t\t}\n\t\t})\n\t}\n}\n"
+		return ". ./calc.toy\ntest_add() {\n\tfor set in " + set + " pos; do [ \"$(add 2 3)\" = 5 ]; done\n}\n"
 	}
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go": test("neg"),
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": test("neg"),
 	})
-	l, c := golang.Go{}, LoadConfig()
+	l, c := setsToy{}, LoadConfig()
 	if _, problem := UnitsMap(l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, problem := UnitsMap(l, c, root, map[string]string{"calc_test.go": test("minus")})
+	m, problem := UnitsMap(l, c, root, map[string]string{"calc_test.toy": test("minus")})
 
 	if problem != "" {
 		t.Fatal(problem)
@@ -117,8 +115,8 @@ func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
 	for _, u := range m.Units {
 		got[u.Test] = true
 	}
-	if len(m.Units) != 2 || !got["TestAdd/minus"] || !got["TestAdd/pos"] {
-		t.Errorf("units %v, want TestAdd/minus and TestAdd/pos", m.Units)
+	if len(m.Units) != 2 || !got["test_add/minus"] || !got["test_add/pos"] {
+		t.Errorf("units %v, want test_add/minus and test_add/pos", m.Units)
 	}
 }
 
@@ -211,9 +209,9 @@ func TestUnitsCommandFirstFailure(t *testing.T) {
 		first bool
 		want  []string
 	}{
-		{"every test", golang.Go{}, false, golang.Go{}.UnitsCommand(minute, units)},
-		{"first failure", golang.Go{}, true, golang.Go{}.FirstFailureCommand(minute, units)},
-		{"language without it", plain{golang.Go{}}, true, golang.Go{}.UnitsCommand(minute, units)},
+		{"every test", failFast{}, false, failFast{}.UnitsCommand(minute, units)},
+		{"first failure", failFast{}, true, failFast{}.FirstFailureCommand(minute, units)},
+		{"language without it", plain{failFast{}}, true, failFast{}.UnitsCommand(minute, units)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := UnitsCommand(c.l, Config{FirstFailure: c.first}, minute, units); !slices.Equal(got, c.want) {
@@ -226,8 +224,24 @@ func TestUnitsCommandFirstFailure(t *testing.T) {
 // plain is a language with only the methods of lang.Language.
 type plain struct{ lang.Language }
 
-// sleeps is Go whose unit runs outlast a short test timeout.
-type sleeps struct{ golang.Go }
+// failFast is toy with a run of units that stops at the first failing
+// test (lang.FailFast), as Go's does: here toy's run, marked.
+type failFast struct{ toy.Toy }
+
+func (k failFast) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	return append([]string{"first-failure"}, k.UnitsCommand(limit, units)...)
+}
+
+// setsToy is toy whose coverage map run gives test_add a data set for each
+// set its loop names in calc_test.toy, as a Go test's subtests are (#227).
+type setsToy struct{ toy.Toy }
+
+func (setsToy) Units(time.Duration, []lang.Unit) *lang.Analysis {
+	return &lang.Analysis{Argv: []string{"bash", "-c", `for s in $(sed -n 's/.*for set in \([^;]*\);.*/\1/p' calc_test.toy); do echo "pass test_add/$s"; done`}}
+}
+
+// sleeps is toy whose unit runs outlast a short test timeout.
+type sleeps struct{ toy.Toy }
 
 func (sleeps) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
 	return []string{"sleep", "30"}
