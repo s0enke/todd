@@ -7,23 +7,23 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // A test the coverage map has not timed leaves the adapter's whole mutation
 // run: there is no limit to give a run of only the tests (#396).
 func TestTestsRunningInUntimed(t *testing.T) {
-	add := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
-	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": add})
+	add := "add() {\n\techo $(($1 + $2))\n}\n"
+	root := fixture.Committed(t, map[string]string{"calc.toy": add})
 	cov := lang.CoverageMap{
-		Packages: map[string]string{"example.com/calc": "."},
-		Units:    []lang.Unit{{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}},
+		Packages: map[string]string{".": "."},
+		Units:    []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}},
 	}
 
-	got := TestsRunningIn(golang.Go{}, runner.Config{}, cov, root, ".", "calc.go", strings.Replace(add, "+", "-", 1), []string{"Add"})
+	got := TestsRunningIn(toy.Toy{}, runner.Config{}, cov, root, ".", "calc.toy", strings.Replace(add, "+", "-", 1), []string{"add"})
 
-	if _, ok := got.(golang.Go); !ok {
+	if _, ok := got.(toy.Toy); !ok {
 		t.Errorf("got %T, want the adapter itself", got)
 	}
 }
@@ -32,15 +32,15 @@ func TestTestsRunningInUntimed(t *testing.T) {
 // functions of each mutation run (#497).
 func TestTestsSelectingPicksPerPackage(t *testing.T) {
 	var picked []string
-	l := Selecting(golang.Go{}, func(pkg string, funcs []string) lang.Language {
+	l := Selecting(toy.Toy{}, func(pkg string, funcs []string) lang.Language {
 		picked = append([]string{pkg}, funcs...)
-		return golang.Go{}
+		return toy.Toy{}
 	})
 
-	l.Mutation("calc", []string{"Add"})
+	l.Mutation("calc", []string{"add"})
 
-	if !slices.Equal(picked, []string{"calc", "Add"}) {
-		t.Errorf("picked %q, want [calc Add]", picked)
+	if !slices.Equal(picked, []string{"calc", "add"}) {
+		t.Errorf("picked %q, want [calc add]", picked)
 	}
 }
 
