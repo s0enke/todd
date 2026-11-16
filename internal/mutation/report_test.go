@@ -7,7 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -23,12 +23,12 @@ func (writingReport) Mutation(string, []string) ([]string, string) {
 func TestReportClearsOldReport(t *testing.T) {
 	t.Parallel()
 	for _, files := range []map[string]string{
-		{"calc.go": "package calc\n"},
-		{"calc.go": "package calc\n", "report": "old\n"},
+		{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"},
+		{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "report": "old\n"},
 	} {
 		root := fixture.Committed(t, files)
 
-		b, problem := Report(golang.Go{}, writingReport{}, runner.Config{MutationTimeout: 60 * time.Second}, root, ".", nil, nil)
+		b, problem := Report(toy.Toy{}, writingReport{}, runner.Config{MutationTimeout: 60 * time.Second}, root, ".", nil, nil)
 
 		if problem != "" || string(b) != "new\n" {
 			t.Errorf("with %v: report %q, problem %q; want the run's own", files, b, problem)
@@ -37,38 +37,44 @@ func TestReportClearsOldReport(t *testing.T) {
 }
 
 // A mutant no unit detects loses the unit stored as its last detector
-// (#230): the next check does not run that unit alone first. TestSub runs
-// alone as the hint, then TestSubAgain: neither detects the mutant.
+// (#230): the next check does not run that unit alone first. test_sub runs
+// alone as the hint, then test_sub_again: neither detects the mutant.
 func TestDetectedByForgetsKillerOfSurvivor(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	calc := "package calc\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
+	calc := "sub() {\n\techo $(($1 - $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) { _ = Sub(5, 3) }\n\nfunc TestSubAgain(t *testing.T) { _ = Sub(4, 1) }\n",
+		"calc.toy":      calc,
+		"calc_test.toy": ". ./calc.toy\ntest_sub() {\n\tsub 5 3\n}\ntest_sub_again() {\n\tsub 4 1\n}\n",
 	})
-	sub := lang.Mutant{ID: "sub", File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a - b\n+\treturn a + b\n"}
-	if err := covcache.SaveKillers(root, map[string][2]string{"sub": {"example.com/calc", "TestSub"}}); err != nil {
+	sub := lang.Mutant{ID: "sub", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 - $2))\n+:\n"}
+	if err := covcache.SaveKillers(root, map[string][2]string{"sub": {".", "test_sub"}}); err != nil {
 		t.Fatal(err)
 	}
 
-	left, _, problem := DetectedBy(golang.Go{}, runner.LoadConfig(), root, map[string]string{"calc.go": calc}, []lang.Mutant{sub})
+	left, _, problem := DetectedBy(toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
 
 	if killer, ok := covcache.LoadKillers(root)["sub"]; problem != "" || len(left) != 1 || ok {
 		t.Errorf("survivors %v, problem %q, stored killer %v; want sub surviving and no killer", left, problem, killer)
 	}
 }
 
+// twoLines is toy whose statement on line 5 starts on line 4, as a Go
+// statement over two lines does: in toy each line is a statement.
+type twoLines struct{ toy.Toy }
+
+func (twoLines) StatementLines([]byte) (map[int]int, error) {
+	return map[int]int{4: 4, 5: 4}, nil
+}
+
 // A mutant on a later line of a statement moves to the statement's first
 // line, where coverage counts it.
 func TestAtStatementMovesToStatementStart(t *testing.T) {
 	t.Parallel()
-	src := "package calc\n\nfunc Add(a, b int) int {\n\treturn add(a,\n\t\tb)\n}\n"
 
-	got := AtStatement(golang.Go{}, []byte(src), lang.Mutant{File: "calc.go", Line: 5})
+	got := AtStatement(twoLines{}, nil, lang.Mutant{File: "calc.toy", Line: 5})
 
 	if got.Line != 4 {
-		t.Errorf("line %d, want 4: the return starts there", got.Line)
+		t.Errorf("line %d, want 4: the statement starts there", got.Line)
 	}
 }
