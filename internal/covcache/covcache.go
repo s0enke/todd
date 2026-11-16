@@ -468,11 +468,32 @@ func Fallback(c Cache, now Tree) []string {
 }
 
 // ImportsChanged says whether a production file of both c and now has other
-// imports: whether that links new code is the dependency tree's question
-// (Q66).
+// imports, or a new one imports a path no old production file of its dir
+// does (#720): whether that links new code is the dependency tree's
+// question (Q66).
 func ImportsChanged(c Cache, now Tree) bool {
 	for p, is := range now.Shapes {
-		if was, ok := c.Tree.Shapes[p]; ok && was.Imports != is.Imports {
+		was, ok := c.Tree.Shapes[p]
+		if ok && was.Imports != is.Imports || !ok && importsNew(c.Tree.Decls, p, now.Decls[p]) {
+			return true
+		}
+	}
+	return false
+}
+
+// importsNew says whether decls, of the file p, import a path no file of
+// p's dir in old does.
+func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
+	used := map[string]bool{}
+	for q, ds := range old {
+		if path.Dir(q) == path.Dir(p) {
+			for _, d := range ds {
+				used[d.Import] = true
+			}
+		}
+	}
+	for _, d := range decls {
+		if d.Import != "" && !used[d.Import] {
 			return true
 		}
 	}
