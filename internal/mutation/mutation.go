@@ -249,17 +249,19 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 // DetectedIn is DetectedBy with the coverage map cov: each mutant meets
 // only the units of cov that ran its statement.
 func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
-	return detectedIn(c, root, mutants, l, files, cov)
+	return detectedIn(l, c, root, files, mutants, func(int) lang.CoverageMap { return cov })
 }
 
-func detectedIn(c runner.Config, root string, mutants []lang.Mutant, l lang.Language, files map[string]string, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+// detectedIn is DetectedIn with each mutant's own coverage map, covOf(i)
+// for mutants[i] (#658).
+func detectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
 	c.FirstFailure = true                        // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
 	fulls := make([]covcache.Plan, len(mutants)) // without the hint: what a check runs before it knows a killer (#349)
 	for i, m := range mutants {
 		at := AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
-		plans[i], fulls[i] = covcache.PlanFor(cov, at, killers[m.ID]), covcache.PlanFor(cov, at, [2]string{})
+		plans[i], fulls[i] = covcache.PlanFor(covOf(i), at, killers[m.ID]), covcache.PlanFor(covOf(i), at, [2]string{})
 	}
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
