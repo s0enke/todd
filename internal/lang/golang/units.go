@@ -125,17 +125,19 @@ func (Go) DepsCommand() []string {
 	return []string{"go", "list", "-e", "-deps", "-test", "-json", "./..."}
 }
 
-// ParseDeps reads go list's JSON stream. The module's own packages are those
-// the pattern matched; a test import of one is matched too, and listed.
-func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
-	type pkg struct {
-		ImportPath, ForTest                    string
-		Match, Deps, TestImports, XTestImports []string
-	}
-	all := map[string]pkg{}
+// listedPackage is one package of go list's JSON stream.
+type listedPackage struct {
+	ImportPath, ForTest                    string
+	Match, Deps, TestImports, XTestImports []string
+}
+
+// listPackages reads go list's JSON stream: each listed package by its
+// import path.
+func listPackages(stdout []byte) (map[string]listedPackage, error) {
+	all := map[string]listedPackage{}
 	d := json.NewDecoder(bytes.NewReader(stdout))
 	for {
-		var p pkg
+		var p listedPackage
 		err := d.Decode(&p)
 		if errors.Is(err, io.EOF) {
 			break
@@ -144,6 +146,16 @@ func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
 			return nil, err
 		}
 		all[p.ImportPath] = p
+	}
+	return all, nil
+}
+
+// ParseDeps reads go list's JSON stream. The module's own packages are those
+// the pattern matched; a test import of one is matched too, and listed.
+func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
+	all, err := listPackages(stdout)
+	if err != nil {
+		return nil, err
 	}
 	out := map[string][]string{}
 	for name, p := range all {
@@ -161,6 +173,24 @@ func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
 			deps = append(deps, d)
 		}
 		out[name] = deps
+	}
+	return out, nil
+}
+
+// ParseBuildDeps reads the same stream as ParseDeps, but each package of
+// the project lists only what its own build links, not what its tests
+// import (#716).
+func (Go) ParseBuildDeps(stdout []byte) (map[string][]string, error) {
+	all, err := listPackages(stdout)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for name, p := range all {
+		if len(p.Match) == 0 || p.ForTest != "" {
+			continue
+		}
+		out[name] = append([]string{name}, p.Deps...)
 	}
 	return out, nil
 }

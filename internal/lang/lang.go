@@ -154,6 +154,14 @@ type Vendored interface {
 	Vendor() (dir, lock string)
 }
 
+// BuildDeps is an adapter whose package list also says what each package's
+// own build links, apart from what its tests import (#716).
+type BuildDeps interface {
+	// ParseBuildDeps reads DepsCommand's stdout: each package of the
+	// project -> the packages its build links, itself included.
+	ParseBuildDeps(stdout []byte) (map[string][]string, error)
+}
+
 // TestFileEdit is what an edit to a test file changes next to its tests
 // (#298).
 type TestFileEdit struct {
