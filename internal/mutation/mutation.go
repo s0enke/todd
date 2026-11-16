@@ -386,18 +386,25 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 		if o, ok := runner.StoredUnits(l, c, set, full.Rest); ok { // all its units at once, stored before the hint
 			return o.Result == lang.Green, covcache.FirstFailed(full.Among, o.Units), ""
 		}
-		result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
-		if result != lang.Green { // a problem leaves no result
-			return false, covcache.FirstFailed(p.Alone, results), problem
+		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
+		if caught(o) { // a problem leaves no result
+			return false, covcache.FirstFailed(p.Alone, o.Units), problem
 		}
 	}
-	result, results, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
-	return result == lang.Green, covcache.FirstFailed(p.Among, results), problem
+	o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
+	return !caught(o), covcache.FirstFailed(p.Among, o.Units), problem
+}
+
+// caught: a mutant run that is not green caught the mutant, unless no test
+// ran in it (#707): the tests chosen for it are gone, as after a cut.
+func caught(o outcomes.Outcome) bool {
+	return o.Result != lang.Green && o.Cause != "zero-tests"
 }
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a
 // run stored before does not run again, a new one is stored the moment it
-// ends (Q74). A confirmation run (Q89) takes none and runs alone.
+// ends (Q74). A confirmation run (Q89) takes none and runs alone. A run in
+// which no test ran caught nothing: Green (#707).
 func MutantResult(problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
 	oc := c.Outcomes.Start(c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
@@ -408,8 +415,12 @@ func MutantResult(problems []string, i int, l lang.Language, c runner.Config, ro
 	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {
 		return runner.UnitsRun(l, c, root, set, units(m))
 	})
-	oc.Put(set, command, outcomes.Outcome{Result: r, Cause: cause, Units: results})
+	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
+	oc.Put(set, command, o)
 	problems[i] = problem
+	if !caught(o) {
+		return lang.Green
+	}
 	return r
 }
 

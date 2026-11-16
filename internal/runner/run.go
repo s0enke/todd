@@ -202,16 +202,17 @@ func UnitsOutcomeCommand(l lang.Language, c Config, units []lang.Unit) outcomes.
 
 // UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a
 // run stored before does not run again, a new one is stored the moment it
-// ends (Q74).
-func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string, units []lang.Unit) (lang.Result, map[[2]string]bool, string) {
+// ends (Q74). The outcome says why a result is amber (#707).
+func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string, units []lang.Unit) (outcomes.Outcome, string) {
 	if o, ok := StoredUnits(l, c, set, units); ok {
-		return o.Result, o.Units, ""
+		return o, ""
 	}
 	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {
 		return UnitsRun(l, c, root, set, units)
 	})
-	c.Outcomes.Start(c).Put(set, UnitsOutcomeCommand(l, c, units), outcomes.Outcome{Result: r, Cause: cause, Units: results})
-	return r, results, problem
+	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
+	c.Outcomes.Start(c).Put(set, UnitsOutcomeCommand(l, c, units), o)
+	return o, problem
 }
 
 // UnitsResult is result.Of for only these test units, or all if nil,

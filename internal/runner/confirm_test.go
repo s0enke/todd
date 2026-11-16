@@ -40,17 +40,17 @@ func TestConfirmRunsPastTheStore(t *testing.T) {
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
 	units := []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
 
-	first, _, _ := UnitsOutcome(k, c, root, nil, units)
-	stored, _, _ := UnitsOutcome(k, c, root, nil, units)
+	first, _ := UnitsOutcome(k, c, root, nil, units)
+	stored, _ := UnitsOutcome(k, c, root, nil, units)
 	c.Confirm = true
-	confirmed, _, _ := UnitsOutcome(k, c, root, nil, units)
+	confirmed, _ := UnitsOutcome(k, c, root, nil, units)
 	c.Confirm = false
 	if err := os.Remove(k.marker); err != nil { // a run now would fail
 		t.Fatal(err)
 	}
-	next, _, _ := UnitsOutcome(k, c, root, nil, units)
+	next, _ := UnitsOutcome(k, c, root, nil, units)
 
-	if first != lang.Red || stored != lang.Red || confirmed != lang.Green || next != lang.Green {
+	if first.Result != lang.Red || stored.Result != lang.Red || confirmed.Result != lang.Green || next.Result != lang.Green {
 		t.Errorf("runs %v, %v, confirmed %v, next %v; want red, the stored red, green, the stored green", first, stored, confirmed, next)
 	}
 }
