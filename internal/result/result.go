@@ -122,7 +122,7 @@ func TestOnly(l lang.Language, root, base string, files map[string]string) bool 
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := covcache.LoadHead(root); ok {
 		if now, err := covcache.Scan(shadow, l); err == nil {
-			return covcache.Affected(cached, now, func() map[string][]string { return packageDeps(l, c, shadow) })
+			return covcache.AffectedBy(cached, now, func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) })
 		}
 	}
 	return nil
@@ -137,4 +137,24 @@ func packageDeps(l lang.Language, c runner.Config, dir string) map[string][]stri
 		return nil
 	}
 	return deps
+}
+
+// splitDeps is packageDeps and, from the same run, what each package's own
+// build links, for a lang.BuildDeps adapter (#716); for another, the test
+// deps stand for both. nil, nil if either cannot be listed.
+func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[string][]string) {
+	stdout, _, _, err := c.Run(dir, c.TestTimeout, l.DepsCommand())
+	test, perr := l.ParseDeps(stdout)
+	if err != nil || perr != nil {
+		return nil, nil
+	}
+	b, ok := l.(lang.BuildDeps)
+	if !ok {
+		return test, test
+	}
+	build, err = b.ParseBuildDeps(stdout)
+	if err != nil {
+		return nil, nil
+	}
+	return test, build
 }
