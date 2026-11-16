@@ -286,7 +286,11 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			// whole
 			wt, ok := c.Tree.Tests[p]
 			nt, parsed := now.Tests[p]
-			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wt.Decls, nt.Decls)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wt.Decls, nt.Decls, !inOld, imported(c.Tree.Tests, p)) {
+			wd, nd := wt.Decls, nt.Decls
+			if maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports link nothing new (#731)
+				wd, nd = withoutImports(wd), withoutImports(nd)
+			}
+			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
 				for name, src := range nt.Tests {
 					if wt.Tests[name] != src {
 						tests[[2]string{pkg, name}] = true
@@ -406,6 +410,32 @@ func importsOf(decls []lang.Decl) map[string]bool {
 		paths[d.Import] = true
 	}
 	return paths
+}
+
+// withoutImports are decls but their imports; nil stays nil, a list the
+// adapter could not give.
+func withoutImports(decls []lang.Decl) []lang.Decl {
+	return slices.DeleteFunc(slices.Clone(decls), func(d lang.Decl) bool { return d.Import != "" })
+}
+
+// linked are the paths the files of dir import in t, tests and production
+// code alike: what dir's test binary imports directly (#731).
+func linked(t Tree, dir string) map[string]bool {
+	used := map[string]bool{}
+	add := func(q string, ds []lang.Decl) {
+		for _, d := range ds {
+			if d.Import != "" && path.Dir(q) == dir {
+				used[d.Import] = true
+			}
+		}
+	}
+	for q, ds := range t.Decls {
+		add(q, ds)
+	}
+	for q, f := range t.Tests {
+		add(q, f.Decls)
+	}
+	return used
 }
 
 // kept says whether is still has each test of was.
