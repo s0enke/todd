@@ -475,6 +475,18 @@ func ImportsChanged(c Cache, now Tree) bool {
 // only when needed; empty for none, nil for all: no usable map or package
 // list.
 func Affected(c Cache, now Tree, deps func() map[string][]string) []lang.Unit {
+	return AffectedBy(c, now, func() (map[string][]string, map[string][]string) {
+		d := deps()
+		return d, d
+	})
+}
+
+// AffectedBy is Affected with each package's build deps apart from its
+// test deps: for a package the map cannot answer for, the units that ran an
+// importer's code run only when the importer's own build links it, not
+// only its tests (#716). A package that links other packages than at HEAD
+// (Q66) still runs them: Cache.Deps holds test deps only.
+func AffectedBy(c Cache, now Tree, deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
@@ -492,18 +504,25 @@ func Affected(c Cache, now Tree, deps func() map[string][]string) []lang.Unit {
 	if len(fallback) == 0 && !ImportsChanged(c, now) {
 		return stale
 	}
-	listed := deps()
+	listed, build := deps()
 	if listed == nil {
 		return nil
 	}
+	links := func(deps []string) bool {
+		return slices.ContainsFunc(deps, func(d string) bool { return slices.Contains(fallback, d) })
+	}
 	for _, pkg := range slices.Sorted(maps.Keys(listed)) {
 		relinked := !slices.Equal(set(listed[pkg]), set(c.Deps[pkg])) // links other packages than at HEAD (Q66)
-		if relinked || slices.ContainsFunc(listed[pkg], func(d string) bool { return slices.Contains(fallback, d) }) {
-			stale = append(stale, lang.Unit{Package: pkg})
-			for _, u := range c.Map.Units { // a test may run it as a child, outside the import graph (#194)
-				if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return path.Dir(b.File) == c.Map.Packages[pkg] }) {
-					stale = append(stale, u)
-				}
+		if !relinked && !links(listed[pkg]) {
+			continue
+		}
+		stale = append(stale, lang.Unit{Package: pkg})
+		if !relinked && !links(build[pkg]) {
+			continue
+		}
+		for _, u := range c.Map.Units { // a test may run it as a child, outside the import graph (#194)
+			if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return path.Dir(b.File) == c.Map.Packages[pkg] }) {
+				stale = append(stale, u)
 			}
 		}
 	}
