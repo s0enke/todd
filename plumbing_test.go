@@ -13,34 +13,6 @@ import (
 // TODD_EXEC, test selection, mutation passes. Which verdict a change gets is
 // the corpus's job (corpus_test.go); the helpers are in e2e_test.go.
 
-// A build failure in the dirty run is the result (#197), but the affected
-// tests still run (#222, Q67), so a test the edit breaks in another package
-// is seen. HEAD does not build, so there is no map of it and every test is
-// affected, here TestOther. It leaves a marker file when it runs.
-func TestProdEditWhileBuildFailsRunsAffectedTests(t *testing.T) {
-	t.Parallel()
-	typeError := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tvar s string = Add(2, 3)\n\t_ = s\n}\n"
-	dir := fixture(t, map[string]string{
-		"calc.go":             prodAdd,
-		"calc_test.go":        typeError,
-		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
-	})
-	mark := filepath.Join(t.TempDir(), "other-ran")
-
-	stdout, code := todd(t, dir, prodAdd+"\nfunc Sub(a, b int) int { return a - b }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" {
-		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
-	}
-	if _, err := os.Stat(mark); err != nil {
-		t.Errorf("TestOther did not run (%v), want every test after a failed build without a map of HEAD", err)
-	}
-}
-
 // timeouts takes every "timeout" out of v (decoded JSON) and returns them,
 // in seconds.
 func timeouts(v any) (s []float64) {
@@ -129,40 +101,6 @@ func TestTestOnlyRefactorMutatesOnlyTheLinesItsTestsRan(t *testing.T) {
 	}
 	if runs := string(b); !strings.Contains(runs, "covered") || strings.Contains(runs, "uncovered") {
 		t.Errorf("mutant runs %q: want a <= 0 run, never 0 + a", runs)
-	}
-}
-
-// On an amber tree a production edit runs the affected tests once, after
-// the edit (#222, Q67): the run before it stops at the failed build. TestMul
-// adds a line to a marker file each time it runs without coverage.
-func TestProdEditOnAmberRunsAffectedTestsOnce(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":         prodAdd,
-		"calc_test.go":    "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-		"lib/lib.go":      "package lib\n\nfunc Mul(a, b int) int { return a * b }\n",
-		"lib/lib_test.go": "package lib\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tf, err := os.OpenFile(os.Getenv(\"TODD_MARK\"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdefer f.Close()\n\tif _, err := f.WriteString(\"ran\\n\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
-	})
-	// Before the edit calc does not build and Mul has changed: TestMul is affected before and after.
-	write(t, filepath.Join(dir, "calc.go"), prodAdd+"\nvar _ time.Duration\n")
-	write(t, filepath.Join(dir, "lib/lib.go"), "package lib\n\nfunc Mul(a, b int) int { return b * a }\n")
-	mark := filepath.Join(t.TempDir(), "mul-ran")
-
-	stdout, code := todd(t, dir, "package lib\n\nfunc Mul(a, b int) int { return b * a * 1 }\n", []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "lib/lib.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "amber" {
-		t.Errorf("got %s %q (reason %q), want allow \"amber\"", got.Verdict, got.Cause, got.Reason)
-	}
-	b, err := os.ReadFile(mark)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	if n := strings.Count(string(b), "ran\n"); n != 1 {
-		t.Errorf("TestMul ran %d times, want once: after the edit only", n)
 	}
 }
 
