@@ -6,12 +6,12 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// emptyOnTimeout is Go whose coverage map run sleeps past any limit and
+// emptyOnTimeout is toy whose coverage map run sleeps past any limit and
 // whose parse reads no output as an empty map, without an error.
-type emptyOnTimeout struct{ golang.Go }
+type emptyOnTimeout struct{ toy.Toy }
 
 func (emptyOnTimeout) Units(time.Duration, []lang.Unit) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"sleep", "5"}}
@@ -25,7 +25,7 @@ func (emptyOnTimeout) ParseUnits([]byte) (lang.CoverageMap, error) {
 // printed parses (#615): the map is all or nothing.
 func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 	c := LoadConfig()
 	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
 

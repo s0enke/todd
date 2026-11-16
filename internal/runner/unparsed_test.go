@@ -9,12 +9,12 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// loggedUnits is Go whose units run only appends to log.
+// loggedUnits is toy whose units run only appends to log.
 type loggedUnits struct {
-	golang.Go
+	toy.Toy
 	log string
 }
 
@@ -26,7 +26,7 @@ func (k loggedUnits) Units(time.Duration, []lang.Unit) *lang.Analysis {
 // problem, and no map is built (#640).
 func TestCoverageMapUnparsedFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n\nfunc ("})
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n"})
 	k := loggedUnits{log: filepath.Join(t.TempDir(), "runs")}
 
 	_, _, problem := CoverageMap(k, ConfigFrom(nil), root, nil)
