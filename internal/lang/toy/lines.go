@@ -10,7 +10,8 @@ import (
 // ChangedFuncs names the functions of src that hold a changed line, or nil
 // for the whole package: a change outside any function.
 func (Toy) ChangedFuncs(src []byte, changed map[int]bool) ([]string, error) {
-	funcs, _, _ := parse(src)
+	shape, _ := Toy{}.Shape(src) // unparsed: the functions it closes
+	funcs := shape.Funcs
 	names := map[string]bool{}
 	for l := range changed {
 		name, ok := funcAt(funcs, l)
@@ -35,7 +36,8 @@ func funcAt(funcs map[string]lang.Func, l int) (string, bool) {
 // StatementLines maps each body line of a function to itself: in toy, each
 // line is a statement of its own.
 func (Toy) StatementLines(src []byte) (map[int]int, error) {
-	funcs, _, _ := parse(src)
+	shape, _ := Toy{}.Shape(src) // unparsed: the functions it closes
+	funcs := shape.Funcs
 	lines := map[int]int{}
 	for _, f := range funcs {
 		for l := f.From + 1; l < f.To; l++ {

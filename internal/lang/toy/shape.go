@@ -1,6 +1,7 @@
 package toy
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -8,32 +9,33 @@ import (
 
 // Shape is a production file's functions and the rest, its skeleton.
 func (Toy) Shape(src []byte) (lang.Shape, error) {
-	funcs, skeleton, _ := parse(src)
-	return lang.Shape{Skeleton: skeleton, Funcs: funcs}, nil
+	funcs, skeleton, _, err := parse(src)
+	return lang.Shape{Skeleton: skeleton, Funcs: funcs}, err
 }
 
 // Tests are a test file's test_ functions.
 func (Toy) Tests(src []byte) (map[string]string, error) {
-	funcs, _, _ := parse(src)
+	funcs, _, _, err := parse(src)
 	tests := map[string]string{}
 	for name, f := range funcs {
 		if isTest(name) {
 			tests[name] = f.Body
 		}
 	}
-	return tests, nil
+	return tests, err
 }
 
 // NonTests is a test file without its tests.
 func (Toy) NonTests(src []byte) (string, error) {
-	_, _, nonTests := parse(src)
-	return nonTests, nil
+	_, _, nonTests, err := parse(src)
+	return nonTests, err
 }
 
 // parse splits toy source by toy's own grammar: a function is a line
-// "name() {" up to the next line "}". skeleton is the rest, nonTests all
-// but the test_ functions.
-func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string) {
+// "name() {" up to the next line "}"; outside functions, a line starting
+// with "#" is a comment, no code. skeleton is the rest, nonTests all but
+// the test_ functions. A function with no "}" does not parse.
+func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, err error) {
 	funcs = map[string]lang.Func{}
 	var name, body string
 	var from, n int
@@ -54,10 +56,16 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string) {
 			name, body, from = head, line, n
 			continue
 		}
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
 		skeleton += line
 		nonTests += line
 	}
-	return funcs, skeleton, nonTests
+	if name != "" {
+		err = errors.New("toy: " + name + " has no closing }")
+	}
+	return funcs, skeleton, nonTests, err
 }
 
 // isTest says whether the function name is a test's.
