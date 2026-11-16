@@ -8,28 +8,28 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// parsingGo is Go that parses through the exec prefix (lang.Parser): its
+// parsingToy is toy that parses through the exec prefix (lang.Parser): its
 // parse command keeps its stdin in log and prints it back, and the sources
-// it reads parse as Go's.
-type parsingGo struct {
-	golang.Go
+// it reads parse as toy's.
+type parsingToy struct {
+	toy.Toy
 	log string
 }
 
-func (k parsingGo) ParseCommand() []string {
+func (k parsingToy) ParseCommand() []string {
 	return []string{"sh", "-c", `tee -a "$1"`, "sh", k.log}
 }
 
-func (parsingGo) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
+func (parsingToy) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
 	var sources map[string]string
 	if err := json.Unmarshal(stdout, &sources); err != nil {
 		return nil, err
 	}
-	g := golang.Go{}
+	g := toy.Toy{}
 	parses := map[string]lang.Parsed{}
 	for k, src := range sources {
 		shape, err := g.Shape([]byte(src))
@@ -49,9 +49,9 @@ func (parsingGo) ParseSources(stdout []byte) (map[string]lang.Parsed, error) {
 // project root (TODD_ROOT): here the exec prefix fails without it.
 func TestCheckTreeParsesThroughExecPrefix(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": treeMod, "calc.go": treeAdd("a + b"), "calc_test.go": treeTest})
-	fixture.WriteFile(t, filepath.Join(root, "calc.go"), treeAdd("b + a"))
-	l := parsingGo{log: filepath.Join(t.TempDir(), "stdin")}
+	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2"), "calc_test.toy": toyTreeTest})
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), toyTreeAdd("$2 + $1"))
+	l := parsingToy{log: filepath.Join(t.TempDir(), "stdin")}
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
 	fixture.WriteFile(t, prefix, "#!/bin/sh\n[ -n \"$TODD_ROOT\" ] || exit 9\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
