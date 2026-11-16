@@ -2,22 +2,11 @@ package check
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// PrintResult prints the test result of the project at dir as JSON. The
-// tests run in a shadow copy, so the analysis never touches the project.
-// A problem goes to stderr as the hook's reason, exit 1.
-func PrintResult(l lang.Language, c runner.Config, dir string) {
-	if problem := Result(l, c, dir); problem != "" {
-		fmt.Fprintln(os.Stderr, "todd-error: "+problem)
-		os.Exit(1)
-	}
-}
 
 // Result prints the test result of the project at dir as JSON on stdout.
 // The tests run in a shadow copy, so the analysis never touches the
