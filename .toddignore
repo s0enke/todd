@@ -1,6 +1,9 @@
 # Files no test of todd reads. Changed, they made the coverage map rerun
 # the root package whole (research/last-checked-tree-spike.md, #676).
-.claude/
+# e2e_test.go reads .claude/settings.json. A file under a listed dir
+# cannot be re-included, so the dir's entries are listed instead.
+.claude/*
+!.claude/settings.json
 .scratch/
 docs/
 research/
