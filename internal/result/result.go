@@ -122,7 +122,7 @@ func TestOnly(l lang.Language, root, base string, files map[string]string) bool 
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := covcache.LoadHead(root); ok {
 		if now, err := covcache.Scan(shadow, l); err == nil {
-			return covcache.AffectedBy(cached, now, func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) })
+			return covcache.Affected(cached, now, func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) })
 		}
 	}
 	return nil

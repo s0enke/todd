@@ -466,27 +466,12 @@ func ImportsChanged(c Cache, now Tree) bool {
 	return false
 }
 
-// Affected are the units of c that the code in now may affect: the stale
-// units, the failed ones (they count as running everything), and for each
-// package whose tests build a package the map cannot answer for, or that
-// links other packages than at HEAD, its tests whole plus the units that
-// ran its code (a program run as a child, #194), none of a package that
-// runs whole (#473) (ADR 0007, Q66). deps lists the dependency tree of now,
-// only when needed; empty for none, nil for all: no usable map or package
-// list.
-func Affected(c Cache, now Tree, deps func() map[string][]string) []lang.Unit {
-	return AffectedBy(c, now, func() (map[string][]string, map[string][]string) {
-		d := deps()
-		return d, d
-	})
-}
-
-// AffectedBy is Affected with each package's build deps apart from its
+// Affected is Affected with each package's build deps apart from its
 // test deps: for a package the map cannot answer for, the units that ran an
 // importer's code run only when the importer's own build links it, not
 // only its tests (#716). A package that links other packages than at HEAD
 // (Q66) still runs them: Cache.Deps holds test deps only.
-func AffectedBy(c Cache, now Tree, deps func() (test, build map[string][]string)) []lang.Unit {
+func Affected(c Cache, now Tree, deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
