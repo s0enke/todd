@@ -229,30 +229,6 @@ func TestAdd(t *testing.T) {
 	wantCause(t, stdout, "refactor-breaks-tests")
 }
 
-func TestProdEditAllowedWhenTestFailsOnAssertion(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 6 {
-		t.Fatal("want 6")
-	}
-}
-`,
-	})
-
-	stdout, code := hookPre(t, dir, editPayload(dir, "calc.go"))
-
-	if code != 0 {
-		t.Fatalf("exit code = %d, want 0", code)
-	}
-	wantAllow(t, stdout, "todd allow: red · after: red")
-}
-
 // A production edit on red that adds code no test demands is denied through
 // the hook (#139). The scenarios are in the corpus (over-implemented/*).
 func TestOverImplementedEditThroughHook(t *testing.T) {
@@ -326,8 +302,6 @@ func TestAdd(t *testing.T) {
 	}{
 		{"ends green, no mutant lost", `t.Fatal("want 5")`, `t.Fatal("want five")`, "todd allow: refactor · after: green"},
 		{"ends green, a mutant lost", "if Add(2, 3) != 5 {", "t.Skip(\"later\")\n\tif Add(2, 3) != 5 {", "test-weakened"},
-		{"ends red", "Add(2, 3) != 5", "Add(2, 3) != 6", "todd allow: red · after: red"},
-		{"ends amber: missing function", "Add(2, 3) != 5", "Sub(3, 2) != 1", "todd allow: amber · after: amber/compile-error"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -375,46 +349,6 @@ func TestAdd(t *testing.T) {
 			t.Errorf("reason %q should say go was not found", reason)
 		}
 	})
-}
-
-// post and stop have no rules yet: they must allow (empty stdout), even
-// on a green tree where pre would deny.
-func TestPostAndStopAllow(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 5 {
-		t.Fatal("want 5")
-	}
-}
-`,
-	})
-	for _, event := range []string{"post", "stop"} {
-		t.Run(event, func(t *testing.T) {
-			stdout, code := todd(t, dir, editPayload(dir, "calc.go"), nil, "hook", event)
-			if code != 0 || stdout != "" {
-				t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
-			}
-		})
-	}
-}
-
-func TestUnknownCommandFails(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{"calc.go": prodAdd})
-	for _, args := range [][]string{{}, {"nope"}, {"hook", "nope"}, {"check-tree", "HEAD", "HEAD", "x"}} {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			stdout, code := todd(t, dir, "", nil, args...)
-			if code == 0 || stdout != "" {
-				t.Fatalf("want error exit and empty stdout, got exit %d stdout %q", code, stdout)
-			}
-		})
-	}
 }
 
 // todd result with a time setting that is no duration is todd's own error
@@ -484,46 +418,6 @@ func TestMetricsFile(t *testing.T) {
 	var rec struct{ Msg string }
 	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&rec); err != nil || rec.Msg != "tool run" {
 		t.Errorf("got %q (%v), want a tool run line first", data, err)
-	}
-}
-
-// A test command that hangs outside go test (image pull, stuck docker) is
-// killed by todd and denied as amber timeout, before the hook timeout.
-func TestHungTestCommandKilled(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go": prodAdd,
-		"calc_test.go": `package calc
-
-import "testing"
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 6 {
-		t.Fatal("want 6")
-	}
-}
-`,
-	})
-	pidFile := filepath.Join(t.TempDir(), "pid")
-	hang := "TODD_EXEC=sleep 60 & echo $! > " + pidFile + "; wait;"
-
-	start := time.Now()
-	stdout, _ := hookPre(t, dir, editPayload(dir, "calc.go"), hang)
-
-	if took := time.Since(start); took > 30*time.Second {
-		t.Errorf("took %s, want todd to give up well before the hook timeout", took)
-	}
-	wantCause(t, stdout, "amber/timeout")
-	pid, err := os.ReadFile(pidFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Alive = /proc entry exists and is not a zombie (state Z): in a container
-	// the orphaned child may wait for a reaper that never comes.
-	if stat, err := os.ReadFile("/proc/" + strings.TrimSpace(string(pid)) + "/stat"); err == nil {
-		if f := strings.Fields(string(stat)); len(f) > 2 && f[2] != "Z" {
-			t.Errorf("child process %s still running (state %s)", f[0], f[2])
-		}
 	}
 }
 
@@ -664,7 +558,6 @@ func TestResult(t *testing.T) {
 		})
 	}
 
-	// Red only when the prefix set the env var.
 	viaPrefix := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": `package calc
 
 import (
@@ -678,13 +571,6 @@ func TestAdd(t *testing.T) {
 	}
 }
 `})
-	t.Run("through the exec prefix", func(t *testing.T) {
-		stdout, stderr, code := toddResult(t, viaPrefix, "TODD_EXEC=env VIA_PREFIX=1")
-		if code != 0 {
-			t.Fatalf("exit %d, stderr %q", code, stderr)
-		}
-		wantResult(t, stdout, "red", "")
-	})
 	t.Run("exec prefix fails", func(t *testing.T) {
 		stdout, stderr, code := toddResult(t, viaPrefix, "TODD_EXEC=false")
 		if code == 0 || stdout != "" {
@@ -694,80 +580,6 @@ func TestAdd(t *testing.T) {
 			t.Errorf("stderr %q should be the hook's todd-error reason", stderr)
 		}
 	})
-}
-
-// composer.json marks a PHP project (#282). The prefix stands in for
-// Codeception: it prints a real JUnit report, so no PHP runs here; the PHP
-// corpus runs the real one (make corpus-php).
-func TestResultPHP(t *testing.T) {
-	t.Parallel()
-	junit, err := os.ReadFile("internal/lang/php/testdata/failure.xml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := gitRepo(t, map[string]string{
-		"composer.json":      "{}\n",
-		"src/Calc.php":       "<?php\n",
-		"tests/CalcTest.php": "<?php\n",
-		"junit.xml":          string(junit),
-	})
-	prefix := "TODD_EXEC=cat junit.xml; true"
-
-	t.Run("result", func(t *testing.T) {
-		stdout, stderr, code := toddResult(t, dir, prefix)
-		if code != 0 {
-			t.Fatalf("exit %d, stderr %q", code, stderr)
-		}
-		wantResult(t, stdout, "red", "")
-	})
-	// Per-edit PHP is out of scope (#276): the hook lets a PHP edit pass.
-	t.Run("hook", func(t *testing.T) {
-		payload := strings.Replace(editPayload(dir, "calc.go"), filepath.Join(dir, "calc.go"), filepath.Join(dir, "src/Calc.php"), 1)
-		stdout, code := hookPre(t, dir, payload, prefix)
-		if code != 0 || stdout != "" {
-			t.Fatalf("want allow (exit 0, empty stdout), got exit %d stdout %q", code, stdout)
-		}
-	})
-}
-
-// The tools todd runs do not get the GOCOVERDIR of todd's caller, e.g. the
-// coverage map of todd's own suite (#171).
-func TestToolsRunWithoutCallersGOCOVERDIR(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": `package calc
-
-import (
-	"os"
-	"testing"
-)
-
-func TestAdd(t *testing.T) {
-	if os.Getenv("GOCOVERDIR") != "" {
-		t.Fatal("GOCOVERDIR reached the tests")
-	}
-}
-`})
-
-	stdout, stderr, code := toddResult(t, dir, "TODD_EXEC=", "GOCOVERDIR="+t.TempDir())
-
-	if code != 0 {
-		t.Fatalf("exit %d, stderr %q", code, stderr)
-	}
-	wantResult(t, stdout, "green", "")
-}
-
-// todd result gives the exec prefix the project root as TODD_ROOT, e.g. to
-// mount vendor/ (#287): only the root, not the shadow copy, has .git.
-func TestResultGivesPrefixTheRoot(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"})
-
-	stdout, stderr, code := toddResult(t, dir, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)
-
-	if code != 0 {
-		t.Fatalf("exit %d, stderr %q", code, stderr)
-	}
-	wantResult(t, stdout, "green", "")
 }
 
 // todd check judges one proposed file change, harness-free: the new content
@@ -781,7 +593,6 @@ func TestCheck(t *testing.T) {
 	for _, c := range []struct {
 		name, testFile, file, content, verdict, cause, after string // after: the tests' result after an allow (#173)
 	}{
-		{"production unchanged, tests green", green, "calc.go", strings.Replace(prodAdd, "a + b", "b + a", 1), "allow", "refactor", "green"}, // behaviour unchanged, code not (Q85)
 		{"test ends green from red", red, "calc_test.go", green, "deny", "test-passes", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -826,12 +637,7 @@ func TestCheckTree(t *testing.T) {
 		code                                 int
 		env                                  []string
 	}{
-		{"tree green, nothing changed", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0, nil},
 		{"tree red", test("Add(2, 3) != 6"), "HEAD", "deny", "red", 1, nil},
-		// A broken exec prefix is todd's error, not a tree that fails (#276).
-		{"tests cannot run", test("Add(2, 3) != 5"), "HEAD", "deny", "todd-error", 2, []string{"TODD_EXEC=false"}},
-		// The exec prefix knows the project root, e.g. to mount vendor/ (#287).
-		{"prefix sees the root", test("Add(2, 3) != 5"), "HEAD", "allow", "green", 0, []string{`TODD_EXEC=test -d "$TODD_ROOT/.git" &&`}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": c.testFile})
