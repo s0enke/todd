@@ -11,8 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-const pinsAdd = "\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-
 // Result prints a green project's result as JSON on stdout (#654): the
 // tests run in a shadow copy, with the project root as TODD_ROOT, which
 // only the root has .git in (#287).

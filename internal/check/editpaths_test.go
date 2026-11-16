@@ -13,15 +13,15 @@ import (
 // outside the project is todd's own error, both before any run.
 func TestCheckEditOfOtherOrOutsideFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": treeMod, "calc.go": treeAdd("a + b")})
+	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2")})
 
 	other := Check(toy.Toy{}, runner.LoadConfig(), root, "README.md", "# calc\n")
-	outside := Check(toy.Toy{}, runner.LoadConfig(), root, "../x.go", treeAdd("a + b"))
+	outside := Check(toy.Toy{}, runner.LoadConfig(), root, "../x.toy", toyTreeAdd("$1 + $2"))
 
 	if other.Verdict != "allow" || other.Cause != "other" {
 		t.Errorf("README.md: got %+v, want allow other", other)
 	}
 	if outside.Verdict != "deny" || outside.Cause != "todd-error" || !strings.Contains(outside.Reason, "not inside the project") {
-		t.Errorf("../x.go: got %+v, want deny todd-error, not inside the project", outside)
+		t.Errorf("../x.toy: got %+v, want deny todd-error, not inside the project", outside)
 	}
 }
