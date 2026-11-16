@@ -53,6 +53,10 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 				continue
 			}
 			src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
+			// cov is of root's tree with file's edit (#620): file's lines are content's, not the disk's.
+			if f == filepath.Clean(file) {
+				src = []byte(content)
+			}
 			names, _ := l.ChangedFuncs(src, lines)
 			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
 				top, _, _ := strings.Cut(u.Test, "/")
