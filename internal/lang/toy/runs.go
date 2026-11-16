@@ -3,6 +3,8 @@ package toy
 import (
 	"strings"
 	"time"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // run is toy's test runner, an sh script: for each _test.toy file, each
@@ -20,6 +22,21 @@ done`
 // NamedTestsCommand runs only the named tests, in any test file; none if
 // it names none.
 func (Toy) NamedTestsCommand(limit time.Duration, tests []string) []string {
+	return named(tests)
+}
+
+// UnitsCommand runs the tests of units; none if none. The limit is not
+// passed on: todd's own run timeout stops it.
+func (Toy) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	var tests []string
+	for _, u := range units {
+		tests = append(tests, u.Test)
+	}
+	return named(tests)
+}
+
+// named runs the named tests; none if none.
+func named(tests []string) []string {
 	if len(tests) == 0 {
 		return []string{"true"}
 	}
