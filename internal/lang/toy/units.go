@@ -20,13 +20,11 @@ tracing() { exec 3>"$toy_trace/$t"; BASH_XTRACEFD=3; set -x; }
 traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$t" | sort -u; echo "took $((${EPOCHREALTIME/./} - ${s/./}))"; }`
 
 // Units is the coverage map's run: the test runner, traced, for every
-// test, or only for the tests of only.
+// test, or only for the tests of only (all of them for a unit of the
+// whole package).
 func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
-	argv := []string{"bash", "-c", trace + "\n" + run, "bash"}
-	for _, u := range only {
-		argv = append(argv, u.Test)
-	}
-	return &lang.Analysis{Argv: argv}
+	tests, _ := testsOf(only)
+	return &lang.Analysis{Argv: append([]string{"bash", "-c", trace + "\n" + run, "bash"}, tests...)}
 }
 
 // ParseUnits reads the coverage map's run: a test ran the lines of the ran
