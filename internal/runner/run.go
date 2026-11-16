@@ -276,35 +276,47 @@ func UnitsMap(l lang.Language, c Config, root string, files map[string]string) (
 // at the test timeout. The map is cached (#145): only the units the
 // changes since the cached map may affect run again.
 func CoverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
+	m, _, timedOut, problem = CoverageRun(l, c, root, files, nil, false)
+	return m, timedOut, problem
+}
+
+// CoverageRun is CoverageMap that also runs units, every unit if all, in
+// the same run as the map's stale units, each once (Q91, #548). ran are
+// the units this run gave results for: their pass or fail is the tree's.
+// A run killed at the test timeout is timedOut with a problem.
+func CoverageRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
 	shadow, problem := ShadowWith(root, files, VendorOf(l)...)
 	if problem != "" {
-		return lang.CoverageMap{}, false, problem
+		return lang.CoverageMap{}, nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	now, err := covcache.Scan(shadow, l)
 	if err != nil {
-		return lang.CoverageMap{}, false, "todd could not read the shadow copy (" + err.Error() + ")"
+		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
-	cached, ok := covcache.Load(root)
-	var only []lang.Unit
-	if ok {
-		stale, all := covcache.Stale(cached, now)
-		if !all && len(stale) == 0 {
-			m := covcache.Moved(cached.Map, cached.Tree, now)
-			_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
-			return m, false, ""
-		}
-		if !all {
-			only = stale
-		}
+	cached, _ := covcache.Load(root)           // none yet: Stale says every unit
+	only := append([]lang.Unit(nil), units...) // never the caller's array
+	if !all {
+		stale, every := covcache.Stale(cached, now)
+		all = every
+		only = append(only, stale...)
 	}
-	a := l.Units(c.TestTimeout, only)
+	if !all && len(only) == 0 {
+		m := covcache.Moved(cached.Map, cached.Tree, now)
+		_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
+		return m, nil, false, ""
+	}
+	if all {
+		only = nil
+	}
+	a := l.Units(c.TestTimeout, once(only))
 	werr := WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	cov, perr := l.ParseUnits(stdout)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		return lang.CoverageMap{}, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
+		return lang.CoverageMap{}, nil, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
 	}
+	ran = cov.Units
 	if only != nil {
 		var whole []string // packages re-run whole
 		for _, u := range only {
@@ -315,7 +327,20 @@ func CoverageMap(l lang.Language, c Config, root string, files map[string]string
 		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
-	return cov, false, ""
+	return cov, ran, false, ""
+}
+
+// once is units without repeats, in their order.
+func once(units []lang.Unit) []lang.Unit {
+	var out []lang.Unit
+	seen := map[[2]string]bool{}
+	for _, u := range units {
+		if k := [2]string{u.Package, u.Test}; !seen[k] {
+			seen[k] = true
+			out = append(out, u)
+		}
+	}
+	return out
 }
 
 // Tests is testResult and the test command's stdout.
