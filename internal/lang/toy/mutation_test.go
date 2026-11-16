@@ -9,7 +9,8 @@ import (
 
 // The mutation run removes each body line of the given functions (all if
 // none) in turn, replacing it with ":", runs the tests, and reports the
-// mutant killed when a test fails, else survived. The file is restored.
+// mutant killed when a test fails, else survived, with the line it
+// removed, as it was. The file is restored.
 func TestMutation(t *testing.T) {
 	calc := "add() {\n\techo $(($1 + $2))\n}\npad() {\n\tx=$1\n\techo \"$1\"\n}\n"
 	for _, c := range []struct {
@@ -17,9 +18,9 @@ func TestMutation(t *testing.T) {
 		funcs  []string
 		report string
 	}{
-		{"all", nil, "killed calc.toy 2\nsurvived calc.toy 5\nkilled calc.toy 6\n"},
-		{"only pad", []string{"pad"}, "survived calc.toy 5\nkilled calc.toy 6\n"},
-		{"only add", []string{"add"}, "killed calc.toy 2\n"},
+		{"all", nil, "killed calc.toy 2 \techo $(($1 + $2))\nsurvived calc.toy 5 \tx=$1\nkilled calc.toy 6 \techo \"$1\"\n"},
+		{"only pad", []string{"pad"}, "survived calc.toy 5 \tx=$1\nkilled calc.toy 6 \techo \"$1\"\n"},
+		{"only add", []string{"add"}, "killed calc.toy 2 \techo $(($1 + $2))\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()

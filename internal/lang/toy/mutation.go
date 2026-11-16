@@ -1,13 +1,21 @@
 package toy
 
+import (
+	"strconv"
+	"strings"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
 // report is where the mutation run writes its records.
 const report = ".todd-toy-mutation"
 
 // mutate is toy's mutation runner, an sh script. Its arguments: the test
 // runner, the report, then the functions to mutate (all if none). Toy's one
 // mutator removes a statement: each body line in turn becomes ":", the
-// tests run, and a "killed <file> <line>" record goes to the report when a
-// test fails, else "survived <file> <line>".
+// tests run, and a "killed <file> <line> <text>" record goes to the report
+// when a test fails, else "survived <file> <line> <text>"; text is the line
+// it removed, as it was.
 const mutate = `r=$1 out=$2
 shift 2
 want=" $* "
@@ -20,7 +28,8 @@ for f in *.toy; do
 		body && $0 == "}" { body = 0; next }
 		body && (want == "  " || index(want, " " name " ")) { print NR }' "$f.orig"); do
 		awk -v l="$l" 'NR == l { print ":"; next } { print }' "$f.orig" > "$f"
-		if sh -c "$r" | grep -q '^fail '; then echo "killed $f $l"; else echo "survived $f $l"; fi >> "$out"
+		if sh -c "$r" | grep -q '^fail '; then k=killed; else k=survived; fi
+		printf '%s %s %s %s\n' "$k" "$f" "$l" "$(sed -n "${l}p" "$f.orig")" >> "$out"
 	done
 	mv "$f.orig" "$f"
 done`
@@ -30,4 +39,32 @@ done`
 // dir is ".".
 func (Toy) Mutation(dir string, funcs []string) ([]string, string) {
 	return append([]string{"sh", "-c", mutate, "sh", run, report}, funcs...), report
+}
+
+// ParseMutation reads the mutation report: the mutants a test killed.
+func (Toy) ParseMutation(report []byte) ([]lang.Mutant, error) {
+	return mutants(report, "killed"), nil
+}
+
+// ParseSurvivors reads the mutation report: the mutants no test killed.
+func (Toy) ParseSurvivors(report []byte) ([]lang.Mutant, error) {
+	return mutants(report, "survived"), nil
+}
+
+// mutants are the report's records of kind. Each one's diff replaces its
+// line with ":", as the run did.
+func mutants(report []byte, kind string) []lang.Mutant {
+	var out []lang.Mutant
+	for line := range strings.Lines(string(report)) {
+		f := strings.SplitN(strings.TrimSuffix(line, "\n"), " ", 4)
+		if f[0] != kind {
+			continue
+		}
+		n, _ := strconv.Atoi(f[2])
+		out = append(out, lang.Mutant{
+			File: f[1], Line: n, Mutator: "statement/remove", ID: f[1] + ":" + f[2],
+			Diff: "@@ -" + f[2] + " +" + f[2] + " @@\n-" + f[3] + "\n+:\n",
+		})
+	}
+	return out
 }
