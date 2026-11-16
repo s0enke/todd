@@ -2,7 +2,6 @@ package check
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -33,8 +32,7 @@ func TestPrintResultGreen(t *testing.T) {
 	defer func() { os.Stdout = stdout }()
 
 	if problem := Result(golang.Go{}, runner.LoadConfig(), root); problem != "" {
-		fmt.Fprintln(os.Stderr, "todd-error: "+problem)
-		os.Exit(1)
+		t.Fatal(problem)
 	}
 
 	b, err := os.ReadFile(out.Name())
