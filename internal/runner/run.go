@@ -232,9 +232,14 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, stdout, problem := Tests(l, c, shadow, units)
+	r, cause, stdout, problem := UnitsInShadow(l, c, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, l.UnitResults(stdout), problem
+}
+
+func UnitsInShadow(l lang.Language, c Config, shadow string, units []lang.Unit) (lang.Result, string, []byte, string) {
+	r, cause, stdout, problem := Tests(l, c, shadow, units)
+	return r, cause, stdout, problem
 }
 
 // logPackageTimes appends one metrics line per package of a units run: its
