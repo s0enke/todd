@@ -32,14 +32,27 @@ func (Toy) NamedTestsCommand(limit time.Duration, tests []string) []string {
 	return named(tests)
 }
 
-// UnitsCommand runs the tests of units; none if none. The limit is not
-// passed on: todd's own run timeout stops it.
+// UnitsCommand runs the tests of units; none if none, all for a unit of
+// the whole package. The limit is not passed on: todd's own run timeout
+// stops it.
 func (Toy) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	var tests []string
-	for _, u := range units {
-		tests = append(tests, u.Test)
+	tests, all := testsOf(units)
+	if all {
+		return []string{"bash", "-c", run, "bash"}
 	}
 	return named(tests)
+}
+
+// testsOf are the names of the tests of units; all: one is of the whole
+// package (no test name), toy's only one.
+func testsOf(units []lang.Unit) (tests []string, all bool) {
+	for _, u := range units {
+		if u.Test == "" {
+			return nil, true
+		}
+		tests = append(tests, u.Test)
+	}
+	return tests, false
 }
 
 // named runs the named tests; none if none.
