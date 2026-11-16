@@ -10,7 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -24,7 +24,7 @@ func (s scripted) Mutation(string, []string) ([]string, string) {
 	return []string{"sh", "-c", s.script}, "report"
 }
 
-var toolRoot = map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n"}
+var toolRoot = map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}
 
 // A mutation tool that fails is a problem with its exit code, and the tail
 // of its stderr when it printed nothing; one that writes no report is a
@@ -38,13 +38,19 @@ func TestReportToolFails(t *testing.T) {
 		{"echo out; exit 4", "the mutation tool failed (exit 4)"},
 		{"true", "todd could not read the mutation report (open "},
 	} {
-		_, problem := Report(golang.Go{}, scripted{script: tc.script}, c, root, ".", nil, nil)
+		_, problem := Report(toy.Toy{}, scripted{script: tc.script}, c, root, ".", nil, nil)
 
 		if !strings.HasPrefix(problem, tc.want) {
 			t.Errorf("%q: problem %q, want %q", tc.script, problem, tc.want)
 		}
 	}
 }
+
+// fingerprinted is toy with a fingerprint, so its runs go to the outcome
+// store, as Go's do.
+type fingerprinted struct{ toy.Toy }
+
+func (fingerprinted) Fingerprint() []string { return []string{"echo", "toy"} }
 
 // A mutation-tool call is stored only when it ended and its report reads
 // (#350): a tool that fails, a missing report or one that does not parse
@@ -61,7 +67,7 @@ func TestSetStoresOnlyReadReports(t *testing.T) {
 			t.Parallel()
 			root := fixture.Committed(t, toolRoot)
 			runs := filepath.Join(t.TempDir(), "runs")
-			l, c := golang.Go{}, runner.Config{MutationTimeout: time.Minute}
+			l, c := fingerprinted{}, runner.Config{MutationTimeout: time.Minute}
 			c.Cache = t.TempDir()
 			m := scripted{script: "echo run >> " + runs + "; " + tc.script}
 			for range 2 { // two checks
