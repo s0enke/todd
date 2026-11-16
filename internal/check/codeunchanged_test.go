@@ -8,26 +8,25 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // A code-unchanged edit (Q85) is allowed at once: only formatting or
-// comments Go does not act on change, so no test can change and no tool
+// comments toy does not act on change, so no test can change and no tool
 // runs. Which changes keep the shape is cycle.TestSameCode's (#569).
 func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      calc,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(golang.Go{}, conf, root, "calc.go", strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1))
+	got := Check(toy.Toy{}, conf, root, "calc.toy", strings.Replace(calc, "add() {", "# add adds.\nadd() {", 1))
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
@@ -41,16 +40,15 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": test,
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": test,
 	})
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(golang.Go{}, conf, root, "calc_test.go", strings.Replace(test, "func TestAdd", "// TestAdd adds two ints.\nfunc TestAdd", 1))
+	got := Check(toy.Toy{}, conf, root, "calc_test.toy", strings.Replace(test, "test_add() {", "# test_add adds two ints.\ntest_add() {", 1))
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
@@ -66,11 +64,11 @@ func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 // cycle.TestCodeUnchangedSince's (#569).
 func TestCheckpointCodeUnchanged(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	calc := "add() {\n\techo $(($1 + $2))\n}\n"
+	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	comments := map[string]string{
-		"calc.go":      strings.Replace(calc, "func Add", "// Add adds.\nfunc Add", 1),
-		"calc_test.go": strings.Replace(test, "func TestAdd", "// TestAdd adds.\nfunc TestAdd", 1),
+		"calc.toy":      strings.Replace(calc, "add() {", "# add adds.\nadd() {", 1),
+		"calc_test.toy": strings.Replace(test, "test_add() {", "# test_add adds.\ntest_add() {", 1),
 	}
 	for _, c := range []struct {
 		name      string
@@ -79,13 +77,13 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 	}{
 		{"comments only", comments, true},
 		{"nothing changed", nil, false},
-		{"a code change too", map[string]string{"calc.go": comments["calc.go"], "zero.go": "package calc\n\nfunc Zero() int { return 1 }\n"}, false},
+		{"a code change too", map[string]string{"calc.toy": comments["calc.toy"], "zero.toy": "zero() {\n\techo 1\n}\n"}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{
-				"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": calc, "calc_test.go": test,
-				"zero.go": "package calc\n\nfunc Zero() int { return 0 }\n",
+				"calc.toy": calc, "calc_test.toy": test,
+				"zero.toy": "zero() {\n\techo 0\n}\n",
 			})
 			for f, content := range c.write {
 				fixture.WriteFile(t, filepath.Join(root, f), content)
@@ -93,7 +91,7 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := CheckTree(golang.Go{}, conf, root, "HEAD")
+			got := CheckTree(toy.Toy{}, conf, root, "HEAD")
 
 			if unchanged := got.Verdict == "allow" && got.Cause == "code-unchanged"; unchanged != c.unchanged {
 				t.Errorf("got %s %q (reason %q), want code-unchanged: %v", got.Verdict, got.Cause, got.Reason, c.unchanged)
@@ -105,23 +103,29 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 	}
 }
 
-// A Go file the go tool never builds (under testdata) is data a test may
-// read, comments included: a comment edit there is no code-unchanged edit.
+// unbuiltToy is toy whose toolchain leaves the code files under testdata
+// out of every build, as Go's does (lang.Unbuilt).
+type unbuiltToy struct{ toy.Toy }
+
+func (unbuiltToy) Unbuilt(path string) bool { return strings.HasPrefix(path, "testdata/") }
+
+// A code file the toolchain never builds (here under testdata) is data a
+// test may read, comments included: a comment edit there is no
+// code-unchanged edit.
 func TestCodeUnchangedNotForUnbuiltFiles(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":              "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":             "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-		"testdata/src/a/a.go": "package a\n",
+		"calc.toy":       "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy":  ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+		"testdata/a.toy": "a() {\n\t:\n}\n",
 	})
 
-	if got := Check(golang.Go{}, runner.LoadConfig(), root, "testdata/src/a/a.go", "package a\n\n// want \"x\"\n"); got.Cause == "code-unchanged" {
+	if got := Check(unbuiltToy{}, runner.LoadConfig(), root, "testdata/a.toy", "# want x\na() {\n\t:\n}\n"); got.Cause == "code-unchanged" {
 		t.Errorf("got %+v, want it judged", got)
 	}
 	// An adapter that cannot tell (no lang.Unbuilt) sees code like any other.
-	if got := Check(fixture.Vendoring{Language: golang.Go{}}, runner.LoadConfig(), root, "testdata/src/a/a.go", "package a\n\n// want \"x\"\n"); got.Cause != "code-unchanged" {
+	if got := Check(toy.Toy{}, runner.LoadConfig(), root, "testdata/a.toy", "# want x\na() {\n\t:\n}\n"); got.Cause != "code-unchanged" {
 		t.Errorf("an adapter without Unbuilt: got %+v, want code-unchanged", got)
 	}
 }
@@ -132,12 +136,11 @@ func TestCodeUnchangedNeedsParsingFiles(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":   "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":  "package calc\n\nfunc Add(a, b int) int {\n\treturn a +\n}\n",
-		"other.go": "package calc\n",
+		"calc.toy":  "add() {\n\techo $(($1 +\n",
+		"other.toy": "other() {\n\t:\n}\n",
 	})
 
-	if got := Check(golang.Go{}, runner.LoadConfig(), root, "calc.go", "package calc\n\nfunc Add(a, b int) int {\n\treturn a -\n}\n"); got.Cause == "code-unchanged" {
+	if got := Check(toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 -\n"); got.Cause == "code-unchanged" {
 		t.Errorf("got %+v, want it judged", got)
 	}
 }
