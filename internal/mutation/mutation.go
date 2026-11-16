@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -247,9 +249,72 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 }
 
 // DetectedIn is DetectedBy with the coverage map cov: each mutant meets
-// only the units of cov that ran its statement.
+// only the units of cov that ran its statement, less those the detection
+// map (#658, Q94) records as not detecting it under the same production
+// code and test id. A mutant that survives a run records every unit that
+// ran it; a run that detects it or times out records nothing. A
+// confirmation run (Q89) reads nothing.
 func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
-	return detectedIn(l, c, root, files, mutants, func(int) lang.CoverageMap { return cov })
+	ider, ok := l.(testIDer)
+	test := func(path string) bool { return l.Classify(path) == lang.Test }
+	oc := c.Outcomes.Start(c).Production(test)
+	if !ok || oc == nil {
+		return detectedIn(l, c, root, files, mutants, func(int) lang.CoverageMap { return cov })
+	}
+	production := maps.Clone(files)
+	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
+	idOf := unitIDs(l, ider, root, cov, files)
+	command := func(m lang.Mutant) outcomes.Command {
+		return func(func([]lang.Unit) time.Duration) []string {
+			return []string{"detection map, pass two", m.File, m.ID}
+		}
+	}
+	undetected := make([]map[string]bool, len(mutants))
+	covs := make([]lang.CoverageMap, len(mutants))
+	for i, m := range mutants {
+		undetected[i] = map[string]bool{}
+		var ids []string
+		if b, ok := oc.Report(production, command(m)); ok && !c.Confirm {
+			_ = json.Unmarshal(b, &ids) // a report todd wrote: a list of strings
+		}
+		for _, id := range ids {
+			undetected[i][id] = true
+		}
+		covs[i] = cov
+		covs[i].Units = slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return undetected[i][idOf(u)] })
+	}
+	left, by, problem := detectedIn(l, c, root, files, mutants, func(i int) lang.CoverageMap { return covs[i] })
+	for i, m := range mutants {
+		if !slices.Contains(left, m) { // detected, timed out or a problem (no survivors): nothing to record
+			continue
+		}
+		at := AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
+		for _, u := range covcache.PlanFor(covs[i], at, [2]string{}).Among {
+			if id := idOf(u); id != "" {
+				undetected[i][id] = true
+			}
+		}
+		b, _ := json.Marshal(slices.Sorted(maps.Keys(undetected[i]))) // strings: no error
+		oc.PutReport(production, command(m), b)
+	}
+	return left, by, problem
+}
+
+// unitIDs gives each unit of cov its test id (#656), by its top-level test
+// in its package dir with files in place; "" if the package's test files
+// do not parse.
+func unitIDs(l lang.Language, ider testIDer, root string, cov lang.CoverageMap, files map[string]string) func(lang.Unit) string {
+	byDir := map[string]map[string]string{}
+	return func(u lang.Unit) string {
+		dir := filepath.FromSlash(cov.Packages[u.Package])
+		ids, ok := byDir[dir]
+		if !ok {
+			ids, _ = packageTestIDs(l, ider, root, dir, files)
+			byDir[dir] = ids
+		}
+		name, _, _ := strings.Cut(u.Test, "/")
+		return ids[name]
+	}
 }
 
 // detectedIn is DetectedIn with each mutant's own coverage map, covOf(i)
