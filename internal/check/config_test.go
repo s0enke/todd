@@ -10,7 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -67,7 +67,7 @@ func TestCheckTreeAppendsMetricsLine(t *testing.T) {
 func TestBadDeadlineDenied(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_DEADLINE=soon"})
 
-	v := Check(golang.Go{}, c, t.TempDir(), "notes.txt", "")
+	v := Check(toy.Toy{}, c, t.TempDir(), "notes.txt", "")
 
 	_, bad := time.ParseDuration("soon")
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "TODD_DEADLINE") || !strings.Contains(v.Reason, bad.Error()) {
@@ -81,7 +81,7 @@ func TestBadTimeoutsDenied(t *testing.T) {
 	for _, name := range []string{"TODD_TEST_TIMEOUT", "TODD_MUTATION_TIMEOUT"} {
 		c := runner.ConfigFrom([]string{name + "=soon"})
 
-		v := Check(golang.Go{}, c, t.TempDir(), "notes.txt", "")
+		v := Check(toy.Toy{}, c, t.TempDir(), "notes.txt", "")
 
 		_, bad := time.ParseDuration("soon")
 		if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, name) || !strings.Contains(v.Reason, bad.Error()) {
@@ -95,7 +95,7 @@ func TestBadTimeoutsDenied(t *testing.T) {
 func TestBadTimeSettingDeniesCheckpoint(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n"})
 
-	v := CheckTree(golang.Go{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), root, "HEAD")
+	v := CheckTree(toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), root, "HEAD")
 
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "TODD_TEST_TIMEOUT") {
 		t.Errorf("got %+v, want deny todd-error naming TODD_TEST_TIMEOUT", v)
