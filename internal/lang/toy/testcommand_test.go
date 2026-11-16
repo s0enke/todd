@@ -10,23 +10,30 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// The test command runs each _test.toy file with sh: one that exits 0
-// passes. Its stdout is what Parse reads.
+// toyCalc is a toy production file: add adds.
+const toyCalc = "add() {\n\techo $(($1 + $2))\n}\n"
+
+// The test command runs each test_ function of each _test.toy file, the
+// file sourced first, and prints one record per test. A test passes when
+// its function returns 0.
 func TestTestCommand(t *testing.T) {
-	calc := "add() { echo $(($1 + $2)); }\n"
 	for _, c := range []struct {
 		name   string
 		files  map[string]string
+		stdout string
 		result lang.Result
 		cause  string
 	}{
-		{"passes", map[string]string{"calc.toy": calc, "calc_test.toy": ". ./calc.toy\n[ \"$(add 2 3)\" = 5 ]\n"}, lang.Green, ""},
+		{"passes", map[string]string{
+			"calc.toy":      toyCalc,
+			"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+		}, "pass test_add\n", lang.Green, ""},
 		{"one fails", map[string]string{
-			"calc.toy":      calc,
-			"calc_test.toy": ". ./calc.toy\n[ \"$(add 2 3)\" = 5 ]\n",
-			"more_test.toy": ". ./calc.toy\n[ \"$(add 2 3)\" = 6 ]\n",
-		}, lang.Red, ""},
-		{"no tests", map[string]string{"calc.toy": calc}, lang.Amber, "zero-tests"},
+			"calc.toy":      toyCalc,
+			"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_wrong() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n",
+			"more_test.toy": ". ./calc.toy\ntest_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n",
+		}, "pass test_add\nfail test_wrong\npass test_more\n", lang.Red, ""},
+		{"no tests", map[string]string{"calc.toy": toyCalc}, "", lang.Amber, "zero-tests"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -41,8 +48,8 @@ func TestTestCommand(t *testing.T) {
 
 			stdout, err := cmd.Output()
 
-			if r, cause := (Toy{}).Parse(stdout); err != nil || r != c.result || cause != c.cause {
-				t.Errorf("stdout %q (%v): %v, %q; want %v, %q", stdout, err, r, cause, c.result, c.cause)
+			if r, cause := (Toy{}).Parse(stdout); err != nil || string(stdout) != c.stdout || r != c.result || cause != c.cause {
+				t.Errorf("stdout %q (%v): %v, %q; want %q: %v, %q", stdout, err, r, cause, c.stdout, c.result, c.cause)
 			}
 		})
 	}
