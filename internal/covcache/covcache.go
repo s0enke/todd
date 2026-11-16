@@ -252,7 +252,9 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
-		if inOld && inNow && old == h {
+		// a file not in the old tree reads as "", and a Files value is
+		// always a sha256 hex: the two never match
+		if inNow && old == h {
 			continue
 		}
 		was, ok := c.Tree.Shapes[p]
