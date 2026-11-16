@@ -249,6 +249,10 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 // DetectedIn is DetectedBy with the coverage map cov: each mutant meets
 // only the units of cov that ran its statement.
 func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+	return detectedIn(c, root, mutants, l, files, cov)
+}
+
+func detectedIn(c runner.Config, root string, mutants []lang.Mutant, l lang.Language, files map[string]string, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
 	c.FirstFailure = true                        // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
 	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
