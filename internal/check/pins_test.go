@@ -13,10 +13,10 @@ import (
 
 const pinsAdd = "\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
 
-// PrintResult prints a green project's result as JSON on stdout (#654): the
+// Result prints a green project's result as JSON on stdout (#654): the
 // tests run in a shadow copy, with the project root as TODD_ROOT, which
 // only the root has .git in (#287).
-func TestPrintResultGreen(t *testing.T) {
+func TestResultGreen(t *testing.T) {
 	t.Setenv("TODD_EXEC", `test -d "$TODD_ROOT/.git" &&`)
 	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
@@ -31,7 +31,9 @@ func TestPrintResultGreen(t *testing.T) {
 	os.Stdout = out
 	defer func() { os.Stdout = stdout }()
 
-	PrintResult(golang.Go{}, runner.LoadConfig(), root)
+	if problem := Result(golang.Go{}, runner.LoadConfig(), root); problem != "" {
+		t.Fatal(problem)
+	}
 
 	b, err := os.ReadFile(out.Name())
 	var got map[string]string

@@ -20,7 +20,10 @@ import (
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "result" {
 		l, _ := languageAt(os.Args[2])
-		check.PrintResult(l, runner.LoadConfig(), os.Args[2])
+		if problem := check.Result(l, runner.LoadConfig(), os.Args[2]); problem != "" {
+			fmt.Fprintln(os.Stderr, "todd-error: "+problem)
+			exit(1)
+		}
 		return
 	}
 	if len(os.Args) == 4 && os.Args[1] == "check" {

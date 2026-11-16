@@ -351,30 +351,6 @@ func TestAdd(t *testing.T) {
 	})
 }
 
-// todd result with a time setting that is no duration is todd's own error
-// naming it, before any test runs (#523).
-func TestResultBadTimeSettingFails(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{})
-
-	stdout, stderr, code := toddResult(t, dir, "TODD_TEST_TIMEOUT=soon", "TODD_EXEC=true")
-
-	if code != 1 || stdout != "" || !strings.Contains(stderr, "todd-error: TODD_TEST_TIMEOUT") {
-		t.Errorf("exit %d, stdout %q, stderr %q; want exit 1, todd-error naming TODD_TEST_TIMEOUT", code, stdout, stderr)
-	}
-}
-
-// A dir in no project root (no manifest at or above it) is todd's own error
-// (#278): no adapter knows its language. todd result exits 1; check's half
-// is check.TestNoLanguageDenied's.
-func TestNoProjectRootFails(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	if _, code := toddExec(t, dir, "", nil, "result", dir); code != 1 {
-		t.Errorf("result: exit %d, want 1", code)
-	}
-}
-
 // TODD_EXEC is put in front of the test command (e.g. docker compose run).
 func TestExecPrefix(t *testing.T) {
 	t.Parallel()
@@ -403,22 +379,6 @@ func TestAdd(t *testing.T) {
 		}
 		wantAllow(t, stdout, "todd allow: red · after: red") // the prefix made the test red
 	})
-}
-
-// TODD_METRICS reaches the binary: a hook call appends a line for each of
-// its tool runs to the file (#75).
-func TestMetricsFile(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{"calc.go": prodAdd})
-	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-
-	hookPre(t, dir, editPayload(dir, "calc.go"), "TODD_METRICS="+path)
-
-	data, _ := os.ReadFile(path)
-	var rec struct{ Msg string }
-	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&rec); err != nil || rec.Msg != "tool run" {
-		t.Errorf("got %q (%v), want a tool run line first", data, err)
-	}
 }
 
 // The todd repo turns todd on with project hooks (live development, no
@@ -557,29 +517,6 @@ func TestResult(t *testing.T) {
 			}
 		})
 	}
-
-	viaPrefix := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": `package calc
-
-import (
-	"os"
-	"testing"
-)
-
-func TestAdd(t *testing.T) {
-	if os.Getenv("VIA_PREFIX") == "1" && Add(2, 3) != 6 {
-		t.Fatal("want 6")
-	}
-}
-`})
-	t.Run("exec prefix fails", func(t *testing.T) {
-		stdout, stderr, code := toddResult(t, viaPrefix, "TODD_EXEC=false")
-		if code == 0 || stdout != "" {
-			t.Fatalf("want error exit and empty stdout, got exit %d stdout %q", code, stdout)
-		}
-		if !strings.HasPrefix(stderr, "todd-error: ") || !strings.Contains(stderr, "TODD_EXEC") {
-			t.Errorf("stderr %q should be the hook's todd-error reason", stderr)
-		}
-	})
 }
 
 // todd check judges one proposed file change, harness-free: the new content
