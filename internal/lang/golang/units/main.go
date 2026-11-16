@@ -44,6 +44,7 @@ type unit struct {
 	Elapsed       time.Duration // its test binary's run, built before (#396)
 	dir, binary   string
 	sets          []string // its data sets: direct subtests that ran
+	gone          bool     // no test of its name ran: a listed data set no test has any more
 }
 
 func main() {
@@ -145,6 +146,7 @@ func run(timeout string) error {
 	if err := runAll(sets, filepath.Join(tmp, "s"), timeout, dirs); err != nil {
 		return err
 	}
+	all = slices.DeleteFunc(all, func(u *unit) bool { return u.gone }) // no result, as in a run of the named tests
 	return json.NewEncoder(os.Stdout).Encode(struct {
 		Units    []*unit
 		Embedded []string
@@ -269,6 +271,7 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		}
 	}
 	u.sets = direct(u.Test, names)
+	u.gone = !names[u.Test]
 	u.Ran, err = blocks(u, dir, dirs)
 	return err
 }
