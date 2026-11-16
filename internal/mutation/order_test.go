@@ -7,26 +7,26 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // A unit of another package early in the map leaves out only itself: the
 // units after it still count.
 func TestTestsRunningInSkipsOnlyOtherPackages(t *testing.T) {
-	add := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
-	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": add})
+	add := "add() {\n\techo $(($1 + $2))\n}\n"
+	root := fixture.Committed(t, map[string]string{"calc.toy": add})
 	cov := lang.CoverageMap{
-		Packages: map[string]string{"example.com/calc": ".", "example.com/calc/other": "other"},
+		Packages: map[string]string{".": ".", "other": "other"},
 		Units: []lang.Unit{
-			{Package: "example.com/calc/other", Test: "TestOther", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}, Elapsed: time.Second},
-			{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}, Elapsed: time.Second},
+			{Package: "other", Test: "test_other", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}, Elapsed: time.Second},
+			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}, Elapsed: time.Second},
 		},
 	}
 
-	got := TestsRunningIn(golang.Go{}, runner.Config{}, cov, root, ".", "calc.go", add, []string{"Add"})
+	got := TestsRunningIn(toy.Toy{}, runner.Config{}, cov, root, ".", "calc.toy", add, []string{"add"})
 
-	if r, ok := got.(running); !ok || !slices.Equal(r.tests, []string{"TestAdd"}) {
-		t.Errorf("got %#v, want a run of only TestAdd", got)
+	if r, ok := got.(running); !ok || !slices.Equal(r.tests, []string{"test_add"}) {
+		t.Errorf("got %#v, want a run of only test_add", got)
 	}
 }
