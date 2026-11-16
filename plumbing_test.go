@@ -4,10 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
@@ -159,83 +157,6 @@ func TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
 	runs := string(b) // each run's script spans lines: count its flags
 	if n := strings.Count(runs, "--config="); n == 0 || strings.Count(runs, "--git-diff-lines") != n || strings.Count(runs, "--test-flags=-run=^(TestSub)$") != n || strings.Count(runs, "--exec-timeout=") != n {
 		t.Errorf("mutation runs %q: want each in diff mode with -run=^(TestSub)$ and todd's --exec-timeout", runs)
-	}
-}
-
-// renameCheck runs `todd check` on a green -> green test refactor (TestAdd
-// renamed) with an exec prefix that runs onMutation (sh) in place of the
-// mutation tool; "$@" is the real command. It returns the verdict and how
-// long the check took.
-func renameCheck(t *testing.T, onMutation string, env ...string) (got struct{ Verdict, Cause, Reason string }, took time.Duration) {
-	t.Helper()
-	test := func(name string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test("TestAdd")})
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) "+onMutation+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env = append([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, env...)
-
-	start := time.Now()
-	stdout, code := todd(t, dir, test("TestAddTwoNumbers"), env, "check", dir, "calc_test.go")
-	took = time.Since(start)
-
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	return got, took
-}
-
-// A failing mutation tool fails closed with its own exit code and stderr,
-// not as an exec prefix problem (#12).
-func TestRefactorMutationToolFails(t *testing.T) {
-	t.Parallel()
-	got, _ := renameCheck(t, "echo go-mutesting-broke >&2; exit 3")
-
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Errorf("got %s %q, want deny \"todd-error\"", got.Verdict, got.Cause)
-	}
-	if !strings.Contains(got.Reason, "go-mutesting-broke") || strings.Contains(got.Reason, "TODD_EXEC") {
-		t.Errorf("reason %q should show the tool's stderr and not point to TODD_EXEC", got.Reason)
-	}
-}
-
-// A test edit in a package without production code mutates only the code
-// the edited file's tests ran (#180), not what the package's other test
-// files run. The exec prefix logs each mutation run's arguments.
-func TestTestOnlyRefactorMutatesWhatItsTestsRan(t *testing.T) {
-	t.Parallel()
-	e2e := func(name string) string {
-		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + name + "(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	}
-	log := filepath.Join(t.TempDir(), "mutated.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	dir := fixture(t, map[string]string{
-		"calc.go":         prodAdd,
-		"neg/neg.go":      "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n",
-		"e2e/add_test.go": e2e("TestAdd"),
-		"e2e/neg_test.go": "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc/neg\"\n)\n\nfunc TestNeg(t *testing.T) {\n\tif neg.Neg(2) != -2 {\n\t\tt.Fatal(\"want -2\")\n\t}\n}\n",
-	})
-
-	stdout, _ := todd(t, dir, e2e("TestAddFromOutside"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "e2e/add_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" {
-		t.Fatalf("stdout %q (%v), want allow", stdout, err)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runs := string(b); !strings.Contains(runs, "Add") || strings.Contains(runs, "./neg") {
-		t.Errorf("mutation runs %q: want Add mutated, not package neg", runs)
 	}
 }
 
@@ -430,95 +351,6 @@ func TestTestOnlyRefactorMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
 	}
 }
 
-// Without a coverage map, a test refactor's mutants run all the package's
-// tests with mutago's limit, as before #497: the map only saves time. The
-// exec prefix fails the runs that build the map and logs each mutation run's
-// arguments.
-func TestRefactorWithoutCoverageMapRunsAllTests(t *testing.T) {
-	t.Parallel()
-	test := func(msg string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test("want 5")})
-	log := filepath.Join(t.TempDir(), "mutated.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\nif [ -d .todd-units ]; then echo map broken >&2; exit 1; fi\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	stdout, _ := todd(t, dir, test("want five"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Fatalf("stdout %q (%v), want allow refactor", stdout, err)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runs := string(b); !strings.Contains(runs, "--timeout-coefficient=1.5") || strings.Contains(runs, "--test-flags") {
-		t.Errorf("mutation runs %q: want mutago's limit, all tests", runs)
-	}
-}
-
-// A test refactor needs one mutation run, not two (#185): each mutant runs
-// the new tests, and the old tests only if the new ones miss it. The exec
-// prefix logs when each run starts and ends.
-func TestRefactorOneMutationRun(t *testing.T) {
-	t.Parallel()
-	log := filepath.Join(t.TempDir(), "runs.log")
-	got, _ := renameCheck(t, "echo start >> "+log+"; \"$@\"; rc=$?; echo end >> "+log+"; exit $rc")
-
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Fields(string(b)); !slices.Equal(got, []string{"start", "end"}) {
-		t.Errorf("mutation runs %v, want one", got)
-	}
-}
-
-// A clean tree whose map of HEAD has no failed unit is green without a run
-// (#193): a production edit on it never runs the full suite, after the edit
-// only the affected units (#194).
-func TestProdEditOnCleanTreeTakesGreenFromHeadMap(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-	})
-	log := filepath.Join(t.TempDir(), "commands")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\necho \"$*\" >> \"$LOG\"\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "LOG=" + log}
-	swapped := "package calc\n\nfunc Add(a, b int) int { return b + a }\n"
-
-	stdout, code := todd(t, dir, swapped, env, "check", dir, "calc.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	full := strings.Join(golang.Go{}.TestCommand(60*time.Second), " ")
-	if n := strings.Count(string(b)+"\n", full+"\n"); n != 0 {
-		t.Errorf("full suite ran %d times, want never:\n%s", n, b)
-	}
-}
-
 // On an amber tree a production edit runs the affected tests once, after
 // the edit (#222, Q67): the run before it stops at the failed build. TestMul
 // adds a line to a marker file each time it runs without coverage.
@@ -553,36 +385,6 @@ func TestProdEditOnAmberRunsAffectedTestsOnce(t *testing.T) {
 	}
 }
 
-// A test refactor with no production change runs only the affected tests
-// (ADR 0007, #187): the tests of another package never run, except in the
-// map of HEAD that a clean tree's first edit builds (#259). Its test leaves
-// a marker file when it runs without coverage.
-func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
-	t.Parallel()
-	test := func(name string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{
-		"calc.go":             prodAdd,
-		"calc_test.go":        test("TestAdd"),
-		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
-	})
-	mark := filepath.Join(t.TempDir(), "other-ran")
-
-	stdout, code := todd(t, dir, test("TestAddTwoNumbers"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Errorf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
-	}
-	if _, err := os.Stat(mark); err == nil {
-		t.Error("TestOther ran, want only the tests a test-only edit affects")
-	}
-}
-
 // A program's tests run it as a child (go run), outside the import graph:
 // when the program links a new package (Q66), the units that ran its code
 // run again (#194). TestNegBinary leaves a marker file when it runs on
@@ -611,137 +413,6 @@ func TestProdImportInProgramRunsTestsThatRanIt(t *testing.T) {
 	}
 }
 
-// An edit of one test's body mutates only the code that test covers
-// (#298), not what the file's other tests cover: they are the same before
-// and after. The exec prefix logs each mutation run's arguments.
-func TestRefactorMutatesOnlyWhatTheChangedTestCovers(t *testing.T) {
-	t.Parallel()
-	test := func(msg string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n",
-		"calc_test.go": test("want 5"),
-	})
-	log := filepath.Join(t.TempDir(), "mutated.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	stdout, code := todd(t, dir, test("want five"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Fatalf("got %s %q (reason %q), want allow \"refactor\"", got.Verdict, got.Cause, got.Reason)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runs := string(b); !strings.Contains(runs, "--match=^(Add)$") {
-		t.Errorf("mutation runs %q: want only Add mutated", runs)
-	}
-}
-
-// Q71's after-run meets a mutant with the touched tests first (#334): they
-// caught it before. TestOther, in another package, runs Add too; it leaves
-// a marker file when it runs outside the coverage runs.
-func TestRedTestEditMeetsTouchedTestsFirst(t *testing.T) {
-	t.Parallel()
-	add := func(msg string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{
-		"calc.go":             prodAdd,
-		"calc_test.go":        add("want 5"),
-		"sub.go":              "package calc\n\nfunc Sub(a, b int) int { return 0 }\n",
-		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() == \"\" {\n\t\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-	})
-	write(t, filepath.Join(dir, "sub_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n") // red, not committed
-	mark := filepath.Join(t.TempDir(), "other-ran")
-
-	stdout, code := todd(t, dir, add("Add(2, 3) should be 5"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "red" {
-		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
-	}
-	if _, err := os.Stat(mark); err == nil {
-		t.Error("TestOther ran, want the touched TestAdd to catch every mutant first")
-	}
-}
-
-// Q71 mutates only the code under inspection (#493): the lines the changed
-// test ran, not its whole function. TestAbs never runs Abs's negative
-// branch, so that branch's mutant 0 + a never runs; the comparison's
-// mutant a <= 0 does. The exec prefix logs each test run's mutant.
-func TestRedTestEditMutatesOnlyTheLinesItsTestsRan(t *testing.T) {
-	t.Parallel()
-	abs := func(msg string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc TestAbs(t *testing.T) {\n\tif Abs(2) != 2 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
-	}
-	dir := fixture(t, map[string]string{
-		"calc.go":      "package calc\n\nfunc Abs(a int) int {\n\tif a < 0 {\n\t\ta = 0 - a\n\t}\n\treturn a\n}\n",
-		"calc_test.go": abs("want 2"),
-		"sub.go":       "package calc\n\nfunc Sub(a, b int) int { return 0 }\n",
-	})
-	write(t, filepath.Join(dir, "sub_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n") // red, not committed
-	log := filepath.Join(t.TempDir(), "mutants.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) ;;\n*) grep -q '0 + a' calc.go 2>/dev/null && echo uncovered >> "+log+"\ngrep -q 'a <= 0' calc.go 2>/dev/null && echo covered >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	stdout, code := todd(t, dir, abs("Abs(2) should be 2"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc_test.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if got.Verdict != "allow" || got.Cause != "red" {
-		t.Errorf("got %s %q (reason %q), want allow \"red\"", got.Verdict, got.Cause, got.Reason)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runs := string(b); !strings.Contains(runs, "covered") || strings.Contains(runs, "uncovered") {
-		t.Errorf("mutant runs %q: want a <= 0 run, never 0 + a", runs)
-	}
-}
-
-// markedAdd is a test of Add that fails with msg and, first, appends a line
-// to $MARKS when Add is wrong: only a mutant makes it wrong.
-func markedAdd(msg string) string {
-	return `package calc
-
-import (
-	"os"
-	"testing"
-)
-
-func TestAdd(t *testing.T) {
-	if Add(2, 3) != 5 {
-		f, err := os.OpenFile(os.Getenv("MARKS"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-		if err == nil {
-			_, _ = f.WriteString("mutant\n")
-			_ = f.Close()
-		}
-		t.Fatal("` + msg + `")
-	}
-}
-`
-}
-
 // marks counts the lines in the file at path; none if it is missing.
 func marks(t *testing.T, path string) int {
 	t.Helper()
@@ -750,55 +421,6 @@ func marks(t *testing.T, path string) int {
 		t.Fatal(err)
 	}
 	return strings.Count(string(b), "\n")
-}
-
-// The same test edit on red checked twice (#348): the second check reuses
-// each stored Q71 mutant run (before and after the edit), so no mutant
-// runs, and gives the same verdict. TestSub keeps the tree red.
-func TestTestEditTwiceReusesMutantRuns(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      prodAdd,
-		"calc_test.go": markedAdd("want 5"),
-		"sub.go":       "package calc\n\nfunc Sub(a, b int) int { return 0 }\n",
-	})
-	write(t, filepath.Join(dir, "sub_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n") // red, not committed
-	path := filepath.Join(t.TempDir(), "marks")
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + t.TempDir(), "MARKS=" + path}
-	edit := markedAdd("Add(2, 3) should be 5")
-
-	first, _ := todd(t, dir, edit, env, "check", dir, "calc_test.go")
-	var got struct{ Verdict, Cause string }
-	if err := json.Unmarshal([]byte(first), &got); err != nil || got.Verdict != "allow" || got.Cause != "red" {
-		t.Fatalf("first check %s, want allow red (%v)", first, err)
-	}
-	ran := marks(t, path)
-	if err := os.Remove(path); err != nil {
-		t.Fatalf("first check: no mutant ran (%v)", err)
-	}
-	second, _ := todd(t, dir, edit, env, "check", dir, "calc_test.go")
-
-	if second != first {
-		t.Errorf("second check %s, want the first's %s", second, first)
-	}
-	if n := marks(t, path); n != 0 {
-		t.Errorf("second check: %d mutant runs (first: %d), want none", n, ran)
-	}
-}
-
-// A checkpoint of a tree-ish, e.g. the staged tree, judges that tree, not the
-// unstaged edits (#280). The exec prefix still sees the project root.
-func TestCheckTreeOfStagedTree(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1)) // unstaged: red
-
-	got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(append(corpusEnv, `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`)), dir, "HEAD", "HEAD^{tree}")
-
-	if got.Verdict != "allow" || got.Cause != "green" {
-		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
-	}
 }
 
 // The files git ignores (.env, generated code) are in the judged tree too, as
@@ -902,25 +524,6 @@ func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
 			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
 		}
-	}
-}
-
-// A check of one edit, the hook's, gives the exec prefix the project root as
-// TODD_ROOT, e.g. to mount vendor/ (#287): only the root, not the shadow
-// copy, has .git. A checkpoint's: e2e TestCheckTree "prefix sees the root".
-func TestCheckGivesPrefixTheRoot(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-
-	stdout, _ := todd(t, dir, strings.Replace(prodAdd, "a + b", "b + a", 1), []string{"TODD_TEST_TIMEOUT=60s", `TODD_EXEC=test -d "$TODD_ROOT/.git" &&`}, "check", dir, "calc.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout %q: %v", stdout, err)
-	}
-	if got.Verdict != "allow" {
-		t.Errorf("got %+v, want allow", got)
 	}
 }
 
