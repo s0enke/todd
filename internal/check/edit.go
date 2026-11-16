@@ -31,5 +31,12 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if o := judge.Transition(lang.Production, before, judge.State{}); o.Next == judge.Final {
 		return o.Verdict
 	}
+	if before.Result == lang.Green { // one run for the verdict and the map (Q91, #548)
+		after, problem := result.AfterGreen(l, c, root, map[string]string{file: content})
+		if problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
+		return judgeAfter(before, after, l, c, root, file, content, true)
+	}
 	return checkRed(l, c, root, file, content, before)
 }

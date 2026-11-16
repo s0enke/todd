@@ -585,14 +585,14 @@ func TestTestRefactorRunsOnlyAffectedTests(t *testing.T) {
 
 // A program's tests run it as a child (go run), outside the import graph:
 // when the program links a new package (Q66), the units that ran its code
-// run again (#194). TestNegBinary leaves a marker file when it runs without
-// coverage.
+// run again (#194). TestNegBinary leaves a marker file when it runs on
+// the edited tree, the one whose program links lib.
 func TestProdImportInProgramRunsTestsThatRanIt(t *testing.T) {
 	t.Parallel()
 	neg := func(imports string) string {
 		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n" + imports + ")\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(-a)\n}\n"
 	}
-	test := "package calc\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil || string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q (%v), want -3\", out, err)\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
+	test := "package calc\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil || string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q (%v), want -3\", out, err)\n\t}\n\tsrc, err := os.ReadFile(\"cmd/neg/main.go\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !strings.Contains(string(src), \"example.com/calc/lib\") {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
 	dir := fixture(t, map[string]string{
 		"cmd/neg/main.go": neg(""),
 		"lib/lib.go":      "package lib\n\nfunc init() {}\n",
