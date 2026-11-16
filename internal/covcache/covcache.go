@@ -26,6 +26,7 @@ type Tree struct {
 	Files  map[string]string
 	Shapes map[string]lang.Shape
 	Tests  map[string]TestFile
+	Decls  map[string][]lang.Decl // a production file's declarations, if the adapter can split them (#720)
 }
 
 // TestFile is a test file as its tests and the rest see it (#227).
@@ -62,7 +63,7 @@ type declarer interface {
 // A lang.Vendored adapter's folder is left out: the exec prefix mounts it
 // during a run (#286). So is what .toddignore lists (Q78).
 func Scan(root string, l Shaper) (Tree, error) {
-	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}}
+	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}, Decls: map[string][]lang.Decl{}}
 	var vendor string
 	if v, ok := l.(lang.Vendored); ok {
 		vendor, _ = v.Vendor()
@@ -91,6 +92,9 @@ func Scan(root string, l Shaper) (Tree, error) {
 		switch l.Classify(rel) {
 		case lang.Production:
 			t.Shapes[rel], err = l.Shape(b)
+			if d, ok := l.(declarer); ok { // what a new file adds (#720)
+				t.Decls[rel], _ = d.Decls(b)
+			}
 		case lang.Test:
 			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
 				nonTests, _ := l.NonTests(b) // the same parse as Tests
@@ -298,6 +302,8 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 					return nil, nil, nil, nil, true
 				}
 				whole[pkg] = true
+			} else if now.Decls[p] != nil && !addedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
+				dirs[dir] = true // what runs with no call that names it may change old code (#720)
 			}
 		case !ok2: // a production file gone
 			dirs[path.Dir(p)] = true
@@ -392,6 +398,16 @@ func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	return true
 }
 
+// importsOf are the paths decls import: for a new production file, whether
+// they link new code is ImportsChanged's question (#720).
+func importsOf(decls []lang.Decl) map[string]bool {
+	paths := map[string]bool{}
+	for _, d := range decls {
+		paths[d.Import] = true
+	}
+	return paths
+}
+
 // kept says whether is still has each test of was.
 func kept(was, is map[string]string) bool {
 	for name := range was {
@@ -455,11 +471,32 @@ func Fallback(c Cache, now Tree) []string {
 }
 
 // ImportsChanged says whether a production file of both c and now has other
-// imports: whether that links new code is the dependency tree's question
-// (Q66).
+// imports, or a new one imports a path no old production file of its dir
+// does (#720): whether that links new code is the dependency tree's
+// question (Q66).
 func ImportsChanged(c Cache, now Tree) bool {
 	for p, is := range now.Shapes {
-		if was, ok := c.Tree.Shapes[p]; ok && was.Imports != is.Imports {
+		was, ok := c.Tree.Shapes[p]
+		if ok && was.Imports != is.Imports || !ok && importsNew(c.Tree.Decls, p, now.Decls[p]) {
+			return true
+		}
+	}
+	return false
+}
+
+// importsNew says whether decls, of the file p, import a path no file of
+// p's dir in old does.
+func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
+	used := map[string]bool{}
+	for q, ds := range old {
+		if path.Dir(q) == path.Dir(p) {
+			for _, d := range ds {
+				used[d.Import] = true
+			}
+		}
+	}
+	for _, d := range decls {
+		if d.Import != "" && !used[d.Import] {
 			return true
 		}
 	}
