@@ -117,6 +117,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		return argv
 	}
 	if b, ok := oc.Report(files, command); ok {
+		c.LogLine("store hit", "store", "report", "argv", command(nil)) // the hit rate (#698)
 		return Parse(parse, b)
 	}
 	b, problem := Report(l, mutator, c, root, pkg, files, funcs)
@@ -275,6 +276,7 @@ func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]
 		undetected[i] = map[string]bool{}
 		var ids []string
 		if b, ok := oc.Report(production, command(m)); ok && !c.Confirm {
+			c.LogLine("store hit", "store", "map pass two", "file", m.File, "mutant", m.ID)
 			_ = json.Unmarshal(b, &ids) // a report todd wrote: a list of strings
 		}
 		for _, id := range ids {
@@ -400,6 +402,7 @@ func MutantResult(problems []string, i int, l lang.Language, c runner.Config, ro
 	oc := c.Outcomes.Start(c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
 	if o, ok := oc.Get(set, command); ok && !c.Confirm {
+		c.LogLine("store hit", "store", "mutant", "file", m.File, "mutant", m.ID)
 		return o.Result
 	}
 	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {

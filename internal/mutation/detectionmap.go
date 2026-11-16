@@ -87,6 +87,7 @@ func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check
 			miss = append(miss, f)
 			continue
 		}
+		c.LogLine("store hit", "store", "map pass one", "argv", command(f)(nil))
 		for _, d := range ds {
 			if !d.Detected {
 				all = append(all, d.Mutant)
