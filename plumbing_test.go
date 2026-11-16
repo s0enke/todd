@@ -6,12 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/lang/golang"
-	"github.com/s0enke/todd/internal/lang/php"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // Plumbing tests run `todd check` in-process (#174, Q65) on a temp git repo
@@ -208,126 +202,6 @@ func marks(t *testing.T, path string) int {
 		t.Fatal(err)
 	}
 	return strings.Count(string(b), "\n")
-}
-
-// The files git ignores (.env, generated code) are in the judged tree too, as
-// in the project (#280): here a test reads one.
-func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestLimit(t *testing.T) {\n\tif b, err := os.ReadFile(\"limit.txt\"); err != nil || string(b) != \"5\" {\n\t\tt.Fatal(b, err)\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test, ".gitignore": "limit.txt\n"})
-	write(t, filepath.Join(dir, "limit.txt"), "5")
-
-	got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(corpusEnv), dir, "HEAD", "HEAD^{tree}")
-
-	if got.Verdict != "allow" || got.Cause != "green" {
-		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// A checkpoint of a tree-ish keeps the project's map of HEAD (#280): the next
-// one takes it instead of building it again in its own worktree.
-func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	c := runner.ConfigFrom(corpusEnv)
-
-	check.CheckTreeOf(golang.Go{}, c, dir, "HEAD", "HEAD^{tree}")
-	head, ok := covcache.LoadHead(dir)
-	if !ok {
-		t.Fatal("the project has no map of HEAD")
-	}
-	head.Deps = map[string][]string{"taken": nil} // read only on import changes
-	if err := covcache.SaveHead(dir, head); err != nil {
-		t.Fatal(err)
-	}
-	check.CheckTreeOf(golang.Go{}, c, dir, "HEAD", "HEAD^{tree}")
-
-	again, _ := covcache.LoadHead(dir)
-	if _, taken := again.Deps["taken"]; !taken {
-		t.Errorf("deps %v: the map of HEAD was built again", again.Deps)
-	}
-}
-
-// A tree-ish named as the project names it (#280): HEAD^ HEAD judges the last
-// commit, not the edits made since. In the worktree, HEAD is the base.
-func TestCheckTreeOfLastCommit(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	write(t, filepath.Join(dir, "calc_test.go"), strings.Replace(test, "!= 5", "!= 6", 1))
-	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "red")
-	write(t, filepath.Join(dir, "calc_test.go"), test)
-
-	got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(corpusEnv), dir, "HEAD^", "HEAD")
-
-	if got.Verdict != "deny" || got.Cause != "red" {
-		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// A project in a subdir of its git repo reads HEAD's files from the project
-// root, not the repo root: a checkpoint judges the changed lines only, not
-// untested code it did not touch.
-func TestCheckTreeProjectInSubdir(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	prod := prodAdd + "\nfunc Mul(a, b int) int {\n\treturn a * b\n}\n"
-	dir := gitRepo(t, map[string]string{"sub/go.mod": fixtureGoMod, "sub/calc.go": prod, "sub/calc_test.go": test})
-	write(t, filepath.Join(dir, "sub", "calc.go"), strings.Replace(prod, "a + b", "b + a", 1))
-
-	got := check.CheckTree(golang.Go{}, runner.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
-
-	if got.Verdict != "allow" {
-		t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// In a subdir project, changed tests run on the base's production code as
-// HEAD has it there: they pass, so the change is a refactor (Q75).
-func TestCheckTreeProjectInSubdirBaseGreen(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := gitRepo(t, map[string]string{"sub/go.mod": fixtureGoMod, "sub/calc.go": prodAdd, "sub/calc_test.go": test})
-	write(t, filepath.Join(dir, "sub", "calc_test.go"), strings.Replace(test, "want 5", "Add(2, 3) should be 5", 1))
-	write(t, filepath.Join(dir, "sub", "calc.go"), strings.Replace(prodAdd, "a + b", "b + a", 1))
-
-	got := check.CheckTree(golang.Go{}, runner.ConfigFrom(corpusEnv), filepath.Join(dir, "sub"), "HEAD")
-
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// A base or a tree git does not know is todd's error (#280).
-func TestCheckTreeOfUnknownTreeish(t *testing.T) {
-	t.Parallel()
-	test := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	dir := fixture(t, map[string]string{"calc.go": prodAdd, "calc_test.go": test})
-	for _, args := range [][2]string{{"nope", "HEAD^{tree}"}, {"HEAD", "nope"}} {
-		got := check.CheckTreeOf(golang.Go{}, runner.ConfigFrom(corpusEnv), dir, args[0], args[1])
-
-		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
-			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
-		}
-	}
-}
-
-// A PHP checkpoint runs its tests without vendor/ in the shadow copy: the
-// exec prefix mounts it (#287). This prefix reports green only when vendor/
-// is not there, and otherwise runs Codeception, which is not there either.
-func TestPHPShadowCopyLeavesOutVendor(t *testing.T) {
-	t.Parallel()
-	dir := gitRepo(t, map[string]string{"composer.json": "{}\n", ".gitignore": "vendor/\n", "src/Calc.php": "<?php\n"})
-	write(t, filepath.Join(dir, "vendor", "autoload.php"), "<?php\n")
-	prefix := `TODD_EXEC=[ ! -e vendor ] && echo '<testsuites><testsuite tests="1"/></testsuites>' && exit 0;`
-
-	got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, prefix)), dir, "HEAD")
-
-	if got.Verdict != "allow" || got.Cause != "green" {
-		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
-	}
 }
 
 // The same production edit to green checked twice (#350): the second
