@@ -11,9 +11,9 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// The coverage map is coarse on purpose: a toy test sources the production
-// files, so each test counts as running every line of each of them. Units
-// runs all tests, or only those of the given units.
+// The coverage map is each test's trace: the lines of the .toy files it ran,
+// its own test file's too. Units runs all tests, or only those of the given
+// units.
 func TestUnits(t *testing.T) {
 	dir := t.TempDir()
 	for name, src := range map[string]string{
@@ -25,8 +25,8 @@ func TestUnits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ran := []lang.Block{{File: "calc.toy", From: 1, To: 3}}
-	unit := func(test string, failed bool) lang.Unit {
+	unit := func(test, file string, line int, failed bool) lang.Unit {
+		ran := []lang.Block{{File: "calc.toy", From: 2, To: 2}, {File: file, From: line, To: line}}
 		return lang.Unit{Package: ".", Test: test, Ran: ran, Failed: failed}
 	}
 	for _, c := range []struct {
@@ -34,9 +34,9 @@ func TestUnits(t *testing.T) {
 		only []lang.Unit
 		want []lang.Unit
 	}{
-		{"all", nil, []lang.Unit{unit("test_add", false), unit("test_wrong", true), unit("test_more", false)}},
+		{"all", nil, []lang.Unit{unit("test_add", "calc_test.toy", 3, false), unit("test_wrong", "calc_test.toy", 6, true), unit("test_more", "more_test.toy", 3, false)}},
 		{"only two", []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_more"}},
-			[]lang.Unit{unit("test_add", false), unit("test_more", false)}},
+			[]lang.Unit{unit("test_add", "calc_test.toy", 3, false), unit("test_more", "more_test.toy", 3, false)}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := Toy{}.Units(time.Minute, c.only)

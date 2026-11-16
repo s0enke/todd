@@ -14,7 +14,7 @@ done > "$1"`
 // Coverage is coarse, as the coverage map is: a toy test sources the
 // production files, so the tests count as running every function of them.
 func (Toy) Coverage(dir string, tests []string) ([]string, string) {
-	return []string{"sh", "-c", cover, "sh", profile}, profile
+	return []string{"bash", "-c", cover, "bash", profile}, profile
 }
 
 // Covered reads the profile: the functions the tests ran.

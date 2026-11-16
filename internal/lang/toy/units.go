@@ -9,26 +9,28 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// ran prints a "ran <file> <lines>" record for each production .toy file.
-const ran = `for f in *.toy; do
-	case "$f" in *_test.toy) continue ;; esac
-	[ -e "$f" ] && echo "ran $f $(grep -c '' "$f")"
-done`
+// trace sets up the coverage map's run: tracing, in a test's subshell,
+// writes bash's trace of it to its own file; traced, after it, turns that
+// file into a "ran <file> <line>" record per line of a .toy file it ran.
+const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
+toy_trace=.todd-toy-trace
+mkdir -p "$toy_trace"
+tracing() { exec 3>"$toy_trace/$t"; BASH_XTRACEFD=3; set -x; }
+traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$t" | sort -u; }`
 
-// Units is the coverage map's run: the ran records, then the test runner
-// for every test, or only for the tests of only.
+// Units is the coverage map's run: the test runner, traced, for every
+// test, or only for the tests of only.
 func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
-	argv := []string{"sh", "-c", ran + "\n" + run, "sh"}
+	argv := []string{"bash", "-c", trace + "\n" + run, "bash"}
 	for _, u := range only {
 		argv = append(argv, u.Test)
 	}
 	return &lang.Analysis{Argv: argv}
 }
 
-// ParseUnits reads the coverage map's run. Coverage is coarse on purpose: a
-// toy test sources the production files, so each test counts as running
-// every line of each of them. All tests are of package ".". A build-failed
-// record is an error: the run built no map.
+// ParseUnits reads the coverage map's run: a test ran the lines of the ran
+// records before its pass or fail record. All tests are of package ".". A
+// build-failed record is an error: the run built no map.
 func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	m := lang.CoverageMap{Packages: map[string]string{".": "."}}
 	var blocks []lang.Block
@@ -38,11 +40,12 @@ func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 		case "build-failed":
 			return lang.CoverageMap{}, errors.New("toy file does not build: " + rest)
 		case "ran":
-			file, lines, _ := strings.Cut(rest, " ")
-			to, _ := strconv.Atoi(lines)
-			blocks = append(blocks, lang.Block{File: file, From: 1, To: to})
+			file, n, _ := strings.Cut(rest, " ")
+			l, _ := strconv.Atoi(n)
+			blocks = append(blocks, lang.Block{File: file, From: l, To: l})
 		case "pass", "fail":
 			m.Units = append(m.Units, lang.Unit{Package: ".", Test: rest, Ran: blocks, Failed: kind == "fail"})
+			blocks = nil
 		}
 	}
 	return m, nil

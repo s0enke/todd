@@ -29,7 +29,7 @@ func (Toy) Classify(path string) lang.Kind {
 // TestCommand runs every test of the project root, one record per test for
 // Parse. The limit is not passed on: todd's own run timeout stops it.
 func (Toy) TestCommand(time.Duration) []string {
-	return []string{"sh", "-c", run}
+	return []string{"bash", "-c", run}
 }
 
 // Parse reads the test command's stdout: one "pass <file>" or "fail <file>"
