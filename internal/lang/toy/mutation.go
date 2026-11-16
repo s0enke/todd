@@ -10,7 +10,7 @@ import (
 // report is where the mutation run writes its records.
 const report = ".todd-toy-mutation"
 
-// mutate is toy's mutation runner, an sh script. Its arguments: the test
+// mutate is toy's mutation runner, a bash script. Its arguments: the test
 // runner, the report, then the functions to mutate (all if none). Toy's one
 // mutator removes a statement: each body line in turn becomes ":", the
 // tests run, and a "killed <file> <line> <text>" record goes to the report
@@ -28,7 +28,7 @@ for f in *.toy; do
 		body && $0 == "}" { body = 0; next }
 		body && (want == "  " || index(want, " " name " ")) { print NR }' "$f.orig"); do
 		awk -v l="$l" 'NR == l { print ":"; next } { print }' "$f.orig" > "$f"
-		if sh -c "$r" | grep -q '^fail '; then k=killed; else k=survived; fi
+		if bash -c "$r" | grep -q '^fail '; then k=killed; else k=survived; fi
 		printf '%s %s %s %s\n' "$k" "$f" "$l" "$(sed -n "${l}p" "$f.orig")" >> "$out"
 	done
 	mv "$f.orig" "$f"
@@ -38,13 +38,13 @@ done`
 // only the functions funcs unless nil. A toy project is one package, so
 // dir is ".".
 func (Toy) Mutation(dir string, funcs []string) ([]string, string) {
-	return append([]string{"sh", "-c", mutate, "sh", run, report}, funcs...), report
+	return append([]string{"bash", "-c", mutate, "bash", run, report}, funcs...), report
 }
 
 // MutantList lists the mutants Mutation would run: its runner fails every
 // mutant without running a test, so each lands as killed.
 func (Toy) MutantList(dir string, funcs []string) ([]string, string) {
-	return append([]string{"sh", "-c", mutate, "sh", "echo 'fail list'", report}, funcs...), report
+	return append([]string{"bash", "-c", mutate, "bash", "echo 'fail list'", report}, funcs...), report
 }
 
 // ParseMutation reads the mutation report: the mutants a test killed.
