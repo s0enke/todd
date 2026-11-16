@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Tree is what the map was built from, or the code of a check: every file's
@@ -59,13 +60,14 @@ type declarer interface {
 // Scan reads the tree under root: every file, the shape of each
 // production file, and the tests and the rest of each test file (#227).
 // A lang.Vendored adapter's folder is left out: the exec prefix mounts it
-// during a run (#286).
+// during a run (#286). So is what .toddignore lists (Q78).
 func Scan(root string, l Shaper) (Tree, error) {
 	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}}
 	var vendor string
 	if v, ok := l.(lang.Vendored); ok {
 		vendor, _ = v.Vendor()
 	}
+	listed := toddignore.Listed(root)
 	tree := os.DirFS(root)
 	err := fs.WalkDir(tree, ".", func(rel string, d fs.DirEntry, err error) error { // rel: slash-separated, under root
 		if err != nil {
@@ -74,7 +76,7 @@ func Scan(root string, l Shaper) (Tree, error) {
 		if rel == vendor && d.IsDir() {
 			return fs.SkipDir
 		}
-		if rel == vendor || d.IsDir() {
+		if rel == vendor || d.IsDir() || listed[rel] {
 			return nil
 		}
 		if d.Type()&fs.ModeSymlink != 0 { // by its target: it may be a directory
