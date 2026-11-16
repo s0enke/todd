@@ -9,28 +9,27 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // The map of HEAD is the map of the clean tree (#194), even when the latest
-// map, of a dirty tree, needs no unit to run again for it: no test runs Mul.
+// map, of a dirty tree, needs no unit to run again for it: no test runs mul.
 func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := func(mul string) string {
-		return "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Mul(a, b int) int { return " + mul + " }\n"
+		return "add() {\n\techo $(($1 + $2))\n}\nmul() {\n\techo $((" + mul + "))\n}\n"
 	}
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc("a * b"),
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      calc("$1 * $2"),
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	l, c := golang.Go{}, runner.LoadConfig()
+	l, c := toy.Toy{}, runner.LoadConfig()
 	if _, problem := runner.UnitsMap(l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	if _, problem := runner.UnitsMap(l, c, root, map[string]string{"calc.go": calc("b * a")}); problem != "" {
+	if _, problem := runner.UnitsMap(l, c, root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -39,9 +38,9 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 	}
 
 	head, ok := covcache.LoadHead(root)
-	sum := sha256.Sum256([]byte(calc("a * b")))
-	if !ok || head.Tree.Files["calc.go"] != hex.EncodeToString(sum[:]) {
-		t.Errorf("map of HEAD has calc.go %q (found %v), want the clean tree's", head.Tree.Files["calc.go"], ok)
+	sum := sha256.Sum256([]byte(calc("$1 * $2")))
+	if !ok || head.Tree.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
+		t.Errorf("map of HEAD has calc.toy %q (found %v), want the clean tree's", head.Tree.Files["calc.toy"], ok)
 	}
 }
 
@@ -51,13 +50,12 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	mulTest := "package calc\n\nimport \"testing\"\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n"
+	mulTest := ". ./calc.toy\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\n"
 
-	v := Check(golang.Go{}, runner.LoadConfig(), root, "mul_test.go", mulTest)
+	v := Check(toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
 
 	if v.Verdict != "allow" {
 		t.Fatalf("test edit: %+v", v)
@@ -69,47 +67,45 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 
 // A checkpoint on a dirty tree with no map of HEAD builds it in a git
 // worktree of HEAD (#286), so it runs only the tests the change affects.
-// TestOther leaves a marker file when it runs outside the map's coverage
-// runs, as above.
+// test_other leaves a marker file when it runs outside the map's coverage
+// runs.
 func TestCheckpointBuildsHeadMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	mark := filepath.Join(t.TempDir(), "other-ran")
 	t.Setenv("TODD_MARK", mark)
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":              "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":             "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go":        "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
-		"other/other_test.go": "package other\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestOther(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n",
+		"calc.toy":       "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy":  ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+		"other_test.toy": "test_other() {\n\t[ -n \"$toy_trace\" ] && return 0\n\t: > \"$TODD_MARK\"\n}\n",
 	})
-	fixture.WriteFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int { return b + a }\n")
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	v := CheckTree(golang.Go{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "allow" {
 		t.Fatalf("checkpoint: %+v", v)
 	}
 	if _, err := os.Stat(mark); err == nil {
-		t.Error("TestOther ran, want only the tests the change affects")
+		t.Error("test_other ran, want only the tests the change affects")
 	}
 }
 
 // The map of HEAD a checkpoint builds holds the files git ignores, as the
-// tree it judges does (#286): an ignored .env, with no package at the root
-// to give it, is no change that runs every test.
+// tree it judges does (#286): an ignored .env is no change that runs every
+// test.
 func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":            "module example.com/calc\n\ngo 1.24\n",
-		".gitignore":        ".env\n",
-		"calc/calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		".gitignore":    ".env\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	fixture.WriteFile(t, filepath.Join(root, ".env"), "SECRET=x\n")
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 
-	headMap(golang.Go{}, c, root)
+	headMap(toy.Toy{}, c, root)
 
 	if head, ok := covcache.LoadHead(root); !ok || head.Tree.Files[".env"] == "" {
 		t.Errorf("map of HEAD (found %v) has files %v, want .env among them", ok, head.Tree.Files)
@@ -121,15 +117,14 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 func TestCheckpointKeepsHeadMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	if err := covcache.SaveHead(root, covcache.Cache{Tree: covcache.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
 		t.Fatal(err)
 	}
 
-	headMap(golang.Go{}, runner.LoadConfig(), root)
+	headMap(toy.Toy{}, runner.LoadConfig(), root)
 
 	if head, _ := covcache.LoadHead(root); head.Tree.Files["kept"] != "x" {
 		t.Errorf("map of HEAD has files %v, want the one saved before", head.Tree.Files)
@@ -141,14 +136,13 @@ func TestCheckpointKeepsHeadMap(t *testing.T) {
 func TestCheckpointWithoutTempDir(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	fixture.WriteFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int { return b + a }\n")
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone"))
 
-	v := CheckTree(golang.Go{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Cause != "todd-error" {
 		t.Errorf("got %+v, want todd-error", v)
