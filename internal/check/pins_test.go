@@ -16,7 +16,7 @@ const pinsAdd = "\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.
 // PrintResult prints a green project's result as JSON on stdout (#654): the
 // tests run in a shadow copy, with the project root as TODD_ROOT, which
 // only the root has .git in (#287).
-func TestPrintResultGreen(t *testing.T) {
+func TestResultGreen(t *testing.T) {
 	t.Setenv("TODD_EXEC", `test -d "$TODD_ROOT/.git" &&`)
 	root := fixture.Committed(t, map[string]string{
 		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
