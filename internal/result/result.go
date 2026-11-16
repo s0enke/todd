@@ -75,7 +75,7 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 		if units != nil && cause == "zero-tests" {
 			// None of them is left, e.g. a package's last test deleted (#277):
 			// all tests say whether the project has any.
-			r, cause, stdout, problem = runner.Tests(l, c, shadow, nil)
+			r, cause, stdout, problem = runner.UnitsInShadow(l, c, root, files, shadow, nil)
 		}
 		maps.Copy(s.Units, l.UnitResults(stdout))
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
