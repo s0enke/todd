@@ -1,6 +1,7 @@
 package toy
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -26,13 +27,16 @@ func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 
 // ParseUnits reads the coverage map's run. Coverage is coarse on purpose: a
 // toy test sources the production files, so each test counts as running
-// every line of each of them. All tests are of package ".".
+// every line of each of them. All tests are of package ".". A build-failed
+// record is an error: the run built no map.
 func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	m := lang.CoverageMap{Packages: map[string]string{".": "."}}
 	var blocks []lang.Block
 	for line := range strings.Lines(string(stdout)) {
 		kind, rest, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		switch kind {
+		case "build-failed":
+			return lang.CoverageMap{}, errors.New("toy file does not build: " + rest)
 		case "ran":
 			file, lines, _ := strings.Cut(rest, " ")
 			to, _ := strconv.Atoi(lines)

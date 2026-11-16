@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -17,15 +17,14 @@ import (
 func TestTestEditFromAmberToRedAllowed(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	amber := "package calc\n\nimport \"testing\"\n\nfunc check(t *testing.T, got, want int) {\n\tif got != want {\n\t\tt.Fatal(got)\n\t}\n}\n\nfunc TestAdd(t *testing.T) {\n\tcheck(t, Add(2, 3))\n}\n\nfunc TestRed(t *testing.T) {\n\tcheck(t, Add(1, 1), 3)\n}\n"
+	amber := ". ./calc.toy\ntest_add() {\n\tif [ \"$(add 2 3)\" = 5 ]\n}\ntest_red() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\n",
 	})
-	fixture.WriteFile(t, root+"/calc_test.go", amber)
+	fixture.WriteFile(t, root+"/calc_test.toy", amber)
 
-	got := Check(golang.Go{}, runner.LoadConfig(), root, "calc_test.go", strings.Replace(amber, "check(t, Add(2, 3))", "check(t, Add(2, 3), 5)", 1))
+	got := Check(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", strings.Replace(amber, "\tif [", "\t[", 1))
 
 	if got.Verdict != "allow" || got.Cause != "red" {
 		t.Errorf("got %+v, want allow red", got)
@@ -33,11 +32,13 @@ func TestTestEditFromAmberToRedAllowed(t *testing.T) {
 }
 
 // plainRuns sets an exec prefix that logs each plain test run of a tree
-// whose calc_test.go has marker, and returns the log's path.
+// whose calc_test.toy has marker, and returns the log's path.
 func plainRuns(t *testing.T, marker string) string {
 	log := filepath.Join(t.TempDir(), "runs.log")
+	run := filepath.Join(t.TempDir(), "run.sh")
+	fixture.WriteFile(t, run, toy.Toy{}.TestCommand(0)[2])
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	fixture.WriteFile(t, prefix, "#!/bin/sh\ncase \"$*\" in\n\"go test \"*) grep -q '"+marker+"' calc_test.go && echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
+	fixture.WriteFile(t, prefix, "#!/bin/sh\n[ \"$3\" = \"$(cat "+run+")\" ] && grep -q '"+marker+"' calc_test.toy && echo \"$*\" >> "+log+"\nexec \"$@\"\n")
 	if err := os.Chmod(prefix, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -45,25 +46,24 @@ func plainRuns(t *testing.T, marker string) string {
 	return log
 }
 
-const add = "\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+const add = "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 
 // A test edit that makes a timed-out tree red is denied as before, without
 // a plain run of the tree before it (#527): it would only time out again.
 func TestTestEditFromTimeoutToRedSkipsRerun(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "2s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	log := plainRuns(t, "Sleep")
+	log := plainRuns(t, "sleep")
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":  "module example.com/calc\n\ngo 1.24\n",
-		"calc.go": "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		// go test's own timeout starts in m.Run: every run hangs until todd's
-		"calc_test.go": "package calc\n\nimport (\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestMain(m *testing.M) {\n\ttime.Sleep(time.Minute)\n\tos.Exit(m.Run())\n}" + add,
+		"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n",
+		// sourced before each test: every run hangs until todd's timeout
+		"calc_test.toy": ". ./calc.toy\nsleep 60\n" + add,
 	})
 	// Another test file, not committed: the tree is not clean, so no map of
 	// HEAD is saved first (#259), which would hang as well.
-	fixture.WriteFile(t, filepath.Join(root, "other_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestOther(t *testing.T) {}\n")
+	fixture.WriteFile(t, filepath.Join(root, "other_test.toy"), "test_other() {\n\t:\n}\n")
 
-	got := Check(golang.Go{}, runner.LoadConfig(), root, "calc_test.go", "package calc\n\nimport \"testing\""+strings.Replace(add, "want 5", "Add(2, 3) should be 5", 1)+"\nfunc TestRed(t *testing.T) {\n\tt.Fatal(\"red\")\n}\n")
+	got := Check(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\n"+strings.Replace(add, "= 5 ]", "-eq 5 ]", 1)+"test_red() {\n\tfalse\n}\n")
 
 	runs, _ := os.ReadFile(log) // no log: no run
 	if got.Verdict != "deny" || got.Cause != "todd-error" || len(runs) > 0 {

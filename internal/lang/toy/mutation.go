@@ -41,6 +41,12 @@ func (Toy) Mutation(dir string, funcs []string) ([]string, string) {
 	return append([]string{"sh", "-c", mutate, "sh", run, report}, funcs...), report
 }
 
+// MutantList lists the mutants Mutation would run: its runner fails every
+// mutant without running a test, so each lands as killed.
+func (Toy) MutantList(dir string, funcs []string) ([]string, string) {
+	return append([]string{"sh", "-c", mutate, "sh", "echo 'fail list'", report}, funcs...), report
+}
+
 // ParseMutation reads the mutation report: the mutants a test killed.
 func (Toy) ParseMutation(report []byte) ([]lang.Mutant, error) {
 	return mutants(report, "killed"), nil

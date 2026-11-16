@@ -8,7 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -17,11 +17,10 @@ import (
 // at once: nothing runs after the runs that found the problem. The exec
 // prefix logs each run, then fails it.
 func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
-	add := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	add := "add() {\n\techo $(($1 + $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      add,
-		"calc_test.go": "package calc\n\nimport \"testing\"" + pinsAdd,
+		"calc.toy":      add,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	log := filepath.Join(t.TempDir(), "runs")
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
@@ -36,11 +35,11 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 		return strings.Count(string(b), "\n")
 	}
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	_, problem := result.Before(golang.Go{}, c, root)
+	_, problem := result.Before(toy.Toy{}, c, root)
 	before := runs()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 
-	got := checkEdit(golang.Go{}, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n")
+	got := checkEdit(toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if want := judge.Denied("todd-error", problem); got != want || problem == "" || runs() != before {
 		t.Errorf("got %+v after its runs, want %+v after Before's %d", got, want, before)

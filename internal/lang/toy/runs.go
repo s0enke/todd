@@ -7,11 +7,13 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// run is toy's test runner, an sh script: for each _test.toy file, each
-// test_ function (only those its arguments name, if any) runs in a
-// subshell with the file sourced, and prints a "pass <test>" or
-// "fail <test>" record.
-const run = `for f in *_test.toy; do
+// run is toy's test runner, an sh script. A .toy file sh -n rejects is
+// toy's build failure: it prints a "build-failed <file>" record and runs
+// no test. Else for each _test.toy file, each test_ function (only those
+// its arguments name, if any) runs in a subshell with the file sourced,
+// and prints a "pass <test>" or "fail <test>" record.
+const run = `for f in *.toy; do sh -n "$f" 2>/dev/null || { echo "build-failed $f"; exit 0; }; done
+for f in *_test.toy; do
 	[ -e "$f" ] || continue
 	for t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$f"); do
 		if [ $# -gt 0 ]; then case " $* " in *" $t "*) ;; *) continue ;; esac; fi
