@@ -5,6 +5,7 @@ package toy
 
 import (
 	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -23,6 +24,12 @@ func (Toy) Classify(path string) lang.Kind {
 		return lang.Production
 	}
 	return lang.Other
+}
+
+// TestCommand runs every test of the project root, one record per test for
+// Parse. The limit is not passed on: todd's own run timeout stops it.
+func (Toy) TestCommand(time.Duration) []string {
+	return []string{"sh", "-c", run}
 }
 
 // Parse reads the test command's stdout: one "pass <file>" or "fail <file>"
