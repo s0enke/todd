@@ -63,7 +63,7 @@ type declarer interface {
 // A lang.Vendored adapter's folder is left out: the exec prefix mounts it
 // during a run (#286). So is what .toddignore lists (Q78).
 func Scan(root string, l Shaper) (Tree, error) {
-	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}}
+	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}, Decls: map[string][]lang.Decl{}}
 	var vendor string
 	if v, ok := l.(lang.Vendored); ok {
 		vendor, _ = v.Vendor()
@@ -92,6 +92,9 @@ func Scan(root string, l Shaper) (Tree, error) {
 		switch l.Classify(rel) {
 		case lang.Production:
 			t.Shapes[rel], err = l.Shape(b)
+			if d, ok := l.(declarer); ok { // what a new file adds (#720)
+				t.Decls[rel], _ = d.Decls(b)
+			}
 		case lang.Test:
 			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
 				nonTests, _ := l.NonTests(b) // the same parse as Tests
