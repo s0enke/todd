@@ -8,7 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -29,8 +29,8 @@ func TestResultProblems(t *testing.T) {
 		want string
 	}{
 		{"no project root", nil, nil, "no project root at or above " + root},
-		{"bad time setting", golang.Go{}, []string{"TODD_TEST_TIMEOUT=soon"}, "TODD_TEST_TIMEOUT"},
-		{"exec prefix fails", golang.Go{}, []string{"TODD_EXEC=false"}, "TODD_EXEC"},
+		{"bad time setting", toy.Toy{}, []string{"TODD_TEST_TIMEOUT=soon"}, "TODD_TEST_TIMEOUT"},
+		{"exec prefix fails", toy.Toy{}, []string{"TODD_EXEC=false"}, "TODD_EXEC"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			out, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
