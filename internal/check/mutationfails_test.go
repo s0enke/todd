@@ -1,6 +1,7 @@
 package check
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -23,7 +24,7 @@ func TestProdEditMutationRunFails(t *testing.T) {
 
 	got := Check(golang.Go{}, runner.LoadConfig(), root, "calc.go", "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
 
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Errorf("got %+v, want deny todd-error", got)
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "TODD_MUTATION_TIMEOUT") {
+		t.Errorf("got %+v, want deny todd-error naming TODD_MUTATION_TIMEOUT", got)
 	}
 }
