@@ -1,0 +1,57 @@
+package result
+
+import (
+	"os"
+	"slices"
+
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// AfterGreen is State's result for a production edit on a tree whose
+// tests were green before it (Q91, #548): after the dirty tests, one
+// coverage run of the affected units and the map's stale ones says red if
+// a unit failed, and stores the map, so the map refresh after it runs
+// nothing. The rules are State's: a failed build ends it, a run killed at
+// the test timeout is amber, and affected tests that are all gone run
+// every test. A green tree's verdict reads no unit's result (judge
+// Transition), so it has none.
+func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
+	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
+	if problem != "" {
+		return s, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, c.Base, files)))
+	s.Result, s.Cause = l.Parse(stdout)
+	if s.Result == lang.Red || s.Cause == "compile-error" {
+		return s, ""
+	}
+	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
+	units := affectedUnits(l, c, root, shadow)
+	_, ran, timedOut, failed := runner.CoverageRun(l, c, root, files, units, units == nil)
+	switch {
+	case timedOut:
+		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
+	case failed != "":
+		return s, failed
+	case len(units) > 0 && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return slices.ContainsFunc(units, same(u)) }):
+		// None of them is left (#277): all tests say whether the project has any.
+		var r lang.Result
+		var cause string
+		r, cause, _, problem = runner.Tests(l, c, shadow, nil)
+		runs = append(runs, judge.Run{Result: r, Cause: cause})
+	case slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }):
+		runs = append(runs, judge.Run{Result: lang.Red})
+	default:
+		runs = append(runs, judge.Run{Result: lang.Green})
+	}
+	s.Result, s.Cause = judge.Settle(runs)
+	return s, problem
+}
+
+// same says whether a unit is u.
+func same(u lang.Unit) func(lang.Unit) bool {
+	return func(v lang.Unit) bool { return v.Package == u.Package && v.Test == u.Test }
+}
