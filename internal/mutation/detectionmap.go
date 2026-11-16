@@ -148,6 +148,17 @@ func byFunction(l lang.Language, root string, files map[string]string, funcs []s
 // testIDs are the ids of the tests of package dir pkg, with files in place,
 // as one string; not ok if one of its test files does not parse.
 func testIDs(l lang.Language, ider testIDer, root, pkg string, files map[string]string) (string, bool) {
+	ids, ok := packageTestIDs(l, ider, root, pkg, files)
+	var b strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(ids)) {
+		b.WriteString(name + "=" + ids[name] + "\n")
+	}
+	return b.String(), ok
+}
+
+// packageTestIDs are testIDs by test name; nil and not ok if a test file
+// does not parse.
+func packageTestIDs(l lang.Language, ider testIDer, root, pkg string, files map[string]string) (map[string]string, bool) {
 	srcs := map[string]string{}
 	entries, _ := os.ReadDir(filepath.Join(root, pkg)) // unreadable: the mutation run fails on it
 	for _, e := range entries {
@@ -166,14 +177,9 @@ func testIDs(l lang.Language, ider testIDer, root, pkg string, files map[string]
 		}
 		s, err := l.Shape([]byte(srcs[path]))
 		if err != nil {
-			return "", false
+			return nil, false
 		}
 		shapes = append(shapes, s)
 	}
-	ids := ider.TestIDs(shapes, nil)
-	var b strings.Builder
-	for _, name := range slices.Sorted(maps.Keys(ids)) {
-		b.WriteString(name + "=" + ids[name] + "\n")
-	}
-	return b.String(), true
+	return ider.TestIDs(shapes, nil), true
 }
