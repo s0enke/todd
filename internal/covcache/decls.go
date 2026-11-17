@@ -81,3 +81,23 @@ func importsOf(decls []lang.Decl) map[string]bool {
 func withoutImports(decls []lang.Decl) []lang.Decl {
 	return slices.DeleteFunc(slices.Clone(decls), func(d lang.Decl) bool { return d.Import != "" })
 }
+
+// grewOnly says whether an old production file's declarations is keep
+// each one of was and add only addable ones (#764, as #720 for a new
+// file): a function both have, by its key, is compared on its own, by
+// its body in Shape's Funcs. An import is ImportsChanged's question. A
+// cache or an adapter without declarations can't tell: nil stays nil.
+func grewOnly(was, is []lang.Decl) bool {
+	keys := func(ds []lang.Decl) map[string]bool {
+		k := map[string]bool{}
+		for _, d := range ds {
+			k[d.Func] = d.Func != ""
+		}
+		return k
+	}
+	wk, ik := keys(was), keys(is)
+	both := func(d lang.Decl) bool { return wk[d.Func] && ik[d.Func] }
+	was = slices.DeleteFunc(slices.Clone(was), both)
+	is = slices.DeleteFunc(slices.Clone(is), both)
+	return addedOnly(was, is, false, importsOf(is))
+}
