@@ -14,54 +14,9 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// go test -json output of package example.com/calc.
-const (
-	green  = `{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}` + "\n" + `{"Action":"pass","Package":"example.com/calc","Test":"TestAdd"}` + "\n"
-	red    = `{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}` + "\n" + `{"Action":"fail","Package":"example.com/calc","Test":"TestAdd"}` + "\n"
-	broken = `{"Action":"fail","Package":"example.com/calc","FailedBuild":"example.com/calc"}` + "\n"
-	none   = `{"Action":"pass","Package":"example.com/calc"}` + "\n"
-	// The coverage map of the tree: TestAdd ran Add, no test ran Zero.
-	covMap = `{"Units":[{"Package":"example.com/calc","Test":"TestAdd","Ran":[{"File":"calc.go","From":3,"To":5}]}],"Packages":{"example.com/calc":"."}}`
-	deps   = `{"ImportPath":"example.com/calc","Match":["./..."]}`
-)
-
-// canned is Go whose runs print canned output instead of running a
-// toolchain. Each run appends its name to log: dirty for the dirty tests,
-// all for every test, units for some, map for the coverage map, deps for
-// the package list.
-type canned struct {
-	golang.Go
-	dirty, all, units, cov string
-	depsFail               bool
-	log                    string
-}
-
-func (k canned) print(run, out string) []string {
-	return []string{"sh", "-c", `echo "$1" >> "$2"; printf %s "$3"`, "sh", run, k.log, out}
-}
-
-func (k canned) NamedTestsCommand(time.Duration, []string) []string { return k.print("dirty", k.dirty) }
-func (k canned) TestCommand(time.Duration) []string                 { return k.print("all", k.all) }
-func (k canned) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
-	return k.print("units", k.units)
-}
-func (k canned) FirstFailureCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
-	return k.print("units", k.units)
-}
-func (k canned) DepsCommand() []string {
-	if k.depsFail {
-		return []string{"sh", "-c", `echo deps >> "$1"; exit 1`, "sh", k.log}
-	}
-	return k.print("deps", deps)
-}
-func (k canned) Units(time.Duration, []lang.Unit) *lang.Analysis {
-	return &lang.Analysis{Argv: k.print("map", k.cov)}
-}
 
 // toy's run records of the calc project.
 const (
@@ -134,25 +89,6 @@ func runs(t *testing.T, log string) []string {
 		t.Fatal(err)
 	}
 	return strings.Fields(string(b))
-}
-
-const (
-	calc   = "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
-	sub    = "package calc\n\nfunc Add(a, b int) int {\n\treturn a - b\n}\n"
-	swap   = "package calc\n\nfunc Add(a, b int) int {\n\treturn b + a\n}\n"
-	broke  = "package calc\n\nfunc Add(\n"
-	zero   = "package calc\n\nfunc Zero() int { return 0 }\n"
-	test   = "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
-	module = "module example.com/calc\n\ngo 1.24\n"
-)
-
-// project is a committed calc project, with its own cache dir, and the log
-// its runs append to.
-func project(t *testing.T) (root, log string) {
-	t.Helper()
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root = fixture.Committed(t, map[string]string{"go.mod": module, "calc.go": calc, "zero.go": zero, "calc_test.go": test})
-	return root, filepath.Join(t.TempDir(), "runs")
 }
 
 const (
@@ -378,13 +314,6 @@ func toolRuns(t *testing.T, path string) int {
 		}
 	}
 	return n
-}
-
-// slow is canned whose coverage map hangs.
-type slow struct{ canned }
-
-func (slow) Units(time.Duration, []lang.Unit) *lang.Analysis {
-	return &lang.Analysis{Argv: []string{"sleep", "5"}}
 }
 
 // toySlow is toyCanned whose coverage map hangs.
