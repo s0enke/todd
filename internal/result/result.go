@@ -78,13 +78,14 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 	} else {
 		var r lang.Result
 		var cause string
-		r, cause, stdout, problem = runner.UnitsInShadow(l, c, root, files, shadow, units)
+		var results map[[2]string]bool
+		r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, units)
 		if units != nil && cause == "zero-tests" {
 			// None of them is left, e.g. a package's last test deleted (#277):
 			// all tests say whether the project has any.
-			r, cause, stdout, problem = runner.UnitsInShadow(l, c, root, files, shadow, nil)
+			r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
 		}
-		maps.Copy(s.Units, l.UnitResults(stdout))
+		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
 	s.Result, s.Cause = judge.Settle(runs)
@@ -208,8 +209,8 @@ func helpersRun(l lang.Language, c runner.Config, root string, b cycle.Base, fil
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
 	}
-	r, cause, stdout, problem := runner.UnitsInShadow(l, c, root, files, shadow, units)
-	maps.Copy(s.Units, l.UnitResults(stdout))
+	r, cause, results, _, problem := runner.UnitsIn(l, c, root, files, shadow, units)
+	maps.Copy(s.Units, results)
 	if s.Result != lang.Red {
 		s.Result, s.Cause = r, cause
 	}
