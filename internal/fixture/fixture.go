@@ -4,12 +4,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
 )
 
 // Committed writes files into a temp dir and commits them as HEAD.
@@ -41,29 +38,6 @@ func WriteFile(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// Recorded is Go that keeps the units of each run of named units.
-type Recorded struct {
-	golang.Go
-	Mu   *sync.Mutex
-	Runs *[][]lang.Unit
-}
-
-// UnitsCommand keeps the units of each run.
-func (r Recorded) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	r.Mu.Lock()
-	defer r.Mu.Unlock()
-	*r.Runs = append(*r.Runs, units)
-	return r.Go.UnitsCommand(limit, units)
-}
-
-// FirstFailureCommand keeps its run's units too.
-func (r Recorded) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	r.Mu.Lock()
-	defer r.Mu.Unlock()
-	*r.Runs = append(*r.Runs, units)
-	return r.Go.FirstFailureCommand(limit, units)
 }
 
 // Vendoring is an adapter with a vendor folder that cannot run only some
