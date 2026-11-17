@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -121,11 +122,12 @@ func TestOnly(l lang.Language, root, base string, files map[string]string) bool 
 	return len(cycle.ChangedFiles(l, root, base, lang.Production)) == 0
 }
 
-// affectedUnits are covcache.Affected for the code in shadow against root's
-// HEAD map (ADR 0007, Q66); empty for none, nil for all: no map of HEAD,
-// shadow unreadable, or no usable map or package list.
+// affectedUnits are covcache.Affected for the code in shadow against the
+// map of root's last green, else HEAD's (base.Map: ADR 0007, Q66, #559);
+// empty for none, nil for all: no map, shadow unreadable, or no usable map
+// or package list.
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
-	if cached, ok := covcache.LoadHead(root); ok {
+	if cached, ok := base.Map(root); ok {
 		if now, err := covcache.Scan(shadow, l); err == nil {
 			return covcache.Affected(cached, now, func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) })
 		}
@@ -166,10 +168,10 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 
 // helpersRun is s, the dirty run of a test edit, with the run of each
 // package its edit changes more than tests in (#755, Q59): as the map of
-// HEAD says (covcache.Stale), or without one (all), the packages of the dirty
-// tests if an edited file's other declarations differ from c.Base, as the
-// dirty tests are found (a record of the last green has no test files). A
-// red dirty run stays red. s for an edit that is no test edit.
+// the last green, else HEAD's, says (covcache.Stale), or without one (all),
+// the packages of the dirty tests if an edited file's other declarations
+// differ from c.Base, as the dirty tests are found. A red dirty run stays
+// red. s for an edit that is no test edit.
 func helpersRun(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
@@ -177,7 +179,7 @@ func helpersRun(l lang.Language, c runner.Config, root string, files map[string]
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := covcache.LoadHead(root) // none: Stale says all
+	head, _ := base.Map(root)          // none: Stale says all
 	now, _ := covcache.Scan(shadow, l) // ShadowWith just read each file of it
 	stale, all := covcache.Stale(head, now)
 	if all {
