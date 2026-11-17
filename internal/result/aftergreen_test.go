@@ -17,9 +17,9 @@ import (
 // affected test is green, and affected tests that are all gone run every
 // test, as State does.
 func TestAfterGreen(t *testing.T) {
-	failed := `{"Units":[{"Package":"example.com/calc","Test":"TestAdd","Failed":true}],"Packages":{"example.com/calc":"."}}`
-	other := `{"Units":[{"Package":"example.com/other","Test":"TestAdd"}],"Packages":{"example.com/calc":".","example.com/other":"other"}}`
-	sibling := `{"Units":[{"Package":"example.com/calc","Test":"TestOther"}],"Packages":{"example.com/calc":"."}}`
+	failed := "fail test_add\n"
+	other := "pass test_add other\n"
+	sibling := "pass test_other\n"
 	for _, c := range []struct {
 		name, file, content string
 		dirty, cov          string
@@ -28,27 +28,27 @@ func TestAfterGreen(t *testing.T) {
 		cause               string
 		runs                []string
 	}{
-		{"affected test passes", "calc.go", swap, none, covMap, false, lang.Green, "", []string{"dirty", "map"}},
-		{"affected test fails", "calc.go", sub, none, failed, false, lang.Red, "", []string{"dirty", "map"}},
-		{"map run times out", "calc.go", swap, none, covMap, true, lang.Amber, "timeout", []string{"dirty"}},
-		{"build fails", "calc.go", broke, broken, covMap, false, lang.Amber, "compile-error", []string{"dirty"}},
-		{"dirty tests red", "calc.go", sub, red, covMap, false, lang.Red, "", []string{"dirty"}},
-		{"no affected test", "zero.go", "package calc\n\nfunc Zero() int { return 1 }\n", none, covMap, false, lang.Green, "", []string{"dirty"}},
-		{"affected tests gone, the same test elsewhere ran", "calc.go", swap, none, other, false, lang.Green, "", []string{"dirty", "map", "all"}},
-		{"affected tests gone, another test ran", "calc.go", swap, none, sibling, false, lang.Green, "", []string{"dirty", "map", "all"}},
+		{"affected test passes", "calc.toy", toySwap, toyNone, toyCovMap, false, lang.Green, "", []string{"dirty", "map"}},
+		{"affected test fails", "calc.toy", toySub, toyNone, failed, false, lang.Red, "", []string{"dirty", "map"}},
+		{"map run times out", "calc.toy", toySwap, toyNone, toyCovMap, true, lang.Amber, "timeout", []string{"dirty"}},
+		{"build fails", "calc.toy", toyBroke, toyBroken, toyCovMap, false, lang.Amber, "compile-error", []string{"dirty"}},
+		{"dirty tests red", "calc.toy", toySub, toyRed, toyCovMap, false, lang.Red, "", []string{"dirty"}},
+		{"no affected test", "zero.toy", "zero() {\n\techo 1\n}\n", toyNone, toyCovMap, false, lang.Green, "", []string{"dirty"}},
+		{"affected tests gone, the same test elsewhere ran", "calc.toy", toySwap, toyNone, other, false, lang.Green, "", []string{"dirty", "map", "all"}},
+		{"affected tests gone, another test ran", "calc.toy", toySwap, toyNone, sibling, false, lang.Green, "", []string{"dirty", "map", "all"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			root, log := project(t)
-			if s, problem := Before(canned{dirty: none, all: green, cov: covMap, log: log}, config(), root); problem != "" || s.Result != lang.Green {
+			root, log := toyProject(t)
+			if s, problem := Before(toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %v %q", s.Result, problem)
 			}
 			if err := os.Remove(log); err != nil {
 				t.Fatal(err)
 			}
-			var l lang.Language = canned{dirty: c.dirty, all: green, cov: c.cov, log: log}
+			var l lang.Language = toyCanned{dirty: c.dirty, all: toyGreen, cov: c.cov, log: log}
 			conf := config()
 			if c.hangs {
-				l, conf.Until = slow{canned{dirty: c.dirty, log: log}}, time.Now().Add(time.Second) // the check's deadline kills it, not the watchdog grace
+				l, conf.Until = toySlow{toyCanned{dirty: c.dirty, log: log}}, time.Now().Add(time.Second) // the check's deadline kills it, not the watchdog grace
 			}
 
 			s, problem := AfterGreen(l, conf, root, map[string]string{c.file: c.content})
@@ -71,8 +71,8 @@ func TestAfterGreenProblems(t *testing.T) {
 		"no shadow copy": {func(t *testing.T) { t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) }, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			root, log := project(t)
-			if _, problem := Before(canned{dirty: none, all: green, cov: covMap, log: log}, config(), root); problem != "" {
+			root, log := toyProject(t)
+			if _, problem := Before(toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root); problem != "" {
 				t.Fatal(problem)
 			}
 			if err := os.Remove(log); err != nil {
@@ -80,7 +80,7 @@ func TestAfterGreenProblems(t *testing.T) {
 			}
 			c.setup(t)
 
-			_, problem := AfterGreen(canned{dirty: none, cov: "not a map", log: log}, config(), root, map[string]string{"calc.go": swap})
+			_, problem := AfterGreen(toyCanned{dirty: toyNone, cov: toyNoMap, log: log}, config(), root, map[string]string{"calc.toy": toySwap})
 
 			if got := runs(t, log); problem == "" || !slices.Equal(got, c.runs) {
 				t.Errorf("problem %q, runs %v; want a problem, runs %v", problem, got, c.runs)
