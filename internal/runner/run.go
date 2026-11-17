@@ -233,9 +233,15 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, stdout, problem := UnitsInShadow(l, c, root, files, shadow, units)
+	r, cause, results, stdout, problem := UnitsIn(l, c, root, files, shadow, units)
 	logPackageTimes(l, c, units, stdout)
-	return r, cause, l.UnitResults(stdout), problem
+	return r, cause, results, problem
+}
+
+// UnitsIn is UnitsInShadow with whether each unit passed.
+func UnitsIn(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, stdout []byte, problem string) {
+	r, cause, stdout, problem = UnitsInShadow(l, c, root, files, shadow, units)
+	return r, cause, l.UnitResults(stdout), stdout, problem
 }
 
 // UnitsInShadow is Tests of units (all if nil) in shadow, a shadow copy of
