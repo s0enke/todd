@@ -1,0 +1,57 @@
+// Package base keeps a project's last green (Q86, ADR 0011): the tree todd
+// last found green after judging every change since the one before.
+package base
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// Record is a last green: every file's content hash by path (slash-separated,
+// relative to the project root), and each production file's content by hash.
+type Record struct {
+	Files    map[string]string
+	Contents map[string]string
+}
+
+// Step is what a check found about the tree after its edit.
+type Step struct {
+	Allowed bool // the verdict allowed the edit
+	Green   bool // the tests are green after it
+	Judged  bool // the green gate judged every production change since the record
+}
+
+// Classifier tells a file's kind, as a language adapter does.
+type Classifier interface {
+	Classify(path string) lang.Kind
+}
+
+// Next is the record of files (path -> content, the tree after the edit),
+// and whether it replaces r: only a step that found green after judging
+// every change since r moves it.
+func Next(l Classifier, r Record, files map[string]string, s Step) (Record, bool) {
+	next := Record{Files: map[string]string{}, Contents: map[string]string{}}
+	for f, content := range files {
+		sum := sha256.Sum256([]byte(content))
+		h := hex.EncodeToString(sum[:])
+		next.Files[f] = h
+		if l.Classify(f) == lang.Production {
+			next.Contents[h] = content
+		}
+	}
+	return next, s.Allowed && s.Green && (s.Judged || sameProduction(l, r, next))
+}
+
+// sameProduction says whether a and b hold the same production files.
+func sameProduction(l Classifier, a, b Record) bool {
+	for _, x := range []Record{a, b} {
+		for f := range x.Files {
+			if l.Classify(f) == lang.Production && a.Files[f] != b.Files[f] {
+				return false
+			}
+		}
+	}
+	return true
+}
