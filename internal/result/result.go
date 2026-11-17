@@ -51,14 +51,14 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, c.Base, files)))
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, cycle.Rev(c.Base), files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
 	s.Dirty = map[[2]string]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true
 	}
-	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, c.Base, files) {
+	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, cycle.Rev(c.Base), files) {
 		return helpersRun(l, c, root, files, shadow, s)
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
@@ -98,15 +98,9 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 	return s.Result, s.Cause, problem
 }
 
-// DirtyTests names the tests in every test file that differs from base or
-// is new (Q59), with files (relative path -> content) set.
-func DirtyTests(l lang.Language, root string, base string, files map[string]string) []string {
-	return DirtyTestsSince(l, root, cycle.Rev(base), files)
-}
-
-// DirtyTestsSince names the tests in every test file that differs from b
+// DirtyTests names the tests in every test file that differs from b
 // or is new (Q59), with files (relative path -> content) set.
-func DirtyTestsSince(l lang.Language, root string, b cycle.Base, files map[string]string) []string {
+func DirtyTests(l lang.Language, root string, b cycle.Base, files map[string]string) []string {
 	changed := cycle.ChangedSince(l, root, b, lang.Test)
 	maps.Copy(changed, files)
 	var names []string
@@ -117,15 +111,9 @@ func DirtyTestsSince(l lang.Language, root string, b cycle.Base, files map[strin
 	return names
 }
 
-// TestOnly: no production file differs from base, with files set. Then the
-// dirty tests are the affected tests (ADR 0007, #187).
-func TestOnly(l lang.Language, root, base string, files map[string]string) bool {
-	return TestOnlySince(l, root, cycle.Rev(base), files)
-}
-
-// TestOnlySince: no production file differs from b, with files set. Then
+// TestOnly: no production file differs from b, with files set. Then
 // the dirty tests are the affected tests (ADR 0007, #187).
-func TestOnlySince(l lang.Language, root string, b cycle.Base, files map[string]string) bool {
+func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]string) bool {
 	for f := range files {
 		if l.Classify(f) == lang.Production {
 			return false
