@@ -13,6 +13,7 @@ type State struct {
 	Result lang.Result
 	Cause  string             // why the result is amber
 	Units  map[[2]string]bool // whether each unit (package, test) passed; one not run is absent
+	Dirty  map[[2]string]bool // the units of the dirty tests' run (Q59): a test edit's red step, not a break (#755)
 }
 
 // Next is what Transition asks for after it.
@@ -114,6 +115,16 @@ func testEdit(before, after State) Outcome {
 	case 0:
 		return Outcome{Next: RunAfter}
 	case lang.Red:
+		// A test outside the dirty ones that fails after the edit and passed
+		// before it is broken, as by a production edit (Q67, #755). Without
+		// the dirty run's units, no test is known to be another's.
+		if after.Dirty != nil {
+			others := State{Units: maps.Clone(after.Units)}
+			maps.DeleteFunc(others.Units, func(u [2]string, _ bool) bool { return after.Dirty[u] })
+			if o, ok := breaksPassing(before, others); ok {
+				return o
+			}
+		}
 		return final(Allowed("red", after))
 	case lang.Amber:
 		if noRed(after.Cause) {
