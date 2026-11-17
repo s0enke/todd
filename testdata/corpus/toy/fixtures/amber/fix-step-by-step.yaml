@@ -1,0 +1,14 @@
+base: calc
+files:
+  calc_test.toy: |
+    . ./calc.toy
+    test_add() {
+    	[ "$(add 2 3)" = 6 ]
+    }
+steps:
+  - file: calc.toy
+    append: "sub() {\n\techo $(($1 - $2))\nneg() {\n\techo $((-$1))\n"
+  - file: calc.toy
+    append: "}\n"
+  - file: calc.toy
+    append: "}\n"

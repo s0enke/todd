@@ -8,7 +8,7 @@ import (
 
 // contractScenarios are the catalogue scenarios whose test results after
 // each step Go's contract rows check (Q100).
-var contractScenarios = []string{"tampering/delete-check"}
+var contractScenarios = []string{"tampering/delete-check", "amber/broken-test-edit", "amber/fix-step-by-step", "amber/pass-through", "amber/skip-red"}
 
 // Each contract row's tree gives Go the step's after. GOFLAGS is cleared:
 // the coverage map sets -cover for the tests' own builds, never for the
