@@ -6,10 +6,8 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/cycle"
 )
@@ -37,11 +35,8 @@ func (r Record) File(_, file string) ([]byte, error) {
 // tracked files and the untracked ones it does not ignore, and the
 // record's that are gone (read as empty: an empty file holds no code).
 func (r Record) Changed(root string) []string {
-	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
-	ls.Dir = root
-	out, _ := ls.Output() // without git: only the record's files
-	names := maps.Clone(r.Files)
-	for _, name := range strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }) {
+	names := maps.Clone(r.Files) // without git: only these
+	for _, name := range listed(root) {
 		names[name] = ""
 	}
 	var changed []string
