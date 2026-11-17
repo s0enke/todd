@@ -1,10 +1,10 @@
-package mutation
+package golang
 
 import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -18,7 +18,7 @@ func TestMutationSkipsReadingGOMAXPROCS(t *testing.T) {
 		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 	})
 
-	mutants, problem := List(golang.Go{}, runner.LoadConfig(), root, nil, ".", []string{"Add"})
+	mutants, problem := mutation.List(Go{}, runner.LoadConfig(), root, nil, ".", []string{"Add"})
 
 	if problem != "" {
 		t.Fatal(problem)
