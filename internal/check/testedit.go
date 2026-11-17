@@ -4,6 +4,7 @@ import (
 	"cmp"
 
 	"github.com/s0enke/todd/internal/added"
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -38,8 +39,8 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	}
 	v := refactor.Of(l, c, root, file, content)
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
-		return v
+		return base.TestEdited(l, root, file, content, v)
 	}
 	kills, problem := added.Of(l, c, root, file, content)
-	return cmp.Or(judge.Problem(problem), judge.AddedTests(kills))
+	return base.TestEdited(l, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
 }
