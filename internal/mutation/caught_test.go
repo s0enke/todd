@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -16,34 +16,33 @@ import (
 // without running tests, then only the chosen tests run.
 func TestCaughtByChosenTests(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestWeak(t *testing.T) {\n\t_ = Add(2, 3)\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_weak() {\n\tadd 2 3\n}\n",
 	})
-	l, c := golang.Go{}, runner.LoadConfig()
+	l, c := toy.Toy{}, runner.LoadConfig()
 
-	mutants, problem := List(l, c, root, nil, ".", []string{"Add"})
+	mutants, problem := List(l, c, root, nil, ".", []string{"add"})
 	if problem != "" || len(mutants) == 0 {
 		t.Fatalf("listMutants: %d mutants, problem %q", len(mutants), problem)
 	}
 	for _, m := range mutants {
-		if m.File != "calc.go" || m.Line != 4 {
-			t.Errorf("mutant outside Add: %+v", m)
+		if m.File != "calc.toy" || m.Line != 2 {
+			t.Errorf("mutant outside add: %+v", m)
 		}
 	}
 	// The tree after a test edit: files in place.
-	strong := map[string]string{"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestWeak(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"}
+	strong := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_weak() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"}
 	for _, tc := range []struct {
 		test  string
 		files map[string]string
 		want  bool
 	}{
-		{"TestAdd", nil, true},
-		{"TestWeak", nil, false},
-		{"TestWeak", strong, true},
+		{"test_add", nil, true},
+		{"test_weak", nil, false},
+		{"test_weak", strong, true},
 	} {
 		got, problem := Caught(l, c, root, tc.files, mutants, func(lang.Mutant) []lang.Unit {
-			return []lang.Unit{{Package: "example.com/calc", Test: tc.test}}
+			return []lang.Unit{{Package: ".", Test: tc.test}}
 		})
 		if problem != "" {
 			t.Fatalf("%s: %s", tc.test, problem)
@@ -53,7 +52,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 		}
 	}
 
-	bad := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -99 +99 @@\n-\treturn a + b\n+\treturn a - b\n"} // past the end of calc.go
+	bad := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -99 +99 @@\n-\techo $(($1 + $2))\n+:\n"} // past the end of calc.toy
 	if _, problem := Caught(l, c, root, nil, []lang.Mutant{bad}, func(lang.Mutant) []lang.Unit { return nil }); problem == "" {
 		t.Error("a mutant that does not apply: want a problem")
 	}
@@ -63,13 +62,12 @@ func TestCaughtByChosenTests(t *testing.T) {
 // set below another file.
 func TestCaughtShadowCopyFails(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":  "module example.com/calc\n\ngo 1.24\n",
-		"calc.go": "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n",
 	})
-	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 
-	got, problem := Caught(golang.Go{}, runner.LoadConfig(), root, map[string]string{"calc.go/x.go": "package x\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
-		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+	got, problem := Caught(toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy/x.toy": "x() {\n\t:\n}\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 
 	if problem == "" {
@@ -83,19 +81,18 @@ func TestCaughtShadowCopyFails(t *testing.T) {
 // timeout came before the deadline deny.
 func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	l, c := golang.Go{}, runner.LoadConfig()
-	mutants, problem := List(l, c, root, nil, ".", []string{"Add"})
+	l, c := toy.Toy{}, runner.LoadConfig()
+	mutants, problem := List(l, c, root, nil, ".", []string{"add"})
 	if problem != "" || len(mutants) == 0 {
 		t.Fatalf("listMutants: %d mutants, problem %q", len(mutants), problem)
 	}
 	c.Until = time.Now().Add(-time.Second)
 
 	got, problem := Caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit {
-		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 
 	if problem == "" {
@@ -103,30 +100,37 @@ func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 	}
 }
 
+// failing is toy with a fingerprint whose units runs exit 1 when a test
+// fails, as go test's do: the metrics count them as failed tool runs.
+type failing struct{ fingerprinted }
+
+func (f failing) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	return append([]string{"bash", "-c", `out=$("$@"); echo "$out"; case "$out" in *"fail "*) exit 1 ;; esac`, "bash"}, f.Toy.UnitsCommand(limit, units)...)
+}
+
 // A Q71 mutant run is stored the moment it ends (Q74): the next check takes
 // it from the outcome store and does not run the mutant again.
 func TestCaughtStoresMutantRuns(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
-	l, c := golang.Go{}, runner.LoadConfig()
+	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
+	l, c := failing{}, runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, t.TempDir(), t.TempDir()+"/metrics.jsonl"
 	check := func() { // a new check's Q71 run of m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		got, problem := Caught(l, c, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
-			return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+			return []lang.Unit{{Package: ".", Test: "test_add"}}
 		})
 		if problem != "" || !slices.Equal(got, []bool{true}) {
-			t.Fatalf("caught %v, problem %q; want caught by TestAdd", got, problem)
+			t.Fatalf("caught %v, problem %q; want caught by test_add", got, problem)
 		}
 	}
 	check()
-	ran := failedRuns(t, c.Metrics) // the mutant's run fails: TestAdd detects it
+	ran := failedRuns(t, c.Metrics) // the mutant's run fails: test_add detects it
 
 	check()
 
