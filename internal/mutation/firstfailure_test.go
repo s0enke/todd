@@ -9,20 +9,20 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// firstFailures is Go that counts its runs that stop at the first failing
-// test.
+// firstFailures is toy with a run of units that stops at the first failing
+// test (lang.FailFast), as Go's does: here toy's run, counted.
 type firstFailures struct {
-	golang.Go
+	toy.Toy
 	n *atomic.Int32
 }
 
 func (f firstFailures) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	f.n.Add(1)
-	return f.Go.FirstFailureCommand(limit, units)
+	return f.UnitsCommand(limit, units)
 }
 
 // hiding is a language adapter that wraps another for its mutation run, as
@@ -31,14 +31,13 @@ func (f firstFailures) FirstFailureCommand(limit func([]lang.Unit) time.Duration
 type hiding struct{ lang.Language }
 
 // Only the mutation run goes through its wrapper: pass 2 runs the adapter
-// itself, so its runs still stop at the first failing test (Q80). TestAdd
-// detects no mutant of Add, so each reaches pass 2.
+// itself, so its runs still stop at the first failing test (Q80). test_add
+// detects no mutant of add, so each reaches pass 2.
 func TestSurvivorsPass2RunsTheAdapterNotTheMutationWrapper(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n",
 	})
 	l := firstFailures{n: &atomic.Int32{}}
 
@@ -54,11 +53,10 @@ func TestSurvivorsPass2RunsTheAdapterNotTheMutationWrapper(t *testing.T) {
 func TestMutantRunsStopAtFirstFailure(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	m := lang.Mutant{ID: "add-sub", File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	m := lang.Mutant{ID: "add-gone", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	l, c := firstFailures{n: &atomic.Int32{}}, runner.LoadConfig()
 
 	left, problem := SurvivingAllTests(l, c, root, map[string]string{}, []lang.Mutant{m})
@@ -67,7 +65,7 @@ func TestMutantRunsStopAtFirstFailure(t *testing.T) {
 	}
 	l.n.Store(0)
 	caught, problem := Caught(l, c, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
-		return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}}
+		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 	if problem != "" || !slices.Equal(caught, []bool{true}) || l.n.Load() == 0 {
 		t.Errorf("Q71: caught %v, problem %q, %d runs that stop at the first failure; want caught, some", caught, problem, l.n.Load())
