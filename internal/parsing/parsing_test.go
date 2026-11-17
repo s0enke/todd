@@ -12,14 +12,14 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
 
 // catParser parses through the exec prefix: its command adds a byte to the
 // file runs, its input to the file inputs (if set) and echoes the sources,
 // and each parse names its source.
 type catParser struct {
-	golang.Go
+	toy.Toy
 	runs, inputs string
 }
 
@@ -64,7 +64,7 @@ func project(t *testing.T, files map[string]string) (string, Run) {
 // An adapter that parses through the exec prefix answers the parse methods
 // from its command, not in todd's process (#305).
 func TestThroughExec(t *testing.T) {
-	root, run := project(t, map[string]string{"calc.go": "package calc\n"})
+	root, run := project(t, map[string]string{"calc.toy": "package calc\n"})
 
 	shape, err := Wrap(catParser{runs: filepath.Join(t.TempDir(), "runs")}, root, run).Shape([]byte("package calc\n"))
 
@@ -76,10 +76,10 @@ func TestThroughExec(t *testing.T) {
 // One parse run serves every production and test file of the root, and
 // nothing else there; a source from elsewhere (e.g. HEAD) takes one more.
 func TestOnceForRoot(t *testing.T) {
-	root, run := project(t, map[string]string{"calc.go": "package calc\n", "calc_test.go": "package calc\n\n// tests\n", "NOTES": "notes\n"})
+	root, run := project(t, map[string]string{"calc.toy": "package calc\n", "calc_test.toy": "package calc\n\n// tests\n", "NOTES": "notes\n"})
 	dir := t.TempDir()
 	runs, inputs := filepath.Join(dir, "runs"), filepath.Join(dir, "inputs")
-	if err := os.Mkdir(filepath.Join(root, "dir.go"), 0o755); err != nil { // classified, but no file
+	if err := os.Mkdir(filepath.Join(root, "dir.toy"), 0o755); err != nil { // classified, but no file
 		t.Fatal(err)
 	}
 	l := Wrap(catParser{runs: runs, inputs: inputs}, root, run)
@@ -134,7 +134,7 @@ func TestChangedFuncs(t *testing.T) {
 	}
 }
 
-// A source the parser cannot parse is an error, as in Go.
+// A source the parser cannot parse is an error, as in toy.
 func TestUnparsable(t *testing.T) {
 	root, run := project(t, nil)
 
@@ -157,10 +157,10 @@ func TestMissingRoot(t *testing.T) {
 	}
 }
 
-// Go is no lang.Parser: Wrap returns it unchanged, and it parses in todd's
+// Toy is no lang.Parser: Wrap returns it unchanged, and it parses in todd's
 // process.
 func TestGoInProcess(t *testing.T) {
-	if l := Wrap(golang.Go{}, t.TempDir(), nil); l != (golang.Go{}) {
+	if l := Wrap(toy.Toy{}, t.TempDir(), nil); l != (toy.Toy{}) {
 		t.Errorf("got %#v", l)
 	}
 }
