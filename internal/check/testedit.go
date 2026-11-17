@@ -33,7 +33,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	if len(lost) > 0 {
 		return judge.Weakened(touched, lost)
 	}
-	if o := judge.Transition(lang.Test, judge.State{}, after); o.Next == judge.Final {
+	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
 	v := refactor.Of(l, c, root, file, content)
