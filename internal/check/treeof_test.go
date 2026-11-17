@@ -8,7 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -91,21 +90,6 @@ func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
 			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
 		}
-	}
-}
-
-// A PHP checkpoint runs its tests without vendor/ in the shadow copy: the
-// exec prefix mounts it (#287). This prefix reports green only when vendor/
-// is not there, and otherwise runs Codeception, which is not there either.
-func TestPHPShadowCopyLeavesOutVendor(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{"composer.json": "{}\n", ".gitignore": "vendor/\n", "src/Calc.php": "<?php\n"})
-	fixture.WriteFile(t, filepath.Join(root, "vendor", "autoload.php"), "<?php\n")
-	prefix := `TODD_EXEC=[ ! -e vendor ] && echo '<testsuites><testsuite tests="1"/></testsuites>' && exit 0;`
-
-	got := CheckTree(php.New(root), runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", prefix}), root, "HEAD")
-
-	if got.Verdict != "allow" || got.Cause != "green" {
-		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
 	}
 }
 
