@@ -266,18 +266,6 @@ func UnitsIn(l lang.Language, c Config, root string, files map[string]string, sh
 	return r, cause, merged, stdout, problem
 }
 
-// putResults stores each of results, a run's with its cause, for the tree
-// with files set (Q88), none of an amber run.
-func putResults(c Config, files map[string]string, results map[[2]string]bool, cause string) {
-	if cause != "" { // an amber run's failures are no test's own: a panic, a build failure, a timeout
-		return
-	}
-	store := c.Outcomes.Start(c)
-	for u, passed := range results {
-		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[[2]string]bool{u: passed}), Cause: cause, Units: map[[2]string]bool{u: passed}})
-	}
-}
-
 // logPackageTimes appends one metrics line per package of a units run: its
 // time and result, its units' time in the coverage map (none if the map has
 // not timed one) and the run's limit (#515, Q83).

@@ -42,3 +42,15 @@ func settled(results map[[2]string]bool) lang.Result {
 	}
 	return lang.Green
 }
+
+// putResults stores each of results, a run's with its cause, for the tree
+// with files set (Q88), none of an amber run.
+func putResults(c Config, files map[string]string, results map[[2]string]bool, cause string) {
+	if cause != "" { // an amber run's failures are no test's own: a panic, a build failure, a timeout
+		return
+	}
+	store := c.Outcomes.Start(c)
+	for u, passed := range results {
+		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[[2]string]bool{u: passed}), Cause: cause, Units: map[[2]string]bool{u: passed}})
+	}
+}
