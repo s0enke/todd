@@ -1,0 +1,44 @@
+package runner
+
+import (
+	"slices"
+	"time"
+
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/outcomes"
+)
+
+// storedResults are the stored results of units with files set (Q88), and
+// the units without one: all of them outside a check, in a confirmation
+// run (Q89), or for a whole package.
+func storedResults(c Config, files map[string]string, units []lang.Unit) (known map[[2]string]bool, rest []lang.Unit) {
+	store := c.Outcomes.Start(c)
+	known = map[[2]string]bool{}
+	rest = slices.DeleteFunc(slices.Clone(units), func(u lang.Unit) bool { // nil stays nil: all
+		key := [2]string{u.Package, u.Test}
+		o, _ := store.Get(files, unitCommand(key))
+		passed, ok := o.Units[key]
+		take := ok && !c.Confirm && u.Test != ""
+		if take {
+			known[key] = passed
+		}
+		return take
+	})
+	return known, rest
+}
+
+// unitCommand is a unit's key in the store: any run of the tree, the
+// coverage run's too (Q98), gives the same result for it.
+func unitCommand(u [2]string) outcomes.Command {
+	return func(func([]lang.Unit) time.Duration) []string { return append([]string{"tests"}, u[:]...) }
+}
+
+// settled is red if a unit failed, else green.
+func settled(results map[[2]string]bool) lang.Result {
+	for _, passed := range results {
+		if !passed {
+			return lang.Red
+		}
+	}
+	return lang.Green
+}
