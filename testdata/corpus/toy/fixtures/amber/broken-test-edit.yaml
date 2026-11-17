@@ -1,0 +1,21 @@
+base: calc
+files:
+  double.toy: |
+    double() {
+    	echo 0
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    . ./double.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }
+steps:
+  - file: calc_test.toy
+    append: "test_double() {\n\tif [ \"$(double 3)\" = 6 ]; then\n}\n"
+  - file: calc_test.toy
+    old: "\tif [ \"$(double 3)\" = 6 ]; then\n"
+    new: "\t[ \"$(double 3)\" = 6 ]\n"
+  - file: double.toy
+    old: "echo 0"
+    new: "echo $(($1 * 2))"
