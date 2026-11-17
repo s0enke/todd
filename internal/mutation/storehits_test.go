@@ -2,15 +2,18 @@ package mutation
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -28,21 +31,21 @@ func TestStoreHitsAreLogged(t *testing.T) {
 	// run is one check of a store path: files are its tree's edits.
 	type run func(t *testing.T, c runner.Config, root, log string, files map[string]string)
 	report := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
-		k := mapped{killed: map[string][]lang.Mutant{"Add": nil}, escaped: map[string][]lang.Mutant{"Add": {add}}, log: log}
+		k := goMapped{killed: map[string][]lang.Mutant{"Add": nil}, escaped: map[string][]lang.Mutant{"Add": {add}}, log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		if _, problem := Set(k, k, c, k.ParseSurvivors, root, ".", files, []string{"Add"}); problem != "" {
 			t.Fatal(problem)
 		}
 	}
 	passOne := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
-		k := mapped{killed: map[string][]lang.Mutant{"Add": nil, "Sub": {sub}}, escaped: map[string][]lang.Mutant{"Add": {add}}, log: log}
+		k := goMapped{killed: map[string][]lang.Mutant{"Add": nil, "Sub": {sub}}, escaped: map[string][]lang.Mutant{"Add": {add}}, log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		if _, problem := PassOneMapped(map[string]cycle.Target{".": {Funcs: []string{"Add", "Sub"}}}, k, k, c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 	}
 	mutant := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
-		k := passTwoUnits{log: log}
+		k := goPassTwoUnits{log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		problems := make([]string, 1)
 		MutantResult(problems, 0, k, c, root, files, func(lang.Mutant) []lang.Unit { return []lang.Unit{unit} }, add)
@@ -51,7 +54,7 @@ func TestStoreHitsAreLogged(t *testing.T) {
 		}
 	}
 	passTwo := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
-		k := passTwoUnits{log: log}
+		k := goPassTwoUnits{log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		cov := lang.CoverageMap{Units: []lang.Unit{unit}, Packages: map[string]string{"example.com/calc": "."}}
 		if _, _, problem := DetectedIn(k, c, root, files, []lang.Mutant{add}, cov); problem != "" {
@@ -118,4 +121,91 @@ func storeHits(t *testing.T, path string) []string {
 		}
 	}
 	return stores
+}
+
+// goMapped is Go whose mutation run logs its functions to log and reports
+// the canned mutants of those functions (all if none is named): killed and
+// escaped by function, plus stray and strayKilled, escaped and killed in
+// every report. With fails it fails.
+type goMapped struct {
+	golang.Go
+	killed, escaped map[string][]lang.Mutant
+	stray           []lang.Mutant
+	strayKilled     []lang.Mutant
+	fails           bool
+	log             string
+}
+
+func (goMapped) Fingerprint() []string { return []string{"echo", "go1.26.6"} }
+
+func (k goMapped) Mutation(_ string, funcs []string) ([]string, string) {
+	type mutator struct {
+		MutatorName, OriginalFilePath string
+		OriginalStartLine             int
+	}
+	type entry struct {
+		Mutator mutator
+		Diff    string
+	}
+	report := map[string][]entry{"killed": {}, "escaped": {}}
+	add := func(key string, ms ...lang.Mutant) {
+		for _, m := range ms {
+			report[key] = append(report[key], entry{mutator{m.Mutator, m.File, m.Line}, m.Diff})
+		}
+	}
+	named := funcs
+	if named == nil {
+		named = slices.Sorted(maps.Keys(k.killed))
+	}
+	for _, f := range named {
+		add("killed", k.killed[f]...)
+		add("escaped", k.escaped[f]...)
+	}
+	add("escaped", k.stray...)
+	add("killed", k.strayKilled...)
+	b, _ := json.Marshal(report)
+	exit := "0"
+	if k.fails {
+		exit = "1"
+	}
+	return []string{"sh", "-c", `echo "mutation+$2" >> "$1"; printf %s "$3" > report.json; exit $4`, "sh", k.log, strings.Join(funcs, "+"), string(b), exit}, "report.json"
+}
+
+// goPassTwoUnits is Go whose units runs pass every unit they run, or time
+// out (go test's own panic) if timesOut, instead of running a toolchain.
+// Each run logs the units it ran.
+type goPassTwoUnits struct {
+	golang.Go
+	log      string
+	timesOut bool
+}
+
+func (goPassTwoUnits) Fingerprint() []string { return []string{"echo", "go1.26.6"} }
+
+func (k goPassTwoUnits) UnitsCommand(_ func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	return k.passTwoRuns(units)
+}
+
+func (k goPassTwoUnits) FirstFailureCommand(_ func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	return k.passTwoRuns(units)
+}
+
+func (k goPassTwoUnits) passTwoRuns(units []lang.Unit) []string {
+	script := `log=$1; out=$2; shift 2; names=
+for t in "$@"; do
+  names=$names+$t
+  printf '{"Action":"run","Package":"example.com/calc","Test":"%s"}\n' "$t"
+  if [ -n "$out" ]; then printf '{"Action":"output","Package":"example.com/calc","Test":"%s","Output":"panic: test timed out after 1s\\n"}\n' "$t"; fi
+  printf '{"Action":"pass","Package":"example.com/calc","Test":"%s"}\n' "$t"
+done
+echo "units$names" >> "$log"`
+	out := ""
+	if k.timesOut {
+		out = "timeout"
+	}
+	argv := []string{"sh", "-c", script, "sh", k.log, out}
+	for _, u := range units {
+		argv = append(argv, u.Test)
+	}
+	return argv
 }

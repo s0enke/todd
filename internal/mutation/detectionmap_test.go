@@ -2,7 +2,6 @@ package mutation
 
 import (
 	"cmp"
-	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -14,57 +13,8 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// mapped is Go whose mutation run logs its functions to log and reports
-// the canned mutants of those functions (all if none is named): killed and
-// escaped by function, plus stray and strayKilled, escaped and killed in
-// every report. With fails it fails.
-type mapped struct {
-	golang.Go
-	killed, escaped map[string][]lang.Mutant
-	stray           []lang.Mutant
-	strayKilled     []lang.Mutant
-	fails           bool
-	log             string
-}
-
-func (mapped) Fingerprint() []string { return []string{"echo", "go1.26.6"} }
-
-func (k mapped) Mutation(_ string, funcs []string) ([]string, string) {
-	type mutator struct {
-		MutatorName, OriginalFilePath string
-		OriginalStartLine             int
-	}
-	type entry struct {
-		Mutator mutator
-		Diff    string
-	}
-	report := map[string][]entry{"killed": {}, "escaped": {}}
-	add := func(key string, ms ...lang.Mutant) {
-		for _, m := range ms {
-			report[key] = append(report[key], entry{mutator{m.Mutator, m.File, m.Line}, m.Diff})
-		}
-	}
-	named := funcs
-	if named == nil {
-		named = slices.Sorted(maps.Keys(k.killed))
-	}
-	for _, f := range named {
-		add("killed", k.killed[f]...)
-		add("escaped", k.escaped[f]...)
-	}
-	add("escaped", k.stray...)
-	add("killed", k.strayKilled...)
-	b, _ := json.Marshal(report)
-	exit := "0"
-	if k.fails {
-		exit = "1"
-	}
-	return []string{"sh", "-c", `echo "mutation+$2" >> "$1"; printf %s "$3" > report.json; exit $4`, "sh", k.log, strings.Join(funcs, "+"), string(b), exit}, "report.json"
-}
 
 // Pass one through the detection map (#657, Q94): a second run on the same
 // production code, with the same tests in the mutated package, takes each
@@ -120,7 +70,7 @@ func TestPassOneMapped(t *testing.T) {
 			files := map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": calc, "calc_test.go": tests, "README": "calc\n", "e2e/e2e_test.go": e2e("start")}
 			maps.Copy(files, c.files)
 			root := fixture.Committed(t, files)
-			k := mapped{
+			k := goMapped{
 				killed:  map[string][]lang.Mutant{"Add": nil, "Sub": {sub}},
 				escaped: map[string][]lang.Mutant{"Add": {add}},
 				stray:   c.stray, strayKilled: c.killed, fails: c.fails, log: filepath.Join(t.TempDir(), "runs"),
