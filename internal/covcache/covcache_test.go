@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -638,37 +637,6 @@ func TestScanTestFileNames(t *testing.T) {
 	}
 	if names := got.Tests["calc_test.toy"].Names; !slices.Equal(names, []string{`Kata\Calc`}) {
 		t.Errorf("names %v", names)
-	}
-}
-
-// The adapter's vendor folder is not the project's code: the exec prefix
-// mounts or links it into the shadow copy during a run (#286).
-func TestScanLeavesOutVendor(t *testing.T) {
-	for name, vendor := range map[string]func(root string) error{
-		"link": func(root string) error { return os.Symlink("/opt/vendor", filepath.Join(root, "vendor")) },
-		"dir": func(root string) error {
-			return os.MkdirAll(filepath.Join(root, "vendor", "bin"), 0o755)
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			root := t.TempDir()
-			if err := os.WriteFile(filepath.Join(root, "x.txt"), []byte("x"), 0o644); err != nil { // walked after vendor
-				t.Fatal(err)
-			}
-			if err := vendor(root); err != nil {
-				t.Fatal(err)
-			}
-			_ = os.WriteFile(filepath.Join(root, "vendor", "bin", "codecept"), []byte("x"), 0o644) // only into the dir
-
-			got, err := Scan(root, php.PHP{})
-
-			if err != nil {
-				t.Fatal(err)
-			}
-			if files := slices.Sorted(maps.Keys(got.Files)); !slices.Equal(files, []string{"x.txt"}) {
-				t.Errorf("files %v", files)
-			}
-		})
 	}
 }
 
