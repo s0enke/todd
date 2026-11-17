@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -339,7 +340,7 @@ func TestDirtyTests(t *testing.T) {
 	root, _ := toyProject(t)
 	fixture.WriteFile(t, filepath.Join(root, "extra_test.toy"), "test_extra() {\n\t:\n}\n")
 
-	got := DirtyTests(toy.Toy{}, root, "HEAD", map[string]string{"calc_test.toy": toyMore})
+	got := DirtyTests(toy.Toy{}, root, cycle.Rev("HEAD"), map[string]string{"calc_test.toy": toyMore})
 
 	if slices.Sort(got); !slices.Equal(got, []string{"test_add", "test_extra", "test_more"}) {
 		t.Errorf("got %v, want test_add, test_extra, test_more", got)

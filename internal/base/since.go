@@ -6,8 +6,10 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/s0enke/todd/internal/cycle"
 )
@@ -22,7 +24,7 @@ func Since(root, rev string) cycle.Base {
 }
 
 // File is file's content at the last green; an error if it was no
-// production file there.
+// production or test file there.
 func (r Record) File(_, file string) ([]byte, error) {
 	content, ok := r.Contents[r.Files[filepath.ToSlash(file)]]
 	if !ok {
@@ -48,4 +50,13 @@ func (r Record) Changed(root string) []string {
 		}
 	}
 	return changed
+}
+
+// listed are the files of root that git tracks or does not ignore,
+// slash-separated; without git: none.
+func listed(root string) []string {
+	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+	ls.Dir = root
+	out, _ := ls.Output()
+	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 })
 }

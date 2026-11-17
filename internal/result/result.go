@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -50,15 +51,16 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, c.Base, files)))
+	since := base.Since(root, c.Base) // the last green (Q86, #559)
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, since, files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
 	s.Dirty = map[[2]string]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true
 	}
-	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, c.Base, files) {
-		return helpersRun(l, c, root, files, shadow, s)
+	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, since, files) {
+		return helpersRun(l, c, root, since, files, shadow, s)
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
@@ -97,10 +99,10 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 	return s.Result, s.Cause, problem
 }
 
-// DirtyTests names the tests in every test file that differs from base or
-// is new (Q59), with files (relative path -> content) set.
-func DirtyTests(l lang.Language, root string, base string, files map[string]string) []string {
-	changed := cycle.ChangedFiles(l, root, base, lang.Test)
+// DirtyTests names the tests in every test file that differs from b
+// or is new (Q59), with files (relative path -> content) set.
+func DirtyTests(l lang.Language, root string, b cycle.Base, files map[string]string) []string {
+	changed := cycle.ChangedSince(l, root, b, lang.Test)
 	maps.Copy(changed, files)
 	var names []string
 	for _, content := range changed {
@@ -110,22 +112,23 @@ func DirtyTests(l lang.Language, root string, base string, files map[string]stri
 	return names
 }
 
-// TestOnly: no production file differs from base, with files set. Then the
-// dirty tests are the affected tests (ADR 0007, #187).
-func TestOnly(l lang.Language, root, base string, files map[string]string) bool {
+// TestOnly: no production file differs from b, with files set. Then
+// the dirty tests are the affected tests (ADR 0007, #187).
+func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]string) bool {
 	for f := range files {
 		if l.Classify(f) == lang.Production {
 			return false
 		}
 	}
-	return len(cycle.ChangedFiles(l, root, base, lang.Production)) == 0
+	return len(cycle.ChangedSince(l, root, b, lang.Production)) == 0
 }
 
-// affectedUnits are covcache.Affected for the code in shadow against root's
-// HEAD map (ADR 0007, Q66); empty for none, nil for all: no map of HEAD,
-// shadow unreadable, or no usable map or package list.
+// affectedUnits are covcache.Affected for the code in shadow against the
+// map of root's last green, else HEAD's (base.Map: ADR 0007, Q66, #559);
+// empty for none, nil for all: no map, shadow unreadable, or no usable map
+// or package list.
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
-	if cached, ok := covcache.LoadHead(root); ok {
+	if cached, ok := base.Map(root); ok {
 		if now, err := covcache.Scan(shadow, l); err == nil {
 			return covcache.Affected(cached, now, func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) })
 		}
@@ -166,23 +169,23 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 
 // helpersRun is s, the dirty run of a test edit, with the run of each
 // package its edit changes more than tests in (#755, Q59): as the map of
-// HEAD says (covcache.Stale), or without one (all), the packages of the dirty
-// tests if an edited file's other declarations differ from c.Base, as the
-// dirty tests are found (a record of the last green has no test files). A
-// red dirty run stays red. s for an edit that is no test edit.
-func helpersRun(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, s judge.State) (judge.State, string) {
+// the last green, else HEAD's, says (covcache.Stale), or without one (all),
+// the packages of the dirty tests if an edited file's other declarations
+// differ from b, the base the dirty tests are found against. A red dirty
+// run stays red. s for an edit that is no test edit.
+func helpersRun(l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
 			return s, ""
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := covcache.LoadHead(root) // none: Stale says all
+	head, _ := base.Map(root)          // none: Stale says all
 	now, _ := covcache.Scan(shadow, l) // ShadowWith just read each file of it
 	stale, all := covcache.Stale(head, now)
 	if all {
 		for f, content := range files {
-			old, _ := cycle.Rev(c.Base).File(root, f) // a new file: none
+			old, _ := b.File(root, f) // a new file: none
 			was, err1 := l.NonTests(old)
 			is, err2 := l.NonTests([]byte(content))
 			if was != is || errors.Join(err1, err2) != nil {
