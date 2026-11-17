@@ -8,7 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -91,12 +91,12 @@ func TestSetLeavesOutVendorOfRealAdapter(t *testing.T) {
 // stored report can be found (#350). nil still means the whole package.
 func TestMutationGetsFuncsSorted(t *testing.T) {
 	for _, c := range []struct{ funcs, want []string }{
-		{[]string{"Zed", "Alpha", "Mid"}, []string{"Alpha", "Mid", "Zed"}},
+		{[]string{"zed", "alpha", "mid"}, []string{"alpha", "mid", "zed"}},
 		{nil, nil},
 	} {
 		var got []string
 		// No TODD_MUTATION_TIMEOUT: the call is made, the tool never runs.
-		Set(golang.Go{}, recording{golang.Go{}, &got}, runner.Config{}, nil, t.TempDir(), ".", nil, c.funcs)
+		Set(toy.Toy{}, recording{toy.Toy{}, &got}, runner.Config{}, nil, t.TempDir(), ".", nil, c.funcs)
 		if !slices.Equal(got, c.want) || (got == nil) != (c.want == nil) {
 			t.Errorf("%q: the mutation call got %q, want %q", c.funcs, got, c.want)
 		}
@@ -108,19 +108,18 @@ func TestMutationGetsFuncsSorted(t *testing.T) {
 func TestMutationReportStored(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	l, c := golang.Go{}, runner.LoadConfig()
+	l, c := fingerprinted{}, runner.LoadConfig()
 	c.TestTimeout, c.MutationTimeout, c.Cache = 60*time.Second, 60*time.Second, t.TempDir()
 	set := func() (map[lang.Mutant]bool, string) { // a new check's mutation-tool call
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		return Set(l, l, c, l.ParseMutation, root, ".", nil, []string{"Add"})
+		return Set(l, l, c, l.ParseMutation, root, ".", nil, []string{"add"})
 	}
 	first, problem := set()
 	if problem != "" || len(first) == 0 {
-		t.Fatalf("first check: %d mutants, problem %q; want TestAdd's kills", len(first), problem)
+		t.Fatalf("first check: %d mutants, problem %q; want test_add's kills", len(first), problem)
 	}
 	c.MutationTimeout = 0 // the tool would be killed at once
 
