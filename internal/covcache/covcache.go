@@ -301,7 +301,8 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		case !ok2: // a production file gone
 			dirs[path.Dir(p)] = true
 		default:
-			if was.Skeleton != is.Skeleton {
+			adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
+			if was.Skeleton != is.Skeleton && !adds {
 				dirs[path.Dir(p)] = true
 				for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
 					for q, tf := range now.Tests {
@@ -322,13 +323,33 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 				}
 			}
 			for k, g := range is.Funcs {
-				if _, ok := was.Funcs[k]; !ok && g.Implicit {
+				if _, ok := was.Funcs[k]; !ok && g.Implicit && !adds {
 					dirs[path.Dir(p)] = true
 				}
 			}
 		}
 	}
 	return whole, dirs, changed, tests, false
+}
+
+// grewOnly says whether an old production file's declarations is keep
+// each one of was and add only addable ones (#764, as #720 for a new
+// file): a function both have, by its key, is compared on its own, by
+// its body in Shape's Funcs. An import is ImportsChanged's question. A
+// cache or an adapter without declarations can't tell: nil stays nil.
+func grewOnly(was, is []lang.Decl) bool {
+	keys := func(ds []lang.Decl) map[string]bool {
+		k := map[string]bool{}
+		for _, d := range ds {
+			k[d.Func] = d.Func != ""
+		}
+		return k
+	}
+	wk, ik := keys(was), keys(is)
+	both := func(d lang.Decl) bool { return wk[d.Func] && ik[d.Func] }
+	was = slices.DeleteFunc(slices.Clone(was), both)
+	is = slices.DeleteFunc(slices.Clone(is), both)
+	return addedOnly(was, is, false, importsOf(is))
 }
 
 // linked are the paths the files of dir import in t, tests and production
