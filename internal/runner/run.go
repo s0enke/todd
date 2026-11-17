@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -240,11 +242,67 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 
 // UnitsIn is Tests of units (all if nil) in shadow, a shadow copy of root
 // with files set, with whether each unit passed: every units run of a tree
-// goes through it (#593), so the tree's stored results are looked up in one
-// place (#594).
+// goes through it (#593). It takes each named unit's stored result for the
+// tree (Q88, #594) and runs only the rest; it stores each result its run
+// reports. A rest that gives zero tests is gone: the stored results decide.
 func UnitsIn(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, stdout []byte, problem string) {
-	r, cause, stdout, problem = Tests(l, c, shadow, units)
-	return r, cause, l.UnitResults(stdout), stdout, problem
+	known, rest := storedResults(c, files, units)
+	if len(known) > 0 {
+		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
+		if len(rest) == 0 {
+			return settled(known), "", known, nil, ""
+		}
+	}
+	r, cause, stdout, problem = Tests(l, c, shadow, rest)
+	results = l.UnitResults(stdout)
+	store := c.Outcomes.Start(c)
+	for u, passed := range results { // Put drops a timed-out run's (Q74)
+		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[[2]string]bool{u: passed}), Cause: cause, Units: map[[2]string]bool{u: passed}})
+	}
+	if len(known) == 0 {
+		return r, cause, results, stdout, problem
+	}
+	merged := maps.Clone(known)
+	maps.Copy(merged, results)
+	if r == lang.Green || cause == "zero-tests" {
+		r, cause = settled(merged), ""
+	}
+	return r, cause, merged, stdout, problem
+}
+
+// storedResults are the stored results of units with files set (Q88), and
+// the units without one: all of them outside a check, in a confirmation
+// run (Q89), or for a whole package.
+func storedResults(c Config, files map[string]string, units []lang.Unit) (known map[[2]string]bool, rest []lang.Unit) {
+	store := c.Outcomes.Start(c)
+	known = map[[2]string]bool{}
+	rest = slices.DeleteFunc(slices.Clone(units), func(u lang.Unit) bool { // nil stays nil: all
+		key := [2]string{u.Package, u.Test}
+		o, _ := store.Get(files, unitCommand(key))
+		passed, ok := o.Units[key]
+		take := ok && !c.Confirm && u.Test != ""
+		if take {
+			known[key] = passed
+		}
+		return take
+	})
+	return known, rest
+}
+
+// unitCommand is a unit's key in the store: any run of the tree, the
+// coverage run's too (Q98), gives the same result for it.
+func unitCommand(u [2]string) outcomes.Command {
+	return func(func([]lang.Unit) time.Duration) []string { return append([]string{"tests"}, u[:]...) }
+}
+
+// settled is red if a unit failed, else green.
+func settled(results map[[2]string]bool) lang.Result {
+	for _, passed := range results {
+		if !passed {
+			return lang.Red
+		}
+	}
+	return lang.Green
 }
 
 // logPackageTimes appends one metrics line per package of a units run: its
