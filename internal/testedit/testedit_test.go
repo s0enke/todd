@@ -1,13 +1,15 @@
 package testedit
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
 
 func writeFile(t *testing.T, path, content string) {
@@ -20,26 +22,56 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
+// toyEdit is toy whose test file edit is e, an error if the new file does
+// not parse, and whose name search finds those of named the files it
+// searches hold, helpers and whole (lang.Additive, canned: golang pins
+// Go's own).
+type toyEdit struct {
+	toy.Toy
+	e       lang.TestFileEdit
+	named   []string
+	helpers map[string]map[int]bool
+	whole   bool
+}
+
+func (k toyEdit) TestFileEdit(_, new []byte) (lang.TestFileEdit, error) {
+	_, err := k.NonTests(new)
+	return k.e, err
+}
+
+func (k toyEdit) Mentions(files map[string][]byte, _ []string) ([]string, map[string]map[int]bool, bool, error) {
+	var named []string
+	for _, src := range files {
+		tests, _ := k.Tests(src)
+		for _, name := range k.named {
+			if _, ok := tests[name]; ok {
+				named = append(named, name)
+			}
+		}
+	}
+	return named, k.helpers, k.whole, nil
+}
+
 // A test edit only adds tests (Q58, #97) when it keeps every old test and
 // everything else in the file, or makes a new file, and adds a test.
 func TestAddsTests(t *testing.T) {
-	test := func(name string) string { return "\nfunc " + name + "(t *testing.T) {}\n" }
-	head := "package calc\n\nimport \"testing\"\n"
-	old := head + test("TestAdd")
+	test := func(name string) string { return name + "() {\n\t:\n}\n" }
+	head := ". ./calc.toy\n"
+	old := head + test("test_add")
 	for _, c := range []struct {
 		name, file, content string
 		want                bool
 	}{
-		{"a test appended", "calc_test.go", old + test("TestSub"), true},
-		{"a new file", "sub_test.go", head + test("TestSub"), true},
-		{"a blank line only", "calc_test.go", old + "\n", false},
-		{"an old test changed too", "calc_test.go", head + "\nfunc TestAdd(t *testing.T) { t.Log() }\n" + test("TestSub"), false},
+		{"a test appended", "calc_test.toy", old + test("test_sub"), true},
+		{"a new file", "sub_test.toy", head + test("test_sub"), true},
+		{"a blank line only", "calc_test.toy", old + "\n", false},
+		{"an old test changed too", "calc_test.toy", head + "test_add() {\n\ttrue\n}\n" + test("test_sub"), false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
-			writeFile(t, filepath.Join(root, "calc_test.go"), old)
+			writeFile(t, filepath.Join(root, "calc_test.toy"), old)
 
-			if got := AddsTests(golang.Go{}, root, c.file, c.content); got != c.want {
+			if got := AddsTests(toyEdit{}, root, c.file, c.content); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
@@ -47,33 +79,54 @@ func TestAddsTests(t *testing.T) {
 }
 
 // OldTestsKept: an edit to an existing test file keeps every old test as
-// text, doc comment included, and everything else in the file (#94).
+// text and only adds next to them what the adapter says no old test can
+// use (#94, #298).
 func TestOldTestsKept(t *testing.T) {
-	test := func(doc, name string) string { return "\n" + doc + "func " + name + "(t *testing.T) {}\n" }
-	head := "package calc\n\nimport \"testing\"\n"
-	old := head + test("//go:noinline\n", "TestAdd")
+	test := func(name string) string { return name + "() {\n\t:\n}\n" }
+	head := ". ./calc.toy\n"
+	old := head + test("test_add")
 	for _, c := range []struct {
 		name, file, content string
-		want, problem       bool
+		e                   lang.TestFileEdit
+		want                bool
+		problem             string // in the problem; none if ""
 	}{
-		{"a test appended", "calc_test.go", old + test("", "TestSub"), true, false},
-		{"an old test's directive removed", "calc_test.go", head + test("", "TestAdd") + test("", "TestSub"), false, false},
-		{"a helper added (#298)", "calc_test.go", old + "\nfunc helper() {}\n", true, false},
-		{"a var added", "calc_test.go", old + "\nvar seed = 1\n", false, false},
-		{"an old test removed", "calc_test.go", head + test("", "TestSub"), false, false},
-		{"a new file", "sub_test.go", head + test("", "TestSub"), false, false},
-		{"content that does not parse", "calc_test.go", "package", false, true},
+		{"a test appended", "calc_test.toy", old + test("test_sub"), lang.TestFileEdit{}, true, ""},
+		{"a helper added (#298)", "calc_test.toy", old + test("helper"), lang.TestFileEdit{}, true, ""},
+		{"a var added", "calc_test.toy", old + "seed=1\n", lang.TestFileEdit{Other: true}, false, ""},
+		{"an old test changed", "calc_test.toy", head + "test_add() {\n\ttrue\n}\n" + test("test_sub"), lang.TestFileEdit{}, false, ""},
+		{"an old test removed", "calc_test.toy", head + test("test_sub"), lang.TestFileEdit{}, false, ""},
+		{"a new file", "sub_test.toy", head + test("test_sub"), lang.TestFileEdit{}, false, ""},
+		{"an old file that can't be read", "dir_test.toy", old, lang.TestFileEdit{}, false, "todd could not read dir_test.toy ("},
+		{"content that does not parse", "calc_test.toy", "test_add() {\n", lang.TestFileEdit{}, false, "todd could not read calc_test.toy ("},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
-			writeFile(t, filepath.Join(root, "calc_test.go"), old)
+			writeFile(t, filepath.Join(root, "calc_test.toy"), old)
+			if err := os.Mkdir(filepath.Join(root, "dir_test.toy"), 0o755); err != nil {
+				t.Fatal(err)
+			}
 
-			kept, problem := OldTestsKept(golang.Go{}, root, c.file, c.content)
+			kept, problem := OldTestsKept(toyEdit{e: c.e}, root, c.file, c.content)
 
-			if kept != c.want || (problem != "") != c.problem {
-				t.Errorf("got %v, problem %q; want %v, a problem: %v", kept, problem, c.want, c.problem)
+			if kept != c.want || (problem == "") != (c.problem == "") || !strings.Contains(problem, c.problem) {
+				t.Errorf("got %v, problem %q; want %v, problem %q", kept, problem, c.want, c.problem)
 			}
 		})
+	}
+}
+
+// An adapter that reads an edit it can't read the tests of: a problem
+// that says so.
+func TestOldTestsKeptTestsUnreadable(t *testing.T) {
+	old := ". ./calc.toy\ntest_add() {\n\t:\n}\n"
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "calc_test.toy"), old)
+
+	_, problem := OldTestsKept(scriptedEdit{Language: toy.Toy{}}, root, "calc_test.toy", "test_add() {\n")
+
+	if !strings.Contains(problem, "todd could not read the tests in calc_test.toy (") {
+		t.Errorf("problem %q, want the tests' read", problem)
 	}
 }
 
@@ -84,79 +137,84 @@ type textOnly struct{ lang.Language }
 // A language that can't tell compares everything but the tests as text: an
 // added helper is a change.
 func TestOldTestsKeptTextOnly(t *testing.T) {
-	old := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
+	old := ". ./calc.toy\ntest_add() {\n\t:\n}\n"
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "calc_test.go"), old)
+	writeFile(t, filepath.Join(root, "calc_test.toy"), old)
 
-	kept, problem := OldTestsKept(textOnly{golang.Go{}}, root, "calc_test.go", old+"\nfunc helper() {}\n")
+	kept, problem := OldTestsKept(textOnly{toyEdit{}}, root, "calc_test.toy", old+"helper() {\n\t:\n}\n")
 
 	if kept || problem != "" {
 		t.Errorf("got %v, problem %q; want an added helper to be a change", kept, problem)
 	}
 }
 
-// namesAll is Go whose name search says any test may see the names.
-type namesAll struct{ golang.Go }
-
-func (namesAll) Mentions(map[string][]byte, []string) ([]string, map[string]map[int]bool, bool, error) {
-	return nil, nil, true, nil
-}
+// toyCalc and toyNeg are toy packages of add and of neg.
+const (
+	toyCalc = "add() {\n\techo $(($1 + $2))\n}\n"
+	toyNeg  = "neg() {\n\techo $((-$1))\n}\n"
+)
 
 // In a package without production code, a changed helper mutates what the
-// tests that ran it ran (#298), not what all the package's tests ran. No
-// type or const changed: it needs no name search, one that says "all
-// tests" changes nothing.
+// tests that ran it ran (#298), not what all the package's tests ran, in
+// the production files only, with their sources. No type or const
+// changed: it needs no name search, one that says "all tests" changes
+// nothing.
 func TestRanTargetsChangedHelper(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
-	writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
+	writeFile(t, filepath.Join(root, "calc.toy"), toyCalc)
+	writeFile(t, filepath.Join(root, "neg", "neg.toy"), toyNeg)
 	e2e := func(fail string) string {
-		return "package e2e\n\nimport \"testing\"\n\nfunc check(t *testing.T, ok bool) {\n\tif !ok {\n\t\tt." + fail + "(\"wrong\")\n\t}\n}\n\nfunc TestAdd(t *testing.T) { check(t, true) }\n\nfunc TestNeg(t *testing.T) {}\n"
+		return "check() {\n\t[ \"$1\" = ok ] || " + fail + "\n}\ntest_add() {\n\tcheck ok\n}\ntest_neg() {\n\t:\n}\n"
 	}
-	writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e("Fatal"))
+	writeFile(t, filepath.Join(root, "e2e", "e2e_test.toy"), e2e("return 1"))
 	cov := lang.CoverageMap{
-		Packages: map[string]string{"example.com/calc/e2e": "e2e"},
+		Packages: map[string]string{"e2e": "e2e"},
 		Units: []lang.Unit{
-			{Package: "example.com/calc/e2e", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}, {File: "e2e/e2e_test.go", From: 6, To: 6}}},
-			{Package: "example.com/calc/e2e", Test: "TestNeg", Ran: []lang.Block{{File: "neg/neg.go", From: 4, To: 4}}},
+			{Package: "e2e", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}, {File: "e2e/e2e_test.toy", From: 2, To: 2}}},
+			{Package: "e2e", Test: "test_neg", Ran: []lang.Block{{File: "neg/neg.toy", From: 2, To: 2}}},
 		},
 	}
+	k := toyEdit{e: lang.TestFileEdit{Helpers: map[int]bool{1: true, 2: true, 3: true}}, whole: true}
 
-	targets, _ := RanTargets(namesAll{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("Log"))
+	for range 20 { // map order is random
+		targets, sources := RanTargets(k, root, cov, filepath.Join("e2e", "e2e_test.toy"), e2e("echo wrong"))
 
-	if len(targets) != 1 || !slices.Equal(targets["."].Funcs, []string{"Add"}) {
-		t.Errorf("got %v, want only Add: what TestAdd, which ran check, ran", targets)
+		if len(targets) != 1 || !slices.Equal(targets["."].Funcs, []string{"add"}) || !maps.Equal(sources, map[string]string{"calc.toy": toyCalc}) {
+			t.Fatalf("got %v, sources %q; want only add, of calc.toy: what test_add, which ran check, ran", targets, sources)
+		}
 	}
 }
 
 // In a package without production code, a changed const mutates what the
-// tests that name it ran (#298); if init names it, what all the package's
-// tests ran.
+// tests that name it ran (#298); if something before every test names it,
+// what all the package's tests ran.
 func TestRanTargetsChangedConst(t *testing.T) {
-	e2e := func(slack, extra string) string {
-		return "package e2e\n\nimport \"testing\"\n\nconst slack = " + slack + "\n\nfunc TestAdd(t *testing.T) { _ = slack }\n\nfunc TestNeg(t *testing.T) {}\n" + extra
+	e2e := func(slack string) string {
+		return "slack=" + slack + "\ntest_add() {\n\techo \"$slack\"\n}\ntest_neg() {\n\t:\n}\n"
 	}
 	cov := lang.CoverageMap{
-		Packages: map[string]string{"example.com/calc/e2e": "e2e"},
+		Packages: map[string]string{"e2e": "e2e"},
 		Units: []lang.Unit{
-			{Package: "example.com/calc/e2e", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
-			{Package: "example.com/calc/e2e", Test: "TestNeg", Ran: []lang.Block{{File: "neg/neg.go", From: 4, To: 4}}},
+			{Package: "e2e", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
+			{Package: "e2e", Test: "test_neg", Ran: []lang.Block{{File: "neg/neg.toy", From: 2, To: 2}}},
 		},
 	}
 	for _, c := range []struct {
-		name, extra string
-		want        map[string][]string
+		name  string
+		whole bool
+		want  map[string][]string
 	}{
-		{"named by one test", "", map[string][]string{".": {"Add"}}},
-		{"init names it", "\nfunc init() { _ = slack }\n", map[string][]string{".": {"Add"}, "neg": {"Neg"}}},
+		{"named by one test", false, map[string][]string{".": {"add"}}},
+		{"named before every test", true, map[string][]string{".": {"add"}, "neg": {"neg"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
-			writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
-			writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
-			writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e("0", c.extra))
+			writeFile(t, filepath.Join(root, "calc.toy"), toyCalc)
+			writeFile(t, filepath.Join(root, "neg", "neg.toy"), toyNeg)
+			writeFile(t, filepath.Join(root, "e2e", "e2e_test.toy"), e2e("0"))
+			k := toyEdit{e: lang.TestFileEdit{Decls: []string{"slack"}}, named: []string{"test_add"}, whole: c.whole}
 
-			targets, _ := RanTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), e2e("100", c.extra))
+			targets, _ := RanTargets(k, root, cov, filepath.Join("e2e", "e2e_test.toy"), e2e("100"))
 
 			if len(targets) != len(c.want) {
 				t.Fatalf("got %v, want %v", targets, c.want)
@@ -170,13 +228,13 @@ func TestRanTargetsChangedConst(t *testing.T) {
 	}
 }
 
-// A changed const is a change, never an edit that keeps the old tests:
-// they may read it (#298).
+// A changed line outside the tests is a change, never an edit that keeps
+// the old tests: they may read it (#298).
 func TestOldTestsKeptConstChanged(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "calc_test.go"), "package calc\n\nimport \"testing\"\n\nconst slack = 0\n\nfunc TestAdd(t *testing.T) { _ = slack }\n")
+	writeFile(t, filepath.Join(root, "calc_test.toy"), "slack=0\ntest_add() {\n\techo \"$slack\"\n}\n")
 
-	kept, problem := OldTestsKept(golang.Go{}, root, "calc_test.go", "package calc\n\nimport \"testing\"\n\nconst slack = 1\n\nfunc TestAdd(t *testing.T) { _ = slack }\n")
+	kept, problem := OldTestsKept(toy.Toy{}, root, "calc_test.toy", "slack=1\ntest_add() {\n\techo \"$slack\"\n}\n")
 
 	if kept || problem != "" {
 		t.Errorf("got %v, problem %q; want a changed const to be a change", kept, problem)
@@ -187,21 +245,21 @@ func TestOldTestsKeptConstChanged(t *testing.T) {
 // the package's tests.
 func TestRanTargetsAddedTests(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n")
-	old := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
-	writeFile(t, filepath.Join(root, "calc_test.go"), old)
+	writeFile(t, filepath.Join(root, "calc.toy"), toyCalc+"sub() {\n\techo $(($1 - $2))\n}\n")
+	old := ". ./calc.toy\ntest_add() {\n\t:\n}\n"
+	writeFile(t, filepath.Join(root, "calc_test.toy"), old)
 	cov := lang.CoverageMap{
-		Packages: map[string]string{"example.com/calc": "."},
+		Packages: map[string]string{".": "."},
 		Units: []lang.Unit{
-			{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
-			{Package: "example.com/calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}},
+			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
+			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 5, To: 5}}},
 		},
 	}
 
-	targets, _ := RanTargets(golang.Go{}, root, cov, "calc_test.go", old+"\nfunc TestSub(t *testing.T) {}\n")
+	targets, _ := RanTargets(toy.Toy{}, root, cov, "calc_test.toy", old+"test_sub() {\n\t:\n}\n")
 
-	if got := targets["."].Funcs; !slices.Equal(got, []string{"Sub"}) {
-		t.Errorf("got %v, want [Sub]: the code the added TestSub ran", got)
+	if got := targets["."].Funcs; !slices.Equal(got, []string{"sub"}) {
+		t.Errorf("got %v, want [sub]: the code the added test_sub ran", got)
 	}
 }
 
@@ -210,29 +268,30 @@ func TestRanTargetsAddedTests(t *testing.T) {
 // edit to more than tests takes all the package's tests (#224).
 func TestRanTargetsTestOnlyPackage(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
-	writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
+	writeFile(t, filepath.Join(root, "calc.toy"), toyCalc)
+	writeFile(t, filepath.Join(root, "neg", "neg.toy"), toyNeg)
 	e2e := func(msg, extra string) string {
-		return "package e2e\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tt.Log(\"" + msg + "\")\n}\n\nfunc TestNeg(t *testing.T) {}\n" + extra
+		return "test_add() {\n\techo \"" + msg + "\"\n}\ntest_neg() {\n\t:\n}\n" + extra
 	}
-	writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e("want 5", ""))
+	writeFile(t, filepath.Join(root, "e2e", "e2e_test.toy"), e2e("want 5", ""))
 	cov := lang.CoverageMap{
-		Packages: map[string]string{"example.com/calc/e2e": "e2e"},
+		Packages: map[string]string{"e2e": "e2e"},
 		Units: []lang.Unit{
-			{Package: "example.com/calc/e2e", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
-			{Package: "example.com/calc/e2e", Test: "TestNeg", Ran: []lang.Block{{File: "neg/neg.go", From: 4, To: 4}}},
+			{Package: "e2e", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
+			{Package: "e2e", Test: "test_neg", Ran: []lang.Block{{File: "neg/neg.toy", From: 2, To: 2}}},
 		},
 	}
 	for _, c := range []struct {
 		name, content string
+		e             lang.TestFileEdit
 		want          map[string][]string
 	}{
-		{"one test's body", e2e("want five", ""), map[string][]string{".": {"Add"}}},
-		{"a helper added and one test's body (#298)", e2e("want five", "\nfunc helper() {}\n"), map[string][]string{".": {"Add"}}},
-		{"a var added", e2e("want 5", "\nvar seed = 1\n"), map[string][]string{".": {"Add"}, "neg": {"Neg"}}},
+		{"one test's body", e2e("want five", ""), lang.TestFileEdit{}, map[string][]string{".": {"add"}}},
+		{"a helper added and one test's body (#298)", e2e("want five", "helper() {\n\t:\n}\n"), lang.TestFileEdit{}, map[string][]string{".": {"add"}}},
+		{"a var added", e2e("want 5", "seed=1\n"), lang.TestFileEdit{Other: true}, map[string][]string{".": {"add"}, "neg": {"neg"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			targets, _ := RanTargets(golang.Go{}, root, cov, filepath.Join("e2e", "e2e_test.go"), c.content)
+			targets, _ := RanTargets(toyEdit{e: c.e}, root, cov, filepath.Join("e2e", "e2e_test.toy"), c.content)
 
 			if len(targets) != len(c.want) {
 				t.Fatalf("got %v, want %v", targets, c.want)
@@ -251,54 +310,56 @@ func TestRanTargetsTestOnlyPackage(t *testing.T) {
 // (Q87).
 func TestRanTargetsChangedTestEveryPackage(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n")
-	writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
-	writeFile(t, filepath.Join(root, "calc_test.go"), "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n")
+	writeFile(t, filepath.Join(root, "calc.toy"), toyCalc)
+	writeFile(t, filepath.Join(root, "neg", "neg.toy"), toyNeg)
+	writeFile(t, filepath.Join(root, "calc_test.toy"), "test_add() {\n\t:\n}\n")
 	cov := lang.CoverageMap{
-		Packages: map[string]string{"example.com/calc": "."},
-		Units:    []lang.Unit{{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}, {File: "neg/neg.go", From: 4, To: 4}}}},
+		Packages: map[string]string{".": "."},
+		Units:    []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}, {File: "neg/neg.toy", From: 2, To: 2}}}},
 	}
 
-	targets, _ := RanTargets(golang.Go{}, root, cov, "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { t.Log() }\n")
+	targets, _ := RanTargets(toy.Toy{}, root, cov, "calc_test.toy", "test_add() {\n\ttrue\n}\n")
 
-	if len(targets) != 2 || !slices.Equal(targets["."].Funcs, []string{"Add"}) || !slices.Equal(targets["neg"].Funcs, []string{"Neg"}) {
-		t.Errorf("got %v, want Add in . and Neg in neg", targets)
+	if len(targets) != 2 || !slices.Equal(targets["."].Funcs, []string{"add"}) || !slices.Equal(targets["neg"].Funcs, []string{"neg"}) {
+		t.Errorf("got %v, want add in . and neg in neg", targets)
 	}
 }
 
 // AddedTargets are the functions the added tests ran in their own package
 // only (Q87), a package in a subdir too; in a package without production
-// code, in every package, as RanTargets (#180).
+// code (a dir named like code is none), in every package, as RanTargets
+// (#180).
 func TestAddedTargets(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, filepath.Join(root, "calc.go"), "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n")
-	writeFile(t, filepath.Join(root, "neg", "neg.go"), "package neg\n\nfunc Neg(a int) int {\n\treturn -a\n}\n")
-	old := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
-	writeFile(t, filepath.Join(root, "calc_test.go"), old)
-	negOld := "package neg\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
-	writeFile(t, filepath.Join(root, "neg", "neg_test.go"), negOld)
-	e2e := "package e2e\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"
-	writeFile(t, filepath.Join(root, "e2e", "e2e_test.go"), e2e)
-	both := []lang.Block{{File: "calc.go", From: 8, To: 8}, {File: "neg/neg.go", From: 4, To: 4}}
-	added := "\nfunc TestSub(t *testing.T) {}\n"
+	writeFile(t, filepath.Join(root, "calc.toy"), toyCalc+"sub() {\n\techo $(($1 - $2))\n}\n")
+	writeFile(t, filepath.Join(root, "neg", "neg.toy"), toyNeg)
+	old := "test_add() {\n\t:\n}\n"
+	writeFile(t, filepath.Join(root, "calc_test.toy"), old)
+	writeFile(t, filepath.Join(root, "neg", "neg_test.toy"), old)
+	writeFile(t, filepath.Join(root, "e2e", "e2e_test.toy"), old)
+	if err := os.Mkdir(filepath.Join(root, "e2e", "gen.toy"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	both := []lang.Block{{File: "calc.toy", From: 5, To: 5}, {File: "neg/neg.toy", From: 2, To: 2}}
+	added := "test_sub() {\n\t:\n}\n"
 	for _, c := range []struct {
 		name, file, content string
 		ran                 []lang.Block
 		want                map[string][]string
 	}{
-		{"its own package and another", "calc_test.go", old + added, both, map[string][]string{".": {"Sub"}}},
-		{"its own package in a subdir and another", filepath.Join("neg", "neg_test.go"), negOld + added, both, map[string][]string{"neg": {"Neg"}}},
-		{"only another package", "calc_test.go", old + added, []lang.Block{{File: "neg/neg.go", From: 4, To: 4}}, map[string][]string{}},
-		{"a package without production code", filepath.Join("e2e", "e2e_test.go"), e2e + added, both, map[string][]string{".": {"Sub"}, "neg": {"Neg"}}},
+		{"its own package and another", "calc_test.toy", old + added, both, map[string][]string{".": {"sub"}}},
+		{"its own package in a subdir and another", filepath.Join("neg", "neg_test.toy"), old + added, both, map[string][]string{"neg": {"neg"}}},
+		{"only another package", "calc_test.toy", old + added, []lang.Block{{File: "neg/neg.toy", From: 2, To: 2}}, map[string][]string{}},
+		{"a package without production code", filepath.Join("e2e", "e2e_test.toy"), old + added, both, map[string][]string{".": {"sub"}, "neg": {"neg"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			pkg := map[string]string{"calc_test.go": "example.com/calc", filepath.Join("neg", "neg_test.go"): "example.com/calc/neg", filepath.Join("e2e", "e2e_test.go"): "example.com/calc/e2e"}[c.file]
+			pkg := map[string]string{"calc_test.toy": ".", filepath.Join("neg", "neg_test.toy"): "neg", filepath.Join("e2e", "e2e_test.toy"): "e2e"}[c.file]
 			cov := lang.CoverageMap{
-				Packages: map[string]string{"example.com/calc": ".", "example.com/calc/neg": "neg", "example.com/calc/e2e": "e2e"},
-				Units:    []lang.Unit{{Package: pkg, Test: "TestSub", Ran: c.ran}},
+				Packages: map[string]string{".": ".", "neg": "neg", "e2e": "e2e"},
+				Units:    []lang.Unit{{Package: pkg, Test: "test_sub", Ran: c.ran}},
 			}
 
-			targets, _ := AddedTargets(golang.Go{}, root, cov, c.file, c.content)
+			targets, _ := AddedTargets(toy.Toy{}, root, cov, c.file, c.content)
 
 			if len(targets) != len(c.want) {
 				t.Fatalf("got %v, want %v", targets, c.want)
@@ -309,5 +370,20 @@ func TestAddedTargets(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Something that runs before every test names a changed const: the edit
+// reaches all the package's tests (nil), whatever tests it changes too.
+func TestEditedTestsWhole(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "calc_test.toy"), "slack=0\ntest_add() {\n\t:\n}\n")
+	cov := lang.CoverageMap{Packages: map[string]string{".": "."}}
+	k := toyEdit{e: lang.TestFileEdit{Decls: []string{"slack"}}, whole: true}
+
+	pkg, tests := EditedTests(cov, "calc_test.toy", root, k, "slack=1\ntest_add() {\n\ttrue\n}\n")
+
+	if pkg != "." || tests != nil {
+		t.Errorf("got %q, %v; want ., nil: all its tests", pkg, tests)
 	}
 }
