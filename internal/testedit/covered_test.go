@@ -9,27 +9,27 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // Covered mutates the whole package (nil), with no coverage run, for an
-// edit to more than tests (#81): a helper or a directive outside the tests
+// edit to more than tests (#81): a helper or a line outside the tests
 // other files' tests may use; or a new file.
 func TestCoveredWholePackage(t *testing.T) {
-	head := "package calc\n\nimport \"testing\"\n"
-	add := "\nfunc TestAdd(t *testing.T) {}\n"
-	old := head + "\n//go:embed testdata/sub.txt\nvar subWant string\n" + add
+	head := ". ./calc.toy\n"
+	add := "test_add() {\n\t:\n}\n"
+	old := head + "want=$(cat testdata/sub.txt)\n" + add
 	for _, c := range []struct{ name, file, content string }{
-		{"a var added", "calc_test.go", old + "\nvar seed = 1\n"},
-		{"a directive changed", "calc_test.go", head + "\n//go:embed testdata/any.txt\nvar subWant string\n" + add},
-		{"a new file", "sub_test.go", head + add},
+		{"a var added", "calc_test.toy", old + "seed=1\n"},
+		{"a line outside the tests changed", "calc_test.toy", head + "want=$(cat testdata/any.txt)\n" + add},
+		{"a new file", "sub_test.toy", head + add},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
-			fixture.WriteFile(t, filepath.Join(root, "calc_test.go"), old)
+			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), old)
 
-			funcs, problem := Covered(golang.Go{}, runner.Config{}, root, ".", c.file, c.content)
+			funcs, problem := Covered(toy.Toy{}, runner.Config{}, root, ".", c.file, c.content)
 
 			if funcs != nil || problem != "" {
 				t.Errorf("got %v, problem %q; want nil, the whole package", funcs, problem)
@@ -38,151 +38,143 @@ func TestCoveredWholePackage(t *testing.T) {
 	}
 }
 
-// An edit that adds a helper type and an import next to the tests and
-// changes one test mutates only what that test ran (#298), not the whole
-// package. With no changed helper it needs no coverage map: one that can't
-// be read changes nothing.
+// toyCovering is toyEdit whose coverage map can't be read if mapFails, and
+// whose coverage run records the tests it runs in ran.
+type toyCovering struct {
+	toyEdit
+	mapFails bool
+	ran      *[]string
+}
+
+func (k toyCovering) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
+	if k.mapFails {
+		return lang.CoverageMap{}, errors.ErrUnsupported
+	}
+	return k.toyEdit.ParseUnits(stdout)
+}
+
+func (k toyCovering) Coverage(dir string, tests []string) ([]string, string) {
+	*k.ran = tests
+	return k.toyEdit.Coverage(dir, tests)
+}
+
+// calcToy is a toy package of add and sub.
+const calcToy = "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
+
+// An edit that adds a helper next to the tests and changes one test runs
+// coverage of only that test (#298), not the whole package. With no
+// changed helper it needs no coverage map: one that can't be read changes
+// nothing.
 func TestCoveredAddedHelper(t *testing.T) {
-	t.Setenv("TODD_TEST_TIMEOUT", "60s")
-	sub := "\nfunc TestSub(t *testing.T) {\n\t_ = Sub(3, 2)\n}\n"
+	sub := "test_sub() {\n\tsub 3 2\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n" + sub,
+		"calc.toy":      calcToy,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 1 2\n}\n" + sub,
 	})
-	edit := "package calc\n\nimport (\n\t\"strconv\"\n\t\"testing\"\n)\n\ntype sum struct{ n int }\n\nfunc (s sum) String() string { return strconv.Itoa(s.n) }\n" +
-		"\nfunc TestAdd(t *testing.T) {\n\tif got := Add(1, 2); got != 3 {\n\t\tt.Fatal(sum{got}.String())\n\t}\n}\n" + sub
+	edit := ". ./calc.toy\nsum() {\n\techo \"sum $1\"\n}\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ] || sum \"$(add 1 2)\"\n}\n" + sub
+	var ran []string
 
-	funcs, problem := Covered(mapFails{}, runner.LoadConfig(), root, ".", "calc_test.go", edit)
+	funcs, problem := Covered(toyCovering{mapFails: true, ran: &ran}, runner.LoadConfig(), root, ".", "calc_test.toy", edit)
 
-	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
-		t.Errorf("got %v, problem %q; want [Add]: what the changed TestAdd ran", funcs, problem)
+	if problem != "" || funcs == nil || !slices.Equal(ran, []string{"test_add"}) {
+		t.Errorf("got %v, ran %v, problem %q; want the coverage of test_add, the changed test", funcs, ran, problem)
 	}
 }
 
-// A changed helper in a file without tests mutates what the tests that ran
-// it ran (#298): only TestAdd uses eq, TestSub checks on its own.
+// A changed helper in a file without tests runs coverage of the tests that
+// ran it (#298): only test_add uses eq, test_sub checks on its own.
 func TestCoveredChangedHelper(t *testing.T) {
-	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":          "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":         "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
-		"helpers_test.go": "package calc\n\nimport \"testing\"\n\nfunc eq(t *testing.T, got, want int) {\n\tif got != want {\n\t\tt.Fatal(\"wrong\")\n\t}\n}\n",
-		"calc_test.go":    "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { eq(t, Add(1, 2), 3) }\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n",
+		"calc.toy":         calcToy,
+		"helpers_test.toy": "eq() {\n\t[ \"$1\" = \"$2\" ] || return 1\n}\n",
+		"calc_test.toy":    ". ./calc.toy\n. ./helpers_test.toy\ntest_add() {\n\teq \"$(add 1 2)\" 3\n}\ntest_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n",
 	})
-	weak := "package calc\n\nimport \"testing\"\n\nfunc eq(t *testing.T, got, want int) {\n\tif got != want {\n\t\tt.Log(\"wrong\")\n\t}\n}\n"
+	weak := "eq() {\n\t[ \"$1\" = \"$2\" ] || :\n}\n"
+	eq := lang.TestFileEdit{Helpers: map[int]bool{1: true, 2: true, 3: true}}
+	var ran []string
 
 	// Without the map todd can't tell which tests reach eq: a problem, not
 	// a scope without them. First, before a map is stored.
-	if funcs, problem := Covered(mapFails{}, runner.LoadConfig(), root, ".", "helpers_test.go", weak); problem == "" {
+	if funcs, problem := Covered(toyCovering{toyEdit: toyEdit{e: eq}, mapFails: true, ran: &ran}, runner.LoadConfig(), root, ".", "helpers_test.toy", weak); problem == "" {
 		t.Errorf("got %v and no problem; want one: the coverage map failed", funcs)
 	}
-	funcs, problem := Covered(golang.Go{}, runner.LoadConfig(), root, ".", "helpers_test.go", weak)
+	funcs, problem := Covered(toyCovering{toyEdit: toyEdit{e: eq}, ran: &ran}, runner.LoadConfig(), root, ".", "helpers_test.toy", weak)
 
-	if problem != "" || !slices.Equal(funcs, []string{"Add"}) {
-		t.Errorf("got %v, problem %q; want [Add]: what TestAdd, which ran eq, ran", funcs, problem)
+	if problem != "" || funcs == nil || !slices.Equal(ran, []string{"test_add"}) {
+		t.Errorf("got %v, ran %v, problem %q; want the coverage of test_add, which ran eq", funcs, ran, problem)
 	}
+}
+
+// slowCoverage's coverage run takes 5 s.
+type slowCoverage struct{ toy.Toy }
+
+func (slowCoverage) Coverage(string, []string) ([]string, string) {
+	return []string{"sleep", "5"}, "cover.out"
 }
 
 // A coverage run cut off at its limit is a problem that names the limit as
 // a Go duration (#523).
 func TestCoveredTimeout(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n",
+		"calc.toy":      calcToy,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 1 2\n}\n",
 	})
 	c := runner.Config{TestTimeout: 4 * time.Minute}
 	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
 
-	_, problem := Covered(slowCoverage{}, c, root, ".", "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n}\n")
+	_, problem := Covered(slowCoverage{}, c, root, ".", "calc_test.toy", ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n")
 
 	if want := "the coverage run took longer than TODD_TEST_TIMEOUT (4m0s)"; problem != want {
 		t.Errorf("got %q, want %q", problem, want)
 	}
 }
 
-// A changed const mutates what the tests that name it, or ran a helper that
-// does, ran (#298), next to the changed TestSlack (Add): TestAdd names
-// slack, TestMul runs near, TestSub neither; Sub's local of that name is
-// production code, which can't name a test's const. If init names it, any
-// test may see it: the whole package.
+// A changed const runs coverage of the tests that name it, or ran a helper
+// that does (#298), next to the changed test_slack: test_add names slack,
+// test_mul runs near, test_sub neither. If something before every test
+// names it, any test may see it: the whole package.
 func TestCoveredChangedConst(t *testing.T) {
-	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	tests := "package calc\n\nimport \"testing\"\n\nfunc near(t *testing.T, got, want int) {\n\tif got-want > slack || want-got > slack {\n\t\tt.Fatal(\"far\")\n\t}\n}\n\n" +
-		"func TestAdd(t *testing.T) {\n\tif d := Add(1, 2) - 3; d > slack || d < -slack {\n\t\tt.Fatal(\"want 3\")\n\t}\n}\n\n" +
-		"func TestMul(t *testing.T) { near(t, Mul(2, 3), 6) }\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
+	tests := ". ./calc.toy\n. ./slack_test.toy\nnear() {\n\t[ $(($1 - $2)) -le \"$slack\" ]\n}\n" +
+		"test_add() {\n\t[ $(($(add 1 2) - 3)) -le \"$slack\" ]\n}\n" +
+		"test_mul() {\n\tnear \"$(mul 2 3)\" 6\n}\ntest_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n"
 	slackTest := func(slack, msg string) string {
-		return "package calc\n\nimport \"testing\"\n\nconst slack = " + slack + "\n\nfunc TestSlack(t *testing.T) {\n\tif Add(0, 0) != 0 {\n\t\tt.Fatal(\"" + msg + "\")\n\t}\n}\n"
+		return ". ./calc.toy\nslack=" + slack + "\ntest_slack() {\n\t[ \"$(add 0 0)\" = 0 ] || echo \"" + msg + "\"\n}\n"
 	}
 	for _, c := range []struct {
-		name, extra string
-		want        []string
+		name  string
+		whole bool
+		want  []string
 	}{
-		{"named or run through a helper", "", []string{"Add", "Mul"}},
-		{"init names it", "\nfunc init() { _ = slack }\n", nil},
+		{"named or run through a helper", false, []string{"test_add", "test_mul", "test_slack"}},
+		{"named before every test", true, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{
-				"go.mod":        "module example.com/calc\n\ngo 1.24\n",
-				"calc.go":       "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\tslack := 0\n\treturn a - b + slack\n}\n\nfunc Mul(a, b int) int {\n\treturn a * b\n}\n",
-				"slack_test.go": slackTest("0", "want 0") + c.extra,
-				"calc_test.go":  tests,
+				"calc.toy":       calcToy + "mul() {\n\techo $(($1 * $2))\n}\n",
+				"slack_test.toy": slackTest("0", "want 0"),
+				"calc_test.toy":  tests,
 			})
+			k := toyCovering{toyEdit: toyEdit{e: lang.TestFileEdit{Decls: []string{"slack"}}, named: []string{"test_add"}, helpers: map[string]map[int]bool{"calc_test.toy": {3: true, 4: true, 5: true}}, whole: c.whole}, ran: new([]string)}
 
-			funcs, problem := Covered(golang.Go{}, runner.LoadConfig(), root, ".", "slack_test.go", slackTest("100", "want zero")+c.extra)
+			funcs, problem := Covered(k, runner.LoadConfig(), root, ".", "slack_test.toy", slackTest("100", "want zero"))
 
-			if problem != "" || !slices.Equal(funcs, c.want) {
-				t.Errorf("got %v, problem %q; want %v", funcs, problem, c.want)
+			if problem != "" || (funcs == nil) != (c.want == nil) || !slices.Equal(*k.ran, c.want) {
+				t.Errorf("got %v, ran %v, problem %q; want the coverage of %v", funcs, *k.ran, problem, c.want)
 			}
 		})
 	}
-}
-
-// mapFails is Go whose coverage map can't be read.
-type mapFails struct{ golang.Go }
-
-func (mapFails) ParseUnits([]byte) (lang.CoverageMap, error) {
-	return lang.CoverageMap{}, errors.ErrUnsupported
-}
-
-// slowCoverage's coverage run takes 5 s.
-type slowCoverage struct{ golang.Go }
-
-func (slowCoverage) Coverage(string, []string) ([]string, string) {
-	return []string{"sleep", "5"}, "cover.out"
-}
-
-// profiled is Go whose coverage run writes profile and records the tests it
-// runs in tests, and whose coverage map is cov.
-type profiled struct {
-	golang.Go
-	profile, cov string
-	tests        *[]string
-}
-
-func (p profiled) Coverage(_ string, tests []string) ([]string, string) {
-	*p.tests = tests
-	return []string{"sh", "-c", `printf %s "$1" > .todd-cover.out`, "sh", p.profile}, ".todd-cover.out"
-}
-
-func (p profiled) Units(time.Duration, []lang.Unit) *lang.Analysis {
-	return &lang.Analysis{Argv: []string{"sh", "-c", `printf %s "$1"`, "sh", p.cov}}
 }
 
 // Changed tests that ran none of the package's code cover none of its
 // functions (#484): an empty list, not nil, which is the whole package.
 func TestCoveredNone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n",
+		"calc_test.toy": "test_add() {\n\t:\n}\n",
 	})
-	var tests []string
 
-	funcs, problem := Covered(profiled{profile: "mode: set\n", tests: &tests}, runner.LoadConfig(), root, ".", "calc_test.go", "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { t.Log() }\n")
+	funcs, problem := Covered(toy.Toy{}, runner.LoadConfig(), root, ".", "calc_test.toy", "test_add() {\n\ttrue\n}\n")
 
 	if problem != "" || funcs == nil || len(funcs) != 0 {
 		t.Errorf("got %#v, problem %q; want none, not nil", funcs, problem)
@@ -193,40 +185,36 @@ func TestCoveredNone(t *testing.T) {
 // command (#347).
 func TestCoveredSortsTests(t *testing.T) {
 	var old, edit string
-	for _, name := range []string{"TestE", "TestD", "TestC", "TestB", "TestA"} {
-		old += "\nfunc " + name + "(t *testing.T) {}\n"
-		edit += "\nfunc " + name + "(t *testing.T) { t.Log() }\n"
+	for _, name := range []string{"test_e", "test_d", "test_c", "test_b", "test_a"} {
+		old += name + "() {\n\t:\n}\n"
+		edit += name + "() {\n\ttrue\n}\n"
 	}
-	head := "package calc\n\nimport \"testing\"\n"
-	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc_test.go": head + old})
+	root := fixture.Committed(t, map[string]string{"calc_test.toy": old})
 	var tests []string
 
-	_, problem := Covered(profiled{profile: "mode: set\n", tests: &tests}, runner.LoadConfig(), root, ".", "calc_test.go", head+edit)
+	_, problem := Covered(toyCovering{ran: &tests}, runner.LoadConfig(), root, ".", "calc_test.toy", edit)
 
-	if want := []string{"TestA", "TestB", "TestC", "TestD", "TestE"}; problem != "" || !slices.Equal(tests, want) {
+	if want := []string{"test_a", "test_b", "test_c", "test_d", "test_e"}; problem != "" || !slices.Equal(tests, want) {
 		t.Errorf("ran %v, problem %q; want %v", tests, problem, want)
 	}
 }
 
 // A changed helper of one line reaches the tests that ran it (#298), as a
-// longer one does: TestSub runs two, TestAdd does not.
+// longer one does: test_sub runs two, test_add does not.
 func TestCoveredChangedOneLineHelper(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	tests := func(two string) string {
-		return "package calc\n\nimport \"testing\"\n\nfunc two() int { return " + two + " }\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(1, 2)\n}\n\nfunc TestSub(t *testing.T) {\n\t_ = Sub(3, two())\n}\n"
+		return ". ./calc.toy\ntwo() {\n\techo " + two + "\n}\ntest_add() {\n\tadd 1 2\n}\ntest_sub() {\n\tsub 3 \"$(two)\"\n}\n"
 	}
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n",
-		"calc_test.go": tests("2"),
+		"calc.toy":      calcToy,
+		"calc_test.toy": tests("2"),
 	})
-	cov := `{"Units":[{"Package":"example.com/calc","Test":"TestAdd","Ran":[{"File":"calc.go","From":3,"To":5}]},` +
-		`{"Package":"example.com/calc","Test":"TestSub","Ran":[{"File":"calc.go","From":7,"To":9},{"File":"calc_test.go","From":5,"To":5}]}],"Packages":{"example.com/calc":"."}}`
 	var ran []string
 
-	_, problem := Covered(profiled{profile: "mode: set\n", cov: cov, tests: &ran}, runner.LoadConfig(), root, ".", "calc_test.go", tests("1 + 1"))
+	_, problem := Covered(toyCovering{toyEdit: toyEdit{e: lang.TestFileEdit{Helpers: map[int]bool{3: true}}}, ran: &ran}, runner.LoadConfig(), root, ".", "calc_test.toy", tests("$((1 + 1))"))
 
-	if problem != "" || !slices.Equal(ran, []string{"TestSub"}) {
-		t.Errorf("ran %v, problem %q; want [TestSub]", ran, problem)
+	if problem != "" || !slices.Equal(ran, []string{"test_sub"}) {
+		t.Errorf("ran %v, problem %q; want [test_sub]", ran, problem)
 	}
 }
