@@ -10,18 +10,17 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// hangCalc is a project whose mutant hangs: without i++ the loop never ends.
+// hangCalc is a project whose mutant hangs: without its i step the loop
+// never ends.
 var hangCalc = map[string]string{
-	"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-	"calc.go":      "package calc\n\nfunc Mul(a, n int) int {\n\ts := 0\n\ti := 0\n\tfor i < n {\n\t\ts += a\n\t\ti++\n\t}\n\treturn s\n}\n",
-	"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestMul(t *testing.T) {\n\tif Mul(2, 3) != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n",
+	"calc.toy":      "mul() {\n\ts=0\n\ti=0\n\twhile [ $i -lt $2 ]; do\n\t\ts=$((s + $1))\n\t\ti=$((i + 1))\n\tdone\n\techo $s\n}\n",
+	"calc_test.toy": ". ./calc.toy\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\n",
 }
 
-var hang = lang.Mutant{File: "calc.go", Line: 8, Mutator: "statement/remove", Diff: "@@ -8 +8 @@\n-\t\ti++\n+\t\t_ = i\n"}
+var hang = lang.Mutant{File: "calc.toy", Line: 6, Mutator: "statement/remove", Diff: "@@ -6 +6 @@\n-\t\ti=$((i + 1))\n+:\n"}
 
 // failedRuns counts the tool runs in metrics file path that exited non-zero.
 func failedRuns(t *testing.T, path string) int {
@@ -47,11 +46,11 @@ func failedRuns(t *testing.T, path string) int {
 	return n
 }
 
-// hangs is Go whose unit runs report a timeout while the hang mutant is
-// applied, so a rerun shows without a run that really hangs (#420). It
-// keeps the limit each run was given.
+// hangs is toy with a fingerprint whose unit runs report a timeout while
+// the hang mutant is applied, so a rerun shows without a run that really
+// hangs (#420). It keeps the limit each run was given.
 type hangs struct {
-	golang.Go
+	fingerprinted
 	mu     *sync.Mutex
 	limits *[]time.Duration
 }
@@ -60,7 +59,7 @@ func (h hangs) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	*h.limits = append(*h.limits, limit(units))
-	return []string{"sh", "-c", "if grep -q '_ = i' calc.go; then echo hangs; exit 1; fi"}
+	return []string{"sh", "-c", "if grep -qx ':' calc.toy; then echo hangs; exit 1; fi"}
 }
 
 // FirstFailureCommand is UnitsCommand: a run that stops at the first
@@ -89,7 +88,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	l := hangs{mu: &sync.Mutex{}, limits: &limits}
 
 	got, problem := Caught(l, c, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
-		return []lang.Unit{{Package: "example.com/calc", Test: "TestMul"}}
+		return []lang.Unit{{Package: ".", Test: "test_mul"}}
 	})
 
 	if problem != "" || len(got) != 1 || !got[0] {
@@ -104,7 +103,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 }
 
 // A pass-2 run that times out runs again, alone (#397), and is not stored
-// (#349, Q74): the next check runs it again. The hang mutant meets TestMul
+// (#349, Q74): the next check runs it again. The hang mutant meets test_mul
 // twice in each check and stays detected. A real kill at the
 // timeout: TestRunTestsKilledAtTimeoutIsTimeout.
 func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
@@ -116,7 +115,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	l := hangs{mu: &sync.Mutex{}, limits: &[]time.Duration{}}
 	check := func() []lang.Mutant {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // each check starts its own
-		left, problem := SurvivingAllTests(l, c, root, map[string]string{"calc.go": hangCalc["calc.go"]}, []lang.Mutant{hang})
+		left, problem := SurvivingAllTests(l, c, root, map[string]string{"calc.toy": hangCalc["calc.toy"]}, []lang.Mutant{hang})
 		if problem != "" {
 			t.Fatal(problem)
 		}
@@ -157,6 +156,6 @@ func TestPass2HangStopsAtItsTestsTime(t *testing.T) {
 		t.Fatalf("limits %v, want two equal ones: the run and its rerun alone", limits)
 	}
 	if d := limits[0]; d < 10*time.Second || d >= time.Minute {
-		t.Errorf("runner limit %v, want twice TestMul's mapped time plus 10 s, not the 7m test timeout", d)
+		t.Errorf("runner limit %v, want twice test_mul's mapped time plus 10 s, not the 7m test timeout", d)
 	}
 }
