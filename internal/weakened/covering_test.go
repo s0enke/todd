@@ -204,3 +204,33 @@ func TestOfCoveringRunFails(t *testing.T) {
 		t.Errorf("lost %v, problem %q; want none lost and a problem", ids(lost), problem)
 	}
 }
+
+// oneLineHelper is toyCanned whose helpers (functions that are not tests)
+// are one line long, as Go's func two() int { return 2 } is: a toy
+// function spans at least its head and its closing line.
+type oneLineHelper struct{ toyCanned }
+
+func (k oneLineHelper) Shape(src []byte) (lang.Shape, error) {
+	s, err := k.Toy.Shape(src)
+	for name, f := range s.Funcs {
+		if !strings.HasPrefix(name, "test_") {
+			f.To = f.From
+			s.Funcs[name] = f
+		}
+	}
+	return s, err
+}
+
+// A changed helper one line long changes the tests that ran that line
+// (#224): test_sub ran two's one line, so its catch of sub is lost.
+func TestOfChangedOneLineHelper(t *testing.T) {
+	root, log := toyProject(t)
+	ran := toyCoverage(toyUnit("test_add", false, toyLines(1, 3)), toyUnit("test_sub", false, toyLines(4, 6), lang.Block{File: "calc_test.toy", From: 8, To: 8}))
+	k := oneLineHelper{toyCanned{before: ran, after: ran, list: toyListed(toyAdd, toySub), catch: map[string]string{"test_add": toyAddLine, "test_sub": toySubLine}, catchAfter: map[string]string{"test_add": toyAddLine}, log: log}}
+
+	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyHelper, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_add"}: true, {toyPkg, "test_sub"}: true}})
+
+	if !slices.Equal(touched, []string{"test_sub"}) || !slices.Equal(ids(lost), []string{toySub.ID}) || problem != "" {
+		t.Errorf("got %v %v %q; want test_sub touched, sub lost", touched, ids(lost), problem)
+	}
+}
