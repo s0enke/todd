@@ -72,6 +72,8 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 	return s, nil
 }
 
+// shapeKey is fn's key in Shape's Funcs: its name, a method's with its
+// receiver's type, generic or not.
 func shapeKey(fn *ast.FuncDecl) string {
 	key := fn.Name.Name
 	if fn.Recv != nil {
