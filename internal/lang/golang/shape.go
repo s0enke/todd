@@ -47,10 +47,7 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 		}
 		var body bytes.Buffer
 		code(&body, fn)
-		key := fn.Name.Name
-		if fn.Recv != nil {
-			key = recvType(fn.Recv.List[0].Type) + "." + key
-		}
+		key := shapeKey(fn)
 		if key == "init" {
 			key = "init#" + strconv.Itoa(inits)
 			inits++
@@ -73,6 +70,14 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 	s.Skeleton = hash(skeleton.Bytes())
 	s.Imports = hash(imports.Bytes())
 	return s, nil
+}
+
+func shapeKey(fn *ast.FuncDecl) string {
+	key := fn.Name.Name
+	if fn.Recv != nil {
+		key = recvType(fn.Recv.List[0].Type) + "." + key
+	}
+	return key
 }
 
 var (
