@@ -35,11 +35,16 @@ set +e
 // in the shadow copy: their base versions and the list of new files.
 // Otherwise it is l and files.
 func Diffing(l lang.Language, root, base string, files map[string]string) (lang.Language, map[string]string) {
+	return DiffingSince(l, root, Rev(base), files)
+}
+
+// DiffingSince is Diffing against b.
+func DiffingSince(l lang.Language, root string, b Base, files map[string]string) (lang.Language, map[string]string) {
 	d, ok := l.(lang.DiffMutator)
 	if !ok {
 		return l, files
 	}
-	heads, added := Heads(root, base, files)
+	heads, added := heads(root, b, files)
 	out := maps.Clone(files)
 	for f, head := range heads {
 		out[filepath.Join(".todd-base", f)] = head
