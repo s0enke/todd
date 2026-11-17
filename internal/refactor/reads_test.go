@@ -23,13 +23,13 @@ func headConfig() runner.Config {
 // read's own error.
 func TestOfMissedMutantFileGone(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": module, "calc.go": calc, "calc_test.go": tests})
-	k := scripted{named: green, profile: addRan, after: report(t, "escaped", gone), log: filepath.Join(t.TempDir(), "runs")}
+	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
+	k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyGone), log: filepath.Join(t.TempDir(), "runs")}
 
-	got := Of(k, headConfig(), root, "calc_test.go", reworded)
+	got := Of(k, headConfig(), root, "calc_test.toy", toyReworded)
 
-	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, filepath.Join(root, "gone.go")) {
-		t.Errorf("got %s %q (%s), want deny todd-error with the read of gone.go", got.Verdict, got.Cause, got.Reason)
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, filepath.Join(root, "gone.toy")) {
+		t.Errorf("got %s %q (%s), want deny todd-error with the read of gone.toy", got.Verdict, got.Cause, got.Reason)
 	}
 }
 
@@ -37,15 +37,15 @@ func TestOfMissedMutantFileGone(t *testing.T) {
 // read's own error.
 func TestPackageTestsUnreadableFile(t *testing.T) {
 	t.Parallel()
-	root := fixture.Committed(t, map[string]string{"go.mod": module, "calc.go": calc, "calc_test.go": tests})
-	if err := os.Symlink("nowhere", filepath.Join(root, "broken_test.go")); err != nil {
+	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
+	if err := os.Symlink("nowhere", filepath.Join(root, "broken_test.toy")); err != nil {
 		t.Fatal(err)
 	}
 
-	_, problem := packageTests(scripted{}, root, ".")
+	_, problem := packageTests(toyScripted{}, root, ".")
 
-	if !strings.Contains(problem, filepath.Join(root, "broken_test.go")) {
-		t.Errorf("problem %q, want the read of broken_test.go", problem)
+	if !strings.Contains(problem, filepath.Join(root, "broken_test.toy")) {
+		t.Errorf("problem %q, want the read of broken_test.toy", problem)
 	}
 }
 
@@ -54,10 +54,10 @@ func TestPackageTestsUnreadableFile(t *testing.T) {
 // changed tests in the package.
 func TestOfTestOnlyPackageWithDirNamedLikeCode(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": module, "calc.go": calc, "calc_test.go": tests, "e2e/e2e_test.go": e2e, "e2e/gen.go/README": "generated\n"})
-	k := scripted{named: green, cov: covE2E, after: report(t, "escaped"), log: filepath.Join(t.TempDir(), "runs")}
+	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "e2e/e2e_test.toy": toyE2E, "e2e/gen.toy/README": "generated\n"})
+	k := toyScripted{named: toyGreen, cov: toyCovE2E, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}
 
-	got := Of(k, headConfig(), root, "e2e/e2e_test.go", e2eWorded)
+	got := Of(k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded)
 
 	ran := runs(t, k.log)
 	if got.Verdict != "allow" || got.Cause != "refactor" || slices.ContainsFunc(ran, func(r string) bool { return strings.HasPrefix(r, "coverage+") }) {
