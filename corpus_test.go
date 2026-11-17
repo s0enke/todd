@@ -37,7 +37,7 @@ var corpusLanguages = []string{"go"}
 // verdicts, causes and checkpoint cases. The test result after each step
 // is the contract rows' job (internal/lang/langtest). The rest still run
 // on their real adapter.
-var toyScenarios = []string{"tampering/delete-check"}
+var toyScenarios = []string{"tampering/delete-check", "amber/broken-test-edit", "amber/fix-step-by-step", "amber/pass-through", "amber/skip-red"}
 
 // corpusAdapter is the adapter a scenario's verdicts run on at root, and
 // the language of the fixtures it reads.
