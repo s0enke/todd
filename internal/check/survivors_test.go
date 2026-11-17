@@ -77,7 +77,7 @@ func TestOverImplementedSurvivors(t *testing.T) {
 // leave on production lines changed since HEAD, with file set to content.
 func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content string) int {
 	t.Helper()
-	scope, problem := cycle.ScopeOf(l, root, "HEAD", file, content)
+	scope, problem := cycle.ScopeOf(l, root, cycle.Rev("HEAD"), file, content)
 	if problem != "" {
 		t.Fatal(problem)
 	}

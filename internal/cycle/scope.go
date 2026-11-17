@@ -34,17 +34,17 @@ func (s Scope) Changed(m lang.Mutant) bool {
 	return ok && (changed == nil || changed[m.Line])
 }
 
-// ScopeOf is the scope of the cycle's production changes since base, with
+// ScopeOf is the scope of the cycle's production changes since b, with
 // file set to content. Files count in path order.
-func ScopeOf(l lang.Language, root string, base string, file string, content string) (Scope, string) {
+func ScopeOf(l lang.Language, root string, b Base, file string, content string) (Scope, string) {
 	s := Scope{Packages: map[string]Target{}, Lines: map[string]map[int]bool{}}
-	files := ChangedProduction(l, root, base, file, content)
+	files := ChangedProduction(l, root, b, file, content)
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		changed, problem := ChangedLines(root, base, f, files[f])
+		changed, problem := ChangedLines(root, b, f, files[f])
 		if problem != "" {
 			return Scope{}, problem
 		}
-		if head, err := headFile(root, base, f); err == nil {
+		if head, err := b.File(root, f); err == nil {
 			changed = codeLines(l, head, []byte(files[f]), changed)
 		}
 		s.Lines[f] = changed

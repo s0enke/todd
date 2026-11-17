@@ -14,7 +14,7 @@ func TestChangedLinesWriteFails(t *testing.T) {
 	writeFile = func(string, []byte, os.FileMode) error { return errors.New("no space left on device") }
 	t.Cleanup(func() { writeFile = os.WriteFile })
 
-	changed, problem := ChangedLines(dir, "HEAD", "calc/calc.go", "package calc\n\nvar x = 1\n")
+	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
 
 	if changed != nil || !strings.HasPrefix(problem, "todd could not compare calc/calc.go with HEAD (no space left on device") {
 		t.Errorf("got %v, %q; want the write's problem", changed, problem)

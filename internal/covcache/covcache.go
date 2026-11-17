@@ -132,30 +132,30 @@ func Drop(root string) {
 // Load reads the cache of the project at root; ok is false if there is none
 // or it cannot be read.
 func Load(root string) (c Cache, ok bool) {
-	return load[Cache](root, "coverage-map.json")
+	return Read[Cache](root, "coverage-map.json")
 }
 
 // Save writes c as the cache of the project at root.
 func Save(root string, c Cache) error {
-	return save(root, "coverage-map.json", c)
+	return Write(root, "coverage-map.json", c)
 }
 
 // LoadHead reads the map of git HEAD (#194), kept apart from the latest map
 // so checks of a dirty tree compare with HEAD.
 func LoadHead(root string) (c Cache, ok bool) {
-	return load[Cache](root, "head-map.json")
+	return Read[Cache](root, "head-map.json")
 }
 
 // SaveHead writes c as the map of git HEAD.
 func SaveHead(root string, c Cache) error {
-	return save(root, "head-map.json", c)
+	return Write(root, "head-map.json", c)
 }
 
 // LoadKillers reads the unit (package, test) that last detected each
 // mutant, by the mutant's ID (#230, #231, Q68); none if there is no store
 // or it cannot be read.
 func LoadKillers(root string) map[string][2]string {
-	m, ok := load[map[string][2]string](root, "killers.json")
+	m, ok := Read[map[string][2]string](root, "killers.json")
 	if !ok {
 		return map[string][2]string{}
 	}
@@ -164,10 +164,10 @@ func LoadKillers(root string) map[string][2]string {
 
 // SaveKillers writes m as the units that last detected each mutant.
 func SaveKillers(root string, m map[string][2]string) error {
-	return save(root, "killers.json", m)
+	return Write(root, "killers.json", m)
 }
 
-func load[T any](root, name string) (v T, ok bool) {
+func Read[T any](root, name string) (v T, ok bool) {
 	path, err := file(root, name)
 	if err != nil {
 		return v, false
@@ -180,9 +180,9 @@ func load[T any](root, name string) (v T, ok bool) {
 	return v, true
 }
 
-// save renames a complete temp file into place, so a check running at the
+// Write renames a complete temp file into place, so a check running at the
 // same time never reads half a cache.
-func save(root, name string, c any) error {
+func Write(root, name string, c any) error {
 	path, err := file(root, name)
 	if err != nil {
 		return err

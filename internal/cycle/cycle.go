@@ -13,21 +13,52 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// headFile is file as it is at base, a git tree-ish, in root. "./" reads
-// file from root, which may be a subdir of the repo.
-func headFile(root, base, file string) ([]byte, error) {
-	show := exec.Command("git", "show", base+":./"+filepath.ToSlash(file))
+// Base is the tree the cycle's changes are found against (#558): a git
+// tree-ish (Rev) or the last green's record.
+type Base interface {
+	// File is file, relative to root, as it is at the base; an error if
+	// the base has no such file.
+	File(root, file string) ([]byte, error)
+	// Changed are the files under root that differ from the base or are
+	// new and not ignored, slash-separated and relative to root.
+	Changed(root string) []string
+}
+
+// Rev is a git tree-ish in root's repository as a base: HEAD, or a
+// checkpoint's base commit.
+type Rev string
+
+// File is file as git shows it at r. "./" reads file from root, which may
+// be a subdir of the repo.
+func (r Rev) File(root, file string) ([]byte, error) {
+	show := exec.Command("git", "show", string(r)+":./"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
 }
 
-// Heads are the versions at base in root of files (path -> content), and
-// the files base lacks, in path order (#361).
-func Heads(root, base string, files map[string]string) (map[string]string, []string) {
+// Changed are the files git's diff against r names, and the untracked
+// ones it does not ignore; without git: none; without r: only the new ones.
+func (r Rev) Changed(root string) []string {
+	var out []byte
+	for _, args := range [][]string{
+		{"diff", "--name-only", "--relative", "-z", string(r)},
+		{"ls-files", "--others", "--exclude-standard", "-z"},
+	} {
+		git := exec.Command("git", args...)
+		git.Dir = root
+		names, _ := git.Output()
+		out = append(out, names...)
+	}
+	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 })
+}
+
+// Heads are the versions at b in root of files (path -> content), and the
+// files b lacks, in path order (#361).
+func Heads(root string, b Base, files map[string]string) (map[string]string, []string) {
 	heads := map[string]string{}
 	var added []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if head, err := headFile(root, base, f); err == nil {
+		if head, err := b.File(root, f); err == nil {
 			heads[f] = string(head)
 		} else {
 			added = append(added, f)
@@ -37,10 +68,10 @@ func Heads(root, base string, files map[string]string) (map[string]string, []str
 }
 
 // ChangedLines are the lines of file that content changes against the file
-// at base (the hook's base, HEAD, counts as green, Q57), or nil for all
-// lines when base has no such file.
-func ChangedLines(root string, base string, file string, content string) (map[int]bool, string) {
-	head, err := headFile(root, base, file)
+// at b (the hook's base, the last green, Q86), or nil for all lines when b
+// has no such file.
+func ChangedLines(root string, b Base, file string, content string) (map[int]bool, string) {
+	head, err := b.File(root, file)
 	if err != nil {
 		return nil, ""
 	}
@@ -49,15 +80,15 @@ func ChangedLines(root string, base string, file string, content string) (map[in
 		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	a, b := filepath.Join(dir, "head"), filepath.Join(dir, "new")
+	a, n := filepath.Join(dir, "head"), filepath.Join(dir, "new")
 	// A write into todd's own 0700 temp dir fails only on a full disk. Any
 	// mode: the dir is 0700, and a new file writes whatever its mode.
-	if err := errors.Join(writeFile(a, head, os.ModePerm), writeFile(b, []byte(content), os.ModePerm)); err != nil {
+	if err := errors.Join(writeFile(a, head, os.ModePerm), writeFile(n, []byte(content), os.ModePerm)); err != nil {
 		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
 	// Exit 1 means the files differ. In the temp dir: git discovers no
 	// repository there, a working dir's may not open (#489).
-	diff := exec.Command("git", "diff", "--no-index", "--unified=0", "--no-color", a, b)
+	diff := exec.Command("git", "diff", "--no-index", "--unified=0", "--no-color", a, n)
 	diff.Dir = dir
 	out, err := diff.Output()
 	var exit *exec.ExitError
@@ -129,34 +160,28 @@ func CodeClean(l lang.Language, root, base string) bool {
 // and not ignored (as on disk; without git: none; without a base: only the
 // new ones) to its content.
 func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string]string {
-	var out []byte
-	for _, args := range [][]string{
-		{"diff", "--name-only", "--relative", "-z", base},
-		{"ls-files", "--others", "--exclude-standard", "-z"},
-	} {
-		git := exec.Command("git", args...)
-		git.Dir = root
-		names, _ := git.Output()
-		out = append(out, names...)
-	}
+	return changedFiles(l, root, Rev(base), kind)
+}
+
+func changedFiles(l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
 	files := map[string]string{}
-	for _, slashed := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
+	for _, slashed := range b.Changed(root) {
 		name := filepath.FromSlash(slashed)
 		if l.Classify(name) != kind {
 			continue
 		}
-		if b, err := os.ReadFile(filepath.Join(root, name)); err == nil {
-			files[name] = string(b)
+		if content, err := os.ReadFile(filepath.Join(root, name)); err == nil {
+			files[name] = string(content)
 		}
 	}
 	return files
 }
 
-// ChangedProduction maps each production file that differs from base or is
-// new and not ignored (as on disk; without git: none; without a base: only
-// the new ones) to its content, and file to the new content.
-func ChangedProduction(l lang.Language, root string, base string, file string, content string) map[string]string {
-	files := ChangedFiles(l, root, base, lang.Production)
+// ChangedProduction maps each production file that differs from b or is
+// new and not ignored (as on disk) to its content, and file to the new
+// content.
+func ChangedProduction(l lang.Language, root string, b Base, file string, content string) map[string]string {
+	files := changedFiles(l, root, b, lang.Production)
 	files[filepath.Clean(file)] = content
 	return files
 }

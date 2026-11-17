@@ -1,6 +1,7 @@
 package check
 
 import (
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -21,12 +22,13 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	if o.Next == judge.Final {
 		return o.Verdict
 	}
-	// Every production file changed since HEAD, not only this one: the
-	// others may have changed while the tests stayed red (#134).
-	files := cycle.ChangedProduction(l, root, c.Base, file, content)
+	// Every production file changed since the last green (Q86), not only
+	// this one: the others may have changed while the tests stayed red (#134).
+	since := base.Since(root, c.Base)
+	files := cycle.ChangedProduction(l, root, since, file, content)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
-	scope, problem := cycle.ScopeOf(l, root, c.Base, file, content)
+	scope, problem := cycle.ScopeOf(l, root, since, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -42,7 +44,7 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	}
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
-	dl, mutated := cycle.Diffing(l, root, c.Base, files)
+	dl, mutated := cycle.Diffing(l, root, since, files)
 	run := mutation.Selecting(dl, func(pkg string, funcs []string) lang.Language {
 		return mutation.TestsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
 	})
@@ -50,8 +52,10 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
+	// The gate judged every production change since the last green: its
+	// allow moves the record there.
 	if green {
-		return judge.Refactor(left)
+		return base.Judged(l, root, file, content, judge.Refactor(left))
 	}
-	return judge.OverImplemented(left)
+	return base.Judged(l, root, file, content, judge.OverImplemented(left))
 }

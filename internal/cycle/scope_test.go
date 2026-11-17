@@ -90,7 +90,7 @@ func TestScopeOf(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := committed(t, map[string]string{"calc/calc.toy": calc})
 
-			got, problem := ScopeOf(toyShaped{}, dir, "HEAD", c.file, c.content)
+			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), c.file, c.content)
 
 			if problem != "" {
 				t.Fatal(problem)
@@ -129,7 +129,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got, problem := ScopeOf(toyShaped{}, dir, "HEAD", "calc/calc.toy", c.calc)
+			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc)
 
 			if problem != "" {
 				t.Fatal(problem)
@@ -146,7 +146,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 func TestScopeOfUnparseable(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"})
 
-	got, problem := ScopeOf(toyShaped{}, dir, "HEAD", "calc/calc.toy", "add() {\n\techo 2\n")
+	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n")
 
 	if problem != "" {
 		t.Fatal(problem)
@@ -161,7 +161,7 @@ func TestScopeOfProblem(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
-	if _, problem := ScopeOf(toyShaped{}, dir, "HEAD", "calc/calc.toy", ": calc\nx=1\n"); problem == "" {
+	if _, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n"); problem == "" {
 		t.Error("want a problem when the diff cannot be made")
 	}
 }
@@ -199,7 +199,7 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 	calc := "mul() {\n\techo $(($1 * $2))\n}\n"
 	dir := committed(t, map[string]string{"calc/calc.toy": calc})
 
-	got, problem := ScopeOf(toyOneLine{}, dir, "HEAD", "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1))
+	got, problem := ScopeOf(toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1))
 
 	if problem != "" {
 		t.Fatal(problem)
@@ -216,7 +216,7 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 func TestChangedLinesUnchanged(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 
-	changed, problem := ChangedLines(dir, "HEAD", "calc/calc.go", "package calc\n")
+	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n")
 
 	if problem != "" || changed == nil || len(changed) != 0 {
 		t.Errorf("got %v, %q; want no changed line", changed, problem)
@@ -234,7 +234,7 @@ func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
 	}
 	t.Chdir(cwd)
 
-	changed, problem := ChangedLines(dir, "HEAD", "calc/calc.go", "package calc\n\nvar x = 1\n")
+	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
 
 	if problem != "" || !changed[3] {
 		t.Errorf("got %v, %q; want line 3 changed", changed, problem)
@@ -254,7 +254,7 @@ func TestChangedLinesGitDiffFails(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	if _, problem := ChangedLines(dir, "HEAD", "calc/calc.go", "package calc\n\nvar x = 1\n"); problem == "" {
+	if _, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n"); problem == "" {
 		t.Error("want a problem")
 	}
 }
@@ -326,7 +326,7 @@ func TestChangedProduction(t *testing.T) {
 		}
 	}
 
-	got := ChangedProduction(toy.Toy{}, dir, "HEAD", "calc/calc.toy", "x=1\n")
+	got := ChangedProduction(toy.Toy{}, dir, Rev("HEAD"), "calc/calc.toy", "x=1\n")
 
 	want := map[string]string{
 		"calc/calc.toy": "x=1\n",
