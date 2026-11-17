@@ -51,15 +51,16 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, cycle.Rev(c.Base), files)))
+	since := base.Since(root, c.Base) // the last green (Q86, #559)
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, since, files)))
 	s.Units = l.UnitResults(stdout)
 	s.Result, s.Cause = l.Parse(stdout)
 	s.Dirty = map[[2]string]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true
 	}
-	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, cycle.Rev(c.Base), files) {
-		return helpersRun(l, c, root, files, shadow, s)
+	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, since, files) {
+		return helpersRun(l, c, root, since, files, shadow, s)
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
@@ -170,9 +171,9 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // package its edit changes more than tests in (#755, Q59): as the map of
 // the last green, else HEAD's, says (covcache.Stale), or without one (all),
 // the packages of the dirty tests if an edited file's other declarations
-// differ from c.Base, as the dirty tests are found. A red dirty run stays
-// red. s for an edit that is no test edit.
-func helpersRun(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, s judge.State) (judge.State, string) {
+// differ from b, the base the dirty tests are found against. A red dirty
+// run stays red. s for an edit that is no test edit.
+func helpersRun(l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
 			return s, ""
@@ -184,7 +185,7 @@ func helpersRun(l lang.Language, c runner.Config, root string, files map[string]
 	stale, all := covcache.Stale(head, now)
 	if all {
 		for f, content := range files {
-			old, _ := cycle.Rev(c.Base).File(root, f) // a new file: none
+			old, _ := b.File(root, f) // a new file: none
 			was, err1 := l.NonTests(old)
 			is, err2 := l.NonTests([]byte(content))
 			if was != is || errors.Join(err1, err2) != nil {

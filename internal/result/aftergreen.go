@@ -4,7 +4,7 @@ import (
 	"os"
 	"slices"
 
-	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -24,7 +24,7 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, cycle.Rev(c.Base), files)))
+	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, base.Since(root, c.Base), files)))
 	s.Result, s.Cause = l.Parse(stdout)
 	if s.Result == lang.Red || s.Cause == "compile-error" {
 		return s, ""
