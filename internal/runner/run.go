@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"sync"
@@ -240,11 +241,29 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 
 // UnitsIn is Tests of units (all if nil) in shadow, a shadow copy of root
 // with files set, with whether each unit passed: every units run of a tree
-// goes through it (#593), so the tree's stored results are looked up in one
-// place (#594).
+// goes through it (#593). It takes each named unit's stored result for the
+// tree (Q88, #594) and runs only the rest; it stores each result its run
+// reports. A rest that gives zero tests is gone: the stored results decide.
 func UnitsIn(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, stdout []byte, problem string) {
-	r, cause, stdout, problem = Tests(l, c, shadow, units)
-	return r, cause, l.UnitResults(stdout), stdout, problem
+	known, rest := storedResults(c, files, units)
+	if len(known) > 0 {
+		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
+		if len(rest) == 0 {
+			return settled(known), "", known, nil, ""
+		}
+	}
+	r, cause, stdout, problem = Tests(l, c, shadow, rest)
+	results = l.UnitResults(stdout)
+	putResults(c, files, results, cause)
+	if len(known) == 0 {
+		return r, cause, results, stdout, problem
+	}
+	merged := maps.Clone(known)
+	maps.Copy(merged, results)
+	if r == lang.Green || cause == "zero-tests" {
+		r, cause = settled(merged), ""
+	}
+	return r, cause, merged, stdout, problem
 }
 
 // logPackageTimes appends one metrics line per package of a units run: its
@@ -327,6 +346,13 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 		return lang.CoverageMap{}, nil, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
 	}
 	ran = cov.Units
+	passed := map[[2]string]bool{}
+	for _, u := range ran {
+		if !u.Failed {
+			passed[[2]string{u.Package, u.Test}] = true
+		}
+	}
+	putResults(c, files, passed, "") // a pass is the tree's too (Q98); a failure may be a panic, which a units run tells
 	if only != nil {
 		var whole []string // packages re-run whole
 		for _, u := range only {
