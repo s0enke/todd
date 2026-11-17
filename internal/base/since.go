@@ -22,7 +22,7 @@ func Since(root, rev string) cycle.Base {
 }
 
 // File is file's content at the last green; an error if it was no
-// production file there.
+// production or test file there.
 func (r Record) File(_, file string) ([]byte, error) {
 	content, ok := r.Contents[r.Files[filepath.ToSlash(file)]]
 	if !ok {

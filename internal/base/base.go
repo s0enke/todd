@@ -10,7 +10,8 @@ import (
 )
 
 // Record is a last green: every file's content hash by path (slash-separated,
-// relative to the project root), and each production file's content by hash.
+// relative to the project root), and each production and test file's content
+// by hash (#559).
 type Record struct {
 	Files    map[string]string
 	Contents map[string]string
@@ -37,7 +38,7 @@ func Next(l Classifier, r Record, files map[string]string, s Step) (Record, bool
 		sum := sha256.Sum256([]byte(content))
 		h := hex.EncodeToString(sum[:])
 		next.Files[f] = h
-		if l.Classify(f) == lang.Production {
+		if k := l.Classify(f); k == lang.Production || k == lang.Test {
 			next.Contents[h] = content
 		}
 	}

@@ -46,9 +46,7 @@ func TestNext(t *testing.T) {
 			want := Record{Files: map[string]string{}, Contents: map[string]string{}}
 			for f, content := range tc.files {
 				want.Files[f] = hash(content)
-				if f == "calc.toy" {
-					want.Contents[hash(content)] = content
-				}
+				want.Contents[hash(content)] = content // production and test files, as all of these
 			}
 			if moves != tc.moves || moves && !reflect.DeepEqual(next, want) {
 				t.Errorf("got %v, %v; want moves %v (to %v)", next, moves, tc.moves, want)
