@@ -7,8 +7,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
+
+// vendoredToy is toy with a vendor folder, as the PHP adapter has one.
+type vendoredToy struct{ toy.Toy }
+
+func (vendoredToy) Vendor() (dir, lock string) { return "vendor", "deps.lock" }
 
 // The adapter's vendor folder is not the project's code: the exec prefix
 // mounts or links it into the shadow copy during a run (#286).
@@ -29,7 +34,7 @@ func TestScanLeavesOutVendor(t *testing.T) {
 			}
 			_ = os.WriteFile(filepath.Join(root, "vendor", "bin", "codecept"), []byte("x"), 0o644) // only into the dir
 
-			got, err := Scan(root, php.PHP{})
+			got, err := Scan(root, vendoredToy{})
 
 			if err != nil {
 				t.Fatal(err)
