@@ -401,7 +401,8 @@ func Gone(c Cache, now Tree) []lang.Unit {
 
 // Fallback names the packages of now whose change the map of c cannot
 // answer: outside functions, a new implicit function, a production file gone
-// (ADR 0007, Q66). Their importers' tests are affected.
+// (ADR 0007, Q66), but not a file that only grew addable code (#764).
+// Their importers' tests are affected.
 func Fallback(c Cache, now Tree) []string {
 	_, dirs, _, _, _ := changes(c, now)
 	var pkgs []string
