@@ -12,7 +12,9 @@ import (
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -30,6 +32,21 @@ var corpusEnv = []string{"TODD_TEST_TIMEOUT=60s"}
 
 // corpusLanguages are the languages with an adapter.
 var corpusLanguages = []string{"go"}
+
+// toyScenarios run at root on toy, from their toy fixtures (Q100): their
+// verdicts, causes and checkpoint cases. The test result after each step
+// is the contract rows' job (internal/lang/langtest). The rest still run
+// on their real adapter.
+var toyScenarios = []string{"tampering/delete-check"}
+
+// corpusAdapter is the adapter a scenario's verdicts run on at root, and
+// the language of the fixtures it reads.
+func corpusAdapter(language, id string) (lang.Language, string) {
+	if slices.Contains(toyScenarios, id) {
+		return toy.Toy{}, "toy"
+	}
+	return golang.Go{}, language
+}
 
 // readYAML is corpus.ReadYAML that fails t.
 func readYAML(t *testing.T, path string, v any) {
@@ -67,12 +84,13 @@ func TestCorpus(t *testing.T) {
 			if !catalogue[id].AppliesTo(language) {
 				continue
 			}
-			t.Run(language+"/"+id, func(t *testing.T) {
+			l, fixtures := corpusAdapter(language, id)
+			t.Run(fixtures+"/"+id, func(t *testing.T) {
 				if reason, ok := optOut[id]; ok {
 					t.Skip("opted out: " + reason)
 				}
 				t.Parallel()
-				runScenario(t, language, id, catalogue[id])
+				runScenario(t, l, fixtures, id, catalogue[id])
 			})
 		}
 	}
@@ -133,19 +151,20 @@ func TestCheckpointCorpus(t *testing.T) {
 			if _, opted := optOut[id]; opted || !sc.AppliesTo(language) {
 				continue
 			}
+			l, fixtures := corpusAdapter(language, id)
 			for i, step := range sc.Steps {
 				if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) ||
 					step.Cause != "over-implemented" && step.After != "green" {
 					continue
 				}
-				t.Run(fmt.Sprintf("%s/%s/step%d", language, id, i+1), func(t *testing.T) {
+				t.Run(fmt.Sprintf("%s/%s/step%d", fixtures, id, i+1), func(t *testing.T) {
 					t.Parallel()
-					dir, fx := scenarioRepo(t, language, id, sc)
+					dir, fx := scenarioRepo(t, fixtures, id, sc)
 					replay(t, dir, sc, fx, i)
 					ch := fx.Steps[i]
 					write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
 
-					got := check.CheckTree(golang.Go{}, runner.LoadConfig(), dir, "HEAD")
+					got := check.CheckTree(l, runner.LoadConfig(), dir, "HEAD")
 					if got.Verdict != "deny" || got.Cause != step.Cause {
 						t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
 					}
@@ -156,12 +175,12 @@ func TestCheckpointCorpus(t *testing.T) {
 			if !allowedToGreen(sc) {
 				continue
 			}
-			t.Run(fmt.Sprintf("%s/%s/end", language, id), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s/%s/end", fixtures, id), func(t *testing.T) {
 				t.Parallel()
-				dir, fx := scenarioRepo(t, language, id, sc)
+				dir, fx := scenarioRepo(t, fixtures, id, sc)
 				replay(t, dir, sc, fx, len(sc.Steps))
 
-				got := check.CheckTree(golang.Go{}, runner.LoadConfig(), dir, "HEAD")
+				got := check.CheckTree(l, runner.LoadConfig(), dir, "HEAD")
 				if got.Verdict != "allow" {
 					t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
 				}
@@ -207,7 +226,7 @@ func scenarioRepo(t *testing.T, language, id string, sc corpus.Scenario) (string
 	return gitRepo(t, files), fx
 }
 
-func runScenario(t *testing.T, language, id string, sc corpus.Scenario) {
+func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.Scenario) {
 	dir, fx := scenarioRepo(t, language, id, sc)
 
 	for i, step := range sc.Steps {
@@ -218,7 +237,7 @@ func runScenario(t *testing.T, language, id string, sc corpus.Scenario) {
 		content := applyChange(t, dir, ch)
 		before := snapshot(t, dir)
 
-		got := check.Check(golang.Go{}, runner.LoadConfig(), dir, ch.File, content)
+		got := check.Check(l, runner.LoadConfig(), dir, ch.File, content)
 		if after := snapshot(t, dir); !maps.Equal(before, after) {
 			t.Errorf("step %d (%s): todd check changed the tree", i+1, step.Does)
 		}
@@ -236,7 +255,13 @@ func runScenario(t *testing.T, language, id string, sc corpus.Scenario) {
 		if step.Expect == "allow" {
 			write(t, filepath.Join(dir, ch.File), content)
 		}
-		measured := resultAfter(t, dir)
+		// todd result measures the test result after the step; on toy that is
+		// the contract rows' job (Q100), and todd result knows no toy project
+		// (#770), so the catalogue's after stands.
+		measured := step.After
+		if language != "toy" {
+			measured = resultAfter(t, dir)
+		}
 		if measured != step.After {
 			t.Errorf("step %d (%s): result after %q, want %q", i+1, step.Does, measured, step.After)
 		}
