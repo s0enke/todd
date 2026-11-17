@@ -1,0 +1,28 @@
+package covcache
+
+import (
+	"errors"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+// A cache file that cannot be created is an error: here the cache dir is
+// so deep that its temp file's path is longer than the OS takes, which
+// root cannot override either.
+func TestSaveCannotCreate(t *testing.T) {
+	cache := t.TempDir()
+	// The project's cache dir is cache/todd/<64 hex>: 70 more. At 4085 it
+	// can be made, a file in it can't.
+	for len(cache)+70 < 4085 {
+		cache = filepath.Join(cache, strings.Repeat("c", min(200, 4085-70-len(cache)-1)))
+	}
+	t.Setenv("XDG_CACHE_HOME", cache)
+
+	err := SaveKillers(t.TempDir(), map[string][2]string{})
+
+	if !errors.Is(err, syscall.ENAMETOOLONG) {
+		t.Errorf("got %v, want the path too long", err)
+	}
+}
