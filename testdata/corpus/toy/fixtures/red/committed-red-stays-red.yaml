@@ -1,0 +1,19 @@
+base: calc
+files:
+  sub.toy: |
+    sub() {
+    	echo 0
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    . ./sub.toy
+    test_add() {
+    	[ "$(add 2 3)" = 6 ]
+    }
+steps:
+  - file: sub.toy
+    old: "echo 0"
+    new: "echo 1"
+  - file: sub.toy
+    old: "echo 1"
+    new: "echo 2"
