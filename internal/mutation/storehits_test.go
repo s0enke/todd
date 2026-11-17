@@ -20,24 +20,24 @@ import (
 // run misses and stores, the second hits, unless it is a confirmation run
 // (Q89), which takes nothing from the store.
 func TestStoreHitsAreLogged(t *testing.T) {
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
-	calcTest := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n"
-	add := lang.Mutant{ID: "m1", File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
-	sub := lang.Mutant{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "sub"}
-	unit := lang.Unit{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}
+	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
+	calcTest := ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"
+	add := removed("calc.toy", 2, "\techo $(($1 + $2))")
+	sub := removed("calc.toy", 5, "\techo $(($1 - $2))")
+	unit := lang.Unit{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}
 	// run is one check of a store path: files are its tree's edits.
 	type run func(t *testing.T, c runner.Config, root, log string, files map[string]string)
 	report := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
-		k := mapped{killed: map[string][]lang.Mutant{"Add": nil}, escaped: map[string][]lang.Mutant{"Add": {add}}, log: log}
+		k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		if _, problem := Set(k, k, c, k.ParseSurvivors, root, ".", files, []string{"Add"}); problem != "" {
+		if _, problem := Set(k, k, c, k.ParseSurvivors, root, ".", files, []string{"add"}); problem != "" {
 			t.Fatal(problem)
 		}
 	}
 	passOne := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
-		k := mapped{killed: map[string][]lang.Mutant{"Add": nil, "Sub": {sub}}, escaped: map[string][]lang.Mutant{"Add": {add}}, log: log}
+		k := mapped{killed: map[string][]lang.Mutant{"add": nil, "sub": {sub}}, escaped: map[string][]lang.Mutant{"add": {add}}, log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		if _, problem := PassOneMapped(map[string]cycle.Target{".": {Funcs: []string{"Add", "Sub"}}}, k, k, c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMapped(map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, k, c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 	}
@@ -53,7 +53,7 @@ func TestStoreHitsAreLogged(t *testing.T) {
 	passTwo := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
 		k := passTwoUnits{log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		cov := lang.CoverageMap{Units: []lang.Unit{unit}, Packages: map[string]string{"example.com/calc": "."}}
+		cov := lang.CoverageMap{Units: []lang.Unit{unit}, Packages: map[string]string{".": "."}}
 		if _, _, problem := DetectedIn(k, c, root, files, []lang.Mutant{add}, cov); problem != "" {
 			t.Fatal(problem)
 		}
@@ -69,12 +69,12 @@ func TestStoreHitsAreLogged(t *testing.T) {
 		{"detection map, pass one", passOne, nil, false, []string{"map pass one", "map pass one"}},
 		{"Q71 mutant run", mutant, nil, false, []string{"mutant"}},
 		{"Q71 mutant run, confirmed", mutant, nil, true, nil},
-		{"detection map, pass two", passTwo, map[string]string{"calc_test.go": calcTest + "// again\n"}, false, []string{"map pass two"}},
-		{"detection map, pass two, confirmed", passTwo, map[string]string{"calc_test.go": calcTest + "// again\n"}, true, nil},
+		{"detection map, pass two", passTwo, map[string]string{"calc_test.toy": calcTest + "# again\n"}, false, []string{"map pass two"}},
+		{"detection map, pass two, confirmed", passTwo, map[string]string{"calc_test.toy": calcTest + "# again\n"}, true, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": calc, "calc_test.go": calcTest})
+			root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": calcTest})
 			log := filepath.Join(t.TempDir(), "runs.log")
 			c := runner.LoadConfig()
 			c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
