@@ -52,6 +52,8 @@ func (r Rev) Changed(root string) []string {
 	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 })
 }
 
+// Heads are the versions at b in root of files (path -> content), and the
+// files b lacks, in path order (#361).
 func Heads(root string, b Base, files map[string]string) (map[string]string, []string) {
 	heads := map[string]string{}
 	var added []string
@@ -65,6 +67,9 @@ func Heads(root string, b Base, files map[string]string) (map[string]string, []s
 	return heads, added
 }
 
+// ChangedLines are the lines of file that content changes against the file
+// at b (the hook's base, the last green, Q86), or nil for all lines when b
+// has no such file.
 func ChangedLines(root string, b Base, file string, content string) (map[int]bool, string) {
 	head, err := b.File(root, file)
 	if err != nil {
@@ -172,7 +177,9 @@ func changedFiles(l lang.Language, root string, b Base, kind lang.Kind) map[stri
 	return files
 }
 
-// ChangedProduction is ChangedProduction against b.
+// ChangedProduction maps each production file that differs from b or is
+// new and not ignored (as on disk) to its content, and file to the new
+// content.
 func ChangedProduction(l lang.Language, root string, b Base, file string, content string) map[string]string {
 	files := changedFiles(l, root, b, lang.Production)
 	files[filepath.Clean(file)] = content
