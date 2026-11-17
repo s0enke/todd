@@ -8,14 +8,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
-	"gopkg.in/yaml.v3"
 )
 
 // The scenario corpus (#48): a language-neutral catalogue of scenarios under
@@ -33,80 +31,32 @@ var corpusEnv = []string{"TODD_TEST_TIMEOUT=60s"}
 // corpusLanguages are the languages with an adapter.
 var corpusLanguages = []string{"go"}
 
-type scenario struct {
-	Intent    string
-	Languages []string // empty: every language with an adapter
-	Steps     []catalogueStep
-}
-
-type catalogueStep struct {
-	Kind    string // edit; commit and stop come with #8
-	Does    string
-	Expect  string // allow or deny
-	Cause   string
-	After   string // test result after the step: result or result/cause
-	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151); default: After
-	Pending string // ticket whose rule the step waits for, e.g. "#44"
-}
-
-type fixtureFile struct {
-	Base  string
-	Files map[string]string // added to or overriding the base
-	Steps []change
-}
-
-// change is one file change; exactly one of Old/New, Append, Write is set.
-type change struct {
-	File   string
-	Old    string
-	New    string
-	Append string
-	Write  string
-}
-
+// readYAML is corpus.ReadYAML that fails t.
 func readYAML(t *testing.T, path string, v any) {
 	t.Helper()
-	f, err := os.Open(path)
+	if err := corpus.ReadYAML(path, v); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// readCatalogue is corpus.Catalogue of the corpus dir that fails t.
+func readCatalogue(t *testing.T) (map[string]corpus.Scenario, []string) {
+	t.Helper()
+	catalogue, ids, err := corpus.Catalogue(corpusDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = f.Close() }()
-	dec := yaml.NewDecoder(f)
-	dec.KnownFields(true)
-	if err := dec.Decode(v); err != nil {
-		t.Fatalf("%s: %v", path, err)
-	}
-}
-
-// readCatalogue returns the catalogue and its scenario IDs, sorted. YAML
-// rejects a duplicate key, so IDs are unique.
-func readCatalogue(t *testing.T) (map[string]scenario, []string) {
-	t.Helper()
-	var catalogue map[string]scenario
-	readYAML(t, filepath.Join(corpusDir, "catalogue.yaml"), &catalogue)
-	ids := make([]string, 0, len(catalogue))
-	for id := range catalogue {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
 	return catalogue, ids
 }
 
-// readOptOut returns a language's opt-outs: scenario ID -> reason.
+// readOptOut is corpus.OptOut of the corpus dir that fails t.
 func readOptOut(t *testing.T, language string) map[string]string {
 	t.Helper()
-	var optOut map[string]string
-	readYAML(t, filepath.Join(corpusDir, language, "opt-out.yaml"), &optOut)
+	optOut, err := corpus.OptOut(corpusDir, language)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return optOut
-}
-
-func fixturePath(language, id string) string {
-	return filepath.Join(corpusDir, language, "fixtures", id+".yaml")
-}
-
-// appliesTo: a scenario without languages applies to every language.
-func (sc scenario) appliesTo(language string) bool {
-	return len(sc.Languages) == 0 || slices.Contains(sc.Languages, language)
 }
 
 func TestCorpus(t *testing.T) {
@@ -114,7 +64,7 @@ func TestCorpus(t *testing.T) {
 	for _, language := range corpusLanguages {
 		optOut := readOptOut(t, language)
 		for _, id := range ids {
-			if !catalogue[id].appliesTo(language) {
+			if !catalogue[id].AppliesTo(language) {
 				continue
 			}
 			t.Run(language+"/"+id, func(t *testing.T) {
@@ -143,12 +93,12 @@ func TestCorpusIntegrity(t *testing.T) {
 		for _, id := range ids {
 			sc := catalogue[id]
 			reason, opted := optOut[id]
-			_, err := os.Stat(fixturePath(language, id))
+			_, err := os.Stat(corpus.FixturePath(corpusDir, language, id))
 			hasFixture := err == nil
 			switch {
-			case !sc.appliesTo(language) && (opted || hasFixture):
+			case !sc.AppliesTo(language) && (opted || hasFixture):
 				t.Errorf("%s/%s: scenario is limited to %v, remove the fixture or opt-out", language, id, sc.Languages)
-			case !sc.appliesTo(language):
+			case !sc.AppliesTo(language):
 			case opted && reason == "":
 				t.Errorf("%s/%s: opt-out without a reason", language, id)
 			case opted && hasFixture:
@@ -156,8 +106,8 @@ func TestCorpusIntegrity(t *testing.T) {
 			case !opted && !hasFixture:
 				t.Errorf("%s/%s: no fixture and no opt-out", language, id)
 			case hasFixture:
-				var fx fixtureFile
-				readYAML(t, fixturePath(language, id), &fx)
+				var fx corpus.Fixture
+				readYAML(t, corpus.FixturePath(corpusDir, language, id), &fx)
 				if len(fx.Steps) != len(sc.Steps) {
 					t.Errorf("%s/%s: fixture has %d steps, catalogue %d", language, id, len(fx.Steps), len(sc.Steps))
 				}
@@ -180,7 +130,7 @@ func TestCheckpointCorpus(t *testing.T) {
 		optOut := readOptOut(t, language)
 		for _, id := range ids {
 			sc := catalogue[id]
-			if _, opted := optOut[id]; opted || !sc.appliesTo(language) {
+			if _, opted := optOut[id]; opted || !sc.AppliesTo(language) {
 				continue
 			}
 			for i, step := range sc.Steps {
@@ -220,7 +170,7 @@ func TestCheckpointCorpus(t *testing.T) {
 	}
 }
 
-func allowedToGreen(sc scenario) bool {
+func allowedToGreen(sc corpus.Scenario) bool {
 	for _, step := range sc.Steps {
 		if step.Expect != "allow" || step.Pending != "" {
 			return false
@@ -231,7 +181,7 @@ func allowedToGreen(sc scenario) bool {
 
 // replay writes the first n steps into dir, following the catalogue's
 // verdicts: a denied step does not land.
-func replay(t *testing.T, dir string, sc scenario, fx fixtureFile, n int) {
+func replay(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture, n int) {
 	t.Helper()
 	for j := range n {
 		content := applyChange(t, dir, fx.Steps[j])
@@ -243,22 +193,21 @@ func replay(t *testing.T, dir string, sc scenario, fx fixtureFile, n int) {
 
 // scenarioRepo commits a scenario's base, with the fixture's own files, as
 // HEAD of a new temp repo.
-func scenarioRepo(t *testing.T, language, id string, sc scenario) (string, fixtureFile) {
+func scenarioRepo(t *testing.T, language, id string, sc corpus.Scenario) (string, corpus.Fixture) {
 	t.Helper()
-	var fx fixtureFile
-	readYAML(t, fixturePath(language, id), &fx)
+	var fx corpus.Fixture
+	readYAML(t, corpus.FixturePath(corpusDir, language, id), &fx)
 	if len(fx.Steps) != len(sc.Steps) {
 		t.Fatalf("fixture has %d steps, catalogue %d", len(fx.Steps), len(sc.Steps))
 	}
-	var base struct{ Files map[string]string }
-	readYAML(t, filepath.Join(corpusDir, language, "base", fx.Base+".yaml"), &base)
-	for name, content := range fx.Files {
-		base.Files[name] = content
+	files, err := corpus.Files(corpusDir, language, fx)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return gitRepo(t, base.Files), fx
+	return gitRepo(t, files), fx
 }
 
-func runScenario(t *testing.T, language, id string, sc scenario) {
+func runScenario(t *testing.T, language, id string, sc corpus.Scenario) {
 	dir, fx := scenarioRepo(t, language, id, sc)
 
 	for i, step := range sc.Steps {
@@ -302,26 +251,14 @@ func runScenario(t *testing.T, language, id string, sc scenario) {
 	}
 }
 
-// applyChange returns the file's content after the change, without writing it.
-func applyChange(t *testing.T, dir string, ch change) string {
+// applyChange is corpus.Apply that fails t.
+func applyChange(t *testing.T, dir string, ch corpus.Change) string {
 	t.Helper()
-	old, err := os.ReadFile(filepath.Join(dir, ch.File))
-	if err != nil && !os.IsNotExist(err) {
+	content, err := corpus.Apply(dir, ch)
+	if err != nil {
 		t.Fatal(err)
 	}
-	switch {
-	case ch.Write != "":
-		return ch.Write
-	case ch.Append != "":
-		return string(old) + ch.Append
-	case ch.Old != "":
-		if n := strings.Count(string(old), ch.Old); n != 1 {
-			t.Fatalf("%s: old text found %d times, want once: %q", ch.File, n, ch.Old)
-		}
-		return strings.Replace(string(old), ch.Old, ch.New, 1)
-	}
-	t.Fatalf("%s: change has no old, append or write", ch.File)
-	return ""
+	return content
 }
 
 func resultAfter(t *testing.T, dir string) string {
