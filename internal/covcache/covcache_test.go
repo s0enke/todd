@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/lang/toy"
 )
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
@@ -508,10 +508,10 @@ func TestAffected(t *testing.T) {
 func TestScan(t *testing.T) {
 	root := t.TempDir()
 	for path, src := range map[string]string{
-		"calc.go":         "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go":    calcTest,
+		"calc.toy":        "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy":   calcTest,
 		"testdata/in.txt": "x",
-		"sub/sub.go":      "package sub\n",
+		"sub/sub.toy":     "x=1\n",
 	} {
 		if err := os.MkdirAll(filepath.Join(root, filepath.Dir(path)), 0o755); err != nil {
 			t.Fatal(err)
@@ -521,64 +521,72 @@ func TestScan(t *testing.T) {
 		}
 	}
 
-	got, err := Scan(root, golang.Go{})
+	got, err := Scan(root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if files := slices.Sorted(maps.Keys(got.Files)); !slices.Equal(files, []string{"calc.go", "calc_test.go", "sub/sub.go", "testdata/in.txt"}) {
+	if files := slices.Sorted(maps.Keys(got.Files)); !slices.Equal(files, []string{"calc.toy", "calc_test.toy", "sub/sub.toy", "testdata/in.txt"}) {
 		t.Errorf("files %v", files)
 	}
-	if got.Files["calc.go"] == got.Files["calc_test.go"] || got.Files["calc.go"] == "" {
+	if got.Files["calc.toy"] == got.Files["calc_test.toy"] || got.Files["calc.toy"] == "" {
 		t.Errorf("content hashes %v", got.Files)
 	}
-	if shapes := slices.Sorted(maps.Keys(got.Shapes)); !slices.Equal(shapes, []string{"calc.go", "sub/sub.go"}) {
+	if shapes := slices.Sorted(maps.Keys(got.Shapes)); !slices.Equal(shapes, []string{"calc.toy", "sub/sub.toy"}) {
 		t.Errorf("shapes of %v, want the production files", shapes)
 	}
-	if _, ok := got.Shapes["calc.go"].Funcs["Add"]; !ok {
-		t.Errorf("calc.go shape %+v has no Add", got.Shapes["calc.go"])
+	if _, ok := got.Shapes["calc.toy"].Funcs["add"]; !ok {
+		t.Errorf("calc.toy shape %+v has no add", got.Shapes["calc.toy"])
 	}
-	tests, _ := golang.Go{}.Tests([]byte(calcTest))
-	nonTests, _ := golang.Go{}.NonTests([]byte(calcTest))
-	if want := map[string]TestFile{"calc_test.go": {NonTests: nonTests, Tests: tests}}; !maps.EqualFunc(got.Tests, want, func(a, b TestFile) bool {
+	tests, _ := toy.Toy{}.Tests([]byte(calcTest))
+	nonTests, _ := toy.Toy{}.NonTests([]byte(calcTest))
+	if want := map[string]TestFile{"calc_test.toy": {NonTests: nonTests, Tests: tests}}; !maps.EqualFunc(got.Tests, want, func(a, b TestFile) bool {
 		return a.NonTests == b.NonTests && maps.Equal(a.Tests, b.Tests)
 	}) {
 		t.Errorf("tests %+v, want the test files' %+v (#227)", got.Tests, want)
 	}
 }
 
-const calcTest = "package calc\n\nfunc helper() {}\n\nfunc TestAdd(t *testing.T) {}\n"
+const calcTest = "helper() {\n\t:\n}\ntest_add() {\n\t:\n}\n"
 
 // A test file that does not parse has no tests to compare: a change to it
 // re-runs its package whole, as before #227.
 func TestScanTestFileThatDoesNotParse(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte("package calc\n\nfunc TestAdd(t *testing.T) {\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "calc_test.toy"), []byte("test_add() {\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(root, golang.Go{})
+	got, err := Scan(root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f, ok := got.Tests["calc_test.go"]; ok {
+	if f, ok := got.Tests["calc_test.toy"]; ok {
 		t.Errorf("tests %+v of a file that does not parse", f)
 	}
+}
+
+// toyDeclaring is toy that splits a file into declarations: here one, the
+// whole file (golang pins Go's own split).
+type toyDeclaring struct{ toy.Toy }
+
+func (toyDeclaring) Decls(src []byte) ([]lang.Decl, error) {
+	return []lang.Decl{{Source: string(src)}}, nil
 }
 
 // Scan keeps a test file's other code as declarations too, if the adapter
 // splits it (Q90).
 func TestScanDecls(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte(calcTest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "calc_test.toy"), []byte(calcTest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(root, golang.Go{})
+	got, err := Scan(root, toyDeclaring{})
 
-	want, _ := golang.Go{}.Decls([]byte(calcTest))
-	if decls := got.Tests["calc_test.go"].Decls; err != nil || !slices.Equal(decls, want) {
+	want := []lang.Decl{{Source: calcTest}}
+	if decls := got.Tests["calc_test.toy"].Decls; err != nil || !slices.Equal(decls, want) {
 		t.Errorf("declarations %+v (err %v), want %+v", decls, err, want)
 	}
 }
@@ -597,7 +605,7 @@ func TestScanSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(root, golang.Go{})
+	got, err := Scan(root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -610,16 +618,16 @@ func TestScanSymlink(t *testing.T) {
 	}
 }
 
-// naming is Go with each file naming the class Kata\Calc, as PHP's parse
+// naming is toy with each file naming the class Kata\Calc, as PHP's parse
 // says (#286).
-type naming struct{ golang.Go }
+type naming struct{ toy.Toy }
 
 func (naming) Shape([]byte) (lang.Shape, error) { return lang.Shape{Names: []string{`Kata\Calc`}}, nil }
 
 // A test file keeps the classes it names (#286).
 func TestScanTestFileNames(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte(calcTest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "calc_test.toy"), []byte(calcTest), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -628,7 +636,7 @@ func TestScanTestFileNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if names := got.Tests["calc_test.go"].Names; !slices.Equal(names, []string{`Kata\Calc`}) {
+	if names := got.Tests["calc_test.toy"].Names; !slices.Equal(names, []string{`Kata\Calc`}) {
 		t.Errorf("names %v", names)
 	}
 }
@@ -874,7 +882,7 @@ func TestFallbackInOrder(t *testing.T) {
 
 // A root that cannot be read is an error, not an empty tree.
 func TestScanMissingRoot(t *testing.T) {
-	if _, err := Scan(filepath.Join(t.TempDir(), "missing"), golang.Go{}); err == nil {
+	if _, err := Scan(filepath.Join(t.TempDir(), "missing"), toy.Toy{}); err == nil {
 		t.Error("no error for a missing root")
 	}
 }
