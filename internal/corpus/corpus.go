@@ -1,0 +1,118 @@
+// Package corpus reads the scenario catalogue (#48), each language's
+// fixtures and opt-outs, and applies a step's change: the one spec the root
+// run and each adapter's contract suite read the same way (#772, #774).
+package corpus
+
+import (
+	"bytes"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Scenario is one entry of the catalogue.
+type Scenario struct {
+	Intent    string
+	Languages []string // empty: every language with an adapter
+	Steps     []Step
+}
+
+// Step is one step of a scenario and what todd says to it.
+type Step struct {
+	Kind    string // edit; commit and stop come with #8
+	Does    string
+	Expect  string // allow or deny
+	Cause   string
+	After   string // test result after the step: result or result/cause
+	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151); default: After
+	Pending string // ticket whose rule the step waits for, e.g. "#44"
+}
+
+// Fixture is a scenario's files in one language.
+type Fixture struct {
+	Base  string
+	Files map[string]string // added to or overriding the base
+	Steps []Change
+}
+
+// Change is one file change; exactly one of Old/New, Append, Write is set.
+type Change struct {
+	File   string
+	Old    string
+	New    string
+	Append string
+	Write  string
+}
+
+// ReadYAML decodes the file at path into v; a field v has no place for is
+// an error.
+func ReadYAML(path string, v any) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(b))
+	dec.KnownFields(true)
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
+// Catalogue is the catalogue in the corpus dir and its scenario IDs,
+// sorted. YAML rejects a duplicate key, so IDs are unique.
+func Catalogue(dir string) (map[string]Scenario, []string, error) {
+	var catalogue map[string]Scenario
+	err := ReadYAML(filepath.Join(dir, "catalogue.yaml"), &catalogue)
+	return catalogue, slices.Sorted(maps.Keys(catalogue)), err
+}
+
+// OptOut is a language's opt-outs: scenario ID -> reason.
+func OptOut(dir, language string) (map[string]string, error) {
+	var optOut map[string]string
+	err := ReadYAML(filepath.Join(dir, language, "opt-out.yaml"), &optOut)
+	return optOut, err
+}
+
+// FixturePath is where a scenario's fixture in a language lives.
+func FixturePath(dir, language, id string) string {
+	return filepath.Join(dir, language, "fixtures", id+".yaml")
+}
+
+// AppliesTo: a scenario without languages applies to every language.
+func (sc Scenario) AppliesTo(language string) bool {
+	return len(sc.Languages) == 0 || slices.Contains(sc.Languages, language)
+}
+
+// Files are a fixture's base with its own files on top.
+func Files(dir, language string, fx Fixture) (map[string]string, error) {
+	var base struct{ Files map[string]string }
+	err := ReadYAML(filepath.Join(dir, language, "base", fx.Base+".yaml"), &base)
+	maps.Copy(base.Files, fx.Files)
+	return base.Files, err
+}
+
+// Apply is the file's content in root after the change, without writing it.
+func Apply(root string, ch Change) (string, error) {
+	old, err := os.ReadFile(filepath.Join(root, ch.File))
+	if err != nil && !os.IsNotExist(err) {
+		return "", err
+	}
+	switch {
+	case ch.Write != "":
+		return ch.Write, nil
+	case ch.Append != "":
+		return string(old) + ch.Append, nil
+	case ch.Old != "":
+		if n := strings.Count(string(old), ch.Old); n != 1 {
+			return "", fmt.Errorf("%s: old text found %d times, want once: %q", ch.File, n, ch.Old)
+		}
+		return strings.ReplaceAll(string(old), ch.Old, ch.New), nil // found once
+	}
+	return "", fmt.Errorf("%s: change has no old, append or write", ch.File)
+}
