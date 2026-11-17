@@ -13,9 +13,28 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
+
+// recordedToy is toy that keeps the units of each run of named units, its
+// runs stopping at the first failing test (lang.FailFast) as Go's do.
+type recordedToy struct {
+	toy.Toy
+	mu   *sync.Mutex
+	runs *[][]lang.Unit
+}
+
+func (r recordedToy) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	*r.runs = append(*r.runs, units)
+	return r.Toy.UnitsCommand(limit, units)
+}
+
+func (r recordedToy) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	return r.UnitsCommand(limit, units)
+}
 
 // The second pass applies a mutant in a file the edit did not change to the
 // file as the project holds it (#429), as caught does.
@@ -23,16 +42,15 @@ func TestSurvivingAllTestsMutantInUnchangedFile(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 
-	left, problem := SurvivingAllTests(golang.Go{}, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
+	left, problem := SurvivingAllTests(toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
 
 	if problem != "" || len(left) != 0 {
-		t.Errorf("survivors %v, problem %q; want none: TestAdd catches it", left, problem)
+		t.Errorf("survivors %v, problem %q; want none: test_add catches it", left, problem)
 	}
 }
 
@@ -42,24 +60,23 @@ func TestSurvivingAllTestsMutantInUnchangedFile(t *testing.T) {
 func TestDetectedBy(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
+	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) { _ = Sub(5, 3) }\n",
+		"calc.toy":      calc,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n\tsub 5 3\n}\n",
 	})
-	add := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
-	sub := lang.Mutant{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n"}
+	add := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
+	sub := lang.Mutant{File: "calc.toy", Line: 5, Mutator: "statement/remove", Diff: "@@ -5 +5 @@\n-\techo $(($1 - $2))\n+:\n"}
 
-	left, by, problem := DetectedBy(golang.Go{}, runner.LoadConfig(), root, map[string]string{"calc.go": calc}, []lang.Mutant{add, sub})
+	left, by, problem := DetectedBy(toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{add, sub})
 
-	if problem != "" || !slices.Equal(left, []lang.Mutant{sub}) || len(by) != 1 || by[add] != [2]string{"example.com/calc", "TestAdd"} {
-		t.Errorf("survivors %v, detected by %v, problem %q; want sub, and add by TestAdd", left, by, problem)
+	if problem != "" || !slices.Equal(left, []lang.Mutant{sub}) || len(by) != 1 || by[add] != [2]string{".", "test_add"} {
+		t.Errorf("survivors %v, detected by %v, problem %q; want sub, and add by test_add", left, by, problem)
 	}
 }
 
-// noMap is Go whose coverage map run fails.
-type noMap struct{ golang.Go }
+// noMap is toy whose coverage map run fails.
+type noMap struct{ toy.Toy }
 
 func (noMap) Units(time.Duration, []lang.Unit) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"sh", "-c", "exit 1"}}
@@ -68,9 +85,9 @@ func (noMap) Units(time.Duration, []lang.Unit) *lang.Analysis {
 // A coverage map that fails is DetectedBy's problem: no mutant is judged.
 func TestDetectedByMapFails(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 
-	left, by, problem := DetectedBy(noMap{}, runner.LoadConfig(), root, nil, []lang.Mutant{{File: "calc.go", Line: 1}})
+	left, by, problem := DetectedBy(noMap{}, runner.LoadConfig(), root, nil, []lang.Mutant{{File: "calc.toy", Line: 2}})
 
 	if problem == "" || left != nil || by != nil {
 		t.Errorf("survivors %v, detected by %v, problem %q; want a problem and nothing judged", left, by, problem)
@@ -82,31 +99,30 @@ func TestDetectedByMapFails(t *testing.T) {
 func TestDetectedByMutantRunProblem(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      calc,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	astray := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a * b\n+\treturn a - b\n"}
+	astray := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 * $2))\n+:\n"}
 
-	left, by, problem := DetectedBy(golang.Go{}, runner.LoadConfig(), root, map[string]string{"calc.go": calc}, []lang.Mutant{astray})
+	left, by, problem := DetectedBy(toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{astray})
 
 	if problem == "" || left != nil || by != nil {
 		t.Errorf("survivors %v, detected by %v, problem %q; want a problem and nothing judged", left, by, problem)
 	}
 }
 
-// unitsRan is Go that keeps, for each run of units, the tests it reports:
-// a run taken from the outcome store reports none.
+// unitsRan is toy with a fingerprint that keeps, for each run of units,
+// the tests it reports: a run taken from the outcome store reports none.
 type unitsRan struct {
-	golang.Go
+	fingerprinted
 	mu   *sync.Mutex
 	runs *[][]string
 }
 
 func (u unitsRan) UnitResults(stdout []byte) map[[2]string]bool {
-	results := u.Go.UnitResults(stdout)
+	results := u.Toy.UnitResults(stdout)
 	var tests []string
 	for unit := range results {
 		tests = append(tests, unit[1])
@@ -119,35 +135,31 @@ func (u unitsRan) UnitResults(stdout []byte) map[[2]string]bool {
 }
 
 // The same second pass twice takes each run from the outcome store (#349,
-// Q74): the first runs TestA and TestB together on the mutant; the next
-// plans TestB, the last to detect, alone, takes the first's run of both,
-// logs it as a stored run and keeps TestB as the killer (Q68). With an
-// empty store the pass then runs only TestB, and after that none: TestB's
-// run alone is stored.
+// Q74): the first runs test_a and test_b together on the mutant; the next
+// plans test_b, the last to detect, alone, takes the first's run of both,
+// logs it as a stored run and keeps test_b as the killer (Q68). With an
+// empty store the pass then runs only test_b, and after that none:
+// test_b's run alone is stored.
 func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 	t.Parallel()
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
-	test := func(pkg, name, body string) string {
-		return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + name + "(t *testing.T) {\n" + body + "}\n"
-	}
+	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":      "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":     calc,
-		"a/a_test.go": test("a", "TestA", "\t_ = calc.Add(2, 3)\n"),
-		"b/b_test.go": test("b", "TestB", "\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"),
+		"calc.toy":   calc,
+		"a_test.toy": ". ./calc.toy\ntest_a() {\n\tadd 2 3\n}\n",
+		"b_test.toy": ". ./calc.toy\ntest_b() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	var runs [][]string
-	l := unitsRan{Go: golang.Go{}, mu: &sync.Mutex{}, runs: &runs}
+	l := unitsRan{mu: &sync.Mutex{}, runs: &runs}
 	pass := func(store string) (ran [][]string, stored int) { // a new check's pass 2 with the outcome store in store
 		t.Helper()
 		runs = nil
 		c := runner.LoadConfig()
 		c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, store, filepath.Join(t.TempDir(), "metrics.jsonl")
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		left, problem := SurvivingAllTests(l, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
+		left, problem := SurvivingAllTests(l, c, root, map[string]string{"calc.toy": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
-			t.Fatalf("survivors %v, problem %q; want none: TestB detects the mutant", left, problem)
+			t.Fatalf("survivors %v, problem %q; want none: test_b detects the mutant", left, problem)
 		}
 		f, err := os.Open(c.Metrics)
 		if err != nil {
@@ -166,8 +178,8 @@ func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 		return runs, stored
 	}
 	store := t.TempDir()
-	if first, _ := pass(store); !slices.EqualFunc(first, [][]string{{"TestA", "TestB"}}, slices.Equal) {
-		t.Fatalf("first pass ran %v, want TestA and TestB together", first)
+	if first, _ := pass(store); !slices.EqualFunc(first, [][]string{{"test_a", "test_b"}}, slices.Equal) {
+		t.Fatalf("first pass ran %v, want test_a and test_b together", first)
 	}
 
 	second, stored := pass(store)
@@ -176,26 +188,31 @@ func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 		t.Errorf("second pass ran %v and logged %d stored runs, want none run and a stored run", second, stored)
 	}
 	empty := t.TempDir()
-	if got, _ := pass(empty); !slices.EqualFunc(got, [][]string{{"TestB"}}, slices.Equal) {
-		t.Errorf("pass with an empty store ran %v, want only TestB, kept as the killer by the stored run", got)
+	if got, _ := pass(empty); !slices.EqualFunc(got, [][]string{{"test_b"}}, slices.Equal) {
+		t.Errorf("pass with an empty store ran %v, want only test_b, kept as the killer by the stored run", got)
 	}
 	if got, _ := pass(empty); len(got) != 0 {
-		t.Errorf("pass after it ran %v, want none: TestB's run alone is stored", got)
+		t.Errorf("pass after it ran %v, want none: test_b's run alone is stored", got)
 	}
 }
 
-// A mutation run that fails is a problem, never a pass without survivors:
-// here the target package does not exist.
+// failingTool is toy whose mutation tool fails.
+type failingTool struct{ toy.Toy }
+
+func (failingTool) Mutation(string, []string) ([]string, string) {
+	return []string{"sh", "-c", "exit 1"}, "report"
+}
+
+// A mutation run that fails is a problem, never a pass without survivors.
 func TestSurvivorsMutationRunFails(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 
-	left, problem := SurvivorsWith(golang.Go{}, golang.Go{}, runner.LoadConfig(), root, nil, nil, map[string]cycle.Target{"missing": {Whole: true}}, func(lang.Mutant) bool { return true })
+	left, problem := SurvivorsWith(toy.Toy{}, failingTool{}, runner.LoadConfig(), root, nil, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool { return true })
 
 	if problem == "" {
 		t.Errorf("survivors %v; want a problem: the mutation run failed", left)
@@ -205,26 +222,25 @@ func TestSurvivorsMutationRunFails(t *testing.T) {
 // A survivor's second pass first runs the unit that detected it in the last
 // check, alone (#230, Q68): when it detects the mutant again, no other
 // covering unit runs; when it does not, the hint costs one run, then the
-// others run, and the store keeps the new detector. TestA runs Add but
-// detects nothing; TestB detects the mutant. The plan and the store are
+// others run, and the store keeps the new detector. test_a runs add but
+// detects nothing; test_b detects the mutant. The plan and the store are
 // unit-tested in covcache; this is their wiring.
 func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 	t.Parallel()
-	weak := func(pkg, test string) string {
-		return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + test + "(t *testing.T) {\n\t_ = calc.Add(2, 3)\n}\n"
+	weak := func(test string) string {
+		return ". ./calc.toy\n" + test + "() {\n\tadd 2 3\n}\n"
 	}
-	strong := func(pkg, test string) string {
-		return "package " + pkg + "\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc " + test + "(t *testing.T) {\n\tif calc.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
+	strong := func(test string) string {
+		return ". ./calc.toy\n" + test + "() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	}
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":      "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":     "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
-		"a/a_test.go": weak("a", "TestA"),
-		"b/b_test.go": strong("b", "TestB"),
+		"calc.toy":   "add() {\n\techo $(($1 + $2))\n}\n",
+		"a_test.toy": weak("test_a"),
+		"b_test.toy": strong("test_b"),
 	})
-	m := lang.Mutant{ID: "add-sub", File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	m := lang.Mutant{ID: "add-gone", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	var runs [][]lang.Unit
-	l := fixture.Recorded{Mu: &sync.Mutex{}, Runs: &runs}
+	l := recordedToy{mu: &sync.Mutex{}, runs: &runs}
 	check := func() [][]string {
 		t.Helper()
 		runs = nil
@@ -245,20 +261,20 @@ func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 
 	first := check()
 	second := check()
-	fixture.WriteFile(t, filepath.Join(root, "a", "a_test.go"), strong("a", "TestA"))
-	fixture.WriteFile(t, filepath.Join(root, "b", "b_test.go"), weak("b", "TestB"))
+	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strong("test_a"))
+	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), weak("test_b"))
 	wrongHint := check()
 
-	if want := [][]string{{"TestA", "TestB"}}; !slices.EqualFunc(first, want, slices.Equal) {
+	if want := [][]string{{"test_a", "test_b"}}; !slices.EqualFunc(first, want, slices.Equal) {
 		t.Errorf("first check ran %v, want %v: no hint yet", first, want)
 	}
-	if want := [][]string{{"TestB"}}; !slices.EqualFunc(second, want, slices.Equal) {
-		t.Errorf("second check ran %v, want %v: TestB, the last to detect the mutant, alone", second, want)
+	if want := [][]string{{"test_b"}}; !slices.EqualFunc(second, want, slices.Equal) {
+		t.Errorf("second check ran %v, want %v: test_b, the last to detect the mutant, alone", second, want)
 	}
-	if want := [][]string{{"TestB"}, {"TestA"}}; !slices.EqualFunc(wrongHint, want, slices.Equal) {
+	if want := [][]string{{"test_b"}, {"test_a"}}; !slices.EqualFunc(wrongHint, want, slices.Equal) {
 		t.Errorf("check with a wrong hint ran %v, want %v: the hint, then the others", wrongHint, want)
 	}
-	if got, want := covcache.LoadKillers(root)[m.ID], [2]string{"example.com/calc/a", "TestA"}; got != want {
+	if got, want := covcache.LoadKillers(root)[m.ID], [2]string{".", "test_a"}; got != want {
 		t.Errorf("killer %v, want %v, the new detector", got, want)
 	}
 }

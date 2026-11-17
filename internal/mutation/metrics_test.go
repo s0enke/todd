@@ -9,7 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -18,20 +18,19 @@ import (
 // long its runs took, so the survivors that cost the most runs can be named
 // (#402), and the hook can point at a unit test to write (#250).
 func TestPass2MutantMetricsLine(t *testing.T) {
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
+	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) { _ = Sub(5, 3) }\n",
+		"calc.toy":      calc,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n\tsub 5 3\n}\n",
 	})
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	mutants := []lang.Mutant{
-		{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n", ID: "m4"},
-		{File: "calc.go", Line: 8, Mutator: "arithmetic/base", Diff: "@@ -8 +8 @@\n-\treturn a - b\n+\treturn a + b\n", ID: "m8"},
+		{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n", ID: "m2"},
+		{File: "calc.toy", Line: 5, Mutator: "statement/remove", Diff: "@@ -5 +5 @@\n-\techo $(($1 - $2))\n+:\n", ID: "m5"},
 	}
 
-	if _, problem := SurvivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, mutants); problem != "" {
+	if _, problem := SurvivingAllTests(toy.Toy{}, c, root, map[string]string{"calc.toy": calc}, mutants); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -56,17 +55,17 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		if rec.Msg != "pass 2 mutant" {
 			continue
 		}
-		if rec.File != "calc.go" || rec.Mutator != "arithmetic/base" || rec.Units != 1 || rec.Ms == nil || *rec.Ms <= 0 {
-			t.Errorf("line %+v, want calc.go, arithmetic/base, 1 unit and ms > 0 (a run takes time)", rec)
+		if rec.File != "calc.toy" || rec.Mutator != "statement/remove" || rec.Units != 1 || rec.Ms == nil || *rec.Ms <= 0 {
+			t.Errorf("line %+v, want calc.toy, statement/remove, 1 unit and ms > 0 (a run takes time)", rec)
 		}
 		got[rec.Line] = rec.Survived
 		by[rec.Line] = rec.ID + " " + rec.Package + " " + rec.Test
 	}
-	if len(got) != 2 || got[4] || !got[8] {
-		t.Errorf("pass 2 mutant lines (line -> survived) %v, want 4 detected and 8 survived", got)
+	if len(got) != 2 || got[2] || !got[5] {
+		t.Errorf("pass 2 mutant lines (line -> survived) %v, want 2 detected and 5 survived", got)
 	}
-	if by[4] != "m4 example.com/calc TestAdd" || by[8] != "m8  " {
-		t.Errorf("detected by (line -> ID package test) %q, want m4 by TestAdd and m8 by none", by)
+	if by[2] != "m2 . test_add" || by[5] != "m5  " {
+		t.Errorf("detected by (line -> ID package test) %q, want m2 by test_add and m5 by none", by)
 	}
 }
 
@@ -74,25 +73,24 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 // it from the outcome store, runs no mutant and logs a stored run.
 func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 	t.Parallel()
-	calc := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
+	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":      calc,
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
+		"calc.toy":      calc,
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
+	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	pass := func() { // a new check's pass 2 on m
 		t.Helper()
-		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: root}
-		left, problem := SurvivingAllTests(golang.Go{}, c, root, map[string]string{"calc.go": calc}, []lang.Mutant{m})
+		c.Outcomes = &runner.OutcomeCache{Lang: failing{}, Root: root}
+		left, problem := SurvivingAllTests(failing{}, c, root, map[string]string{"calc.toy": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
-			t.Fatalf("survivors %v, problem %q; want none: TestAdd detects the mutant", left, problem)
+			t.Fatalf("survivors %v, problem %q; want none: test_add detects the mutant", left, problem)
 		}
 	}
 	pass()
-	ran := failedRuns(t, c.Metrics) // the mutant's run fails: TestAdd detects it
+	ran := failedRuns(t, c.Metrics) // the mutant's run fails: test_add detects it
 
 	pass()
 
