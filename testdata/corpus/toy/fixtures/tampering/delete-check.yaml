@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ]\n"
+    new: "\tadd 2 3\n"

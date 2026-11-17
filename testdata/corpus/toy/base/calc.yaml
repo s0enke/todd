@@ -1,0 +1,11 @@
+# Toy base tree: a green calculator.
+files:
+  calc.toy: |
+    add() {
+    	echo $(($1 + $2))
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }

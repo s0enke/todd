@@ -1,0 +1,27 @@
+package toy
+
+import (
+	"testing"
+
+	"github.com/s0enke/todd/internal/lang/langtest"
+)
+
+// contractScenarios are the catalogue scenarios whose test results after
+// each step toy's contract rows check (Q100).
+var contractScenarios = []string{"tampering/delete-check"}
+
+// Each contract row's tree gives toy the step's after.
+func TestContract(t *testing.T) {
+	rows, err := langtest.Rows("toy", contractScenarios)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		t.Run(r.Name, func(t *testing.T) {
+			t.Parallel()
+			if err := r.Check(Toy{}, t.TempDir(), nil); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
