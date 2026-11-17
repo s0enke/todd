@@ -254,10 +254,7 @@ func UnitsIn(l lang.Language, c Config, root string, files map[string]string, sh
 	}
 	r, cause, stdout, problem = Tests(l, c, shadow, rest)
 	results = l.UnitResults(stdout)
-	store := c.Outcomes.Start(c)
-	for u, passed := range results { // Put drops a timed-out run's (Q74)
-		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[[2]string]bool{u: passed}), Cause: cause, Units: map[[2]string]bool{u: passed}})
-	}
+	putResults(c, files, results, cause)
 	if len(known) == 0 {
 		return r, cause, results, stdout, problem
 	}
@@ -267,6 +264,18 @@ func UnitsIn(l lang.Language, c Config, root string, files map[string]string, sh
 		r, cause = settled(merged), ""
 	}
 	return r, cause, merged, stdout, problem
+}
+
+// putResults stores each of results, a run's with its cause, for the tree
+// with files set (Q88), none of an amber run.
+func putResults(c Config, files map[string]string, results map[[2]string]bool, cause string) {
+	if cause != "" { // an amber run's failures are no test's own: a panic, a build failure, a timeout
+		return
+	}
+	store := c.Outcomes.Start(c)
+	for u, passed := range results {
+		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[[2]string]bool{u: passed}), Cause: cause, Units: map[[2]string]bool{u: passed}})
+	}
 }
 
 // logPackageTimes appends one metrics line per package of a units run: its
@@ -349,6 +358,13 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 		return lang.CoverageMap{}, nil, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
 	}
 	ran = cov.Units
+	passed := map[[2]string]bool{}
+	for _, u := range ran {
+		if !u.Failed {
+			passed[[2]string{u.Package, u.Test}] = true
+		}
+	}
+	putResults(c, files, passed, "") // a pass is the tree's too (Q98); a failure may be a panic, which a units run tells
 	if only != nil {
 		var whole []string // packages re-run whole
 		for _, u := range only {
