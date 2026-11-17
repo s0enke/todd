@@ -126,6 +126,7 @@ func TestPassOneMapped(t *testing.T) {
 			runs: []string{"mutation+add+sub"}, left: []lang.Mutant{add}},
 		{name: "a test file of the package that does not parse", files: map[string]string{"bad_test.toy": "test_bad() {\n"},
 			runs: []string{"mutation+add+sub"}, left: []lang.Mutant{add}},
+		{name: "a production file that does not parse", files: map[string]string{"broken.toy": "two() {\n"}, left: []lang.Mutant{add}},
 		{name: "a mutant outside any function", files: map[string]string{"other.toy": "two=2\n"}, stray: []lang.Mutant{two},
 			runs: []string{"mutation+add+sub"}, left: []lang.Mutant{add, two}},
 		{name: "a mutant in a function not asked for", first: map[string]cycle.Target{".": {Funcs: []string{"add"}}}, stray: []lang.Mutant{sub},
