@@ -1,0 +1,45 @@
+package check
+
+import (
+	"cmp"
+
+	"github.com/s0enke/todd/internal/added"
+	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/refactor"
+	"github.com/s0enke/todd/internal/result"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/weakened"
+)
+
+// checkTest applies a test change in a shadow copy and allows it if the
+// tests there end red or amber from broken code (ADR 0009), or pass as a
+// refactor step.
+func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	if cycle.CodeClean(l, root, c.Base) {
+		_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259)
+	}
+	after, problem := result.State(l, c, root, map[string]string{file: content}, false)
+	var touched []string
+	var lost []lang.Mutant
+	if after.Result == lang.Red { // a problem leaves no red result
+		touched, lost, problem = weakened.Of(l, c, root, file, content, after)
+	}
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if len(lost) > 0 {
+		return judge.Weakened(touched, lost)
+	}
+	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
+		return o.Verdict
+	}
+	v := refactor.Of(l, c, root, file, content)
+	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
+		return v
+	}
+	kills, problem := added.Of(l, c, root, file, content)
+	return cmp.Or(judge.Problem(problem), judge.AddedTests(kills))
+}

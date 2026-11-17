@@ -10,15 +10,7 @@ import (
 )
 
 func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
-	o := judge.Transition(lang.Production, before, after)
-	if o.Next == judge.RunBeforeFailed {
-		_, results, problem := runner.UnitsResult(l, c, root, nil, judge.RerunBefore(before, after))
-		if problem != "" {
-			return judge.Denied("todd-error", problem)
-		}
-		before = judge.Reran(before, after, results)
-		o = judge.Transition(lang.Production, before, after)
-	}
+	o := transition(l, c, root, lang.Production, before, after)
 	if o.Next == judge.Final {
 		return o.Verdict
 	}
@@ -58,4 +50,19 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 		return base.Judged(l, root, file, content, judge.Refactor(left))
 	}
 	return base.Judged(l, root, file, content, judge.OverImplemented(left))
+}
+
+// transition is judge.Transition for an edit of this kind, with the units
+// RunBeforeFailed names rerun on the tree before (Q67); a problem there is
+// a final todd-error.
+func transition(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
+	o := judge.Transition(kind, before, after)
+	if o.Next == judge.RunBeforeFailed {
+		_, results, problem := runner.UnitsResult(l, c, root, nil, judge.RerunBefore(before, after))
+		if problem != "" {
+			return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}
+		}
+		o = judge.Transition(kind, judge.Reran(before, after, results), after)
+	}
+	return o
 }
