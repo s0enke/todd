@@ -25,10 +25,10 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
 	since := base.Since(root, c.Base)
-	files := cycle.ChangedProductionSince(l, root, since, file, content)
+	files := cycle.ChangedProduction(l, root, since, file, content)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
-	scope, problem := cycle.ScopeSince(l, root, since, file, content)
+	scope, problem := cycle.ScopeOf(l, root, since, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -44,7 +44,7 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	}
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
-	dl, mutated := cycle.DiffingSince(l, root, since, files)
+	dl, mutated := cycle.Diffing(l, root, since, files)
 	run := mutation.Selecting(dl, func(pkg string, funcs []string) lang.Language {
 		return mutation.TestsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
 	})

@@ -22,7 +22,7 @@ func (testsDiffTool) TestsDiffMutation(dir string, tests []string, limit time.Du
 // names the lines.
 func TestDiffingTestsMutationRunsOnlyTheTests(t *testing.T) {
 	root := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
-	l, _ := Diffing(testsDiffTool{}, root, "HEAD", map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"})
+	l, _ := Diffing(testsDiffTool{}, root, Rev("HEAD"), map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"})
 
 	argv, report := l.(lang.TestsMutator).TestsMutation("calc", []string{"Add"}, []string{"TestAdd"}, 30*time.Second)
 
