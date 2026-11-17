@@ -184,13 +184,13 @@ func ids(ms []lang.Mutant) []string {
 // Of: the changed tests that still pass, and the mutants of the code they
 // ran that they caught before the edit and no passing test catches after it.
 func TestOf(t *testing.T) {
-	addRan := unit("TestAdd", false, lines(3, 5))
-	subRan := unit("TestSub", false, lines(7, 9), lang.Block{File: "calc_test.go", From: 17, To: 17})
-	catches := map[string]string{"TestAdd": "a * b", "TestSub": "a / b"}
+	addRan := toyUnit("test_add", false, toyLines(1, 3))
+	subRan := toyUnit("test_sub", false, toyLines(4, 6), lang.Block{File: "calc_test.toy", From: 9, To: 9})
+	catches := map[string]string{"test_add": toyAddLine, "test_sub": toySubLine}
 	passes := func(tests ...string) map[[2]string]bool {
 		m := map[[2]string]bool{}
 		for _, t := range tests {
-			m[[2]string{pkg, t}] = true
+			m[[2]string{toyPkg, t}] = true
 		}
 		return m
 	}
@@ -198,74 +198,74 @@ func TestOf(t *testing.T) {
 		name          string
 		content       string
 		after         map[[2]string]bool
-		k             canned
+		k             toyCanned
 		touched, lost []string
 		problem       bool
 		quiet         bool     // nothing runs
 		runs          []string // these runs, unless nil
 	}{
-		{name: "no test changed", content: commentary, after: passes("TestAdd", "TestSub"), quiet: true},
-		{name: "changed test fails after", content: weakAdd, after: map[[2]string]bool{{pkg, "TestAdd"}: false}, quiet: true},
-		{name: "weakened", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "ran", catchAfter: map[string]string{"TestSub": "a / b"}},
-			touched: []string{"TestAdd"}, lost: []string{"add"}},
+		{name: "no test changed", content: toyCommentary, after: passes("test_add", "test_sub"), quiet: true},
+		{name: "changed test fails after", content: toyWeakAdd, after: map[[2]string]bool{{toyPkg, "test_add"}: false}, quiet: true},
+		{name: "weakened", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "ran", catchAfter: map[string]string{"test_sub": toySubLine}},
+			touched: []string{"test_add"}, lost: []string{toyAdd.ID}},
 		// A catch before the edit counts only once confirmed alone (Q89, #549).
-		{name: "weakened, but caught by chance before", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "ran", catchAfter: map[string]string{"TestSub": "a / b"}, once: "once"},
-			touched: []string{"TestAdd"}},
-		{name: "still caught", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "ran", catchAfter: catches},
-			touched: []string{"TestAdd"}},
-		{name: "the changed tests first", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "both ran add", catchAfter: catches},
-			touched: []string{"TestAdd"},
-			runs:    []string{"map", "list", "units+TestAdd", "units+TestAdd", "map", "units+TestAdd", "units+TestAdd"}},
-		{name: "another test catches it", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "both ran add", catchAfter: map[string]string{"TestSub": "a * b"}},
-			touched: []string{"TestAdd"}},
-		{name: "a failed test runs no line", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "sub failed", catchAfter: map[string]string{"TestSub": "a * b"}},
-			touched: []string{"TestAdd"}, lost: []string{"add"}},
-		{name: "no passing test runs its line", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "add ran nothing", catchAfter: catches},
-			touched: []string{"TestAdd"}, lost: []string{"add"}},
-		{name: "not caught before", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "ran", catch: map[string]string{"TestSub": "a / b"}},
-			touched: []string{"TestAdd"}},
-		{name: "only the code the changed tests ran", content: weakAdd, after: passes("TestAdd"),
-			k:       canned{after: "ran", catch: map[string]string{"TestAdd": "a * b\na / b", "TestSub": "a / b"}},
-			touched: []string{"TestAdd"}, lost: []string{"add"}},
-		{name: "deleted test", content: noAdd, after: passes("TestSub"),
-			k:       canned{after: "sub ran", catchAfter: catches},
-			touched: []string{"TestAdd"}, lost: []string{"add"}},
-		{name: "deleted test, another test catches it", content: noAdd, after: passes("TestSub"),
-			k:       canned{after: "sub ran add", catchAfter: map[string]string{"TestSub": "a * b"}},
-			touched: []string{"TestAdd"}},
-		{name: "deleted test failed before", content: noAdd, after: passes("TestSub"),
-			k: canned{before: "add failed"}},
-		{name: "changed helper", content: helper, after: passes("TestAdd", "TestSub"),
-			k:       canned{after: "ran", catchAfter: map[string]string{"TestAdd": "a * b"}},
-			touched: []string{"TestSub"}, lost: []string{"sub"}},
-		{name: "map fails on a failed build", content: weakAdd, after: passes("TestAdd"),
-			k: canned{mapFails: true, dirty: broken}},
-		{name: "map fails", content: weakAdd, after: passes("TestAdd"),
-			k: canned{mapFails: true, dirty: green}, problem: true},
-		{name: "list fails", content: weakAdd, after: passes("TestAdd"),
-			k: canned{listFails: true}, touched: []string{"TestAdd"}, problem: true},
-		{name: "mutant does not apply", content: weakAdd, after: passes("TestAdd"),
-			k: canned{list: "bad"}, touched: []string{"TestAdd"}, problem: true},
+		{name: "weakened, but caught by chance before", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "ran", catchAfter: map[string]string{"test_sub": toySubLine}, once: "once"},
+			touched: []string{"test_add"}},
+		{name: "still caught", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "ran", catchAfter: catches},
+			touched: []string{"test_add"}},
+		{name: "the changed tests first", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "both ran add", catchAfter: catches},
+			touched: []string{"test_add"},
+			runs:    []string{"map", "list", "units+test_add", "units+test_add", "map", "units+test_add", "units+test_add"}},
+		{name: "another test catches it", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "both ran add", catchAfter: map[string]string{"test_sub": toyAddLine}},
+			touched: []string{"test_add"}},
+		{name: "a failed test runs no line", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "sub failed", catchAfter: map[string]string{"test_sub": toyAddLine}},
+			touched: []string{"test_add"}, lost: []string{toyAdd.ID}},
+		{name: "no passing test runs its line", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "add ran nothing", catchAfter: catches},
+			touched: []string{"test_add"}, lost: []string{toyAdd.ID}},
+		{name: "not caught before", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "ran", catch: map[string]string{"test_sub": toySubLine}},
+			touched: []string{"test_add"}},
+		{name: "only the code the changed tests ran", content: toyWeakAdd, after: passes("test_add"),
+			k:       toyCanned{after: "ran", catch: map[string]string{"test_add": toyAddLine + "\n" + toySubLine, "test_sub": toySubLine}},
+			touched: []string{"test_add"}, lost: []string{toyAdd.ID}},
+		{name: "deleted test", content: toyNoAdd, after: passes("test_sub"),
+			k:       toyCanned{after: "sub ran", catchAfter: catches},
+			touched: []string{"test_add"}, lost: []string{toyAdd.ID}},
+		{name: "deleted test, another test catches it", content: toyNoAdd, after: passes("test_sub"),
+			k:       toyCanned{after: "sub ran add", catchAfter: map[string]string{"test_sub": toyAddLine}},
+			touched: []string{"test_add"}},
+		{name: "deleted test failed before", content: toyNoAdd, after: passes("test_sub"),
+			k: toyCanned{before: "add failed"}},
+		{name: "changed helper", content: toyHelper, after: passes("test_add", "test_sub"),
+			k:       toyCanned{after: "ran", catchAfter: map[string]string{"test_add": toyAddLine}},
+			touched: []string{"test_sub"}, lost: []string{toySub.ID}},
+		{name: "map fails on a failed build", content: toyWeakAdd, after: passes("test_add"),
+			k: toyCanned{mapFails: true, dirty: toyBroken}},
+		{name: "map fails", content: toyWeakAdd, after: passes("test_add"),
+			k: toyCanned{mapFails: true, dirty: toyGreen}, problem: true},
+		{name: "list fails", content: toyWeakAdd, after: passes("test_add"),
+			k: toyCanned{listFails: true}, touched: []string{"test_add"}, problem: true},
+		{name: "mutant does not apply", content: toyWeakAdd, after: passes("test_add"),
+			k: toyCanned{list: "bad"}, touched: []string{"test_add"}, problem: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			root, log := project(t)
+			root, log := toyProject(t)
 			covs := map[string]string{
-				"":                coverage(t, addRan, subRan),
-				"ran":             coverage(t, addRan, subRan),
-				"both ran add":    coverage(t, addRan, unit("TestSub", false, lines(3, 9))),
-				"sub failed":      coverage(t, addRan, unit("TestSub", true)),
-				"add ran nothing": coverage(t, unit("TestAdd", false), subRan),
-				"sub ran":         coverage(t, subRan),
-				"sub ran add":     coverage(t, unit("TestSub", false, lines(3, 9))),
-				"add failed":      coverage(t, unit("TestAdd", true, lines(3, 5)), subRan),
+				"":                toyCoverage(addRan, subRan),
+				"ran":             toyCoverage(addRan, subRan),
+				"both ran add":    toyCoverage(addRan, toyUnit("test_sub", false, toyLines(1, 6))),
+				"sub failed":      toyCoverage(addRan, toyUnit("test_sub", true)),
+				"add ran nothing": toyCoverage(toyUnit("test_add", false), subRan),
+				"sub ran":         toyCoverage(subRan),
+				"sub ran add":     toyCoverage(toyUnit("test_sub", false, toyLines(1, 6))),
+				"add failed":      toyCoverage(toyUnit("test_add", true, toyLines(1, 3)), subRan),
 			}
 			k := c.k
 			k.log = log
@@ -278,9 +278,9 @@ func TestOf(t *testing.T) {
 			if k.catch == nil {
 				k.catch = catches
 			}
-			k.list = map[string]string{"": listed(t, add, sub), "bad": listed(t, bad)}[k.list]
+			k.list = map[string]string{"": toyListed(toyAdd, toySub), "bad": toyListed(toyBad)}[k.list]
 
-			touched, lost, problem := Of(k, cfg, root, "calc_test.go", c.content, judge.State{Result: lang.Red, Units: c.after})
+			touched, lost, problem := Of(k, cfg, root, "calc_test.toy", c.content, judge.State{Result: lang.Red, Units: c.after})
 
 			slices.Sort(touched)
 			ran := runs(t, log)
