@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
@@ -29,12 +29,13 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 	pkg := filepath.Dir(file)
 	before := lang.Green
 	var cause, problem string
-	if result.TestOnly(l, root, cycle.Rev(c.Base), nil) {
+	since := base.Since(root, c.Base) // the last green (Q86, #559)
+	if result.TestOnly(l, root, since, nil) {
 		// The package's tests, old version: they include the dirty tests and
 		// are what the mutants run, so they also time the per-mutant timeout.
 		var names []string
 		names, problem = packageTests(l, root, pkg)
-		names = append(names, result.DirtyTests(l, root, cycle.Rev(c.Base), nil)...)
+		names = append(names, result.DirtyTests(l, root, since, nil)...)
 		switch {
 		case problem != "":
 		case len(names) == 0: // no affected test: green without a run
