@@ -1,0 +1,104 @@
+package covcache
+
+import (
+	"slices"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// removedOnly says whether is keeps each declaration of was or lost it
+// removable, and adds none, each copy counted (Q90). A cache without
+// declarations can't tell.
+func removedOnly(was, is []lang.Decl) bool {
+	if was == nil {
+		return false
+	}
+	left := map[lang.Decl]int{}
+	for _, d := range was {
+		left[d]++
+	}
+	for _, d := range is {
+		if left[d] == 0 {
+			return false // new, or one more copy
+		}
+		left[d]--
+	}
+	for d, n := range left {
+		if n > 0 && !d.Removable {
+			return false
+		}
+	}
+	return true
+}
+
+// addedOnly says whether is keeps each declaration of was and adds only
+// addable ones, each copy counted, an import only of a path in used, a
+// method only on a type it adds (Q95). fresh: the file is new, was is
+// nothing. A cache or an adapter without declarations can't tell.
+func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
+	if is == nil || was == nil && !fresh {
+		return false
+	}
+	left := map[lang.Decl]int{}
+	for _, d := range was {
+		left[d]++
+	}
+	var added []lang.Decl
+	types := map[string]bool{} // the added ones
+	for _, d := range is {
+		if left[d] > 0 {
+			left[d]--
+			continue
+		}
+		added = append(added, d)
+		types[d.Type] = true
+	}
+	for _, d := range added {
+		if !d.Addable || d.Import != "" && !used[d.Import] || d.Receiver != "" && !types[d.Receiver] {
+			return false // its kind may run for old tests, it links a new package, or an old test may call it
+		}
+	}
+	for _, n := range left {
+		if n > 0 {
+			return false // changed or gone
+		}
+	}
+	return true
+}
+
+// importsOf are the paths decls import: for a new production file, whether
+// they link new code is ImportsChanged's question (#720).
+func importsOf(decls []lang.Decl) map[string]bool {
+	paths := map[string]bool{}
+	for _, d := range decls {
+		paths[d.Import] = true
+	}
+	return paths
+}
+
+// withoutImports are decls but their imports; nil stays nil, a list the
+// adapter could not give.
+func withoutImports(decls []lang.Decl) []lang.Decl {
+	return slices.DeleteFunc(slices.Clone(decls), func(d lang.Decl) bool { return d.Import != "" })
+}
+
+// grewOnly says whether is, an old production file's declarations now,
+// keeps each of was's declarations and adds only addable ones (#764, as
+// #720 for a new file). A function both have, by its key, is compared on
+// its own, by its body in Shape's Funcs. An import is ImportsChanged's
+// question. A cache or an adapter without declarations can't tell: nil
+// stays nil.
+func grewOnly(was, is []lang.Decl) bool {
+	keys := func(ds []lang.Decl) map[string]bool {
+		k := map[string]bool{}
+		for _, d := range ds {
+			k[d.Func] = d.Func != ""
+		}
+		return k
+	}
+	wk, ik := keys(was), keys(is)
+	both := func(d lang.Decl) bool { return wk[d.Func] && ik[d.Func] }
+	was = slices.DeleteFunc(slices.Clone(was), both)
+	is = slices.DeleteFunc(slices.Clone(is), both)
+	return addedOnly(was, is, false, importsOf(is))
+}

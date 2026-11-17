@@ -42,7 +42,7 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 		case *ast.FuncDecl:
 			text := span(d.Doc, d)
 			if !isTest(d) {
-				decls = append(decls, lang.Decl{Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, own) && !directed(d.Doc), Receiver: method(d)})
+				decls = append(decls, lang.Decl{Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, own) && !directed(d.Doc), Receiver: method(d), Func: declKey(d)})
 			}
 		case *ast.GenDecl:
 			if d.Tok == token.IMPORT {
@@ -101,4 +101,13 @@ func declares(d ast.Decl) string {
 // directed says whether g holds a directive or a // +build line.
 func directed(g *ast.CommentGroup) bool {
 	return g != nil && slices.ContainsFunc(g.List, func(c *ast.Comment) bool { return directive(c) || constraint.IsPlusBuild(c.Text) })
+}
+
+// declKey is fn's key in Shape's Funcs, or "" for init and a directed
+// function: they are compared whole, never matched by key (#764).
+func declKey(fn *ast.FuncDecl) string {
+	if fn.Name.Name == "init" || directed(fn.Doc) {
+		return ""
+	}
+	return shapeKey(fn)
 }
