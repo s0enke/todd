@@ -160,10 +160,12 @@ func CodeClean(l lang.Language, root, base string) bool {
 // and not ignored (as on disk; without git: none; without a base: only the
 // new ones) to its content.
 func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string]string {
-	return changedFiles(l, root, Rev(base), kind)
+	return ChangedSince(l, root, Rev(base), kind)
 }
 
-func changedFiles(l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
+// ChangedSince is ChangedFiles against b: the record of the last green, or
+// a Rev.
+func ChangedSince(l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
 	files := map[string]string{}
 	for _, slashed := range b.Changed(root) {
 		name := filepath.FromSlash(slashed)
@@ -181,7 +183,7 @@ func changedFiles(l lang.Language, root string, b Base, kind lang.Kind) map[stri
 // new and not ignored (as on disk) to its content, and file to the new
 // content.
 func ChangedProduction(l lang.Language, root string, b Base, file string, content string) map[string]string {
-	files := changedFiles(l, root, b, lang.Production)
+	files := ChangedSince(l, root, b, lang.Production)
 	files[filepath.Clean(file)] = content
 	return files
 }
