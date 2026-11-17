@@ -159,7 +159,7 @@ func TestMissingRoot(t *testing.T) {
 
 // Toy is no lang.Parser: Wrap returns it unchanged, and it parses in todd's
 // process.
-func TestGoInProcess(t *testing.T) {
+func TestNonParserInProcess(t *testing.T) {
 	if l := Wrap(toy.Toy{}, t.TempDir(), nil); l != (toy.Toy{}) {
 		t.Errorf("got %#v", l)
 	}
