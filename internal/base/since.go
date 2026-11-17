@@ -6,8 +6,10 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/s0enke/todd/internal/cycle"
 )
@@ -48,4 +50,13 @@ func (r Record) Changed(root string) []string {
 		}
 	}
 	return changed
+}
+
+// listed are the files of root that git tracks or does not ignore,
+// slash-separated; without git: none.
+func listed(root string) []string {
+	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+	ls.Dir = root
+	out, _ := ls.Output()
+	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 })
 }
