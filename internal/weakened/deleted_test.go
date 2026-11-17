@@ -9,9 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// allLogged is canned whose run of all tests logs "all" and prints
+// allLogged is toyCanned whose run of all tests logs "all" and prints
 // nothing.
-type allLogged struct{ canned }
+type allLogged struct{ toyCanned }
 
 func (k allLogged) TestCommand(time.Duration) []string {
 	return []string{"sh", "-c", `echo all >> "$1"`, "sh", k.log}
@@ -21,30 +21,30 @@ func (k allLogged) TestCommand(time.Duration) []string {
 // miss the mutant: with no changed test left to run first, they meet it at
 // once. No run of all tests stands in for the changed ones.
 func TestOfDeletedTestOthersMiss(t *testing.T) {
-	root, log := project(t)
-	k := allLogged{canned{
-		before: coverage(t, unit("TestAdd", false, lines(3, 5)), unit("TestSub", false, lines(7, 9))),
-		after:  coverage(t, unit("TestSub", false, lines(3, 9))),
-		list:   listed(t, add, sub),
-		catch:  map[string]string{"TestAdd": "a * b"},
+	root, log := toyProject(t)
+	k := allLogged{toyCanned{
+		before: toyCoverage(toyUnit("test_add", false, toyLines(1, 3)), toyUnit("test_sub", false, toyLines(4, 6))),
+		after:  toyCoverage(toyUnit("test_sub", false, toyLines(1, 6))),
+		list:   toyListed(toyAdd, toySub),
+		catch:  map[string]string{"test_add": toyAddLine},
 		log:    log,
 	}}
 
-	touched, lost, problem := Of(k, config(), root, "calc_test.go", noAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{pkg, "TestSub"}: true}})
+	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyNoAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_sub"}: true}})
 
-	if ran := runs(t, log); !slices.Equal(touched, []string{"TestAdd"}) || !slices.Equal(ids(lost), []string{"add"}) || problem != "" || slices.Contains(ran, "all") {
-		t.Errorf("got %v %v %q, runs %v; want TestAdd touched, add lost, no run of all tests", touched, ids(lost), problem, ran)
+	if ran := runs(t, log); !slices.Equal(touched, []string{"test_add"}) || !slices.Equal(ids(lost), []string{toyAdd.ID}) || problem != "" || slices.Contains(ran, "all") {
+		t.Errorf("got %v %v %q, runs %v; want test_add touched, add lost, no run of all tests", touched, ids(lost), problem, ran)
 	}
 }
 
 // A deleted test that failed before caught nothing, even if a test of its
 // name passed in another package.
 func TestOfDeletedTestFailedBeforeHere(t *testing.T) {
-	root, log := project(t)
-	elsewhere := lang.Unit{Package: pkg + "/other", Test: "TestAdd", Ran: []lang.Block{lines(3, 5)}}
-	k := canned{before: coverage(t, unit("TestAdd", true, lines(3, 5)), elsewhere), list: listed(t, add, sub), log: log}
+	root, log := toyProject(t)
+	elsewhere := lang.Unit{Package: "other", Test: "test_add", Ran: []lang.Block{toyLines(1, 3)}}
+	k := toyCanned{before: toyCoverage(toyUnit("test_add", true, toyLines(1, 3)), elsewhere), list: toyListed(toyAdd, toySub), log: log}
 
-	touched, lost, problem := Of(k, config(), root, "calc_test.go", noAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{pkg, "TestSub"}: true}})
+	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyNoAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_sub"}: true}})
 
 	if len(touched) != 0 || len(lost) != 0 || problem != "" {
 		t.Errorf("got %v %v %q; want nothing touched or lost", touched, ids(lost), problem)
