@@ -47,9 +47,9 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	// The gate judged every production change since the last green: its
 	// allow moves the record there.
 	if green {
-		return base.Judged(l, root, file, content, judge.Refactor(left))
+		return base.Recorded(l, c, root, file, content, judge.Refactor(left))
 	}
-	return base.Judged(l, root, file, content, judge.OverImplemented(left))
+	return base.Recorded(l, c, root, file, content, judge.OverImplemented(left))
 }
 
 // transition is judge.Transition for an edit of this kind, with the units
