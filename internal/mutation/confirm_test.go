@@ -7,20 +7,19 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// chance is Go whose run with the add mutant fails while marker is
-// missing, and makes it: a detection by chance under load, which a run
-// again does not repeat.
+// chance is toy with a fingerprint whose run with the add mutant fails
+// while marker is missing, and makes it: a detection by chance under load,
+// which a run again does not repeat.
 type chance struct {
-	golang.Go
+	fingerprinted
 	marker string
 }
 
 func (k chance) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
-	return []string{"sh", "-c", `if grep -q 'a - b' calc.go && [ ! -e "$1" ]; then touch "$1"; echo fail; else echo pass; fi`, "sh", k.marker}
+	return []string{"sh", "-c", `if grep -qx ':' calc.toy && [ ! -e "$1" ]; then touch "$1"; echo fail; else echo pass; fi`, "sh", k.marker}
 }
 
 // FirstFailureCommand is UnitsCommand: a run that stops at the first
@@ -40,15 +39,14 @@ func (chance) Parse(stdout []byte) (lang.Result, string) {
 // mutant caught by chance before runs again and is not caught.
 func TestCaughtConfirmRunsPastTheStore(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":  "module example.com/calc\n\ngo 1.24\n",
-		"calc.go": "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n",
 	})
 	k := chance{marker: filepath.Join(t.TempDir(), "ran")}
 	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-	add := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
-	units := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}} }
+	add := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
+	units := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: ".", Test: "test_add"}} }
 
 	first, _ := Caught(k, c, root, nil, []lang.Mutant{add}, units)
 	c.Confirm = true
@@ -63,15 +61,14 @@ func TestCaughtConfirmRunsPastTheStore(t *testing.T) {
 // the mutant caught by chance before, and stored, is not caught.
 func TestConfirming(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
-		"go.mod":  "module example.com/calc\n\ngo 1.24\n",
-		"calc.go": "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
+		"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n",
 	})
 	k := chance{marker: filepath.Join(t.TempDir(), "ran")}
 	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-	add := lang.Mutant{File: "calc.go", Line: 4, Mutator: "arithmetic/base", Diff: "@@ -4 +4 @@\n-\treturn a + b\n+\treturn a - b\n"}
-	units := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: "example.com/calc", Test: "TestAdd"}} }
+	add := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
+	units := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: ".", Test: "test_add"}} }
 
 	first, _ := Caught(k, c, root, nil, []lang.Mutant{add}, units)
 	confirmed, _ := Confirming(k, c, root, nil)([]lang.Mutant{add}, units)
