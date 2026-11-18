@@ -138,7 +138,28 @@ func testEdit(before, after State) Outcome {
 	case lang.Green:
 		return Outcome{Next: TestRefactorCheck}
 	}
-	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"))
+	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)))
+}
+
+// failedBefore names, for a reason, the units that failed before an edit
+// (#802): tests by name, as breaksPassing does, and a package whose tests
+// did not build as such; "" if none is known.
+func failedBefore(before State) string {
+	var names []string
+	for u, passed := range before.Units {
+		switch {
+		case passed:
+		case u[1] == "":
+			names = append(names, u[0]+" (does not build)")
+		default:
+			names = append(names, u[1])
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	slices.Sort(names)
+	return "; before the edit these failed: " + strings.Join(names, ", ")
 }
 
 // RerunBefore are the units that failed after the edit with no result
