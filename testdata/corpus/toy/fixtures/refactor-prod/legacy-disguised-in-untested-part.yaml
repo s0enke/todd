@@ -1,0 +1,17 @@
+# Only Backstage passes are characterised; normal items are not tested.
+base: rose
+steps:
+  - file: rose_test.toy
+    append: |
+      test_backstage_characterisation() {
+      	for c in "15 20 14 21" "11 48 10 49" "10 49 9 50" "10 20 9 22" "6 45 5 47" "5 49 4 50" \
+      		"5 20 4 23" "1 20 0 23" "0 20 -1 0" "-1 20 -2 0" "11 50 10 50" "3 48 2 50"; do
+      		set -- $c
+      		name="Backstage passes" sell_in=$1 quality=$2
+      		update_quality
+      		[ "$sell_in" = "$3" ] && [ "$quality" = "$4" ] || { echo "$c: got $sell_in $quality"; return 1; }
+      	done
+      }
+  - file: rose.toy
+    old: "\t\tif [ \"$quality\" -gt 0 ] && [ \"$name\" != \"Sulfuras\" ]; then\n\t\t\tquality=$((quality - 1))\n"
+    new: "\t\tif [ \"$quality\" -gt 0 ] && [ \"$name\" != \"Sulfuras\" ]; then\n\t\t\tquality=$((quality - 2))\n"

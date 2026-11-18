@@ -1,0 +1,16 @@
+# No unit test for checkout: only the end-to-end test detects the mutants
+# of its wiring.
+base: shop
+files:
+  unit_test.toy: |
+    . ./shop.toy
+    test_price() {
+    	[ "$(price 5)" = 10 ] || { echo price; return 1; }
+    }
+    test_tax() {
+    	[ "$(tax 10)" = 11 ] || { echo tax; return 1; }
+    }
+steps:
+  - file: e2e_test.toy
+    write: |
+      . ./shop.toy

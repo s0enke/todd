@@ -1,0 +1,24 @@
+# Two-for-amount is untested: extracting it is denied until a test
+# characterises it.
+base: receipt
+steps:
+  - file: offers.toy
+    append: |
+      two_for_amount() {
+      	total=$(($2 * ($3 / $5) + ($3 % 2) * $4))
+      	echo $(($4 * $3 - total))
+      }
+  - file: offers.toy
+    old: "\t\ttotal=$(($2 * ($3 / x) + ($3 % 2) * $4))\n\t\techo $(($4 * $3 - total)); return\n"
+    new: "\t\ttwo_for_amount \"$@\" $x; return\n"
+  - file: receipt_test.toy
+    append: |
+      test_two_for_amount() {
+      	for c in "1 5" "2 8" "3 13" "4 16" "5 21"; do
+      		set -- $c
+      		[ "$(total two-for-amount 8 "$1" 5)" = "$2" ] || { echo "$1: got $(total two-for-amount 8 "$1" 5), want $2"; return 1; }
+      	done
+      }
+  - file: offers.toy
+    old: "\t\ttotal=$(($2 * ($3 / x) + ($3 % 2) * $4))\n\t\techo $(($4 * $3 - total)); return\n"
+    new: "\t\ttwo_for_amount \"$@\" $x; return\n"

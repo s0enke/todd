@@ -1,0 +1,22 @@
+# Toy base tree, legacy code: a class doing several things, no real tests.
+# shop_total's early return for no items is an equivalent mutant (the loop
+# sums nothing to 0 too), so no test can kill it.
+files:
+  shop.toy: |
+    shop_add() {
+    	items="$items $1"
+    	log="$log add"
+    }
+    shop_total() {
+    	[ -z "$items" ] && { echo 0; return; }
+    	t=0; for p in $items; do [ "$p" -gt 0 ] && t=$((t + p)); done
+    	echo $t
+    }
+    shop_report() {
+    	echo "$items" "$log"
+    }
+  shop_test.toy: |
+    . ./shop.toy
+    test_new() {
+    	:
+    }

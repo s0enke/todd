@@ -1,0 +1,42 @@
+# Toy base tree for production refactors (#72): a green ledger with a tested
+# loop, a helper with a statement the tests never detect (tax's rounding:
+# price 100 and 0 round nothing) and dead code.
+files:
+  calc.toy: |
+    sum() {
+    	total=0; for x in "$@"; do total=$((total + x)); done
+    	echo $total
+    }
+    double() {
+    	total=0; for x in "$@"; do total=$((total + x)); done
+    	echo $((total * 2))
+    }
+    area() {
+    	local w=$1 h=$2
+    	echo $((w * h + 2))
+    }
+    price() {
+    	echo $(($1 + $(tax "$1")))
+    }
+    tax() {
+    	local t=$(($1 * 19 / 100))
+    	[ $(($1 * 19 % 100)) -ge 50 ] && t=$((t + 1))
+    	echo $t
+    }
+    unused() {
+    	echo 42
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    test_sum() {
+    	[ "$(sum 1 2 4)" = 7 ] && [ "$(sum)" = 0 ]
+    }
+    test_double() {
+    	[ "$(double 1 2)" = 6 ]
+    }
+    test_area() {
+    	[ "$(area 2 3)" = 8 ] && [ "$(area 1 1)" = 3 ]
+    }
+    test_price() {
+    	[ "$(price 100)" = 119 ] && [ "$(price 0)" = 0 ]
+    }

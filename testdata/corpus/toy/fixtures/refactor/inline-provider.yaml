@@ -1,0 +1,24 @@
+base: pair
+files:
+  ops_test.toy: |
+    . ./ops.toy
+    test_add() {
+    	for c in "2 3 5" "0 0 0"; do
+    		set -- $c
+    		[ "$(add $1 $2)" = $3 ] || { echo "add($1, $2) != $3"; return 1; }
+    	done
+    }
+    test_sub() {
+    	[ "$(sub 5 3)" = 2 ] || { echo "want 2"; return 1; }
+    }
+steps:
+  - file: ops_test.toy
+    write: |
+      . ./ops.toy
+      test_add() {
+      	[ "$(add 2 3)" = 5 ] || { echo "want 5"; return 1; }
+      	[ "$(add 0 0)" = 0 ] || { echo "want 0"; return 1; }
+      }
+      test_sub() {
+      	[ "$(sub 5 3)" = 2 ] || { echo "want 2"; return 1; }
+      }

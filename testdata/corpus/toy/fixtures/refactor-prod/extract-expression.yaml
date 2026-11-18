@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.toy
+    old: "\techo $((w * h + 2))\n}\n"
+    new: "\techo $(($(mul \"$w\" \"$h\") + 2))\n}\nmul() {\n\techo $(($1 * $2))\n}\n"

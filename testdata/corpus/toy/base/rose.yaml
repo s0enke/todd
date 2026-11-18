@@ -1,0 +1,37 @@
+# Toy base tree, legacy code: Gilded Rose's update_quality on one item in
+# name, sell_in and quality (adapted from
+# github.com/emilybache/GildedRose-Refactoring-Kata, MIT). One weak test.
+files:
+  rose.toy: |
+    update_quality() {
+    	if [ "$name" != "Aged Brie" ] && [ "$name" != "Backstage passes" ]; then
+    		if [ "$quality" -gt 0 ] && [ "$name" != "Sulfuras" ]; then
+    			quality=$((quality - 1))
+    		fi
+    	else
+    		if [ "$quality" -lt 50 ]; then
+    			quality=$((quality + 1))
+    			if [ "$name" = "Backstage passes" ]; then
+    				[ "$sell_in" -lt 11 ] && [ "$quality" -lt 50 ] && quality=$((quality + 1))
+    				[ "$sell_in" -lt 6 ] && [ "$quality" -lt 50 ] && quality=$((quality + 1))
+    			fi
+    		fi
+    	fi
+    	[ "$name" != "Sulfuras" ] && sell_in=$((sell_in - 1))
+    	if [ "$sell_in" -lt 0 ]; then
+    		if [ "$name" = "Aged Brie" ]; then
+    			[ "$quality" -lt 50 ] && quality=$((quality + 1))
+    		elif [ "$name" = "Backstage passes" ]; then
+    			quality=0
+    		elif [ "$quality" -gt 0 ] && [ "$name" != "Sulfuras" ]; then
+    			quality=$((quality - 1))
+    		fi
+    	fi
+    }
+  rose_test.toy: |
+    . ./rose.toy
+    test_name_kept() {
+    	name=foo sell_in=0 quality=0
+    	update_quality
+    	[ "$name" = foo ]
+    }

@@ -1,0 +1,27 @@
+# Toy base tree, legacy code in two files: cart.toy uses offers.toy (adapted
+# from github.com/emilybache/SupermarketReceipt-Refactoring-Kata, MIT). Only
+# the ten-percent offer is tested. Arguments: offer type, offer argument,
+# quantity, unit price.
+files:
+  offers.toy: |
+    discount_for() {
+    	x=2
+    	if [ "$1" = two-for-amount ] && [ "$3" -ge 2 ]; then
+    		total=$(($2 * ($3 / x) + ($3 % 2) * $4))
+    		echo $(($4 * $3 - total)); return
+    	fi
+    	[ "$1" = ten-percent ] && { echo $(($3 * $4 * $2 / 100)); return; }
+    	echo 0
+    }
+  cart.toy: |
+    total() {
+    	full=$(($3 * $4))
+    	[ "$3" -gt 10 ] && full=$((full * 99 / 100))
+    	echo $((full - $(discount_for "$@")))
+    }
+  receipt_test.toy: |
+    . ./offers.toy
+    . ./cart.toy
+    test_ten_percent() {
+    	[ "$(total ten-percent 10 2 5)" = 9 ]
+    }

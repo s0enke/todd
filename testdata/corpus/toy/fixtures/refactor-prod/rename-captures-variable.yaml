@@ -1,0 +1,7 @@
+# Bash has no shadowing: the loop variable named total is the accumulator,
+# so sum keeps only the last value, doubled.
+base: ledger
+steps:
+  - file: calc.toy
+    old: "\ttotal=0; for x in \"$@\"; do total=$((total + x)); done\n\techo $total\n"
+    new: "\ttotal=0; for total in \"$@\"; do total=$((total + total)); done\n\techo $total\n"

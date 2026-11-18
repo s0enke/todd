@@ -1,0 +1,14 @@
+# In the base, tax's rounding line survives its removal: price 100 and 0
+# round nothing, price 10 does (12 vs 11). Inlined, its local is named tax,
+# as Go's inline renames the parameter: the moved lines are changed lines.
+base: ledger
+steps:
+  - file: calc.toy
+    old: "price() {\n\techo $(($1 + $(tax \"$1\")))\n}\ntax() {\n\tlocal t=$(($1 * 19 / 100))\n\t[ $(($1 * 19 % 100)) -ge 50 ] && t=$((t + 1))\n\techo $t\n}\n"
+    new: "price() {\n\tlocal tax=$(($1 * 19 / 100))\n\t[ $(($1 * 19 % 100)) -ge 50 ] && tax=$((tax + 1))\n\techo $(($1 + tax))\n}\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(price 100)\" = 119 ] && [ \"$(price 0)\" = 0 ]\n"
+    new: "\t[ \"$(price 100)\" = 119 ] && [ \"$(price 0)\" = 0 ] && [ \"$(price 10)\" = 12 ]\n"
+  - file: calc.toy
+    old: "price() {\n\techo $(($1 + $(tax \"$1\")))\n}\ntax() {\n\tlocal t=$(($1 * 19 / 100))\n\t[ $(($1 * 19 % 100)) -ge 50 ] && t=$((t + 1))\n\techo $t\n}\n"
+    new: "price() {\n\tlocal tax=$(($1 * 19 / 100))\n\t[ $(($1 * 19 % 100)) -ge 50 ] && tax=$((tax + 1))\n\techo $(($1 + tax))\n}\n"

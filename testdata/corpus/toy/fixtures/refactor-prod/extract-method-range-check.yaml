@@ -1,0 +1,15 @@
+# The condition's mutants survive (one test pressure): the high check is
+# untested.
+base: alarm
+steps:
+  - file: alarm.toy
+    append: |
+      alarm_out_of_range() {
+      	local out=
+      	[ "$1" -ge "$low" ] || out=1
+      	[ "$1" -le "$high" ] || out=1
+      	[ -n "$out" ]
+      }
+  - file: alarm.toy
+    old: "\t[ \"$1\" -ge \"$low\" ] || on=1\n\t[ \"$1\" -le \"$high\" ] || on=1\n"
+    new: "\talarm_out_of_range \"$1\" && on=1\n"

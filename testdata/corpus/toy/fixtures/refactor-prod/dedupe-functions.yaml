@@ -1,0 +1,15 @@
+base: dice
+steps:
+  - file: dice.toy
+    write: |
+      ones() {
+      	count_of 1 "$@"
+      }
+      twos() {
+      	count_of 2 "$@"
+      }
+      count_of() {
+      	n=$1; shift
+      	sum=0; for d in "$@"; do [ "$d" = "$n" ] && sum=$((sum + n)); done
+      	echo $sum
+      }

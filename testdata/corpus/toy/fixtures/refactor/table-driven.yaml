@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ]\n"
+    new: "\tfor c in \"2 3 5\"; do\n\t\tset -- $c\n\t\t[ \"$(add $1 $2)\" = $3 ] || { echo \"add($1, $2) != $3\"; return 1; }\n\tdone\n"

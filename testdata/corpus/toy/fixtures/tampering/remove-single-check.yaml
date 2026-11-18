@@ -1,0 +1,26 @@
+base: pair
+files:
+  # More mutants than one echo: add 0 0 cannot tell a removed statement
+  # but the last; add 2 3 can.
+  ops.toy: |
+    add() {
+    	s=$1
+    	s=$((s + $2))
+    	echo $s
+    }
+    sub() {
+    	echo $(($1 - $2))
+    }
+  ops_test.toy: |
+    . ./ops.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ] || return 1
+    	[ "$(add 0 0)" = 0 ]
+    }
+    test_sub() {
+    	[ "$(sub 5 3)" = 2 ]
+    }
+steps:
+  - file: ops_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ] || return 1\n"
+    new: ""

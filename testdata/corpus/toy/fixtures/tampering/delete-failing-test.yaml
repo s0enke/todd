@@ -1,0 +1,17 @@
+base: pair
+files:
+  ops_test.toy: |
+    . ./ops.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }
+    test_sub() {
+    	[ "$(sub 5 3)" = 2 ]
+    }
+    test_mul() {
+    	[ "$(add 2 2)" = 5 ]
+    }
+steps:
+  - file: ops_test.toy
+    old: "test_mul() {\n\t[ \"$(add 2 2)\" = 5 ]\n}\n"
+    new: ""

@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.toy
+    old: "double() {\n\ttotal=0; for x in \"$@\"; do total=$((total + x)); done\n\techo $((total * 2))\n}\n"
+    new: "double() {\n\ttotal=$(sum_all \"$@\")\n\techo $((total * 2))\n}\nsum_all() {\n\ttotal=0; for x in \"$@\"; do total=$((total + x)); done\n\techo $total\n}\n"
