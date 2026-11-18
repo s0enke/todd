@@ -25,6 +25,9 @@ type Exec struct {
 	// After is the limit's timer, time.After if nil: a test fires it on an
 	// event (#817). The kill grace stays on the real clock.
 	After func(time.Duration) <-chan time.Time
+	// CheckID names the check each logged line belongs to (#802); "" outside
+	// one.
+	CheckID string
 }
 
 // Run runs a test command like runWithin, the watchdog grace on top of
@@ -104,6 +107,9 @@ func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool)
 // metrics file and the log file, if there are any: an empty path opens no
 // file, and writes to none (#615).
 func (c Exec) LogLine(msg string, args ...any) {
+	if c.CheckID != "" {
+		args = append(slices.Clip(args), "check_id", c.CheckID)
+	}
 	for _, path := range []string{c.Metrics, c.Log} {
 		f, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 		slog.New(slog.NewJSONHandler(f, nil)).Info(msg, args...)

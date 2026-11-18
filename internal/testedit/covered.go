@@ -64,7 +64,8 @@ func Covered(l lang.Language, c runner.Config, root, pkg, file, content string) 
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	argv, profile := l.Coverage(pkg, names)
-	_, exit, timedOut, err := c.Run(shadow, c.TestTimeout, argv)
+	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, argv)
+	runner.LogFailures(l, c.Exec, stdout)
 	switch {
 	case timedOut:
 		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.TestTimeout.String() + ")"

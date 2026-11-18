@@ -214,6 +214,37 @@ func unitResults(stdout []byte) map[[2]string]bool {
 
 func (Go) UnitResults(stdout []byte) map[[2]string]bool { return unitResults(stdout) }
 
+// FailedOutput reads `go test -json` events: the output lines of each failed
+// test, data set or package, keyed like UnitResults (#802).
+func (Go) FailedOutput(stdout []byte) []lang.Failure {
+	lines := map[[2]string][]string{}
+	var out []lang.Failure
+	for ev := range events(stdout) {
+		k := [2]string{ev.Package, ev.Test}
+		switch ev.Action {
+		case "output":
+			lines[k] = append(lines[k], strings.TrimSuffix(ev.Output, "\n"))
+		case "fail":
+			out = append(out, lang.Failure{Package: ev.Package, Test: ev.Test, Lines: lines[k]})
+		}
+	}
+	var m struct { // a map run: the units helper's own output
+		Units []struct {
+			Package, Test string
+			Failed        bool
+			Output        []string
+		}
+	}
+	if json.Unmarshal(stdout, &m) == nil {
+		for _, u := range m.Units {
+			if u.Failed {
+				out = append(out, lang.Failure{Package: u.Package, Test: u.Test, Lines: u.Output})
+			}
+		}
+	}
+	return out
+}
+
 // packageTimes reads `go test -json` events: each package's final pass or
 // fail event, its Elapsed (seconds, a float: rounded to ms) and result
 // (#515).

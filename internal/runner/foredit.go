@@ -14,6 +14,7 @@ import (
 // the exec prefix.
 func ForEdit(c Config, l lang.Language, root string) Config {
 	c.Until = time.Now().Add(c.Deadline)
+	c.CheckID = time.Now().Format(time.RFC3339Nano) // its lines join to its own (#802)
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	c.Base = "HEAD"
 	c = WithRoot(c, root)
