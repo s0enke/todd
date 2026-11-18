@@ -10,7 +10,7 @@ import (
 )
 
 // Committed writes files into a temp dir and commits them as HEAD.
-func Committed(t *testing.T, files map[string]string) string {
+func Committed(t testing.TB, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range files {
@@ -30,7 +30,7 @@ func Committed(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-func WriteFile(t *testing.T, path, content string) {
+func WriteFile(t testing.TB, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
