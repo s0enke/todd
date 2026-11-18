@@ -13,15 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // End-to-end tests run todd on a temp git repo with a fixture project,
 // through the real todd binary: the hook, the CLI and `todd result`. Tests
-// of `todd check` in-process are in plumbing_test.go (#139, #174); the
-// helpers here serve both.
+// of `todd check` in-process are in plumbing_mutation_test.go (#139, #174);
+// the helpers here serve both.
 
 var toddBin string
 
@@ -90,18 +88,10 @@ func hookPre(t *testing.T, dir, stdin string, env ...string) (string, int) {
 	return todd(t, dir, stdin, env, "hook", "pre")
 }
 
-// todd runs todd with args in dir and returns stdout and exit code: `check`
-// in-process, with its own config from env (#174), the rest via the binary.
+// todd runs the todd binary with args in dir and returns stdout and exit
+// code.
 func todd(t *testing.T, dir, stdin string, env []string, args ...string) (string, int) {
 	t.Helper()
-	if len(args) == 3 && args[0] == "check" {
-		c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=2s"}, env...))
-		b, err := json.Marshal(check.Check(golang.Go{}, c, args[1], args[2], stdin))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b) + "\n", 0
-	}
 	return toddExec(t, dir, stdin, env, args...)
 }
 

@@ -1,4 +1,4 @@
-package todd_test
+package contract
 
 import (
 	"encoding/json"
@@ -6,6 +6,11 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Two cuts in a row of a test-only package, on the same production code
@@ -13,31 +18,29 @@ import (
 // runs both covering tests on them and records that (its run on the tree
 // before the cut then runs only the old TestE2E). The second cut's pass 2
 // runs only the cut test, whose id changed, and gives the same verdict.
-// The "pass 2 mutant" metrics lines count each mutant's units.
+// The "pass 2 mutant" metrics lines count each mutant's units. GOFLAGS is
+// cleared, as for the contract rows (#166).
 func TestSecondCutRunsOnlyTheCutTestInPassTwo(t *testing.T) {
 	t.Parallel()
 	e2e := func(note string) string {
 		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc\"\n)\n\nfunc TestE2E(t *testing.T) {\n\tt.Log(\"" + note + "\", calc.Add(2, 3))\n}\n"
 	}
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	dir := fixture(t, map[string]string{
-		"calc.go":         prodAdd,
+	dir := fixture.Committed(t, map[string]string{
+		"go.mod":          "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":         "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
 		"calc_test.go":    "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n",
 		"e2e/add_test.go": e2e("sum"),
 	})
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_METRICS=" + metrics, "TODD_CACHE=" + t.TempDir()}
+	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_METRICS=" + metrics, "TODD_CACHE=" + t.TempDir(), "GOFLAGS="}
 	check := func(content string) (verdict string, units []int) {
 		t.Helper()
 		from := len(passTwoUnits(t, metrics))
-		stdout, _ := todd(t, dir, content, env, "check", dir, "e2e/add_test.go")
-		var got struct{ Verdict, Cause, Reason string }
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-			t.Fatalf("stdout %q (%v)", stdout, err)
-		}
+		got := check.Check(golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content)
 		return got.Verdict + " " + got.Cause, passTwoUnits(t, metrics)[from:]
 	}
 	first, before := check(e2e("the sum"))
-	write(t, filepath.Join(dir, "e2e/add_test.go"), e2e("the sum"))
+	fixture.WriteFile(t, filepath.Join(dir, "e2e/add_test.go"), e2e("the sum"))
 
 	second, after := check(e2e("Add's sum"))
 
