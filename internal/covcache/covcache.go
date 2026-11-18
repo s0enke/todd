@@ -225,7 +225,14 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 			stale = append(stale, lang.Unit{Package: t[0], Test: t[1]})
 		}
 	}
+	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
+	for p := range now.Files {
+		have[p], have[path.Dir(p)] = true, true
+	}
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
+		if dir, ok := c.Map.Packages[pkg]; ok && !have[dir] {
+			continue // gone: no run of it (#823)
+		}
 		stale = append(stale, lang.Unit{Package: pkg})
 	}
 	return stale, false
