@@ -218,14 +218,18 @@ func (Go) UnitResults(stdout []byte) map[[2]string]bool { return unitResults(std
 // test, data set or package, keyed like UnitResults (#802).
 func (Go) FailedOutput(stdout []byte) []lang.Failure {
 	lines := map[[2]string][]string{}
+	built := map[string][]string{} // the compiler's output by build (#827)
 	var out []lang.Failure
 	for ev := range events(stdout) {
 		k := [2]string{ev.Package, ev.Test}
 		switch ev.Action {
+		case "build-output":
+			built[ev.ImportPath] = append(built[ev.ImportPath], strings.TrimSuffix(ev.Output, "\n"))
 		case "output":
 			lines[k] = append(lines[k], strings.TrimSuffix(ev.Output, "\n"))
 		case "fail":
-			out = append(out, lang.Failure{Package: ev.Package, Test: ev.Test, Lines: lines[k]})
+			out = append(out, lang.Failure{Package: ev.Package, Test: ev.Test, Lines: append(built[ev.FailedBuild], lines[k]...)})
+			delete(lines, k) // a later run of it has its own (#827)
 		}
 	}
 	var m struct { // a map run: the units helper's own output
