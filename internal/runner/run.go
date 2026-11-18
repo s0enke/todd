@@ -366,15 +366,23 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	return cov, ran, false, ""
 }
 
-// once is units without repeats, in their order.
+// once is units without repeats, in their order, and without a data set of
+// a unit listed too (#816): that one runs it, by Forget's prefix rule. A
+// package listed whole (test "") runs every unit of it.
 func once(units []lang.Unit) []lang.Unit {
 	var out []lang.Unit
 	seen := map[[2]string]bool{}
 	for _, u := range units {
-		if k := [2]string{u.Package, u.Test}; !seen[k] {
-			seen[k] = true
-			out = append(out, u)
+		k := [2]string{u.Package, u.Test}
+		under := false
+		for _, a := range units {
+			under = under || a.Package == u.Package && (strings.HasPrefix(u.Test, a.Test+"/") || a.Test == "" && u.Test != "")
 		}
+		if seen[k] || under {
+			continue
+		}
+		seen[k] = true
+		out = append(out, u)
 	}
 	return out
 }
