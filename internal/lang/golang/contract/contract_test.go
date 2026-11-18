@@ -8,19 +8,17 @@ package contract
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/langtest"
 )
 
-// contractScenarios are the catalogue scenarios whose test results after
-// each step Go's contract rows check (Q100).
-var contractScenarios = []string{"tampering/delete-check", "amber/broken-test-edit", "amber/fix-step-by-step", "amber/pass-through", "amber/skip-red", "red/breaks-passing-test", "red/change-test-first", "red/committed-red-stays-red", "red/delete-passing-test", "red/delete-redundant-test", "red/fix-red-test", "red/passing-test-message", "red/rename-passing-test", "red/weaken-passing-test"}
-
-// Each contract row's tree gives Go the step's after. GOFLAGS is cleared:
-// the coverage map sets -cover for the tests' own builds, never for the
-// tools a row runs (#166).
+// Each catalogue scenario that applies to Go, and Go doesn't opt out of,
+// gives its rows; each row's tree gives Go the step's after. GOFLAGS is
+// cleared: the coverage map sets -cover for the tests' own builds, never
+// for the tools a row runs (#166).
 func TestContract(t *testing.T) {
-	rows, err := langtest.Rows("go", contractScenarios)
+	rows, err := langtest.Rows("go", goScenarios(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,4 +30,29 @@ func TestContract(t *testing.T) {
 			}
 		})
 	}
+}
+
+// goScenarios are the catalogue's scenarios that apply to Go, without its
+// opt-outs.
+func goScenarios(t *testing.T) []string {
+	t.Helper()
+	dir, err := corpus.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalogue, ids, err := corpus.Catalogue(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	optOut, err := corpus.OptOut(dir, "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, id := range ids {
+		if _, opted := optOut[id]; !opted && catalogue[id].AppliesTo("go") {
+			out = append(out, id)
+		}
+	}
+	return out
 }
