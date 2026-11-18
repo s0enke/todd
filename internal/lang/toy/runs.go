@@ -9,20 +9,21 @@ import (
 
 // run is toy's test runner, a bash script; all of toy runs under bash. A
 // .toy file bash -n rejects is toy's build failure: it prints a
-// "build-failed <file>" record and runs no test. Else each dir with a .toy
-// file is a package (#769): the root's first, then each subdir's after a
-// "package <dir>" record. For each _test.toy file of a package, each test_
-// function (only those its arguments name, if any) runs from the root in a
-// subshell with the file sourced, its output dropped, and prints a
-// "pass <test>" or "fail <test>" record. With toy_trace set (Units), the
-// subshell is traced and traced prints what it ran before the record.
+// "build-failed <file>" record, and its package runs no test. Each dir with
+// a .toy file is a package (#769): the root's first, then each subdir's
+// after a "package <dir>" record. For each _test.toy file of a package that
+// builds, each test_ function (only those its arguments name, if any) runs
+// from the root in a subshell with the file sourced, its output dropped,
+// and prints a "pass <test>" or "fail <test>" record. With toy_trace set
+// (Units), the subshell is traced and traced prints what it ran before the
+// record.
 const run = `shopt -s globstar nullglob
-for f in *.toy; do bash -n "$f" 2>/dev/null || { echo "build-failed $f"; exit 0; }; done
 dirs=.
 for f in */**/*.toy; do case " $dirs " in *" ${f%/*} "*) ;; *) dirs="$dirs ${f%/*}" ;; esac; done
 for d in $dirs; do
 	p=${d#.}; p=${p:+$p/}
 	[ "$d" = . ] || echo "package $d"
+	for f in "$p"*.toy; do bash -n "$f" 2>/dev/null || { echo "build-failed $f"; continue 2; }; done
 	for f in "$p"*_test.toy; do
 		for t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$f"); do
 			if [ $# -gt 0 ]; then case " $* " in *" $t "*) ;; *) continue ;; esac; fi
