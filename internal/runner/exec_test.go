@@ -76,25 +76,47 @@ func TestRunWithinTimesOut(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			start := time.Now()
+			var fired time.Time // when the limit's timer started: after the process did (#817)
+			e := c.e
+			e.After = func(d time.Duration) <-chan time.Time { fired = time.Now(); return time.After(d) }
 
-			out, exit, timedOut, err := c.e.RunWithin(t.TempDir(), c.limit, []string{"sh", "-c", "sleep 5 & wait"})
+			out, exit, timedOut, err := e.RunWithin(t.TempDir(), c.limit, []string{"sh", "-c", "sleep 5 & wait"})
 
-			if took := time.Since(start); !timedOut || out != nil || exit != 0 || err != nil || took > 2*time.Second {
+			if took := time.Since(fired); !timedOut || out != nil || exit != 0 || err != nil || took > 2*time.Second {
 				t.Errorf("got %q, exit %d, timed out %v, error %v after %v; want timed out within 2s", out, exit, timedOut, err, took)
 			}
 		})
 	}
 }
 
-// A command that ignores SIGTERM gets SIGKILL 3s later.
+// A command that ignores SIGTERM gets SIGKILL 3s later. The limit fires
+// once the command has set its trap (#817): SIGTERM never comes first.
 func TestRunWithinKillsAfterGrace(t *testing.T) {
 	t.Parallel()
-	start := time.Now()
+	ready := filepath.Join(t.TempDir(), "ready")
+	var fired time.Time
+	e := Exec{After: func(time.Duration) <-chan time.Time {
+		ch := make(chan time.Time)
+		go func() {
+			for {
+				if _, err := os.Stat(ready); err == nil {
+					fired = time.Now()
+					close(ch)
+					return
+				}
+				select {
+				case <-t.Context().Done():
+					return
+				case <-time.After(10 * time.Millisecond):
+				}
+			}
+		}()
+		return ch
+	}}
 
-	_, _, timedOut, _ := Exec{}.RunWithin(t.TempDir(), 100*time.Millisecond, []string{"sh", "-c", "trap '' TERM; sleep 20"})
+	_, _, timedOut, _ := e.RunWithin(t.TempDir(), 100*time.Millisecond, []string{"sh", "-c", "trap '' TERM; : > \"$1\"; sleep 20", "sh", ready})
 
-	if took := time.Since(start); !timedOut || took < 2500*time.Millisecond || took > 10*time.Second {
+	if took := time.Since(fired); !timedOut || took < 2500*time.Millisecond || took > 10*time.Second {
 		t.Errorf("timed out %v after %v, want killed after 0.1s + 3s", timedOut, took)
 	}
 }
