@@ -82,6 +82,7 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 // event is one `go test -json` event.
 type event struct {
 	Action, Package, Test, Output, FailedBuild string
+	ImportPath                                 string  // a build-output event's build, as FailedBuild names it
 	Elapsed                                    float64 // seconds, on pass and fail
 }
 
