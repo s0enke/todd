@@ -228,6 +228,20 @@ func (Go) FailedOutput(stdout []byte) []lang.Failure {
 			out = append(out, lang.Failure{Package: ev.Package, Test: ev.Test, Lines: lines[k]})
 		}
 	}
+	var m struct { // a map run: the units helper's own output
+		Units []struct {
+			Package, Test string
+			Failed        bool
+			Output        []string
+		}
+	}
+	if json.Unmarshal(stdout, &m) == nil {
+		for _, u := range m.Units {
+			if u.Failed {
+				out = append(out, lang.Failure{Package: u.Package, Test: u.Test, Lines: u.Output})
+			}
+		}
+	}
 	return out
 }
 
