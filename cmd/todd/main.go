@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -82,8 +83,10 @@ func hookPre() bool {
 
 	// Claude shim: turn the edit into file + new content, then ask the core.
 	language, root := languageAt(filepath.Dir(in.ToolInput.FilePath))
-	if _, ok := language.(golang.Go); !ok {
-		return true // not in a Go project (per-edit PHP is out of scope, #276): allowed
+	switch language.(type) {
+	case golang.Go, toy.Toy:
+	default:
+		return true // not in a Go or toy project (per-edit PHP is out of scope, #276): allowed
 	}
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return true // docs, config: allowed
@@ -148,6 +151,7 @@ var languages = []struct {
 	language func(root string) lang.Language
 }{
 	{"go.mod", func(string) lang.Language { return golang.Go{} }},
+	{"toy.mod", func(string) lang.Language { return toy.Toy{} }},
 	{"composer.json", func(root string) lang.Language {
 		p := php.New(root)
 		p.Suites = os.Getenv("TODD_PHP_SUITES")

@@ -26,6 +26,10 @@ func (Toy) Classify(path string) lang.Kind {
 	return lang.Other
 }
 
+// Manifest is the file that marks a toy project root, as go.mod marks a
+// Go module (#770).
+func (Toy) Manifest() string { return "toy.mod" }
+
 // TestCommand runs every test of the project root, one record per test for
 // Parse. The limit is not passed on: todd's own run timeout stops it.
 func (Toy) TestCommand(time.Duration) []string {
