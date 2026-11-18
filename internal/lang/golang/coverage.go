@@ -69,7 +69,7 @@ func (Go) NonTests(src []byte) (string, error) {
 			if fn.Doc != nil {
 				start = fn.Doc.Pos()
 			}
-			inTest = inTest || (start <= g.Pos() && g.End() <= fn.End())
+			inTest = inTest || (start <= g.Pos() && g.Pos() < fn.End())
 		}
 		for _, c := range g.List {
 			if !inTest {
