@@ -195,6 +195,12 @@ type PackageTimer interface {
 	PackageTimes(stdout []byte) map[string]PackageTime
 }
 
+// Failure is what a failed unit printed in a run (#802).
+type Failure struct {
+	Package, Test string
+	Lines         []string // its output, in order
+}
+
 // PackageTime is how long a package's tests ran and whether they passed.
 type PackageTime struct {
 	Elapsed time.Duration

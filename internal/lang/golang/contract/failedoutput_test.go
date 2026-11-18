@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -33,9 +34,12 @@ func TestFailedOutputOfARealRun(t *testing.T) {
 
 	got := golang.Go{}.FailedOutput(out)
 	has := func(pkg, test, text string) bool {
-		return slices.ContainsFunc(got[[2]string{pkg, test}], func(l string) bool { return strings.Contains(l, text) })
+		return slices.ContainsFunc(got, func(f lang.Failure) bool {
+			return f.Package == pkg && f.Test == test && slices.ContainsFunc(f.Lines, func(l string) bool { return strings.Contains(l, text) })
+		})
 	}
-	if _, passed := got[[2]string{"example.com/m/a", "TestPasses"}]; passed || !has("example.com/m/a", "TestFails", "want 1, got 2") || !has("example.com/m/b", "TestPanics", "panic: assignment to entry in nil map") {
+	passed := slices.ContainsFunc(got, func(f lang.Failure) bool { return f.Test == "TestPasses" })
+	if passed || !has("example.com/m/a", "TestFails", "want 1, got 2") || !has("example.com/m/b", "TestPanics", "panic: assignment to entry in nil map") {
 		t.Errorf("got %q, want TestFails' message and TestPanics' panic, nothing of TestPasses", got)
 	}
 }

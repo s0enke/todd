@@ -3,11 +3,13 @@ package golang
 import (
 	"reflect"
 	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
-// A failed test, data set or package has its output lines, in order, keyed
-// by package and name like UnitResults (#802); a passed one, or one with no
-// result, has none.
+// A failed test, data set or package has its output lines, in order, by
+// package and name like UnitResults, in the order they failed (#802); a
+// passed one, or one with no result, has none.
 func TestFailedOutput(t *testing.T) {
 	stdout := `{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
 {"Action":"output","Package":"example.com/calc","Test":"TestAdd","Output":"=== RUN   TestAdd\n"}
@@ -24,10 +26,10 @@ not an event
 `
 	got := Go{}.FailedOutput([]byte(stdout))
 
-	want := map[[2]string][]string{
-		{"example.com/calc", "TestSub/neg"}: {"=== RUN   TestSub/neg", "    calc_test.go:9: got 2, want 1"},
-		{"example.com/calc", "TestSub"}:     {"--- FAIL: TestSub (0.00s)"},
-		{"example.com/calc", ""}:            {"FAIL\texample.com/calc\t0.01s"},
+	want := []lang.Failure{
+		{Package: "example.com/calc", Test: "TestSub/neg", Lines: []string{"=== RUN   TestSub/neg", "    calc_test.go:9: got 2, want 1"}},
+		{Package: "example.com/calc", Test: "TestSub", Lines: []string{"--- FAIL: TestSub (0.00s)"}},
+		{Package: "example.com/calc", Lines: []string{"FAIL\texample.com/calc\t0.01s"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
