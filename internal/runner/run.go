@@ -415,6 +415,7 @@ func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.R
 	if err != nil {
 		return 0, "", nil, err
 	}
+	LogFailures(l, c.Exec, stdout)
 	r, cause := l.Parse(stdout)
 	return r, cause, stdout, nil
 }
