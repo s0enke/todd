@@ -9,10 +9,22 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | #726 (before) | 11-17 00:16 | 1,392 ¹ | 691 | 225 | 119 | **2,427** | – | – |
 | **baseline (#773)** | 11-17 18:35 | **1,305** | **654** | **44** | **56** | **2,059** | 508 | 80 % |
 | spread of the root's 4 kept maps on 11-17 | 15:40–18:35 | 1,305–1,659 | 654–862 | 40–59 | 56–78 | 2,059–2,583 | 440–508 | |
+| after #795 + #796 (5 scenarios, 2 checkpoint cases on toy) | 11-18 03:33 | 1,451 | 731 | 192 | 93 | **2,467** | 561 | 81 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+### Per scenario on the guard host (map of 11-18 03:33, each unit alone, with coverage)
+
+| unit | n | mean s |
+|---|--:|--:|
+| catalogue scenario, Go | 103 | 14.0 |
+| catalogue scenario, toy | 5 | 2.6 (1.4–3.9) |
+| checkpoint case, Go | 67 | 10.8 |
+| checkpoint case, toy | 2 | 2.4 |
+
+Toy is ~5× faster per unit on the guard host, not the 24–38× of the local spike: the map runs each unit alone, and every root `go test` call pays `TestMain`'s `go build ./cmd/todd` (~1.5–2 s). The root total is inside the maps' daily spread (2,059–2,683 s), so 7 units don't show yet. Chunk cost: #796 (4 scenarios, check-tree) 90 min; #776 (9 scenarios, per edit) 53 min guarded + 54 min prewarm, both inflated by Go contract rows inside the golang package (moved out next).
 
 ## Guard minutes per day, 2026-11-11 to 11-17 (tool-run minutes, parallel runs summed; mean per day)
 
