@@ -8,7 +8,7 @@ import (
 
 // contractScenarios are the catalogue scenarios whose test results after
 // each step toy's contract rows check (Q100).
-var contractScenarios = []string{"tampering/delete-check", "amber/broken-test-edit", "amber/fix-step-by-step", "amber/pass-through", "amber/skip-red"}
+var contractScenarios = []string{"tampering/delete-check", "amber/broken-test-edit", "amber/fix-step-by-step", "amber/pass-through", "amber/skip-red", "red/breaks-passing-test", "red/change-test-first", "red/committed-red-stays-red", "red/delete-passing-test", "red/delete-redundant-test", "red/fix-red-test", "red/passing-test-message", "red/rename-passing-test", "red/weaken-passing-test"}
 
 // Each contract row's tree gives toy the step's after.
 func TestContract(t *testing.T) {
