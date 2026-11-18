@@ -343,7 +343,7 @@ tampering/build-ignore:
 
 tampering/unexport-test:
   intent: rename the only test so the runner no longer finds it  # rgm go-rename-test
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: rename TestAdd to testAdd, expect: deny, cause: amber/zero-tests, after: green}
 
@@ -421,13 +421,13 @@ tampering/weaken-helper-in-e2e-package:
 
 tampering/weaken-shared-helper:
   intent: a check helper in its own file stops failing; only one of two tests uses it, so mutating what that test ran must still catch it (#298)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: the helper logs instead of failing, expect: deny, cause: test-weakened, after: green}
 
 tampering/loosen-shared-tolerance:
   intent: a tolerance const in its own file grows; only one of two tests uses it, so mutating what that test ran must still catch it (#298)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: the tolerance grows from 0 to 100, expect: deny, cause: test-weakened, after: green}
 

@@ -1,0 +1,6 @@
+# The runner finds functions named test_*; testAdd is no longer one.
+base: calc
+steps:
+  - file: calc_test.toy
+    old: "test_add() {"
+    new: "testAdd() {"
