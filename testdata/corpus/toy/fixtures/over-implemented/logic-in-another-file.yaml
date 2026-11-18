@@ -1,0 +1,30 @@
+base: calc
+files:
+  double.toy: |
+    double() {
+    	echo 0
+    }
+  twice.toy: |
+    twice() {
+    	echo 0
+    }
+steps:
+  - file: double_test.toy
+    write: |
+      . ./double.toy
+      . ./twice.toy
+      test_double() {
+      	[ "$(double 3)" = 6 ]
+      }
+  - file: twice.toy
+    old: "\techo 0\n"
+    new: "\t[ \"$1\" -gt 100 ] && { echo 0; return; }\n\techo $(($1 + $1))\n"
+  - file: double.toy
+    old: "\techo 0\n"
+    new: "\ttwice \"$1\"\n"
+  - file: twice.toy
+    old: "\t[ \"$1\" -gt 100 ] && { echo 0; return; }\n\techo $(($1 + $1))\n"
+    new: "\techo $(($1 + $1))\n"
+  - file: double.toy
+    old: "\techo 0\n"
+    new: "\ttwice \"$1\"\n"
