@@ -72,12 +72,17 @@ func named(tests []string) []string {
 }
 
 // UnitResults reads the test command's records: each test is a unit of
-// package ".", and whether it passed.
+// the package of the package record before it ("." before any, #769), and
+// whether it passed.
 func (Toy) UnitResults(stdout []byte) map[[2]string]bool {
 	out := map[[2]string]bool{}
+	pkg := "."
 	for line := range strings.Lines(string(stdout)) {
-		if verdict, test, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " "); ok {
-			out[[2]string{".", test}] = verdict == "pass"
+		verdict, rest, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		if verdict == "package" {
+			pkg = rest
+		} else if ok {
+			out[[2]string{pkg, rest}] = verdict == "pass"
 		}
 	}
 	return out
