@@ -83,8 +83,10 @@ func hookPre() bool {
 
 	// Claude shim: turn the edit into file + new content, then ask the core.
 	language, root := languageAt(filepath.Dir(in.ToolInput.FilePath))
-	if _, ok := language.(golang.Go); !ok {
-		return true // not in a Go project (per-edit PHP is out of scope, #276): allowed
+	switch language.(type) {
+	case golang.Go, toy.Toy:
+	default:
+		return true // not in a Go or toy project (per-edit PHP is out of scope, #276): allowed
 	}
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return true // docs, config: allowed
