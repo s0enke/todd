@@ -15,6 +15,7 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | same day, map of the tree before #799's root edit | 11-18 05:51 | 1,334 | 657 | 345 | 166 | **2,503** | 660 | 79 % |
 | **after #800 (64 scenarios, 46 checkpoint cases on toy)** ⁴ | 11-18 07:08 | **699** | **350** | 156 | 95 | **1,301** | 665 | 66 % |
 | after #801 (67 scenarios on toy; the 4 red shared-helper ones wait for #784), 2 maps | 11-18 08:20–08:25 | 740–925 | 321–394 | 182–185 | 78–81 | **1,321–1,584** | – | – |
+| after #803 (plumbing: 2 tests on toy, 1 moved down to golang/contract, 1 waits for #769) | 11-18 09:50 | 925 | 394 | **107** (186 before, 09:45 map) | 81 | **1,506** | 678 | 69 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
