@@ -16,10 +16,13 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | **after #800 (64 scenarios, 46 checkpoint cases on toy)** ⁴ | 11-18 07:08 | **699** | **350** | 156 | 95 | **1,301** | 665 | 66 % |
 | after #801 (67 scenarios on toy; the 4 red shared-helper ones wait for #784), 2 maps | 11-18 08:20–08:25 | 740–925 | 321–394 | 182–185 | 78–81 | **1,321–1,584** | – | – |
 | after #803 (plumbing: 2 tests on toy, 1 moved down to golang/contract, 1 waits for #769) | 11-18 09:50 | 925 | 394 | **107** (186 before, 09:45 map) | 81 | **1,506** | 678 | 69 % |
+| after #804 + #805 (the hook knows toy; 9 e2e tests on toy, 3 stay in e2e_test.go) ⁵ | 11-18 12:02 | 742 | 390 | 150 | 3 | **1,286** | 504 | 72 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+⁵ `baseline.py` counts e2e by file (`e2e_test.go`), so the toy e2e tests in `e2e_toy_test.go` land in "plumbing". Plumbing + e2e together: 153 s, against 188 s after #803 (09:50 map). The CI `test` job took 2m36s for #805, against 3m14s (#804). Guard cost of #805: 8 toy e2e tests added (prewarm 21.1 min, guarded 2.7 min), 9 Go e2e tests removed (prewarm 20.6 min, guarded 4.6 min). #804 (the hook knows toy, 8 guarded edits) cost about 40 min, most of it the e2e wiring test's prewarm (11.5 min).
 
 ⁴ First row where the move shows in the root total: −37 % against the baseline (2,059 s), −41 % against the same-day map before #800's root edit (2,215 s, 07:00). Per unit, unchanged: Go 13.1 s per catalogue scenario and 11.0 s per checkpoint case, toy 1.9 s and 2.1 s. Left on Go at root: 44 catalogue scenarios and 23 checkpoint cases, 829 s of the 1,301. The CI `test` job took 2m51s for #800, against 3m57s (#798) and 4m03s (#799). Chunk cost for #800, 48 scenarios in one root edit: 11.5 min (toy contract list), 40.4 min (root prewarm), 7.9 min (guarded root edit), about 60 min in all. #799 moved 2 in about 71 min, and #776 moved 9 in about 107 min. A root edit costs about the same whatever its size (mutation pass 1 dominates, 1,588–1,661 s), so bundle chunks. The prewarm's coverage map of the edited tree fell from 501 s (#799) to 210 s (#800).
 
