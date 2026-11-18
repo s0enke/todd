@@ -22,6 +22,9 @@ type Exec struct {
 	// Until is the deadline from the start of the check; zero outside one.
 	Until time.Time
 	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
+	// After is the limit's timer, time.After if nil: a test fires it on an
+	// event (#817). The kill grace stays on the real clock.
+	After func(time.Duration) <-chan time.Time
 }
 
 // Run runs a test command like runWithin, the watchdog grace on top of
@@ -61,9 +64,13 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	}
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
+	after := time.After
+	if c.After != nil {
+		after = c.After
+	}
 	select {
 	case <-done:
-	case <-time.After(limit):
+	case <-after(limit):
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-done:
