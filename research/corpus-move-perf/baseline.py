@@ -50,10 +50,15 @@ def root_layers(root, since):
 
 # ---------- maps ----------
 def units_by_pkg(path):
+    # Maps since 11-18 hold some units twice (same package and test, two runs);
+    # count each unit once, at the mean of its entries.
     u = json.load(open(path))['Map']['Units']
-    by = collections.defaultdict(list)
+    seen = collections.defaultdict(list)
     for x in u:
-        by[x['Package']].append((x['Test'].split('/'), x['Elapsed'] / 1e9))
+        seen[(x['Package'], x['Test'])].append(x['Elapsed'] / 1e9)
+    by = collections.defaultdict(list)
+    for (p, t), es in seen.items():
+        by[p].append((t.split('/'), sum(es) / len(es)))
     return by
 
 def newest_map(root):
