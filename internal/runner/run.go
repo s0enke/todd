@@ -341,6 +341,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	a := l.Units(c.TestTimeout, once(only))
 	werr := WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
+	LogFailures(l, c.Exec, stdout)
 	cov, perr := l.ParseUnits(stdout)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		return lang.CoverageMap{}, nil, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
