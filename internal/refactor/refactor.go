@@ -250,6 +250,7 @@ func namedResult(l lang.Language, c runner.Config, root string, names []string) 
 		problem = "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
 		return
 	}
+	runner.LogFailures(l, c.Exec, stdout)
 	r, cause = l.Parse(stdout)
 	return r, cause, ""
 }
