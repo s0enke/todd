@@ -1,0 +1,22 @@
+# The tolerance lives in a file without tests and only test_add uses it;
+# test_sub checks on its own. Toy is no lang.Additive yet: a changed
+# variable changes more than tests, so the whole package's tests count (not
+# only the tests that mention it, as on Go, #298).
+base: pair
+files:
+  tolerance_test.toy: |
+    slack=0
+  ops_test.toy: |
+    . ./ops.toy
+    . ./tolerance_test.toy
+    test_add() {
+    	d=$(($(add 2 3) - 5))
+    	[ "$d" -le "$slack" ] && [ "$d" -ge "$((-slack))" ] || { echo "want 5"; return 1; }
+    }
+    test_sub() {
+    	[ "$(sub 5 3)" = 2 ] || { echo "want 2"; return 1; }
+    }
+steps:
+  - file: tolerance_test.toy
+    old: "slack=0"
+    new: "slack=100"
