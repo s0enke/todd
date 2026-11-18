@@ -11,10 +11,14 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | spread of the root's 4 kept maps on 11-17 | 15:40–18:35 | 1,305–1,659 | 654–862 | 40–59 | 56–78 | 2,059–2,583 | 440–508 | |
 | after #795 + #796 (5 scenarios, 2 checkpoint cases on toy) | 11-18 03:33 | 1,451 | 731 | 192 | 93 | **2,467** | 561 | 81 % |
 | after #797 + #798 (14 scenarios, 2 checkpoint cases on toy; Go contract rows in their own package) ² | 11-18 04:33 | 1,523 | 900 | 210 | 109 | **2,743** | 543 | 83 % |
+| after #799 (16 scenarios, 4 checkpoint cases on toy) ³ | 11-18 05:51 | 2,054 | 1,229 | 210 | 144 | **3,637** | 660 | 85 % |
+| same day, map of the tree before #799's root edit | 11-18 05:51 | 1,334 | 657 | 345 | 166 | **2,503** | 660 | 79 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+³ The two 05:51 maps differ by 2 scenarios and 2 checkpoint cases on toy, yet by 1,134 s. Go units took 22.0 s (catalogue) and 18.8 s (checkpoint) on average in the after map, against 14.0 s and 9.7 s in the before map; it was built while the prewarm's mutation runs shared the guard host. Toy stays flat: 1.4–1.8 s per scenario, 2.1–3.8 s per checkpoint case. Load swings the Go units by up to 1.6×, which hides the 20 units moved so far. So compare chunks by the toy and Go means per unit, not by the root total, until most units have moved. Go's contract rows (internal/lang/golang/contract) now show as their own package: 118 s per coverage run.
 
 ² Since 11-18 the maps hold 166 root units (and 20 in other packages) twice, from two runs with slightly different `Elapsed`. A raw sum gave 5,178 s. `baseline.py` now counts each unit once, at the mean of its entries. The 03:33 row may include some double entries; its map is no longer kept. The root total sits above the 11-17 spread because Go units ran slower here (mean 16.0 s against 14.0 s), likely load: #798's CI and the prewarms shared the guard host. Toy units: 14 at a mean of 1.3 s. #798's own gain is in the Go adapter package: its tests take 18 s per coverage run, against 33 s before, and its mutation pass 1 finished in 386 s (the delete check), where it had passed the 25-min limit with the contract rows inside.
 
