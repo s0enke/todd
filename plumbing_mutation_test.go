@@ -55,7 +55,7 @@ const toyCalcGreen = "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $
 // A production edit's mutants run only the tests that ran their code, per
 // the coverage map after the edit (#496): test_sub, not test_add. The exec
 // prefix logs the tests each mutation run gets.
-func TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCodeOnToy(t *testing.T) {
+func TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
 	t.Parallel()
 	dir := toyFixture(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyCalcTest})
 	log := filepath.Join(t.TempDir(), "mutated.log")
@@ -83,7 +83,7 @@ func TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCodeOnToy(t *testing.T
 // The same production edit to green checked twice (#350): the second
 // check takes each mutation-tool call's stored report, so the tool does
 // not run, and gives the same verdict.
-func TestProdEditTwiceReusesMutationReportsOnToy(t *testing.T) {
+func TestProdEditTwiceReusesMutationReports(t *testing.T) {
 	t.Parallel()
 	dir := toyFixture(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyCalcTest})
 	path := filepath.Join(t.TempDir(), "marks")
