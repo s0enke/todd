@@ -13,10 +13,13 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | after #797 + #798 (14 scenarios, 2 checkpoint cases on toy; Go contract rows in their own package) ² | 11-18 04:33 | 1,523 | 900 | 210 | 109 | **2,743** | 543 | 83 % |
 | after #799 (16 scenarios, 4 checkpoint cases on toy) ³ | 11-18 05:51 | 2,054 | 1,229 | 210 | 144 | **3,637** | 660 | 85 % |
 | same day, map of the tree before #799's root edit | 11-18 05:51 | 1,334 | 657 | 345 | 166 | **2,503** | 660 | 79 % |
+| **after #800 (64 scenarios, 46 checkpoint cases on toy)** ⁴ | 11-18 07:08 | **699** | **350** | 156 | 95 | **1,301** | 665 | 66 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+⁴ First row where the move shows in the root total: −37 % against the baseline (2,059 s), −41 % against the same-day map before #800's root edit (2,215 s, 07:00). Per unit, unchanged: Go 13.1 s per catalogue scenario and 11.0 s per checkpoint case, toy 1.9 s and 2.1 s. Left on Go at root: 44 catalogue scenarios and 23 checkpoint cases, 829 s of the 1,301. The CI `test` job took 2m51s for #800, against 3m57s (#798) and 4m03s (#799). Chunk cost for #800, 48 scenarios in one root edit: 11.5 min (toy contract list), 40.4 min (root prewarm), 7.9 min (guarded root edit), about 60 min in all. #799 moved 2 in about 71 min, and #776 moved 9 in about 107 min. A root edit costs about the same whatever its size (mutation pass 1 dominates, 1,588–1,661 s), so bundle chunks. The prewarm's coverage map of the edited tree fell from 501 s (#799) to 210 s (#800).
 
 ³ The two 05:51 maps differ by 2 scenarios and 2 checkpoint cases on toy, yet by 1,134 s. Go units took 22.0 s (catalogue) and 18.8 s (checkpoint) on average in the after map, against 14.0 s and 9.7 s in the before map; it was built while the prewarm's mutation runs shared the guard host. Toy stays flat: 1.4–1.8 s per scenario, 2.1–3.8 s per checkpoint case. Load swings the Go units by up to 1.6×, which hides the 20 units moved so far. So compare chunks by the toy and Go means per unit, not by the root total, until most units have moved. Go's contract rows (internal/lang/golang/contract) now show as their own package: 118 s per coverage run.
 
