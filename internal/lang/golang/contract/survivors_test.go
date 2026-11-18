@@ -1,4 +1,4 @@
-package check
+package contract
 
 import (
 	"os"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -21,12 +22,15 @@ import (
 // denies as over-implemented, the real mutation tool must leave a mutant on
 // a changed line. No binary, no test runs before and after.
 func TestOverImplementedSurvivors(t *testing.T) {
-	corpus := filepath.Join("..", "..", "testdata", "corpus")
+	dir, err := corpus.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var catalogue map[string]struct {
 		Languages []string
 		Steps     []struct{ Expect, Cause, Pending string }
 	}
-	readCorpus(t, filepath.Join(corpus, "catalogue.yaml"), &catalogue)
+	readCorpus(t, filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	var ids []string
 	for id, sc := range catalogue {
 		if strings.HasPrefix(id, "over-implemented/") && (len(sc.Languages) == 0 || slices.Contains(sc.Languages, "go")) {
@@ -42,17 +46,17 @@ func TestOverImplementedSurvivors(t *testing.T) {
 				Files map[string]string
 				Steps []struct{ File, Old, New, Append, Write string }
 			}
-			readCorpus(t, filepath.Join(corpus, "go", "fixtures", id+".yaml"), &fx)
+			readCorpus(t, filepath.Join(dir, "go", "fixtures", id+".yaml"), &fx)
 			var base struct{ Files map[string]string }
-			readCorpus(t, filepath.Join(corpus, "go", "base", fx.Base+".yaml"), &base)
+			readCorpus(t, filepath.Join(dir, "go", "base", fx.Base+".yaml"), &base)
 			for name, content := range fx.Files {
 				base.Files[name] = content
 			}
-			dir := fixture.Committed(t, base.Files)
+			root := fixture.Committed(t, base.Files)
 			l := golang.Go{}
 			for i, step := range catalogue[id].Steps {
 				ch := fx.Steps[i]
-				old, _ := os.ReadFile(filepath.Join(dir, ch.File))
+				old, _ := os.ReadFile(filepath.Join(root, ch.File))
 				content := ch.Write
 				switch {
 				case ch.Append != "":
@@ -61,12 +65,12 @@ func TestOverImplementedSurvivors(t *testing.T) {
 					content = strings.Replace(string(old), ch.Old, ch.New, 1)
 				}
 				if step.Expect == "deny" && step.Cause == "over-implemented" && step.Pending == "" {
-					if n := survivorsOnChangedLines(t, l, dir, ch.File, content); n == 0 {
+					if n := survivorsOnChangedLines(t, l, root, ch.File, content); n == 0 {
 						t.Errorf("step %d: no mutant survives on a changed line, want at least one", i+1)
 					}
 				}
 				if step.Expect == "allow" {
-					fixture.WriteFile(t, filepath.Join(dir, ch.File), content)
+					fixture.WriteFile(t, filepath.Join(root, ch.File), content)
 				}
 			}
 		})
@@ -75,6 +79,8 @@ func TestOverImplementedSurvivors(t *testing.T) {
 
 // survivorsOnChangedLines counts the mutants the mutated packages' own tests
 // leave on production lines changed since HEAD, with file set to content.
+// GOFLAGS is cleared: the coverage map sets -cover for the tests' own
+// builds, never for the tools (#166).
 func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content string) int {
 	t.Helper()
 	scope, problem := cycle.ScopeOf(l, root, cycle.Rev("HEAD"), file, content)
@@ -87,7 +93,7 @@ func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content stri
 		if target.Whole {
 			names = nil
 		}
-		survivors, problem := mutation.Set(l, l, runner.LoadConfig(), l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
+		survivors, problem := mutation.Set(l, l, runner.ConfigFrom([]string{"GOFLAGS="}), l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
 		if problem != "" {
 			t.Fatal(problem)
 		}
