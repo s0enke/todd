@@ -195,6 +195,14 @@ type PackageTimer interface {
 	PackageTimes(stdout []byte) map[string]PackageTime
 }
 
+// FailureOutput is an adapter that reads what each failed unit printed, so
+// a deny leaves it behind (#802).
+type FailureOutput interface {
+	// FailedOutput reads the test command's stdout: each failed unit's
+	// output, by package and test like UnitResults.
+	FailedOutput(stdout []byte) []Failure
+}
+
 // Failure is what a failed unit printed in a run (#802).
 type Failure struct {
 	Package, Test string
