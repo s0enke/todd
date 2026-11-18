@@ -48,8 +48,9 @@ type CoverageMap struct {
 	Units    []Unit
 	Embedded []string
 	// Packages is every package the map has units of, or the last run
-	// listed: package -> its dir, relative to the root (#821). A run lists
-	// every package of the project it knows, one without tests too.
+	// listed: package -> its dir, relative to the root (#821). Go's runs
+	// list every package, one without tests too; PHP's only the classes
+	// that ran.
 	Packages map[string]string
 }
 

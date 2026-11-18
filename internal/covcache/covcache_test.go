@@ -698,8 +698,8 @@ func TestMerge(t *testing.T) {
 }
 
 // Merge keeps the packages, and adds the ones the re-run found (#211):
-// without them a changed test file rebuilds the whole map. A re-run lists
-// every package of the project (#821).
+// without them a changed test file rebuilds the whole map. A Go re-run
+// lists every package via go list (#821).
 func TestMergeKeepsPackages(t *testing.T) {
 	old := cached().Map
 	rerun := lang.CoverageMap{Packages: map[string]string{"calc/sub": "sub", "calc/two": "two"}}
