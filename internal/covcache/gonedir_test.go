@@ -1,0 +1,28 @@
+package covcache
+
+import (
+	"slices"
+	"testing"
+)
+
+// A package of the map whose dir has no file in the tree now runs no more
+// (#823): go test fails on a package that is gone, and the map may be one
+// from before it went.
+func TestStaleLeavesOutAGonePackage(t *testing.T) {
+	was := cached()
+	was.Map.Embedded = []string{"README"} // every package of the map re-runs whole
+	was.Map.Packages["calc/gone"] = "gone"
+	now := cached().Tree
+	now.Files["README"] = "r2"
+
+	stale, all := Stale(was, now)
+
+	var got []string
+	for _, u := range stale {
+		got = append(got, u.Package+":"+u.Test)
+	}
+	slices.Sort(got)
+	if want := []string{"calc/sub:", "calc:"}; all || !slices.Equal(got, want) {
+		t.Errorf("stale %v, all %v; want %v", got, all, want)
+	}
+}
