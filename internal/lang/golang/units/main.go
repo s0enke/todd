@@ -45,6 +45,7 @@ type unit struct {
 	dir, binary   string
 	sets          []string // its data sets: direct subtests that ran
 	gone          bool     // no test of its name ran: a listed data set no test has any more
+	Output        []string `json:",omitempty"` // what it printed, if it failed (#802)
 }
 
 func main() {
@@ -262,9 +263,12 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	names := map[string]bool{}
 	dec := json.NewDecoder(bytes.NewReader(events))
 	for dec.More() {
-		var e struct{ Action, Test string }
+		var e struct{ Action, Test, Output string }
 		if err := dec.Decode(&e); err != nil {
 			return fmt.Errorf("test2json %s %s: %w", u.Package, u.Test, err)
+		}
+		if u.Failed && e.Action == "output" {
+			u.Output = append(u.Output, strings.TrimSuffix(e.Output, "\n"))
 		}
 		if e.Action == "run" {
 			names[e.Test] = true
