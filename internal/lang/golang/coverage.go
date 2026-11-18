@@ -59,9 +59,7 @@ func (Go) NonTests(src []byte) (string, error) {
 			tests = append(tests, d.(*ast.FuncDecl))
 			continue
 		}
-		if err := printer.Fprint(&b, fset, d); err != nil {
-			return "", err
-		}
+		_ = printer.Fprint(&b, fset, d) // a parsed declaration always prints, and a strings.Builder never fails a write
 		b.WriteString("\n")
 	}
 	for _, g := range f.Comments {
