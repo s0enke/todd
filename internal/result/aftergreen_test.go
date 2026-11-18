@@ -48,7 +48,17 @@ func TestAfterGreen(t *testing.T) {
 			var l lang.Language = toyCanned{dirty: c.dirty, all: toyGreen, cov: c.cov, log: log}
 			conf := config()
 			if c.hangs {
-				l, conf.Until = toySlow{toyCanned{dirty: c.dirty, log: log}}, time.Now().Add(time.Second) // the check's deadline kills it, not the watchdog grace
+				// Only the map run times out, and always after the dirty run (#817).
+				mapping := new(bool)
+				l = toyMapTimesOut{toyCanned{dirty: c.dirty, log: log}, mapping}
+				conf.After = func(d time.Duration) <-chan time.Time {
+					if !*mapping {
+						return time.After(d)
+					}
+					fired := make(chan time.Time)
+					close(fired)
+					return fired
+				}
 			}
 
 			s, problem := AfterGreen(l, conf, root, map[string]string{c.file: c.content})
@@ -87,4 +97,17 @@ func TestAfterGreenProblems(t *testing.T) {
 			}
 		})
 	}
+}
+
+// toyMapTimesOut is toyCanned whose coverage map run never ends by
+// itself: its Units marks that the map run starts, so a test's limit timer
+// can fire on that event rather than on the wall clock (#817).
+type toyMapTimesOut struct {
+	toyCanned
+	mapping *bool
+}
+
+func (k toyMapTimesOut) Units(time.Duration, []lang.Unit) *lang.Analysis {
+	*k.mapping = true
+	return &lang.Analysis{Argv: []string{"sleep", "30"}}
 }
