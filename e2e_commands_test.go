@@ -22,7 +22,7 @@ func toyAddTest(cond string) string {
 
 // The hook judges a toy project through the binary (#770), as a Go one: a
 // production edit on a green tree that breaks its test is denied.
-func TestProdEditDeniedWhileAllTestsPassOnToy(t *testing.T) {
+func TestProdEditDeniedWhileAllTestsPass(t *testing.T) {
 	t.Parallel()
 	dir := toyFixture(t, map[string]string{
 		"toy.mod":       "",
@@ -40,7 +40,7 @@ func TestProdEditDeniedWhileAllTestsPassOnToy(t *testing.T) {
 
 // A production edit on red that adds code no test demands is denied through
 // the hook (#139). The scenarios are in the corpus (over-implemented/*).
-func TestOverImplementedEditThroughHookOnToy(t *testing.T) {
+func TestOverImplementedEditDeniedThroughHook(t *testing.T) {
 	t.Parallel()
 	dir := toyFixture(t, map[string]string{
 		"toy.mod":       "",
@@ -62,7 +62,7 @@ func TestOverImplementedEditThroughHookOnToy(t *testing.T) {
 // Amber: tests fail, but not on an assertion. A test file that does not
 // build lets a production edit pass through (#76). The other amber cases
 // are unit tests: judge TestTransition, toy TestParse (#139).
-func TestProdEditWhileAmberOnToy(t *testing.T) {
+func TestProdEditAllowedWhileAmber(t *testing.T) {
 	t.Parallel()
 	dir := toyFixture(t, map[string]string{
 		"toy.mod":       "",
@@ -79,7 +79,7 @@ func TestProdEditWhileAmberOnToy(t *testing.T) {
 }
 
 // A test edit is checked in a shadow copy: it must lead to red.
-func TestTestEditOnToy(t *testing.T) {
+func TestTestEditThroughHook(t *testing.T) {
 	t.Parallel()
 	green := toyAddTest(`[ "$(add 2 3)" = 5 ]`)
 	cases := []struct {
@@ -110,7 +110,7 @@ func TestTestEditOnToy(t *testing.T) {
 }
 
 // TODD_EXEC is put in front of the test command (e.g. docker compose run).
-func TestExecPrefixOnToy(t *testing.T) {
+func TestExecPrefixWrapsTheTestCommand(t *testing.T) {
 	t.Parallel()
 	// Fails on an assertion only when the prefix set the env var.
 	dir := toyFixture(t, map[string]string{
@@ -130,7 +130,7 @@ func TestExecPrefixOnToy(t *testing.T) {
 
 // todd result prints the test result of a project, classified as the hooks
 // do, without touching the project. The classes are toy's TestParse's.
-func TestResultOnToy(t *testing.T) {
+func TestResultPrintsTheClassifiedResult(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, testFile, result, cause string }{
 		{"green", toyAddTest(`[ "$(add 2 3)" = 5 ]`), "green", ""},
@@ -155,7 +155,7 @@ func TestResultOnToy(t *testing.T) {
 
 // todd check judges one proposed file change, harness-free: the new content
 // comes on stdin, the verdict goes to stdout as JSON.
-func TestCheckOnToy(t *testing.T) {
+func TestCheckJudgesOneFileChange(t *testing.T) {
 	t.Parallel()
 	green, red := toyAddTest(`[ "$(add 2 3)" = 5 ]`), toyAddTest(`[ "$(add 2 3)" = 6 ]`)
 	for _, c := range []struct {
@@ -195,7 +195,7 @@ func TestCheckOnToy(t *testing.T) {
 // todd check-tree judges a checkpoint (#276): the working tree against a
 // base tree-ish. The verdict goes to stdout as JSON, the exit code says
 // allow (0), deny (1) or todd's own error (2).
-func TestCheckTreeOnToy(t *testing.T) {
+func TestCheckTreeJudgesTheWorkingTree(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name, testFile, base, verdict, cause string
@@ -225,7 +225,7 @@ func TestCheckTreeOnToy(t *testing.T) {
 // todd check-tree <base> <tree-ish> judges that tree, e.g. the staged one for
 // a pre-commit hook (#280): not the unstaged edits. The exec prefix still
 // sees the project root, and the project stays as it was.
-func TestCheckTreeStagedOnToy(t *testing.T) {
+func TestCheckTreeJudgesTheStagedTree(t *testing.T) {
 	t.Parallel()
 	test := toyAddTest(`[ "$(add 2 3)" = 5 ]`)
 	dir := toyFixture(t, map[string]string{"toy.mod": "", "calc.toy": toyAdd, "calc_test.toy": test})
