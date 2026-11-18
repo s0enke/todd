@@ -73,7 +73,7 @@ func named(tests []string) []string {
 
 // UnitResults reads the test command's records: each test is a unit of
 // the package of the package record before it ("." before any, #769), and
-// whether it passed.
+// whether it passed. A package that does not build is (package, "") false.
 func (Toy) UnitResults(stdout []byte) map[[2]string]bool {
 	out := map[[2]string]bool{}
 	pkg := "."
@@ -81,6 +81,8 @@ func (Toy) UnitResults(stdout []byte) map[[2]string]bool {
 		verdict, rest, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		if verdict == "package" {
 			pkg = rest
+		} else if verdict == "build-failed" {
+			out[[2]string{pkg, ""}] = false
 		} else if ok {
 			out[[2]string{pkg, rest}] = verdict == "pass"
 		}
