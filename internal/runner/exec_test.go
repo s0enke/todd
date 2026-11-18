@@ -170,6 +170,14 @@ func TestRunWithinLogsRun(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := Exec{Metrics: filepath.Join(t.TempDir(), "metrics.jsonl"), Log: filepath.Join(t.TempDir(), "log.jsonl")}
+			e.After = func(time.Duration) <-chan time.Time { // the limit fires only for the timeout row (#829)
+				if !c.timedOut {
+					return nil // never: a slow start is no timeout
+				}
+				fired := make(chan time.Time)
+				close(fired)
+				return fired
+			}
 
 			_, _, _, _ = e.RunWithin(c.dir, 200*time.Millisecond, []string{"sh", "-c", c.script})
 
