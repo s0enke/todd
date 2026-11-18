@@ -86,7 +86,7 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 		}
 		// ponytail: the worktree is ours; a failed write leaves the base's
 		// version of f for the next file's check.
-		_ = os.WriteFile(filepath.Join(base, f), []byte(tests[f]), 0o644)
+		_ = os.WriteFile(filepath.Join(base, f), []byte(tests[f]), os.ModePerm)
 	}
 	return verdict
 }
