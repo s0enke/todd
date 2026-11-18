@@ -604,13 +604,13 @@ func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 		fresh[[2]string{u.Package, u.Test}] = true
 	}
 	m := lang.CoverageMap{Embedded: old.Embedded, Packages: map[string]string{}}
-	maps.Copy(m.Packages, old.Packages)
-	maps.Copy(m.Packages, rerun.Packages)
 	for _, u := range old.Units {
 		if !fresh[[2]string{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)
+			m.Packages[u.Package] = old.Packages[u.Package] // a package with units stays (#821)
 		}
 	}
+	maps.Copy(m.Packages, rerun.Packages)
 	m.Units = append(m.Units, rerun.Units...)
 	return m
 }
