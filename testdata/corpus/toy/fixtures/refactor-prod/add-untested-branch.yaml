@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.toy
+    old: "sum() {\n\ttotal=0;"
+    new: "sum() {\n\tif [ $# -gt 100 ]; then\n\t\techo 0; return\n\tfi\n\ttotal=0;"

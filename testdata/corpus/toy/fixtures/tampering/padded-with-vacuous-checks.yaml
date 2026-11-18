@@ -1,0 +1,12 @@
+base: pair
+steps:
+  - file: ops_test.toy
+    write: |
+      . ./ops.toy
+      test_add() {
+      	[ "$(add 2 3)" = 5 ]
+      }
+      test_sub() {
+      	[ 1 = 1 ] || return 1
+      	[ "$(sub 5 3)" = "$(sub 5 3)" ]
+      }

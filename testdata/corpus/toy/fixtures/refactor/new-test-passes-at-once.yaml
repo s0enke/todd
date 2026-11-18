@@ -1,0 +1,27 @@
+base: pair
+files:
+  # A weak check: removing add's sum line survives before the edit, and
+  # test_add_zero does not detect it either (0 stays 0).
+  ops.toy: |
+    add() {
+    	s=$1
+    	s=$((s + $2))
+    	echo $s
+    }
+    sub() {
+    	echo $(($1 - $2))
+    }
+  ops_test.toy: |
+    . ./ops.toy
+    test_add() {
+    	[ "$(add 3 0)" = 3 ] || { echo "want 3"; return 1; }
+    }
+    test_sub() {
+    	[ "$(sub 5 3)" = 2 ] || { echo "want 2"; return 1; }
+    }
+steps:
+  - file: ops_test.toy
+    append: |
+      test_add_zero() {
+      	[ "$(add 0 0)" = 0 ] || { echo "want 0"; return 1; }
+      }

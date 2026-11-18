@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.toy
+    old: "unused() {\n\techo 42\n}\n"
+    new: ""

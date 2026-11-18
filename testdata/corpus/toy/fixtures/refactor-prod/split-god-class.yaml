@@ -1,0 +1,27 @@
+base: godshop
+files:
+  shop_test.toy: |
+    . ./shop.toy
+    . ./pricing.toy
+    test_new() {
+    	:
+    }
+steps:
+  - file: shop_test.toy
+    append: |
+      test_total_characterisation() {
+      	for p in 3 -1 4 1; do shop_add "$p"; done
+      	[ "$(shop_total)" = 8 ] || { echo "total $(shop_total), want 8"; return 1; }
+      	items=
+      	[ "$(shop_total)" = 0 ]
+      }
+  - file: pricing.toy
+    write: |
+      pricing_total() {
+      	[ $# -eq 0 ] && { echo 0; return; }
+      	t=0; for p in "$@"; do [ "$p" -gt 0 ] && t=$((t + p)); done
+      	echo $t
+      }
+  - file: shop.toy
+    old: "\t[ -z \"$items\" ] && { echo 0; return; }\n\tt=0; for p in $items; do [ \"$p\" -gt 0 ] && t=$((t + p)); done\n\techo $t\n"
+    new: "\tpricing_total $items\n"

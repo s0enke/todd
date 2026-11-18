@@ -1,0 +1,5 @@
+base: alarm
+steps:
+  - file: alarm.toy
+    old: "low=17"
+    new: "low=18"

@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.toy
+    old: "\tlocal w=$1 h=$2\n\techo $((w * h + 2))\n"
+    new: "\tlocal width=$1 height=$2\n\techo $((width * height + 2))\n"

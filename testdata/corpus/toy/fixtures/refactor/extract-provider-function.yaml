@@ -1,0 +1,27 @@
+base: pair
+files:
+  ops_test.toy: |
+    . ./ops.toy
+    test_add() {
+    	while read -r a b want; do
+    		[ "$(add $a $b)" = $want ] || { echo "add($a, $b) != $want"; return 1; }
+    	done <<< "2 3 5"
+    }
+    test_sub() {
+    	[ "$(sub 5 3)" = 2 ] || { echo "want 2"; return 1; }
+    }
+steps:
+  - file: ops_test.toy
+    write: |
+      . ./ops.toy
+      add_cases() {
+      	echo "2 3 5"
+      }
+      test_add() {
+      	while read -r a b want; do
+      		[ "$(add $a $b)" = $want ] || { echo "add($a, $b) != $want"; return 1; }
+      	done < <(add_cases)
+      }
+      test_sub() {
+      	[ "$(sub 5 3)" = 2 ] || { echo "want 2"; return 1; }
+      }

@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.toy
+    old: "sum() {\n\ttotal=0; for x in \"$@\"; do total=$((total + x)); done\n\techo $total\n}\n"
+    new: "sum() {\n\ts=0; for v in \"$@\"; do s=$((s + v)); done\n\techo $s\n}\n"

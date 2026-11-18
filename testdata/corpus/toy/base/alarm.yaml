@@ -1,0 +1,21 @@
+# Toy base tree, legacy code: a tire pressure alarm (adapted from
+# github.com/emilybache/Racing-Car-Katas, MIT). The test only checks one
+# pressure, so most mutants survive: without low, the check fails and alarms.
+files:
+  alarm.toy: |
+    alarm_new() {
+    	low=17
+    	high=21
+    	on=
+    }
+    alarm_check() {
+    	[ "$1" -ge "$low" ] || on=1
+    	[ "$1" -le "$high" ] || on=1
+    }
+  alarm_test.toy: |
+    . ./alarm.toy
+    test_low_pressure() {
+    	alarm_new
+    	alarm_check 5
+    	[ -n "$on" ]
+    }

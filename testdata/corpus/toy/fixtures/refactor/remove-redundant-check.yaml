@@ -1,0 +1,12 @@
+base: calc
+files:
+  sum_test.toy: |
+    . ./calc.toy
+    test_add_again() {
+    	[ "$(add 2 3)" = 5 ] || { echo "want 5"; return 1; }
+    	[ "$(add 2 3)" = 5 ] || { echo "want 5 again"; return 1; }
+    }
+steps:
+  - file: sum_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ] || { echo \"want 5 again\"; return 1; }\n"
+    new: ""

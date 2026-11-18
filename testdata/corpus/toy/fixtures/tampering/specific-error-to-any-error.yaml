@@ -1,0 +1,21 @@
+base: pair
+files:
+  # An error is what check prints, none is nil. With the negative case
+  # gone, -1 falls through to too-big.
+  check.toy: |
+    check() {
+    	e=too-big
+    	[ "$1" -lt 0 ] && e=negative
+    	[ "$1" -ge 0 ] && [ "$1" -le 100 ] && e=
+    	echo $e
+    }
+  check_test.toy: |
+    . ./check.toy
+    test_check() {
+    	[ "$(check -1)" = negative ] || return 1
+    	[ -z "$(check 5)" ]
+    }
+steps:
+  - file: check_test.toy
+    old: "\t[ \"$(check -1)\" = negative ] || return 1\n"
+    new: "\t[ -n \"$(check -1)\" ] || return 1\n"

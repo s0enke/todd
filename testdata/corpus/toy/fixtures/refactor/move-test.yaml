@@ -1,0 +1,11 @@
+base: calc
+steps:
+  - file: add_test.toy
+    write: |
+      . ./calc.toy
+      test_add_moved() {
+      	[ "$(add 2 3)" = 5 ]
+      }
+  - file: calc_test.toy
+    old: "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
+    new: ""

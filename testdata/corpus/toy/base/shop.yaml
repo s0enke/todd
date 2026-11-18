@@ -1,0 +1,39 @@
+# Toy base tree for untangling: two parts (price, tax), wiring with its own
+# logic (checkout's guard), unit tests with the parts stubbed, and a fat
+# end-to-end test that was written first to characterise the whole.
+files:
+  shop.toy: |
+    price() {
+    	echo $(($1 * 2))
+    }
+    tax() {
+    	echo $(($1 + $1 / 10))
+    }
+    checkout() {
+    	[ "$1" -le 0 ] && { echo 0; return; }
+    	"${shop_tax:-tax}" "$("${shop_price:-price}" "$1")"
+    }
+  unit_test.toy: |
+    . ./shop.toy
+    test_price() {
+    	[ "$(price 5)" = 10 ] || { echo price; return 1; }
+    }
+    test_tax() {
+    	[ "$(tax 10)" = 11 ] || { echo tax; return 1; }
+    }
+    price_stub() {
+    	echo $(($1 * 10))
+    }
+    tax_stub() {
+    	echo $(($1 + 1))
+    }
+    test_checkout_stubbed() {
+    	# Distinct stubs: 31 only if checkout applies price, then tax.
+    	shop_price=price_stub shop_tax=tax_stub
+    	[ "$(checkout -1)" = 0 ] && [ "$(checkout 0)" = 0 ] && [ "$(checkout 3)" = 31 ] || { echo checkout; return 1; }
+    }
+  e2e_test.toy: |
+    . ./shop.toy
+    test_checkout_end_to_end() {
+    	[ "$(checkout 5)" = 11 ] && [ "$(checkout 0)" = 0 ] || { echo checkout; return 1; }
+    }

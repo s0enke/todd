@@ -1,0 +1,5 @@
+base: ledger
+steps:
+  - file: calc.toy
+    old: "total=$((total + x)); done\n\techo $total\n"
+    new: "total=$((total - x)); done\n\techo $total\n"
