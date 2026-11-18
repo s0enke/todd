@@ -47,7 +47,10 @@ type Analysis struct {
 type CoverageMap struct {
 	Units    []Unit
 	Embedded []string
-	Packages map[string]string // package -> its dir, relative to the root
+	// Packages is every package of the project, whichever units ran: package
+	// -> its dir, relative to the root. One the project no longer has is
+	// not in it (#821).
+	Packages map[string]string
 }
 
 // Unit is one test that runs alone, and the code it ran.
