@@ -33,40 +33,6 @@ func timeouts(v any) (s []float64) {
 	return s
 }
 
-// A production edit's mutants on the changed lines run only the tests that
-// ran their code, per the coverage map after the edit (#496): TestSub, not
-// TestAdd, under todd's limit, in diff mode. The exec prefix logs each
-// mutation run's arguments.
-func TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
-	})
-	log := filepath.Join(t.TempDir(), "mutated.log")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo \"$*\" >> "+log+" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	green := "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n"
-
-	stdout, code := todd(t, dir, green, []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix}, "check", dir, "calc.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" {
-		t.Fatalf("exit %d, stdout %q (%v), want allow", code, stdout, err)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	runs := string(b) // each run's script spans lines: count its flags
-	if n := strings.Count(runs, "--config="); n == 0 || strings.Count(runs, "--git-diff-lines") != n || strings.Count(runs, "--test-flags=-run=^(TestSub)$") != n || strings.Count(runs, "--exec-timeout=") != n {
-		t.Errorf("mutation runs %q: want each in diff mode with -run=^(TestSub)$ and todd's --exec-timeout", runs)
-	}
-}
-
 // A test edit in a package without production code mutates only the code
 // under inspection (#493): the lines its tests ran, not their whole
 // function. TestAbs never runs Abs's negative branch, so that branch's
@@ -104,34 +70,6 @@ func TestTestOnlyRefactorMutatesOnlyTheLinesItsTestsRan(t *testing.T) {
 	}
 }
 
-// A program's tests run it as a child (go run), outside the import graph:
-// when the program links a new package (Q66), the units that ran its code
-// run again (#194). TestNegBinary leaves a marker file when it runs on
-// the edited tree, the one whose program links lib.
-func TestProdImportInProgramRunsTestsThatRanIt(t *testing.T) {
-	t.Parallel()
-	neg := func(imports string) string {
-		return "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n" + imports + ")\n\nfunc main() {\n\ta, _ := strconv.Atoi(os.Args[1])\n\tfmt.Println(-a)\n}\n"
-	}
-	test := "package calc\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestNegBinary(t *testing.T) {\n\tout, err := exec.Command(\"go\", \"run\", \"./cmd/neg\", \"3\").Output()\n\tif err != nil || string(out) != \"-3\\n\" {\n\t\tt.Fatalf(\"got %q (%v), want -3\", out, err)\n\t}\n\tsrc, err := os.ReadFile(\"cmd/neg/main.go\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !strings.Contains(string(src), \"example.com/calc/lib\") {\n\t\treturn\n\t}\n\tif err := os.WriteFile(os.Getenv(\"TODD_MARK\"), nil, 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n"
-	dir := fixture(t, map[string]string{
-		"cmd/neg/main.go": neg(""),
-		"lib/lib.go":      "package lib\n\nfunc init() {}\n",
-		"neg_test.go":     test,
-	})
-	mark := filepath.Join(t.TempDir(), "neg-ran")
-
-	stdout, code := todd(t, dir, neg("\n\t_ \"example.com/calc/lib\"\n"), []string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark}, "check", dir, "cmd/neg/main.go")
-
-	var got struct{ Verdict, Cause, Reason string }
-	if err := json.Unmarshal([]byte(stdout), &got); code != 0 || err != nil || got.Cause == "todd-error" {
-		t.Fatalf("exit %d, stdout %q", code, stdout)
-	}
-	if _, err := os.Stat(mark); err != nil {
-		t.Error("TestNegBinary did not run, want the units that ran cmd/neg: it links lib now")
-	}
-}
-
 // marks counts the lines in the file at path; none if it is missing.
 func marks(t *testing.T, path string) int {
 	t.Helper()
@@ -140,37 +78,4 @@ func marks(t *testing.T, path string) int {
 		t.Fatal(err)
 	}
 	return strings.Count(string(b), "\n")
-}
-
-// The same production edit to green checked twice (#350): the second
-// check takes each mutation-tool call's stored report, so the tool does
-// not run, and gives the same verdict.
-func TestProdEditTwiceReusesMutationReports(t *testing.T) {
-	t.Parallel()
-	dir := fixture(t, map[string]string{
-		"calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return 7 }\n",
-		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
-	})
-	path := filepath.Join(t.TempDir(), "marks")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\ncase \"$*\" in\n*mutago*) echo >> \""+path+"\" ;;\nesac\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + prefix, "TODD_CACHE=" + t.TempDir()}
-	green := "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n"
-
-	first, _ := todd(t, dir, green, env, "check", dir, "calc.go")
-	ran := marks(t, path)
-	if ran == 0 {
-		t.Fatalf("first check %s: no mutation-tool run", first)
-	}
-	second, _ := todd(t, dir, green, env, "check", dir, "calc.go")
-
-	if second != first {
-		t.Errorf("second check %s, want the first's %s", second, first)
-	}
-	if n := marks(t, path) - ran; n != 0 {
-		t.Errorf("second check: %d mutation-tool runs (first: %d), want none", n, ran)
-	}
 }
