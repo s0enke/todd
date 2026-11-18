@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -148,6 +149,7 @@ var languages = []struct {
 	language func(root string) lang.Language
 }{
 	{"go.mod", func(string) lang.Language { return golang.Go{} }},
+	{"toy.mod", func(string) lang.Language { return toy.Toy{} }},
 	{"composer.json", func(root string) lang.Language {
 		p := php.New(root)
 		p.Suites = os.Getenv("TODD_PHP_SUITES")
