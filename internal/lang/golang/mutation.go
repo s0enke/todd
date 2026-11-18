@@ -2,6 +2,7 @@ package golang
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -79,7 +80,26 @@ func mutagoArgv(dir string, funcs []string, flags ...string) []string {
 }
 
 // report is the part of report.json todd reads.
-type report struct{ Killed, Escaped, NotCovered []entry }
+type report struct{ Killed, Escaped, NotCovered, Errored []entry }
+
+// read reads report.json. A mutant the tool errored on was neither killed
+// nor survived (mutago under -cover, #809): an error names each, so a gate
+// fails closed (Q101). Skipped mutants, those that do not compile, are not
+// read.
+func read(data []byte) (report, error) {
+	var r report
+	if err := json.Unmarshal(data, &r); err != nil {
+		return r, err
+	}
+	if len(r.Errored) > 0 {
+		var names []string
+		for _, m := range mutants(r.Errored) {
+			names = append(names, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
+		}
+		return r, errors.New("the mutation tool errored on " + strings.Join(names, ", "))
+	}
+	return r, nil
+}
 
 type entry struct {
 	Mutator struct {
@@ -110,8 +130,8 @@ func mutants(entries ...[]entry) []lang.Mutant {
 // ParseMutation reads report.json: detected are the killed mutants (mutago
 // counts a timed out mutant as killed).
 func (Go) ParseMutation(data []byte) ([]lang.Mutant, error) {
-	var r report
-	if err := json.Unmarshal(data, &r); err != nil {
+	r, err := read(data)
+	if err != nil {
 		return nil, err
 	}
 	return mutants(r.Killed), nil
@@ -120,8 +140,8 @@ func (Go) ParseMutation(data []byte) ([]lang.Mutant, error) {
 // ParseSurvivors reads report.json: the escaped mutants and those on code
 // no test ran.
 func (Go) ParseSurvivors(data []byte) ([]lang.Mutant, error) {
-	var r report
-	if err := json.Unmarshal(data, &r); err != nil {
+	r, err := read(data)
+	if err != nil {
 		return nil, err
 	}
 	return mutants(r.Escaped, r.NotCovered), nil
