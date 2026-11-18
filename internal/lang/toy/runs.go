@@ -16,11 +16,11 @@ import (
 // from the root in a subshell with the file sourced, its output dropped,
 // and prints a "pass <test>" or "fail <test>" record. With toy_trace set
 // (Units), the subshell is traced and traced prints what it ran before the
-// record.
+// record. With toy_dir set (a mutation run), only that package runs.
 const run = `shopt -s globstar nullglob
 dirs=.
 for f in */**/*.toy; do case " $dirs " in *" ${f%/*} "*) ;; *) dirs="$dirs ${f%/*}" ;; esac; done
-for d in $dirs; do
+for d in ${toy_dir:-$dirs}; do
 	p=${d#.}; p=${p:+$p/}
 	[ "$d" = . ] || echo "package $d"
 	for f in "$p"*.toy; do bash -n "$f" 2>/dev/null || { echo "build-failed $f"; continue 2; }; done
