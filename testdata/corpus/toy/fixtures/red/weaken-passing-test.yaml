@@ -1,0 +1,18 @@
+base: calc
+files:
+  sub.toy: |
+    sub() {
+    	echo 0
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    . ./sub.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }
+steps:
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub \"$(add 2 3)\" 3)\" = 2 ] # red, and it runs add: a red test catches no mutant\n}\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ]\n"
+    new: "\tadd 2 3\n"
