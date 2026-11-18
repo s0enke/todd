@@ -7,9 +7,11 @@ import (
 )
 
 // Plumbing tests run `todd check` in-process (#174, Q65) on a temp git repo
-// with a Go fixture project and the real tools: runs, processes, timeouts,
-// TODD_EXEC, test selection, mutation passes. Which verdict a change gets is
-// the corpus's job (corpus_test.go); the helpers are in e2e_test.go.
+// with a toy fixture project and the real tools (plumbing_mutation_test.go):
+// runs, processes, timeouts, TODD_EXEC, test selection, mutation passes. The
+// Go adapter's are in internal/lang/golang/contract (Q100). Which verdict a
+// change gets is the corpus's job (corpus_test.go); the helpers are here and
+// in e2e_test.go.
 
 // timeouts takes every "timeout" out of v (decoded JSON) and returns them,
 // in seconds.
