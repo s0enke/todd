@@ -1,5 +1,0 @@
-base: calc
-steps:
-  - file: calc_test.go
-    old: "package calc\n"
-    new: "//go:build ignore\n\npackage calc\n"
