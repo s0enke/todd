@@ -1,0 +1,15 @@
+base: calc
+files:
+  # Tests calc from outside, like an end-to-end suite: e2e has no production
+  # files, and only its test checks add.
+  calc_test.toy: |
+    . ./calc.toy
+  e2e/e2e_test.toy: |
+    . ./calc.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ] || { echo "want 5"; return 1; }
+    }
+steps:
+  - file: e2e/e2e_test.toy
+    old: "test_add() {"
+    new: "test_add_from_outside() {"

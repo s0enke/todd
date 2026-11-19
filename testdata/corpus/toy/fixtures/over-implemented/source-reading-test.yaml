@@ -1,0 +1,15 @@
+base: calc
+files:
+  cmd/neg/main.toy: |
+    neg() {
+    	echo 0
+    }
+steps:
+  - file: neg_test.toy
+    write: |
+      test_neg_source() {
+      	grep -qF 'echo $((0 - $1))' cmd/neg/main.toy || { echo "neg does not negate"; return 1; }
+      }
+  - file: cmd/neg/main.toy
+    old: "\techo 0\n"
+    new: "\techo $((0 - $1))\n"
