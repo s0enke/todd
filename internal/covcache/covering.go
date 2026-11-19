@@ -111,7 +111,12 @@ type Plan struct {
 // in an embedded file meets all tests: a copy of it may run where coverage
 // cannot see.
 func PlanFor(cov lang.CoverageMap, m lang.Mutant, killer [2]string) Plan {
-	covering := Covering(cov.Units, m)
+	return PlanAgainst(cov, m, Covering(cov.Units, m), killer)
+}
+
+// PlanAgainst is PlanFor with the units covering m given (#852): those of
+// the lines standing for it, when it has none of its own.
+func PlanAgainst(cov lang.CoverageMap, m lang.Mutant, covering []lang.Unit, killer [2]string) Plan {
 	p := Plan{Rest: covering, Among: covering}
 	switch {
 	case slices.Contains(cov.Embedded, filepath.Clean(m.File)):

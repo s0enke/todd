@@ -322,13 +322,13 @@ func unitIDs(l lang.Language, ider testIDer, root string, cov lang.CoverageMap, 
 // detectedIn is DetectedIn with each mutant's own coverage map, covOf(i)
 // for mutants[i] (#658).
 func detectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
-	c.FirstFailure = true                        // a mutant's run only asks whether any test fails (Q80)
-	killers := covcache.LoadKillers(root)        // the unit that last detected each mutant (#230, Q68)
-	plans := make([]covcache.Plan, len(mutants)) // before the runs: parses are not safe for parallel use
-	fulls := make([]covcache.Plan, len(mutants)) // without the hint: what a check runs before it knows a killer (#349)
-	for i, m := range mutants {
-		at := AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
-		plans[i], fulls[i] = covcache.PlanFor(covOf(i), at, killers[m.ID]), covcache.PlanFor(covOf(i), at, [2]string{})
+	c.FirstFailure = true                 // a mutant's run only asks whether any test fails (Q80)
+	killers := covcache.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
+	// before the runs: parses are not safe for parallel use; fulls without
+	// the hint: what a check runs before it knows a killer (#349)
+	plans, fulls, dropped, problem := plansOf(l, c, root, files, mutants, covOf, killers)
+	if problem != "" {
+		return nil, nil, problem
 	}
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
@@ -338,7 +338,7 @@ func detectedIn(l lang.Language, c runner.Config, root string, files map[string]
 	runner.Parallel(len(mutants), limit, func(i int) {
 		p := plans[i]
 		if p.Skip {
-			survives[i] = true
+			survives[i] = !dropped[i]
 			return
 		}
 		start := time.Now()
