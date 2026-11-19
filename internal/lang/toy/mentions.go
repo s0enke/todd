@@ -34,16 +34,7 @@ func (Toy) Mentions(files map[string][]byte, names []string) (tests []string, he
 	for _, n := range names {
 		named[n] = true
 	}
-	for grew := true; grew; {
-		grew = false
-		for _, f := range parsed {
-			for line := range strings.Lines(f.skeleton) {
-				if m := assignment.FindStringSubmatch(line); m != nil && !named[m[1]] && mentions(line, named) {
-					named[m[1]], grew = true, true
-				}
-			}
-		}
-	}
+	widen(parsed, named)
 	helpers = map[string]map[int]bool{}
 	for _, f := range parsed {
 		for line := range strings.Lines(f.skeleton) {
@@ -68,6 +59,19 @@ func (Toy) Mentions(files map[string][]byte, names []string) (tests []string, he
 	}
 	slices.Sort(tests)
 	return tests, helpers, false, nil
+}
+
+func widen(parsed []parsedFile, named map[string]bool) {
+	for grew := true; grew; {
+		grew = false
+		for _, f := range parsed {
+			for line := range strings.Lines(f.skeleton) {
+				if m := assignment.FindStringSubmatch(line); m != nil && !named[m[1]] && mentions(line, named) {
+					named[m[1]], grew = true, true
+				}
+			}
+		}
+	}
 }
 
 // mentions says whether src names one of named as a word.
