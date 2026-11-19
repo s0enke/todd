@@ -2,12 +2,21 @@ name: test
 # Only PRs: a push to a PR branch ran the same tree twice (push and
 # pull_request), and a PR rebased onto main merges with the tree it tested.
 on: [pull_request]
+# Each run checks out into a directory of its own (#847): the guard host's
+# The Docker VM keeps showing containers a host file it has seen for minutes
+# after a checkout deletes it, when the reused workspace path had it.
+env:
+  RUN_DIR: r/${{ github.run_id }}-${{ github.run_attempt }}
 jobs:
   test:
     runs-on: [self-hosted, macOS]
+    defaults:
+      run:
+        working-directory: ${{ env.RUN_DIR }}
     steps:
       - uses: actions/checkout@v4
         with:
+          path: ${{ env.RUN_DIR }}
           fetch-depth: 0 # origin/main for the linter's new-from-merge-base (#625)
       - run: make check
         env:
@@ -16,16 +25,23 @@ jobs:
         if: always()
         with:
           name: metrics
-          path: metrics.jsonl
+          path: ${{ env.RUN_DIR }}/metrics.jsonl
           if-no-files-found: warn
+      - if: always()
+        working-directory: ${{ github.workspace }}
+        run: rm -rf "$RUN_DIR"
   # A PR branch is rebased onto main, never has main merged into it (the
   # PR itself merges with a merge commit). GitHub Pro would enforce this.
   no-merge-commits:
     if: github.event_name == 'pull_request'
     runs-on: [self-hosted, macOS]
+    defaults:
+      run:
+        working-directory: ${{ env.RUN_DIR }}
     steps:
       - uses: actions/checkout@v4
         with:
+          path: ${{ env.RUN_DIR }}
           fetch-depth: 0
       - env:
           BASE: origin/${{ github.base_ref }}
@@ -37,3 +53,6 @@ jobs:
             git log --oneline --merges "$BASE..$HEAD"
             exit 1
           fi
+      - if: always()
+        working-directory: ${{ github.workspace }}
+        run: rm -rf "$RUN_DIR"
