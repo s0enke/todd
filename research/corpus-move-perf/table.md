@@ -19,10 +19,13 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | after #804 + #805 (the hook knows toy; 9 e2e tests on toy, 3 stay in e2e_test.go) ⁵ | 11-18 12:02 | 742 | 390 | 150 | 3 | **1,286** | 504 | 72 % |
 | after #831 (#769: toy has several packages; 9 language-only scenarios on toy, embedded-copy-runs stays on Go for #791), 2 maps ⁶ | 11-19 02:08 | 581–791 | 349–389 | 31–45 | 3 | **978–1,214** | 578 | 63–68 % |
 | after #834 (#814: an undefined call fails toy's build; missing-function, stub-passes, two-stubs on toy), 2 maps ⁷ | 11-19 03:31 | 589–815 | 194–215 | 25 | 3 | **818–1,058** | 584 | 58–64 % |
+| after #835 (#815: toy has a panic result; clean-panic-unseen on toy), 2 maps ⁸ | 11-19 04:52 | 487–630 | 211–243 | 24 | 3 | **770–868** | 589 | 57–60 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+⁸ Both maps were written by #835's root check (04:52); 770 s is the lower. Chunk cost for #815: four toy red-and-code slices of 0.4–5.4 min each, contract rows 5.6 min, root edit 40.6 min (allow refactor). The CI `test` job took 2m12s for #835. Guard day 11-19 so far: 37 checks, median 3.2 min, no pass-2 minutes. Root per run is now 770–868 s against the 2,059 s baseline.
 
 ⁷ Both maps were written by #834's root check (03:31); 818 s is the lower. The two maps differ by 226 s in the catalogue layer for the same 109 units, so load still swings the root total more than 3 scenarios move it. Chunk cost for #814: toy red and code steps 0.4 + 4.2 min, contract rows 6.4 min, root edit 39.9 min (allow refactor). The CI `test` job took 2m01s for #834. Guard day 11-19 so far: 25 checks, median 3.8 min, still no pass-2 minutes.
 
