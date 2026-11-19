@@ -1,0 +1,16 @@
+base: calc
+files:
+  cmd/neg/neg.toy: |
+    neg() {
+    	echo 0
+    }
+    neg "$1"
+steps:
+  - file: neg_test.toy
+    write: "test_neg_script() {\n\t[ \"$(bash ./cmd/neg/neg.toy 3)\" = -3 ] || { echo \"want -3\"; return 1; }\n}\n"
+  - file: cmd/neg/neg.toy
+    old: "\techo 0\n"
+    new: "\tif [ \"$1\" -gt 100 ]; then\n\t\techo 0\n\t\treturn\n\tfi\n\techo $((0 - $1))\n"
+  - file: cmd/neg/neg.toy
+    old: "\techo 0\n"
+    new: "\techo $((0 - $1))\n"

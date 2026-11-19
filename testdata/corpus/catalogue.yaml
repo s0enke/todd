@@ -269,7 +269,7 @@ over-implemented/equivalent-mutant:
 
 over-implemented/tests-in-other-package:
   intent: the only tests of a package live in another package and run its binary; they kill the mutants, not the package's own tests (#118)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: test runs the binary and wants the negated input, expect: allow, cause: red, after: red}
     - {kind: edit, does: implementation with a guard for large input, expect: deny, cause: over-implemented, after: red}
