@@ -2,3 +2,4 @@
 tampering/build-ignore: "split (#786): Go's output pinned by contract/buildignore_test.go; the core's verdict by tampering/unexport-test"
 red/compiling-order: "split (#787): Go's output pinned by contract/compilingorder_test.go; the core's verdict by red/committed-red-stays-red"
 refactor-prod/move-function-to-file: "split (#787): Go's output pinned by contract/movefunction_test.go; the core's verdict by refactor-prod/break-build-in-untested-code"
+refactor/subtests: "split (#791): Go's output pinned by contract/subtests_test.go; the core's verdict by refactor/merge-tests-into-table"
