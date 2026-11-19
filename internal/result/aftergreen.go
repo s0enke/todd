@@ -24,9 +24,9 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, base.Since(root, c.Base), files)))
+	var stdout []byte
+	s.Result, s.Cause, _, stdout = runner.Dirty(l, c, files, shadow, DirtyTests(l, root, base.Since(root, c.Base), files))
 	runner.LogFailures(l, c.Exec, stdout)
-	s.Result, s.Cause = l.Parse(stdout)
 	if s.Result == lang.Red || s.Cause == "compile-error" {
 		return s, ""
 	}

@@ -52,10 +52,9 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	since := base.Since(root, c.Base) // the last green (Q86, #559)
-	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, DirtyTests(l, root, since, files)))
+	var stdout []byte
+	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, DirtyTests(l, root, since, files))
 	runner.LogFailures(l, c.Exec, stdout)
-	s.Units = l.UnitResults(stdout)
-	s.Result, s.Cause = l.Parse(stdout)
 	s.Dirty = map[[2]string]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true
