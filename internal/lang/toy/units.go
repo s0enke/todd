@@ -28,7 +28,8 @@ func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 }
 
 // ParseUnits reads the coverage map's run: a test ran the lines of the ran
-// records before its pass or fail record, for the time of its took record.
+// records before its pass, fail or panic record (a panic is a failed unit,
+// #815), for the time of its took record.
 // A test is of the package of the last package record before it, "." (the
 // root) before any; each package record lists its dir as a package (#769).
 // A build-failed record is an error: the run built no map.
@@ -52,8 +53,8 @@ func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 		case "took":
 			us, _ := strconv.Atoi(rest)
 			took = time.Duration(us) * time.Microsecond
-		case "pass", "fail":
-			m.Units = append(m.Units, lang.Unit{Package: pkg, Test: rest, Ran: blocks, Failed: kind == "fail", Elapsed: took})
+		case "pass", "fail", "panic":
+			m.Units = append(m.Units, lang.Unit{Package: pkg, Test: rest, Ran: blocks, Failed: kind != "pass", Elapsed: took})
 			blocks = nil
 		}
 	}
