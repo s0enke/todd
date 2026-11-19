@@ -39,18 +39,20 @@ func (Toy) TestCommand(time.Duration) []string {
 // Parse reads the test command's stdout: one "pass <file>" or "fail <file>"
 // record per line. That is toy's own protocol, structured output it
 // defines, not a tool's messages. A fail is red, no record at all is amber
-// zero-tests, and a "build-failed <file>" record amber compile-error.
+// zero-tests, and a "build-failed <file>" record anywhere amber
+// compile-error, as in Go a package that does not build wins (#832).
 func (Toy) Parse(stdout []byte) (lang.Result, string) {
 	if len(stdout) == 0 {
 		return lang.Amber, "zero-tests"
 	}
+	result := lang.Green
 	for line := range strings.Lines(string(stdout)) {
 		if strings.HasPrefix(line, "build-failed ") {
 			return lang.Amber, "compile-error"
 		}
 		if strings.HasPrefix(line, "fail ") {
-			return lang.Red, ""
+			result = lang.Red
 		}
 	}
-	return lang.Green, ""
+	return result, ""
 }
