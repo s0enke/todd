@@ -16,7 +16,10 @@ import (
 // from the root in a subshell with the file sourced, its output dropped,
 // and prints a "pass <test>" or "fail <test>" record. With toy_trace set
 // (Units), the subshell is traced and traced prints what it ran before the
-// record. With toy_dir set (a mutation run), only that package runs.
+// record. With toy_dir set (a mutation run), only that package runs. The
+// runner's own names start with toy_, a prefix toy keeps for itself
+// (#836): a test sees no other name it did not set, and its file gets no
+// arguments.
 //
 // A test that calls a command bash cannot find (a function no toy file
 // defines, or a missing external command such as a typo'd ech) fails its
@@ -35,26 +38,26 @@ import (
 const run = `shopt -s globstar nullglob
 toy_tmp=$(mktemp -d)
 trap 'rm -rf "$toy_tmp"' EXIT
-command_not_found_handle() { echo "$f" >> "$toy_tmp/calls"; return 127; }
-dirs=.
-for f in */**/*.toy; do case " $dirs " in *" ${f%/*} "*) ;; *) dirs="$dirs ${f%/*}" ;; esac; done
-for d in ${toy_dir:-$dirs}; do
-	p=${d#.}; p=${p:+$p/}
-	[ "$d" = . ] || echo "package $d"
-	for f in "$p"*.toy; do bash -n "$f" 2>/dev/null || { echo "build-failed $f"; continue 2; }; done
+command_not_found_handle() { echo "$toy_f" >> "$toy_tmp/calls"; return 127; }
+toy_dirs=.
+for toy_f in */**/*.toy; do case " $toy_dirs " in *" ${toy_f%/*} "*) ;; *) toy_dirs="$toy_dirs ${toy_f%/*}" ;; esac; done
+for toy_d in ${toy_dir:-$toy_dirs}; do
+	toy_p=${toy_d#.}; toy_p=${toy_p:+$toy_p/}
+	[ "$toy_d" = . ] || echo "package $toy_d"
+	for toy_f in "$toy_p"*.toy; do bash -n "$toy_f" 2>/dev/null || { echo "build-failed $toy_f"; continue 2; }; done
 	rm -f "$toy_tmp/calls"
-	recs=$(for f in "$p"*_test.toy; do
-		for t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$f"); do
-			if [ $# -gt 0 ]; then case " $* " in *" $t "*) ;; *) continue ;; esac; fi
-			s=$EPOCHREALTIME
+	toy_recs=$(for toy_f in "$toy_p"*_test.toy; do
+		for toy_t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$toy_f"); do
+			if [ $# -gt 0 ]; then case " $* " in *" $toy_t "*) ;; *) continue ;; esac; fi
+			toy_s=$EPOCHREALTIME
 			rm -f "$toy_tmp/returned"
-			if (. "./$f" && ${toy_trace:+tracing} && "$t"; toy_s=$?; : > "$toy_tmp/returned"; exit $toy_s) >/dev/null; then r=pass; else r=fail; fi
-			[ -e "$toy_tmp/returned" ] || r=panic
+			if (set --; . "./$toy_f" && ${toy_trace:+tracing} && "$toy_t"; toy_st=$?; : > "$toy_tmp/returned"; exit $toy_st) >/dev/null; then toy_r=pass; else toy_r=fail; fi
+			[ -e "$toy_tmp/returned" ] || toy_r=panic
 			${toy_trace:+traced}
-			echo "$r $t"
+			echo "$toy_r $toy_t"
 		done
 	done)
-	if [ -e "$toy_tmp/calls" ]; then echo "build-failed $(head -n 1 "$toy_tmp/calls")"; elif [ -n "$recs" ]; then printf '%s\n' "$recs"; fi
+	if [ -e "$toy_tmp/calls" ]; then echo "build-failed $(head -n 1 "$toy_tmp/calls")"; elif [ -n "$toy_recs" ]; then printf '%s\n' "$toy_recs"; fi
 done`
 
 // NamedTestsCommand runs only the named tests, in any test file; none if
@@ -120,5 +123,5 @@ func (Toy) UnitResults(stdout []byte) map[[2]string]bool {
 const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
 toy_trace=.todd-toy-trace
 mkdir -p "$toy_trace"
-tracing() { exec 3>"$toy_trace/$t"; BASH_XTRACEFD=3; set -x; }
-traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$t" | sort -u; echo "took $((${EPOCHREALTIME/./} - ${s/./}))"; }`
+tracing() { exec 3>"$toy_trace/$toy_t"; BASH_XTRACEFD=3; set -x; }
+traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$toy_t" | sort -u; echo "took $((${EPOCHREALTIME/./} - ${toy_s/./}))"; }`
