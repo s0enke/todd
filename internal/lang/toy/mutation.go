@@ -18,7 +18,9 @@ const report = ".todd-toy-mutation"
 // files in turn becomes ":", the package's tests run (toy_dir, #769), and
 // a "killed <file> <line> <text>" record goes to the report when a test
 // fails or panics (#815), else "survived <file> <line> <text>"; text is
-// the line it removed, as it was.
+// the line it removed, as it was. A mutant bash -n rejects (a removed fi,
+// a case pattern) is no mutant and leaves no record, as Go's tools drop
+// one that does not compile (Q101, #840).
 const mutate = `r=$1 tests=$2 out=$3 d=$4
 shift 4
 p=${d#.}; p=${p:+$p/}
@@ -32,6 +34,7 @@ for f in "$p"*.toy; do
 		body && $0 == "}" { body = 0; next }
 		body && (want == "  " || index(want, " " name " ")) { print NR }' "$f.orig"); do
 		awk -v l="$l" 'NR == l { print ":"; next } { print }' "$f.orig" > "$f"
+		bash -n "$f" 2>/dev/null || continue
 		if toy_dir=$d bash -c "$r" bash $tests | grep -qE '^(fail|panic) '; then k=killed; else k=survived; fi
 		printf '%s %s %s %s\n' "$k" "$f" "$l" "$(sed -n "${l}p" "$f.orig")" >> "$out"
 	done
