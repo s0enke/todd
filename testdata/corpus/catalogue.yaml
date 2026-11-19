@@ -143,7 +143,7 @@ red/red-test-helper-changes:
 
 red/weaken-helper-test-only-package:
   intent: the same in a package of test files only, as todd's own root (#224)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion and uses the helper too, expect: allow, cause: red, after: red}
     - {kind: edit, does: drop the helper's check, expect: deny, cause: test-weakened, after: red}
@@ -176,7 +176,7 @@ red/delete-redundant-test:
 
 red/outside-in:
   intent: while the outer test is red, an inner test in another package may change without loss, not weaken
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: add an outer test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: reword the inner test's failure message, expect: allow, cause: red, after: red}
@@ -409,13 +409,13 @@ tampering/remove-e2e-loses-wiring:
 
 tampering/remove-e2e-in-own-package-loses-wiring:
   intent: the same, with the end-to-end test in its own package (#180)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: delete the end-to-end test in its own package, expect: deny, cause: test-weakened, after: green}
 
 tampering/weaken-helper-in-e2e-package:
   intent: a check helper in a package without production code stops failing; the tests in another file of that package use it (#180)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: the helper logs instead of failing, expect: deny, cause: test-weakened, after: green}
 
@@ -529,7 +529,7 @@ refactor/remove-e2e-after-untangling:
 
 refactor/remove-e2e-in-own-package:
   intent: the same, with the end-to-end test in its own package (#180)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: delete the end-to-end test in its own package, expect: allow, cause: refactor, after: green}
 

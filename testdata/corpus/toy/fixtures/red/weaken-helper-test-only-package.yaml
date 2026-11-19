@@ -1,0 +1,23 @@
+base: calc
+files:
+  sub.toy: |
+    sub() {
+    	echo 0
+    }
+  calc_test.toy: |
+    # calc's tests are end-to-end only: see e2e/.
+  e2e/e2e_test.toy: |
+    . ./calc.toy
+    . ./sub.toy
+    check() {
+    	[ "$1" = "$2" ] || { echo "got $1, want $2"; return 1; }
+    }
+    test_add_end_to_end() {
+    	check "$(add 2 3)" 5
+    }
+steps:
+  - file: e2e/e2e_test.toy
+    append: "test_sub_end_to_end() {\n\tcheck \"$(sub 0 0)\" 0 || return 1\n\t[ \"$(sub 5 3)\" = 2 ] || { echo \"want 2\"; return 1; }\n}\n"
+  - file: e2e/e2e_test.toy
+    old: "\t[ \"$1\" = \"$2\" ] || { echo \"got $1, want $2\"; return 1; }\n"
+    new: "\t:\n"

@@ -29,10 +29,12 @@ func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 
 // ParseUnits reads the coverage map's run: a test ran the lines of the ran
 // records before its pass or fail record, for the time of its took record.
-// All tests are of package ".". A build-failed record is an error: the run
-// built no map.
+// A test is of the package of the last package record before it, "." (the
+// root) before any; each package record lists its dir as a package (#769).
+// A build-failed record is an error: the run built no map.
 func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	m := lang.CoverageMap{Packages: map[string]string{".": "."}}
+	pkg := "."
 	var blocks []lang.Block
 	var took time.Duration
 	for line := range strings.Lines(string(stdout)) {
@@ -40,6 +42,9 @@ func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 		switch kind {
 		case "build-failed":
 			return lang.CoverageMap{}, errors.New("toy file does not build: " + rest)
+		case "package":
+			pkg = rest
+			m.Packages[rest] = rest
 		case "ran":
 			file, n, _ := strings.Cut(rest, " ")
 			l, _ := strconv.Atoi(n)
@@ -48,7 +53,7 @@ func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 			us, _ := strconv.Atoi(rest)
 			took = time.Duration(us) * time.Microsecond
 		case "pass", "fail":
-			m.Units = append(m.Units, lang.Unit{Package: ".", Test: rest, Ran: blocks, Failed: kind == "fail", Elapsed: took})
+			m.Units = append(m.Units, lang.Unit{Package: pkg, Test: rest, Ran: blocks, Failed: kind == "fail", Elapsed: took})
 			blocks = nil
 		}
 	}

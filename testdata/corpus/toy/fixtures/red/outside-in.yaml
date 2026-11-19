@@ -1,0 +1,25 @@
+base: calc
+files:
+  geo/geo.toy: |
+    area() {
+    	echo $(($1 * $2))
+    }
+  geo/geo_test.toy: |
+    . ./geo/geo.toy
+    test_area() {
+    	[ "$(area 2 3)" = 6 ] || { echo "want 6"; return 1; }
+    }
+steps:
+  - file: room_test.toy
+    write: |
+      . ./calc.toy
+      . ./geo/geo.toy
+      test_room() {
+      	[ "$(add "$(area 2 3)" 1)" = 8 ] || { echo "want 8"; return 1; }
+      }
+  - file: geo/geo_test.toy
+    old: "echo \"want 6\""
+    new: "echo \"area 2 3 should be 6\""
+  - file: geo/geo_test.toy
+    old: "\t[ \"$(area 2 3)\" = 6 ] || { echo \"area 2 3 should be 6\"; return 1; }\n"
+    new: "\tarea 2 3 >/dev/null\n"

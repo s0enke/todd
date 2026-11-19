@@ -1,0 +1,17 @@
+base: calc
+files:
+  cmd/neg/main.toy: |
+    neg() {
+    	echo 0
+    }
+steps:
+  - file: neg_test.toy
+    write: |
+      . ./cmd/neg/main.toy
+      test_neg_under_no_trace() {
+      	[ -z "$toy_trace" ] || { echo "this test cannot run under coverage"; return 1; }
+      	[ "$(neg 3)" = -3 ] || { echo "want -3"; return 1; }
+      }
+  - file: cmd/neg/main.toy
+    old: "\techo 0\n"
+    new: "\techo $((0 - $1))\n"

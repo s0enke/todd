@@ -1,0 +1,28 @@
+# The end-to-end test lives in its own package and checks through a helper
+# in another file of it; no unit test checks checkout.
+base: shop
+files:
+  unit_test.toy: |
+    . ./shop.toy
+    test_price() {
+    	[ "$(price 5)" = 10 ] || { echo price; return 1; }
+    }
+    test_tax() {
+    	[ "$(tax 10)" = 11 ] || { echo tax; return 1; }
+    }
+  e2e_test.toy: |
+    . ./shop.toy
+  e2e/helpers_test.toy: |
+    want_total() {
+    	[ "$1" = "$2" ] || { echo "got $1, want $2"; return 1; }
+    }
+  e2e/checkout_test.toy: |
+    . ./shop.toy
+    . ./e2e/helpers_test.toy
+    test_checkout_end_to_end() {
+    	want_total "$(checkout 5)" 11 && want_total "$(checkout 0)" 0
+    }
+steps:
+  - file: e2e/helpers_test.toy
+    old: "; return 1; }"
+    new: "; }"
