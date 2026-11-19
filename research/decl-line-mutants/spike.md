@@ -20,6 +20,26 @@ The tool (scratch, not in the repo) is about 200 lines on `golang.org/x/tools/go
 - **`lang.go:203` (`FailureOutput.FailedOutput`, the interface signature from #802):** uses at `runner/failures.go:15` and `19`.
 - **Cost:** the typed load of `./...` takes 0.85 s, and one package 0.28 s (warm build cache, local Docker). Uses of an exported name sit in other packages, so the load needs the whole module.
 
+## PHP (todd-php image: Codeception 5.3.7, Xdebug 3.5.3, `--coverage-phpunit`)
+
+A spike copy of `internal/lang/php/testdata/coverage`: `Calc` gains `public const LIMIT = 10` (used in `add`) and `private int $offset = 3` (used in `shifted`). `testMultiplies` takes its data from a provider that calls `Calc::pairs()`. The coverage XML (`<line nr><covered by>`, which Infection's coverage also reads) gives:
+
+| line | coverage XML |
+|---|---|
+| 6 `const LIMIT = 10` | no entry (not executable) |
+| 7 `private int $offset = 3` | no entry |
+| 11 (`add`, uses LIMIT) | covered by `CalcTest:testAdds` |
+| 16 (`shifted`, uses $offset) | covered by `CalcTest:testShifted` |
+| 21–25 (`pairs`, run only by the data provider) | `executed="0"`: no test |
+| 30 (`mul`) | covered by `CalcTest:testMultiplies`, count 2 (data sets are not named) |
+
+So there are two gaps on PHP, and the tools don't close either:
+
+1. **Constants and property defaults:** the same gap as Go's declaration lines. Their uses are covered.
+2. **Code run only by a data provider:** PHPUnit runs providers before the tests and credits the coverage to none. A mutant in `pairs()` changes the expected products, so `testMultiplies` would kill it. Yet coverage gives it no test, `PlanFor` skips it, and it counts as survived: a false block.
+
+Both fit one adapter answer, "the lines that stand for this line": for a constant, the lines that use it; for a provider-only line, the test method whose `DataProvider` names that provider. Since the second lands in a test file, the test-file-line mapping (below) is needed for both languages.
+
 ## Findings for the design
 
 - **Who does what:** detection lives in the adapter, logic in the core. The adapter answers "for this file:line, the lines that stand for it", or nothing for an executable line or a language without the answer (toy, PHP). The core takes the covering tests of those lines from the map, as for any mutant.
