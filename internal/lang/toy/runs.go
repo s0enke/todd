@@ -17,14 +17,26 @@ import (
 // and prints a "pass <test>" or "fail <test>" record. With toy_trace set
 // (Units), the subshell is traced and traced prints what it ran before the
 // record. With toy_dir set (a mutation run), only that package runs.
+//
+// A test that calls a command bash cannot find (a function no toy file
+// defines, or a missing external command such as a typo'd ech) fails its
+// package's build too (#814), as an unknown name does not compile in Go:
+// bash's command_not_found_handle notes the test file in a temp dir
+// outside the project, and the package prints "build-failed <file>" in
+// place of its test records. Unlike Go, only calls that run are caught: an
+// undefined call no test reaches goes unseen.
 const run = `shopt -s globstar nullglob
+toy_missing=$(mktemp -d)
+trap 'rm -rf "$toy_missing"' EXIT
+command_not_found_handle() { echo "$f" >> "$toy_missing/calls"; return 127; }
 dirs=.
 for f in */**/*.toy; do case " $dirs " in *" ${f%/*} "*) ;; *) dirs="$dirs ${f%/*}" ;; esac; done
 for d in ${toy_dir:-$dirs}; do
 	p=${d#.}; p=${p:+$p/}
 	[ "$d" = . ] || echo "package $d"
 	for f in "$p"*.toy; do bash -n "$f" 2>/dev/null || { echo "build-failed $f"; continue 2; }; done
-	for f in "$p"*_test.toy; do
+	rm -f "$toy_missing/calls"
+	recs=$(for f in "$p"*_test.toy; do
 		for t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$f"); do
 			if [ $# -gt 0 ]; then case " $* " in *" $t "*) ;; *) continue ;; esac; fi
 			s=$EPOCHREALTIME
@@ -32,7 +44,8 @@ for d in ${toy_dir:-$dirs}; do
 			${toy_trace:+traced}
 			echo "$r $t"
 		done
-	done
+	done)
+	if [ -e "$toy_missing/calls" ]; then echo "build-failed $(head -n 1 "$toy_missing/calls")"; elif [ -n "$recs" ]; then printf '%s\n' "$recs"; fi
 done`
 
 // NamedTestsCommand runs only the named tests, in any test file; none if
