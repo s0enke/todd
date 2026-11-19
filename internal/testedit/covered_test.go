@@ -29,7 +29,7 @@ func TestCoveredWholePackage(t *testing.T) {
 			root := t.TempDir()
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), old)
 
-			funcs, problem := Covered(toy.Toy{}, runner.Config{}, root, ".", c.file, c.content)
+			funcs, problem := Covered(textOnly{toy.Toy{}}, runner.Config{}, root, ".", c.file, c.content)
 
 			if funcs != nil || problem != "" {
 				t.Errorf("got %v, problem %q; want nil, the whole package", funcs, problem)

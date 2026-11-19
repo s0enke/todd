@@ -1,0 +1,93 @@
+package toy
+
+import (
+	"errors"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// TestFileEdit: what the edit from old to new of a toy test file changes
+// next to its test_ functions (#784), as Go's does (#298): the old lines of
+// each other function it changes or removes (helpers), the variables it
+// changes or removes (decls), and whether it changes or adds any other
+// line that runs when the file is sourced (other). Comments and blank
+// lines run nothing; a new function is one no old test can call (#814).
+// One difference from Go: a variable the edit adds is a decl too. In bash
+// an old test can read any name, and an unset one reads as empty, so a
+// new variable can change what an old test does.
+func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
+	was, err1 := nonTestParts(old)
+	now, err2 := nonTestParts(new)
+	if err := errors.Join(err1, err2); err != nil {
+		return lang.TestFileEdit{}, err
+	}
+	e := lang.TestFileEdit{Helpers: map[int]bool{}}
+	decls := map[string]bool{}
+	for text, parts := range was {
+		for _, p := range parts[min(len(now[text]), len(parts)):] { // changed or removed
+			switch {
+			case p.fn != nil:
+				for l := p.fn.From; l <= p.fn.To; l++ {
+					e.Helpers[l] = true
+				}
+			case p.name != "":
+				decls[p.name] = true
+			default:
+				return lang.TestFileEdit{Other: true}, nil
+			}
+		}
+	}
+	for text, parts := range now {
+		for _, p := range parts[min(len(was[text]), len(parts)):] { // added
+			switch {
+			case p.fn != nil:
+			case p.name != "":
+				decls[p.name] = true
+			default:
+				return lang.TestFileEdit{Other: true}, nil
+			}
+		}
+	}
+	e.Decls = slices.Sorted(maps.Keys(decls))
+	return e, nil
+}
+
+// assignment is a top-level toy line that sets a variable, its name first.
+var assignment = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)=`)
+
+// part is a piece of a toy test file but its tests: a function, or a line
+// outside functions, with the variable it sets, if any.
+type part struct {
+	fn   *lang.Func
+	name string
+}
+
+// nonTestParts are a toy test file's parts but its tests, by their text;
+// comments and blank lines are none.
+func nonTestParts(src []byte) (map[string][]part, error) {
+	funcs, skeleton, _, err := parse(src)
+	if err != nil {
+		return nil, err
+	}
+	parts := map[string][]part{}
+	for name, f := range funcs {
+		if !isTest(name) {
+			parts[f.Body] = append(parts[f.Body], part{fn: &f})
+		}
+	}
+	for line := range strings.Lines(skeleton) {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var name string
+		if m := assignment.FindStringSubmatch(line); m != nil {
+			name = m[1]
+		}
+		parts[line] = append(parts[line], part{name: name})
+	}
+	return parts, nil
+}

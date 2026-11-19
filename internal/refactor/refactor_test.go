@@ -42,7 +42,7 @@ const (
 var (
 	toyReworded  = strings.Replace(toyTests, "= 5 ]", "= 5 ] # should be 5", 1)
 	toyMore      = toyTests + "# should be\ntest_more() {\n\t:\n}\n"
-	toySeeded    = toyReworded + "seed=1\n"
+	toySeeded    = toyReworded + "echo seeded\n"
 	toyE2EWorded = strings.Replace(toyE2E, "= 5 ]", "= 5 ] # should be 5", 1)
 )
 

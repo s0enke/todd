@@ -1,7 +1,6 @@
 # The tolerance lives in a file without tests and only test_add uses it;
-# test_sub checks on its own. Toy is no lang.Additive yet: a changed
-# variable changes more than tests, so the whole package's tests count (not
-# only the tests that mention it, as on Go, #298).
+# test_sub checks on its own. Only the tests that name the variable, or ran
+# a helper that does, count, as on Go (#298, #784).
 base: pair
 files:
   tolerance_test.toy: |
