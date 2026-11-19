@@ -20,10 +20,13 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | after #831 (#769: toy has several packages; 9 language-only scenarios on toy, embedded-copy-runs stays on Go for #791), 2 maps ⁶ | 11-19 02:08 | 581–791 | 349–389 | 31–45 | 3 | **978–1,214** | 578 | 63–68 % |
 | after #834 (#814: an undefined call fails toy's build; missing-function, stub-passes, two-stubs on toy), 2 maps ⁷ | 11-19 03:31 | 589–815 | 194–215 | 25 | 3 | **818–1,058** | 584 | 58–64 % |
 | after #835 (#815: toy has a panic result; clean-panic-unseen on toy), 2 maps ⁸ | 11-19 04:52 | 487–630 | 211–243 | 24 | 3 | **770–868** | 589 | 57–60 % |
+| after #838 (#784: toy narrows test-file edits to the tests they reach; the 4 red shared-helper scenarios on toy), maps 07:06–07:16 ⁹ | 11-19 07:16 | 589–1,009 | 420–436 | 22 | 2 | **1,033–1,483** | 616 | 63 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+⁹ Four maps were written by the toy checks after #838's root check: three at 1,483 s (07:06–07:13) and one at 1,033 s (07:16, last green). The spread is mostly in the Go units: Go catalogue scenarios averaged 33.2 s per unit in the 07:06 map and 16.8 s in the 07:16 one, while CI and the #838 checks shared the guard host. Toy catalogue scenarios stayed flat at 2.0–2.1 s (84 units). **To check:** the checkpoint layer doubled against #835 (211–243 → 420–436 s). Its 13 Go cases take 13–17 s each, and its 56 toy cases now take 3.8–4.5 s each. Since the toy catalogue is flat, load doesn't explain this. A likely cause is that the narrow path now runs a coverage run for toy test-file edits in checkpoint cases. Chunk cost for #784: root edit 44.2 min (allow refactor) plus 55 s of pass 2 for two mentions.go:72 mutants, later pinned by a unit test. The CI `test` job took 2m26s for #838. Guard day 11-19 so far: 56 checks, median 3.2 min, 1 pass-2 minute.
 
 ⁸ Both maps were written by #835's root check (04:52); 770 s is the lower. Chunk cost for #815: four toy red-and-code slices of 0.4–5.4 min each, contract rows 5.6 min, root edit 40.6 min (allow refactor). The CI `test` job took 2m12s for #835. Guard day 11-19 so far: 37 checks, median 3.2 min, no pass-2 minutes. Root per run is now 770–868 s against the 2,059 s baseline.
 
