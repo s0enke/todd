@@ -604,13 +604,14 @@ func Moved(m lang.CoverageMap, was, is Tree) lang.CoverageMap {
 }
 
 // Merge is old with the units of rerun in place of those of the same name,
-// and in place of all units of the packages re-run whole.
+// and in place of all units of the packages re-run whole. The embedded
+// files are rerun's: a re-run lists those of every package (#863).
 func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	fresh := map[[2]string]bool{}
 	for _, u := range rerun.Units {
 		fresh[[2]string{u.Package, u.Test}] = true
 	}
-	m := lang.CoverageMap{Embedded: old.Embedded, Packages: map[string]string{}}
+	m := lang.CoverageMap{Embedded: rerun.Embedded, Packages: map[string]string{}}
 	for _, u := range old.Units {
 		if !fresh[[2]string{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)
