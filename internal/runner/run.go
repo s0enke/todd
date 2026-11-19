@@ -182,6 +182,19 @@ func (c Config) Rerun(run func() (lang.Result, string, map[[2]string]bool, strin
 	return run()
 }
 
+// RunAlone is Rerun for a run of all tests (#865): one already uses every
+// core, so it holds the lock by itself from the start. A timeout runs once
+// more, still alone (Q77); a confirmation run (Q89) runs once.
+func (c Config) RunAlone(run func() (lang.Result, string, map[[2]string]bool, string)) (lang.Result, string, map[[2]string]bool, string) {
+	Alone.Lock()
+	defer Alone.Unlock()
+	r, cause, results, problem := run()
+	if cause != "timeout" || c.Confirm {
+		return r, cause, results, problem
+	}
+	return run()
+}
+
 // StoredUnits is the stored run of units with files set, if a check stored
 // one (#349); a hit is logged as a stored run. A confirmation run takes
 // none (Q89).
@@ -208,7 +221,11 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	if o, ok := StoredUnits(l, c, set, units); ok {
 		return o, ""
 	}
-	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {
+	rerun := c.Rerun
+	if units == nil { // all tests (#865)
+		rerun = c.RunAlone
+	}
+	r, cause, results, problem := rerun(func() (lang.Result, string, map[[2]string]bool, string) {
 		return UnitsRun(l, c, root, set, units)
 	})
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
