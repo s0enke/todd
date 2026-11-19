@@ -68,6 +68,10 @@ _Avoid_: comment-only edit (formatting counts too), no-op edit
 **Mutant**:
 A small change to production code (e.g. `+` to `-`) that the tests should notice.
 
+**Covering test**:
+A test that ran the line. A line no test can run itself is covered by the tests that ran a line standing for it. For a declaration (a constant, variable, type, field or interface method), those are the lines that use what it declares, also through other declarations, and the tests that name it directly. For code that only a data provider runs, those are the tests that take their data from that provider.
+_Avoid_: reached (that is a test edit's word for the tests it can affect)
+
 **Detected**:
 A mutant is detected when the tests fail or time out with it in place. A timeout counts once a rerun alone times out too (Q77); in the mutation tool's own run it counts at once (#410).
 _Avoid_: killed (go-mutesting's word for failing only)
