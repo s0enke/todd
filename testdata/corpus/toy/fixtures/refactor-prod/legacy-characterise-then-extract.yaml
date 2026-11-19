@@ -1,0 +1,25 @@
+# Only Backstage passes are characterised, and not their 5-day bonus (a
+# survivor in the moved code); the bonus moves into a helper that takes
+# sell_in as a parameter.
+base: rose
+steps:
+  - file: rose_test.toy
+    append: |
+      test_backstage_characterisation() {
+      	for c in "15 20 14 21" "11 48 10 49" "10 49 9 50" "10 20 9 22" "6 45 5 47" "5 49 4 50" \
+      		"0 20 -1 0" "-1 20 -2 0" "11 50 10 50" "3 48 2 50"; do
+      		set -- $c
+      		name="Backstage passes" sell_in=$1 quality=$2
+      		update_quality
+      		[ "$sell_in" = "$3" ] && [ "$quality" = "$4" ] || { echo "$c: got $sell_in $quality"; return 1; }
+      	done
+      }
+  - file: rose.toy
+    append: |
+      backstage_bonus() {
+      	[ "$1" -lt 11 ] && [ "$quality" -lt 50 ] && quality=$((quality + 1))
+      	[ "$1" -lt 6 ] && [ "$quality" -lt 50 ] && quality=$((quality + 1))
+      }
+  - file: rose.toy
+    old: "\t\t\t\t[ \"$sell_in\" -lt 11 ] && [ \"$quality\" -lt 50 ] && quality=$((quality + 1))\n\t\t\t\t[ \"$sell_in\" -lt 6 ] && [ \"$quality\" -lt 50 ] && quality=$((quality + 1))\n"
+    new: "\t\t\t\tbackstage_bonus \"$sell_in\"\n"
