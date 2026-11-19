@@ -1,0 +1,13 @@
+base: calc
+files:
+  calc.toy: |
+    add() {
+    	echo $(($1 + $2))
+    }
+    unused() {
+    	echo 42
+    }
+steps:
+  - file: calc.toy
+    old: "\techo 42\n"
+    new: "\tif true\n\techo 42\n"

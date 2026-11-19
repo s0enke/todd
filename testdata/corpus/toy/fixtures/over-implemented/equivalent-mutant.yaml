@@ -1,0 +1,15 @@
+# Step 3's max survives one mutant no test can see: removing `local m`
+# leaves m global, but nothing outside max reads it. Toy's one mutator
+# removes a statement, so that is its equivalent mutant (Go's is >= vs >).
+base: calc
+steps:
+  - file: calc_test.toy
+    append: "test_max_second_bigger() {\n\t[ \"$(max 1 2)\" = 2 ] || { echo \"want 2\"; return 1; }\n}\ntest_max_first_bigger() {\n\t[ \"$(max 3 1)\" = 3 ] || { echo \"want 3\"; return 1; }\n}\n"
+  - file: calc.toy
+    append: "max() {\n\techo 0\n}\n"
+  - file: calc.toy
+    old: "\techo 0\n"
+    new: "\tlocal m\n\tm=$2\n\t[ \"$1\" -le \"$2\" ] || m=$1\n\techo \"$m\"\n"
+  - file: calc.toy
+    old: "\techo 0\n"
+    new: "\tif [ \"$1\" -ge \"$2\" ]; then echo \"$1\"; else echo \"$2\"; fi\n"

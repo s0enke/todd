@@ -35,10 +35,14 @@ import (
 // prints a "panic <test>" record. An exit counts too, a toy
 // simplification: Go reports an os.Exit in a test as a failure, not a
 // panic.
+//
+// A test that calls toy_skip ends there as passed (#791): Go's Parse
+// counts a skipped test as run, so toy needs no skip record.
 const run = `shopt -s globstar nullglob
 toy_tmp=$(mktemp -d)
 trap 'rm -rf "$toy_tmp"' EXIT
 command_not_found_handle() { echo "$toy_f" >> "$toy_tmp/calls"; return 127; }
+toy_skip() { : > "$toy_tmp/returned"; exit 0; }
 toy_dirs=.
 for toy_f in */**/*.toy; do case " $toy_dirs " in *" ${toy_f%/*} "*) ;; *) toy_dirs="$toy_dirs ${toy_f%/*}" ;; esac; done
 for toy_d in ${toy_dir:-$toy_dirs}; do
@@ -89,10 +93,10 @@ func testsOf(units []lang.Unit) (tests []string, all bool) {
 	return tests, false
 }
 
-// named runs the named tests; none if none.
+// named runs the named tests; none if none, but the packages still build.
 func named(tests []string) []string {
 	if len(tests) == 0 {
-		return []string{"true"}
+		tests = []string{""} // a name no test has: the packages still build
 	}
 	return append([]string{"bash", "-c", run, "bash"}, tests...)
 }
