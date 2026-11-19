@@ -25,10 +25,14 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | same day, maps of the tree before #839's root edit (07:34, 08:24) | 11-19 07:34–08:24 | 518 | 198 | 29 | 3 | **749** | 610 | 55 % |
 | after #842 (#782: toy maps else to its if; red/case-line-mutant and the new red/weaken-case-line-check on toy), maps of #842's root check ¹¹ | 11-19 09:44–09:48 | 784 | 233 | 29 | 3 | **1,049** | 608 | 63 % |
 | same day, map of the tree before #842's root edit, and the last green map before it | 11-19 08:52–09:43 | 544–581 | 214–313 | 29 | 3 | **811–892** | 608 | |
+| after #844 (#783: toy traces a bash child; over-implemented/tests-in-other-package on toy), map of the edited tree ¹² | 11-19 11:08 | 491 | 224 | 28 | 3 | **748** | 617 | 55 % |
+| same day, maps of the tree before #844's root edit | 11-19 10:15–11:08 | 562–588 | 194–212 | 28 | 3 | **786–818** | 617 | |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+¹² #844's root check wrote two maps at 11:08. The one with 90 toy and 20 Go catalogue units is the edited tree: 748 s. One checkpoint case moved with the scenario (57 toy, 12 Go). Go units ran at 16.0 s per catalogue scenario against 19.2 s in the map before, so this map also ran under less load. Per unit, the move saves about 14 s at root. With #844 the toy spec's moves (#781–#784) are done. Left on Go at root: 20 catalogue scenarios and 12 checkpoint cases, 411 s of the 748, which #791 takes on. Chunk cost for #783: red test 1.9 min, BASH_ENV code 5.2 min, scope test 2.8 min, contract rows 5.8 min, root edit 42.1 min (allow refactor), no pass-2 mutants. The CI `test` job took 2m10s for #844. Guard day 11-19 so far: 71 checks, median 3.3 min, 2 pass-2 minutes.
 
 ¹¹ The catalogue now holds 110 root units. #782 added one new scenario (`red/weaken-case-line-check`, [go, toy]; Go runs it in its contract package) and moved `red/case-line-mutant`, so root has 89 toy and 21 Go catalogue units. The 1,049 s map ran under load: Go units took 21.7 s per scenario and toy 3.7 s, against 14.2 s and 2.5 s in the 09:43 map of the tree before. So the root total rose while the work moved off Go. Per unit, the move saves about 12 s per Go scenario moved; the new scenario costs about 2 s on toy. Chunk cost for #782: else-mapping red and code 0.7 + 2.4 min, contract rows 6.9 min, root edit 42.5 min (allow refactor), plus one pass-2 mutant on lines.go:53 pinned by a unit test (3.7 min). The CI `test` job failed once on an unrelated runner flake (TestRunWithinTimesOut, #843) and took 2m8s on the rerun. Guard day 11-19 so far: 66 checks, median 3.2 min, 2 pass-2 minutes.
 
