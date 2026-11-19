@@ -17,10 +17,13 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | after #801 (67 scenarios on toy; the 4 red shared-helper ones wait for #784), 2 maps | 11-18 08:20–08:25 | 740–925 | 321–394 | 182–185 | 78–81 | **1,321–1,584** | – | – |
 | after #803 (plumbing: 2 tests on toy, 1 moved down to golang/contract, 1 waits for #769) | 11-18 09:50 | 925 | 394 | **107** (186 before, 09:45 map) | 81 | **1,506** | 678 | 69 % |
 | after #804 + #805 (the hook knows toy; 9 e2e tests on toy, 3 stay in e2e_test.go) ⁵ | 11-18 12:02 | 742 | 390 | 150 | 3 | **1,286** | 504 | 72 % |
+| after #831 (#769: toy has several packages; 9 language-only scenarios on toy, embedded-copy-runs stays on Go for #791), 2 maps ⁶ | 11-19 02:08 | 581–791 | 349–389 | 31–45 | 3 | **978–1,214** | 578 | 63–68 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+⁶ Both maps were written by #831's root check (02:08). 978 s is the lower of the two, likely the tree after the root edit; 1,214 s matches the 01:25–01:29 maps before it. Since #816 and #821 (11-18 night) the maps hold each unit once and no deleted package, and `baseline.py` counts units as they are. Chunk cost for #769's move: toy contract rows 6.6 min, root edit 40.0 min (allow refactor; 21 mutation runs, 1,843 s of the 2,398 s), plus six toy slices of 2–10 min each. The CI `test` job took 2m13s for #831. Guard day 11-19 so far: 17 checks, median 3.8 min, no pass-2 minutes.
 
 ⁵ `baseline.py` counts e2e by file (`e2e_test.go`), so the toy e2e tests in `e2e_toy_test.go` land in "plumbing". Plumbing + e2e together: 153 s, against 188 s after #803 (09:50 map). The CI `test` job took 2m36s for #805, against 3m14s (#804). Guard cost of #805: 8 toy e2e tests added (prewarm 21.1 min, guarded 2.7 min), 9 Go e2e tests removed (prewarm 20.6 min, guarded 4.6 min). #804 (the hook knows toy, 8 guarded edits) cost about 40 min, most of it the e2e wiring test's prewarm (11.5 min).
 
