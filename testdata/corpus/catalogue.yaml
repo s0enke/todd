@@ -150,14 +150,21 @@ red/weaken-helper-test-only-package:
 
 red/case-line-mutant:
   intent: while another test is red, a passing test that catches a mutant on a case line whose body it never runs may change without loss (#331)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: reword the passing test's failure message, expect: allow, cause: red, after: red}
 
+red/weaken-case-line-check:
+  intent: while another test is red, a passing test that loosens the check catching a mutant on a case line whose body it never runs is weakened (#331, #782)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: loosen the check that caught the case-line mutant, expect: deny, cause: test-weakened, after: red}
+
 red/case-line-tested-elsewhere:
   intent: a changed case condition whose body no test runs is not over-implemented when tests in another package catch its mutants (#331, pass 2)
-  languages: [go]
+  languages: [go] # toy: no untraced condition line with a parsing mutant (#782)
   steps:
     - {kind: edit, does: add a check that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: change the case condition the check expects, expect: allow, cause: red, after: green}
