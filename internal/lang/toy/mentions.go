@@ -61,6 +61,8 @@ func (Toy) Mentions(files map[string][]byte, names []string) (tests []string, he
 	return tests, helpers, false, nil
 }
 
+// widen adds to named each variable that a line outside functions sets
+// from a named one, until none is left, in any order.
 func widen(parsed []parsedFile, named map[string]bool) {
 	for grew := true; grew; {
 		grew = false
