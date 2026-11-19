@@ -112,3 +112,13 @@ func (Toy) UnitResults(stdout []byte) map[[2]string]bool {
 	}
 	return out
 }
+
+// trace sets up the coverage map's run: tracing, in a test's subshell,
+// writes bash's trace of it to its own file; traced, after it, turns that
+// file into a "ran <file> <line>" record per line of a .toy file it ran,
+// and prints a "took <microseconds>" record of the test's run.
+const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
+toy_trace=.todd-toy-trace
+mkdir -p "$toy_trace"
+tracing() { exec 3>"$toy_trace/$t"; BASH_XTRACEFD=3; set -x; }
+traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$t" | sort -u; echo "took $((${EPOCHREALTIME/./} - ${s/./}))"; }`
