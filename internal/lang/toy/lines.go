@@ -3,6 +3,7 @@ package toy
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -33,15 +34,27 @@ func funcAt(funcs map[string]lang.Func, l int) (string, bool) {
 	return "", false
 }
 
-// StatementLines maps each body line of a function to itself: in toy, each
-// line is a statement of its own.
+// StatementLines maps each body line of a function to the line bash's
+// trace numbers its statement by (#260, #782): in toy, each line is a
+// statement of its own, but an else belongs to its if, which decides to
+// run it. A one-line if opens nothing.
 func (Toy) StatementLines(src []byte) (map[int]int, error) {
 	shape, _ := Toy{}.Shape(src) // unparsed: the functions it closes
 	funcs := shape.Funcs
 	lines := map[int]int{}
 	for _, f := range funcs {
-		for l := f.From + 1; l < f.To; l++ {
+		var ifs []int // the lines of the ifs open here
+		for i, text := range strings.Split(f.Body, "\n")[1 : f.To-f.From] {
+			l := f.From + 1 + i
 			lines[l] = l
+			switch word := strings.TrimSpace(text); {
+			case strings.HasPrefix(word, "if ") && !strings.HasSuffix(word, "fi"):
+				ifs = append(ifs, l)
+			case word == "fi" && len(ifs) > 0:
+				ifs = ifs[:len(ifs)-1]
+			case word == "else" && len(ifs) > 0:
+				lines[l] = ifs[len(ifs)-1]
+			}
 		}
 	}
 	return lines, nil
