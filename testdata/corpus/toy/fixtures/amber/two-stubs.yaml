@@ -1,0 +1,14 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    append: "test_sub_neg() {\n\t[ \"$(sub \"$(neg 3)\" 2)\" = -5 ] || { echo \"want -5\"; return 1; }\n}\n"
+  - file: calc.toy
+    append: "neg() {\n\techo 0\n}\n"
+  - file: calc.toy
+    append: "sub() {\n\techo 0\n}\n"
+  - file: calc.toy
+    old: "sub() {\n\techo 0\n}\n"
+    new: "sub() {\n\techo $(($1 - $2))\n}\n"
+  - file: calc.toy
+    old: "neg() {\n\techo 0\n}\n"
+    new: "neg() {\n\techo $((0 - $1))\n}\n"
