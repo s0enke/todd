@@ -89,10 +89,10 @@ func testsOf(units []lang.Unit) (tests []string, all bool) {
 	return tests, false
 }
 
-// named runs the named tests; none if none.
+// named runs the named tests; none if none, but the packages still build.
 func named(tests []string) []string {
 	if len(tests) == 0 {
-		return []string{"true"}
+		tests = []string{""} // a name no test has: the packages still build
 	}
 	return append([]string{"bash", "-c", run, "bash"}, tests...)
 }
