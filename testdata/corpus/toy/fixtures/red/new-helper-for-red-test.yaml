@@ -1,0 +1,18 @@
+base: calc
+files:
+  sub.toy: |
+    sub() {
+    	echo 0
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    . ./sub.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }
+steps:
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 5 3)\" = 2 ] || { echo \"want 2\"; return 1; }\n}\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(sub 5 3)\" = 2 ] || { echo \"want 2\"; return 1; }\n}\n"
+    new: "\tsame \"$(sub 5 3)\" 2\n}\nsame() {\n\t[ \"$1\" = \"$2\" ] || { echo \"got $1, want $2\"; return 1; }\n}\n"

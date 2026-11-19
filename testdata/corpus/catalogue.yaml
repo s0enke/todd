@@ -115,28 +115,28 @@ red/passing-test-message:
 
 red/weaken-shared-helper:
   intent: while another test is red, a helper that drops its check weakens every passing test that ran it (#224)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion and uses the helper too, expect: allow, cause: red, after: red}
     - {kind: edit, does: drop the helper's check, expect: deny, cause: test-weakened, after: red}
 
 red/shared-helper-message:
   intent: while another test is red, a helper's failure message may change, its check stays (#224)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion and uses the helper too, expect: allow, cause: red, after: red}
     - {kind: edit, does: reword the helper's failure message, expect: allow, cause: red, after: red}
 
 red/new-helper-for-red-test:
   intent: a new helper that only the red test uses changes no passing test (#224)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: move the red test's check into a new helper, expect: allow, cause: red, after: red}
 
 red/red-test-helper-changes:
   intent: a helper that only the red test runs may change freely, it caught nothing (#224)
-  languages: [go]
+  languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion through its own helper, expect: allow, cause: red, after: red}
     - {kind: edit, does: reword that helper's failure message, expect: allow, cause: red, after: red}
