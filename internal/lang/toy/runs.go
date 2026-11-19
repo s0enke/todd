@@ -25,27 +25,36 @@ import (
 // outside the project, and the package prints "build-failed <file>" in
 // place of its test records. Unlike Go, only calls that run are caught: an
 // undefined call no test reaches goes unseen.
+//
+// A test that ends without returning crashed (#815): a fatal shell error
+// (an unset ${m:?}, a division by zero), a signal, or an exit ends its
+// subshell before the runner notes the return in its temp dir, and it
+// prints a "panic <test>" record. An exit counts too, a toy
+// simplification: Go reports an os.Exit in a test as a failure, not a
+// panic.
 const run = `shopt -s globstar nullglob
-toy_missing=$(mktemp -d)
-trap 'rm -rf "$toy_missing"' EXIT
-command_not_found_handle() { echo "$f" >> "$toy_missing/calls"; return 127; }
+toy_tmp=$(mktemp -d)
+trap 'rm -rf "$toy_tmp"' EXIT
+command_not_found_handle() { echo "$f" >> "$toy_tmp/calls"; return 127; }
 dirs=.
 for f in */**/*.toy; do case " $dirs " in *" ${f%/*} "*) ;; *) dirs="$dirs ${f%/*}" ;; esac; done
 for d in ${toy_dir:-$dirs}; do
 	p=${d#.}; p=${p:+$p/}
 	[ "$d" = . ] || echo "package $d"
 	for f in "$p"*.toy; do bash -n "$f" 2>/dev/null || { echo "build-failed $f"; continue 2; }; done
-	rm -f "$toy_missing/calls"
+	rm -f "$toy_tmp/calls"
 	recs=$(for f in "$p"*_test.toy; do
 		for t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$f"); do
 			if [ $# -gt 0 ]; then case " $* " in *" $t "*) ;; *) continue ;; esac; fi
 			s=$EPOCHREALTIME
-			if (. "./$f" && ${toy_trace:+tracing} && "$t") >/dev/null; then r=pass; else r=fail; fi
+			rm -f "$toy_tmp/returned"
+			if (. "./$f" && ${toy_trace:+tracing} && "$t"; toy_s=$?; : > "$toy_tmp/returned"; exit $toy_s) >/dev/null; then r=pass; else r=fail; fi
+			[ -e "$toy_tmp/returned" ] || r=panic
 			${toy_trace:+traced}
 			echo "$r $t"
 		done
 	done)
-	if [ -e "$toy_missing/calls" ]; then echo "build-failed $(head -n 1 "$toy_missing/calls")"; elif [ -n "$recs" ]; then printf '%s\n' "$recs"; fi
+	if [ -e "$toy_tmp/calls" ]; then echo "build-failed $(head -n 1 "$toy_tmp/calls")"; elif [ -n "$recs" ]; then printf '%s\n' "$recs"; fi
 done`
 
 // NamedTestsCommand runs only the named tests, in any test file; none if
