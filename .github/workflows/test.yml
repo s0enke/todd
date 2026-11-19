@@ -5,8 +5,11 @@ on: [pull_request]
 # Each run checks out into a directory of its own (#847): the guard host's
 # The Docker VM keeps showing containers a host file it has seen for minutes
 # after a checkout deletes it, when the reused workspace path had it.
+# The compose project keeps one name, so runs share one network instead
+# of leaving one behind each (run --rm keeps it).
 env:
   RUN_DIR: r/${{ github.run_id }}-${{ github.run_attempt }}
+  COMPOSE_PROJECT_NAME: todd-ci
 jobs:
   test:
     runs-on: [self-hosted, macOS]
