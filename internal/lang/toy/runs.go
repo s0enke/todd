@@ -119,9 +119,14 @@ func (Toy) UnitResults(stdout []byte) map[[2]string]bool {
 // trace sets up the coverage map's run: tracing, in a test's subshell,
 // writes bash's trace of it to its own file; traced, after it, turns that
 // file into a "ran <file> <line>" record per line of a .toy file it ran,
-// and prints a "took <microseconds>" record of the test's run.
+// and prints a "took <microseconds>" record of the test's run. A bash the
+// test starts traces to the same file (#783): tracing exports BASH_ENV,
+// whose file sets the trace up at the child's start, as bash takes no PS4
+// from the environment when run as root. Only the test's subshell gets it:
+// only bash children, not sh, and none that closes fd 3.
 const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
 toy_trace=.todd-toy-trace
 mkdir -p "$toy_trace"
-tracing() { exec 3>"$toy_trace/$toy_t"; BASH_XTRACEFD=3; set -x; }
+printf '%s\n' "PS4='$PS4'" BASH_XTRACEFD=3 'set -x' > "$toy_trace/env"
+tracing() { exec 3>"$toy_trace/$toy_t"; BASH_XTRACEFD=3; export BASH_ENV="$PWD/$toy_trace/env"; set -x; }
 traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$toy_t" | sort -u; echo "took $((${EPOCHREALTIME/./} - ${toy_s/./}))"; }`
