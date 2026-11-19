@@ -1,7 +1,6 @@
 # The helper lives in a file without tests and only test_add uses it;
-# test_sub checks on its own. Toy is no lang.Additive yet: a changed helper
-# changes more than tests, so the whole package's tests count (not only the
-# tests that ran its lines, as on Go, #298).
+# test_sub checks on its own. Only the tests that ran the helper's lines
+# count, as on Go (#298, #784).
 base: pair
 files:
   helpers_test.toy: |
