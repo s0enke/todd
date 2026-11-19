@@ -1,0 +1,9 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ] || { echo \"want 1\"; return 1; }\n}\n"
+  - file: calc.toy
+    append: "sub() {\n\techo 0\n}\n"
+  - file: calc.toy
+    old: "\techo 0\n"
+    new: "\techo $(($1 - $2))\n"
