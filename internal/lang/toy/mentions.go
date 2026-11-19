@@ -8,24 +8,27 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// parsedFile is a toy test file parse split: its path, functions and
+// skeleton.
+type parsedFile struct {
+	path     string
+	funcs    map[string]lang.Func
+	skeleton string
+}
+
 // Mentions: the tests of the toy test files files (path -> source) that
 // name one of names as a word, and the lines (file -> lines) of the other
 // functions that do (#784), also through the variables set from one, in
 // any order: a larger scope is safe. A local of the same name counts too.
 // whole: another line that runs when a file is sourced names one.
 func (Toy) Mentions(files map[string][]byte, names []string) (tests []string, helpers map[string]map[int]bool, whole bool, err error) {
-	type file struct {
-		path     string
-		funcs    map[string]lang.Func
-		skeleton string
-	}
-	var parsed []file
+	var parsed []parsedFile
 	for path, src := range files {
 		funcs, skeleton, _, err := parse(src)
 		if err != nil {
 			return nil, nil, false, err
 		}
-		parsed = append(parsed, file{path, funcs, skeleton})
+		parsed = append(parsed, parsedFile{path, funcs, skeleton})
 	}
 	named := map[string]bool{}
 	for _, n := range names {
