@@ -11,6 +11,9 @@ import (
 // StandingBy is l's standing answer as lang.Stand (#857); nil if l has
 // none.
 func StandingBy(l lang.Language, c Config, root string, files map[string]string) func([]lang.Line) (map[lang.Line]lang.Stand, error) {
+	if s, ok := l.(lang.Stands); ok {
+		return answered(l, c, root, files, s.StandingCommand, s.ParseStands)
+	}
 	return covcache.LinesOnly(Standing(l, c, root, files))
 }
 
