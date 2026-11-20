@@ -4,8 +4,15 @@ import (
 	"errors"
 	"os"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 )
+
+// StandingBy is l's standing answer as lang.Stand (#857); nil if l has
+// none.
+func StandingBy(l lang.Language, c Config, root string, files map[string]string) func([]lang.Line) (map[lang.Line]lang.Stand, error) {
+	return covcache.LinesOnly(Standing(l, c, root, files))
+}
 
 // Standing is l's standing answer for covcache.CoveringTests (#852), run
 // in a shadow copy of root with files set; nil if l has none.
