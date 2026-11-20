@@ -30,7 +30,7 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	unrun, problem := cycle.UnrunThrough(l, scope, cov, files, runner.Standing(l, c, root, files)) // a declaration too (#853)
+	unrun, problem := cycle.UnrunThroughBy(l, scope, cov, files, runner.StandingBy(l, c, root, files)) // a declaration too (#853)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
