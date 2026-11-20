@@ -1,6 +1,0 @@
-# offers.go is not gofmt-formatted; the changed line is untested.
-base: receipt
-steps:
-  - file: offers.go
-    old: "float64(quantity % 2) * unitPrice;"
-    new: "float64(quantity % 3) * unitPrice;"
