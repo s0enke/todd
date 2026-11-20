@@ -24,7 +24,7 @@ func Recorded(l lang.Language, c runner.Config, root, file, content string, v ju
 		return v
 	}
 	if m, ok := covcache.Load(root); ok {
-		m.Deps = deps(l, c, root, file, content)
+		m.Deps, m.TestPackages = deps(l, c, root, file, content)
 		_ = covcache.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
 	return v
@@ -60,20 +60,26 @@ func moved(l Classifier, root, file, content string, v judge.Verdict, judged boo
 	return moves
 }
 
-// deps is l's dependency tree of root with file set to content; nil if it
+// deps is l's dependency tree of root with file set to content and, for a
+// lang.TestPackager, its test packages (#629), from one listing; nil if it
 // cannot be listed.
-func deps(l lang.Language, c runner.Config, root, file, content string) map[string][]string {
+func deps(l lang.Language, c runner.Config, root, file, content string) (map[string][]string, []string) {
 	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
 	if problem != "" {
-		return nil
+		return nil, nil
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	stdout, _, _, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
 	d, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
-		return nil
+		return nil, nil
 	}
-	return d
+	t, ok := l.(lang.TestPackager)
+	if !ok {
+		return d, nil
+	}
+	dirs, _ := t.ParseTestPackages(stdout) // the stream ParseDeps read: none if it does not parse
+	return d, dirs
 }
 
 // Map is the coverage map of the last green; without one, HEAD's (#194).
