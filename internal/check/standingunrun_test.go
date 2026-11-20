@@ -9,19 +9,19 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// standingToy is toy with a canned standing answer (lang.Standing): its
+// standingToy is toy with a canned standing answer (lang.Stands): its
 // command, argv, runs, and the answer is answer.
 type standingToy struct {
 	toy.Toy
 	argv   []string
-	answer map[lang.Line][]lang.Line
+	answer map[lang.Line]lang.Stand
 }
 
 func (k standingToy) StandingCommand([]lang.Line) *lang.Analysis {
 	return &lang.Analysis{Argv: k.argv}
 }
 
-func (k standingToy) ParseStanding([]byte) (map[lang.Line][]lang.Line, error) {
+func (k standingToy) ParseStands([]byte) (map[lang.Line]lang.Stand, error) {
 	return k.answer, nil
 }
 
@@ -32,7 +32,7 @@ func TestUnrunChangedDeclarationDenied(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	head := map[string]string{"calc.toy": "check() {\n\treturn 0\n}\n", "calc_test.toy": ". ./calc.toy\ntest_check() {\n\tcheck 1\n}\n"}
 	edit := "check() {\n\treturn 0\n}\nlimit=10\n"
-	untested := map[lang.Line][]lang.Line{{File: "calc.toy", Line: 4}: {{File: "calc.toy", Line: 9}}}
+	untested := map[lang.Line]lang.Stand{{File: "calc.toy", Line: 4}: {Lines: []lang.Line{{File: "calc.toy", Line: 9}}}}
 	for _, c := range []struct {
 		name           string
 		l              lang.Language
