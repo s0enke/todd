@@ -12,14 +12,19 @@ import (
 //go:embed providers.php
 var providersScript string
 
-// StandingCommand runs providers.php's answer for the suites under the
-// coverage driver (coverageDriver), with the asked lines in
-// .todd-standing.json: the lines a data provider ran no test (Q102, #857).
+//go:embed uses.php
+var usesScript string
+
+// StandingCommand runs uses.php's answer for the suites, the uses of the
+// asked class constants and property defaults (#856), then providers.php's
+// under the coverage driver (coverageDriver), the lines a data provider ran
+// no test (#857); the asked lines go in .todd-standing.json (Q102).
 func (p PHP) StandingCommand(lines []lang.Line) *lang.Analysis {
 	asked, _ := json.Marshal(lines) // lines and ints: no error
 	return &lang.Analysis{
 		Files: map[string][]byte{".todd-standing.json": asked},
-		Argv:  []string{"sh", "-c", coverageDriver + `php $covopts -r "$1" -- answer "$2"`, "sh", strings.TrimPrefix(providersScript, "<?php\n"), p.Suites},
+		Argv: []string{"sh", "-c", coverageDriver + `php -r "$3" -- "$2" && php $covopts -r "$1" -- answer "$2"`, "sh",
+			strings.TrimPrefix(providersScript, "<?php\n"), p.Suites, strings.TrimPrefix(usesScript, "<?php\n")},
 	}
 }
 
