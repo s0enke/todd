@@ -4,3 +4,5 @@ red/compiling-order: "split (#787): Go's output pinned by contract/compilingorde
 refactor-prod/move-function-to-file: "split (#787): Go's output pinned by contract/movefunction_test.go; the core's verdict by refactor-prod/break-build-in-untested-code"
 refactor/subtests: "split (#791): Go's output pinned by contract/subtests_test.go; the core's verdict by refactor/merge-tests-into-table"
 over-implemented/embedded-copy-runs: "split (#791): Go's output pinned by contract/embedded_test.go; the core's verdict by covcache TestPlanFor (embedded rows)"
+refactor-prod/unformatted-file: "split (#787): Go's statement lines pinned by golang TestStatementLinesUnformattedAndOneLine; the core's verdict by refactor-prod/add-untested-branch and refactor-prod/new-file-untested"
+refactor-prod/rename-method-untested: "split (#787): Go's statement lines pinned by golang TestStatementLinesUnformattedAndOneLine; the core's verdict by refactor-prod/add-untested-branch and refactor-prod/new-file-untested"

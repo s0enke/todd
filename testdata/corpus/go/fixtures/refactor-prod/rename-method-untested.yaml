@@ -1,5 +1,0 @@
-base: ledger
-steps:
-  - file: money.go
-    old: ") String() string"
-    new: ") Str() string"
