@@ -158,10 +158,7 @@ func (Go) ParseDeps(stdout []byte) (map[string][]string, error) {
 		return nil, err
 	}
 	out := map[string][]string{}
-	for name, p := range all {
-		if len(p.Match) == 0 || p.ForTest != "" {
-			continue
-		}
+	for name, p := range modulePackages(all) {
 		deps := append([]string{name}, p.Deps...)
 		for _, i := range slices.Concat(p.TestImports, p.XTestImports) {
 			deps = append(append(deps, i), all[i].Deps...)
@@ -186,13 +183,22 @@ func (Go) ParseBuildDeps(stdout []byte) (map[string][]string, error) {
 		return nil, err
 	}
 	out := map[string][]string{}
-	for name, p := range all {
-		if len(p.Match) == 0 || p.ForTest != "" {
-			continue
-		}
+	for name, p := range modulePackages(all) {
 		out[name] = append([]string{name}, p.Deps...)
 	}
 	return out, nil
+}
+
+// modulePackages are the module's own packages of a listed stream: those the
+// pattern matched, without their test variants.
+func modulePackages(all map[string]listedPackage) map[string]listedPackage {
+	own := map[string]listedPackage{}
+	for name, p := range all {
+		if len(p.Match) > 0 && p.ForTest == "" {
+			own[name] = p
+		}
+	}
+	return own
 }
 
 // unitResults reads `go test -json` events: whether each test and data set
