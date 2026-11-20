@@ -7,7 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// Standing is l's standing answer for covcache.CoveringTestsBy (#852,
+// Standing is l's standing answer for covcache.CoveringTests (#852,
 // #857), run in a shadow copy of root with files set; nil if l has none.
 func Standing(l lang.Language, c Config, root string, files map[string]string) func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 	s, ok := l.(lang.Standing)

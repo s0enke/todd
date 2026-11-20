@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// standingToy is toy with a canned standing answer (lang.Stands): its
+// standingToy is toy with a canned standing answer (lang.Standing): its
 // command, argv, runs, and the answer is answer.
 type standingToy struct {
 	toy.Toy

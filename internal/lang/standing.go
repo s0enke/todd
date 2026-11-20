@@ -15,8 +15,9 @@ type Stand struct {
 	Tests []Unit
 }
 
-// Standing is Standing with its answer as Stand (#857), lines and tests.
-// Temporary name: it becomes Standing once every adapter answers Stand.
+// Standing is an adapter that knows what stands for a line no test can
+// run (Q102, covering test): a declaration's uses, also through other
+// declarations, and the tests that stand for it directly (#857).
 type Standing interface {
 	// StandingCommand asks, for each of lines, what stands for it.
 	StandingCommand(lines []Line) *Analysis

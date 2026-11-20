@@ -11,7 +11,7 @@ import (
 )
 
 // answers is toy with a standing answer (#852): its command prints the
-// asked lines it was handed and the edited file, and ParseStands makes
+// asked lines it was handed and the edited file, and ParseStanding makes
 // each printed line a line standing for the first asked one.
 type answers struct{ toy.Toy }
 
