@@ -45,7 +45,7 @@ func (Toy) StatementLines(src []byte) (map[int]int, error) {
 	funcs := shape.Funcs
 	lines := map[int]int{}
 	for _, f := range funcs {
-		var ifs []int     // the lines of the ifs open here
+		var ifs []int    // the lines of the ifs open here
 		var cases []bool // the cases open here: a pattern comes next
 		for i, text := range strings.Split(f.Body, "\n")[1 : f.To-f.From] {
 			l := f.From + 1 + i
