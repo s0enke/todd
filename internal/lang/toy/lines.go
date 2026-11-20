@@ -37,13 +37,16 @@ func funcAt(funcs map[string]lang.Func, l int) (string, bool) {
 // StatementLines maps each body line of a function to the line bash's
 // trace numbers its statement by (#260, #782): in toy, each line is a
 // statement of its own, but an else belongs to its if, which decides to
-// run it. A one-line if opens nothing.
+// run it. A one-line if opens nothing. A case's pattern lines, its ;;
+// lines and its esac are no statements: the trace never numbers them
+// (#874).
 func (Toy) StatementLines(src []byte) (map[int]int, error) {
 	shape, _ := Toy{}.Shape(src) // unparsed: the functions it closes
 	funcs := shape.Funcs
 	lines := map[int]int{}
 	for _, f := range funcs {
-		var ifs []int // the lines of the ifs open here
+		var ifs []int    // the lines of the ifs open here
+		var cases []bool // the cases open here: a pattern comes next
 		for i, text := range strings.Split(f.Body, "\n")[1 : f.To-f.From] {
 			l := f.From + 1 + i
 			lines[l] = l
@@ -54,6 +57,19 @@ func (Toy) StatementLines(src []byte) (map[int]int, error) {
 				ifs = ifs[:len(ifs)-1]
 			case word == "else" && len(ifs) > 0:
 				lines[l] = ifs[len(ifs)-1]
+			case strings.HasPrefix(word, "case "):
+				cases = append(cases, true)
+			case word == "esac" && len(cases) > 0:
+				delete(lines, l)
+				cases = cases[:len(cases)-1]
+			case word == ";;" && len(cases) > 0:
+				delete(lines, l)
+				cases[len(cases)-1] = true
+			case len(cases) > 0 && cases[len(cases)-1] && strings.HasSuffix(word, ")"):
+				delete(lines, l)
+				cases[len(cases)-1] = false
+			case len(cases) > 0:
+				cases[len(cases)-1] = strings.HasSuffix(word, ";;")
 			}
 		}
 	}
