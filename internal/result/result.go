@@ -46,6 +46,15 @@ func Before(l lang.Language, c runner.Config, root string) (judge.State, string)
 // affected, red dirty tests do not end the runs: the affected tests run
 // too, so a production edit on red sees each test it breaks (Q67).
 func State(l lang.Language, c runner.Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
+	return StateThen(l, c, root, files, affected, nil)
+}
+
+// StateThen is State that calls then, if not nil, after a dirty run that
+// did not end amber, before a later run reads the coverage map: a test
+// edit's refresh of HEAD's map (#621, Q103). ponytail: a dirty run amber
+// from a panic or timeout skips it even if the affected run then settles
+// red or green; the next check on a clean tree refreshes it.
+func StateThen(l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func()) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
@@ -58,6 +67,9 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 	s.Dirty = map[[2]string]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true
+	}
+	if then != nil && s.Result != lang.Amber {
+		then()
 	}
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, since, files) {
 		return helpersRun(l, c, root, since, files, shadow, s)

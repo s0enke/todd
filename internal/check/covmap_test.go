@@ -44,8 +44,9 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 	}
 }
 
-// A test edit on a clean tree saves the map of HEAD too (#259), so the
-// production edit after it runs only the tests it affects.
+// A test edit on a clean tree that ends red saves the map of HEAD too
+// (#259), so the production edit after it runs only the tests it affects;
+// one that ends amber builds none (#621).
 func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
@@ -53,7 +54,7 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	mulTest := ". ./calc.toy\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\n"
+	mulTest := ". ./calc.toy\ntest_mul() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"
 
 	v := Check(toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
 

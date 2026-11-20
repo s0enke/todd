@@ -19,10 +19,12 @@ import (
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
 func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	if cycle.CodeClean(l, root, c.Base) {
-		_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259)
+	refresh := func() {
+		if cycle.CodeClean(l, root, c.Base) {
+			_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
+		}
 	}
-	after, problem := result.State(l, c, root, map[string]string{file: content}, false)
+	after, problem := result.StateThen(l, c, root, map[string]string{file: content}, false, refresh)
 	var touched []string
 	var lost []lang.Mutant
 	if after.Result == lang.Red { // a problem leaves no red result
