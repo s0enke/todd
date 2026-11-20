@@ -80,9 +80,14 @@ func (p PHP) Mutation(dir string, _ []string) ([]string, string) {
 // ponytail: that run is Infection's own, with no credit: its mutants of
 // provider-only lines are listed uncovered.
 func (p PHP) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
+	return p.testsMutation(dir, tests, limit, `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || infection "$1" "$2" "" --with-uncovered || exit $?`)
+}
+
+// testsMutation is TestsMutation whose Infection runs, on the tests'
+// coverage and its stand-in, are the shell line run.
+func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run string) ([]string, string) {
 	named := p.NamedTestsCommand(0, tests) // its last argument: suites and filter
 	credit := `php $covopts -r '` + strings.ReplaceAll(strings.TrimPrefix(providersScript, "<?php\n"), "'", `'\''`) + `' -- credit "$2" "$c/coverage-xml" >&2 || exit $?` + "\n"
-	run := `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || infection "$1" "$2" "" --with-uncovered || exit $?`
 	return []string{"sh", "-c", infectionFunc + testsCoverage + credit + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
 		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
 }
