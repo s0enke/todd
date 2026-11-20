@@ -1,6 +1,7 @@
 package php
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"strings"
@@ -22,20 +23,25 @@ func (p PHP) StandingCommand(lines []lang.Line) *lang.Analysis {
 	}
 }
 
-// ParseStanding reads providers.php's answer: each asked line a data
-// provider ran, with the tests that take their data from that provider
-// (#857).
+// ParseStanding reads the standing command's answers, one JSON array per
+// script: each asked line with the lines standing for it (a constant's or
+// property default's uses, #856; none if nothing uses it) or the tests
+// that take their data from the provider that ran it (#857).
 func (PHP) ParseStanding(stdout []byte) (map[lang.Line]lang.Stand, error) {
-	var answers []struct {
-		lang.Line
-		Tests []lang.Unit
-	}
-	if err := json.Unmarshal(stdout, &answers); err != nil {
-		return nil, err
-	}
 	out := map[lang.Line]lang.Stand{}
-	for _, a := range answers {
-		out[a.Line] = lang.Stand{Tests: a.Tests}
+	d := json.NewDecoder(bytes.NewReader(stdout))
+	for d.More() {
+		var answers []struct {
+			lang.Line
+			Lines []lang.Line
+			Tests []lang.Unit
+		}
+		if err := d.Decode(&answers); err != nil {
+			return nil, err
+		}
+		for _, a := range answers {
+			out[a.Line] = lang.Stand{Lines: a.Lines, Tests: a.Tests}
+		}
 	}
 	return out, nil
 }
