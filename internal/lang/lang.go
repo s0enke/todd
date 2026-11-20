@@ -167,6 +167,17 @@ type BuildDeps interface {
 	ParseBuildDeps(stdout []byte) (map[string][]string, error)
 }
 
+// TestPackager is an adapter whose package list says which packages only
+// tests build against: their code is test code (#629).
+type TestPackager interface {
+	// ParseTestPackages reads DepsCommand's stdout: those packages' dirs,
+	// relative to the project root.
+	ParseTestPackages(stdout []byte) ([]string, error)
+	// WithTestPackages is the adapter with the code files in these dirs as
+	// test code.
+	WithTestPackages(dirs []string) Language
+}
+
 // TestFileEdit is what an edit to a test file changes next to its tests
 // (#298).
 type TestFileEdit struct {
