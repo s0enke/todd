@@ -3,7 +3,6 @@ package contract
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -18,22 +17,22 @@ import (
 )
 
 // Layer 2 of the test pyramid (#139): each over-implemented scenario of the
-// corpus is replayed in a temp git repo, and at each step the catalogue
-// denies as over-implemented, the real mutation tool must leave a mutant on
-// a changed line. No binary, no test runs before and after.
+// corpus that Go keeps (no opt-out) is replayed in a temp git repo, and at
+// each step the catalogue denies as over-implemented, the real mutation
+// tool must leave a mutant on a changed line. No binary, no test runs
+// before and after.
 func TestOverImplementedSurvivors(t *testing.T) {
 	dir, err := corpus.Dir()
 	if err != nil {
 		t.Fatal(err)
 	}
 	var catalogue map[string]struct {
-		Languages []string
-		Steps     []struct{ Expect, Cause, Pending string }
+		Steps []struct{ Expect, Cause, Pending string }
 	}
 	readCorpus(t, filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	var ids []string
-	for id, sc := range catalogue {
-		if strings.HasPrefix(id, "over-implemented/") && (len(sc.Languages) == 0 || slices.Contains(sc.Languages, "go")) {
+	for _, id := range goScenarios(t) {
+		if strings.HasPrefix(id, "over-implemented/") {
 			ids = append(ids, id)
 		}
 	}
