@@ -11,8 +11,11 @@ corpus: volume
 	$(COMPOSE) go go test -count=1 -v -run 'TestCorpus/$(RUN)' .
 
 # The PHP corpus (#276) and the PHP adapter's Codeception tests in the php
-# service: real PHP and Codeception. Not part of make test, which stays Go only.
+# service: real PHP and Codeception. Not part of make test, which stays Go only;
+# make check (CI) runs it (#767). The build first: compose run never rebuilds
+# an image it has, so a changed compose.yaml would run the old one.
 corpus-php: volume
+	docker compose build php
 	$(COMPOSE) php go test -tags php -count=1 -v -run 'PHP' .
 	$(COMPOSE) php go test -tags php -count=1 ./internal/lang/php
 
@@ -25,7 +28,7 @@ lint: volume
 vuln: volume
 	$(COMPOSE) go go run $(VULN) ./...
 
-check: lint vuln test
+check: lint vuln test corpus-php
 
 # Builds todd in Docker for the host (the container's OS and architecture
 # may differ from the host's) and installs it for the Claude plugin hooks. The binary streams
