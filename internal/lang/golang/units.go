@@ -127,9 +127,9 @@ func (Go) DepsCommand() []string {
 
 // listedPackage is one package of go list's JSON stream.
 type listedPackage struct {
-	ImportPath, ForTest, Dir               string
-	Module                                 struct{ Dir string }
-	Match, Deps, TestImports, XTestImports []string
+	ImportPath, ForTest, Dir, Name                  string
+	Module                                          struct{ Dir string }
+	Match, Deps, Imports, TestImports, XTestImports []string
 }
 
 // listPackages reads go list's JSON stream: each listed package by its
