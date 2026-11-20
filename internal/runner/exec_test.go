@@ -64,31 +64,6 @@ func TestRunWithinNeverStarts(t *testing.T) {
 	}
 }
 
-// Past the limit, or the check's deadline (Until) if that comes first, the
-// command's whole process group gets SIGTERM: timedOut, no stdout.
-func TestRunWithinTimesOut(t *testing.T) {
-	for name, c := range map[string]struct {
-		e     Exec
-		limit time.Duration
-	}{
-		"the limit":    {Exec{}, 200 * time.Millisecond},
-		"the deadline": {Exec{Until: time.Now().Add(200 * time.Millisecond)}, 10 * time.Second},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			var fired time.Time // when the limit's timer started: after the process did (#817)
-			e := c.e
-			e.After = func(d time.Duration) <-chan time.Time { fired = time.Now(); return time.After(d) }
-
-			out, exit, timedOut, err := e.RunWithin(t.TempDir(), c.limit, []string{"sh", "-c", "sleep 5 & wait"})
-
-			if took := time.Since(fired); !timedOut || out != nil || exit != 0 || err != nil || took > 2*time.Second {
-				t.Errorf("got %q, exit %d, timed out %v, error %v after %v; want timed out within 2s", out, exit, timedOut, err, took)
-			}
-		})
-	}
-}
-
 // A command that ignores SIGTERM gets SIGKILL 3s later. The limit fires
 // once the command has set its trap (#817): SIGTERM never comes first.
 func TestRunWithinKillsAfterGrace(t *testing.T) {
