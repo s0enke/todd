@@ -29,10 +29,19 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | same day, maps of the tree before #844's root edit | 11-19 10:15–11:08 | 562–588 | 194–212 | 28 | 3 | **786–818** | 617 | |
 | after #845 (6 more scenarios on toy: extra-branch, triangulated, equivalent-mutant, break-build-in-untested-code, skip, unskip-test), map of the edited tree ¹³ | 11-19 12:31 | 456 | 295 | 23 | 5 | **781** | 615 | 56 % |
 | same day, maps of the tree before #845's root edit | 11-19 11:43–12:31 | 519–557 | 204–254 | 23 | 5 | **789–794** | 615 | |
+| after #870 (B8/B9 on toy: legacy-characterise-then-extract, legacy-extract-same-text), map of the edited tree ¹⁴ | 11-20 01:33 | 254 | 203 | 32 | 3 | **491** | 698 | 41 % |
+| newest map of the main worktree before it | 11-19 21:02 | 540 | 207 | 37 | 3 | **788** | 727 | 52 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
 ¹ #726 counted `TestCorpus` + `TestCorpusIntegrity` the same way.
+
+¹⁴ The drop of 788 → 491 s (`baseline.py --root` on the PR's worktree; both maps have 193 root units) is only partly the move.
+- **The move itself is ~81 s.** The two Go legacy units, 40.4 s each, are gone; their toy twins take 1–2 s.
+- **The rest is load.** The 21:02 map ran while the 2 h `todd-error` check of #852 step 5 kept 6–12 full `go test ./...` runs on the guard host. The 01:33 map ran at night. The toy units' median went from 2.2 to 1.6 s, and the Go units left at root were ~40 % faster too (e.g. `legacy-new-code-on-error-path` 40.2 → 24.6 s).
+- **So on a quiet map, root is about 700 s.**
+- **Left on Go at root:** 11 catalogue scenarios (delivery comment on #791).
+- **Chunk cost:** fixtures (yaml, no check), toy contract rows 389 s (allow refactor), and one root edit of 46.1 min (allow refactor). The root edit's pass 2 surfaced 5 mutants in #853's and #852's merged code. #871 pins them. The CI `test` job took 1m37s.
 
 ¹³ The edited tree's map (12:31, 96 toy and 14 Go catalogue units, 62 toy and 7 Go checkpoint cases) sits at 781 s, about the same as the 789 s before it. The catalogue fell 557 → 456 s, but toy checkpoint cases ran at 3.9 s each against 1.9 s before. That is the same jump footnote ⁹ showed and footnote ¹⁰ traced to load, so this map ran while the root check's mutation runs shared the guard host. Per unit, the 6 moves take about 6 × (17.8 − 2.2) ≈ 94 s per run off the catalogue on a quiet map. Left on Go at root: 14 catalogue scenarios and 7 checkpoint cases, 266 s of the 781, all waiting on #786, #787 and the B7–B10 splits before #791 can delete the root's real-adapter run. Chunk cost for the bundle: 3 fixture-only moves, two toy features (each red then green, 3.8–4.8 min per step), contract rows 5.6 min, one root edit 42 min (allow refactor), no pass-2 mutants. The CI `test` job took 2m01s for #845. Guard day 11-19 so far: 77 checks, median 3.8 min, 2 pass-2 minutes.
 
