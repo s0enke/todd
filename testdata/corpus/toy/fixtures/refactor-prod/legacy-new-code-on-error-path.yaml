@@ -1,0 +1,35 @@
+# Fowler's first step (extract amount_for). The new amount=0 on the error
+# path is an equivalent mutant once that path is tested: the caller returns
+# on the error (#101).
+base: theatre
+steps:
+  - file: statement.toy
+    append: |
+      amount_for() {
+      	case $1 in
+      	tragedy)
+      		amount=40000
+      		if [ "$2" -gt 30 ]; then amount=$((amount + 1000 * ($2 - 30))); fi
+      		;;
+      	comedy)
+      		amount=30000
+      		if [ "$2" -gt 20 ]; then amount=$((amount + 10000 + 500 * ($2 - 20))); fi
+      		amount=$((amount + 300 * $2))
+      		;;
+      	*)
+      		amount=0
+      		echo "unknown type: $1" >&2; return 1
+      		;;
+      	esac
+      }
+  - file: statement.toy
+    old: "\t\tcase $type in\n\t\ttragedy)\n\t\t\tamount=40000\n\t\t\tif [ \"$audience\" -gt 30 ]; then amount=$((amount + 1000 * (audience - 30))); fi\n\t\t\t;;\n\t\tcomedy)\n\t\t\tamount=30000\n\t\t\tif [ \"$audience\" -gt 20 ]; then amount=$((amount + 10000 + 500 * (audience - 20))); fi\n\t\t\tamount=$((amount + 300 * audience))\n\t\t\t;;\n\t\t*)\n\t\t\techo \"unknown type: $type\" >&2; return 1\n\t\t\t;;\n\t\tesac\n"
+    new: "\t\tamount_for \"$type\" \"$audience\" || return 1\n"
+  - file: statement_test.toy
+    append: |
+      test_unknown_type() {
+      	! statement x:opera:1 2>/dev/null
+      }
+  - file: statement.toy
+    old: "\t\tcase $type in\n\t\ttragedy)\n\t\t\tamount=40000\n\t\t\tif [ \"$audience\" -gt 30 ]; then amount=$((amount + 1000 * (audience - 30))); fi\n\t\t\t;;\n\t\tcomedy)\n\t\t\tamount=30000\n\t\t\tif [ \"$audience\" -gt 20 ]; then amount=$((amount + 10000 + 500 * (audience - 20))); fi\n\t\t\tamount=$((amount + 300 * audience))\n\t\t\t;;\n\t\t*)\n\t\t\techo \"unknown type: $type\" >&2; return 1\n\t\t\t;;\n\t\tesac\n"
+    new: "\t\tamount_for \"$type\" \"$audience\" || return 1\n"
