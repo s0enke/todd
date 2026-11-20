@@ -10,12 +10,12 @@ import (
 // (#852): a standing call runs the adapter.
 func TestCoveringTestsOwnUnitsAskNothing(t *testing.T) {
 	cov := lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "TestOwn", Ran: []lang.Block{{File: "p.go", From: 10, To: 10}}}}}
-	standing := func([]lang.Line) (map[lang.Line][]lang.Line, error) {
+	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 		t.Error("asked the standing answer")
 		return nil, nil
 	}
 
-	if _, _, err := CoveringTests(cov, []lang.Line{{File: "p.go", Line: 10}}, standing); err != nil {
+	if _, _, err := CoveringTestsBy(cov, []lang.Line{{File: "p.go", Line: 10}}, standing); err != nil {
 		t.Fatal(err)
 	}
 }
