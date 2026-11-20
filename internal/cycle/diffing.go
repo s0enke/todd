@@ -49,6 +49,9 @@ func Diffing(l lang.Language, root string, b Base, files map[string]string) (lan
 		list += filepath.ToSlash(f) + "\x00"
 	}
 	out[".todd-new"] = list
+	if x, ok := l.(lang.CrossTester); ok {
+		return crossDiffing{diffing{l, d}, x}, out
+	}
 	return diffing{l, d}, out
 }
 
@@ -58,6 +61,16 @@ type diffing struct {
 	lang.Language
 	d lang.DiffMutator
 }
+
+// crossDiffing is diffing that keeps the adapter's reach into other
+// packages' tests (#492): the wrapper alone would hide it, and a mutation
+// run would pick no tests of another package.
+type crossDiffing struct {
+	diffing
+	x lang.CrossTester
+}
+
+func (l crossDiffing) MutationRuns(dir, path string) bool { return l.x.MutationRuns(dir, path) }
 
 // Mutation ignores funcs: the diff names the lines.
 func (l diffing) Mutation(dir string, _ []string) ([]string, string) {
