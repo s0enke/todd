@@ -19,12 +19,12 @@ func TestCoveringTests(t *testing.T) {
 	cov := lang.CoverageMap{Units: []lang.Unit{unit("TestOwn", 10), {Package: "p", Test: "TestUse", Ran: []lang.Block{{File: "p.go", From: 20, To: 21}}}}}
 	own, decl, untestedUse, unused, executable := lang.Line{File: "p.go", Line: 10}, lang.Line{File: "p.go", Line: 3}, lang.Line{File: "p.go", Line: 4}, lang.Line{File: "p.go", Line: 5}, lang.Line{File: "p.go", Line: 30}
 	var asked [][]lang.Line
-	standing := func(lines []lang.Line) (map[lang.Line][]lang.Line, error) {
+	standing := func(lines []lang.Line) (map[lang.Line]lang.Stand, error) {
 		asked = append(asked, lines)
-		return map[lang.Line][]lang.Line{decl: {{File: "p.go", Line: 20}, {File: "p.go", Line: 21}}, untestedUse: {{File: "p.go", Line: 40}}, unused: {}}, nil
+		return map[lang.Line]lang.Stand{decl: {Lines: []lang.Line{{File: "p.go", Line: 20}, {File: "p.go", Line: 21}}}, untestedUse: {Lines: []lang.Line{{File: "p.go", Line: 40}}}, unused: {}}, nil
 	}
 
-	got, ignored, err := CoveringTests(cov, []lang.Line{own, decl, untestedUse, unused, executable}, standing)
+	got, ignored, err := CoveringTestsBy(cov, []lang.Line{own, decl, untestedUse, unused, executable}, standing)
 
 	tests := map[lang.Line][]string{}
 	for l, units := range got {
