@@ -11,11 +11,11 @@ import (
 // line the answer leaves out has no key: no declaration.
 func TestCoveringTestsKeysAnsweredLines(t *testing.T) {
 	used, left := lang.Line{File: "p.go", Line: 3}, lang.Line{File: "p.go", Line: 4}
-	standing := func([]lang.Line) (map[lang.Line][]lang.Line, error) {
-		return map[lang.Line][]lang.Line{used: {{File: "p.go", Line: 20}}}, nil
+	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) {
+		return map[lang.Line]lang.Stand{used: {Lines: []lang.Line{{File: "p.go", Line: 20}}}}, nil
 	}
 
-	got, _, err := CoveringTests(lang.CoverageMap{}, []lang.Line{used, left}, standing)
+	got, _, err := CoveringTestsBy(lang.CoverageMap{}, []lang.Line{used, left}, standing)
 
 	units, keyed := got[used]
 	if _, leftKeyed := got[left]; err != nil || !keyed || len(units) != 0 || leftKeyed {
