@@ -93,6 +93,27 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
+	// Only the code under inspection (#499, as #493): a mutant missed on a
+	// statement line the changed tests never ran, per the map of the tree
+	// before the edit, was missed before it too, as the other tests did not
+	// change. One on a line no test can run (Q102) stays, so does one whose
+	// file can't be read or parsed (no statement lines), and so do all if
+	// todd can't build the map, as rerunLost does. ponytail: those lines
+	// could go through their standing lines (Q102).
+	if len(missed) > 0 {
+		if cov, problem := runner.UnitsMap(l, c, root, nil); problem == "" {
+			in, tests := testedit.EditedTests(cov, file, root, l, content)
+			ran := covcache.RanBy(cov.Units, in, tests)
+			for m := range missed {
+				f := filepath.Clean(m.File)
+				src, _ := os.ReadFile(filepath.Join(root, f))
+				stmts, _ := l.StatementLines(src)
+				if s, ok := stmts[m.Line]; ok && !ran[f][s] {
+					delete(missed, m)
+				}
+			}
+		}
+	}
 	if len(missed) == 0 {
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
