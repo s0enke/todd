@@ -18,10 +18,10 @@ func plansOf(l lang.Language, c runner.Config, root string, files map[string]str
 		ats[i] = AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
 		lines[i] = lang.Line{File: ats[i].File, Line: ats[i].Line}
 	}
-	standing := askedOnce(runner.Standing(l, c, root, files), lines)
+	standing := askedOnce(covcache.LinesOnly(runner.Standing(l, c, root, files)), lines)
 	plans, fulls, dropped = make([]covcache.Plan, len(mutants)), make([]covcache.Plan, len(mutants)), make([]bool, len(mutants))
 	for i, m := range mutants {
-		covering, ignored, err := covcache.CoveringTests(covOf(i), lines[i:i+1], standing)
+		covering, ignored, err := covcache.CoveringTestsBy(covOf(i), lines[i:i+1], standing)
 		if err != nil {
 			return nil, nil, nil, "todd could not tell which lines stand for " + m.File + " (" + err.Error() + ")"
 		}
@@ -34,14 +34,14 @@ func plansOf(l lang.Language, c runner.Config, root string, files map[string]str
 // askedOnce is standing asked once, for all of lines, the first time a
 // line needs it: a check pays for the answer only once, and only if some
 // mutant's line has no covering unit of its own. Nil if standing is.
-func askedOnce(standing func([]lang.Line) (map[lang.Line][]lang.Line, error), lines []lang.Line) func([]lang.Line) (map[lang.Line][]lang.Line, error) {
+func askedOnce(standing func([]lang.Line) (map[lang.Line]lang.Stand, error), lines []lang.Line) func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 	if standing == nil {
 		return nil
 	}
-	var answer map[lang.Line][]lang.Line
+	var answer map[lang.Line]lang.Stand
 	var err error
 	asked := false
-	return func([]lang.Line) (map[lang.Line][]lang.Line, error) {
+	return func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 		if !asked {
 			answer, err = standing(lines)
 			asked = true
