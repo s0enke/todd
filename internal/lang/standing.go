@@ -6,6 +6,15 @@ type Line struct {
 	Line int
 }
 
+// Stand is what stands for a line no test can run (Q102): the lines
+// standing for it, whose covering tests count as its own, and the tests
+// that stand for it directly, as units of the coverage map (by Package and
+// Test).
+type Stand struct {
+	Lines []Line
+	Tests []Unit
+}
+
 // Standing is an adapter that knows which lines stand for a line no test
 // can run (Q102, covering test): a declaration's uses, also through other
 // declarations.
