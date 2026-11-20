@@ -21,18 +21,25 @@ func Standing(l lang.Language, c Config, root string, files map[string]string) f
 	if !ok {
 		return nil
 	}
-	return func(lines []lang.Line) (map[lang.Line][]lang.Line, error) {
+	return answered(l, c, root, files, s.StandingCommand, s.ParseStanding)
+}
+
+// answered runs the standing command of l in a shadow copy of root with
+// files set, its command's files written, and parses its stdout.
+func answered[T any](l lang.Language, c Config, root string, files map[string]string, command func([]lang.Line) *lang.Analysis, parse func([]byte) (T, error)) func([]lang.Line) (T, error) {
+	return func(lines []lang.Line) (T, error) {
+		var none T
 		shadow, problem := ShadowWith(root, files, VendorOf(l)...)
 		if problem != "" {
-			return nil, errors.New(problem)
+			return none, errors.New(problem)
 		}
 		defer func() { _ = os.RemoveAll(shadow) }()
-		a := s.StandingCommand(lines)
+		a := command(lines)
 		werr := WriteFiles(shadow, a.Files)
 		stdout, _, _, err := c.Run(shadow, c.TestTimeout, a.Argv)
 		if err := errors.Join(werr, err); err != nil {
-			return nil, err
+			return none, err
 		}
-		return s.ParseStanding(stdout)
+		return parse(stdout)
 	}
 }
