@@ -18,7 +18,7 @@ allow / deny + a cause code (e.g. "no failing test", "over-implemented")
 | | |
 |---|---|
 | **Go** | Full support: `go test`, per-test coverage, mutation testing with [mutago](https://github.com/quality-gates/mutago), and coverage-map shortcuts for test-file edits. |
-| **PHP** | Partly: Codeception projects, with tests, per-test coverage (Xdebug) and mutation testing with [Infection](https://infection.github.io). Some Go-only shortcuts (which test-file edits rerun what) aren't there yet. |
+| **PHP** | Partly: Codeception projects, with tests, per-test coverage (pcov or Xdebug) and mutation testing with [Infection](https://infection.github.io). Some Go-only shortcuts (which test-file edits rerun what) aren't there yet. |
 | **Harness** | Claude Code hooks (`PreToolUse`, `PostToolUse`, `Stop`). IDEs, git hooks and CI checkpoints are next: `todd check-tree` already judges a whole tree against a base. |
 
 todd guards its own development: every change to its production code in this repo went through todd.
@@ -67,6 +67,8 @@ todd never assumes a toolchain on the host. Set `TODD_EXEC` to a command prefix,
 
     TODD_EXEC='docker compose -p myproject-todd run --rm -T -v "$TODD_ROOT/vendor:/app/vendor:ro" php'
 
+Coverage: todd uses pcov when the container's php has it loaded, and turns it on only for its coverage runs (`-d pcov.enabled=1`), so `pcov.enabled=0` in the image is fine. Without pcov it uses Xdebug (`XDEBUG_MODE=coverage`).
+
 A checkpoint whose `composer.lock` differs from its base is skipped (allow, cause `skipped`), because the mounted `vendor/` may not match the new lock.
 
 ## Commands
@@ -105,7 +107,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): setup, daily work under todd's own guard
   - [mutago](https://github.com/quality-gates/mutago) for Go;
   - [Infection](https://infection.github.io) for PHP;
   - earlier, [go-mutesting](https://github.com/jonbaldie/go-mutesting), whose mutators todd still enables.
-- **Test running and coverage:** the Go toolchain (`go test -json`, `-cover`, `GOCOVERDIR` for child processes) and [Codeception](https://codeception.com) with Xdebug for PHP.
+- **Test running and coverage:** the Go toolchain (`go test -json`, `-cover`, `GOCOVERDIR` for child processes) and [Codeception](https://codeception.com) with pcov or Xdebug for PHP.
 - **Storage:** [rogpeppe/go-internal](https://github.com/rogpeppe/go-internal)'s copy of Go's build cache stores outcomes, safe across processes. [go-yaml](https://github.com/go-yaml/yaml) reads the scenario catalogue.
 - **Refactoring tools for todd's own code:** [gopls](https://pkg.go.dev/golang.org/x/tools/gopls) and [rf](https://pkg.go.dev/rsc.io/rf).
 - **Prior art in guarding AI agents:**

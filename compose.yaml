@@ -32,6 +32,8 @@ services:
         ENV PATH=/usr/local/go/bin:$$PATH GOPATH=/go XDEBUG_MODE=off
         RUN apt-get update && apt-get install -y --no-install-recommends git unzip $$PHPIZE_DEPS \
          && pecl install xdebug-3.5.3 && docker-php-ext-enable xdebug \
+         && pecl install pcov-1.0.12 && docker-php-ext-enable pcov \
+         && echo pcov.enabled=0 >> /usr/local/etc/php/conf.d/docker-php-ext-pcov.ini \
          && rm -rf /var/lib/apt/lists/* \
          && mkdir /opt/todd-php && cd /opt/todd-php \
          && composer require --no-interaction --no-progress \
