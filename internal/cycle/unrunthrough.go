@@ -10,11 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// UnrunThrough is UnrunThroughBy for a standing that answers lines only.
-func UnrunThrough(l lang.Language, scope Scope, cov lang.CoverageMap, files map[string]string, standing func([]lang.Line) (map[lang.Line][]lang.Line, error)) ([]string, string) {
-	return UnrunThroughBy(l, scope, cov, files, covcache.LinesOnly(standing))
-}
-
 // UnrunThroughBy is Unrun with the changed lines outside statements whose
 // declarations no test reaches (Q102, #853): standing gives lines for
 // them, and no unit of cov ran any. It asks standing only for such lines,
