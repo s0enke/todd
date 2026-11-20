@@ -1,0 +1,38 @@
+# Toy base tree, legacy code: the statement printer from Fowler's
+# Refactoring, chapter 1 (adapted from
+# github.com/emilybache/Theatrical-Players-Refactoring-Kata, MIT). Each
+# argument is a performance, name:type:audience. The unknown-type error path
+# is untested.
+files:
+  statement.toy: |
+    statement() {
+    	total=0
+    	result=
+    	for perf in "$@"; do
+    		name=${perf%%:*} rest=${perf#*:}
+    		type=${rest%%:*} audience=${rest#*:}
+    		case $type in
+    		tragedy)
+    			amount=40000
+    			if [ "$audience" -gt 30 ]; then amount=$((amount + 1000 * (audience - 30))); fi
+    			;;
+    		comedy)
+    			amount=30000
+    			if [ "$audience" -gt 20 ]; then amount=$((amount + 10000 + 500 * (audience - 20))); fi
+    			amount=$((amount + 300 * audience))
+    			;;
+    		*)
+    			echo "unknown type: $type" >&2; return 1
+    			;;
+    		esac
+    		result="$result$name: $amount, "
+    		total=$((total + amount))
+    	done
+    	echo "${result}total $total"
+    }
+  statement_test.toy: |
+    . ./statement.toy
+    test_statement() {
+    	got=$(statement Hamlet:tragedy:55 "As You Like It:comedy:35" Hamlet:tragedy:30 "As You Like It:comedy:20")
+    	[ "$got" = "Hamlet: 65000, As You Like It: 58000, Hamlet: 40000, As You Like It: 36000, total 199000" ] || { echo "got $got"; return 1; }
+    }
