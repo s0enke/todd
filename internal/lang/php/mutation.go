@@ -73,12 +73,17 @@ func (p PHP) Mutation(dir string, _ []string) ([]string, string) {
 // takes their coverage and skips its initial run of all tests: it runs
 // only the mutants of the lines they ran and lists the others as uncovered,
 // survivors as in Go: a test edit that stops running a line loses them.
+// A line only a data provider ran is credited to the tests using it
+// (providers.php's credit, #857), so its mutants run against them.
 // Infection refuses coverage that ran no code of dir (exit 1, as any
 // failure): then Mutation's run, after a run of all tests, stands in.
+// ponytail: that run is Infection's own, with no credit: its mutants of
+// provider-only lines are listed uncovered.
 func (p PHP) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
 	named := p.NamedTestsCommand(0, tests) // its last argument: suites and filter
+	credit := `php $covopts -r '` + strings.ReplaceAll(strings.TrimPrefix(providersScript, "<?php\n"), "'", `'\''`) + `' -- credit "$2" "$c/coverage-xml" >&2 || exit $?` + "\n"
 	run := `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || infection "$1" "$2" "" --with-uncovered || exit $?`
-	return []string{"sh", "-c", infectionFunc + testsCoverage + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
+	return []string{"sh", "-c", infectionFunc + testsCoverage + credit + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
 		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
 }
 
