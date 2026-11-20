@@ -14,6 +14,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
+	l = classified(l, c, root, file, content) // a testing helper's code is test code (#629)
 	kind := l.Classify(file)
 	if kind == lang.Other {
 		return judge.Allow("other")
