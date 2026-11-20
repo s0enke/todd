@@ -17,14 +17,14 @@ import (
 type standsFor struct {
 	toy.Toy
 	log    string
-	answer map[lang.Line][]lang.Line
+	answer map[lang.Line]lang.Stand
 }
 
 func (k standsFor) StandingCommand([]lang.Line) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"sh", "-c", `echo asked >> "$1"`, "sh", k.log}}
 }
 
-func (k standsFor) ParseStanding([]byte) (map[lang.Line][]lang.Line, error) { return k.answer, nil }
+func (k standsFor) ParseStands([]byte) (map[lang.Line]lang.Stand, error) { return k.answer, nil }
 
 // A mutant no unit ran meets the covering tests of the lines standing for
 // it, and one whose line nothing uses is dropped, not a survivor; the
@@ -37,8 +37,8 @@ func TestDetectedInPlansThroughStandingLines(t *testing.T) {
 	})
 	used := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	unused := lang.Mutant{ID: "m2", File: "calc.toy", Line: 5, Mutator: "statement/remove", Diff: "@@ -5 +5 @@\n-\techo $(($1 - $2))\n+:\n"}
-	k := standsFor{log: filepath.Join(t.TempDir(), "asked.log"), answer: map[lang.Line][]lang.Line{
-		{File: "calc.toy", Line: 2}: {{File: "calc.toy", Line: 9}},
+	k := standsFor{log: filepath.Join(t.TempDir(), "asked.log"), answer: map[lang.Line]lang.Stand{
+		{File: "calc.toy", Line: 2}: {Lines: []lang.Line{{File: "calc.toy", Line: 9}}},
 		{File: "calc.toy", Line: 5}: {},
 	}}
 	cov := lang.CoverageMap{ // test_add ran line 9 only: the line standing for line 2
