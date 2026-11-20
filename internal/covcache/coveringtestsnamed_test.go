@@ -11,7 +11,7 @@ import (
 // map's units of those names, by package and test, cover the line, next
 // to the covering units of its lines, each unit once. A line with tests
 // only is not ignored.
-func TestCoveringTestsByNamedTests(t *testing.T) {
+func TestCoveringTestsNamedTests(t *testing.T) {
 	use := lang.Unit{Package: "p", Test: "TestUse", Ran: []lang.Block{{File: "p.go", From: 20, To: 20}}}
 	otherUse := lang.Unit{Package: "q", Test: "TestUse", Ran: []lang.Block{{File: "p.go", From: 20, To: 20}}}
 	provided := lang.Unit{Package: "p", Test: "TestProvided", Ran: []lang.Block{{File: "p.go", From: 30, To: 30}}}

@@ -10,7 +10,7 @@ import (
 )
 
 // testsAnswer is toy answering Stand (#857): its command prints a test's
-// name, and ParseStands makes that test stand for the asked line.
+// name, and ParseStanding makes that test stand for the asked line.
 type testsAnswer struct{ toy.Toy }
 
 func (testsAnswer) StandingCommand([]lang.Line) *lang.Analysis {
@@ -21,8 +21,8 @@ func (testsAnswer) ParseStanding(stdout []byte) (map[lang.Line]lang.Stand, error
 	return map[lang.Line]lang.Stand{{File: "asked"}: {Tests: []lang.Unit{{Package: "p", Test: strings.TrimSpace(string(stdout))}}}}, nil
 }
 
-// StandingBy runs an adapter answering Stand and gives its tests.
-func TestStandingByGivesTheTests(t *testing.T) {
+// Standing gives the tests an adapter's answer names.
+func TestStandingGivesTheTests(t *testing.T) {
 	t.Parallel()
 
 	got, err := Standing(testsAnswer{}, ConfigFrom(nil), t.TempDir(), nil)([]lang.Line{{File: "decl.toy", Line: 3}})
