@@ -3,6 +3,7 @@ package judge
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -70,9 +71,38 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Allowed("amber", after))
 	}
 	if after.Result != lang.Green {
-		return final(Denied("refactor-breaks-tests", "after this edit the tests are not green: a refactor must keep them passing"))
+		return final(Denied("refactor-breaks-tests", "after this edit "+failedNames(after)+": a refactor must keep them passing"))
 	}
 	return Outcome{Next: RefactorCheck}
+}
+
+// failedNames says which units of s failed (#601): sorted, MaxListed of
+// them and how many more, a package whose tests do not build as such, then
+// s's amber cause; with none failing, that the tests are not green.
+func failedNames(s State) string {
+	var failed []string
+	for u, passed := range s.Units {
+		switch {
+		case passed:
+		case u[1] == "":
+			failed = append(failed, u[0]+" (its tests do not build)")
+		default:
+			failed = append(failed, u[0]+" "+u[1])
+		}
+	}
+	slices.Sort(failed)
+	cause := ""
+	if s.Result == lang.Amber {
+		cause = " (amber/" + s.Cause + ")"
+	}
+	if len(failed) == 0 {
+		return "the tests are not green" + cause
+	}
+	list := strings.Join(failed[:min(len(failed), MaxListed)], ", ")
+	if len(failed) > MaxListed {
+		list += " and " + strconv.Itoa(len(failed)-MaxListed) + " more"
+	}
+	return list + " fail" + cause
 }
 
 // breaksPassing compares unit by unit on a tree that isn't green (Q67): a
