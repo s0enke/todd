@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"iter"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,16 +15,27 @@ import (
 )
 
 // Go is the Go language adapter.
-type Go struct{}
+type Go struct {
+	testPackages []string // dirs whose .go files are test code (#629)
+}
 
-func (Go) Classify(path string) lang.Kind {
+func (g Go) Classify(path string) lang.Kind {
 	switch {
 	case strings.HasSuffix(path, "_test.go"):
+		return lang.Test
+	case strings.HasSuffix(path, ".go") && slices.Contains(g.testPackages, filepath.Dir(path)):
 		return lang.Test
 	case strings.HasSuffix(path, ".go"):
 		return lang.Production
 	}
 	return lang.Other
+}
+
+// WithTestPackages is g with the .go files in these dirs, relative to the
+// module's, as test code (#629).
+func (g Go) WithTestPackages(dirs []string) lang.Language {
+	g.testPackages = dirs
+	return g
 }
 
 func (Go) Manifest() string { return "go.mod" }

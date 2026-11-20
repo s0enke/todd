@@ -42,6 +42,8 @@ type Cache struct {
 	Tree Tree
 	Map  lang.CoverageMap
 	Deps map[string][]string // the adapter's ParseDeps of Tree, in the HEAD slot (Q66)
+	// TestPackages: a lang.TestPackager's ParseTestPackages of Tree (#629).
+	TestPackages []string
 }
 
 // Shaper is the part of a language adapter Scan needs.
