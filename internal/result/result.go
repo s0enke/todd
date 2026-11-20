@@ -30,7 +30,7 @@ func Before(l lang.Language, c runner.Config, root string) (judge.State, string)
 		}
 		if cached, ok := covcache.Load(root); ok && problem == "" {
 			if shadow, err := runner.ShadowCopy(root, runner.VendorOf(l)...); err == nil {
-				cached.Deps = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
+				cached.Deps, cached.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 				_ = os.RemoveAll(shadow)
 			}
 			_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
@@ -149,15 +149,21 @@ func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang
 	return nil
 }
 
-// packageDeps is the adapter's dependency tree of the project in dir; nil if
-// it cannot be listed.
-func packageDeps(l lang.Language, c runner.Config, dir string) map[string][]string {
+// packageDeps is the adapter's dependency tree of the project in dir and,
+// for a lang.TestPackager, its test packages (#629), from one listing; nil
+// if it cannot be listed.
+func packageDeps(l lang.Language, c runner.Config, dir string) (map[string][]string, []string) {
 	stdout, _, _, err := c.Run(dir, c.TestTimeout, l.DepsCommand())
 	deps, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
-		return nil
+		return nil, nil
 	}
-	return deps
+	t, ok := l.(lang.TestPackager)
+	if !ok {
+		return deps, nil
+	}
+	dirs, _ := t.ParseTestPackages(stdout) // the stream ParseDeps read: none if it does not parse
+	return deps, dirs
 }
 
 // splitDeps is packageDeps and, from the same run, what each package's own
