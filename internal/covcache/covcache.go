@@ -464,11 +464,13 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // package, not only its tests (#716), or when it is relinked: Cache.Deps
 // holds test deps only. deps lists the test and build dependency trees of
 // now, only when needed; empty for none, nil for all: no usable map or
-// package list.
+// package list. A test gone from its package is none of them, with its data
+// sets (Q90, #619): if it alone was affected, none is.
 func Affected(c Cache, now Tree, deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
+	c.Map = Forget(c.Map, Gone(c, now))
 	stale, all := Stale(c, now)
 	if all {
 		return nil
