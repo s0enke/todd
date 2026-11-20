@@ -34,5 +34,5 @@ func classified(l lang.Language, c runner.Config, root, file, content string) la
 		return l
 	}
 	dirs, _ := t.ParseTestPackages(stdout) // a run that fails to start or times out, or a stream that does not parse, has none
-	return t.WithTestPackages(dirs)         // file's package not among them: production, as a production package imports it now
+	return t.WithTestPackages(dirs)        // file's package not among them: production, as a production package imports it now
 }
