@@ -87,6 +87,17 @@ func (p PHP) TestsMutation(dir string, _, tests []string, limit time.Duration) (
 		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
 }
 
+// DiffMutation is Mutation of only the lines `git diff HEAD` adds or
+// changes (#492, ADR 0010), in the base repo the cycle builds around it.
+func (p PHP) DiffMutation(dir string) ([]string, string) {
+	argv, report := p.Mutation(dir, nil)
+	return append(argv, gitDiffLines...), report
+}
+
+// gitDiffLines are the flags of Infection's diff mode: the added and
+// changed lines against HEAD, the base repo's commit.
+var gitDiffLines = []string{"--git-diff-lines", "--git-diff-base=HEAD"}
+
 // MutationRuns: Infection runs Codeception's suites, any test of any dir.
 func (PHP) MutationRuns(string, string) bool { return true }
 
