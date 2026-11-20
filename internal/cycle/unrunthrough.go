@@ -14,7 +14,7 @@ import (
 // declarations no test reaches (Q102, #853): standing gives lines for
 // them, and no unit of cov ran any. It asks standing only for such lines,
 // and only if no statement is unrun: the deny stands either way.
-func UnrunThrough(l lang.Language, scope Scope, cov lang.CoverageMap, files map[string]string, standing func([]lang.Line) (map[lang.Line][]lang.Line, error)) ([]string, string) {
+func UnrunThrough(l lang.Language, scope Scope, cov lang.CoverageMap, files map[string]string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) ([]string, string) {
 	if unrun := Unrun(l, scope, cov, files); len(unrun) > 0 {
 		return unrun, ""
 	}

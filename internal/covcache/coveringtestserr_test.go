@@ -11,7 +11,7 @@ import (
 // covering tests from a guess (#852).
 func TestCoveringTestsAnswerFails(t *testing.T) {
 	failed := errors.New("no answer")
-	standing := func([]lang.Line) (map[lang.Line][]lang.Line, error) { return nil, failed }
+	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, failed }
 
 	_, _, err := CoveringTests(lang.CoverageMap{}, []lang.Line{{File: "p.go", Line: 3}}, standing)
 

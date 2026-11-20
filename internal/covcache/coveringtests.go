@@ -7,12 +7,13 @@ import (
 )
 
 // CoveringTests are the covering units of each of lines (Q102): its own;
-// for a line with none, those of the lines standing for it, each unit
-// once, from one standing call for all such lines. A line standing gives
-// lines for has a key, with no units if none ran them (#853); one it gives
-// no lines is ignored; one it leaves out, or with no standing (a language
-// without the answer), has no key.
-func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line][]lang.Line, error)) (map[lang.Line][]lang.Unit, map[lang.Line]bool, error) {
+// for a line with none, those of the lines standing for it and the map's
+// units of the tests standing for it, each unit once, from one standing
+// call for all such lines. A line standing gives lines or tests for has a
+// key, with no units if none ran them (#853, #857); one it gives neither
+// is ignored; one it leaves out, or with no standing (a language without
+// the answer), has no key.
+func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (map[lang.Line][]lang.Unit, map[lang.Line]bool, error) {
 	covering := map[lang.Line][]lang.Unit{}
 	var bare []lang.Line // the lines no unit ran
 	for _, l := range lines {
@@ -31,18 +32,25 @@ func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang
 		return nil, nil, err
 	}
 	for _, l := range bare {
-		by, ok := stands[l]
-		if ok && len(by) == 0 {
+		st, ok := stands[l]
+		if ok && len(st.Lines) == 0 && len(st.Tests) == 0 {
 			ignored[l] = true
 		}
-		if len(by) > 0 {
-			covering[l] = []lang.Unit{} // its uses, even if no unit ran them (#853)
+		if ok && !ignored[l] {
+			covering[l] = []lang.Unit{} // its uses and tests, even if no unit ran them (#853, #857)
 		}
-		for _, s := range by {
-			for _, u := range Covering(cov.Units, lang.Mutant{File: s.File, Line: s.Line}) {
-				if !slices.ContainsFunc(covering[l], func(v lang.Unit) bool { return v.Package == u.Package && v.Test == u.Test }) {
-					covering[l] = append(covering[l], u)
-				}
+		var units []lang.Unit
+		for _, s := range st.Lines {
+			units = append(units, Covering(cov.Units, lang.Mutant{File: s.File, Line: s.Line})...)
+		}
+		for _, u := range cov.Units {
+			if slices.ContainsFunc(st.Tests, func(n lang.Unit) bool { return n.Package == u.Package && n.Test == u.Test }) {
+				units = append(units, u)
+			}
+		}
+		for _, u := range units {
+			if !slices.ContainsFunc(covering[l], func(v lang.Unit) bool { return v.Package == u.Package && v.Test == u.Test }) {
+				covering[l] = append(covering[l], u)
 			}
 		}
 	}

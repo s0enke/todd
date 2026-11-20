@@ -13,7 +13,7 @@ import (
 // exactly those.
 func TestUnrunThroughAsksNewFileLines(t *testing.T) {
 	var asked []lang.Line
-	standing := func(lines []lang.Line) (map[lang.Line][]lang.Line, error) {
+	standing := func(lines []lang.Line) (map[lang.Line]lang.Stand, error) {
 		asked = lines
 		return nil, nil
 	}
@@ -30,8 +30,8 @@ func TestUnrunThroughAsksNewFileLines(t *testing.T) {
 // file after it still counts (#853).
 func TestUnrunThroughPastEmbeddedFile(t *testing.T) {
 	decl := lang.Line{File: "calc.toy", Line: 2}
-	standing := func([]lang.Line) (map[lang.Line][]lang.Line, error) {
-		return map[lang.Line][]lang.Line{decl: {{File: "calc.toy", Line: 9}}}, nil
+	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) {
+		return map[lang.Line]lang.Stand{decl: {Lines: []lang.Line{{File: "calc.toy", Line: 9}}}}, nil
 	}
 	scope := Scope{Lines: map[string]map[int]bool{"a.txt": {1: true}, "calc.toy": {2: true}}}
 	files := map[string]string{"a.txt": "data\n", "calc.toy": "# head\n# a declaration\n"}

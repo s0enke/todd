@@ -34,14 +34,14 @@ func plansOf(l lang.Language, c runner.Config, root string, files map[string]str
 // askedOnce is standing asked once, for all of lines, the first time a
 // line needs it: a check pays for the answer only once, and only if some
 // mutant's line has no covering unit of its own. Nil if standing is.
-func askedOnce(standing func([]lang.Line) (map[lang.Line][]lang.Line, error), lines []lang.Line) func([]lang.Line) (map[lang.Line][]lang.Line, error) {
+func askedOnce(standing func([]lang.Line) (map[lang.Line]lang.Stand, error), lines []lang.Line) func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 	if standing == nil {
 		return nil
 	}
-	var answer map[lang.Line][]lang.Line
+	var answer map[lang.Line]lang.Stand
 	var err error
 	asked := false
-	return func([]lang.Line) (map[lang.Line][]lang.Line, error) {
+	return func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 		if !asked {
 			answer, err = standing(lines)
 			asked = true

@@ -573,8 +573,8 @@ func newPackage(pkgs map[string]string, dir string) (string, bool) {
 		if d == "." {
 			return path.Join(pkg, dir), true
 		}
-		if n := len(pkg) - len(d); n > 0 && pkg[n-1:] == "/"+d {
-			return path.Join(pkg[:n-1], dir), true
+		if module, ok := strings.CutSuffix(pkg, "/"+d); ok {
+			return path.Join(module, dir), true
 		}
 	}
 	return "", false
