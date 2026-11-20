@@ -14,9 +14,10 @@ import (
 
 // A class file the autoloader loads on a provider's first use gives the
 // providers answer only the lines that provider ran (#857, #856): not its
-// top-level statement, class, constant or property default. It rests on
-// Codeception's loader running every provider while it loads the tests,
-// before any answer window opens; this pins that.
+// top-level statement or class. It rests on Codeception's loader running
+// every provider while it loads the tests, before any answer window opens;
+// this pins that. Its constant and property default are the parser's
+// (uses.php): THREE stands for line 18, $seed is used by nothing.
 func TestStandingAnswerAutoloadedClass(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.CopyFS(dir, os.DirFS("testdata/autoload")); err != nil {
@@ -39,7 +40,11 @@ func TestStandingAnswerAutoloadedClass(t *testing.T) {
 
 	got, err := PHP{}.ParseStanding(stdout)
 
-	want := map[lang.Line]lang.Stand{{File: "src/Calc.php", Line: 18}: {Tests: []lang.Unit{{Package: `Tests\Unit\CalcTest`, Test: "testMultiplies"}}}}
+	want := map[lang.Line]lang.Stand{
+		{File: "src/Calc.php", Line: 8}:  {Lines: []lang.Line{{File: "src/Calc.php", Line: 18}}, Tests: []lang.Unit{}},
+		{File: "src/Calc.php", Line: 9}:  {Lines: []lang.Line{}, Tests: []lang.Unit{}},
+		{File: "src/Calc.php", Line: 18}: {Tests: []lang.Unit{{Package: `Tests\Unit\CalcTest`, Test: "testMultiplies"}}},
+	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v (%v), want %+v", got, err, want)
 	}
