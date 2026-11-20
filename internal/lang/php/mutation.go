@@ -35,14 +35,15 @@ const (
 // infectionFunc fetches the PHAR into the user's cache once and checks it,
 // and defines infection: it writes Infection's config for the source dir
 // $1 with the fields $3 and runs Infection for the suites $2 on one thread
-// with Xdebug coverage and the flags after $3. ponytail: the first run
-// needs the network; an offline image can put the PHAR in the cache.
-const infectionFunc = `p=${XDG_CACHE_HOME:-$HOME/.cache}/todd/infection-0.35.8.phar
+// with coverage (coverageDriver) and the flags after $3. ponytail: the
+// first run needs the network; an offline image can put the PHAR in the
+// cache.
+const infectionFunc = coverageDriver + `p=${XDG_CACHE_HOME:-$HOME/.cache}/todd/infection-0.35.8.phar
 [ -f "$p" ] || { mkdir -p "${p%/*}" && curl -fsSL -o "$p.$$" ` + infectionURL + ` && echo "` + infectionSHA + `  $p.$$" | sha256sum -c - >/dev/null && mv "$p.$$" "$p"; } || exit 1
 infection() {
 printf '{"source": {"directories": ["%s"]}, "logs": {"json": ".todd-infection.log"}, "testFramework": "codeception", "tmpDir": ".todd-infection"%s}' "$1" "$3" > .todd-infection.json5
 s=$2; shift 3
-XDEBUG_MODE=coverage php "$p" --configuration=.todd-infection.json5 --threads=1 --no-interaction --no-progress --test-framework-options="$s" "$@" >&2
+php "$p" --configuration=.todd-infection.json5 --threads=1 --no-interaction --no-progress --test-framework-options="$s" --initial-tests-php-options="$covopts" "$@" >&2
 }
 `
 
@@ -51,10 +52,11 @@ const infectionReport = `
 { printf '{"root": "%s", "log": ' "$(pwd -P)"; cat .todd-infection.log; echo '}'; } > .todd-mutation.json`
 
 // testsCoverage runs the tests Codeception's suites and filter $1 match
-// with Xdebug into .todd-coverage, as Infection's --coverage reads it:
-// junit.xml and coverage-xml/. A failing test does not stop the run.
+// with coverage (covopts, from infectionFunc) into .todd-coverage, as
+// Infection's --coverage reads it: junit.xml and coverage-xml/. A failing
+// test does not stop the run.
 const testsCoverage = `c=$(pwd -P)/.todd-coverage
-XDEBUG_MODE=coverage vendor/bin/codecept run --no-colors --xml "$c/junit.xml" -o 'coverage: {enabled: true, include: ["./*"], exclude: ["vendor/*", "tests/*"]}' --coverage-phpunit "$c/coverage-xml" "$1" >&2
+php $covopts vendor/bin/codecept run --no-colors --xml "$c/junit.xml" -o 'coverage: {enabled: true, include: ["./*"], exclude: ["vendor/*", "tests/*"]}' --coverage-phpunit "$c/coverage-xml" "$1" >&2
 shift
 `
 
