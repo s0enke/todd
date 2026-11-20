@@ -15,7 +15,7 @@ func TestCoveringTestsOwnUnitsAskNothing(t *testing.T) {
 		return nil, nil
 	}
 
-	if _, _, err := CoveringTestsBy(cov, []lang.Line{{File: "p.go", Line: 10}}, standing); err != nil {
+	if _, _, err := CoveringTests(cov, []lang.Line{{File: "p.go", Line: 10}}, standing); err != nil {
 		t.Fatal(err)
 	}
 }

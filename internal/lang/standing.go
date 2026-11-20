@@ -15,13 +15,13 @@ type Stand struct {
 	Tests []Unit
 }
 
-// Stands is Standing with its answer as Stand (#857), lines and tests.
+// Standing is Standing with its answer as Stand (#857), lines and tests.
 // Temporary name: it becomes Standing once every adapter answers Stand.
-type Stands interface {
+type Standing interface {
 	// StandingCommand asks, for each of lines, what stands for it.
 	StandingCommand(lines []Line) *Analysis
-	// ParseStands reads its stdout: each asked line no test can run ->
+	// ParseStanding reads its stdout: each asked line no test can run ->
 	// what stands for it, neither lines nor tests if nothing uses it
 	// (ignored). A line it leaves out is one a test can run.
-	ParseStands(stdout []byte) (map[Line]Stand, error)
+	ParseStanding(stdout []byte) (map[Line]Stand, error)
 }

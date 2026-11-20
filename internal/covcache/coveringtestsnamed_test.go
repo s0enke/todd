@@ -25,7 +25,7 @@ func TestCoveringTestsByNamedTests(t *testing.T) {
 		}, nil
 	}
 
-	got, ignored, err := CoveringTestsBy(cov, []lang.Line{testsOnly, both}, standing)
+	got, ignored, err := CoveringTests(cov, []lang.Line{testsOnly, both}, standing)
 
 	want := map[lang.Line][]lang.Unit{testsOnly: {provided}, both: {use, otherUse, provided}}
 	if err != nil || len(ignored) != 0 || !reflect.DeepEqual(got, want) {

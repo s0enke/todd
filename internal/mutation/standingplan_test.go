@@ -24,7 +24,7 @@ func (k standsFor) StandingCommand([]lang.Line) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"sh", "-c", `echo asked >> "$1"`, "sh", k.log}}
 }
 
-func (k standsFor) ParseStands([]byte) (map[lang.Line]lang.Stand, error) { return k.answer, nil }
+func (k standsFor) ParseStanding([]byte) (map[lang.Line]lang.Stand, error) { return k.answer, nil }
 
 // A mutant no unit ran meets the covering tests of the lines standing for
 // it, and one whose line nothing uses is dropped, not a survivor; the

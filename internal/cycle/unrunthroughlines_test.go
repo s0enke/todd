@@ -19,7 +19,7 @@ func TestUnrunThroughAsksNewFileLines(t *testing.T) {
 	}
 	scope := Scope{Lines: map[string]map[int]bool{"notes.toy": nil}}
 
-	UnrunThroughBy(toy.Toy{}, scope, lang.CoverageMap{}, map[string]string{"notes.toy": "# one\n# two"}, standing)
+	UnrunThrough(toy.Toy{}, scope, lang.CoverageMap{}, map[string]string{"notes.toy": "# one\n# two"}, standing)
 
 	if want := []lang.Line{{File: "notes.toy", Line: 1}, {File: "notes.toy", Line: 2}}; !slices.Equal(asked, want) {
 		t.Errorf("asked %v, want %v", asked, want)
@@ -36,7 +36,7 @@ func TestUnrunThroughPastEmbeddedFile(t *testing.T) {
 	scope := Scope{Lines: map[string]map[int]bool{"a.txt": {1: true}, "calc.toy": {2: true}}}
 	files := map[string]string{"a.txt": "data\n", "calc.toy": "# head\n# a declaration\n"}
 
-	got, _ := UnrunThroughBy(toy.Toy{}, scope, lang.CoverageMap{Embedded: []string{"a.txt"}}, files, standing)
+	got, _ := UnrunThrough(toy.Toy{}, scope, lang.CoverageMap{Embedded: []string{"a.txt"}}, files, standing)
 
 	if want := []string{"calc.toy:2"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)

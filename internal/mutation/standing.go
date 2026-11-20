@@ -18,10 +18,10 @@ func plansOf(l lang.Language, c runner.Config, root string, files map[string]str
 		ats[i] = AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
 		lines[i] = lang.Line{File: ats[i].File, Line: ats[i].Line}
 	}
-	standing := askedOnce(runner.StandingBy(l, c, root, files), lines)
+	standing := askedOnce(runner.Standing(l, c, root, files), lines)
 	plans, fulls, dropped = make([]covcache.Plan, len(mutants)), make([]covcache.Plan, len(mutants)), make([]bool, len(mutants))
 	for i, m := range mutants {
-		covering, ignored, err := covcache.CoveringTestsBy(covOf(i), lines[i:i+1], standing)
+		covering, ignored, err := covcache.CoveringTests(covOf(i), lines[i:i+1], standing)
 		if err != nil {
 			return nil, nil, nil, "todd could not tell which lines stand for " + m.File + " (" + err.Error() + ")"
 		}

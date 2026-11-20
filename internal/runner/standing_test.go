@@ -23,7 +23,7 @@ func (answers) StandingCommand(lines []lang.Line) *lang.Analysis {
 	return &lang.Analysis{Files: map[string][]byte{".asked": []byte(strings.Join(asked, "\n") + "\n")}, Argv: []string{"sh", "-c", "cat .asked calc.toy"}}
 }
 
-func (answers) ParseStands(stdout []byte) (map[lang.Line]lang.Stand, error) {
+func (answers) ParseStanding(stdout []byte) (map[lang.Line]lang.Stand, error) {
 	var by []lang.Line
 	for _, s := range strings.Split(strings.TrimSpace(string(stdout)), "\n") {
 		by = append(by, lang.Line{File: s})
@@ -39,13 +39,13 @@ func TestStandingRunsTheAnswer(t *testing.T) {
 	fixture.WriteFile(t, root+"/calc.toy", "old\n")
 	c := ConfigFrom(nil)
 
-	got, err := StandingBy(answers{}, c, root, map[string]string{"calc.toy": "edited\n"})([]lang.Line{{File: "decl.toy", Line: 3}})
+	got, err := Standing(answers{}, c, root, map[string]string{"calc.toy": "edited\n"})([]lang.Line{{File: "decl.toy", Line: 3}})
 
 	want := []lang.Line{{File: "decl.toy"}, {File: "edited"}}
 	if err != nil || !slices.Equal(got[lang.Line{File: "asked"}].Lines, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
-	if StandingBy(toy.Toy{}, c, root, nil) != nil {
+	if Standing(toy.Toy{}, c, root, nil) != nil {
 		t.Error("toy has no standing answer, want no standing func")
 	}
 }

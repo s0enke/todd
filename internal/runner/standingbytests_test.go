@@ -17,7 +17,7 @@ func (testsAnswer) StandingCommand([]lang.Line) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"echo", "TestProvided"}}
 }
 
-func (testsAnswer) ParseStands(stdout []byte) (map[lang.Line]lang.Stand, error) {
+func (testsAnswer) ParseStanding(stdout []byte) (map[lang.Line]lang.Stand, error) {
 	return map[lang.Line]lang.Stand{{File: "asked"}: {Tests: []lang.Unit{{Package: "p", Test: strings.TrimSpace(string(stdout))}}}}, nil
 }
 
@@ -25,7 +25,7 @@ func (testsAnswer) ParseStands(stdout []byte) (map[lang.Line]lang.Stand, error) 
 func TestStandingByGivesTheTests(t *testing.T) {
 	t.Parallel()
 
-	got, err := StandingBy(testsAnswer{}, ConfigFrom(nil), t.TempDir(), nil)([]lang.Line{{File: "decl.toy", Line: 3}})
+	got, err := Standing(testsAnswer{}, ConfigFrom(nil), t.TempDir(), nil)([]lang.Line{{File: "decl.toy", Line: 3}})
 
 	want := []lang.Unit{{Package: "p", Test: "TestProvided"}}
 	if err != nil || !slices.EqualFunc(got[lang.Line{File: "asked"}].Tests, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {

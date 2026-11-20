@@ -21,7 +21,7 @@ func (k standingToy) StandingCommand([]lang.Line) *lang.Analysis {
 	return &lang.Analysis{Argv: k.argv}
 }
 
-func (k standingToy) ParseStands([]byte) (map[lang.Line]lang.Stand, error) {
+func (k standingToy) ParseStanding([]byte) (map[lang.Line]lang.Stand, error) {
 	return k.answer, nil
 }
 

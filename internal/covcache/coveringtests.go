@@ -6,14 +6,14 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// CoveringTestsBy are the covering units of each of lines (Q102): its own;
+// CoveringTests are the covering units of each of lines (Q102): its own;
 // for a line with none, those of the lines standing for it and the map's
 // units of the tests standing for it, each unit once, from one standing
 // call for all such lines. A line standing gives lines for has a key, with
 // no units if none ran them (#853); one it gives neither lines nor tests
 // is ignored; one it leaves out, or with no standing (a language without
 // the answer), has no key.
-func CoveringTestsBy(cov lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (map[lang.Line][]lang.Unit, map[lang.Line]bool, error) {
+func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (map[lang.Line][]lang.Unit, map[lang.Line]bool, error) {
 	covering := map[lang.Line][]lang.Unit{}
 	var bare []lang.Line // the lines no unit ran
 	for _, l := range lines {

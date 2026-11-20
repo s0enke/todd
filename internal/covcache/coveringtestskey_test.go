@@ -15,7 +15,7 @@ func TestCoveringTestsKeysAnsweredLines(t *testing.T) {
 		return map[lang.Line]lang.Stand{used: {Lines: []lang.Line{{File: "p.go", Line: 20}}}}, nil
 	}
 
-	got, _, err := CoveringTestsBy(lang.CoverageMap{}, []lang.Line{used, left}, standing)
+	got, _, err := CoveringTests(lang.CoverageMap{}, []lang.Line{used, left}, standing)
 
 	units, keyed := got[used]
 	if _, leftKeyed := got[left]; err != nil || !keyed || len(units) != 0 || leftKeyed {

@@ -46,7 +46,7 @@ func TestUnrunThrough(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			scope := Scope{Lines: map[string]map[int]bool{"calc.toy": tc.changed}}
 
-			got, problem := UnrunThroughBy(toy.Toy{}, scope, tc.cov, map[string]string{"calc.toy": calc}, tc.standing)
+			got, problem := UnrunThrough(toy.Toy{}, scope, tc.cov, map[string]string{"calc.toy": calc}, tc.standing)
 
 			if !slices.Equal(got, tc.want) || (problem != "") != tc.problem {
 				t.Errorf("got %v, problem %q; want %v, a problem %v", got, problem, tc.want, tc.problem)
