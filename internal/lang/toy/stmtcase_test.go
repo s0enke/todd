@@ -23,6 +23,7 @@ func TestStatementLinesCase(t *testing.T) {
 		{"one-line patterns", "kind() {\n\tcase $1 in\n\ta) echo first ;;\n\t*) echo other ;;\n\tesac\n}\n",
 			map[int]int{2: 2, 3: 3, 4: 4}},
 		{"a stray ;; and esac", "kind() {\n\t;;\n\tesac\n}\n", map[int]int{2: 2, 3: 3}},
+		{"a stray ;; after an esac", "kind() {\n\tcase $1 in\n\tesac\n\t;;\n}\n", map[int]int{2: 2, 4: 4}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := Toy{}.StatementLines([]byte(c.src))
