@@ -1,14 +1,15 @@
 //go:build php
 
-package php
+package contract
 
 import (
-	"os"
 	"os/exec"
 	"reflect"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -19,15 +20,12 @@ import (
 // this pins that. Its constant and property default are the parser's
 // (uses.php): THREE stands for line 18, $seed is used by nothing.
 func TestStandingAnswerAutoloadedClass(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS("testdata/autoload")); err != nil {
-		t.Fatal(err)
-	}
+	dir := fixture.Committed(t, codeception(autoload))
 	var lines []lang.Line
 	for n := 1; n <= 20; n++ {
 		lines = append(lines, lang.Line{File: "src/Calc.php", Line: n})
 	}
-	a := PHP{}.StandingCommand(lines)
+	a := php.PHP{}.StandingCommand(lines)
 	if err := runner.WriteFiles(dir, a.Files); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +36,7 @@ func TestStandingAnswerAutoloadedClass(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := PHP{}.ParseStanding(stdout)
+	got, err := php.PHP{}.ParseStanding(stdout)
 
 	want := map[lang.Line]lang.Stand{
 		{File: "src/Calc.php", Line: 8}:  {Lines: []lang.Line{{File: "src/Calc.php", Line: 18}}, Tests: []lang.Unit{}},

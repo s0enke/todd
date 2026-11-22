@@ -1,9 +1,8 @@
 //go:build php
 
-package php
+package contract
 
 import (
-	"os"
 	"os/exec"
 	"reflect"
 	"testing"
@@ -11,22 +10,9 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// usesFixture is testdata/uses in a temp dir, with the image's vendor
-// linked in.
-func usesFixture(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS("testdata/uses")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("/opt/todd-php/vendor", dir+"/vendor"); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
 
 func calcLine(n int) lang.Line { return lang.Line{File: "src/Calc.php", Line: n} }
 
@@ -37,12 +23,12 @@ func calcLine(n int) lang.Line { return lang.Line{File: "src/Calc.php", Line: n}
 // through an expression ($c->open), a use in setUp (NAMED), and any line
 // that is no such declaration.
 func TestStandingAnswerUses(t *testing.T) {
-	dir := usesFixture(t)
+	dir := vendored(t, uses)
 	var lines []lang.Line
 	for n := 6; n <= 16; n++ {
 		lines = append(lines, calcLine(n))
 	}
-	a := PHP{}.StandingCommand(lines)
+	a := php.PHP{}.StandingCommand(lines)
 	if err := runner.WriteFiles(dir, a.Files); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +39,7 @@ func TestStandingAnswerUses(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := PHP{}.ParseStanding(stdout)
+	got, err := php.PHP{}.ParseStanding(stdout)
 
 	want := map[lang.Line]lang.Stand{
 		calcLine(6):  {Lines: []lang.Line{calcLine(16), calcLine(26), {File: "src/Wide.php", Line: 8}}, Tests: []lang.Unit{}},
@@ -72,15 +58,15 @@ func TestStandingAnswerUses(t *testing.T) {
 // constant only untested code uses has none (unrun); one nothing uses is
 // ignored (#856).
 func TestStandingCoversDeclarations(t *testing.T) {
-	dir := usesFixture(t)
-	u := PHP{}.Units(0, nil)
+	dir := vendored(t, uses)
+	u := php.PHP{}.Units(0, nil)
 	cmd := exec.Command(u.Argv[0], u.Argv[1:]...)
 	cmd.Dir = dir
 	stdout, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cov, err := PHP{}.ParseUnits(stdout)
+	cov, err := php.PHP{}.ParseUnits(stdout)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +74,7 @@ func TestStandingCoversDeclarations(t *testing.T) {
 	c := runner.Config{Exec: runner.Exec{ExecPrefix: "ln -s /opt/todd-php/vendor vendor &&"}, TestTimeout: time.Minute}
 
 	covering, ignored, err := covcache.CoveringTests(cov, []lang.Line{calcLine(6), calcLine(7), calcLine(8), calcLine(9), calcLine(10), calcLine(11)},
-		runner.Standing(PHP{}, c, dir, nil))
+		runner.Standing(php.PHP{}, c, dir, nil))
 
 	names := map[lang.Line][]string{}
 	for l, units := range covering {

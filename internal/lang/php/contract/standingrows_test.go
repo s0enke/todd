@@ -1,9 +1,8 @@
 //go:build php
 
-package php
+package contract
 
 import (
-	"os"
 	"os/exec"
 	"reflect"
 	"testing"
@@ -11,22 +10,9 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// providersFixture is testdata/providers in a temp dir, with the image's
-// vendor linked in.
-func providersFixture(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS("testdata/providers")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("/opt/todd-php/vendor", dir+"/vendor"); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
 
 var (
 	multiplies = lang.Unit{Package: `Tests\Unit\CalcTest`, Test: "testMultiplies"}
@@ -38,8 +24,8 @@ var (
 // each method once across its data sets (#857). Lines a test runs itself,
 // or none runs, are left out.
 func TestStandingAnswerRows(t *testing.T) {
-	dir := providersFixture(t)
-	a := PHP{}.StandingCommand([]lang.Line{{File: "src/Calc.php", Line: 18}, {File: "src/Calc.php", Line: 13}, {File: "src/Calc.php", Line: 8}})
+	dir := vendored(t, providers)
+	a := php.PHP{}.StandingCommand([]lang.Line{{File: "src/Calc.php", Line: 18}, {File: "src/Calc.php", Line: 13}, {File: "src/Calc.php", Line: 8}})
 	if err := runner.WriteFiles(dir, a.Files); err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +36,7 @@ func TestStandingAnswerRows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := PHP{}.ParseStanding(stdout)
+	got, err := php.PHP{}.ParseStanding(stdout)
 
 	want := map[lang.Line]lang.Stand{{File: "src/Calc.php", Line: 18}: {Tests: []lang.Unit{multiplies, swapped}}}
 	if err != nil || !reflect.DeepEqual(got, want) {
@@ -61,15 +47,15 @@ func TestStandingAnswerRows(t *testing.T) {
 // Through the runner, the provider-only line is covered by the map's units
 // of the tests using the provider (#857).
 func TestStandingCoversProviderLines(t *testing.T) {
-	dir := providersFixture(t)
-	u := PHP{}.Units(0, nil)
+	dir := vendored(t, providers)
+	u := php.PHP{}.Units(0, nil)
 	cmd := exec.Command(u.Argv[0], u.Argv[1:]...)
 	cmd.Dir = dir
 	stdout, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cov, err := PHP{}.ParseUnits(stdout)
+	cov, err := php.PHP{}.ParseUnits(stdout)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +63,7 @@ func TestStandingCoversProviderLines(t *testing.T) {
 	c := runner.Config{Exec: runner.Exec{ExecPrefix: "ln -s /opt/todd-php/vendor vendor &&"}, TestTimeout: time.Minute}
 	line := lang.Line{File: "src/Calc.php", Line: 18}
 
-	covering, _, err := covcache.CoveringTests(cov, []lang.Line{line}, runner.Standing(PHP{}, c, dir, nil))
+	covering, _, err := covcache.CoveringTests(cov, []lang.Line{line}, runner.Standing(php.PHP{}, c, dir, nil))
 
 	var names []lang.Unit
 	for _, u := range covering[line] {

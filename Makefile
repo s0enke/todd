@@ -17,7 +17,7 @@ corpus: volume
 corpus-php: volume
 	docker compose build php
 	$(COMPOSE) php go test -tags php -count=1 -v -run 'PHP' .
-	$(COMPOSE) php go test -tags php -count=1 ./internal/lang/php
+	$(COMPOSE) php go test -tags php -count=1 ./internal/lang/php/...
 
 # Git's common dir at its own path: in a worktree, .git points there, and
 # the linter needs git for new-from-merge-base (#625).

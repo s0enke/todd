@@ -1,6 +1,6 @@
 //go:build php
 
-package php
+package contract
 
 import (
 	"encoding/json"
@@ -10,14 +10,16 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/lang/php"
 )
 
 // A mutant of a line only a data provider runs is run against the named
 // tests using the provider (#857): testMultiplies kills some, those it
 // lets through escape, none is listed uncovered.
 func TestTestsMutationRunsProviderLines(t *testing.T) {
-	dir := providersFixture(t)
-	argv, report := PHP{}.TestsMutation("src", nil, []string{"testMultiplies"}, 30*time.Second)
+	dir := vendored(t, providers)
+	argv, report := php.PHP{}.TestsMutation("src", nil, []string{"testMultiplies"}, 30*time.Second)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
