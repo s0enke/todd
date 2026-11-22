@@ -37,15 +37,14 @@ func TestCommandsFilterTheirTests(t *testing.T) {
 
 // ParseUnits reads Units' tar: each unit, sorted by class and method, with
 // the lines it ran by path from the project root and how long it ran, and
-// each class's file.
+// each class's file. The report lists them out of order, neither sorted
+// nor reversed in any rotation, as a small map may hand them on.
 func TestParseUnitsReadsTheTar(t *testing.T) {
 	calc, other := `Tests\Unit\CalcTest`, `Tests\Unit\OtherTest`
 	var lines, cases string
-	var want []lang.Unit
-	for i, u := range [][2]string{{calc, "testA"}, {calc, "testB"}, {calc, "testC"}, {calc, "testD"}, {calc, "testE"}, {calc, "testF"}, {other, "testA"}} {
+	for i, u := range [][2]string{{calc, "testC"}, {calc, "testA"}, {other, "testA"}, {calc, "testF"}, {calc, "testB"}, {calc, "testE"}, {calc, "testD"}} {
 		lines += fmt.Sprintf(`<line nr="%d"><covered by="%s:%s"/></line>`, i+1, u[0], u[1])
 		cases += fmt.Sprintf(`<testcase name="%s" class="%s" file="/p/tests/Unit/%s.php" time="0.5"/>`, u[1], u[0], strings.TrimPrefix(u[0], `Tests\Unit\`))
-		want = append(want, lang.Unit{Package: u[0], Test: u[1], Ran: []lang.Block{{File: "src/Calc.php", From: i + 1, To: i + 1}}, Elapsed: 500 * time.Millisecond})
 	}
 	var b bytes.Buffer
 	w := tar.NewWriter(&b)
@@ -68,6 +67,10 @@ func TestParseUnitsReadsTheTar(t *testing.T) {
 
 	m, err := PHP{}.ParseUnits(b.Bytes())
 
+	unit := func(class, test string, line int) lang.Unit {
+		return lang.Unit{Package: class, Test: test, Ran: []lang.Block{{File: "src/Calc.php", From: line, To: line}}, Elapsed: 500 * time.Millisecond}
+	}
+	want := []lang.Unit{unit(calc, "testA", 2), unit(calc, "testB", 5), unit(calc, "testC", 1), unit(calc, "testD", 7), unit(calc, "testE", 6), unit(calc, "testF", 4), unit(other, "testA", 3)}
 	packages := map[string]string{calc: "tests/Unit/CalcTest.php", other: "tests/Unit/OtherTest.php"}
 	if err != nil || !reflect.DeepEqual(m.Units, want) || !reflect.DeepEqual(m.Packages, packages) {
 		t.Errorf("got %+v, %v, %v\nwant %+v, %v", m.Units, m.Packages, err, want, packages)
