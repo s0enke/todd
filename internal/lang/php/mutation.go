@@ -80,11 +80,39 @@ func (p PHP) Mutation(dir string, _ []string) ([]string, string) {
 // ponytail: that run is Infection's own, with no credit: its mutants of
 // provider-only lines are listed uncovered.
 func (p PHP) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
+	return p.testsMutation(dir, tests, limit, `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || infection "$1" "$2" "" --with-uncovered || exit $?`)
+}
+
+// testsMutation is TestsMutation whose Infection runs, on the tests'
+// coverage and its stand-in, are the shell line run.
+func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run string) ([]string, string) {
 	named := p.NamedTestsCommand(0, tests) // its last argument: suites and filter
 	credit := `php $covopts -r '` + strings.ReplaceAll(strings.TrimPrefix(providersScript, "<?php\n"), "'", `'\''`) + `' -- credit "$2" "$c/coverage-xml" >&2 || exit $?` + "\n"
-	run := `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || infection "$1" "$2" "" --with-uncovered || exit $?`
 	return []string{"sh", "-c", infectionFunc + testsCoverage + credit + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
 		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
+}
+
+// DiffMutation is Mutation of only the lines `git diff HEAD` adds or
+// changes (#492, ADR 0010), in the base repo the cycle builds around it.
+// If no test ran a line of the diff, Infection exits 0 and writes no log,
+// listing not even the uncovered mutants: then, as when it fails,
+// Mutation's run of the whole dir stands in, with no diff flag.
+func (p PHP) DiffMutation(dir string) ([]string, string) {
+	run := `infection "$@" && [ -f .todd-infection.log ] || infection "$1" "$2" "" --with-uncovered || exit $?`
+	return append([]string{"sh", "-c", infectionFunc + run + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, gitDiffLines...), ".todd-mutation.json"
+}
+
+// gitDiffLines are the flags of Infection's diff mode: the added and
+// changed lines against HEAD, the base repo's commit.
+var gitDiffLines = []string{"--git-diff-lines", "--git-diff-base=HEAD"}
+
+// TestsDiffMutation is TestsMutation in diff mode (#492): if Infection
+// fails on the tests' coverage or writes no log, as when they ran no line
+// of the diff, the run of the whole dir with all tests stands in, with no
+// diff flag.
+func (p PHP) TestsDiffMutation(dir string, tests []string, limit time.Duration) ([]string, string) {
+	argv, report := p.testsMutation(dir, tests, limit, `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered && [ -f .todd-infection.log ] || infection "$1" "$2" "" --with-uncovered || exit $?`)
+	return append(argv, gitDiffLines...), report
 }
 
 // MutationRuns: Infection runs Codeception's suites, any test of any dir.
