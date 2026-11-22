@@ -94,17 +94,14 @@ func TestUnitResults(t *testing.T) {
 		"data-set":  {{`Tests\Unit\CalcTest`, "testAdds"}: false, {`Tests\Unit\CalcTest`, "testZero"}: true},
 		"no-report": {},
 	} {
-		xml, err := os.ReadFile("testdata/" + sample + ".xml")
-		if err != nil {
-			t.Fatal(err)
-		}
+		xml := []byte(junitSamples[sample])
 		if got := (PHP{}).UnitResults(xml); got == nil || !maps.Equal(got, want) {
 			t.Errorf("%s: got %v, want %v", sample, got, want)
 		}
 	}
 }
 
-// The JUnit samples in testdata are real Codeception 5.3.7 output (PHP 8.4,
+// The JUnit samples are real Codeception 5.3.7 output (PHP 8.4,
 // `codecept run --xml`) of one small unit suite.
 func TestParse(t *testing.T) {
 	for _, c := range []struct {
@@ -124,14 +121,92 @@ func TestParse(t *testing.T) {
 		{"no-report", lang.Amber, "compile-error"}, // one cause for every build or load failure (ADR 0009)
 	} {
 		t.Run(c.sample, func(t *testing.T) {
-			xml, err := os.ReadFile("testdata/" + c.sample + ".xml")
-			if err != nil {
-				t.Fatal(err)
-			}
+			xml := []byte(junitSamples[c.sample])
 			r, cause := parse(xml)
 			if r != c.result || cause != c.cause {
 				t.Errorf("got %v %q, want %v %q", r, cause, c.result, c.cause)
 			}
 		})
 	}
+}
+
+// junitSamples are Codeception's JUnit reports by name; no-report is the
+// empty one of a run that stopped before writing it.
+var junitSamples = map[string]string{
+	"data-set": `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests.Unit" tests="3" assertions="2" errors="0" failures="1" skipped="0" useless="0" time="0.009239">
+    <testcase name="testAdds with data set &quot;wrong&quot;" class="Tests\Unit\CalcTest" file="/s/tests/Unit/CalcTest.php" time="0.008465" assertions="0">
+      <failure type="PHPUnit\Framework\ExpectationFailedException">CalcTest::testAdds | "wrong"
+Failed asserting that 3 is identical to 4.
+
+/s/tests/Unit/CalcTest.php:9
+/opt/todd-php/vendor/bin/codecept:119</failure>
+    </testcase>
+    <testcase name="testAdds with data set &quot;right&quot;" class="Tests\Unit\CalcTest" file="/s/tests/Unit/CalcTest.php" time="0.000262" assertions="1"/>
+    <testcase name="testZero" class="Tests\Unit\CalcTest" file="/s/tests/Unit/CalcTest.php" time="0.000512" assertions="1"/>
+  </testsuite>
+</testsuites>
+`,
+	"error": `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests.Unit" tests="2" assertions="1" errors="1" failures="0" skipped="0" useless="0" time="0.004616">
+    <testcase name="testAdds" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.004240" assertions="0">
+      <error type="RuntimeException">CalcTest::testAdds
+RuntimeException: boom
+
+/w/tests/Unit/CalcTest.php:6
+/opt/todd-php/vendor/bin/codecept:119</error>
+    </testcase>
+    <testcase name="testZero" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.000376" assertions="1"/>
+  </testsuite>
+</testsuites>
+`,
+	"failure": `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests.Unit" tests="2" assertions="1" errors="0" failures="1" skipped="0" useless="0" time="0.007108">
+    <testcase name="testAdds" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.006779" assertions="0">
+      <failure type="PHPUnit\Framework\ExpectationFailedException">CalcTest::testAdds
+Failed asserting that 3 is identical to 4.
+
+/w/tests/Unit/CalcTest.php:6
+/opt/todd-php/vendor/bin/codecept:119</failure>
+    </testcase>
+    <testcase name="testZero" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.000329" assertions="1"/>
+  </testsuite>
+</testsuites>
+`,
+	"green": `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests.Unit" tests="2" assertions="2" errors="0" failures="0" skipped="0" useless="0" time="0.003141">
+    <testcase name="testAdds" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.003056" assertions="1"/>
+    <testcase name="testZero" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.000085" assertions="1"/>
+  </testsuite>
+</testsuites>
+`,
+	"no-report": "",
+	"useless": `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests.Unit" tests="2" assertions="1" errors="0" failures="0" skipped="0" useless="1" time="0.003172">
+    <testcase name="testAdds" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.002919" assertions="0">
+      <error>Useless Test</error>
+    </testcase>
+    <testcase name="testZero" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.000254" assertions="1"/>
+  </testsuite>
+</testsuites>
+`,
+	"warning": `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="Tests.Unit" tests="2" assertions="1" errors="1" failures="0" skipped="0" useless="0" time="0.004871">
+    <testcase name="testAdds" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.004433" assertions="0">
+      <error type="Codeception\Exception\Warning">CalcTest::testAdds
+Codeception\Exception\Warning: careful at /w/tests/Unit/CalcTest.php:6
+
+/w/tests/Unit/CalcTest.php:6
+/opt/todd-php/vendor/bin/codecept:119</error>
+    </testcase>
+    <testcase name="testZero" class="Tests\Unit\CalcTest" file="/w/tests/Unit/CalcTest.php" time="0.000437" assertions="1"/>
+  </testsuite>
+</testsuites>
+`,
 }
