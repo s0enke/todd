@@ -15,6 +15,7 @@ corpus: volume
 # make check (CI) runs it (#767). The build first: compose run never rebuilds
 # an image it has, so a changed compose.yaml would run the old one.
 corpus-php: volume
+	docker compose build php
 	$(COMPOSE) php go test -tags php -count=1 -v -run 'PHP' .
 	$(COMPOSE) php go test -tags php -count=1 ./internal/lang/php/...
 
