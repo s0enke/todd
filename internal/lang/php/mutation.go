@@ -103,6 +103,13 @@ func (p PHP) DiffMutation(dir string) ([]string, string) {
 // changed lines against HEAD, the base repo's commit.
 var gitDiffLines = []string{"--git-diff-lines", "--git-diff-base=HEAD"}
 
+// TestsDiffMutation is TestsMutation in diff mode (#492): its stand-in run
+// of all tests keeps the diff flags.
+func (p PHP) TestsDiffMutation(dir string, tests []string, limit time.Duration) ([]string, string) {
+	argv, report := p.testsMutation(dir, tests, limit, `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || { d=$1 s=$2; shift 3; infection "$d" "$s" "" --with-uncovered "$@"; } || exit $?`)
+	return append(argv, gitDiffLines...), report
+}
+
 // MutationRuns: Infection runs Codeception's suites, any test of any dir.
 func (PHP) MutationRuns(string, string) bool { return true }
 
