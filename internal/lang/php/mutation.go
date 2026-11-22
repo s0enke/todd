@@ -94,19 +94,24 @@ func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run 
 
 // DiffMutation is Mutation of only the lines `git diff HEAD` adds or
 // changes (#492, ADR 0010), in the base repo the cycle builds around it.
+// If no test ran a line of the diff, Infection exits 0 and writes no log,
+// listing not even the uncovered mutants: then, as when it fails,
+// Mutation's run of the whole dir stands in, with no diff flag.
 func (p PHP) DiffMutation(dir string) ([]string, string) {
-	argv, report := p.Mutation(dir, nil)
-	return append(argv, gitDiffLines...), report
+	run := `infection "$@" && [ -f .todd-infection.log ] || infection "$1" "$2" "" --with-uncovered || exit $?`
+	return append([]string{"sh", "-c", infectionFunc + run + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, gitDiffLines...), ".todd-mutation.json"
 }
 
 // gitDiffLines are the flags of Infection's diff mode: the added and
 // changed lines against HEAD, the base repo's commit.
 var gitDiffLines = []string{"--git-diff-lines", "--git-diff-base=HEAD"}
 
-// TestsDiffMutation is TestsMutation in diff mode (#492): its stand-in run
-// of all tests keeps the diff flags.
+// TestsDiffMutation is TestsMutation in diff mode (#492): if Infection
+// fails on the tests' coverage or writes no log, as when they ran no line
+// of the diff, the run of the whole dir with all tests stands in, with no
+// diff flag.
 func (p PHP) TestsDiffMutation(dir string, tests []string, limit time.Duration) ([]string, string) {
-	argv, report := p.testsMutation(dir, tests, limit, `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered || { d=$1 s=$2; shift 3; infection "$d" "$s" "" --with-uncovered "$@"; } || exit $?`)
+	argv, report := p.testsMutation(dir, tests, limit, `infection "$@" --coverage=.todd-coverage --skip-initial-tests --with-uncovered && [ -f .todd-infection.log ] || infection "$1" "$2" "" --with-uncovered || exit $?`)
 	return append(argv, gitDiffLines...), report
 }
 
