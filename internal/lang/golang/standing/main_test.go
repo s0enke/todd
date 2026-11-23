@@ -67,17 +67,17 @@ func TestStanding(t *testing.T) {
 	want := []answer{
 		{"calc/calc.go", 3, []line{app(9), at(9), at(28), at(29)}}, // the const, through Next too
 		{"calc/calc.go", 5, []line{at(29)}},
-		{"calc/calc.go", 7, []line{at(30)}}, // a var with a call
-		{"calc/calc.go", 11, []line{}},      // an interface used only in a signature
+		{"calc/calc.go", 7, []line{at(30)}},  // a var with a call
+		{"calc/calc.go", 11, []line{}},       // an interface used only in a signature
 		{"calc/calc.go", 12, []line{at(31)}}, // its method
 		{"calc/calc.go", 13, []line{}},
-		{"calc/calc.go", 15, []line{at(33)}},                 // a type, its signatures not counted
+		{"calc/calc.go", 15, []line{at(33)}},                  // a type, its signatures not counted
 		{"calc/calc.go", 16, []line{app(11), at(32), at(34)}}, // a field
 		{"calc/calc.go", 17, []line{at(33)}},
 		{"calc/calc.go", 19, []line{at(35)}}, // a type that uses itself, through its field
 		{"calc/calc.go", 20, []line{at(35)}},
-		{"calc/calc.go", 23, []line{}}, // a blank var
-		{"calc/calc.go", 25, []line{}}, // nothing uses it
+		{"calc/calc.go", 23, []line{}},       // a blank var
+		{"calc/calc.go", 25, []line{}},       // nothing uses it
 		{"calc/calc.go", 37, []line{at(38)}}, // a type with no fields or methods
 	}
 	if !reflect.DeepEqual(got, want) {
