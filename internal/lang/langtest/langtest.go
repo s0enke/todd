@@ -21,10 +21,11 @@ import (
 
 // Row is one catalogue step of a scenario in a language.
 type Row struct {
-	Name    string            // scenario/step<n>
-	Want    string            // the step's after: result or result/cause
-	Files   map[string]string // the fixture's base with its own files
-	Changes []corpus.Change   // the steps up to this one the catalogue allows
+	Name    string                      // scenario/step<n>
+	Want    string                      // the step's after: result or result/cause
+	Files   map[string]string           // the fixture's base with its own files
+	Changes []corpus.Change             // the steps up to this one the catalogue allows
+	Same    func(got, want string) bool // nil: got must equal Want
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
@@ -56,7 +57,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 
 // Check writes the row's tree into dir, runs l's test command there behind
 // the exec prefix (TODD_EXEC) with env added, and compares what l parses
-// with Want.
+// with Want: equal, or alike by Same when it is set.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
 	var err error
 	for name, content := range r.Files {
@@ -79,7 +80,7 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if cause != "" {
 		got += "/" + cause
 	}
-	if got != r.Want {
+	if same := r.Same; got != r.Want && (same == nil || !same(got, r.Want)) {
 		return fmt.Errorf("%s: after %q (timed out: %v), want %q", r.Name, got, timedOut, r.Want)
 	}
 	return nil
