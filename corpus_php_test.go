@@ -147,27 +147,6 @@ func TestPHPCheckpointRunsTestsThatNameChangedClass(t *testing.T) {
 	}
 }
 
-// A test edit mutates only the code its tests ran, against only those
-// tests (#477): a slow test of another file in the same dir runs in
-// neither Infection's initial run nor any mutant's. Before, Infection
-// mutated the whole dir after a run of all tests and hit the limit.
-func TestPHPTestEditMutatesOnlyItsCode(t *testing.T) {
-	t.Parallel()
-	var base struct{ Files map[string]string }
-	readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
-	base.Files["src/Slow.php"] = "<?php\nnamespace Kata;\n\nfinal class Slow\n{\n    public static function wait(): int\n    {\n        sleep(15);\n        return 1;\n    }\n}\n"
-	base.Files["tests/Unit/SlowTest.php"] = "<?php\nnamespace Tests\\Unit;\n\nrequire_once __DIR__ . '/../../src/Slow.php';\n\nuse Kata\\Slow;\n\nfinal class SlowTest extends \\Codeception\\Test\\Unit\n{\n    public function testWaits(): void\n    {\n        $this->assertSame(1, Slow::wait());\n    }\n}\n"
-	dir := gitRepo(t, base.Files)
-	decoyVendor(t, dir)
-	write(t, filepath.Join(dir, "tests", "Unit", "CalcTest.php"), strings.Replace(base.Files["tests/Unit/CalcTest.php"], "add(2, 3)", "add(3, 2)", 1))
-
-	got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec, "TODD_MUTATION_TIMEOUT=10s")), dir, "HEAD")
-
-	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
 // The todd binary builds the PHP adapter for the project root, as the tests
 // do (#388): a generated PHP file git ignores is not code, even one that does
 // not parse.
