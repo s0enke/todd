@@ -24,7 +24,6 @@ services:
   php:
     <<: *go
     image: todd-php
-    pull_policy: build # every run builds first, a cache hit when unchanged (#895)
     build:
       dockerfile_inline: |
         FROM php:8.4-cli-bookworm
