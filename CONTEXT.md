@@ -69,7 +69,7 @@ _Avoid_: comment-only edit (formatting counts too), no-op edit
 A small change to production code (e.g. `+` to `-`) that the tests should notice.
 
 **Covering test**:
-A test that ran the line. A line no test can run itself is covered by the tests that ran a line standing for it. For a declaration (a constant, variable, type, field or interface method), those are the lines that use what it declares, also through other declarations, and the tests that name it directly. For code that only a data provider runs, those are the tests that take their data from that provider.
+A test that ran the line. A line no test can run itself is covered by the tests that ran a line standing for it. For a declaration (a constant, variable, type, field or interface method), those are the lines that use what it declares, also through other declarations, and the tests that name it directly. For code that only a data provider runs, those are the tests that take their data from that provider. An embedded file and its directive stand with the variable they are embedded into.
 _Avoid_: reached (that is a test edit's word for the tests it can affect)
 
 **Detected**:

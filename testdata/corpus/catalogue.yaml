@@ -549,9 +549,10 @@ refactor/remove-e2e-in-own-package:
 
 refactor-prod/change-directive:
   intent: a changed directive comment changes behaviour, but no mutant covers that line, so changed-lines mutation alone sees nothing
+  # go: split (#787, Q105): the directive stands for its var's uses, which no test runs; contract/directive_test.go and standing TestStandingEmbedded; the core's verdict by refactor-prod/legacy-threshold-change
   languages: [go]
   steps:
-    - {kind: edit, does: point the embed directive at another file, expect: deny, cause: untested-change, after: green, pending: "#72"}
+    - {kind: edit, does: point the embed directive at another file, expect: deny, cause: untested-change, after: green}
 
 refactor-prod/rename-local:
   intent: rename local variables

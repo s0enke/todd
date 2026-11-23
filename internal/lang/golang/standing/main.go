@@ -1,9 +1,9 @@
 // Command standing is Go's standing answer (#852, Q102): for each asked
 // line of the module that is part of a declaration (a const, var or type
 // spec outside any function body; a struct field or interface method owns
-// its own lines), the lines in function bodies that use what it declares,
-// also through other declarations. A line it leaves out is one a test can
-// run.
+// its own lines; a var's //go:embed directive and the files it embeds,
+// Q105), the lines in function bodies that use what it declares, also
+// through other declarations. A line it leaves out is one a test can run.
 package main
 
 import (
@@ -18,6 +18,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -50,6 +51,7 @@ type listed struct {
 	ImportPath string
 	Dir        string
 	GoFiles    []string
+	EmbedFiles []string
 	TestGoFiles, XTestGoFiles []string
 	Export     string
 	Module     *struct{ Main bool }
@@ -153,16 +155,16 @@ func check(root string, pkgs []listed, d decls) {
 	}
 	imp := fromSource{map[string]*types.Package{}, importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) { return os.Open(exports[path]) })}
 	conf := &types.Config{Importer: imp, Error: func(error) {}} // a test-only import has no export data: check on
-	typed := func(path, dir string, names ...[]string) *types.Package {
+	typed := func(path, dir string, embedded []string, names ...[]string) *types.Package {
 		var files []*ast.File
 		for _, name := range slices.Concat(names...) {
-			f, _ := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.SkipObjectResolution) // go list read it
+			f, _ := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.SkipObjectResolution|parser.ParseComments) // go list read it
 			files = append(files, f)
 		}
 		info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
 		pkg, _ := conf.Check(path, fset, files, info)
 		for _, f := range files {
-			d.record(fset, root, f, info)
+			d.record(fset, root, dir, embedded, f, info)
 		}
 		return pkg
 	}
@@ -171,20 +173,21 @@ func check(root string, pkgs []listed, d decls) {
 		if p.Module == nil || !p.Module.Main {
 			continue
 		}
-		imp.checked[p.ImportPath] = typed(p.ImportPath, p.Dir, p.GoFiles)
+		imp.checked[p.ImportPath] = typed(p.ImportPath, p.Dir, p.EmbedFiles, p.GoFiles)
 		module = append(module, p)
 	}
 	for _, p := range module {
-		typed(p.ImportPath, p.Dir, p.GoFiles, p.TestGoFiles)
-		typed(p.ImportPath+"_test", p.Dir, p.XTestGoFiles)
+		typed(p.ImportPath, p.Dir, p.EmbedFiles, p.GoFiles, p.TestGoFiles)
+		typed(p.ImportPath+"_test", p.Dir, nil, p.XTestGoFiles)
 	}
 }
 
-// record walks file f: each top-level const, var or type spec's lines go
-// to the objects it declares (a field's or interface method's lines to its
-// own); a use in a function body is a use line, one elsewhere in a spec
-// passes the spec's objects on.
-func (d decls) record(fset *token.FileSet, root string, f *ast.File, info *types.Info) {
+// record walks file f of dir, whose package embeds embedded: each
+// top-level const, var or type spec's lines go to the objects it declares
+// (a field's or interface method's lines to its own; a var's directive and
+// files too); a use in a function body is a use line, one elsewhere in a
+// spec passes the spec's objects on.
+func (d decls) record(fset *token.FileSet, root, dir string, embedded []string, f *ast.File, info *types.Info) {
 	at := func(pos token.Pos) line {
 		p := fset.Position(pos)
 		rel, _ := filepath.Rel(root, p.Filename)
@@ -203,8 +206,12 @@ func (d decls) record(fset *token.FileSet, root string, f *ast.File, info *types
 			})
 			continue
 		}
-		for _, s := range decl.(*ast.GenDecl).Specs {
+		g := decl.(*ast.GenDecl)
+		for _, s := range g.Specs {
 			own := d.declare(s, info, at)
+			if v, ok := s.(*ast.ValueSpec); ok {
+				d.embed(own, cmp.Or(v.Doc, g.Doc), at, root, dir, embedded)
+			}
 			ast.Inspect(s, func(n ast.Node) bool {
 				switch n := n.(type) {
 				case *ast.FuncLit:
@@ -215,6 +222,39 @@ func (d decls) record(fset *token.FileSet, root string, f *ast.File, info *types
 				}
 				return true
 			})
+		}
+	}
+}
+
+// embed: a //go:embed directive in doc is part of the declaration of own,
+// and so is each line of the files of dir, of embedded, that its patterns
+// name, by name or by a dir (Q105).
+func (d decls) embed(own []types.Object, doc *ast.CommentGroup, at func(token.Pos) line, root, dir string, embedded []string) {
+	if doc == nil {
+		return
+	}
+	for _, c := range doc.List {
+		patterns, ok := strings.CutPrefix(c.Text, "//go:embed ")
+		if !ok {
+			continue
+		}
+		lines := []line{at(c.Pos())}
+		for _, f := range embedded {
+			if slices.ContainsFunc(strings.Fields(patterns), func(p string) bool {
+				ok, _ := path.Match(p, f)
+				return ok || strings.HasPrefix(f, p+"/")
+			}) {
+				src, _ := os.ReadFile(filepath.Join(dir, f)) // go list found it
+				rel, _ := filepath.Rel(root, filepath.Join(dir, f))
+				var n int
+				for range bytes.Lines(src) {
+					n++
+					lines = append(lines, line{filepath.ToSlash(rel), n})
+				}
+			}
+		}
+		for _, o := range own {
+			d.lines[o] = append(d.lines[o], lines...)
 		}
 	}
 }
