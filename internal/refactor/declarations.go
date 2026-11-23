@@ -14,19 +14,19 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 )
 
-// declarationsLost judges the declarations a green test edit's tests reach
-// only through the lines standing for them (#855, Q102), with todd's own
-// runs: missed are those no passing test detects after the edit (none
-// covers it: missed without a run, as in weakened), was those the edited
-// tests detect before it, run alone (Q89). A step that fails leaves the
-// rest with nothing to judge, and its problem.
-func declarationsLost(l lang.Language, c runner.Config, root, file, content string) (missed, was map[lang.Mutant]bool, problem string) {
+// declarationsIn judges the declarations of dirs that a green test edit's
+// tests reach only through the lines standing for them (#855, Q102), with
+// todd's own runs: missed are those no passing test detects after the edit
+// (none covers it: missed without a run, as in weakened), was those the
+// edited tests detect before it, run alone (Q89). A step that fails leaves
+// the rest with nothing to judge, and its problem.
+func declarationsIn(l lang.Language, c runner.Config, root, file, content string, dirs []string) (missed, was map[lang.Mutant]bool, problem string) {
 	if runner.Standing(l, c, root, nil) == nil {
 		return nil, nil, "" // no answer: no declaration to judge, no run
 	}
 	before, mapBefore := runner.UnitsMap(l, c, root, nil)
 	pkg, tests := testedit.EditedTests(before, file, root, l, content)
-	decls, listing := mutation.DeclarationMutants(l, c, root, before, []string{filepath.Dir(file)}, pkg, tests)
+	decls, listing := mutation.DeclarationMutants(l, c, root, before, dirs, pkg, tests)
 	files := map[string]string{file: content}
 	after, mapAfter := runner.UnitsMap(l, c, root, files)
 	lines := make([]lang.Line, len(decls))
