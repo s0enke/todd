@@ -34,6 +34,7 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | after #872 + #873 + #878: 3 Go scenarios split out to opt-outs (embedded-copy-runs, unformatted-file, rename-method-untested), and legacy-new-code-on-error-path moved to toy, map of the edited tree ¹⁵ | 11-20 04:00 | 225 | 163 | 32 | 4 | **424** | 680 | 38 % |
 | same root, the other maps of 03:05–04:00 | 11-20 03:05–04:00 | 177–245 | 121–163 | | | **331–424** | | |
 | after #790 (the shared contract rows for PHP in `internal/lang/php/contract`; root's PHP corpus, 57 units, 319 s, stays until #791) ¹⁶ | 11-23 07:02 | 197 | 126 | 59 | 3 | **704** (385 without PHP) | 527 | 57 % |
+| after #791 slice A (root's catalogue-driven PHP runs deleted: 46 units; 7 PHP wiring tests, 11 units, stay) ¹⁷ | 11-23 07:40 | 197 | 126 | 59 | 3 | **452** (PHP 67) | 513 | 47 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
@@ -46,7 +47,7 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 - **Left on Go at root:** 11 catalogue scenarios (delivery comment on #791).
 - **Chunk cost:** fixtures (yaml, no check), toy contract rows 389 s (allow refactor), and one root edit of 46.1 min (allow refactor). The root edit's pass 2 surfaced 5 mutants in #853's and #852's merged code. #871 pins them. The CI `test` job took 1m37s.
 
-¹⁵ Read from the builder's fixed worktree (`baseline.py --root <worktree>`): 190 root units, against 193 after #870.
+¹⁵ Read with `baseline.py --root <the fixed worktree>`: 190 root units, against 193 after #870.
 - **What moved:** the three opt-outs are yaml only, with no guarded root edit. Each deletes a Go fixture whose split pins now sit in `internal/lang/golang` (embedded files listed, statement lines of unformatted files and one-line methods) and in core unit tests. The legacy scenario moved to toy with its `case`; that needed #876 (toy's case lines, #874).
 - **Root fell 491 → 424 s.** The newest map of 04:00 is at 331 s, so ~100–160 s came off root, about 40 % of the 788 s busy map of 11-19.
 - **Left on Go at root:** multi-file-package and case-line-tested-elsewhere (wait on #730), and change-directive (waits on #852 step 5). #791 can't delete the root's real-adapter run before those.
@@ -57,6 +58,11 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 - **The contract rows themselves:** `TestContract` ran 73 rows in parallel in 9.4 s wall in the check's verdict run. The 07:02 map was written before that edit, so its per-unit time waits for the next map. Other `php/contract` tests: 35 s.
 - **What #791 takes off:** the root PHP corpus, up to 319 s per run, once the contract rows stand in for it.
 - **Chunk cost:** `Row.Same` in three checks (test amber 7 s, stub red 80 s, code green 154 s), contract rows 205 s (test-redundant), no pass-2 mutants.
+
+¹⁷ Read with `baseline.py --root <the fixed worktree>`, 201 root units.
+- **What went:** `TestCorpusPHPCheckpoints` (28 units, 130 s) and `TestCorpusPHPEnds` (18 units, 79 s). Their verdicts run on toy at root (45 of the 46 PHP fixture scenarios; `refactor/subtests` has its PHP result in the contract row `refactor/subtests/step1`), their test results in `TestContract`.
+- **Root fell 704 → 452 s.** The 7 wiring tests left ran at 67 s in this map, against 110 s in the 07:02 one: load.
+- **Chunk cost:** the deletion 20.4 min (allow refactor). Its pass 2 took 68 min of tool time on 19 mutants of `internal/lang/php/mutation.go` (lines 89 and 150–159) that the deleted tests ran and no test killed. The pins: `TestDiff` 1.8 min (test-added), two refactors 1.6 and 1.0 min that leave no equivalent mutant, no pass-2 mutants.
 
 ¹³ The edited tree's map (12:31, 96 toy and 14 Go catalogue units, 62 toy and 7 Go checkpoint cases) sits at 781 s, about the same as the 789 s before it. The catalogue fell 557 → 456 s, but toy checkpoint cases ran at 3.9 s each against 1.9 s before. That is the same jump footnote ⁹ showed and footnote ¹⁰ traced to load, so this map ran while the root check's mutation runs shared the guard host. Per unit, the 6 moves take about 6 × (17.8 − 2.2) ≈ 94 s per run off the catalogue on a quiet map. Left on Go at root: 14 catalogue scenarios and 7 checkpoint cases, 266 s of the 781, all waiting on #786, #787 and the B7–B10 splits before #791 can delete the root's real-adapter run. Chunk cost for the bundle: 3 fixture-only moves, two toy features (each red then green, 3.8–4.8 min per step), contract rows 5.6 min, one root edit 42 min (allow refactor), no pass-2 mutants. The CI `test` job took 2m01s for #845. Guard day 11-19 so far: 77 checks, median 3.8 min, 2 pass-2 minutes.
 

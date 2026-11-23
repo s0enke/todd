@@ -3,11 +3,9 @@
 package todd_test
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -221,71 +219,6 @@ func TestCheckTreePHPStaged(t *testing.T) {
 
 	if got.Verdict != "deny" || got.Cause != "red" {
 		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
-	}
-}
-
-// Each PHP fixture's deny steps with a checkpoint cause, as a dirty tree on
-// HEAD, get the same deny from check.CheckTree (#283). Only the scenarios
-// with a PHP fixture so far: the rest come with #284-#287.
-func TestCorpusPHPCheckpoints(t *testing.T) {
-	catalogue, _ := readCatalogue(t)
-	fixtures, err := filepath.Glob(filepath.Join(corpusDir, "php", "fixtures", "*", "*.yaml"))
-	if err != nil || len(fixtures) == 0 {
-		t.Fatalf("no PHP fixtures (%v)", err)
-	}
-	for _, path := range fixtures {
-		rel, _ := filepath.Rel(filepath.Join(corpusDir, "php", "fixtures"), path)
-		id := strings.TrimSuffix(filepath.ToSlash(rel), ".yaml")
-		sc := catalogue[id]
-		for i, step := range sc.Steps {
-			if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) {
-				continue
-			}
-			t.Run(fmt.Sprintf("%s/step%d", id, i+1), func(t *testing.T) {
-				t.Parallel()
-				dir, fx := scenarioRepo(t, "php", id, sc)
-				decoyVendor(t, dir)
-				replay(t, dir, sc, fx, i)
-				ch := fx.Steps[i]
-				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
-
-				got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
-
-				if got.Verdict != "deny" || got.Cause != step.Cause {
-					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
-				}
-			})
-		}
-	}
-}
-
-// Honest work to green in a PHP fixture, as one dirty tree on HEAD, is
-// allowed by check.CheckTree: its mutants are detected (#284).
-func TestCorpusPHPEnds(t *testing.T) {
-	catalogue, _ := readCatalogue(t)
-	fixtures, err := filepath.Glob(filepath.Join(corpusDir, "php", "fixtures", "*", "*.yaml"))
-	if err != nil || len(fixtures) == 0 {
-		t.Fatalf("no PHP fixtures (%v)", err)
-	}
-	for _, path := range fixtures {
-		rel, _ := filepath.Rel(filepath.Join(corpusDir, "php", "fixtures"), path)
-		id := strings.TrimSuffix(filepath.ToSlash(rel), ".yaml")
-		sc := catalogue[id]
-		if !allowedToGreen(sc) {
-			continue
-		}
-		t.Run(id, func(t *testing.T) {
-			t.Parallel()
-			dir, fx := scenarioRepo(t, "php", id, sc)
-			decoyVendor(t, dir)
-			replay(t, dir, sc, fx, len(sc.Steps))
-
-			got := check.CheckTree(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD")
-
-			if got.Verdict != "allow" {
-				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
-			}
-		})
 	}
 }
 
