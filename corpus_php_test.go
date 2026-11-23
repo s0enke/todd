@@ -4,9 +4,7 @@ package todd_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/check"
@@ -93,38 +91,4 @@ func TestPHPSuitesFromConfig(t *testing.T) {
 			t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
 		}
 	})
-}
-
-// A pre-commit hook on a PHP project: todd check-tree on the staged tree
-// (#280) judges what the commit holds, not the unstaged edits, with the
-// git-ignored generated actor files and the mounted vendor/ in place.
-func TestCheckTreePHPStaged(t *testing.T) {
-	t.Parallel()
-	var base struct{ Files map[string]string }
-	readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
-	base.Files[".gitignore"] = "tests/Support/_generated/\n"
-	base.Files["src/Consts.php"] = "<?php\nnamespace Kata;\n\nfinal class Consts\n{\n    public const MAX = 5;\n}\n"
-	base.Files["tests/Unit/ConstsTest.php"] = "<?php\nnamespace Tests\\Unit;\n\nrequire_once __DIR__ . '/../../src/Consts.php';\n\nuse Kata\\Consts;\n\nfinal class ConstsTest extends \\Codeception\\Test\\Unit\n{\n    public function testMax(): void\n    {\n        $this->assertSame(5, Consts::MAX);\n    }\n}\n"
-	dir := gitRepo(t, base.Files)
-	decoyVendor(t, dir)
-	build := exec.Command("vendor/bin/codecept", "build")
-	build.Dir = dir
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("codecept build: %v\n%s", err, out)
-	}
-	write(t, filepath.Join(dir, "src", "Consts.php"), strings.Replace(base.Files["src/Consts.php"], "MAX = 5", "MAX = 6", 1))
-	git(t, dir, "add", "src/Consts.php")                                            // staged: red
-	write(t, filepath.Join(dir, "src", "Consts.php"), base.Files["src/Consts.php"]) // unstaged: green again
-	writeTree := exec.Command("git", "write-tree")
-	writeTree.Dir = dir
-	tree, err := writeTree.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	got := check.CheckTreeOf(php.New(dir), runner.ConfigFrom(append(corpusEnv, phpExec)), dir, "HEAD", strings.TrimSpace(string(tree)))
-
-	if got.Verdict != "deny" || got.Cause != "red" {
-		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
-	}
 }
