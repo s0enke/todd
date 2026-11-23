@@ -37,6 +37,10 @@ HOST_ARCH   := $(subst aarch64,arm64,$(subst x86_64,amd64,$(shell uname -m)))
 # todd for the hosts poc/remote-exec/remote-hook.sh runs it on, installed as
 # todd-<goos>-<goarch> next to todd (empty: none)
 REMOTE_TARGETS ?= darwin-arm64
+# The guard's exec prefix: the words of TODD_EXEC before docker compose
+# (remote.sh and its host, or none). install builds the guard's image
+# through it, once, so the guard's runs need no --build (#668).
+GUARD_PREFIX ?= $(shell set -- $$TODD_EXEC; while [ $$# -gt 0 ] && [ "$$1" != docker ]; do printf '%s ' "$$1"; shift; done)
 install: volume
 	mkdir -p $(INSTALL_DIR)
 	$(COMPOSE) -e GOOS=$(HOST_OS) -e GOARCH=$(HOST_ARCH) go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd.new
@@ -46,6 +50,7 @@ install: volume
 	  $(COMPOSE) -e GOOS=$${t%-*} -e GOARCH=$${t#*-} go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd-$$t.new && \
 	  chmod 755 $(INSTALL_DIR)/todd-$$t.new && mv $(INSTALL_DIR)/todd-$$t.new $(INSTALL_DIR)/todd-$$t || exit 1; \
 	done
+	$(GUARD_PREFIX)docker compose build --quiet php
 
 volume:
 	@docker volume create todd-go >/dev/null
