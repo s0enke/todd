@@ -86,7 +86,7 @@ func (p PHP) TestsMutation(dir string, _, tests []string, limit time.Duration) (
 // testsMutation is TestsMutation whose Infection runs, on the tests'
 // coverage and its stand-in, are the shell line run.
 func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run string) ([]string, string) {
-	named := p.NamedTestsCommand(0, tests) // its last argument: suites and filter
+	named := p.NamedTestsCommand(limit, tests) // its last argument: suites and filter
 	credit := `php $covopts -r '` + strings.ReplaceAll(strings.TrimPrefix(providersScript, "<?php\n"), "'", `'\''`) + `' -- credit "$2" "$c/coverage-xml" >&2 || exit $?` + "\n"
 	return []string{"sh", "-c", infectionFunc + testsCoverage + credit + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
 		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
@@ -148,7 +148,7 @@ func (PHP) ParseSurvivors(b []byte) ([]lang.Mutant, error) {
 func diff(a, b string) string {
 	as, bs := strings.SplitAfter(a, "\n"), strings.SplitAfter(b, "\n")
 	head := 0
-	for head < len(as) && head < len(bs) && as[head] == bs[head] {
+	for head < min(len(as), len(bs)) && as[head] == bs[head] {
 		head++
 	}
 	tail := 0
