@@ -126,7 +126,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 		cov, problem = runner.UnitsMap(l, c, root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
-	lines := make([]lang.Line, len(candidates)) // before the runs: parses are not safe for parallel use
+	lines := make([]lang.Line, len(candidates))                                                       // before the runs: parses are not safe for parallel use
 	for i, m := range candidates {
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
 		at := mutation.AtStatement(l, src, m)
