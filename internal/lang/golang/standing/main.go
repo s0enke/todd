@@ -34,7 +34,16 @@ type answer struct {
 	Lines []line
 }
 
-func main() {}
+// todd embeds it and runs it in a shadow copy from the module root, the
+// asked lines in .todd-standing/lines.json:
+//
+//	go run ./.todd-standing/main.go
+func main() {
+	b, _ := os.ReadFile(".todd-standing/lines.json") // todd wrote it
+	var asked []line
+	_ = json.Unmarshal(b, &asked)
+	_ = json.NewEncoder(os.Stdout).Encode(standing(asked))
+}
 
 // listed is the part of go list's JSON the helper reads.
 type listed struct {
