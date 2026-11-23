@@ -253,7 +253,7 @@ over-implemented/triangulated:
 
 over-implemented/data-provider:
   intent: the code a test runs through its data sets counts as run; Codeception reports each data set as a test case of its own (Q79)
-  # php: split (#787): units per data set pinned by php TestUnits (testMultiplies) and php_test.go's data-set row; the core's verdict by amber/missing-function and over-implemented/triangulated
+  # php: split (#787): its fixture's test results are TestContract rows; units per data set pinned by php TestUnits (testMultiplies) and php_test.go's data-set row; the core's verdict by amber/missing-function and over-implemented/triangulated
   languages: [php]
   steps:
     - {kind: edit, does: test with two data sets calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
