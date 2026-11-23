@@ -33,6 +33,7 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | newest map of the main worktree before it | 11-19 21:02 | 540 | 207 | 37 | 3 | **788** | 727 | 52 % |
 | after #872 + #873 + #878: 3 Go scenarios split out to opt-outs (embedded-copy-runs, unformatted-file, rename-method-untested), and legacy-new-code-on-error-path moved to toy, map of the edited tree ¹⁵ | 11-20 04:00 | 225 | 163 | 32 | 4 | **424** | 680 | 38 % |
 | same root, the other maps of 03:05–04:00 | 11-20 03:05–04:00 | 177–245 | 121–163 | | | **331–424** | | |
+| after #790 (the shared contract rows for PHP in `internal/lang/php/contract`; root's PHP corpus, 57 units, 319 s, stays until #791) ¹⁶ | 11-23 07:02 | 197 | 126 | 59 | 3 | **704** (385 without PHP) | 527 | 57 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
@@ -50,6 +51,12 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 - **Root fell 491 → 424 s.** The newest map of 04:00 is at 331 s, so ~100–160 s came off root, about 40 % of the 788 s busy map of 11-19.
 - **Left on Go at root:** multi-file-package and case-line-tested-elsewhere (wait on #730), and change-directive (waits on #852 step 5). #791 can't delete the root's real-adapter run before those.
 - **Chunk cost of #878:** contract row 288 s, root edit 46.1 min (allow refactor), no pass-2 mutants. CI `test` 1m25s. Pass 1 found no detection-map entry on the root cut, because the yaml changed P (#661).
+
+¹⁶ Read from the builder's fixed worktree (`baseline.py --root <worktree>`), 247 root units.
+- **The PHP corpus is in the map now.** Since #892 the guard runs with `-tags=php`, so root's 57 PHP corpus units (319 s, 45 % of root) count at root. Without them root is 385 s, against 424 s after #878.
+- **The contract rows themselves:** `TestContract` ran 73 rows in parallel in 9.4 s wall in the check's verdict run. The 07:02 map was written before that edit, so its per-unit time waits for the next map. Other `php/contract` tests: 35 s.
+- **What #791 takes off:** the root PHP corpus, up to 319 s per run, once the contract rows stand in for it.
+- **Chunk cost:** `Row.Same` in three checks (test amber 7 s, stub red 80 s, code green 154 s), contract rows 205 s (test-redundant), no pass-2 mutants.
 
 ¹³ The edited tree's map (12:31, 96 toy and 14 Go catalogue units, 62 toy and 7 Go checkpoint cases) sits at 781 s, about the same as the 789 s before it. The catalogue fell 557 → 456 s, but toy checkpoint cases ran at 3.9 s each against 1.9 s before. That is the same jump footnote ⁹ showed and footnote ¹⁰ traced to load, so this map ran while the root check's mutation runs shared the guard host. Per unit, the 6 moves take about 6 × (17.8 − 2.2) ≈ 94 s per run off the catalogue on a quiet map. Left on Go at root: 14 catalogue scenarios and 7 checkpoint cases, 266 s of the 781, all waiting on #786, #787 and the B7–B10 splits before #791 can delete the root's real-adapter run. Chunk cost for the bundle: 3 fixture-only moves, two toy features (each red then green, 3.8–4.8 min per step), contract rows 5.6 min, one root edit 42 min (allow refactor), no pass-2 mutants. The CI `test` job took 2m01s for #845. Guard day 11-19 so far: 77 checks, median 3.8 min, 2 pass-2 minutes.
 
@@ -108,4 +115,4 @@ Per day (all kinds, tool-run min / root est.): 11-11 733/438, 11-12 2,923/2,032,
 - **Guard minutes** = the #726 split, unchanged: `tool run` rows classified by argv, verdict and pass-2 while-loops split by matching each `-run` pattern against the newest map older than the row, coverage and full runs split by the whole map, dirty runs by their `-run` names. Pass 1 (mutago) never targets root (no production code there), so it is all "other". Root names that have since left root are mapped by `git show` of main's root test files back to a week before the window. No root time was left unassigned.
 - These are **estimates** of where tool time went, summed over parallel runs (so above wall time). The `-failfast` stops, parallel subtests, build time and incremental coverage runs (which units ran is unknown) all blur the split. The measured root `package time` covers only the root binary running in pass 2 and verdict runs.
 - **The work mix drives the day totals.** Pass 2 runs only when pass-1 mutants survive (8 on 11-17 against 200 on 11-12), so compare chunks over a window of similar edits, or per check, not on one day.
-- The PHP corpus (`-tags php`) is not run by the guard and is not in any map.
+- Until #892 the guard did not run the PHP corpus (`-tags php`), and no map before 11-22 holds it.
