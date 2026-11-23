@@ -35,6 +35,7 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | same root, the other maps of 03:05–04:00 | 11-20 03:05–04:00 | 177–245 | 121–163 | | | **331–424** | | |
 | after #790 (the shared contract rows for PHP in `internal/lang/php/contract`; root's PHP corpus, 57 units, 319 s, stays until #791) ¹⁶ | 11-23 07:02 | 197 | 126 | 59 | 3 | **704** (385 without PHP) | 527 | 57 % |
 | after #791 slice A (root's catalogue-driven PHP runs deleted: 46 units; 7 PHP wiring tests, 11 units, stay) ¹⁷ | 11-23 07:40 | 197 | 126 | 59 | 3 | **452** (PHP 67) | 513 | 47 % |
+| after #791 slice B (no root test runs real PHP but `TestCheckTreePicksPHP`, PHP's entry-point test) ¹⁸ | 11-23 08:31 | 134 | 120 | 22 | 3 | **291** (PHP 12) | 518 | 36 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
 | spec estimate, the 27 language-only scenarios split too | | | | | | ~100 | + contract rows | |
 
@@ -63,6 +64,11 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 - **What went:** `TestCorpusPHPCheckpoints` (28 units, 130 s) and `TestCorpusPHPEnds` (18 units, 79 s). Their verdicts run on toy at root (45 of the 46 PHP fixture scenarios; `refactor/subtests` has its PHP result in the contract row `refactor/subtests/step1`), their test results in `TestContract`.
 - **Root fell 704 → 452 s.** The 7 wiring tests left ran at 67 s in this map, against 110 s in the 07:02 one: load.
 - **Chunk cost:** the deletion 20.4 min (allow refactor). Its pass 2 took 68 min of tool time on 19 mutants of `internal/lang/php/mutation.go` (lines 89 and 150–159) that the deleted tests ran and no test killed. The pins: `TestDiff` 1.8 min (test-added), two refactors 1.6 and 1.0 min that leave no equivalent mutant, no pass-2 mutants.
+
+¹⁸ Read with `baseline.py --root <the fixed worktree>`, 196 root units.
+- **What went:** the 7 PHP wiring tests at root, 11 units. Five were deleted on their twins, one moved to `php/contract` (`TestBases`), and `TestPHPSuitesFromConfig` became `TestCheckTreePicksPHP` (e2e, 3 units, 12 s) plus `php/contract` `TestSuitesRunOnlyTheirTests`.
+- **Root fell 452 → 291 s.** The PHP layer went 67 → 12 s. The catalogue also ran faster in this map (197 → 134 s, the same units): load.
+- **Chunk cost:** 13 checks, 30.4 min in all, the first deletion 11.6 min, every other step 0.5–2.6 min. Two red tries of new tests were redone fresh: the hook doesn't judge PHP edits, and Codeception's every-suite run needs each suite's dir. No pass-2 mutants.
 
 ¹³ The edited tree's map (12:31, 96 toy and 14 Go catalogue units, 62 toy and 7 Go checkpoint cases) sits at 781 s, about the same as the 789 s before it. The catalogue fell 557 → 456 s, but toy checkpoint cases ran at 3.9 s each against 1.9 s before. That is the same jump footnote ⁹ showed and footnote ¹⁰ traced to load, so this map ran while the root check's mutation runs shared the guard host. Per unit, the 6 moves take about 6 × (17.8 − 2.2) ≈ 94 s per run off the catalogue on a quiet map. Left on Go at root: 14 catalogue scenarios and 7 checkpoint cases, 266 s of the 781, all waiting on #786, #787 and the B7–B10 splits before #791 can delete the root's real-adapter run. Chunk cost for the bundle: 3 fixture-only moves, two toy features (each red then green, 3.8–4.8 min per step), contract rows 5.6 min, one root edit 42 min (allow refactor), no pass-2 mutants. The CI `test` job took 2m01s for #845. Guard day 11-19 so far: 77 checks, median 3.8 min, 2 pass-2 minutes.
 
