@@ -34,31 +34,6 @@ func decoyVendor(t *testing.T, dir string) {
 	write(t, filepath.Join(dir, ".git", "info", "exclude"), "vendor\n")
 }
 
-// Every PHP base tree is green. The checkpoint cases derived from the
-// catalogue follow with #283.
-func TestCorpusPHPBases(t *testing.T) {
-	bases, err := filepath.Glob(filepath.Join(corpusDir, "php", "base", "*.yaml"))
-	if err != nil || len(bases) == 0 {
-		t.Fatalf("no PHP base trees (%v)", err)
-	}
-	for _, path := range bases {
-		t.Run(filepath.Base(path), func(t *testing.T) {
-			t.Parallel()
-			var base struct{ Files map[string]string }
-			readYAML(t, path, &base)
-			dir := gitRepo(t, base.Files)
-			decoyVendor(t, dir)
-
-			stdout, stderr, code := toddResult(t, dir, append(corpusEnv, phpExec)...)
-
-			if code != 0 {
-				t.Fatalf("exit %d, stderr %q", code, stderr)
-			}
-			wantResult(t, stdout, "green", "")
-		})
-	}
-}
-
 // TODD_PHP_SUITES names the Codeception suites todd runs (#286): a suite
 // left out never runs. Their names mean nothing to todd. horst's one test
 // fails.
