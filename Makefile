@@ -10,7 +10,8 @@ test: volume
 corpus: volume
 	$(COMPOSE) go go test -count=1 -v -run 'TestCorpus/$(RUN)' .
 
-# The PHP corpus (#276) and the PHP adapter's Codeception tests in the php
+# PHP's entry-point test at root (TestCheckTreePicksPHP, Q100) and the PHP
+# adapter's tagged packages (its contract suite in php/contract) in the php
 # service: real PHP and Codeception. Not part of make test, which stays Go only;
 # make check (CI) runs it (#767). COMPOSE builds the image first (#895).
 corpus-php: volume
