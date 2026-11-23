@@ -1,7 +1,6 @@
 package check
 
 import (
-	"bufio"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -88,14 +87,13 @@ func TestCheckLogsStartBeforeAnyRun(t *testing.T) {
 		CheckID         string `json:"check_id"`
 	}
 	var start, end record
-	f, err := os.Open(conf.Metrics)
+	data, err := os.ReadFile(conf.Metrics)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-	for s := bufio.NewScanner(f); s.Scan(); {
+	for line := range strings.Lines(string(data)) {
 		var r record
-		if err := json.Unmarshal(s.Bytes(), &r); err != nil {
+		if err := json.Unmarshal([]byte(line), &r); err != nil {
 			t.Fatal(err)
 		}
 		switch r.Msg {
