@@ -27,6 +27,9 @@ func declarationsIn(l lang.Language, c runner.Config, root, file, content string
 	before, mapBefore := runner.UnitsMap(l, c, root, nil)
 	pkg, tests := testedit.EditedTests(before, file, root, l, content)
 	decls, listing := mutation.DeclarationMutants(l, c, root, before, dirs, pkg, tests)
+	if len(decls) == 0 {
+		return nil, nil, cmp.Or(mapBefore, listing) // none to judge: no map after (#911)
+	}
 	files := map[string]string{file: content}
 	after, mapAfter := runner.UnitsMap(l, c, root, files)
 	lines := make([]lang.Line, len(decls))
