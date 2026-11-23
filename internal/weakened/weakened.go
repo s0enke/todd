@@ -92,7 +92,9 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 	targets, _ := testedit.RanTargets(l, root, before, file, content)
 	ran := covcache.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
 	var mutants []lang.Mutant
+	var dirs []string
 	for dir, t := range targets {
+		dirs = append(dirs, dir)
 		var ms []lang.Mutant
 		if problem == "" {
 			ms, problem = mutation.List(l, c, root, nil, dir, t.Funcs)
@@ -104,6 +106,10 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 			}
 		}
 	}
+	// And the declarations the touched tests reach (#855).
+	decls, listing := mutation.DeclarationMutants(l, c, root, before, dirs, pkg, touched)
+	mutants = append(mutants, decls...)
+	problem = cmp.Or(problem, listing)
 	var hit []bool
 	if problem == "" {
 		hit, problem = mutation.Caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
@@ -120,11 +126,22 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 		cov, problem = runner.UnitsMap(l, c, root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
-	var run []lang.Mutant
-	covering := map[lang.Mutant][]lang.Unit{} // before the runs: parses are not safe for parallel use
-	for _, m := range candidates {
+	lines := make([]lang.Line, len(candidates))                                                       // before the runs: parses are not safe for parallel use
+	for i, m := range candidates {
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
-		covering[m] = covcache.Covering(passing, mutation.AtStatement(l, src, m))
+		at := mutation.AtStatement(l, src, m)
+		lines[i] = lang.Line{File: filepath.Clean(at.File), Line: at.Line}
+	}
+	// A declaration's line through the lines standing for it (Q102, #855);
+	// any other line, as before, by the passing tests that ran it.
+	covered, _, err := covcache.CoveringTests(lang.CoverageMap{Units: passing}, lines, runner.Standing(l, c, root, files))
+	if err != nil {
+		problem = cmp.Or(problem, "todd could not tell which lines stand for the declarations the touched tests reach ("+err.Error()+")")
+	}
+	var run []lang.Mutant
+	covering := map[lang.Mutant][]lang.Unit{}
+	for i, m := range candidates {
+		covering[m] = covered[lines[i]]
 		if len(covering[m]) == 0 {
 			gone = append(gone, m) // no passing test ran its line: lost without a run
 		} else {

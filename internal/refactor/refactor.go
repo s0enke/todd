@@ -115,7 +115,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 		}
 	}
 	// The declarations the edited tests reach (#855): lost ones deny alone.
-	gone, caught, problem := declarationsLost(l, c, root, file, content)
+	gone, caught, problem := declarationsIn(l, c, root, file, content, []string{pkg})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
