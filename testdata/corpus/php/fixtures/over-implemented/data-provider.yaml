@@ -1,0 +1,11 @@
+base: calc
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n    public static function products(): array\n    {\n        return ['two by three' => [2, 3, 6], 'four by five' => [4, 5, 20]];\n    }\n\n    #[\\Codeception\\Attribute\\DataProvider('products')]\n    public function testMultiplies(int $a, int $b, int $want): void\n    {\n        $this->assertSame($want, Calc::mul($a, $b));\n    }\n"
+  - file: src/Calc.php
+    old: "        return $a + $b;\n    }\n"
+    new: "        return $a + $b;\n    }\n\n    public static function mul(int $a, int $b): int { return 6; }\n"
+  - file: src/Calc.php
+    old: "return 6;"
+    new: "return $a * $b;"
