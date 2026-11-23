@@ -1,0 +1,246 @@
+// Command standing is Go's standing answer (#852, Q102): for each asked
+// line of the module that is part of a declaration (a const, var or type
+// spec outside any function body; a struct field or interface method owns
+// its own lines), the lines in function bodies that use what it declares,
+// also through other declarations. A line it leaves out is one a test can
+// run.
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"go/ast"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+type line struct {
+	File string
+	Line int
+}
+
+type answer struct {
+	File  string
+	Line  int
+	Lines []line
+}
+
+// todd embeds it and runs it in a shadow copy from the module root, the
+// asked lines in .todd-standing/lines.json:
+//
+//	go run ./.todd-standing/main.go
+func main() {
+	b, _ := os.ReadFile(".todd-standing/lines.json") // todd wrote it
+	var asked []line
+	_ = json.Unmarshal(b, &asked)
+	_ = json.NewEncoder(os.Stdout).Encode(standing(asked))
+}
+
+// listed is the part of go list's JSON the helper reads.
+type listed struct {
+	ImportPath string
+	Dir        string
+	GoFiles    []string
+	Export     string
+	Module     *struct{ Main bool }
+}
+
+// decls is what the module declares and where it is used.
+type decls struct {
+	lines  map[types.Object][]line         // a declared object -> its declaration lines
+	uses   map[types.Object][]line         // -> the body lines that use it
+	passes map[types.Object][]types.Object // -> the declarations whose spec uses it
+}
+
+// standing answers asked for the module in the working dir.
+func standing(asked []line) []answer {
+	root, _ := os.Getwd()
+	d := decls{map[types.Object][]line{}, map[types.Object][]line{}, map[types.Object][]types.Object{}}
+	check(root, list(), d)
+	byLine := map[line][]types.Object{}
+	for o, ls := range d.lines {
+		for _, l := range ls {
+			byLine[l] = append(byLine[l], o)
+		}
+	}
+	var out []answer
+	for _, l := range asked {
+		objs, ok := byLine[l]
+		if !ok {
+			continue // a line a test can run
+		}
+		by := []line{}
+		for _, o := range objs {
+			for _, u := range d.closure(o) {
+				if !slices.Contains(by, u) {
+					by = append(by, u)
+				}
+			}
+		}
+		slices.SortFunc(by, func(a, b line) int {
+			return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
+		})
+		out = append(out, answer{l.File, l.Line, by})
+	}
+	return out
+}
+
+// closure: the body lines using o, and those using each declaration that
+// uses o, transitively.
+func (d decls) closure(o types.Object) []line {
+	seen := map[types.Object]bool{}
+	var out []line
+	var walk func(types.Object)
+	walk = func(o types.Object) {
+		if seen[o] {
+			return
+		}
+		seen[o] = true
+		out = append(out, d.uses[o]...)
+		for _, p := range d.passes[o] {
+			walk(p)
+		}
+	}
+	walk(o)
+	return out
+}
+
+// list runs go list over the module and its deps, deps first. If it lists
+// nothing, every asked line is left out: today's answer.
+func list() []listed {
+	stdout, _ := exec.Command("go", "list", "-e", "-json", "-export", "-deps", "./...").Output()
+	var pkgs []listed
+	dec := json.NewDecoder(bytes.NewReader(stdout))
+	for p := (listed{}); dec.Decode(&p) == nil; p = (listed{}) {
+		pkgs = append(pkgs, p)
+	}
+	return pkgs
+}
+
+// fromSource imports the module's packages checked from source, so their
+// objects are the same in every package that uses them; others from
+// export data.
+type fromSource struct {
+	checked map[string]*types.Package
+	gc      types.Importer
+}
+
+func (f fromSource) Import(path string) (*types.Package, error) {
+	if p, ok := f.checked[path]; ok {
+		return p, nil
+	}
+	return f.gc.Import(path)
+}
+
+// check type-checks the module's packages from source, in go list's
+// order, and records their declarations.
+func check(root string, pkgs []listed, d decls) {
+	fset := token.NewFileSet()
+	exports := map[string]string{}
+	for _, p := range pkgs {
+		exports[p.ImportPath] = p.Export
+	}
+	imp := fromSource{map[string]*types.Package{}, importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) { return os.Open(exports[path]) })}
+	for _, p := range pkgs {
+		if p.Module == nil || !p.Module.Main {
+			continue
+		}
+		var files []*ast.File
+		for _, name := range p.GoFiles {
+			f, _ := parser.ParseFile(fset, filepath.Join(p.Dir, name), nil, parser.SkipObjectResolution) // go list read it
+			files = append(files, f)
+		}
+		info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
+		imp.checked[p.ImportPath], _ = (&types.Config{Importer: imp}).Check(p.ImportPath, fset, files, info)
+		for _, f := range files {
+			d.record(fset, root, f, info)
+		}
+	}
+}
+
+// record walks file f: each top-level const, var or type spec's lines go
+// to the objects it declares (a field's or interface method's lines to its
+// own); a use in a function body is a use line, one elsewhere in a spec
+// passes the spec's objects on.
+func (d decls) record(fset *token.FileSet, root string, f *ast.File, info *types.Info) {
+	at := func(pos token.Pos) line {
+		p := fset.Position(pos)
+		rel, _ := filepath.Rel(root, p.Filename)
+		return line{filepath.ToSlash(rel), p.Line}
+	}
+	used := func(n ast.Node) {
+		if id, ok := n.(*ast.Ident); ok {
+			d.uses[info.Uses[id]] = append(d.uses[info.Uses[id]], at(id.Pos())) // nil: no use, never asked
+		}
+	}
+	for _, decl := range f.Decls {
+		if fd, ok := decl.(*ast.FuncDecl); ok {
+			ast.Inspect(fd, func(n ast.Node) bool {
+				used(n)
+				return n != fd.Type && n != fd.Recv // a signature is no body
+			})
+			continue
+		}
+		for _, s := range decl.(*ast.GenDecl).Specs {
+			own := d.declare(s, info, at)
+			ast.Inspect(s, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.FuncLit:
+					ast.Inspect(n.Body, func(n ast.Node) bool { used(n); return true })
+					return false
+				case *ast.Ident:
+					d.passes[info.Uses[n]] = append(d.passes[info.Uses[n]], own...) // nil: no use, never walked
+				}
+				return true
+			})
+		}
+	}
+}
+
+// declare records the lines of what spec s declares, and returns it.
+func (d decls) declare(s ast.Spec, info *types.Info, at func(token.Pos) line) []types.Object {
+	var own []types.Object
+	span := func(o types.Object, from, to token.Pos, skip []*ast.Field) {
+		for l := at(from).Line; l <= at(to).Line; l++ {
+			if !slices.ContainsFunc(skip, func(m *ast.Field) bool { return at(m.Pos()).Line <= l && l <= at(m.End()).Line }) {
+				d.lines[o] = append(d.lines[o], line{at(from).File, l})
+			}
+		}
+		own = append(own, o)
+	}
+	switch s := s.(type) {
+	case *ast.ValueSpec:
+		for _, n := range s.Names {
+			span(info.Defs[n], s.Pos(), s.End(), nil)
+		}
+	case *ast.TypeSpec:
+		inner := members(s.Type) // fields and methods own their lines
+		span(info.Defs[s.Name], s.Pos(), s.End(), inner)
+		for _, m := range inner {
+			for _, n := range m.Names {
+				span(info.Defs[n], m.Pos(), m.End(), nil)
+			}
+		}
+	}
+	return own
+}
+
+// members are a struct's fields or an interface's methods.
+func members(t ast.Expr) []*ast.Field {
+	switch t := t.(type) {
+	case *ast.StructType:
+		return t.Fields.List
+	case *ast.InterfaceType:
+		return t.Methods.List
+	}
+	return nil
+}
