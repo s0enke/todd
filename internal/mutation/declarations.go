@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,29 +15,30 @@ import (
 // DeclarationMutants are the mutants of dirs, listed whole, that a test
 // edit's tests (tests of package pkg, by top-level name) reach only
 // through the lines standing for their line (#855, Q102): a declaration
-// they name or whose uses they run. A mutant on a line they ran
-// themselves is left to the edit's own mutation run. No standing answer:
-// none, and nothing listed.
+// they name or whose uses they run. A mutant on a line they ran themselves
+// is left to the edit's own mutation run. The lines of dirs' files are
+// asked first, so only a dir holding a line they reach is listed (#911).
+// No standing answer: none, and nothing listed.
 func DeclarationMutants(l lang.Language, c runner.Config, root string, cov lang.CoverageMap, dirs []string, pkg string, tests []string) ([]lang.Mutant, string) {
 	standing := runner.Standing(l, c, root, nil)
 	if standing == nil {
 		return nil, ""
 	}
 	ran := covcache.RanBy(cov.Units, pkg, tests)
-	var candidates []lang.Mutant
 	var lines []lang.Line
+	of := map[lang.Line]string{} // the dir of each line
 	for _, dir := range dirs {
-		ms, problem := List(l, c, root, nil, dir, nil)
-		if problem != "" {
-			return nil, problem
-		}
-		for _, m := range ms {
-			src, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: it does not build either
-			at := AtStatement(l, src, m)
-			line := lang.Line{File: filepath.Clean(at.File), Line: at.Line}
-			if !ran[line.File][line.Line] {
-				candidates = append(candidates, m)
-				lines = append(lines, line)
+		entries, _ := os.ReadDir(filepath.Join(root, dir)) // unlistable: no line to ask about
+		for _, e := range entries {
+			f := filepath.Join(dir, e.Name())
+			src, _ := os.ReadFile(filepath.Join(root, f)) // a dir or unreadable: no lines
+			n := 0
+			for range bytes.Lines(src) {
+				n++
+				if line := (lang.Line{File: f, Line: n}); !ran[f][n] {
+					lines = append(lines, line)
+					of[line] = dir
+				}
 			}
 		}
 	}
@@ -44,13 +46,29 @@ func DeclarationMutants(l lang.Language, c runner.Config, root string, cov lang.
 	if err != nil {
 		return nil, "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"
 	}
-	var out []lang.Mutant
-	for i, m := range candidates {
-		if slices.ContainsFunc(covering[lines[i]], func(u lang.Unit) bool {
+	reached, held := map[lang.Line]bool{}, map[string]bool{}
+	for _, line := range lines {
+		if slices.ContainsFunc(covering[line], func(u lang.Unit) bool {
 			top, _, _ := strings.Cut(u.Test, "/")
 			return u.Package == pkg && slices.Contains(tests, top)
 		}) {
-			out = append(out, m)
+			reached[line], held[of[line]] = true, true
+		}
+	}
+	var out []lang.Mutant
+	for _, dir := range dirs {
+		if held[dir] {
+			ms, problem := List(l, c, root, nil, dir, nil)
+			if problem != "" {
+				return nil, problem
+			}
+			for _, m := range ms {
+				src, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: it does not build either
+				at := AtStatement(l, src, m)
+				if reached[lang.Line{File: filepath.Clean(at.File), Line: at.Line}] {
+					out = append(out, m)
+				}
+			}
 		}
 	}
 	return out, ""

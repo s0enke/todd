@@ -58,12 +58,15 @@ func (s declStanding) ParseStanding([]byte) (map[lang.Line]lang.Stand, error) {
 // those on a line its edited tests did not run themselves but reach
 // through the lines standing for it, a data set of theirs included. One
 // only other tests reach is not theirs; an adapter with no standing answer
-// lists nothing. A listing or answer that fails is a problem.
+// lists nothing. Only a dir holding a line they reach is listed, as the
+// answer comes first (#911): lib holds functions only. A listing or answer
+// that fails is a problem.
 func TestDeclarationMutants(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "LIMIT=10\n\nadd() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = $((LIMIT - 5)) ]\n}\n\ntest_other() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n",
+		"lib/lib.toy":   "sub() {\n\techo $(($1 - $2))\n}\n",
 	})
 	cov := lang.CoverageMap{Units: []lang.Unit{
 		{Package: ".", Test: "test_add/one", Ran: []lang.Block{{File: "calc_test.toy", From: 3, To: 3}, {File: "calc.toy", From: 4, To: 4}}},
@@ -75,16 +78,18 @@ func TestDeclarationMutants(t *testing.T) {
 		name                  string
 		answer                bool
 		listFails, standFails bool
+		dirs                  []string
 		tests                 []string
 		want                  []lang.Mutant
 		lists                 int
 		problem               bool
 	}{
 		{name: "reached by an edited test", answer: true, tests: []string{"test_add"}, want: []lang.Mutant{limitMutant}, lists: 1},
-		{name: "reached only by another test", answer: true, tests: []string{"test_other"}, lists: 1},
+		{name: "reached only by another test", answer: true, tests: []string{"test_other"}},
 		{name: "no standing answer", tests: []string{"test_add"}},
 		{name: "the listing fails", answer: true, listFails: true, tests: []string{"test_add"}, lists: 1, problem: true},
-		{name: "the answer fails", answer: true, standFails: true, tests: []string{"test_add"}, lists: 1, problem: true},
+		{name: "the answer fails", answer: true, standFails: true, tests: []string{"test_add"}, problem: true},
+		{name: "two dirs, one reached", answer: true, dirs: []string{".", "lib"}, tests: []string{"test_add"}, want: []lang.Mutant{limitMutant}, lists: 1},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			listed := 0
@@ -92,8 +97,12 @@ func TestDeclarationMutants(t *testing.T) {
 			if row.answer {
 				l = declStanding{declToy{listed: &listed, fails: row.listFails}, row.standFails}
 			}
+			dirs := row.dirs
+			if dirs == nil {
+				dirs = []string{"."}
+			}
 
-			got, problem := DeclarationMutants(l, c, root, cov, []string{"."}, ".", row.tests)
+			got, problem := DeclarationMutants(l, c, root, cov, dirs, ".", row.tests)
 
 			if (problem != "") != row.problem || !slices.Equal(got, row.want) || listed != row.lists {
 				t.Errorf("got %v (%q), listed %d times; want %v, listed %d, a problem: %v", got, problem, listed, row.want, row.lists, row.problem)
