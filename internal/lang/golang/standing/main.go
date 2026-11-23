@@ -21,6 +21,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -228,22 +229,20 @@ func (d decls) record(fset *token.FileSet, root, dir string, embedded []string, 
 
 // embed: a //go:embed directive in doc is part of the declaration of own,
 // and so is each line of the files of dir, of embedded, that its patterns
-// name, by name or by a dir (Q105).
+// name, or a dir they are in (Q105).
 func (d decls) embed(own []types.Object, doc *ast.CommentGroup, at func(token.Pos) line, root, dir string, embedded []string) {
 	if doc == nil {
 		return
 	}
 	for _, c := range doc.List {
-		patterns, ok := strings.CutPrefix(c.Text, "//go:embed ")
+		args, ok := strings.CutPrefix(c.Text, "//go:embed ")
 		if !ok {
 			continue
 		}
+		pats := patterns(args)
 		lines := []line{at(c.Pos())}
 		for _, f := range embedded {
-			if slices.ContainsFunc(strings.Fields(patterns), func(p string) bool {
-				ok, _ := path.Match(p, f)
-				return ok || strings.HasPrefix(f, p+"/")
-			}) {
+			if slices.ContainsFunc(pats, func(p string) bool { return names(p, f) }) {
 				src, _ := os.ReadFile(filepath.Join(dir, f)) // go list found it
 				rel, _ := filepath.Rel(root, filepath.Join(dir, f))
 				var n int
@@ -257,6 +256,35 @@ func (d decls) embed(own []types.Object, doc *ast.CommentGroup, at func(token.Po
 			d.lines[o] = append(d.lines[o], lines...)
 		}
 	}
+}
+
+// patterns are a //go:embed line's patterns: unquoted ("" or ``), without
+// all:, which only lets go list embed more.
+func patterns(args string) []string {
+	var out []string
+	for args = strings.TrimSpace(args); args != ""; args = strings.TrimSpace(args) {
+		var p string
+		if q := args[0]; q == '"' || q == '`' {
+			end := strings.IndexByte(args[1:], q) + 2
+			p, _ = strconv.Unquote(args[:end])
+			args = args[end:]
+		} else {
+			p, args, _ = strings.Cut(args, " ")
+		}
+		out = append(out, strings.TrimPrefix(p, "all:"))
+	}
+	return out
+}
+
+// names: pattern p names file f, or a dir f is in, whose files go list
+// embeds.
+func names(p, f string) bool {
+	for ; f != "."; f = path.Dir(f) {
+		if ok, _ := path.Match(p, f); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // declare records the lines of what spec s declares, and returns it.
