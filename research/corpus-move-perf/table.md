@@ -52,7 +52,7 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 - **Left on Go at root:** multi-file-package and case-line-tested-elsewhere (wait on #730), and change-directive (waits on #852 step 5). #791 can't delete the root's real-adapter run before those.
 - **Chunk cost of #878:** contract row 288 s, root edit 46.1 min (allow refactor), no pass-2 mutants. CI `test` 1m25s. Pass 1 found no detection-map entry on the root cut, because the yaml changed P (#661).
 
-¹⁶ Read from the builder's fixed worktree (`baseline.py --root <worktree>`), 247 root units.
+¹⁶ Read with `baseline.py --root <the fixed worktree>`, 247 root units.
 - **The PHP corpus is in the map now.** Since #892 the guard runs with `-tags=php`, so root's 57 PHP corpus units (319 s, 45 % of root) count at root. Without them root is 385 s, against 424 s after #878.
 - **The contract rows themselves:** `TestContract` ran 73 rows in parallel in 9.4 s wall in the check's verdict run. The 07:02 map was written before that edit, so its per-unit time waits for the next map. Other `php/contract` tests: 35 s.
 - **What #791 takes off:** the root PHP corpus, up to 319 s per run, once the contract rows stand in for it.
