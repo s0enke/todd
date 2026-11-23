@@ -114,6 +114,14 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 			}
 		}
 	}
+	// The declarations the edited tests reach (#855): lost ones deny alone.
+	gone, caught, problem := declarationsLost(l, c, root, file, content)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if v := judge.RefactorTests(gone, caught); v.Cause != "refactor" {
+		return v
+	}
 	if len(missed) == 0 {
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
