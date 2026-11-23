@@ -8,8 +8,8 @@ import (
 )
 
 // Every file go list embeds for a directive stands with its var (Q105):
-// one all: names, a quoted one (in "" or ``, a space in its name), and
-// one under a dir a glob names, * too.
+// one all: names, a quoted one (double or back quotes, a space in its
+// name), and one under a dir a glob names, * too.
 func TestStandingEmbeddedPatterns(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{

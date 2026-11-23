@@ -258,8 +258,8 @@ func (d decls) embed(own []types.Object, doc *ast.CommentGroup, at func(token.Po
 	}
 }
 
-// patterns are a //go:embed line's patterns: unquoted ("" or ``), without
-// all:, which only lets go list embed more.
+// patterns are a //go:embed line's patterns: unquoted (double or back
+// quotes), without all:, which only lets go list embed more.
 func patterns(args string) []string {
 	var out []string
 	for args = strings.TrimSpace(args); args != ""; args = strings.TrimSpace(args) {
