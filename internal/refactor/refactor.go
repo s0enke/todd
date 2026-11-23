@@ -217,8 +217,16 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	if problem == "" {
 		kept, problem = lost.Confirmed(detected, mutation.UnitOf(by), mutation.Confirming(l, c, root, sources))
 	}
+	// The declarations the edited tests reach there (#855): lost ones deny alone.
+	var declGone, declWas map[lang.Mutant]bool
+	if problem == "" {
+		declGone, declWas, problem = declarationsIn(l, c, root, file, content, slices.Sorted(maps.Keys(targets)))
+	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
+	}
+	if v := judge.RefactorTests(declGone, declWas); v.Cause != "refactor" {
+		return v
 	}
 	gone, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
 	for _, m := range missed {
