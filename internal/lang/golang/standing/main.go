@@ -50,6 +50,7 @@ type listed struct {
 	ImportPath string
 	Dir        string
 	GoFiles    []string
+	TestGoFiles, XTestGoFiles []string
 	Export     string
 	Module     *struct{ Main bool }
 }
@@ -142,7 +143,8 @@ func (f fromSource) Import(path string) (*types.Package, error) {
 }
 
 // check type-checks the module's packages from source, in go list's
-// order, and records their declarations.
+// order, and records their declarations; then each package with its test
+// files, and its external tests, which no package imports (#854).
 func check(root string, pkgs []listed, d decls) {
 	fset := token.NewFileSet()
 	exports := map[string]string{}
@@ -150,20 +152,31 @@ func check(root string, pkgs []listed, d decls) {
 		exports[p.ImportPath] = p.Export
 	}
 	imp := fromSource{map[string]*types.Package{}, importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) { return os.Open(exports[path]) })}
+	conf := &types.Config{Importer: imp, Error: func(error) {}} // a test-only import has no export data: check on
+	typed := func(path, dir string, names ...[]string) *types.Package {
+		var files []*ast.File
+		for _, name := range slices.Concat(names...) {
+			f, _ := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.SkipObjectResolution) // go list read it
+			files = append(files, f)
+		}
+		info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
+		pkg, _ := conf.Check(path, fset, files, info)
+		for _, f := range files {
+			d.record(fset, root, f, info)
+		}
+		return pkg
+	}
+	var module []listed
 	for _, p := range pkgs {
 		if p.Module == nil || !p.Module.Main {
 			continue
 		}
-		var files []*ast.File
-		for _, name := range p.GoFiles {
-			f, _ := parser.ParseFile(fset, filepath.Join(p.Dir, name), nil, parser.SkipObjectResolution) // go list read it
-			files = append(files, f)
-		}
-		info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
-		imp.checked[p.ImportPath], _ = (&types.Config{Importer: imp}).Check(p.ImportPath, fset, files, info)
-		for _, f := range files {
-			d.record(fset, root, f, info)
-		}
+		imp.checked[p.ImportPath] = typed(p.ImportPath, p.Dir, p.GoFiles)
+		module = append(module, p)
+	}
+	for _, p := range module {
+		typed(p.ImportPath, p.Dir, p.GoFiles, p.TestGoFiles)
+		typed(p.ImportPath+"_test", p.Dir, p.XTestGoFiles)
 	}
 }
 
