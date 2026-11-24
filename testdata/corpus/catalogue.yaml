@@ -685,8 +685,9 @@ refactor-prod/unformatted-file:
 refactor-prod/multi-file-package:
   intent: an untested change in a file that uses declarations of another file (a single-file mutation target found no mutants, #99)  # Supermarket Receipt
   languages: [go]
+  # go: split (#921): its mutants are the golang/contract row's (mutants: survived); the core's verdict (an untested change is denied) by refactor-prod/legacy-threshold-change; at root on real Go until #791
   steps:
-    - {kind: edit, does: change the bulk threshold, expect: deny, cause: untested-change, after: green}
+    - {kind: edit, does: change the bulk threshold, expect: deny, cause: untested-change, after: green, mutants: survived}
 
 refactor-prod/split-god-class:
   intent: characterise one method of a god class and move it to a new type; its condition has equivalent mutants no test can kill (#94)
