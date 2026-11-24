@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/judge"
@@ -83,7 +82,8 @@ func meets(l lang.Language, e runner.Exec, dir string, m lang.Mutant) (bool, err
 	}
 	werr := write(path, mutated)
 	defer func() { _ = write(path, string(src)) }()
-	out, _, _, err := e.Run(dir, time.Minute, l.TestCommand(time.Minute))
+	limit := runner.LoadConfig().TestTimeout // as todd's (TODD_TEST_TIMEOUT)
+	out, _, _, err := e.Run(dir, limit, l.TestCommand(limit))
 	r, cause := l.Parse(out)
 	return lang.Detected(r, cause), errors.Join(werr, err)
 }
