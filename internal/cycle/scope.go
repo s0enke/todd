@@ -93,7 +93,7 @@ func codeLines(l lang.Language, head, src []byte, changed map[int]bool) map[int]
 func Unrun(l lang.Language, scope Scope, cov lang.CoverageMap, files map[string]string) []string {
 	var unrun []string
 	for _, f := range slices.Sorted(maps.Keys(scope.Lines)) {
-		if !slices.Contains(cov.Embedded, f) {
+		if !slices.Contains(cov.Unseen, f) {
 			stmts, _ := l.StatementLines([]byte(files[f])) // unreadable: it does not build either
 			for _, line := range covcache.Unrun(cov.Units, f, scope.Lines[f], stmts) {
 				unrun = append(unrun, fmt.Sprintf("%s:%d", f, line))

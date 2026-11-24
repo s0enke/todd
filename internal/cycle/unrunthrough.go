@@ -20,7 +20,7 @@ func UnrunThrough(l lang.Language, scope Scope, cov lang.CoverageMap, files map[
 	}
 	var lines []lang.Line
 	for _, f := range slices.Sorted(maps.Keys(scope.Lines)) {
-		if slices.Contains(cov.Embedded, f) {
+		if slices.Contains(cov.Unseen, f) {
 			continue
 		}
 		stmts, _ := l.StatementLines([]byte(files[f])) // unreadable: it does not build either

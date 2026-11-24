@@ -20,7 +20,7 @@ func TestStaleEmbeddedFile(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			was := cached()
-			was.Map.Embedded = c.embedded
+			was.Map.Unseen = c.embedded
 			now := cached().Tree
 			now.Files["README"] = "r2"
 

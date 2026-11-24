@@ -12,7 +12,7 @@ import (
 )
 
 // A file a package embeds (//go:embed) is listed in the coverage map's
-// Embedded, by its path from the module root (#118): a test may run a copy
+// Unseen, by its path from the module root (#118): a test may run a copy
 // of it where coverage cannot see, so its mutants meet the whole test run.
 // GOFLAGS is cleared, as for the contract rows (#166).
 func TestEmbeddedFileListed(t *testing.T) {
@@ -40,7 +40,7 @@ func TestEmbeddedFileListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(m.Embedded, []string{"cmd/neg/main.go"}) {
-		t.Errorf("embedded %q, want [cmd/neg/main.go]", m.Embedded)
+	if !slices.Equal(m.Unseen, []string{"cmd/neg/main.go"}) {
+		t.Errorf("embedded %q, want [cmd/neg/main.go]", m.Unseen)
 	}
 }

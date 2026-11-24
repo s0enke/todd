@@ -47,7 +47,7 @@ func TestRunMutantAfterPassingKiller(t *testing.T) {
 	}{
 		{name: "the killer covers it alone", cov: lang.CoverageMap{Units: []lang.Unit{killer}}, survived: true},
 		{name: "another covering unit fails", cov: lang.CoverageMap{Units: []lang.Unit{killer, other}}},
-		{name: "embedded: all tests run", cov: lang.CoverageMap{Units: []lang.Unit{killer}, Embedded: []string{"calc.toy"}}},
+		{name: "embedded: all tests run", cov: lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"calc.toy"}}},
 	} {
 		p := covcache.PlanFor(c.cov, m, [2]string{killer.Package, killer.Test})
 

@@ -150,7 +150,7 @@ func run(timeout string) error {
 	all = slices.DeleteFunc(all, func(u *unit) bool { return u.gone }) // no result, as in a run of the named tests
 	return json.NewEncoder(os.Stdout).Encode(struct {
 		Units    []*unit
-		Embedded []string
+		Unseen   []string
 		Packages map[string]string
 	}{all, embedded, dirs})
 }

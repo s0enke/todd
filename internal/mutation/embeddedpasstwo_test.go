@@ -35,7 +35,7 @@ func TestPassTwoRunsUnitsOfEmbeddedFiles(t *testing.T) {
 	cov := lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc_test.toy", From: 2, To: 2}}}},
 		Packages: map[string]string{".": "."},
-		Embedded: []string{"calc.toy"},
+		Unseen:   []string{"calc.toy"},
 	}
 
 	if _, _, problem := DetectedIn(k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {

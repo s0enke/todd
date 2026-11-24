@@ -119,7 +119,7 @@ func PlanFor(cov lang.CoverageMap, m lang.Mutant, killer [2]string) Plan {
 func PlanAgainst(cov lang.CoverageMap, m lang.Mutant, covering []lang.Unit, killer [2]string) Plan {
 	p := Plan{Rest: covering, Among: covering}
 	switch {
-	case slices.Contains(cov.Embedded, filepath.Clean(m.File)):
+	case slices.Contains(cov.Unseen, filepath.Clean(m.File)):
 		p.Rest, p.Among = nil, cov.Units
 	case len(covering) == 0:
 		return Plan{Skip: true}
