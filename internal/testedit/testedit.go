@@ -60,11 +60,17 @@ func Reached(l lang.Language, units []lang.Unit, pkg, root, file string, e lang.
 	return tests, false
 }
 
+// declarer is an adapter that splits a test file's other code into
+// declarations (Q90).
+type declarer interface {
+	Decls(src []byte) ([]lang.Decl, error)
+}
+
 // newOnlyAdds: the new test file file only adds what no old test can use,
 // an import only of what the code of its dir links already (Q95, #165). A
 // language that can't split it into declarations can't tell.
 func newOnlyAdds(l lang.Language, root, file, content string) bool {
-	d, ok := l.(interface{ Decls([]byte) ([]lang.Decl, error) })
+	d, ok := l.(declarer)
 	if !ok {
 		return false
 	}
