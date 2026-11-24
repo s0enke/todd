@@ -14,16 +14,8 @@ import (
 // is ignored; one it leaves out, or with no standing (a language without
 // the answer), has no key.
 func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (map[lang.Line][]lang.Unit, map[lang.Line]bool, error) {
-	covered := func(file string, n int) []lang.Unit { return Covering(cov.Units, lang.Mutant{File: file, Line: n}) }
-	called := func(tests []lang.Unit) []lang.Unit { // the map's units of tests, in its order
-		var out []lang.Unit
-		for _, u := range cov.Units {
-			if slices.ContainsFunc(tests, func(n lang.Unit) bool { return n.Package == u.Package && n.Test == u.Test }) {
-				out = append(out, u)
-			}
-		}
-		return out
-	}
+	x := indexOf(cov.Units) // once: a scan per line took minutes on a large map (#929)
+	covered, called := x.covering, x.called
 	covering := map[lang.Line][]lang.Unit{}
 	var bare []lang.Line // the lines no unit ran
 	for _, l := range lines {
