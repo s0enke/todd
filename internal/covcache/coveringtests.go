@@ -14,10 +14,20 @@ import (
 // is ignored; one it leaves out, or with no standing (a language without
 // the answer), has no key.
 func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (map[lang.Line][]lang.Unit, map[lang.Line]bool, error) {
+	covered := func(file string, n int) []lang.Unit { return Covering(cov.Units, lang.Mutant{File: file, Line: n}) }
+	called := func(tests []lang.Unit) []lang.Unit { // the map's units of tests, in its order
+		var out []lang.Unit
+		for _, u := range cov.Units {
+			if slices.ContainsFunc(tests, func(n lang.Unit) bool { return n.Package == u.Package && n.Test == u.Test }) {
+				out = append(out, u)
+			}
+		}
+		return out
+	}
 	covering := map[lang.Line][]lang.Unit{}
 	var bare []lang.Line // the lines no unit ran
 	for _, l := range lines {
-		if units := Covering(cov.Units, lang.Mutant{File: l.File, Line: l.Line}); len(units) > 0 {
+		if units := covered(l.File, l.Line); len(units) > 0 {
 			covering[l] = units
 		} else {
 			bare = append(bare, l)
@@ -41,13 +51,9 @@ func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang
 		}
 		var units []lang.Unit
 		for _, s := range st.Lines {
-			units = append(units, Covering(cov.Units, lang.Mutant{File: s.File, Line: s.Line})...)
+			units = append(units, covered(s.File, s.Line)...)
 		}
-		for _, u := range cov.Units {
-			if slices.ContainsFunc(st.Tests, func(n lang.Unit) bool { return n.Package == u.Package && n.Test == u.Test }) {
-				units = append(units, u)
-			}
-		}
+		units = append(units, called(st.Tests)...)
 		for _, u := range units {
 			if !slices.ContainsFunc(covering[l], func(v lang.Unit) bool { return v.Package == u.Package && v.Test == u.Test }) {
 				covering[l] = append(covering[l], u)
