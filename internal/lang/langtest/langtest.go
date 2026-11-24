@@ -26,6 +26,9 @@ type Row struct {
 	Files   map[string]string           // the fixture's base with its own files
 	Changes []corpus.Change             // the steps up to this one the catalogue allows
 	Same    func(got, want string) bool // nil: got must equal Want
+	Mutants corpus.Mutants              // the step's mutation fact (#922); "": none to check
+	Before  []corpus.Change             // the steps before this one the catalogue allows
+	Step    corpus.Change               // this step's own change
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
@@ -46,10 +49,11 @@ func Rows(language string, ids []string) ([]Row, error) {
 		}
 		var changes []corpus.Change
 		for i, step := range catalogue[id].Steps {
+			before := slices.Clone(changes)
 			if step.Expect == "allow" {
 				changes = append(changes, fx.Steps[i])
 			}
-			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes)})
+			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Before: before, Step: fx.Steps[i]})
 		}
 	}
 	return rows, nil
@@ -57,7 +61,10 @@ func Rows(language string, ids []string) ([]Row, error) {
 
 // Check writes the row's tree into dir, runs l's test command there behind
 // the exec prefix (TODD_EXEC) with env added, and compares what l parses
-// with Want: equal, or alike by Same when it is set.
+// with Want: equal, or alike by Same when it is set. Then it checks the
+// row's Mutants, if any (checkMutants). That fact is about the tree after
+// the step, a denied step's too; after keeps its meaning, the tree as the
+// catalogue leaves it, which a denied step does not change.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
 	var err error
 	for name, content := range r.Files {
@@ -83,7 +90,7 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if same := r.Same; got != r.Want && (same == nil || !same(got, r.Want)) {
 		return fmt.Errorf("%s: after %q (timed out: %v), want %q", r.Name, got, timedOut, r.Want)
 	}
-	return nil
+	return r.checkMutants(l, dir, env)
 }
 
 // write writes content to path, making its dir.
