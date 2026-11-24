@@ -28,6 +28,9 @@ type Exec struct {
 	// CheckID names the check each logged line belongs to (#802); "" outside
 	// one.
 	CheckID string
+	// Done, once closed, stops the run in progress and every later one
+	// (#934): the check's client is gone. Nil never closes.
+	Done <-chan struct{}
 }
 
 // Run runs a test command like runWithin, the watchdog grace on top of
@@ -53,6 +56,11 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 		}
 		c.logRun(argv, time.Since(start), code, timedOut)
 	}()
+	select {
+	case <-c.Done:
+		return nil, 0, false, ErrCancelled
+	default:
+	}
 	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
 	cmd.Dir = dir
@@ -80,9 +88,7 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	if c.After != nil {
 		after = c.After
 	}
-	select {
-	case <-done:
-	case <-after(limit):
+	stop := func() { // SIGTERM to the group, SIGKILL after the grace
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-done:
@@ -90,7 +96,15 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 			<-done
 		}
+	}
+	select {
+	case <-done:
+	case <-after(limit):
+		stop()
 		return nil, 0, true, nil
+	case <-c.Done:
+		stop()
+		return nil, 0, false, ErrCancelled
 	}
 	var failed *exec.ExitError
 	if err != nil && !errors.As(err, &failed) {
@@ -125,6 +139,10 @@ func (c Exec) LogLine(msg string, args ...any) {
 		_ = f.Close()
 	}
 }
+
+// ErrCancelled: the run was stopped, or never started, as its Done closed
+// (#934).
+var ErrCancelled = errors.New("the check was cancelled: its client is gone")
 
 // ErrTestCommand: the test command exited non-zero and printed nothing on
 // stdout, so no tests ran (e.g. Docker unreachable).
