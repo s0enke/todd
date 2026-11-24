@@ -54,7 +54,7 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 		c.logRun(argv, time.Since(start), code, timedOut)
 	}()
 	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
-	cmd := exec.Command("/bin/sh", "-c", line)
+	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(c.Stdin)
 	// Never the caller's coverage dir: todd may itself run under coverage (#171).
@@ -62,7 +62,16 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
-	if err := cmd.Start(); err != nil {
+	// The run's fd 3: todd holds its write end until the run is done, so
+	// the run's group dies with todd, however todd ends (#934).
+	held, hold, err := os.Pipe()
+	cmd.ExtraFiles = []*os.File{held}
+	if err == nil {
+		err = cmd.Start()
+	}
+	_ = held.Close()
+	defer func() { _ = hold.Close() }()
+	if err != nil {
 		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
 	}
 	done := make(chan struct{})
@@ -133,6 +142,11 @@ func (e ErrTestCommand) Error() string {
 const watchdogGrace = 10 * time.Second
 
 const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
+
+// groupWatch starts each run with a watcher in its group: once fd 3 ends,
+// as todd closes it after the run or dies, it kills the group, itself
+// included (#934). It holds none of the run's output.
+const groupWatch = "{ cat <&3 >/dev/null 2>&1; kill -KILL 0; } >/dev/null 2>&1 </dev/null & "
 
 // shellQuote joins argv for sh, single-quoting every word.
 func shellQuote(argv []string) string {
