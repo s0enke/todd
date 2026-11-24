@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // testsDiffTool is a diffTool whose diff-mode run of only some tests names
@@ -26,7 +27,7 @@ func TestDiffingTestsMutationRunsOnlyTheTests(t *testing.T) {
 
 	argv, report := l.(lang.TestsMutator).TestsMutation("calc", []string{"Add"}, []string{"TestAdd"}, 30*time.Second)
 
-	if want := []string{"sh", "-c", baseRepo, "sh", "tests", "calc", "TestAdd", "30s"}; !slices.Equal(argv, want) || report != "tests.json" {
+	if want := runner.BaseRepo([]string{"tests", "calc", "TestAdd", "30s"}); !slices.Equal(argv, want) || report != "tests.json" {
 		t.Errorf("argv %q, report %q; want %q, tests.json", argv, report, want)
 	}
 }
