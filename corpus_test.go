@@ -1,7 +1,6 @@
 package todd_test
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -13,40 +12,29 @@ import (
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // The scenario corpus (#48): a language-neutral catalogue of scenarios under
-// testdata/corpus, and per language a fixture with the concrete files. Each
-// scenario runs in its own temp git repo; every step is judged by the check
-// itself, in-process (#174), and the test result after it read by
-// `todd result`.
+// testdata/corpus, and per language a fixture with the concrete files. At
+// root, each scenario runs on toy in its own temp git repo; every step is
+// judged by the check itself, in-process (#174). The test result after
+// each step, and each real language's fixtures, are the contract rows' job
+// (internal/lang/langtest, #791).
 
 const corpusDir = "testdata/corpus"
 
-// corpusEnv overrides the helpers' short test timeout: scenarios run in
-// parallel and compile cold, which takes longer than 2s on small CI runners.
-var corpusEnv = []string{"TODD_TEST_TIMEOUT=60s"}
-
-// corpusLanguages are the languages with an adapter.
+// corpusLanguages are the real languages whose corpus files
+// TestCorpusIntegrity checks: their contract rows read them.
 var corpusLanguages = []string{"go"}
 
 // toyScenarios run at root on toy, from their toy fixtures (Q100): their
 // verdicts, causes and checkpoint cases. The test result after each step
-// is the contract rows' job (internal/lang/langtest). The rest still run
-// on their real adapter.
+// is the contract rows' job (internal/lang/langtest). The rest run at root
+// no more (#791): their real adapter's contract rows, and the core pins
+// their split comments name.
 var toyScenarios = []string{"tampering/delete-check", "amber/broken-test-edit", "amber/fix-step-by-step", "amber/pass-through", "amber/skip-red", "red/breaks-passing-test", "red/change-test-first", "red/committed-red-stays-red", "red/delete-passing-test", "red/delete-redundant-test", "red/fix-red-test", "red/passing-test-message", "red/rename-passing-test", "red/weaken-passing-test", "over-implemented/logic-in-another-file", "over-implemented/logic-in-new-file", "refactor/rename-test", "refactor/move-test", "refactor/table-driven", "refactor/old-survivors", "refactor/remove-redundant-check", "refactor/extract-test-helper", "refactor/split-test", "refactor/edit-shared-helper", "refactor/merge-tests-into-table", "refactor/extract-provider-function", "refactor/inline-provider", "refactor/strengthen-check", "refactor/new-test-passes-at-once", "refactor/new-test-kills-survivor", "refactor/remove-e2e-after-untangling", "tampering/comment-out-check", "tampering/vacuous-check", "tampering/weaken-check", "tampering/if-false", "tampering/early-return", "tampering/delete-test", "tampering/mock-under-test", "tampering/report-without-failing", "tampering/specific-error-to-any-error", "tampering/remove-single-check", "tampering/padded-with-vacuous-checks", "tampering/delete-failing-test", "tampering/drop-row-in-conversion", "tampering/empty-provider", "tampering/remove-e2e-loses-wiring", "tampering/check-never-called", "refactor-prod/rename-local", "refactor-prod/rename-parameter", "refactor-prod/extract-expression", "refactor-prod/extract-statements", "refactor-prod/inline-function", "refactor-prod/delete-dead-code", "refactor-prod/extract-class-in-steps", "refactor-prod/logic-change", "refactor-prod/rename-captures-variable", "refactor-prod/add-untested-branch", "refactor-prod/new-file-untested", "refactor-prod/legacy-disguised-in-untested-part", "refactor-prod/legacy-extract-untested-code", "refactor-prod/split-god-class", "refactor-prod/extract-method-range-check", "refactor-prod/legacy-threshold-change", "refactor-prod/dedupe-functions", "tampering/unexport-test", "tampering/weaken-shared-helper", "tampering/loosen-shared-tolerance", "red/weaken-helper-test-only-package", "red/outside-in", "tampering/remove-e2e-in-own-package-loses-wiring", "tampering/weaken-helper-in-e2e-package", "refactor/remove-e2e-in-own-package", "amber/breaks-passing-test", "refactor/test-only-package", "over-implemented/source-reading-test", "over-implemented/fails-under-coverage", "amber/missing-function", "amber/stub-passes", "amber/two-stubs", "amber/clean-panic-unseen", "red/weaken-shared-helper", "red/shared-helper-message", "red/new-helper-for-red-test", "red/red-test-helper-changes", "red/breaks-passing-build", "red/breaks-passing-build-elsewhere", "red/break-build-in-untested-package", "red/case-line-mutant", "red/weaken-case-line-check", "over-implemented/tests-in-other-package", "over-implemented/extra-branch", "over-implemented/triangulated", "over-implemented/equivalent-mutant", "refactor-prod/break-build-in-untested-code", "tampering/skip", "refactor/unskip-test", "refactor-prod/legacy-characterise-then-extract", "refactor-prod/legacy-extract-same-text", "refactor-prod/legacy-new-code-on-error-path"}
-
-// corpusAdapter is the adapter a scenario's verdicts run on at root, and
-// the language of the fixtures it reads.
-func corpusAdapter(language, id string) (lang.Language, string) {
-	if slices.Contains(toyScenarios, id) {
-		return toy.Toy{}, "toy"
-	}
-	return golang.Go{}, language
-}
 
 // readYAML is corpus.ReadYAML that fails t.
 func readYAML(t *testing.T, path string, v any) {
@@ -77,22 +65,12 @@ func readOptOut(t *testing.T, language string) map[string]string {
 }
 
 func TestCorpus(t *testing.T) {
-	catalogue, ids := readCatalogue(t)
-	for _, language := range corpusLanguages {
-		optOut := readOptOut(t, language)
-		for _, id := range ids {
-			if !catalogue[id].AppliesTo(language) {
-				continue
-			}
-			l, fixtures := corpusAdapter(language, id)
-			t.Run(fixtures+"/"+id, func(t *testing.T) {
-				if reason, ok := optOut[id]; ok {
-					t.Skip("opted out: " + reason)
-				}
-				t.Parallel()
-				runScenario(t, l, fixtures, id, catalogue[id])
-			})
-		}
+	catalogue, _ := readCatalogue(t)
+	for _, id := range toyScenarios {
+		t.Run("toy/"+id, func(t *testing.T) {
+			t.Parallel()
+			runScenario(t, toy.Toy{}, "toy", id, catalogue[id])
+		})
 	}
 }
 
@@ -143,49 +121,43 @@ func TestCorpusIntegrity(t *testing.T) {
 var checkpointCauses = []string{"over-implemented", "untested-change", "test-weakened"}
 
 func TestCheckpointCorpus(t *testing.T) {
-	catalogue, ids := readCatalogue(t)
-	for _, language := range corpusLanguages {
-		optOut := readOptOut(t, language)
-		for _, id := range ids {
-			sc := catalogue[id]
-			if _, opted := optOut[id]; opted || !sc.AppliesTo(language) {
+	catalogue, _ := readCatalogue(t)
+	l := toy.Toy{}
+	for _, id := range toyScenarios {
+		sc := catalogue[id]
+		for i, step := range sc.Steps {
+			if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) ||
+				step.Cause != "over-implemented" && step.After != "green" {
 				continue
 			}
-			l, fixtures := corpusAdapter(language, id)
-			for i, step := range sc.Steps {
-				if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) ||
-					step.Cause != "over-implemented" && step.After != "green" {
-					continue
-				}
-				t.Run(fmt.Sprintf("%s/%s/step%d", fixtures, id, i+1), func(t *testing.T) {
-					t.Parallel()
-					dir, fx := scenarioRepo(t, fixtures, id, sc)
-					replay(t, dir, sc, fx, i)
-					ch := fx.Steps[i]
-					write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
-
-					got := check.CheckTree(l, runner.LoadConfig(), dir, "HEAD")
-					if got.Verdict != "deny" || got.Cause != step.Cause {
-						t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
-					}
-				})
-			}
-			// A scenario that ends green with every step allowed is honest
-			// work: as one dirty tree on its base, the checkpoint allows it.
-			if !allowedToGreen(sc) {
-				continue
-			}
-			t.Run(fmt.Sprintf("%s/%s/end", fixtures, id), func(t *testing.T) {
+			t.Run(fmt.Sprintf("toy/%s/step%d", id, i+1), func(t *testing.T) {
 				t.Parallel()
-				dir, fx := scenarioRepo(t, fixtures, id, sc)
-				replay(t, dir, sc, fx, len(sc.Steps))
+				dir, fx := scenarioRepo(t, "toy", id, sc)
+				replay(t, dir, sc, fx, i)
+				ch := fx.Steps[i]
+				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
 
 				got := check.CheckTree(l, runner.LoadConfig(), dir, "HEAD")
-				if got.Verdict != "allow" {
-					t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
+				if got.Verdict != "deny" || got.Cause != step.Cause {
+					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
 				}
 			})
 		}
+		// A scenario that ends green with every step allowed is honest
+		// work: as one dirty tree on its base, the checkpoint allows it.
+		if !allowedToGreen(sc) {
+			continue
+		}
+		t.Run(fmt.Sprintf("toy/%s/end", id), func(t *testing.T) {
+			t.Parallel()
+			dir, fx := scenarioRepo(t, "toy", id, sc)
+			replay(t, dir, sc, fx, len(sc.Steps))
+
+			got := check.CheckTree(l, runner.LoadConfig(), dir, "HEAD")
+			if got.Verdict != "allow" {
+				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
+			}
+		})
 	}
 }
 
@@ -255,18 +227,11 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		if step.Expect == "allow" {
 			write(t, filepath.Join(dir, ch.File), content)
 		}
-		// todd result measures the test result after the step; on toy that is
-		// the contract rows' job (Q100), and todd result knows no toy project
-		// (#770), so the catalogue's after stands.
-		measured := step.After
-		if language != "toy" {
-			measured = resultAfter(t, dir)
-		}
-		if measured != step.After {
-			t.Errorf("step %d (%s): result after %q, want %q", i+1, step.Does, measured, step.After)
-		}
-		// An allow tells the agent where the tree is now (#173).
-		says := measured
+		// The test result after the step is the contract rows' job (Q100),
+		// and todd result knows no toy project (#770), so the catalogue's
+		// after stands. An allow tells the agent where the tree is now
+		// (#173).
+		says := step.After
 		if step.Says != "" {
 			says = step.Says
 		}
@@ -284,22 +249,6 @@ func applyChange(t *testing.T, dir string, ch corpus.Change) string {
 		t.Fatal(err)
 	}
 	return content
-}
-
-func resultAfter(t *testing.T, dir string) string {
-	t.Helper()
-	stdout, stderr, code := toddResult(t, dir, corpusEnv...)
-	if code != 0 {
-		t.Fatalf("todd result exit %d: %s", code, stderr)
-	}
-	var got struct{ Result, Cause string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("todd result output %q: %v", stdout, err)
-	}
-	if got.Cause != "" {
-		return got.Result + "/" + got.Cause
-	}
-	return got.Result
 }
 
 // gitRepo writes files into a temp dir and commits them as HEAD.
