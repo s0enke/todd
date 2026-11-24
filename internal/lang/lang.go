@@ -46,7 +46,7 @@ type Analysis struct {
 // embeds: copies of those may run where coverage cannot see them.
 type CoverageMap struct {
 	Units    []Unit
-	Embedded []string
+	Unseen []string
 	// Packages is every package the map has units of, or the last run
 	// listed: package -> its dir, relative to the root (#821). Go's runs
 	// list every package, one without tests too; PHP's only the classes

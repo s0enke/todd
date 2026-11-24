@@ -40,7 +40,7 @@ func TestEmbeddedFileListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(m.Embedded, []string{"cmd/neg/main.go"}) {
-		t.Errorf("embedded %q, want [cmd/neg/main.go]", m.Embedded)
+	if !slices.Equal(m.Unseen, []string{"cmd/neg/main.go"}) {
+		t.Errorf("embedded %q, want [cmd/neg/main.go]", m.Unseen)
 	}
 }

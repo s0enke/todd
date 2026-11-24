@@ -26,7 +26,7 @@ func TestUnrun(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for range 20 { // map order is random
-				got := Unrun(toy.Toy{}, Scope{Lines: c.lines}, lang.CoverageMap{Units: ranAdd, Embedded: c.embedded}, map[string]string{"a.toy": calc, "b.toy": calc, "calc.toy": calc})
+				got := Unrun(toy.Toy{}, Scope{Lines: c.lines}, lang.CoverageMap{Units: ranAdd, Unseen: c.embedded}, map[string]string{"a.toy": calc, "b.toy": calc, "calc.toy": calc})
 				if !slices.Equal(got, c.want) {
 					t.Fatalf("got %q, want %q", got, c.want)
 				}

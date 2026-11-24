@@ -65,7 +65,7 @@ func TestPlanFor(t *testing.T) {
 	add := lang.Unit{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}
 	sub := lang.Unit{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}}
 	mul := lang.Unit{Package: "calc", Test: "TestMul", Ran: []lang.Block{{File: "mul.go", From: 1, To: 9}}}
-	cov := lang.CoverageMap{Units: []lang.Unit{add, sub, mul}, Embedded: []string{"web/page.html"}}
+	cov := lang.CoverageMap{Units: []lang.Unit{add, sub, mul}, Unseen: []string{"web/page.html"}}
 	show := func(us []lang.Unit) string { // nil: all tests
 		if us == nil {
 			return "nil"
@@ -107,7 +107,7 @@ func TestPlanFor(t *testing.T) {
 func TestPlanForEmbeddedLoneKiller(t *testing.T) {
 	killer := lang.Unit{Package: "calc", Test: "TestAdd"}
 
-	p := PlanFor(lang.CoverageMap{Units: []lang.Unit{killer}, Embedded: []string{"page.html"}}, lang.Mutant{File: "page.html", Line: 1}, [2]string{"calc", "TestAdd"})
+	p := PlanFor(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}, lang.Mutant{File: "page.html", Line: 1}, [2]string{"calc", "TestAdd"})
 
 	if len(p.Alone) != 1 || p.Rest != nil || len(p.Among) != 0 {
 		t.Errorf("alone %v, rest %v, among %v; want TestAdd alone, then all tests", p.Alone, p.Rest, p.Among)

@@ -10,7 +10,7 @@ import (
 // from before it went.
 func TestStaleLeavesOutAGonePackage(t *testing.T) {
 	was := cached()
-	was.Map.Embedded = []string{"README"} // every package of the map re-runs whole
+	was.Map.Unseen = []string{"README"} // every package of the map re-runs whole
 	was.Map.Packages["calc/gone"] = "gone"
 	now := cached().Tree
 	now.Files["README"] = "r2"

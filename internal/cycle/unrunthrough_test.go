@@ -39,7 +39,7 @@ func TestUnrunThrough(t *testing.T) {
 		{"no declaration", map[int]bool{4: true}, ran, answer(map[lang.Line]lang.Stand{}), nil, false},
 		{"only statements", map[int]bool{2: true}, ran, never, nil, false},
 		{"a statement unrun already", map[int]bool{2: true, 4: true}, lang.CoverageMap{}, never, []string{"calc.toy:2"}, false},
-		{"an embedded file", map[int]bool{4: true}, lang.CoverageMap{Units: ran.Units, Embedded: []string{"calc.toy"}}, never, nil, false},
+		{"an embedded file", map[int]bool{4: true}, lang.CoverageMap{Units: ran.Units, Unseen: []string{"calc.toy"}}, never, nil, false},
 		{"a new file", nil, ran, answer(map[lang.Line]lang.Stand{at(4): {Lines: []lang.Line{at(9)}}}), []string{"calc.toy:4"}, false},
 		{"no answer", map[int]bool{4: true}, ran, func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, errors.New("boom") }, nil, true},
 	} {

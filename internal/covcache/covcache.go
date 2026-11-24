@@ -263,7 +263,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		}
 		// A copy of an embedded file may run where coverage cannot see: every
 		// package re-runs whole, as its mutants meet every test (#696, PlanFor).
-		if slices.Contains(c.Map.Embedded, p) {
+		if slices.Contains(c.Map.Unseen, p) {
 			for pkg := range c.Map.Packages {
 				whole[pkg] = true
 			}
@@ -615,7 +615,7 @@ func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	for _, u := range rerun.Units {
 		fresh[[2]string{u.Package, u.Test}] = true
 	}
-	m := lang.CoverageMap{Embedded: rerun.Embedded, Packages: map[string]string{}}
+	m := lang.CoverageMap{Unseen: rerun.Unseen, Packages: map[string]string{}}
 	for _, u := range old.Units {
 		if !fresh[[2]string{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)
