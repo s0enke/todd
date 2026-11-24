@@ -3,7 +3,11 @@
 #
 # Step: kind (edit), does (what the step does), expect (allow/deny), cause,
 # after (test result after the step: result or result/cause), optional
-# pending (ticket whose rule the step waits for).
+# pending (ticket whose rule the step waits for), optional mutants (the
+# mutation fact about the lines the step changed, in the tree after it,
+# checked by each adapter's contract suite with its real mutation, #922:
+# survived, at least one of their mutants survives all tests; detected,
+# they have one and each is detected; no mutant fails both).
 
 # Amber from broken code (ADR 0009): a test may call code that does not
 # exist yet; every edit that does not end green is allowed, and red still
