@@ -60,14 +60,42 @@ func Reached(l lang.Language, units []lang.Unit, pkg, root, file string, e lang.
 	return tests, false
 }
 
+// declarer is an adapter that splits a test file's other code into
+// declarations (Q90).
+type declarer interface {
+	Decls(src []byte) ([]lang.Decl, error)
+}
+
+// newOnlyAdds: the new test file file only adds what no old test can use,
+// an import only of what the code of its dir links already (Q95, #165). A
+// language that can't split it into declarations can't tell.
+func newOnlyAdds(l lang.Language, root, file, content string) bool {
+	d, ok := l.(declarer)
+	if !ok {
+		return false
+	}
+	used := map[string]bool{}
+	entries, _ := os.ReadDir(filepath.Join(root, filepath.Dir(file))) // unlistable: nothing linked
+	for _, e := range entries {
+		src, _ := os.ReadFile(filepath.Join(root, filepath.Dir(file), e.Name()))
+		ds, _ := d.Decls(src) // not code: none
+		for _, x := range ds {
+			used[x.Import] = true
+		}
+	}
+	is, _ := d.Decls([]byte(content)) // does not parse: none, so not only adds
+	return covcache.NewOnlyAdds(is, used)
+}
+
 // OldTestsKept: the edit to an existing test file keeps every old test and
 // everything else in it (helpers, imports, comments) and at most adds tests
 // (#94). Then no old check changed and no detected mutant can be lost;
-// shared state a new test changes is left to todd ci (#102).
+// shared state a new test changes is left to todd ci (#102). A new file
+// keeps them when it only adds what no old test can use (newOnlyAdds).
 func OldTestsKept(l lang.Language, root, file, content string) (kept bool, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
-		return false, ""
+		return newOnlyAdds(l, root, file, content), ""
 	}
 	if err != nil {
 		return false, "todd could not read " + file + " (" + err.Error() + ")"

@@ -66,6 +66,12 @@ func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	return true
 }
 
+// NewOnlyAdds says whether is, a new file's declarations, only adds what
+// no old test can use, an import only of a path in used (Q95, #165).
+func NewOnlyAdds(is []lang.Decl, used map[string]bool) bool {
+	return addedOnly(nil, is, true, used)
+}
+
 // importsOf are the paths decls import: for a new production file, whether
 // they link new code is ImportsChanged's question (#720).
 func importsOf(decls []lang.Decl) map[string]bool {
