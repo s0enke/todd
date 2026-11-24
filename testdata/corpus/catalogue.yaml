@@ -169,9 +169,10 @@ red/weaken-case-line-check:
 red/case-line-tested-elsewhere:
   intent: a changed case condition whose body no test runs is not over-implemented when tests in another package catch its mutants (#331, pass 2)
   languages: [go] # toy: no untraced condition line with a parsing mutant (#782)
+  # go: split (#923): its mutants are the golang/contract row's (mutants: detected); the core's planning by mutation TestAtStatementMovesToStatementStart and TestDetectedInPlansThroughStandingLines, covering units of any package by covcache TestUnitIndex and TestCoveringTestsNamedTests; at root on real Go until #791
   steps:
     - {kind: edit, does: add a check that fails on an assertion, expect: allow, cause: red, after: red}
-    - {kind: edit, does: change the case condition the check expects, expect: allow, cause: red, after: green}
+    - {kind: edit, does: change the case condition the check expects, expect: allow, cause: red, after: green, mutants: detected}
 
 red/rename-passing-test:
   intent: while another test is red, a passing test may be renamed, the new name catches the same mutants
