@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // baseRepo runs the command that follows in a throwaway git repo in the
@@ -75,12 +76,12 @@ func (l crossDiffing) MutationRuns(dir, path string) bool { return l.x.MutationR
 // Mutation ignores funcs: the diff names the lines.
 func (l diffing) Mutation(dir string, _ []string) ([]string, string) {
 	argv, report := l.d.DiffMutation(dir)
-	return append([]string{"sh", "-c", baseRepo, "sh"}, argv...), report
+	return runner.BaseRepo(argv), report
 }
 
 // TestsMutation is Mutation with only tests run against each mutant, each
 // run stopped after limit (#496).
 func (l diffing) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
 	argv, report := l.d.TestsDiffMutation(dir, tests, limit)
-	return append([]string{"sh", "-c", baseRepo, "sh"}, argv...), report
+	return runner.BaseRepo(argv), report
 }
