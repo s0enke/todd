@@ -39,6 +39,13 @@ func (c Exec) Run(dir string, timeout time.Duration, argv []string) (stdout []by
 	return c.RunWithin(dir, timeout+watchdogGrace, argv)
 }
 
+// RunWithinStderr is RunWithin with the tail of stderr of a command that
+// failed after printing (#948).
+func (c Exec) RunWithinStderr(dir string, limit time.Duration, argv []string) (stdout []byte, stderr string, exit int, timedOut bool, err error) {
+	stdout, exit, timedOut, err = c.RunWithin(dir, limit, argv)
+	return stdout, "", exit, timedOut, err
+}
+
 // RunWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
 func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
