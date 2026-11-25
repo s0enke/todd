@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -40,6 +41,30 @@ func TestStaleThroughUnseen(t *testing.T) {
 				t.Errorf("stale %v, all %v; want %d units, all %v", stale, all, c.stale, c.all)
 			}
 		})
+	}
+}
+
+// A changed file a copy may run unseen asks standing for each of its
+// lines, the last one too without a newline after it (#920).
+func TestStaleThroughAsksEachLine(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "README"), []byte("one\ntwo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	was := cached()
+	was.Map.Unseen = []string{"README"}
+	now := cached().Tree
+	now.Files["README"] = "r2"
+	var asked []lang.Line
+	standing := func(lines []lang.Line) (map[lang.Line]lang.Stand, error) {
+		asked = lines
+		return nil, nil
+	}
+
+	StaleThrough(was, now, root, standing)
+
+	if want := []lang.Line{{File: "README", Line: 1}, {File: "README", Line: 2}}; !slices.Equal(asked, want) {
+		t.Errorf("asked %v, want %v", asked, want)
 	}
 }
 

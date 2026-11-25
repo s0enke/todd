@@ -15,7 +15,7 @@ import (
 // re-runs the package of its dir.
 func TestStaleEmbeddedFile(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "README"), []byte("one\ntwo\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "README"), []byte("one\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	standing := func(lines []lang.Line) (map[lang.Line]lang.Stand, error) { // each line stands with Sub's line 8
