@@ -24,11 +24,18 @@ jobs:
       - run: make check
         env:
           TODD_METRICS: /w/metrics.jsonl # in the container; ./metrics.jsonl here (#75)
+          GOTEST_JSON: /w/test.jsonl # go test's event stream: each test's pass or fail (#937)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: metrics
           path: ${{ env.RUN_DIR }}/metrics.jsonl
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-json
+          path: ${{ env.RUN_DIR }}/test.jsonl
           if-no-files-found: warn
       - if: always()
         working-directory: ${{ github.workspace }}

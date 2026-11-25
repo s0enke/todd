@@ -2,9 +2,15 @@ VULN        := golang.org/x/vuln/cmd/govulncheck@v1.9.0
 COMPOSE     := docker compose run --build --quiet-build --rm -T
 INSTALL_DIR ?= $(HOME)/.local/bin
 
+# go test with args $(1), in one shell. With GOTEST_JSON set (CI), its
+# event stream goes to that file and only the failed tests' output to the
+# log (cmd/failedtests, #937); stderr (build errors) stays in the log, and
+# go test's exit code is the recipe's.
+GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; go test -json $(1) >> "$$GOTEST_JSON"; s=$$?; go run ./cmd/failedtests < "$$GOTEST_JSON"; exit $$s'
+
 .PHONY: test corpus corpus-php lint vuln check install volume
 test: volume
-	$(COMPOSE) -e TODD_METRICS go go test -count=1 -timeout 30m ./...
+	$(COMPOSE) -e TODD_METRICS -e GOTEST_JSON go $(call GOTEST,-count=1 -timeout 30m ./...)
 
 # The scenario corpus alone; one scenario: RUN=go/amber/missing-function
 corpus: volume
@@ -15,8 +21,8 @@ corpus: volume
 # service: real PHP and Codeception. Not part of make test, which stays Go only;
 # make check (CI) runs it (#767). COMPOSE builds the image first (#895).
 corpus-php: volume
-	$(COMPOSE) php go test -tags php -count=1 -v -run 'PHP' .
-	$(COMPOSE) php go test -tags php -count=1 ./internal/lang/php/...
+	$(COMPOSE) -e GOTEST_JSON php $(call GOTEST,-tags php -count=1 -v -run PHP .)
+	$(COMPOSE) -e GOTEST_JSON php $(call GOTEST,-tags php -count=1 ./internal/lang/php/...)
 
 # Git's common dir at its own path: in a worktree, .git points there, and
 # the linter needs git for new-from-merge-base (#625).
