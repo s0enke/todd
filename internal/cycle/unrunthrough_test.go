@@ -13,7 +13,8 @@ import (
 // something whose uses no test ran (Q102, #853): run when a unit ran a
 // use, not counted when nothing uses it or it declares nothing. The answer
 // is asked only for such lines, and only when no changed statement is
-// unrun already: the deny stands either way. An embedded file has none.
+// unrun already: the deny stands either way. In a file a copy may run
+// unseen, every changed line counts so, a statement too (Q105, #920).
 func TestUnrunThrough(t *testing.T) {
 	calc := "add() {\n\techo $(($1 + $2))\n}\n# a declaration" // its last line: a new file's lines count to it
 	at := func(n int) lang.Line { return lang.Line{File: "calc.toy", Line: n} }
@@ -39,7 +40,7 @@ func TestUnrunThrough(t *testing.T) {
 		{"no declaration", map[int]bool{4: true}, ran, answer(map[lang.Line]lang.Stand{}), nil, false},
 		{"only statements", map[int]bool{2: true}, ran, never, nil, false},
 		{"a statement unrun already", map[int]bool{2: true, 4: true}, lang.CoverageMap{}, never, []string{"calc.toy:2"}, false},
-		{"an embedded file", map[int]bool{4: true}, lang.CoverageMap{Units: ran.Units, Unseen: []string{"calc.toy"}}, never, nil, false},
+		{"an unseen file: a statement too, through standing", map[int]bool{2: true}, lang.CoverageMap{Unseen: []string{"calc.toy"}}, answer(map[lang.Line]lang.Stand{at(2): {Lines: []lang.Line{at(9)}}}), []string{"calc.toy:2"}, false},
 		{"a new file", nil, ran, answer(map[lang.Line]lang.Stand{at(4): {Lines: []lang.Line{at(9)}}}), []string{"calc.toy:4"}, false},
 		{"no answer", map[int]bool{4: true}, ran, func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, errors.New("boom") }, nil, true},
 	} {

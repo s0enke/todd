@@ -12,18 +12,20 @@ import (
 
 // UnrunThrough is Unrun with the changed lines outside statements whose
 // declarations no test reaches (Q102, #853): standing gives lines for
-// them, and no unit of cov ran any. It asks standing only for such lines,
-// and only if no statement is unrun: the deny stands either way.
+// them, and no unit of cov ran any. In a file a copy may run unseen, every
+// changed line counts so, a statement too (Q105, #920). It asks standing
+// only for such lines, and only if no statement is unrun: the deny stands
+// either way.
 func UnrunThrough(l lang.Language, scope Scope, cov lang.CoverageMap, files map[string]string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) ([]string, string) {
 	if unrun := Unrun(l, scope, cov, files); len(unrun) > 0 {
 		return unrun, ""
 	}
 	var lines []lang.Line
 	for _, f := range slices.Sorted(maps.Keys(scope.Lines)) {
-		if slices.Contains(cov.Unseen, f) {
-			continue
-		}
 		stmts, _ := l.StatementLines([]byte(files[f])) // unreadable: it does not build either
+		if slices.Contains(cov.Unseen, f) {
+			stmts = nil
+		}
 		changed := scope.Lines[f]
 		if changed == nil { // a new file: every line
 			changed = map[int]bool{}

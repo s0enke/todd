@@ -26,8 +26,8 @@ func TestUnrunThroughAsksNewFileLines(t *testing.T) {
 	}
 }
 
-// An embedded file is skipped, not the end: a changed declaration in a
-// file after it still counts (#853).
+// A file a copy may run unseen, whose line standing leaves out, is not
+// the end: a changed declaration in a file after it still counts (#853).
 func TestUnrunThroughPastEmbeddedFile(t *testing.T) {
 	decl := lang.Line{File: "calc.toy", Line: 2}
 	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) {
