@@ -16,7 +16,7 @@ func TestStaleRemovedFileWithEmptyHash(t *testing.T) {
 	now := cached().Tree
 	delete(now.Files, "README")
 
-	stale, all := Stale(c, now)
+	stale, all := StaleThrough(c, now, "", nil)
 
 	if want := []lang.Unit{{Package: "calc"}}; all || !slices.EqualFunc(stale, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {
 		t.Errorf("stale %v, all %v; want %v", stale, all, want)

@@ -21,7 +21,7 @@ const (
 )
 
 // A test edit that changes a helper (code of a test file other than its
-// tests) runs the package whole, as the map of HEAD would (covcache.Stale,
+// tests) runs the package whole, as the map of HEAD would (covcache.StaleThrough,
 // #755): a test in another file that uses the helper is seen to break, even
 // next to a red step. One that changes only tests runs only the dirty ones.
 // Without a map, the package runs whole when the file's code other than its

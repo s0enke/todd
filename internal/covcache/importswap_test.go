@@ -47,7 +47,7 @@ func TestStaleImportSwap(t *testing.T) {
 				now.Decls = map[string][]lang.Decl{"calc.go": c.prod}
 			}
 
-			stale, all := Stale(was, now)
+			stale, all := StaleThrough(was, now, "", nil)
 
 			var got []string
 			for _, u := range stale {

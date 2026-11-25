@@ -194,8 +194,9 @@ func Write(root, name string, c any) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// Stale says which units of c must run again for the code in now, or all:
-// rebuild the whole map. A changed function body re-runs the units that ran
+// StaleThrough says which units of c must run again for the code in now,
+// whose files are under root, or all: rebuild the whole map. A changed
+// function body re-runs the units that ran
 // it, and so does a removed or renamed function. New code (a function or a
 // production file) re-runs nothing: no unit ran it, and its callers changed.
 // A change outside function bodies (types, vars) or a removed
@@ -206,8 +207,11 @@ func Write(root, name string, c any) error {
 // does any other test or other file
 // changed, added or removed: the package of its dir, or of the nearest dir
 // above. Only a file in no package, or a new package whose path cannot be
-// told, rebuilds the map (#192).
-func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
+// told, rebuilds the map (#192). A changed file a copy may run unseen
+// re-runs the units covering its lines, its own and those of the lines
+// standing gives for them (#696, #920, Q105); with none, nothing. Without
+// a standing answer the map is rebuilt.
+func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
 	whole, dirs, changed, tests, all := changes(c, now)
 	if all {
 		return nil, true
@@ -226,6 +230,24 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 		if !known[t] {
 			stale = append(stale, lang.Unit{Package: t[0], Test: t[1]})
 		}
+	}
+	var lines []lang.Line // each line of each changed file a copy may run unseen
+	for _, p := range c.Map.Unseen {
+		if now.Files[p] != c.Tree.Files[p] {
+			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
+			n := 0
+			for range strings.Lines(string(src)) {
+				n++
+				lines = append(lines, lang.Line{File: p, Line: n})
+			}
+		}
+	}
+	covering, _, err := CoveringTests(c.Map, lines, standing)
+	if err != nil {
+		return nil, true
+	}
+	for _, l := range lines {
+		stale = append(stale, covering[l]...) // a unit twice runs once (runner's once)
 	}
 	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
 	for p := range now.Files {
@@ -261,16 +283,10 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		if inNow && old == h {
 			continue
 		}
-		// A copy of an embedded file may run where coverage cannot see: every
-		// package re-runs whole, as its mutants meet every test (#696, PlanFor).
-		if slices.Contains(c.Map.Unseen, p) {
-			for pkg := range c.Map.Packages {
-				whole[pkg] = true
-			}
-		}
 		was, ok := c.Tree.Shapes[p]
 		is, ok2 := now.Shapes[p]
 		switch {
+		case inNow && slices.Contains(c.Map.Unseen, p): // StaleThrough re-runs the units covering its lines (#920)
 		case !ok && !ok2:
 			pkg, found := packageOf(c.Map.Packages, p)
 			if !found {
@@ -387,7 +403,7 @@ func imported(files map[string]TestFile, p string) map[string]bool {
 
 // Gone are the tests of c's tree that their package no longer has in now
 // (Q90): a test moved to another file of its package is not gone.
-// ponytail: a file in no package names package "": Stale rebuilds the map.
+// ponytail: a file in no package names package "": StaleThrough rebuilds the map.
 func Gone(c Cache, now Tree) []lang.Unit {
 	has := map[[2]string]bool{}
 	for p, f := range now.Tests {
@@ -457,7 +473,9 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 	return false
 }
 
-// Affected are the units of c that the code in now may affect: the stale
+// AffectedThrough are the units of c that the code in now, whose files are
+// under root, may affect, with standing, the lines standing for a line
+// (#920): the stale
 // units, the failed ones (they count as running everything), and for each
 // package whose tests build a package the map cannot answer for, or that
 // links other packages than at HEAD, its tests whole, none of a package
@@ -468,12 +486,12 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // now, only when needed; empty for none, nil for all: no usable map or
 // package list. A test gone from its package is none of them, with its data
 // sets (Q90, #619): if it alone was affected, none is.
-func Affected(c Cache, now Tree, deps func() (test, build map[string][]string)) []lang.Unit {
+func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
 	c.Map = Forget(c.Map, Gone(c, now))
-	stale, all := Stale(c, now)
+	stale, all := StaleThrough(c, now, root, standing)
 	if all {
 		return nil
 	}
