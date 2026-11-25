@@ -53,7 +53,7 @@ func TestGrownProductionFileDecls(t *testing.T) {
 			now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: funcs}
 			now.Decls = map[string][]lang.Decl{"calc.go": c.decls}
 
-			stale, all := Stale(was, now)
+			stale, all := StaleThrough(was, now, "", nil)
 			fallback := Fallback(was, now)
 
 			var got []string

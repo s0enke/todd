@@ -32,7 +32,9 @@ func TestAffectedLeavesOutGoneTests(t *testing.T) {
 			now.Tests["calc_test.go"] = TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1"}}
 			c.change(&now)
 
-			units := Affected(old, now, func() (map[string][]string, map[string][]string) { return nil, nil })
+			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
+				return nil, nil
+			})
 
 			if units == nil || slices.ContainsFunc(units, func(u lang.Unit) bool { return u.Test != "TestAdd" }) {
 				t.Errorf("got %+v (all: %v), want none of TestSub", units, units == nil)

@@ -16,7 +16,7 @@ func TestStaleLeavesOutAGonePackage(t *testing.T) {
 	now.Files["README"] = "r2"
 	now.Files["gone/deep/notes.txt"] = "n1" // a file below the gone dir: calc/gone re-runs whole by the nearest-dir rule
 
-	stale, all := Stale(was, now)
+	stale, all := StaleThrough(was, now, "", nil)
 
 	var got []string
 	for _, u := range stale {

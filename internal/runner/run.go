@@ -340,7 +340,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	if err != nil {
 		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
-	cached, _ := covcache.Nearest(root, now)   // none yet: Stale says every unit
+	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), units...) // never the caller's array
 	if !all {
 		stale, every := covcache.StaleThrough(cached, now, shadow, Standing(l, c, root, files)) // an unseen file through standing lines (#920)

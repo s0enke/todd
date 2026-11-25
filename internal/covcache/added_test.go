@@ -68,7 +68,7 @@ func TestStaleAddedOnly(t *testing.T) {
 			}
 			now := addedNow(c, old)
 
-			stale, all := Stale(was, now)
+			stale, all := StaleThrough(was, now, "", nil)
 
 			var got []string
 			for _, u := range stale {

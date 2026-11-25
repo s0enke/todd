@@ -133,7 +133,7 @@ func TestStale(t *testing.T) {
 			old := cached()
 			now := cached().Tree
 			c.change(&now)
-			stale, all := Stale(old, now)
+			stale, all := StaleThrough(old, now, "", nil)
 			var got []string
 			for _, u := range stale {
 				got = append(got, u.Package+":"+u.Test)
@@ -157,7 +157,7 @@ func TestStaleTestMoved(t *testing.T) {
 	now.Files["more_test.go"] = "m2"
 	now.Tests["more_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{"TestSub": "ts1"}}
 
-	stale, all := Stale(old, now)
+	stale, all := StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -253,7 +253,7 @@ func TestStaleDecls(t *testing.T) {
 				delete(now.Tests, "calc_test.go")
 			}
 
-			stale, all := Stale(old, now)
+			stale, all := StaleThrough(old, now, "", nil)
 
 			var got []string
 			for _, u := range stale {
@@ -276,7 +276,7 @@ func TestStaleTestWithDataSets(t *testing.T) {
 	now.Files["calc_test.go"] = "t2"
 	now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 
-	stale, _ := Stale(old, now)
+	stale, _ := StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -311,7 +311,7 @@ func TestStaleDataSetThatRanChangedCode(t *testing.T) {
 				now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 			}
 
-			stale, _ := Stale(old, now)
+			stale, _ := StaleThrough(old, now, "", nil)
 
 			var got []string
 			for _, u := range stale {
@@ -350,7 +350,7 @@ func TestStaleFileInNoPackage(t *testing.T) {
 	now := cached().Tree
 	now.Files["README"] = "r2"
 
-	if _, all := Stale(old, now); !all {
+	if _, all := StaleThrough(old, now, "", nil); !all {
 		t.Error("not all stale")
 	}
 }
@@ -363,7 +363,7 @@ func TestStalePackageOfFile(t *testing.T) {
 	now := cached().Tree
 	changeHelpers(&now, "calc_test.go")
 
-	stale, all := Stale(old, now)
+	stale, all := StaleThrough(old, now, "", nil)
 
 	if all || len(stale) != 1 || stale[0].Package != "CalcTest" || stale[0].Test != "" {
 		t.Errorf("got %v all=%v, want [CalcTest:] all=false", stale, all)
@@ -381,7 +381,7 @@ func TestStaleTestFileThatNamesChangedClass(t *testing.T) {
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
 	now.Tests["sub/sub_test.go"] = TestFile{Names: []string{`Kata\Calc`}}
 
-	stale, all := Stale(old, now)
+	stale, all := StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -404,7 +404,7 @@ func TestStaleUnitThatRanFileThatNamesChangedClass(t *testing.T) {
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
 
-	stale, all := Stale(old, now)
+	stale, all := StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -423,7 +423,7 @@ func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 	now.Files["mul/mul.go"] = "m1"
 	now.Shapes["mul/mul.go"] = lang.Shape{}
 
-	if _, all := Stale(old, now); !all {
+	if _, all := StaleThrough(old, now, "", nil); !all {
 		t.Error("not all stale")
 	}
 }
@@ -488,7 +488,10 @@ func TestAffected(t *testing.T) {
 			c.change(&now)
 			listed := false
 
-			units := Affected(old, now, func() (map[string][]string, map[string][]string) { listed = true; return c.deps, c.deps })
+			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
+				listed = true
+				return c.deps, c.deps
+			})
 
 			got := []string{}
 			for _, u := range units {
@@ -822,7 +825,7 @@ func TestStaleRanWithin(t *testing.T) {
 			now.Files["calc.go"] = "h2"
 			now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 9}
 
-			stale, _ := Stale(old, now)
+			stale, _ := StaleThrough(old, now, "", nil)
 
 			if got := len(stale) == 1; got != c.stale {
 				t.Errorf("got %v, want stale %v", stale, c.stale)

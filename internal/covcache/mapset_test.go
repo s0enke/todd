@@ -58,7 +58,7 @@ func TestMapSet(t *testing.T) {
 			if test(nearest, ok) != tc.nearest || load != tc.load || len(idx) != tc.maps {
 				t.Errorf("nearest %q, load %q, %d maps; want %q, %q, %d", test(nearest, ok), load, len(idx), tc.nearest, tc.load, tc.maps)
 			}
-			if stale, all := Stale(nearest, tc.now); tc.nearest == "Testa" && tc.now.Files["calc.go"] == "a" && (all || len(stale) > 0) {
+			if stale, all := StaleThrough(nearest, tc.now, "", nil); tc.nearest == "Testa" && tc.now.Files["calc.go"] == "a" && (all || len(stale) > 0) {
 				t.Errorf("stale %v, all %v; want none against its own tree", stale, all)
 			}
 		})

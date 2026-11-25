@@ -50,7 +50,7 @@ func TestStaleAddedMethods(t *testing.T) {
 				now.Tests["new_test.go"] = TestFile{NonTests: "nn", Tests: map[string]string{"TestNew": "tn"}, Decls: c.fresh}
 			}
 
-			stale, all := Stale(was, now)
+			stale, all := StaleThrough(was, now, "", nil)
 
 			var got []string
 			for _, u := range stale {

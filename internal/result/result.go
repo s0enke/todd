@@ -136,7 +136,7 @@ func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]strin
 	return len(cycle.ChangedSince(l, root, b, lang.Production)) == 0
 }
 
-// affectedUnits are covcache.Affected for the code in shadow against the
+// affectedUnits are covcache.AffectedThrough for the code in shadow against the
 // map of root's last green, else HEAD's (base.Map: ADR 0007, Q66, #559);
 // empty for none, nil for all: no map, shadow unreadable, or no usable map
 // or package list.
@@ -188,7 +188,7 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 
 // helpersRun is s, the dirty run of a test edit, with the run of each
 // package its edit changes more than tests in (#755, Q59): as the map of
-// the last green, else HEAD's, says (covcache.Stale), or without one (all),
+// the last green, else HEAD's, says (covcache.StaleThrough), or without one (all),
 // the packages of the dirty tests if an edited file's other declarations
 // differ from b, the base the dirty tests are found against. A red dirty
 // run stays red. s for an edit that is no test edit.
@@ -199,7 +199,7 @@ func helpersRun(l lang.Language, c runner.Config, root string, b cycle.Base, fil
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := base.Map(root)          // none: Stale says all
+	head, _ := base.Map(root)          // none: StaleThrough says all
 	now, _ := covcache.Scan(shadow, l) // ShadowWith just read each file of it
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(l, c, root, files)) // an unseen file through standing lines (#920)
 	if all {
