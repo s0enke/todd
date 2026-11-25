@@ -143,7 +143,7 @@ func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]strin
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(root); ok {
 		if now, err := covcache.Scan(shadow, l); err == nil {
-			return covcache.Affected(cached, now, func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) })
+			return covcache.AffectedThrough(cached, now, shadow, runner.Standing(l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
 		}
 	}
 	return nil
