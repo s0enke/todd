@@ -201,7 +201,8 @@ func helpersRun(l lang.Language, c runner.Config, root string, b cycle.Base, fil
 	whole := map[string]bool{}
 	head, _ := base.Map(root)          // none: StaleThrough says all
 	now, _ := covcache.Scan(shadow, l) // ShadowWith just read each file of it
-	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(l, c, root, files)) // an unseen file through standing lines (#920)
+	// an unseen file through standing lines (#920)
+	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(l, c, root, files))
 	if all {
 		for f, content := range files {
 			old, _ := b.File(root, f) // a new file: none
