@@ -306,7 +306,7 @@ over-implemented/source-reading-test:
     - {kind: edit, does: implementation the test reads but never runs, expect: deny, cause: over-implemented, after: red}
 
 over-implemented/embedded-copy-runs:
-  intent: a test that runs an embedded copy of the source does run it, though coverage cannot see the copy; mutants in embedded files meet the whole test run (#118)
+  intent: a test that runs an embedded copy of the source does run it, though coverage cannot see the copy; mutants in embedded files meet the tests that ran a line using the var they are embedded into (#118, Q105)
   steps:
     - {kind: edit, does: test runs the embedded copy of a command and wants the negation, expect: allow, cause: red, after: red}
     - {kind: edit, does: implementation the copy runs, expect: allow, cause: red, after: green}
