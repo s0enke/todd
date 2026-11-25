@@ -230,10 +230,9 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 // detect either, with files (path -> content) in place and each mutant
 // applied to its file. Mutation runs only the tests of the mutated package;
 // tests elsewhere, e.g. of a binary they build, may detect a mutant (#118).
-// Each mutant meets only the tests that ran its statement; a statement no
-// test ran survives without a run. A mutant in an embedded file meets all
-// tests: a copy of it may run where coverage cannot see. At most GOMAXPROCS
-// runs at a time (default: one per CPU).
+// Each mutant meets only the tests that ran its statement, or a line
+// standing for it (Q102, Q105); a statement no test ran survives without a
+// run. At most GOMAXPROCS runs at a time (default: one per CPU).
 func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
 	left, _, problem := DetectedBy(l, c, root, files, mutants)
 	return left, problem
