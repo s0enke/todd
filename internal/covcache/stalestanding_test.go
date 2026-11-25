@@ -1,0 +1,44 @@
+package covcache
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// A changed file a copy may run unseen whose standing lines no unit ran
+// re-runs nothing (#920); when todd can't tell the lines standing for it,
+// the map is rebuilt: that costs time, not a verdict.
+func TestStaleThroughUnseen(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "README"), []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name     string
+		standing func([]lang.Line) (map[lang.Line]lang.Stand, error)
+		stale    int
+		all      bool
+	}{
+		{"no unit ran a line standing for it", func(lines []lang.Line) (map[lang.Line]lang.Stand, error) {
+			return map[lang.Line]lang.Stand{{File: "README", Line: 1}: {Lines: []lang.Line{{File: "calc.go", Line: 99}}}}, nil
+		}, 0, false},
+		{"no answer", func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, errors.New("boom") }, 0, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			was := cached()
+			was.Map.Unseen = []string{"README"}
+			now := cached().Tree
+			now.Files["README"] = "r2"
+
+			stale, all := StaleThrough(was, now, root, c.standing)
+
+			if len(stale) != c.stale || all != c.all {
+				t.Errorf("stale %v, all %v; want %d units, all %v", stale, all, c.stale, c.all)
+			}
+		})
+	}
+}
