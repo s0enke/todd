@@ -3,7 +3,7 @@ tampering/build-ignore: "split (#786): Go's output pinned by contract/buildignor
 red/compiling-order: "split (#787): Go's output pinned by contract/compilingorder_test.go; the core's verdict by red/committed-red-stays-red"
 refactor-prod/move-function-to-file: "split (#787): Go's output pinned by contract/movefunction_test.go; the core's verdict by refactor-prod/break-build-in-untested-code"
 refactor/subtests: "split (#791): Go's output pinned by contract/subtests_test.go; the core's verdict by refactor/merge-tests-into-table"
-over-implemented/embedded-copy-runs: "split (#791): Go's output pinned by contract/embedded_test.go; the core's verdict by covcache TestPlanFor (embedded rows)"
+over-implemented/embedded-copy-runs: "split (#791, Q105): Go's output pinned by contract/embedded_test.go (the copy listed unseen) and standing TestStandingEmbedded (its lines stand for the var's uses); the core's verdict by covcache TestCoveringTestsUnseenOwnAndStanding and TestPlanFor (unseen file rows)"
 refactor-prod/unformatted-file: "split (#787): Go's statement lines pinned by golang TestStatementLinesUnformattedAndOneLine; the core's verdict by refactor-prod/add-untested-branch and refactor-prod/new-file-untested"
 refactor-prod/change-directive: "split (#787, Q105): Go's answer for the directive line pinned by contract/directive_test.go and standing TestStandingEmbedded; the core's verdict by refactor-prod/legacy-threshold-change"
 refactor-prod/rename-method-untested: "split (#787): Go's statement lines pinned by golang TestStatementLinesUnformattedAndOneLine; the core's verdict by refactor-prod/add-untested-branch and refactor-prod/new-file-untested"

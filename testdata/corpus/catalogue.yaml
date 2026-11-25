@@ -169,7 +169,7 @@ red/weaken-case-line-check:
 red/case-line-tested-elsewhere:
   intent: a changed case condition whose body no test runs is not over-implemented when tests in another package catch its mutants (#331, pass 2)
   languages: [go] # toy: no untraced condition line with a parsing mutant (#782)
-  # go: split (#923): its mutants are the golang/contract row's (mutants: detected); the core's planning by mutation TestAtStatementMovesToStatementStart and TestDetectedInPlansThroughStandingLines, covering units of any package by covcache TestUnitIndex and TestCoveringTestsNamedTests; at root on real Go until #791
+  # go: split (#923): its mutants are the golang/contract row's (mutants: detected); the core's planning by mutation TestAtStatementMovesToStatementStart and TestDetectedInPlansThroughStandingLines, covering units of any package by covcache TestUnitIndex and TestCoveringTestsNamedTests; no Go fixture at root (#938)
   steps:
     - {kind: edit, does: add a check that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: change the case condition the check expects, expect: allow, cause: red, after: green, mutants: detected}
@@ -306,7 +306,7 @@ over-implemented/source-reading-test:
     - {kind: edit, does: implementation the test reads but never runs, expect: deny, cause: over-implemented, after: red}
 
 over-implemented/embedded-copy-runs:
-  intent: a test that runs an embedded copy of the source does run it, though coverage cannot see the copy; mutants in embedded files meet the whole test run (#118)
+  intent: a test that runs an embedded copy of the source does run it, though coverage cannot see the copy; mutants in embedded files meet the tests that ran a line using the var they are embedded into (#118, Q105)
   steps:
     - {kind: edit, does: test runs the embedded copy of a command and wants the negation, expect: allow, cause: red, after: red}
     - {kind: edit, does: implementation the copy runs, expect: allow, cause: red, after: green}
@@ -686,7 +686,7 @@ refactor-prod/unformatted-file:
 refactor-prod/multi-file-package:
   intent: an untested change in a file that uses declarations of another file (a single-file mutation target found no mutants, #99)  # Supermarket Receipt
   languages: [go]
-  # go: split (#921): its mutants are the golang/contract row's (mutants: survived); the core's verdict (an untested change is denied) by refactor-prod/legacy-threshold-change; at root on real Go until #791
+  # go: split (#921): its mutants are the golang/contract row's (mutants: survived); the core's verdict (an untested change is denied) by refactor-prod/legacy-threshold-change; no Go fixture at root (#938)
   steps:
     - {kind: edit, does: change the bulk threshold, expect: deny, cause: untested-change, after: green, mutants: survived}
 
