@@ -208,6 +208,12 @@ func Write(root, name string, c any) error {
 // above. Only a file in no package, or a new package whose path cannot be
 // told, rebuilds the map (#192).
 func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
+	return StaleThrough(c, now, "", nil)
+}
+
+// StaleThrough is Stale with now's files under root and standing, the
+// lines standing for a line (#920).
+func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
 	whole, dirs, changed, tests, all := changes(c, now)
 	if all {
 		return nil, true
