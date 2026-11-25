@@ -30,13 +30,11 @@ func goneWatch(sigs <-chan os.Signal, ppid func() int, every time.Duration) <-ch
 	return done
 }
 
-// goneEvery is how often the hook asks whether its parent is still there.
-const goneEvery = 250 * time.Millisecond
-
-// hookGone is goneWatch of this process: SIGTERM, SIGINT or SIGHUP no
-// longer kill it, they stop its check, as its parent going does.
+// hookGone is goneWatch of this process, asking for its parent every
+// second: SIGTERM, SIGINT or SIGHUP no longer kill it, they stop its
+// check, as its parent going does.
 func hookGone() <-chan struct{} {
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
-	return goneWatch(sigs, os.Getppid, goneEvery)
+	return goneWatch(sigs, os.Getppid, time.Second)
 }

@@ -58,7 +58,7 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	}()
 	select {
 	case <-c.Done:
-		return nil, 0, false, ErrCancelled
+		return nil, exit, false, ErrCancelled // exit: none
 	default:
 	}
 	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
@@ -104,7 +104,7 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 		return nil, 0, true, nil
 	case <-c.Done:
 		stop()
-		return nil, 0, false, ErrCancelled
+		return nil, exit, false, ErrCancelled // exit: none
 	}
 	var failed *exec.ExitError
 	if err != nil && !errors.As(err, &failed) {
