@@ -178,8 +178,11 @@ const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
 // groupWatch starts each run with a watcher in its group: once fd 3 ends,
 // as todd closes it after the run or dies, it kills the group, itself
 // included (#934). It holds none of the run's output, and uses only sh's
-// builtins: a run may have no PATH.
-const groupWatch = "{ read -r _ <&3; kill -KILL 0; } >/dev/null 2>&1 </dev/null & "
+// builtins: a run may have no PATH. The group is the one the run's sh
+// leads ($$ is that sh's pid in the subshell too), not the watcher's own:
+// a run that only joined another group, as without Setpgid, kills nothing
+// of it (#950).
+const groupWatch = "{ read -r _ <&3; kill -KILL -$$; } >/dev/null 2>&1 </dev/null & "
 
 // shellQuote joins argv for sh, single-quoting every word.
 func shellQuote(argv []string) string {
