@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -36,19 +35,17 @@ type detection struct {
 // and their answers are kept. A package's tests are what mutator's run of
 // it runs, so a test edit elsewhere keeps them. The whole package, an
 // adapter without test ids or a test file of the package that does not
-// parse runs as PassOne. The packages run at once, up to GOMAXPROCS (#933);
-// their mutants, and the first problem, come in package order.
+// parse runs as PassOne. The packages run one at a time, in package order
+// (Q106: at once, mutago's baselines failed and a survivor flipped).
 func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(c).Production(test)
 	production := maps.Clone(mutated)
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
-	pkgs := slices.Sorted(maps.Keys(targets))
-	lefts, problems := make([][]lang.Mutant, len(pkgs)), make([]string, len(pkgs))
-	limit := runtime.GOMAXPROCS(0)
-	runner.Parallel(len(pkgs), limit, func(i int) {
-		pkg, t := pkgs[i], targets[pkgs[i]]
+	var left []lang.Mutant
+	for _, pkg := range slices.Sorted(maps.Keys(targets)) {
+		t := targets[pkg]
 		names := t.Funcs
 		if t.Whole {
 			names = nil
@@ -57,18 +54,19 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 		if mapped {
 			ids, mapped = testIDs(l, ider, root, pkg, mutated)
 		}
+		var more []lang.Mutant
+		var problem string
 		if mapped {
-			lefts[i], problems[i] = mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
+			more, problem = mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
 		} else {
-			lefts[i], problems[i] = PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
+			more, problem = PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
 		}
-	})
-	for _, problem := range problems {
 		if problem != "" {
 			return nil, problem
 		}
+		left = append(left, more...)
 	}
-	return slices.Concat(lefts...), ""
+	return left, ""
 }
 
 // mappedPackage is pass one of the functions funcs of package pkg through
