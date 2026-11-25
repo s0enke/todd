@@ -33,7 +33,7 @@ func failed(r io.Reader, w io.Writer) {
 			outputs[k] = append(outputs[k], e.Output)
 		case "fail":
 			for _, line := range outputs[k] {
-				fmt.Fprint(w, line)
+				_, _ = fmt.Fprint(w, line) // display only
 			}
 		}
 		e = event{}

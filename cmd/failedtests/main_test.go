@@ -18,12 +18,12 @@ func TestMainReadsStdin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stdin.Close()
+	defer func() { _ = stdin.Close() }()
 	stdout, err := os.Create(out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stdout.Close()
+	defer func() { _ = stdout.Close() }()
 	was, wasOut := os.Stdin, os.Stdout
 	os.Stdin, os.Stdout = stdin, stdout
 	defer func() { os.Stdin, os.Stdout = was, wasOut }()
