@@ -285,13 +285,12 @@ func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]
 		covs[i] = cov
 		covs[i].Units = slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return undetected[i][idOf(u)] })
 	}
-	left, by, problem := detectedIn(l, c, root, files, mutants, func(i int) lang.CoverageMap { return covs[i] })
+	left, by, fulls, problem := detectedPlanned(l, c, root, files, mutants, func(i int) lang.CoverageMap { return covs[i] })
 	for i, m := range mutants {
 		if !slices.Contains(left, m) { // detected, timed out or a problem (no survivors): nothing to record
 			continue
 		}
-		at := AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
-		for _, u := range covcache.PlanFor(covs[i], at, [2]string{}).Among {
+		for _, u := range fulls[i].Among { // the units that met it
 			if id := idOf(u); id != "" {
 				undetected[i][id] = true
 			}
@@ -322,13 +321,20 @@ func unitIDs(l lang.Language, ider testIDer, root string, cov lang.CoverageMap, 
 // detectedIn is DetectedIn with each mutant's own coverage map, covOf(i)
 // for mutants[i] (#658).
 func detectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+	left, by, _, problem := detectedPlanned(l, c, root, files, mutants, covOf)
+	return left, by, problem
+}
+
+// detectedPlanned is detectedIn with each mutant's full plan: the units
+// that met it, the killer's hint aside (#920).
+func detectedPlanned(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, []covcache.Plan, string) {
 	c.FirstFailure = true                 // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
 	// before the runs: parses are not safe for parallel use; fulls without
 	// the hint: what a check runs before it knows a killer (#349)
 	plans, fulls, dropped, problem := plansOf(l, c, root, files, mutants, covOf, killers)
 	if problem != "" {
-		return nil, nil, problem
+		return nil, nil, nil, problem
 	}
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
@@ -349,7 +355,7 @@ func detectedIn(l lang.Language, c runner.Config, root string, files map[string]
 	by := map[lang.Mutant][2]string{}
 	for i, m := range mutants {
 		if problems[i] != "" {
-			return nil, nil, problems[i]
+			return nil, nil, nil, problems[i]
 		}
 		if !plans[i].Skip {
 			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "units", len(fulls[i].Among), "survived", survives[i], "package", detected[i][0], "test", detected[i][1], "ms", took[i].Milliseconds())
@@ -364,7 +370,7 @@ func detectedIn(l lang.Language, c runner.Config, root string, files map[string]
 		}
 	}
 	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
-	return left, by, ""
+	return left, by, fulls, ""
 }
 
 // runMutant runs mutant m on files as plan p says; full is p without the
