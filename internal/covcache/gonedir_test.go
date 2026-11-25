@@ -10,10 +10,11 @@ import (
 // from before it went.
 func TestStaleLeavesOutAGonePackage(t *testing.T) {
 	was := cached()
-	was.Map.Unseen = []string{"README"} // every package of the map re-runs whole
+	was.Map.Unseen = []string{"README"} // with no standing answer, its change re-runs nothing (#920)
 	was.Map.Packages["calc/gone"] = "gone"
 	now := cached().Tree
 	now.Files["README"] = "r2"
+	now.Files["gone/deep/notes.txt"] = "n1" // a file below the gone dir: calc/gone re-runs whole by the nearest-dir rule
 
 	stale, all := Stale(was, now)
 
@@ -22,7 +23,7 @@ func TestStaleLeavesOutAGonePackage(t *testing.T) {
 		got = append(got, u.Package+":"+u.Test)
 	}
 	slices.Sort(got)
-	if want := []string{"calc/sub:", "calc:"}; all || !slices.Equal(got, want) {
+	if want := []string(nil); all || !slices.Equal(got, want) {
 		t.Errorf("stale %v, all %v; want %v", got, all, want)
 	}
 }
