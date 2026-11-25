@@ -343,7 +343,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	cached, _ := covcache.Nearest(root, now)   // none yet: Stale says every unit
 	only := append([]lang.Unit(nil), units...) // never the caller's array
 	if !all {
-		stale, every := covcache.Stale(cached, now)
+		stale, every := covcache.StaleThrough(cached, now, shadow, Standing(l, c, root, files)) // an unseen file through standing lines (#920)
 		all = every
 		only = append(only, stale...)
 	}
