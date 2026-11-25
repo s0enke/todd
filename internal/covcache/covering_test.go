@@ -59,13 +59,15 @@ func TestUnrun(t *testing.T) {
 	}
 }
 
-// A mutant meets the units that ran its line, or all tests in an embedded
-// file; the unit that last detected it runs first, alone (#118, #230, Q68).
+// A mutant meets the units that ran its line, also in a file a copy may
+// run unseen (Q105, #920); the unit that last detected it runs first,
+// alone (#118, #230, Q68).
 func TestPlanFor(t *testing.T) {
 	add := lang.Unit{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}
 	sub := lang.Unit{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}}
 	mul := lang.Unit{Package: "calc", Test: "TestMul", Ran: []lang.Block{{File: "mul.go", From: 1, To: 9}}}
-	cov := lang.CoverageMap{Units: []lang.Unit{add, sub, mul}, Unseen: []string{"web/page.html"}}
+	page := lang.Unit{Package: "calc", Test: "TestPage", Ran: []lang.Block{{File: "web/page.html", From: 2, To: 2}}}
+	cov := lang.CoverageMap{Units: []lang.Unit{add, sub, mul, page}, Unseen: []string{"web/page.html"}}
 	show := func(us []lang.Unit) string { // nil: all tests
 		if us == nil {
 			return "nil"
@@ -90,8 +92,8 @@ func TestPlanFor(t *testing.T) {
 		{"its killer alone ran it: no other to run after it (#637)", lang.Mutant{File: "calc.go", Line: 3}, [2]string{"calc", "TestAdd"}, false, "nil", "[TestAdd]", "[TestAdd]"},
 		{"killer did not run it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestMul"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
 		{"killer in another package", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"other", "TestSub"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
-		{"embedded file", lang.Mutant{File: "./web/page.html", Line: 2}, [2]string{}, false, "nil", "nil", "[TestAdd TestSub TestMul]"},
-		{"embedded file, killer first", lang.Mutant{File: "web/page.html", Line: 2}, [2]string{"calc", "TestMul"}, false, "[TestMul]", "nil", "[TestAdd TestSub]"},
+		{"unseen file: the units that ran its line", lang.Mutant{File: "./web/page.html", Line: 2}, [2]string{}, false, "nil", "[TestPage]", "[TestPage]"},
+		{"unseen file, no unit ran its line: skip, killer or not", lang.Mutant{File: "web/page.html", Line: 5}, [2]string{"calc", "TestMul"}, true, "nil", "nil", "nil"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := PlanFor(cov, c.m, c.killer)
@@ -102,15 +104,15 @@ func TestPlanFor(t *testing.T) {
 	}
 }
 
-// A mutant in an embedded file runs its killer first, alone, also when the
-// map has no other unit: all tests run after it (#637).
+// A mutant in a file a copy may run unseen, on a line no unit ran, is
+// skipped, its killer too (Q105, #920): not all tests run for it.
 func TestPlanForEmbeddedLoneKiller(t *testing.T) {
 	killer := lang.Unit{Package: "calc", Test: "TestAdd"}
 
 	p := PlanFor(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}, lang.Mutant{File: "page.html", Line: 1}, [2]string{"calc", "TestAdd"})
 
-	if len(p.Alone) != 1 || p.Rest != nil || len(p.Among) != 0 {
-		t.Errorf("alone %v, rest %v, among %v; want TestAdd alone, then all tests", p.Alone, p.Rest, p.Among)
+	if !p.Skip || p.Alone != nil || p.Rest != nil || p.Among != nil {
+		t.Errorf("skip %v, alone %v, rest %v, among %v; want it skipped", p.Skip, p.Alone, p.Rest, p.Among)
 	}
 }
 
