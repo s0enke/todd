@@ -42,3 +42,18 @@ func TestStaleThroughUnseen(t *testing.T) {
 		})
 	}
 }
+
+// A gone file a copy may run unseen has no lines to ask standing for: it
+// re-runs the package of its dir, as any other gone file (#920).
+func TestStaleThroughGoneUnseen(t *testing.T) {
+	was := cached()
+	was.Map.Unseen = []string{"README"}
+	now := cached().Tree
+	delete(now.Files, "README")
+
+	stale, all := StaleThrough(was, now, t.TempDir(), nil)
+
+	if len(stale) != 1 || stale[0].Package != "calc" || stale[0].Test != "" || all {
+		t.Errorf("stale %v, all %v; want calc whole", stale, all)
+	}
+}
