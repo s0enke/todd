@@ -212,7 +212,10 @@ func Stale(c Cache, now Tree) (stale []lang.Unit, all bool) {
 }
 
 // StaleThrough is Stale with now's files under root and standing, the
-// lines standing for a line (#920).
+// lines standing for a line: a changed file a copy may run unseen re-runs
+// the units covering its lines, its own and those of the lines standing
+// for them (#696, #920, Q105); with none, nothing. Without a standing
+// answer the map is rebuilt.
 func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
 	whole, dirs, changed, tests, all := changes(c, now)
 	if all {
@@ -232,6 +235,24 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 		if !known[t] {
 			stale = append(stale, lang.Unit{Package: t[0], Test: t[1]})
 		}
+	}
+	var lines []lang.Line // each line of each changed file a copy may run unseen
+	for _, p := range c.Map.Unseen {
+		if now.Files[p] != c.Tree.Files[p] {
+			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
+			n := 0
+			for range strings.Lines(string(src)) {
+				n++
+				lines = append(lines, lang.Line{File: p, Line: n})
+			}
+		}
+	}
+	covering, _, err := CoveringTests(c.Map, lines, standing)
+	if err != nil {
+		return nil, true
+	}
+	for _, l := range lines {
+		stale = append(stale, covering[l]...) // a unit twice runs once (runner's once)
 	}
 	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
 	for p := range now.Files {
@@ -267,16 +288,10 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		if inNow && old == h {
 			continue
 		}
-		// A copy of an embedded file may run where coverage cannot see: every
-		// package re-runs whole, as its mutants meet every test (#696, PlanFor).
-		if slices.Contains(c.Map.Unseen, p) {
-			for pkg := range c.Map.Packages {
-				whole[pkg] = true
-			}
-		}
 		was, ok := c.Tree.Shapes[p]
 		is, ok2 := now.Shapes[p]
 		switch {
+		case inNow && slices.Contains(c.Map.Unseen, p): // StaleThrough re-runs the units covering its lines (#920)
 		case !ok && !ok2:
 			pkg, found := packageOf(c.Map.Packages, p)
 			if !found {
