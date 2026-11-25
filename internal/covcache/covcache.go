@@ -490,6 +490,12 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // package list. A test gone from its package is none of them, with its data
 // sets (Q90, #619): if it alone was affected, none is.
 func Affected(c Cache, now Tree, deps func() (test, build map[string][]string)) []lang.Unit {
+	return AffectedThrough(c, now, "", nil, deps)
+}
+
+// AffectedThrough is Affected with now's files under root and standing,
+// the lines standing for a line (#920).
+func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
