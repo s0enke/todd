@@ -49,9 +49,9 @@ func TestRunMutantAfterPassingKiller(t *testing.T) {
 		{name: "another covering unit fails", cov: lang.CoverageMap{Units: []lang.Unit{killer, other}}},
 		{name: "unseen file: only the covering units run", cov: lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"calc.toy"}}, survived: true},
 	} {
-		p := covcache.PlanFor(c.cov, m, [2]string{killer.Package, killer.Test})
+		p := covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), [2]string{killer.Package, killer.Test})
 
-		survived, _, problem := runMutant(namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanFor(c.cov, m, [2]string{}))
+		survived, _, problem := runMutant(namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), [2]string{}))
 
 		if survived != c.survived || problem != "" {
 			t.Errorf("%s: survived %v, problem %q; want %v", c.name, survived, problem, c.survived)

@@ -34,7 +34,7 @@ func plansOf(l lang.Language, c runner.Config, root string, files map[string]str
 			return nil, nil, nil, "todd could not tell which lines stand for " + m.File + " (" + err.Error() + ")"
 		}
 		dropped[i] = ignored[lines[i]]
-		plans[i], fulls[i] = covcache.PlanAgainst(covOf(i), ats[i], covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covOf(i), ats[i], covering[lines[i]], [2]string{})
+		plans[i], fulls[i] = covcache.PlanAgainst(covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covering[lines[i]], [2]string{})
 	}
 	return plans, fulls, dropped, ""
 }

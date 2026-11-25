@@ -107,15 +107,10 @@ type Plan struct {
 	Among []lang.Unit // the units Rest runs, to tell the one that detects it
 }
 
-// PlanFor plans mutant m against map cov; killer last detected m.
-func PlanFor(cov lang.CoverageMap, m lang.Mutant, killer [2]string) Plan {
-	return PlanAgainst(cov, m, Covering(cov.Units, m), killer)
-}
-
-// PlanAgainst is PlanFor with the units covering m given (#852): also
-// those of the lines standing for it, when it has none of its own or a
-// copy may run it unseen (Q105, #920).
-func PlanAgainst(cov lang.CoverageMap, m lang.Mutant, covering []lang.Unit, killer [2]string) Plan {
+// PlanAgainst plans a mutant against covering, the units covering its line
+// (#852): its own, and those of the lines standing for it when it has none
+// or a copy may run it unseen (Q105, #920); killer last detected it.
+func PlanAgainst(covering []lang.Unit, killer [2]string) Plan {
 	if len(covering) == 0 {
 		return Plan{Skip: true}
 	}

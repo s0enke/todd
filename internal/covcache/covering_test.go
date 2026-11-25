@@ -96,7 +96,7 @@ func TestPlanFor(t *testing.T) {
 		{"unseen file, no unit ran its line: skip, killer or not", lang.Mutant{File: "web/page.html", Line: 5}, [2]string{"calc", "TestMul"}, true, "nil", "nil", "nil"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := PlanFor(cov, c.m, c.killer)
+			p := PlanAgainst(Covering(cov.Units, c.m), c.killer)
 			if got := [4]any{p.Skip, show(p.Alone), show(p.Rest), show(p.Among)}; got != [4]any{c.skip, c.alone, c.rest, c.among} {
 				t.Errorf("got skip, alone, rest, among %v, want %v", got, [4]any{c.skip, c.alone, c.rest, c.among})
 			}
@@ -109,7 +109,7 @@ func TestPlanFor(t *testing.T) {
 func TestPlanForEmbeddedLoneKiller(t *testing.T) {
 	killer := lang.Unit{Package: "calc", Test: "TestAdd"}
 
-	p := PlanFor(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}, lang.Mutant{File: "page.html", Line: 1}, [2]string{"calc", "TestAdd"})
+	p := PlanAgainst(Covering(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}.Units, lang.Mutant{File: "page.html", Line: 1}), [2]string{"calc", "TestAdd"})
 
 	if !p.Skip || p.Alone != nil || p.Rest != nil || p.Among != nil {
 		t.Errorf("skip %v, alone %v, rest %v, among %v; want it skipped", p.Skip, p.Alone, p.Rest, p.Among)
