@@ -2,10 +2,8 @@ package added
 
 import (
 	"maps"
-	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
@@ -37,10 +35,15 @@ func Of(l lang.Language, c runner.Config, root, file, content string) ([]lang.Mu
 	if problem != "" {
 		return nil, problem
 	}
-	units := func(m lang.Mutant) []lang.Unit {
-		at := mutation.AtStatement(l, []byte(sources[filepath.Clean(m.File)]), m)
-		return Units(covcache.PlanFor(cov, at, [2]string{}).Among, pkg, tests)
+	plans, problem := mutation.FullPlans(l, c, root, sources, was, cov)
+	if problem != "" {
+		return nil, problem
 	}
+	among := make(map[lang.Mutant][]lang.Unit, len(was))
+	for i, m := range was {
+		among[m] = plans[i].Among
+	}
+	units := func(m lang.Mutant) []lang.Unit { return Units(among[m], pkg, tests) }
 	return Kills(was, units, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, root, after, ms, units)
 	})
