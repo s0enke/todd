@@ -500,7 +500,7 @@ func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) 
 		return nil
 	}
 	c.Map = Forget(c.Map, Gone(c, now))
-	stale, all := Stale(c, now)
+	stale, all := StaleThrough(c, now, root, standing)
 	if all {
 		return nil
 	}
