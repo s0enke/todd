@@ -89,6 +89,28 @@ func TestStaleThroughUnchangedUnseen(t *testing.T) {
 	}
 }
 
+// A changed file a copy may run unseen affects the units of the lines
+// standing for it (#920, Q66).
+func TestAffectedThroughUnseen(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "README"), []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	was := cached()
+	was.Map.Unseen = []string{"README"}
+	now := cached().Tree
+	now.Files["README"] = "r2"
+	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) {
+		return map[lang.Line]lang.Stand{{File: "README", Line: 1}: {Lines: []lang.Line{{File: "calc.go", Line: 8}}}}, nil
+	}
+
+	got := AffectedThrough(was, now, root, standing, func() (map[string][]string, map[string][]string) { return nil, nil })
+
+	if len(got) != 1 || got[0].Test != "TestSub" {
+		t.Errorf("affected %v, want TestSub", got)
+	}
+}
+
 // A gone file a copy may run unseen has no lines to ask standing for: it
 // re-runs the package of its dir, as any other gone file (#920).
 func TestStaleThroughGoneUnseen(t *testing.T) {
