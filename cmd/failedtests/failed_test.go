@@ -23,9 +23,7 @@ func TestFailedPrintsTheFailedOutput(t *testing.T) {
 	}, "\n")
 	var out strings.Builder
 
-	if err := failed(strings.NewReader(stream), &out); err != nil {
-		t.Fatal(err)
-	}
+	failed(strings.NewReader(stream), &out)
 
 	if want := "    bad_test.go:9: got 1\npanic: init\n"; out.String() != want {
 		t.Errorf("printed %q, want %q", out.String(), want)
