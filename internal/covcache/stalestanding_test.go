@@ -43,6 +43,27 @@ func TestStaleThroughUnseen(t *testing.T) {
 	}
 }
 
+// An unchanged file a copy may run unseen asks no standing answer: a
+// standing call runs the adapter.
+func TestStaleThroughUnchangedUnseen(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "README"), []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	was := cached()
+	was.Map.Unseen = []string{"README"}
+	standing := func(lines []lang.Line) (map[lang.Line]lang.Stand, error) {
+		if len(lines) > 0 {
+			t.Errorf("asked standing for %v", lines)
+		}
+		return nil, nil
+	}
+
+	if stale, all := StaleThrough(was, cached().Tree, root, standing); len(stale) != 0 || all {
+		t.Errorf("stale %v, all %v; want nothing", stale, all)
+	}
+}
+
 // A gone file a copy may run unseen has no lines to ask standing for: it
 // re-runs the package of its dir, as any other gone file (#920).
 func TestStaleThroughGoneUnseen(t *testing.T) {
