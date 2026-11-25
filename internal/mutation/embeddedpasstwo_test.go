@@ -2,7 +2,6 @@ package mutation
 
 import (
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
@@ -19,8 +18,9 @@ func (k embeddedRuns) TestCommand(time.Duration) []string {
 	return []string{"sh", "-c", `echo "pass test_add"; echo all >> "$1"`, "sh", k.log}
 }
 
-// A mutant in a file the tests embed runs all tests with the detection map
-// too: a test may run the file as a copy coverage cannot see.
+// A mutant in a file a copy may run unseen, on a line no unit ran and no
+// line stands for, runs no test with the detection map either (Q105,
+// #920): not all tests.
 func TestPassTwoRunsUnitsOfEmbeddedFiles(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
@@ -42,7 +42,7 @@ func TestPassTwoRunsUnitsOfEmbeddedFiles(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	if got := runLines(t, k.log); !slices.Equal(got, []string{"all"}) {
-		t.Errorf("ran %v, want all tests", got)
+	if got := runLines(t, k.log); len(got) != 0 {
+		t.Errorf("ran %v, want no run", got)
 	}
 }

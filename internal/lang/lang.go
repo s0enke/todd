@@ -42,8 +42,9 @@ type Analysis struct {
 	Argv  []string
 }
 
-// CoverageMap is the code each test unit ran, and the files the project
-// embeds: copies of those may run where coverage cannot see them.
+// CoverageMap is the code each test unit ran, and the files a copy of may
+// run where coverage cannot see it (Q105): their lines are covered through
+// the lines standing for them too.
 type CoverageMap struct {
 	Units    []Unit
 	Unseen []string
@@ -294,7 +295,7 @@ type Language interface {
 	// Shape is a production file's source without positions and formatting.
 	Shape(src []byte) (Shape, error)
 	// ParseUnits reads its stdout: each unit and the code it ran, and the
-	// embedded files.
+	// files a copy of may run unseen.
 	ParseUnits(stdout []byte) (CoverageMap, error)
 	// UnitResults reads the test command's stdout: whether each unit (by
 	// package and test) passed; one without a result (the run stopped

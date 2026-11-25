@@ -32,7 +32,7 @@ func (namedUnits) TestCommand(time.Duration) []string {
 
 // A mutant whose stored killer passes on it now survives when no other
 // unit is left to run (#637), and is detected when another unit fails on
-// it: of those that cover it, or of all tests for an embedded file.
+// it: of those that cover it, also in a file a copy may run unseen (#920).
 func TestRunMutantAfterPassingKiller(t *testing.T) {
 	files := map[string]string{"calc.toy": "sub() {\n\techo $(($1 - $2))\n}\n"}
 	root := fixture.Committed(t, files)
@@ -47,11 +47,11 @@ func TestRunMutantAfterPassingKiller(t *testing.T) {
 	}{
 		{name: "the killer covers it alone", cov: lang.CoverageMap{Units: []lang.Unit{killer}}, survived: true},
 		{name: "another covering unit fails", cov: lang.CoverageMap{Units: []lang.Unit{killer, other}}},
-		{name: "embedded: all tests run", cov: lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"calc.toy"}}},
+		{name: "unseen file: only the covering units run", cov: lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"calc.toy"}}, survived: true},
 	} {
-		p := covcache.PlanFor(c.cov, m, [2]string{killer.Package, killer.Test})
+		p := covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), [2]string{killer.Package, killer.Test})
 
-		survived, _, problem := runMutant(namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanFor(c.cov, m, [2]string{}))
+		survived, _, problem := runMutant(namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), [2]string{}))
 
 		if survived != c.survived || problem != "" {
 			t.Errorf("%s: survived %v, problem %q; want %v", c.name, survived, problem, c.survived)

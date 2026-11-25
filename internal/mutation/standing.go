@@ -8,6 +8,14 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
+// FullPlans plan each of mutants against cov's covering tests of its
+// statement's line, through the lines standing for it (Q102, #920), with
+// no killer's hint: the units that would meet it.
+func FullPlans(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]covcache.Plan, string) {
+	_, fulls, _, problem := plansOf(l, c, root, files, mutants, func(int) lang.CoverageMap { return cov }, nil)
+	return fulls, problem
+}
+
 // plansOf plans each of mutants against the covering tests of its
 // statement's line (Q102, #852), with killers' hint and without (fulls);
 // dropped: nothing uses its line, so it neither runs nor survives.
@@ -26,7 +34,7 @@ func plansOf(l lang.Language, c runner.Config, root string, files map[string]str
 			return nil, nil, nil, "todd could not tell which lines stand for " + m.File + " (" + err.Error() + ")"
 		}
 		dropped[i] = ignored[lines[i]]
-		plans[i], fulls[i] = covcache.PlanAgainst(covOf(i), ats[i], covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covOf(i), ats[i], covering[lines[i]], [2]string{})
+		plans[i], fulls[i] = covcache.PlanAgainst(covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covering[lines[i]], [2]string{})
 	}
 	return plans, fulls, dropped, ""
 }

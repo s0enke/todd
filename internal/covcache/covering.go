@@ -107,29 +107,18 @@ type Plan struct {
 	Among []lang.Unit // the units Rest runs, to tell the one that detects it
 }
 
-// PlanFor plans mutant m against map cov; killer last detected m. A mutant
-// in an embedded file meets all tests: a copy of it may run where coverage
-// cannot see.
-func PlanFor(cov lang.CoverageMap, m lang.Mutant, killer [2]string) Plan {
-	return PlanAgainst(cov, m, Covering(cov.Units, m), killer)
-}
-
-// PlanAgainst is PlanFor with the units covering m given (#852): those of
-// the lines standing for it, when it has none of its own.
-func PlanAgainst(cov lang.CoverageMap, m lang.Mutant, covering []lang.Unit, killer [2]string) Plan {
-	p := Plan{Rest: covering, Among: covering}
-	switch {
-	case slices.Contains(cov.Unseen, filepath.Clean(m.File)):
-		p.Rest, p.Among = nil, cov.Units
-	case len(covering) == 0:
+// PlanAgainst plans a mutant against covering, the units covering its line
+// (#852): its own, and those of the lines standing for it when it has none
+// or a copy may run it unseen (Q105, #920); killer last detected it.
+func PlanAgainst(covering []lang.Unit, killer [2]string) Plan {
+	if len(covering) == 0 {
 		return Plan{Skip: true}
 	}
-	if k := slices.IndexFunc(p.Among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killer }); k >= 0 && (len(p.Among) > 1 || p.Rest == nil) { // others to run after it (#637)
+	p := Plan{Rest: covering, Among: covering}
+	if k := slices.IndexFunc(p.Among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killer }); k >= 0 && len(p.Among) > 1 { // others to run after it (#637)
 		p.Alone = p.Among[k : k+1]
 		p.Among = slices.Delete(slices.Clone(p.Among), k, k+1)
-		if p.Rest != nil {
-			p.Rest = p.Among
-		}
+		p.Rest = p.Among
 	}
 	return p
 }
