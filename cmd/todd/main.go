@@ -106,7 +106,9 @@ func hookPre() bool {
 	logFile, _ := os.CreateTemp("", "todd-log-") // none: Name panics, which blocks the edit
 	_ = logFile.Close()
 	defer func() { _ = os.Remove(logFile.Name()) }()
-	v := check.Check(language, runner.LoadConfig().LogTo(logFile.Name()), root, rel, after)
+	c := runner.LoadConfig().LogTo(logFile.Name())
+	c.Done = hookGone() // the client gone, the check stops (#934)
+	v := check.Check(language, c, root, rel, after)
 	log, _ := os.ReadFile(logFile.Name())
 	if v.Verdict == "deny" {
 		deny(v.Cause, v.Reason, string(log))

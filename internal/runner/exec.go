@@ -28,6 +28,9 @@ type Exec struct {
 	// CheckID names the check each logged line belongs to (#802); "" outside
 	// one.
 	CheckID string
+	// Done, once closed, stops the run in progress and every later one
+	// (#934): the check's client is gone. Nil never closes.
+	Done <-chan struct{}
 }
 
 // Run runs a test command like runWithin, the watchdog grace on top of
@@ -53,8 +56,13 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 		}
 		c.logRun(argv, time.Since(start), code, timedOut)
 	}()
+	select {
+	case <-c.Done:
+		return nil, exit, false, ErrCancelled // exit: none
+	default:
+	}
 	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
-	cmd := exec.Command("/bin/sh", "-c", line)
+	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(c.Stdin)
 	// Never the caller's coverage dir: todd may itself run under coverage (#171).
@@ -62,7 +70,16 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
-	if err := cmd.Start(); err != nil {
+	// The run's fd 3: todd holds its write end until the run is done, so
+	// the run's group dies with todd, however todd ends (#934).
+	held, hold, err := os.Pipe()
+	cmd.ExtraFiles = []*os.File{held}
+	if err == nil {
+		err = cmd.Start()
+	}
+	_ = held.Close()
+	defer func() { _ = hold.Close() }()
+	if err != nil {
 		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
 	}
 	done := make(chan struct{})
@@ -71,9 +88,7 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	if c.After != nil {
 		after = c.After
 	}
-	select {
-	case <-done:
-	case <-after(limit):
+	stop := func() { // SIGTERM to the group, SIGKILL after the grace
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-done:
@@ -81,7 +96,15 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 			<-done
 		}
+	}
+	select {
+	case <-done:
+	case <-after(limit):
+		stop()
 		return nil, 0, true, nil
+	case <-c.Done:
+		stop()
+		return nil, exit, false, ErrCancelled // exit: none
 	}
 	var failed *exec.ExitError
 	if err != nil && !errors.As(err, &failed) {
@@ -117,6 +140,10 @@ func (c Exec) LogLine(msg string, args ...any) {
 	}
 }
 
+// ErrCancelled: the run was stopped, or never started, as its Done closed
+// (#934).
+var ErrCancelled = errors.New("the check was cancelled: its client is gone")
+
 // ErrTestCommand: the test command exited non-zero and printed nothing on
 // stdout, so no tests ran (e.g. Docker unreachable).
 type ErrTestCommand struct {
@@ -133,6 +160,12 @@ func (e ErrTestCommand) Error() string {
 const watchdogGrace = 10 * time.Second
 
 const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
+
+// groupWatch starts each run with a watcher in its group: once fd 3 ends,
+// as todd closes it after the run or dies, it kills the group, itself
+// included (#934). It holds none of the run's output, and uses only sh's
+// builtins: a run may have no PATH.
+const groupWatch = "{ read -r _ <&3; kill -KILL 0; } >/dev/null 2>&1 </dev/null & "
 
 // shellQuote joins argv for sh, single-quoting every word.
 func shellQuote(argv []string) string {
