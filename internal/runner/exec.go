@@ -39,9 +39,22 @@ func (c Exec) Run(dir string, timeout time.Duration, argv []string) (stdout []by
 	return c.RunWithin(dir, timeout+watchdogGrace, argv)
 }
 
+// RunWithinStderr is RunWithin with the tail of stderr of a command that
+// failed after printing (#948).
+func (c Exec) RunWithinStderr(dir string, limit time.Duration, argv []string) (stdout []byte, stderr string, exit int, timedOut bool, err error) {
+	stdout, exit, timedOut, err = c.runWithin(dir, limit, argv, &stderr)
+	return stdout, stderr, exit, timedOut, err
+}
+
 // RunWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
 func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	return c.runWithin(dir, limit, argv, new(string))
+}
+
+// runWithin is RunWithin, putting the stderr tail of a command that failed
+// after printing in *failTail.
+func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failTail *string) (stdout []byte, exit int, timedOut bool, err error) {
 	if !c.Until.IsZero() {
 		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
 	}
@@ -116,6 +129,7 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	if len(bytes.TrimSpace(out.Bytes())) == 0 {
 		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
 	}
+	*failTail = tail(stderr.String(), 3)
 	return out.Bytes(), failed.ExitCode(), false, nil
 }
 

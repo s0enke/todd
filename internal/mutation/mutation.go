@@ -145,7 +145,7 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
 	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
-	_, exit, timedOut, err := c.RunWithin(shadow, c.MutationTimeout, argv)
+	_, stderr, exit, timedOut, err := c.RunWithinStderr(shadow, c.MutationTimeout, argv)
 	var failed runner.ErrTestCommand
 	switch {
 	case timedOut:
@@ -155,7 +155,7 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 	case err != nil:
 		return nil, "todd could not run the mutation tool (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
 	case exit != 0:
-		return nil, fmt.Sprintf("the mutation tool failed (exit %d)", exit)
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", exit, stderr)
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
