@@ -40,10 +40,15 @@ func (c Exec) Run(dir string, timeout time.Duration, argv []string) (stdout []by
 }
 
 // RunWithinStderr is RunWithin with the tail of stderr of a command that
-// failed after printing (#948).
+// failed after printing (#948). A command that failed logs the last 50
+// lines of its stderr as a "tool stderr" line (#940): display only.
 func (c Exec) RunWithinStderr(dir string, limit time.Duration, argv []string) (stdout []byte, stderr string, exit int, timedOut bool, err error) {
-	stdout, exit, timedOut, err = c.runWithin(dir, limit, argv, &stderr)
-	return stdout, stderr, exit, timedOut, err
+	var all string
+	stdout, exit, timedOut, err = c.runWithin(dir, limit, argv, &all)
+	if all != "" {
+		c.LogLine("tool stderr", "argv", argv, "stderr", lastLines(all, 50))
+	}
+	return stdout, tail(all, 3), exit, timedOut, err
 }
 
 // RunWithin runs argv behind the exec prefix from dir and returns its
@@ -52,9 +57,9 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 	return c.runWithin(dir, limit, argv, new(string))
 }
 
-// runWithin is RunWithin, putting the stderr tail of a command that failed
-// after printing in *failTail.
-func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failTail *string) (stdout []byte, exit int, timedOut bool, err error) {
+// runWithin is RunWithin, putting the stderr of a command that failed in
+// *failedStderr.
+func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedStderr *string) (stdout []byte, exit int, timedOut bool, err error) {
 	if !c.Until.IsZero() {
 		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
 	}
@@ -126,10 +131,10 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failTail
 	if failed == nil {
 		return out.Bytes(), 0, false, nil
 	}
+	*failedStderr = stderr.String()
 	if len(bytes.TrimSpace(out.Bytes())) == 0 {
 		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
 	}
-	*failTail = tail(stderr.String(), 3)
 	return out.Bytes(), failed.ExitCode(), false, nil
 }
 
