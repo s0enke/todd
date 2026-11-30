@@ -27,6 +27,9 @@ type Tree struct {
 	Shapes map[string]lang.Shape
 	Tests  map[string]TestFile
 	Decls  map[string][]lang.Decl // a production file's declarations, if the adapter can split them (#720)
+	// Toolchain fingerprints the toolchain that runs the tree's tests
+	// (#967); empty without one.
+	Toolchain string
 }
 
 // TestFile is a test file as its tests and the rest see it (#227).
