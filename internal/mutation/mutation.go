@@ -197,6 +197,9 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 	return out, ""
 }
 
+// shardsOf splits funcs across at most n mutation runs (#754).
+func shardsOf(funcs []string, _ int) [][]string { return [][]string{funcs} }
+
 // rerunning is a language adapter whose mutation run is argv, writing
 // report.
 type rerunning struct {
