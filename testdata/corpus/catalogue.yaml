@@ -596,8 +596,7 @@ refactor-prod/break-build-in-untested-code:
   # #643 amends #197's "a failed build is final" for production edits from green: into amber/compile-error only.
   steps:
     - {kind: edit, does: return a string from the unused int function, expect: allow, cause: amber, after: amber/compile-error}
-    # Pending: #643 needs a last-green record, and the scenario harness writes none for a green base (#963).
-    - {kind: edit, does: return the int again, expect: allow, cause: refactor, after: green, pending: "#963"}
+    - {kind: edit, does: return the int again, expect: allow, cause: refactor, after: green}
 
 refactor-prod/extract-class-in-steps:
   intent: extract a type in two steps, it is unused in between
