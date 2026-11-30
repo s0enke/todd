@@ -41,6 +41,28 @@ func TestPipeHolder(t *testing.T) {
 	os.Exit(3)
 }
 
+// afterHolderStarts is a limit's timer that fires once the holder noted its
+// pid in pidFile.
+func afterHolderStarts(t *testing.T, pidFile string) func(time.Duration) <-chan time.Time {
+	return func(time.Duration) <-chan time.Time {
+		ch := make(chan time.Time)
+		go func() {
+			for {
+				if b, _ := os.ReadFile(pidFile); len(b) > 0 {
+					close(ch)
+					return
+				}
+				select {
+				case <-t.Context().Done():
+					return
+				case <-time.After(10 * time.Millisecond):
+				}
+			}
+		}()
+		return ch
+	}
+}
+
 // A run returns while a process outside its group still holds its stdout
 // and stderr (#940): once the run's own processes are gone, Wait gives up on
 // the pipes after killGrace. A run that ends at its limit is timed out; one
@@ -52,23 +74,7 @@ func TestRunWithinReturnsPastAHeldPipe(t *testing.T) {
 			pidFile := filepath.Join(t.TempDir(), "pid")
 			e := Exec{Env: []string{"TODD_PIPE_HOLDER=" + pidFile}}
 			if fired {
-				e.After = func(time.Duration) <-chan time.Time {
-					ch := make(chan time.Time)
-					go func() {
-						for {
-							if b, _ := os.ReadFile(pidFile); len(b) > 0 {
-								close(ch)
-								return
-							}
-							select {
-							case <-t.Context().Done():
-								return
-							case <-time.After(10 * time.Millisecond):
-							}
-						}
-					}()
-					return ch
-				}
+				e.After = afterHolderStarts(t, pidFile)
 			}
 
 			_, _, timedOut, err := e.RunWithin(t.TempDir(), time.Minute, []string{os.Args[0], "-test.run=^TestPipeHolder$"})
