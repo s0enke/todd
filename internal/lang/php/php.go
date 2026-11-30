@@ -44,6 +44,14 @@ type PHP struct {
 	Suites        string   // the Codeception suites to run, as "a,b" (TODD_PHP_SUITES); "" runs all
 }
 
+// Fingerprint fingerprints the toolchain and its settings for the outcome
+// cache and the coverage map (#351): the version and the loaded
+// extensions. Tools installed beside PHP (Codeception, Infection) are not
+// in it (Q74).
+func (PHP) Fingerprint() []string {
+	return []string{"sh", "-c", "php -v && php -m"}
+}
+
 // New is the adapter for the project at root. Git is the oracle for what is
 // no code of the project (vendor/, caches): no git, no repository, no
 // ignored paths. ponytail: a todd.yaml override comes with #13.
