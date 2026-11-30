@@ -147,11 +147,19 @@ func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]strin
 // or package list.
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(root); ok {
-		if now, err := covcache.Scan(shadow, l); err == nil {
+		if now, err := mapTree(l, c, root, shadow); err == nil {
 			return covcache.AffectedThrough(cached, now, shadow, runner.Standing(l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
 		}
 	}
 	return nil
+}
+
+// mapTree is shadow's tree as a coverage map of root sees it: its files
+// and the toolchain (#967), as covcache.Scan reads them.
+func mapTree(l lang.Language, c runner.Config, root, shadow string) (covcache.Tree, error) {
+	now, err := covcache.Scan(shadow, l)
+	now.Toolchain = runner.MapToolchain(l, c, root) // another toolchain's map is stale
+	return now, err
 }
 
 // packageDeps is the adapter's dependency tree of the project in dir and,
@@ -205,7 +213,7 @@ func helpersRun(l lang.Language, c runner.Config, root string, b cycle.Base, fil
 	}
 	whole := map[string]bool{}
 	head, _ := base.Map(root)          // none: StaleThrough says all
-	now, _ := covcache.Scan(shadow, l) // ShadowWith just read each file of it
+	now, _ := mapTree(l, c, root, shadow) // ShadowWith just read each file of it
 	// an unseen file through standing lines (#920)
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(l, c, root, files))
 	if all {

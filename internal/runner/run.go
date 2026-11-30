@@ -133,10 +133,13 @@ func (c *Config) duration(k, v string, def time.Duration) time.Duration {
 // started at its first lookup: the toolchain fingerprint runs once per
 // check.
 type OutcomeCache struct {
-	Lang lang.Language
-	Root string
-	once sync.Once
-	c    *outcomes.Check
+	Lang        lang.Language
+	Root        string
+	once        sync.Once
+	c           *outcomes.Check
+	printed     sync.Once
+	fingerprint []byte // the toolchain fingerprint's stdout
+	ran         bool   // it ran (outcomes.Fingerprinted)
 }
 
 // Start starts the cache; nil outside a check.
@@ -145,11 +148,41 @@ func (oc *OutcomeCache) Start(c Config) *outcomes.Check {
 		return nil
 	}
 	oc.once.Do(func() {
-		oc.c = outcomes.Start(c.Cache, oc.Lang, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, func(argv []string) ([]byte, int, bool, error) {
+		oc.fingerprinted(c)
+		oc.c = outcomes.StartWith(c.Cache, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, oc.fingerprint, oc.ran)
+	})
+	return oc.c
+}
+
+// Toolchain fingerprints the check's toolchain for the coverage map
+// (#967): its stdout, compared whole, never read; empty without a
+// fingerprint, or when it fails.
+func (oc *OutcomeCache) Toolchain(c Config) string {
+	oc.fingerprinted(c)
+	if !oc.ran {
+		return ""
+	}
+	return string(oc.fingerprint)
+}
+
+// MapToolchain is the toolchain a coverage map of root is built with
+// (#967): the check's, else (a checkpoint) its own fingerprint's, so
+// both agree on the maps they share.
+func MapToolchain(l lang.Language, c Config, root string) string {
+	oc := c.Outcomes
+	if oc == nil {
+		oc = &OutcomeCache{Lang: l, Root: root}
+	}
+	return oc.Toolchain(c)
+}
+
+// fingerprinted runs the toolchain fingerprint once per check (#967).
+func (oc *OutcomeCache) fingerprinted(c Config) {
+	oc.printed.Do(func() {
+		oc.fingerprint, oc.ran = outcomes.Fingerprinted(oc.Lang, func(argv []string) ([]byte, int, bool, error) {
 			return c.Run(oc.Root, c.TestTimeout, argv)
 		})
 	})
-	return oc.c
 }
 
 // Alone keeps other mutant runs out while a timed-out one runs again (#397).
@@ -340,6 +373,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	if err != nil {
 		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
+	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
 	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), units...) // never the caller's array
 	if !all {

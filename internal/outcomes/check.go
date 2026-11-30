@@ -13,14 +13,29 @@ type Check struct {
 // uncached, when the adapter has no fingerprint, it fails or the tree
 // can't be read.
 func Start(cache string, adapter any, base Run, run func(argv []string) (stdout []byte, exit int, timedOut bool, err error)) *Check {
+	fingerprint, ran := Fingerprinted(adapter, run)
+	return StartWith(cache, base, fingerprint, ran)
+}
+
+// Fingerprinted runs the adapter's toolchain fingerprint with run: its
+// stdout, and whether it ran: not without a Fingerprinter, or when it
+// fails (#967).
+func Fingerprinted(adapter any, run func(argv []string) (stdout []byte, exit int, timedOut bool, err error)) ([]byte, bool) {
 	f, ok := adapter.(Fingerprinter)
 	if !ok {
-		return nil
+		return nil, false
 	}
 	fingerprint, exit, timedOut, err := run(f.Fingerprint())
+	return fingerprint, err == nil && exit == 0 && !timedOut
+}
+
+// StartWith is Start with the fingerprint already run: its stdout, and
+// whether the run succeeded (#967). nil when it didn't or the tree can't
+// be read.
+func StartWith(cache string, base Run, fingerprint []byte, ran bool) *Check {
 	tree, scanErr := Scan(base.Root)
 	dir, dirErr := Dir(cache)
-	if err != nil || exit != 0 || timedOut || scanErr != nil || dirErr != nil {
+	if !ran || scanErr != nil || dirErr != nil {
 		return nil
 	}
 	base.Tree, base.Fingerprint = tree, string(fingerprint)

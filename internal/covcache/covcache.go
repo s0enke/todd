@@ -27,6 +27,9 @@ type Tree struct {
 	Shapes map[string]lang.Shape
 	Tests  map[string]TestFile
 	Decls  map[string][]lang.Decl // a production file's declarations, if the adapter can split them (#720)
+	// Toolchain fingerprints the toolchain that runs the tree's tests
+	// (#967); empty without one.
+	Toolchain string
 }
 
 // TestFile is a test file as its tests and the rest see it (#227).
@@ -210,10 +213,11 @@ func Write(root, name string, c any) error {
 // told, rebuilds the map (#192). A changed file a copy may run unseen
 // re-runs the units covering its lines, its own and those of the lines
 // standing gives for them (#696, #920, Q105); with none, nothing. Without
-// a standing answer the map is rebuilt.
+// a standing answer the map is rebuilt, as it is when another toolchain
+// built it (#967).
 func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
 	whole, dirs, changed, tests, all := changes(c, now)
-	if all {
+	if all || c.Tree.Toolchain != now.Toolchain {
 		return nil, true
 	}
 	known := map[[2]string]bool{}
