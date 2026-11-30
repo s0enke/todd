@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // Since is the base a check of the project at root finds its changes
@@ -61,6 +62,23 @@ func (r Record) Restored(root, file, content string) bool {
 	}
 	for _, name := range r.Changed(root) {
 		if name != file {
+			return false
+		}
+	}
+	return true
+}
+
+// TestsSame says whether root's test files are the record's: none of them
+// differs from it, as Changed counts them (#643).
+func (r Record) TestsSame(l Classifier, root string) bool {
+	return TestsSame(l, r, root)
+}
+
+// TestsSame says whether root's test files are those of b, the base Since
+// picks: none of them is in b's Changed (#643).
+func TestsSame(l Classifier, b cycle.Base, root string) bool {
+	for _, name := range b.Changed(root) {
+		if l.Classify(name) == lang.Test {
 			return false
 		}
 	}

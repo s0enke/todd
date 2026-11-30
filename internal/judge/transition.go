@@ -15,6 +15,8 @@ type State struct {
 	Cause  string             // why the result is amber
 	Units  map[[2]string]bool // whether each unit (package, test) passed; one not run is absent
 	Dirty  map[[2]string]bool // the units of the dirty tests' run (Q59): a test edit's red step, not a break (#755)
+	// TestsAtLastGreen: every test file is the last green's (#643).
+	TestsAtLastGreen bool
 }
 
 // Next is what Transition asks for after it.
@@ -63,11 +65,16 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Allowed("red", after))
 	case lang.Amber:
 		switch {
+		case after.Result == lang.Green && after.TestsAtLastGreen: // back from broken code: a refactor (#643)
+			return Outcome{Next: RefactorCheck}
 		case after.Result == lang.Green:
 			return final(Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"))
 		case noRed(after.Cause):
 			return final(Denied("amber/"+after.Cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion"))
 		}
+		return final(Allowed("amber", after))
+	}
+	if after.Cause == "compile-error" { // a refactor may pass through broken code (#643)
 		return final(Allowed("amber", after))
 	}
 	if after.Result != lang.Green {

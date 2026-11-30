@@ -11,3 +11,6 @@ steps:
   - file: calc.toy
     old: "\techo 42\n"
     new: "\tif true\n\techo 42\n"
+  - file: calc.toy
+    old: "\tif true\n\techo 42\n"
+    new: "\techo 42\n"

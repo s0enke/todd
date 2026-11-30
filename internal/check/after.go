@@ -10,9 +10,15 @@ import (
 )
 
 func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
+	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
+		after.TestsAtLastGreen = r.TestsSame(l, root)
+	}
 	o := transition(l, c, root, lang.Production, before, after)
 	if o.Next == judge.Final {
 		return o.Verdict
+	}
+	if o.Next == judge.RefactorCheck { // back from broken code too (#643): a refactor against the last green
+		green = true
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
