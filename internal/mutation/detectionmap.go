@@ -99,7 +99,8 @@ func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check
 	if len(miss) > 0 {
 		var detected []lang.Mutant
 		both := func(b []byte) ([]lang.Mutant, error) {
-			detected, _ = l.ParseMutation(b) // the report ParseSurvivors reads
+			d, _ := l.ParseMutation(b) // the report ParseSurvivors reads
+			detected = append(detected, d...)
 			return mutator.ParseSurvivors(b)
 		}
 		set, problem := Set(l, mutator, c, both, root, pkg, mutated, miss)
