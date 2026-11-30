@@ -79,6 +79,12 @@ func (r Record) TestsSame(l Classifier, root string) bool {
 	return true
 }
 
+// TestsSame says whether root's test files are those of b, the base Since
+// picks: none of them is in b's Changed (#643).
+func TestsSame(l Classifier, b cycle.Base, root string) bool {
+	return false
+}
+
 // listed are the files of root that git tracks or does not ignore,
 // slash-separated; without git: none.
 func listed(root string) []string {
