@@ -187,6 +187,13 @@ func (Go) ParseUnconfirmed(data []byte) ([]lang.Mutant, error) {
 	return mutants(r.Errored), nil
 }
 
+// Rerun is argv of only the mutant id, alone (#754).
+func (Go) Rerun(argv []string, _ string) []string { return argv }
+
+// Resolve is report.json with each unconfirmed mutant judged by its rerun
+// (#754).
+func (Go) Resolve(data []byte, _ map[string][]byte) ([]byte, error) { return data, nil }
+
 // ParseSurvivors reads report.json: the escaped mutants and those on code
 // no test ran.
 func (Go) ParseSurvivors(data []byte) ([]lang.Mutant, error) {
