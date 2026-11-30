@@ -113,10 +113,15 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 }
 
 // DirtyTests names the tests in every test file that differs from b
-// or is new (Q59), with files (relative path -> content) set.
+// or is new (Q59), with files (relative path -> content) set; only test
+// files, as l classifies them, name tests (#966).
 func DirtyTests(l lang.Language, root string, b cycle.Base, files map[string]string) []string {
 	changed := cycle.ChangedSince(l, root, b, lang.Test)
-	maps.Copy(changed, files)
+	for f, content := range files {
+		if l.Classify(f) == lang.Test {
+			changed[f] = content
+		}
+	}
 	var names []string
 	for _, content := range changed {
 		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
