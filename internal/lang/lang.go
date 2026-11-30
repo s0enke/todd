@@ -135,6 +135,17 @@ type DiffMutator interface {
 	TestsDiffMutation(dir string, tests []string, limit time.Duration) (argv []string, report string)
 }
 
+// FuncsDiffMutator is a DiffMutator whose diff mode can also narrow to some
+// functions (#754): a shard of the functions holding a package's changed
+// lines. nil funcs is the diff mode of the whole package.
+type FuncsDiffMutator interface {
+	// DiffMutationOf is DiffMutation of the changed lines in funcs only.
+	DiffMutationOf(dir string, funcs []string) (argv []string, report string)
+	// TestsDiffMutationOf is TestsDiffMutation of the changed lines in
+	// funcs only.
+	TestsDiffMutationOf(dir string, funcs, tests []string, limit time.Duration) (argv []string, report string)
+}
+
 // TestsMutator is an adapter whose mutation tool can run only some tests
 // against each mutant, with a per-mutant limit todd sets (#497).
 type TestsMutator interface {

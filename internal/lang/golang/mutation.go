@@ -97,6 +97,15 @@ func (Go) TestsDiffMutation(dir string, tests []string, limit time.Duration) (ar
 	return append(argv, "--git-diff-lines", "--git-diff-base=HEAD", "./"+filepath.ToSlash(dir)), "report.json"
 }
 
+// DiffMutationOf is DiffMutation of the changed lines in funcs only (#754).
+func (g Go) DiffMutationOf(dir string, _ []string) ([]string, string) { return g.DiffMutation(dir) }
+
+// TestsDiffMutationOf is TestsDiffMutation of the changed lines in funcs
+// only (#754).
+func (g Go) TestsDiffMutationOf(dir string, _, tests []string, limit time.Duration) ([]string, string) {
+	return g.TestsDiffMutation(dir, tests, limit)
+}
+
 // testsFlags are mutagoRun's flags to run only tests against each mutant,
 // each run stopped after limit.
 func testsFlags(tests []string, limit time.Duration) []string {
