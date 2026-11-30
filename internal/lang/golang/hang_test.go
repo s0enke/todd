@@ -11,9 +11,9 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// A mutant that makes the tests hang is stopped at the limit and counts as
-// detected (#12): without i++ Mul loops forever. A real run of the pinned
-// tool.
+// A mutant that makes the tests hang is stopped at the limit (#12): without
+// i++ Mul loops forever. Its run told nothing, so it is unconfirmed, for a
+// rerun alone (#754), not killed. A real run of the pinned tool.
 func TestTestsMutationHangingMutantDetected(t *testing.T) {
 	t.Setenv("GOFLAGS", "") // not the flags of the run around this test
 	t.Setenv("GOCOVERDIR", "")
@@ -38,9 +38,9 @@ func TestTestsMutationHangingMutantDetected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	killed, err := Go{}.ParseMutation(data)
+	unconfirmed, err := Go{}.ParseUnconfirmed(data)
 
-	if err != nil || !slices.ContainsFunc(killed, func(m lang.Mutant) bool { return m.Line == 8 && m.Mutator == "statement/remove" }) {
-		t.Errorf("killed %v (%v), want i++'s removal on line 8", killed, err)
+	if err != nil || !slices.ContainsFunc(unconfirmed, func(m lang.Mutant) bool { return m.Line == 8 && m.Mutator == "statement/remove" }) {
+		t.Errorf("unconfirmed %v (%v), want i++'s removal on line 8", unconfirmed, err)
 	}
 }
