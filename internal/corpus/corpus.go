@@ -101,6 +101,39 @@ func FixturePath(dir, language, id string) string {
 	return filepath.Join(dir, language, "fixtures", id+".yaml")
 }
 
+// Fixtures are the ids of the scenarios with a fixture in a language, in
+// order (#933).
+func Fixtures(dir, language string) ([]string, error) {
+	root := filepath.Join(dir, language, "fixtures")
+	var ids []string
+	err := filepath.Walk(root, func(path string, _ os.FileInfo, err error) error {
+		if filepath.Ext(path) != ".yaml" { // an unreadable root or dir: its error
+			return err
+		}
+		rel, _ := filepath.Rel(root, path) // path is below root
+		ids = append(ids, filepath.ToSlash(strings.TrimSuffix(rel, ".yaml")))
+		return nil
+	})
+	return ids, err
+}
+
+// ScenarioFixtures are a language's fixtures, as Fixtures, with an error
+// naming every one without a catalogue scenario (#933).
+func ScenarioFixtures(dir, language string) ([]string, error) {
+	ids, err := Fixtures(dir, language)
+	catalogue, _, _ := Catalogue(dir) // unreadable: no scenario, every fixture an orphan
+	var orphans []string
+	for _, id := range ids {
+		if _, ok := catalogue[id]; !ok {
+			orphans = append(orphans, id)
+		}
+	}
+	if len(orphans) > 0 {
+		return ids, fmt.Errorf("fixtures without a catalogue scenario: %s", strings.Join(orphans, ", "))
+	}
+	return ids, err
+}
+
 // AppliesTo: a scenario without languages applies to every language.
 func (sc Scenario) AppliesTo(language string) bool {
 	return len(sc.Languages) == 0 || slices.Contains(sc.Languages, language)
