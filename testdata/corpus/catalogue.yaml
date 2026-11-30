@@ -605,10 +605,10 @@ refactor-prod/extract-class-in-steps:
     - {kind: edit, does: use the new type in the function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/move-function-to-file:
-  intent: move a function to another file of the package by hand, the step in between does not compile, so it is denied; moves go through a refactoring tool (#96, #221)
+  intent: move a function to another file of the package by hand, the step in between does not compile, which a refactor may pass through (#643; before it, moves went through a refactoring tool, #96, #221)
   languages: [go]
   steps:
-    - {kind: edit, does: add the function to a new file, expect: deny, cause: refactor-breaks-tests, after: green}
+    - {kind: edit, does: add the function to a new file, expect: allow, cause: amber, after: amber/compile-error}
 
 refactor-prod/logic-change:
   intent: a refactor that changes what the function computes
