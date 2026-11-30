@@ -83,15 +83,16 @@ func mutagoArgv(dir string, funcs []string, flags ...string) []string {
 type report struct{ Killed, Escaped, NotCovered, Errored []entry }
 
 // read reads report.json. A mutant the tool errored on was neither killed
-// nor survived (mutago under -cover, #809): an error names each, so a gate
-// fails closed (Q101). Skipped mutants, those that do not compile, are not
-// read.
+// nor survived: its run told nothing, so it is unconfirmed (#754). A report
+// whose every mutant errored names each in an error, so a gate fails closed
+// (Q101): a broken wrapper, or mutago under -cover (#809). Skipped mutants,
+// those that do not compile, are not read.
 func read(data []byte) (report, error) {
 	var r report
 	if err := json.Unmarshal(data, &r); err != nil {
 		return r, err
 	}
-	if len(r.Errored) > 0 {
+	if len(r.Errored) > 0 && len(r.Killed) == 0 && len(r.Escaped) == 0 && len(r.NotCovered) == 0 {
 		var names []string
 		for _, m := range mutants(r.Errored) {
 			names = append(names, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
@@ -139,7 +140,13 @@ func (Go) ParseMutation(data []byte) ([]lang.Mutant, error) {
 
 // ParseUnconfirmed reads report.json: the mutants whose run told nothing
 // (#754).
-func (Go) ParseUnconfirmed([]byte) ([]lang.Mutant, error) { return nil, nil }
+func (Go) ParseUnconfirmed(data []byte) ([]lang.Mutant, error) {
+	r, err := read(data)
+	if err != nil {
+		return nil, err
+	}
+	return mutants(r.Errored), nil
+}
 
 // ParseSurvivors reads report.json: the escaped mutants and those on code
 // no test ran.

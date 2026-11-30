@@ -40,4 +40,7 @@ func TestParseUnconfirmed(t *testing.T) {
 	if _, err := (Go{}).ParseUnconfirmed([]byte("{" + errored + "}")); err == nil || !strings.Contains(err.Error(), "calc.go:6 numbers/incrementer") {
 		t.Errorf("every mutant errored: error %v, want one naming calc.go:6 numbers/incrementer", err)
 	}
+	if got, err := (Go{}).ParseUnconfirmed([]byte(`{}`)); err != nil || len(got) != 0 {
+		t.Errorf("no mutants: ParseUnconfirmed = %+v, %v; want none, no error", got, err)
+	}
 }
