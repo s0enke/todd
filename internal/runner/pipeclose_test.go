@@ -49,7 +49,9 @@ func pipeWriterChild(dir string) {
 		_, err := os.Stdout.Write([]byte("late\n"))
 		result = strconv.FormatBool(errors.Is(err, syscall.EPIPE))
 	}
-	_ = os.WriteFile(filepath.Join(dir, "result"), []byte(result), 0o644)
+	// whole or not there: the test reads it once it exists
+	_ = os.WriteFile(filepath.Join(dir, "result.tmp"), []byte(result), 0o644)
+	_ = os.Rename(filepath.Join(dir, "result.tmp"), filepath.Join(dir, "result"))
 	os.Exit(0)
 }
 
