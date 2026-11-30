@@ -105,33 +105,63 @@ func UnitOf(by map[lang.Mutant][2]string) func(lang.Mutant) []lang.Unit {
 // Set is the mutants parse reads from the report of mutator's mutation
 // run on the production files of package pkg in a shadow copy of root
 // (with files set) for l, which mutator may wrap (#477); only the
-// functions funcs unless nil. The report
-// goes through the check's outcome cache: a call stored before does not
-// run again; a call is stored only once its report reads, so a timeout, a
-// failure or an unreadable report runs again (#350, Q74).
+// functions funcs unless nil. For a lang.Resolver the functions split
+// across up to GOMAXPROCS runs at once (#754): a load timeout there only
+// costs a rerun alone, it never fakes a kill (Q106); the reruns start once
+// every run ended. Each run's report goes through the check's outcome
+// cache: a call stored before does not run again; a call is stored only
+// once its report reads, so a timeout, a failure or an unreadable report
+// runs again (#350, Q74).
 func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
-	command := func(func([]lang.Unit) time.Duration) []string {
-		argv, _ := mutator.Mutation(pkg, funcs)
-		return argv
+	procs := runtime.GOMAXPROCS(0)
+	if _, ok := l.(lang.Resolver); !ok {
+		procs = 1 // one run: a timeout under load would count as a kill (Q106)
 	}
-	if b, ok := oc.Report(files, command); ok {
-		c.LogLine("store hit", "store", "report", "argv", command(nil)) // the hit rate (#698)
-		return Parse(parse, b)
+	shards := shardsOf(funcs, procs)
+	command := func(funcs []string) outcomes.Command {
+		return func(func([]lang.Unit) time.Duration) []string {
+			argv, _ := mutator.Mutation(pkg, funcs)
+			return argv
+		}
 	}
-	b, problem := Report(l, mutator, c, root, pkg, files, funcs)
-	if problem == "" {
-		b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b)
+	set := map[lang.Mutant]bool{}
+	var run []int
+	for i, s := range shards {
+		b, ok := oc.Report(files, command(s))
+		if !ok {
+			run = append(run, i)
+			continue
+		}
+		c.LogLine("store hit", "store", "report", "argv", command(s)(nil)) // the hit rate (#698)
+		more, problem := Parse(parse, b)
+		if problem != "" {
+			return nil, problem
+		}
+		maps.Copy(set, more)
 	}
-	if problem != "" {
-		return nil, problem
+	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
+	runner.Parallel(len(run), len(run), func(j int) {
+		i := run[j]
+		reports[i], problems[i] = Report(l, mutator, c, root, pkg, files, shards[i])
+	})
+	for _, i := range run {
+		b, problem := reports[i], problems[i]
+		if problem == "" {
+			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b)
+		}
+		if problem != "" {
+			return nil, problem
+		}
+		more, problem := Parse(parse, b)
+		if problem != "" {
+			return nil, problem
+		}
+		oc.PutReport(files, command(shards[i]), b)
+		maps.Copy(set, more)
 	}
-	set, problem := Parse(parse, b)
-	if problem == "" {
-		oc.PutReport(files, command, b)
-	}
-	return set, problem
+	return set, ""
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a

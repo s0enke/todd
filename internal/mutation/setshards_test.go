@@ -92,6 +92,12 @@ func TestSetShardsFunctions(t *testing.T) {
 		t.Errorf("rerun of U: %q, want its shard's run %q", reran, want)
 	}
 
+	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+	unreadable := func([]byte) ([]lang.Mutant, error) { return nil, fmt.Errorf("unreadable") }
+	if _, problem := Set(l, tool, c, unreadable, root, ".", nil, funcs); problem != "todd could not read the mutation report (unreadable)" {
+		t.Errorf("a stored report that does not read: problem %q", problem)
+	}
+
 	one := filepath.Join(t.TempDir(), "runs")
 	c.Outcomes = nil
 	if _, problem := Set(fingerprinted{}, funcsRun{runs: one}, c, func([]byte) ([]lang.Mutant, error) { return nil, nil }, root, ".", nil, funcs); problem != "" {
