@@ -120,7 +120,18 @@ func Fixtures(dir, language string) ([]string, error) {
 // ScenarioFixtures are a language's fixtures, as Fixtures, with an error
 // naming every one without a catalogue scenario (#933).
 func ScenarioFixtures(dir, language string) ([]string, error) {
-	return nil, nil
+	ids, err := Fixtures(dir, language)
+	catalogue, _, _ := Catalogue(dir) // unreadable: no scenario, every fixture an orphan
+	var orphans []string
+	for _, id := range ids {
+		if _, ok := catalogue[id]; !ok {
+			orphans = append(orphans, id)
+		}
+	}
+	if len(orphans) > 0 {
+		return ids, fmt.Errorf("fixtures without a catalogue scenario: %s", strings.Join(orphans, ", "))
+	}
+	return ids, err
 }
 
 // AppliesTo: a scenario without languages applies to every language.
