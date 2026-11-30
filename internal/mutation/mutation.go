@@ -141,6 +141,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		}
 		maps.Copy(set, more)
 	}
+	c.LogLine("pass 1 run", "package", pkg, "shards", len(shards), "stored", len(shards)-len(run), "whole", funcs == nil)
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
@@ -149,6 +150,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	for _, i := range run {
 		b, problem := reports[i], problems[i]
 		if problem == "" {
+			logPassOne(l, mutator, c, b)
 			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b)
 		}
 		if problem != "" {
@@ -219,12 +221,36 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 			return nil, problem
 		}
 		reruns[m.ID] = rb
+		isM := func(x lang.Mutant) bool { return x.ID == m.ID }
+		survived, _ := l.ParseSurvivors(rb) // errored alone: an error, neither
+		killed, _ := l.ParseMutation(rb)
+		s, k := slices.ContainsFunc(survived, isM), slices.ContainsFunc(killed, isM)
+		c.LogLine("pass 1 rerun", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "detected", !s, "timed out", !s && !k)
 	}
 	out, err := r.Resolve(b, reruns)
 	if err != nil {
 		return nil, "todd could not resolve the unconfirmed mutants (" + err.Error() + ")"
 	}
 	return out, ""
+}
+
+// logPassOne logs each mutant of a fresh pass-one report b of a
+// lang.Resolver: killed, survived or unconfirmed (#754). Other adapters'
+// reports fold a timeout into killed, and a listing ran no test: they log
+// none.
+func logPassOne(l, mutator lang.Language, c runner.Config, b []byte) {
+	r, ok := l.(lang.Resolver)
+	if _, listed := mutator.(listing); !ok || listed {
+		return
+	}
+	killed, _ := l.ParseMutation(b) // unreadable: Parse names it
+	survived, _ := l.ParseSurvivors(b)
+	unconfirmed, _ := r.ParseUnconfirmed(b)
+	for outcome, ms := range map[string][]lang.Mutant{"killed": killed, "survived": survived, "unconfirmed": unconfirmed} {
+		for _, m := range ms {
+			c.LogLine("pass 1 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "outcome", outcome)
+		}
+	}
 }
 
 // shardsOf splits funcs across at most n mutation runs, round robin
