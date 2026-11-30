@@ -1,6 +1,7 @@
 package judge
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"testing"
@@ -10,7 +11,9 @@ import (
 
 // A production edit that takes a green tree off green names the units that
 // failed after it, sorted, MaxListed of them and how many more (#601), from
-// the after state's results; with none failing, its cause.
+// the after state's results; with none failing, its cause. Broken code
+// that no test ran, amber/compile-error, is allowed (#643): a refactor may
+// pass through it.
 func TestRefactorBreaksTestsNamesThem(t *testing.T) {
 	failing := func(n int) map[[2]string]bool {
 		units := map[[2]string]bool{{"calc", "TestOk"}: true}
@@ -30,23 +33,25 @@ func TestRefactorBreaksTestsNamesThem(t *testing.T) {
 		name   string
 		after  State
 		reason string
+		cause  string // refactor-breaks-tests if empty
 	}{
 		{"two fail", State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestB"}: false, {"calc", "TestA"}: false, {"calc", "TestOk"}: true}},
-			"after this edit calc TestA, calc TestB fail: a refactor must keep them passing"},
+			"after this edit calc TestA, calc TestB fail: a refactor must keep them passing", ""},
 		{"as many as listed", State{Result: lang.Red, Units: failing(MaxListed)},
-			"after this edit " + tests(MaxListed) + " fail: a refactor must keep them passing"},
+			"after this edit " + tests(MaxListed) + " fail: a refactor must keep them passing", ""},
 		{"more than listed", State{Result: lang.Red, Units: failing(MaxListed + 1)},
-			"after this edit " + tests(MaxListed) + " and 1 more fail: a refactor must keep them passing"},
+			"after this edit " + tests(MaxListed) + " and 1 more fail: a refactor must keep them passing", ""},
 		{"timeout, no unit", State{Result: lang.Amber, Cause: "timeout"},
-			"after this edit the tests are not green (amber/timeout): a refactor must keep them passing"},
+			"after this edit the tests are not green (amber/timeout): a refactor must keep them passing", ""},
 		{"a package does not build", State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"calc", ""}: false}},
-			"after this edit calc (its tests do not build) fail (amber/compile-error): a refactor must keep them passing"},
+			"", "amber"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			o := Transition(lang.Production, State{Result: lang.Green}, tc.after)
 
-			if o.Verdict.Cause != "refactor-breaks-tests" || o.Verdict.Reason != tc.reason {
-				t.Errorf("got %s: %s\nwant refactor-breaks-tests: %s", o.Verdict.Cause, o.Verdict.Reason, tc.reason)
+			cause := cmp.Or(tc.cause, "refactor-breaks-tests")
+			if o.Verdict.Cause != cause || o.Verdict.Reason != tc.reason {
+				t.Errorf("got %s: %s\nwant %s: %s", o.Verdict.Cause, o.Verdict.Reason, cause, tc.reason)
 			}
 		})
 	}
