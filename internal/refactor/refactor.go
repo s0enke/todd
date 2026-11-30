@@ -83,8 +83,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 		return testOnlyRefactor(l, c, root, file, content) // what they ran is elsewhere (#484)
 	}
 	// The tests after the edit first (#185): a mutant they detect is not
-	// lost, so the tests before it run only on the functions holding the
-	// rest, if any.
+	// lost, so only the rest, if any, run before it, each alone (#960).
 	run := l
 	if funcs != nil {
 		run = mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
@@ -125,38 +124,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 	if len(missed) == 0 {
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	lines := map[string]map[int]bool{} // file -> lines of missed mutants
-	for m := range missed {
-		f := filepath.Clean(m.File)
-		if lines[f] == nil {
-			lines[f] = map[int]bool{}
-		}
-		lines[f][m.Line] = true
-	}
-	var holding []string
-	for f, ls := range lines {
-		src, err := os.ReadFile(filepath.Join(root, f))
-		if err != nil {
-			return judge.Denied("todd-error", "todd could not read "+f+" ("+err.Error()+")")
-		}
-		names, err := l.ChangedFuncs(src, ls)
-		if err != nil {
-			return judge.Denied("todd-error", "todd could not read "+f+" ("+err.Error()+")")
-		}
-		if names == nil { // a mutant outside any function: the whole package
-			holding = nil
-			break
-		}
-		holding = append(holding, names...)
-	}
-	run = l
-	if holding != nil {
-		run = mutation.TestsRunning(l, c, root, pkg, file, content, holding)
-	}
-	was, problem := mutation.Set(l, run, c, l.ParseMutation, root, pkg, nil, holding)
-	if problem == "" {
-		was, problem = rerunLost(l, c, root, pkg, missed, was)
-	}
+	was, problem := rerunLost(l, c, root, pkg, missed, missed) // each alone, before the edit (Q89, #960)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -237,10 +205,13 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 
 // rerunLost is lost.Rerun through todd's own runs on root (#410): the
 // mutants a test edit lost run again with the package's tests, as mutago
-// counts a timeout as a kill. A map todd can't build has no tests, so
-// mutago's kills stand.
+// counts a timeout as a kill. A map todd can't build is its problem: with
+// no tests to run, every mutant would stay lost (#960).
 func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
-	cov, _ := runner.UnitsMap(l, c, root, nil)
+	cov, problem := runner.UnitsMap(l, c, root, nil)
+	if problem != "" {
+		return nil, problem
+	}
 	c.Confirm = true // a confirmation, alone (Q89, #549)
 	return lost.Rerun(missed, was, cov, pkg, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, root, nil, ms, units)
