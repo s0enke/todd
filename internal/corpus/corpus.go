@@ -101,6 +101,12 @@ func FixturePath(dir, language, id string) string {
 	return filepath.Join(dir, language, "fixtures", id+".yaml")
 }
 
+// Fixtures are the ids of the scenarios with a fixture in a language, in
+// order (#933).
+func Fixtures(dir, language string) ([]string, error) {
+	return nil, nil
+}
+
 // AppliesTo: a scenario without languages applies to every language.
 func (sc Scenario) AppliesTo(language string) bool {
 	return len(sc.Languages) == 0 || slices.Contains(sc.Languages, language)
