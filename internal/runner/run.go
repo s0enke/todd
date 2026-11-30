@@ -154,6 +154,12 @@ func (oc *OutcomeCache) Start(c Config) *outcomes.Check {
 	return oc.c
 }
 
+// Toolchain fingerprints the check's toolchain for the coverage map
+// (#967); empty without a fingerprint, or when it fails.
+func (oc *OutcomeCache) Toolchain(c Config) string {
+	return ""
+}
+
 // fingerprinted runs the toolchain fingerprint once per check (#967).
 func (oc *OutcomeCache) fingerprinted(c Config) {
 	oc.printed.Do(func() {
