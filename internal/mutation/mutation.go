@@ -197,8 +197,18 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 	return out, ""
 }
 
-// shardsOf splits funcs across at most n mutation runs (#754).
-func shardsOf(funcs []string, _ int) [][]string { return [][]string{funcs} }
+// shardsOf splits funcs across at most n mutation runs, round robin
+// (#754): each function in exactly one. The whole package (nil) is one run.
+func shardsOf(funcs []string, n int) [][]string {
+	if funcs == nil {
+		return [][]string{nil}
+	}
+	shards := make([][]string, min(n, len(funcs)))
+	for i, f := range funcs {
+		shards[i%len(shards)] = append(shards[i%len(shards)], f)
+	}
+	return shards
+}
 
 // rerunning is a language adapter whose mutation run is argv, writing
 // report.
