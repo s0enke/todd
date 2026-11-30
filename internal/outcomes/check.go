@@ -18,9 +18,16 @@ func Start(cache string, adapter any, base Run, run func(argv []string) (stdout 
 		return nil
 	}
 	fingerprint, exit, timedOut, err := run(f.Fingerprint())
+	return StartWith(cache, base, fingerprint, err == nil && exit == 0 && !timedOut)
+}
+
+// StartWith is Start with the fingerprint already run: its stdout, and
+// whether the run succeeded (#967). nil when it didn't or the tree can't
+// be read.
+func StartWith(cache string, base Run, fingerprint []byte, ran bool) *Check {
 	tree, scanErr := Scan(base.Root)
 	dir, dirErr := Dir(cache)
-	if err != nil || exit != 0 || timedOut || scanErr != nil || dirErr != nil {
+	if !ran || scanErr != nil || dirErr != nil {
 		return nil
 	}
 	base.Tree, base.Fingerprint = tree, string(fingerprint)
