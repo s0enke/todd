@@ -602,7 +602,7 @@ refactor-prod/extract-function-through-broken-code:
   intent: extract a function in two steps, the call first; the step in between does not build, and adding the function is a refactor (#643)
   # go: split (#963): Go's output (a call to a missing function is amber/compile-error) pinned by amber/missing-function's Go contract rows; the core's verdict by toy
   steps:
-    - {kind: edit, does: write the call to the function to extract, which does not build yet, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: write the call to the function to extract before it builds, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: add the extracted function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/extract-class-in-steps:
