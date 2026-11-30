@@ -19,6 +19,9 @@ import (
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
 func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	if r, ok := base.Load(root); ok && r.Restored(root, file, content) {
+		return judge.Allow("code-unchanged") // the last green again: nothing to judge (#957)
+	}
 	refresh := func() {
 		if cycle.CodeClean(l, root, c.Base) {
 			_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
