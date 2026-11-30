@@ -55,7 +55,16 @@ func (r Record) Changed(root string) []string {
 // Restored says whether root's tree, with file set to content, is the
 // record's: no file differs from it, as Changed counts them (#957).
 func (r Record) Restored(root, file, content string) bool {
-	return false
+	sum := sha256.Sum256([]byte(content))
+	if hex.EncodeToString(sum[:]) != r.Files[file] {
+		return false
+	}
+	for _, name := range r.Changed(root) {
+		if name != file {
+			return false
+		}
+	}
+	return true
 }
 
 // listed are the files of root that git tracks or does not ignore,
