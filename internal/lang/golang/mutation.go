@@ -98,12 +98,26 @@ func (Go) TestsDiffMutation(dir string, tests []string, limit time.Duration) (ar
 }
 
 // DiffMutationOf is DiffMutation of the changed lines in funcs only (#754).
-func (g Go) DiffMutationOf(dir string, _ []string) ([]string, string) { return g.DiffMutation(dir) }
+func (g Go) DiffMutationOf(dir string, funcs []string) ([]string, string) {
+	argv, report := g.DiffMutation(dir)
+	return matching(argv, funcs), report
+}
 
 // TestsDiffMutationOf is TestsDiffMutation of the changed lines in funcs
 // only (#754).
-func (g Go) TestsDiffMutationOf(dir string, _, tests []string, limit time.Duration) ([]string, string) {
-	return g.TestsDiffMutation(dir, tests, limit)
+func (g Go) TestsDiffMutationOf(dir string, funcs, tests []string, limit time.Duration) ([]string, string) {
+	argv, report := g.TestsDiffMutation(dir, tests, limit)
+	return matching(argv, funcs), report
+}
+
+// matching is argv, a mutagoRun call, mutating only funcs unless nil:
+// --match before the package dir, its last argument.
+func matching(argv, funcs []string) []string {
+	if funcs == nil {
+		return argv
+	}
+	out := append([]string{}, argv[:len(argv)-1]...)
+	return append(out, "--match=^("+strings.Join(funcs, "|")+")$", argv[len(argv)-1])
 }
 
 // testsFlags are mutagoRun's flags to run only tests against each mutant,
