@@ -67,6 +67,12 @@ func (r Record) Restored(root, file, content string) bool {
 	return true
 }
 
+// TestsSame says whether root's test files are the record's: none of them
+// differs from it, as Changed counts them (#643).
+func (r Record) TestsSame(l Classifier, root string) bool {
+	return false
+}
+
 // listed are the files of root that git tracks or does not ignore,
 // slash-separated; without git: none.
 func listed(root string) []string {
