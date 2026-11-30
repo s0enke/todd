@@ -10,11 +10,12 @@ import (
 
 var _ lang.Unconfirmer = Go{}
 
-// A mutant the tool errored on beside mutants it judged is unconfirmed
-// (#754): todd's wrapper timed it out, or the tool failed on it. It is
-// neither detected nor survived but listed for its rerun alone. A report
-// whose every mutant errored is still an error naming them (Q101): a broken
-// wrapper must not rerun the whole run.
+// A mutant the tool errored on after todd's wrapper ran (it has a diff) is
+// unconfirmed (#754): the wrapper timed it out, or failed. It is neither
+// detected nor survived but listed for its rerun alone, even if every
+// mutant errored: a hang in a small diff. One without a diff failed in the
+// tool before any test ran (mutago under -cover, #809): an error naming it
+// (Q101); a broken wrapper is mutagoRun's self-check's.
 func TestParseUnconfirmed(t *testing.T) {
 	errored := `"errored": [{"id": "u1", "mutator": {"mutatorName": "numbers/incrementer", "originalFilePath": "calc.go", "originalStartLine": 6}, "diff": "-a\n+b\n"}]`
 	for name, judged := range map[string]string{
@@ -37,8 +38,14 @@ func TestParseUnconfirmed(t *testing.T) {
 			}
 		}
 	}
-	if _, err := (Go{}).ParseUnconfirmed([]byte("{" + errored + "}")); err == nil || !strings.Contains(err.Error(), "calc.go:6 numbers/incrementer") {
-		t.Errorf("every mutant errored: error %v, want one naming calc.go:6 numbers/incrementer", err)
+	if got, err := (Go{}).ParseUnconfirmed([]byte("{" + errored + "}")); err != nil || len(got) != 1 || got[0].ID != "u1" {
+		t.Errorf("every mutant errored: ParseUnconfirmed = %+v, %v; want u1, no error", got, err)
+	}
+	failed := `{"killed": [{"id": "k1", "mutator": {"mutatorName": "branch/if", "originalFilePath": "calc.go", "originalStartLine": 3}}], "errored": [{"id": "f1", "mutator": {"mutatorName": "statement/remove", "originalFilePath": "calc.go", "originalStartLine": 9}}]}`
+	for read, parse := range map[string]func([]byte) ([]lang.Mutant, error){"ParseUnconfirmed": Go{}.ParseUnconfirmed, "ParseMutation": Go{}.ParseMutation, "ParseSurvivors": Go{}.ParseSurvivors} {
+		if _, err := parse([]byte(failed)); err == nil || !strings.Contains(err.Error(), "calc.go:9 statement/remove") {
+			t.Errorf("errored without a diff: %s error %v, want one naming calc.go:9 statement/remove", read, err)
+		}
 	}
 	if got, err := (Go{}).ParseUnconfirmed([]byte(`{}`)); err != nil || len(got) != 0 {
 		t.Errorf("no mutants: ParseUnconfirmed = %+v, %v; want none, no error", got, err)

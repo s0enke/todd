@@ -48,9 +48,11 @@ func TestWrapperTimesRerun(t *testing.T) {
 }
 
 // Resolve judges each unconfirmed mutant by its rerun's report (#754): one
-// a test killed or that errored again (a second timeout, Q77) is detected,
-// one that escaped survived. A rerun without its mutant is an error. The
-// rest of the report stays.
+// a test killed or that errored again after the wrapper ran (a diff: a
+// second timeout, Q77) is detected, one that escaped survived. A rerun
+// without its mutant, or one where the tool failed before the wrapper ran
+// (errored without a diff, #809), is an error. The rest of the report
+// stays.
 func TestResolve(t *testing.T) {
 	report := []byte(`{
 "killed": [{"id": "k1", "mutator": {"mutatorName": "branch/if", "originalFilePath": "calc.go", "originalStartLine": 3}}],
@@ -62,7 +64,7 @@ func TestResolve(t *testing.T) {
 ]}`)
 	reruns := map[string][]byte{
 		"u1": []byte(`{"killed": [{"id": "u1"}]}`),
-		"u2": []byte(`{"errored": [{"id": "u2"}]}`),
+		"u2": []byte(`{"errored": [{"id": "u2", "diff": "-a\n+b\n"}]}`),
 		"u3": []byte(`{"escaped": [{"id": "u3"}]}`),
 	}
 
@@ -86,6 +88,11 @@ func TestResolve(t *testing.T) {
 	if d, s, u := ids(Go{}.ParseMutation), ids(Go{}.ParseSurvivors), ids(Go{}.ParseUnconfirmed); !slices.Equal(d, []string{"k1", "u1", "u2"}) || !slices.Equal(s, []string{"e1", "u3"}) || u != nil {
 		t.Errorf("detected %q, survived %q, unconfirmed %q; want k1 u1 u2, e1 u3, none", d, s, u)
 	}
+	reruns["u2"] = []byte(`{"errored": [{"id": "u2"}]}`)
+	if _, err := (Go{}).Resolve(report, reruns); err == nil || !strings.Contains(err.Error(), "calc.go:6 branch/if") {
+		t.Errorf("a rerun that errored before the wrapper ran (no diff): error %v, want one naming calc.go:6 branch/if", err)
+	}
+	reruns["u2"] = []byte(`{"errored": [{"id": "u2", "diff": "-a\n+b\n"}]}`)
 	reruns["u3"] = []byte(`{"skipped": [{"id": "u3"}]}`)
 	if _, err := (Go{}).Resolve(report, reruns); err == nil || !strings.Contains(err.Error(), "calc.go:7 branch/if") {
 		t.Errorf("a rerun without its mutant: error %v, want one naming calc.go:7 branch/if", err)
