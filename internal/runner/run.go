@@ -373,7 +373,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	if err != nil {
 		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
-	now.Toolchain = MapToolchain(l, c, root) // another toolchain's map is stale (#967)
+	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
 	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), units...) // never the caller's array
 	if !all {
