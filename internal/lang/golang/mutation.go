@@ -32,8 +32,9 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // timed out (errored: todd reruns it alone). mutago's own limit is off: a
 // build is not the tests' time; TODD_MUTATION_TIMEOUT bounds the run. A
 // limit of 0 times the unmutated tests first, as mutago did, and gives each
-// mutant 1.5x that (Q56's factor), whole seconds rounded up; tests that do
-// not build or fail unmutated stop the run, naming the package.
+// mutant 1.5x that (Q56's factor), whole seconds rounded up; a limit of
+// alone, a rerun's, gives 2x that + 10 s (Q71's). Tests that do not build
+// or fail unmutated stop the run, naming the package.
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
@@ -50,14 +51,15 @@ cd "$2" || exit 3
 timeout -k 5 "$1" "$t/b" -test.run="$3" -test.paniconexit0 >&2
 case $? in 0) exit 1 ;; 124) exit 4 ;; *) exit 0 ;; esac
 EOF
-	if [ "$limit" = 0 ]; then
+	if [ "$limit" = 0 ] || [ "$limit" = alone ]; then
 		t=$(mktemp -d) || exit 3
 		go test -c -o "$t/b" "$dir" >&2 || { echo "todd: the tests of $dir do not build unmutated" >&2; exit 3; }
 		s=$(date +%s%N)
 		if [ -e "$t/b" ]; then
 			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
 		fi
-		limit=$(( ($(date +%s%N) - s) * 3 / 2000000000 + 1 ))
+		ns=$(( $(date +%s%N) - s ))
+		if [ "$limit" = alone ]; then limit=$(( ns * 2 / 1000000000 + 11 )); else limit=$(( ns * 3 / 2000000000 + 1 )); fi
 		rm -rf "$t"
 	fi
 	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
@@ -187,12 +189,58 @@ func (Go) ParseUnconfirmed(data []byte) ([]lang.Mutant, error) {
 	return mutants(r.Errored), nil
 }
 
-// Rerun is argv of only the mutant id, alone (#754).
-func (Go) Rerun(argv []string, _ string) []string { return argv }
+// Rerun is the mutation run argv of only the mutant id, by mutago's stable
+// id, before the package dir, argv's last argument (#754). A timed limit
+// becomes a rerun's (mutagoRun); todd's own is pass two's already (Q82).
+func (Go) Rerun(argv []string, id string) []string {
+	out := append([]string{}, argv[:len(argv)-1]...)
+	for i, a := range out {
+		if a == "--todd-limit=0" {
+			out[i] = "--todd-limit=alone"
+		}
+	}
+	return append(out, "--run-mutant-id="+id, argv[len(argv)-1])
+}
 
-// Resolve is report.json with each unconfirmed mutant judged by its rerun
-// (#754).
-func (Go) Resolve(data []byte, _ map[string][]byte) ([]byte, error) { return data, nil }
+// Resolve is report.json with each errored mutant judged by its rerun's
+// report (#754): killed, or errored again (a second timeout, Q77), moves it
+// to killed; escaped moves it to escaped; a rerun without it is an error.
+// The rest of the report stays; its stats are not recounted (todd reads
+// only the lists).
+func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	var lists struct{ Killed, Escaped, Errored []json.RawMessage }
+	_ = json.Unmarshal(data, &lists) // it read as doc
+	has := func(es []entry, id string) bool {
+		for _, e := range es {
+			if e.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+	for _, raw := range lists.Errored {
+		var e entry
+		_ = json.Unmarshal(raw, &e) // it read with the report
+		var rerun report
+		_ = json.Unmarshal(reruns[e.ID], &rerun) // unreadable: no verdict
+		switch {
+		case has(rerun.Escaped, e.ID):
+			lists.Escaped = append(lists.Escaped, raw)
+		case has(rerun.Killed, e.ID) || has(rerun.Errored, e.ID):
+			lists.Killed = append(lists.Killed, raw)
+		default:
+			return nil, fmt.Errorf("the rerun of %s:%d %s has no verdict", e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine, e.Mutator.MutatorName)
+		}
+	}
+	doc["killed"], _ = json.Marshal(lists.Killed)
+	doc["escaped"], _ = json.Marshal(lists.Escaped)
+	delete(doc, "errored")
+	return json.Marshal(doc)
+}
 
 // ParseSurvivors reads report.json: the escaped mutants and those on code
 // no test ran.
