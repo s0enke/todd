@@ -71,18 +71,18 @@ func (r Record) Restored(root, file, content string) bool {
 // TestsSame says whether root's test files are the record's: none of them
 // differs from it, as Changed counts them (#643).
 func (r Record) TestsSame(l Classifier, root string) bool {
-	for _, name := range r.Changed(root) {
-		if l.Classify(name) == lang.Test {
-			return false
-		}
-	}
-	return true
+	return TestsSame(l, r, root)
 }
 
 // TestsSame says whether root's test files are those of b, the base Since
 // picks: none of them is in b's Changed (#643).
 func TestsSame(l Classifier, b cycle.Base, root string) bool {
-	return false
+	for _, name := range b.Changed(root) {
+		if l.Classify(name) == lang.Test {
+			return false
+		}
+	}
+	return true
 }
 
 // listed are the files of root that git tracks or does not ignore,
