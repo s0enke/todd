@@ -1,0 +1,11 @@
+# Toy has no missing-function build error (a call to one fails at run
+# time), so the first step is the call half-written: add without its
+# closing brace, which bash -n rejects.
+base: calc
+steps:
+  - file: calc.toy
+    old: "\techo $(($1 + $2))\n}\n"
+    new: "\techo $(sum $1 $2)\n"
+  - file: calc.toy
+    old: "\techo $(sum $1 $2)\n"
+    new: "\techo $(sum $1 $2)\n}\nsum() {\n\techo $(($1 + $2))\n}\n"
