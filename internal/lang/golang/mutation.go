@@ -22,29 +22,68 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // A line that only reads GOMAXPROCS is not mutated: any n < 1 only reads
 // it, so 0 -> -1 is a mutant no test can detect (#109; debt: a line
 // pattern, not the resolved call, Q73).
-const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml && GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
+//
+// Led by --todd-limit=<s> --todd-run=<regex>, mutago runs each mutant
+// through todd's wrapper, .todd-exec.sh (#754): mutago's own run folds a
+// timeout into killed (#410). The wrapper builds the mutant with an
+// overlay, runs the tests -test.run selects in the package dir (the last
+// argument) up to the limit, and tells mutago by exit code alone: 0 a test
+// failed (killed), 1 none did (escaped), 2 it does not build (skipped), 4
+// timed out (errored: todd reruns it alone). mutago's own limit is off: a
+// build is not the tests' time; TODD_MUTATION_TIMEOUT bounds the run. A
+// limit of 0 times the unmutated tests first, as mutago did, and gives each
+// mutant 1.5x that (Q56's factor), whole seconds rounded up; tests that do
+// not build or fail unmutated stop the run, naming the package.
+const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
+export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
+case $1 in --todd-limit=*)
+	limit=${1#--todd-limit=} run=${2#--todd-run=}
+	shift 2
+	for dir; do :; done
+	cat > .todd-exec.sh <<'EOF' || exit 3
+t=$(mktemp -d) || exit 3
+trap 'rm -rf "$t"' EXIT
+printf '{"Replace":{"%s":"%s"}}' "$(realpath "$MUTATE_ORIGINAL")" "$(realpath "$MUTATE_CHANGED")" > "$t/o.json" || exit 3
+go test -c -overlay="$t/o.json" -o "$t/b" "$2" >&2 || exit 2
+[ -e "$t/b" ] || exit 1
+cd "$2" || exit 3
+timeout -k 5 "$1" "$t/b" -test.run="$3" -test.paniconexit0 >&2
+case $? in 0) exit 1 ;; 124) exit 4 ;; *) exit 0 ;; esac
+EOF
+	if [ "$limit" = 0 ]; then
+		t=$(mktemp -d) || exit 3
+		go test -c -o "$t/b" "$dir" >&2 || { echo "todd: the tests of $dir do not build unmutated" >&2; exit 3; }
+		s=$(date +%s%N)
+		if [ -e "$t/b" ]; then
+			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
+		fi
+		limit=$(( ($(date +%s%N) - s) * 3 / 2000000000 + 1 ))
+		rm -rf "$t"
+	fi
+	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
+esac
+exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
 
 // Mutation runs mutago on the production files of the package in dir
 // (relative to the project root), only the functions funcs unless nil. The
 // target stays the package dir (#99). It writes report.json into the root.
-// Each mutant runs all tests of the package, so its timeout is 1.5x their
-// unmutated run, which mutago times first (Q56's factor): a timeout measured
-// on the affected tests was too short for the package's (#309). The whole
-// run stays under TODD_MUTATION_TIMEOUT.
+// Each mutant runs all tests of the package in todd's wrapper, so its limit
+// is 1.5x their unmutated run, timed first (Q56's factor): a timeout
+// measured on the affected tests was too short for the package's (#309).
+// The whole run stays under TODD_MUTATION_TIMEOUT.
 func (Go) Mutation(dir string, funcs []string) (argv []string, reportFile string) {
-	return mutagoArgv(dir, funcs, "--timeout-coefficient=1.5"), "report.json"
+	return mutagoArgv(dir, funcs, "--todd-limit=0", "--todd-run="), "report.json"
 }
 
 // DiffMutation is Mutation of only the lines `git diff HEAD` in the root
 // changes; the root needs a git repo whose HEAD is the base (#361).
 func (Go) DiffMutation(dir string) (argv []string, reportFile string) {
-	return []string{"sh", "-c", mutagoRun, "sh", "--timeout-coefficient=1.5", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
+	return []string{"sh", "-c", mutagoRun, "sh", "--todd-limit=0", "--todd-run=", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
 }
 
 // TestsMutation is Mutation with only tests run against each mutant (`go
-// test -run`), each run stopped after limit. mutago would time its limit on
-// the shorter run of only those tests, and it counts a timeout as killed
-// (#497).
+// test -run`), each run stopped after limit: todd's, as timing only those
+// tests would give a shorter one (#497).
 func (Go) TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, reportFile string) {
 	return mutagoArgv(dir, funcs, testsFlags(tests, limit)...), "report.json"
 }
@@ -56,10 +95,10 @@ func (Go) TestsDiffMutation(dir string, tests []string, limit time.Duration) (ar
 	return append(argv, "--git-diff-lines", "--git-diff-base=HEAD", "./"+filepath.ToSlash(dir)), "report.json"
 }
 
-// testsFlags are mutago's flags to run only tests against each mutant,
+// testsFlags are mutagoRun's flags to run only tests against each mutant,
 // each run stopped after limit.
 func testsFlags(tests []string, limit time.Duration) []string {
-	return []string{fmt.Sprintf("--exec-timeout=%d", int(limit.Seconds())), "--test-flags=-run=^(" + strings.Join(tests, "|") + ")$"}
+	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=^(" + strings.Join(tests, "|") + ")$"}
 }
 
 // MutantList lists the mutants Mutation would run, without running tests:
