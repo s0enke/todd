@@ -88,6 +88,11 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
+	// Once the run's processes are gone, a process outside its group may
+	// still hold its stdout or stderr: Wait closes them after pipeGrace
+	// (#940). Wait's ErrWaitDelay is a problem, never a pass, even after
+	// exit 0: output after the delay is lost.
+	cmd.WaitDelay = pipeGrace
 	// The run's fd 3: todd holds its write end until the run is done, so
 	// the run's group dies with todd, however todd ends (#934).
 	held, hold, err := os.Pipe()
@@ -179,6 +184,12 @@ func (e ErrTestCommand) Error() string {
 const watchdogGrace = 10 * time.Second
 
 const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
+
+// pipeGrace is how long Wait keeps a run's pipes open once its process
+// exited (#940): a second past killGrace, so a stopped run's group gets its
+// SIGKILL before the pipes close. Pinned by
+// TestRunWithinKillsTheGroupBeforeThePipesClose.
+const pipeGrace = killGrace + time.Second
 
 // groupWatch starts each run with a watcher in its group: once fd 3 ends,
 // as todd closes it after the run or dies, it kills the group, itself
