@@ -27,11 +27,11 @@ func (s toySelected) TestsMutation(dir string, funcs, tests []string, limit time
 }
 
 // A test edit's mutants run only the tests that ran their code (#497), on
-// the tree after the edit and, for the mutants that escape, before it:
-// test_add and test_add_again for add, never test_other, which ran only
-// its helper (toy's coverage run counts every function of the production
-// files as run). A weakened test_add lets add's mutants escape, so they
-// run again before the edit.
+// the tree after the edit: test_add and test_add_again for add, never
+// test_other, which ran only its helper (toy's coverage run counts every
+// function of the production files as run). A weakened test_add lets add's
+// mutants escape; before the edit they run alone (#960), in no mutation
+// run.
 func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 	calcTest := func(add string) string {
 		return ". ./calc.toy\ntest_add() {\n" + add + "\n}\ntest_other() {\n\t[ \"$(one)\" = 1 ]\n}\none() {\n\techo 1\n}\n"
@@ -47,7 +47,7 @@ func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 		// test_other runs no production code: toy's coverage run counts every
 		// production function as run by the changed tests.
 		{"after the edit", "calc_test.toy", calcTest("\t[ \"$(add 2 3)\" -eq 5 ]"), map[string]string{"add_test.toy": again}, []string{"test_add", "test_add_again"}, 0},
-		{"before the edit too", "calc_test.toy", weak, nil, []string{"test_add"}, 2},
+		{"before the edit too", "calc_test.toy", weak, nil, []string{"test_add"}, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
