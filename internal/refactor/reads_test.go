@@ -19,8 +19,8 @@ func headConfig() runner.Config {
 	return c
 }
 
-// A missed mutant's file that cannot be read is a todd error with the
-// read's own error.
+// A missed mutant whose file is gone is a todd error: its run before the
+// edit, alone (#960), cannot apply it.
 func TestOfMissedMutantFileGone(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
@@ -28,8 +28,8 @@ func TestOfMissedMutantFileGone(t *testing.T) {
 
 	got := Of(k, headConfig(), root, "calc_test.toy", toyReworded)
 
-	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, filepath.Join(root, "gone.toy")) {
-		t.Errorf("got %s %q (%s), want deny todd-error with the read of gone.toy", got.Verdict, got.Cause, got.Reason)
+	if want := "todd could not apply the mutant gone.toy:1 statement/remove (line 1 does not match the diff)"; got.Verdict != "deny" || got.Cause != "todd-error" || got.Reason != want {
+		t.Errorf("got %s %q (%s), want deny todd-error: %s", got.Verdict, got.Cause, got.Reason, want)
 	}
 }
 
