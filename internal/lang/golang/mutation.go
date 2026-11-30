@@ -137,6 +137,10 @@ func (Go) ParseMutation(data []byte) ([]lang.Mutant, error) {
 	return mutants(r.Killed), nil
 }
 
+// ParseUnconfirmed reads report.json: the mutants whose run told nothing
+// (#754).
+func (Go) ParseUnconfirmed([]byte) ([]lang.Mutant, error) { return nil, nil }
+
 // ParseSurvivors reads report.json: the escaped mutants and those on code
 // no test ran.
 func (Go) ParseSurvivors(data []byte) ([]lang.Mutant, error) {

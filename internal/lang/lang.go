@@ -143,6 +143,13 @@ type TestsMutator interface {
 	TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, report string)
 }
 
+// Unconfirmer is an adapter whose mutation report lists the mutants whose
+// run told nothing, a timeout or a tool error, for a rerun alone (#754).
+type Unconfirmer interface {
+	// ParseUnconfirmed reads the report: those mutants.
+	ParseUnconfirmed(report []byte) ([]Mutant, error)
+}
+
 // CrossTester is an adapter whose mutation run of a package can run tests
 // of other packages (#477): PHP's runs Codeception's suites. Without it, a
 // mutation run runs only the package's own tests (Go).
