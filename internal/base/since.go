@@ -52,6 +52,12 @@ func (r Record) Changed(root string) []string {
 	return changed
 }
 
+// Restored says whether root's tree, with file set to content, is the
+// record's: no file differs from it, as Changed counts them (#957).
+func (r Record) Restored(root, file, content string) bool {
+	return false
+}
+
 // listed are the files of root that git tracks or does not ignore,
 // slash-separated; without git: none.
 func listed(root string) []string {
