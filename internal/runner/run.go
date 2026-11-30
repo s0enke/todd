@@ -133,10 +133,13 @@ func (c *Config) duration(k, v string, def time.Duration) time.Duration {
 // started at its first lookup: the toolchain fingerprint runs once per
 // check.
 type OutcomeCache struct {
-	Lang lang.Language
-	Root string
-	once sync.Once
-	c    *outcomes.Check
+	Lang        lang.Language
+	Root        string
+	once        sync.Once
+	c           *outcomes.Check
+	printed     sync.Once
+	fingerprint []byte // the toolchain fingerprint's stdout
+	ran         bool   // it ran (outcomes.Fingerprinted)
 }
 
 // Start starts the cache; nil outside a check.
@@ -145,11 +148,19 @@ func (oc *OutcomeCache) Start(c Config) *outcomes.Check {
 		return nil
 	}
 	oc.once.Do(func() {
-		oc.c = outcomes.Start(c.Cache, oc.Lang, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, func(argv []string) ([]byte, int, bool, error) {
+		oc.fingerprinted(c)
+		oc.c = outcomes.StartWith(c.Cache, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, oc.fingerprint, oc.ran)
+	})
+	return oc.c
+}
+
+// fingerprinted runs the toolchain fingerprint once per check (#967).
+func (oc *OutcomeCache) fingerprinted(c Config) {
+	oc.printed.Do(func() {
+		oc.fingerprint, oc.ran = outcomes.Fingerprinted(oc.Lang, func(argv []string) ([]byte, int, bool, error) {
 			return c.Run(oc.Root, c.TestTimeout, argv)
 		})
 	})
-	return oc.c
 }
 
 // Alone keeps other mutant runs out while a timed-out one runs again (#397).
