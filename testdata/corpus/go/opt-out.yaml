@@ -7,3 +7,4 @@ over-implemented/embedded-copy-runs: "split (#791, Q105): Go's output pinned by 
 refactor-prod/unformatted-file: "split (#787): Go's statement lines pinned by golang TestStatementLinesUnformattedAndOneLine; the core's verdict by refactor-prod/add-untested-branch and refactor-prod/new-file-untested"
 refactor-prod/change-directive: "split (#787, Q105): Go's answer for the directive line pinned by contract/directive_test.go and standing TestStandingEmbedded; the core's verdict by refactor-prod/legacy-threshold-change"
 refactor-prod/rename-method-untested: "split (#787): Go's statement lines pinned by golang TestStatementLinesUnformattedAndOneLine; the core's verdict by refactor-prod/add-untested-branch and refactor-prod/new-file-untested"
+refactor-prod/extract-function-through-broken-code: "split (#963): Go's output (a call to a missing function is amber/compile-error) pinned by amber/missing-function's Go contract rows; the core's verdict by toy"

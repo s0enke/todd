@@ -596,8 +596,14 @@ refactor-prod/break-build-in-untested-code:
   # #643 amends #197's "a failed build is final" for production edits from green: into amber/compile-error only.
   steps:
     - {kind: edit, does: return a string from the unused int function, expect: allow, cause: amber, after: amber/compile-error}
-    # Pending: #643 needs a last-green record, and the scenario harness writes none for a green base (#963).
-    - {kind: edit, does: return the int again, expect: allow, cause: refactor, after: green, pending: "#963"}
+    - {kind: edit, does: return the int again, expect: allow, cause: refactor, after: green}
+
+refactor-prod/extract-function-through-broken-code:
+  intent: extract a function in two steps, the call first; the step in between does not build, and adding the function is a refactor (#643)
+  # go: split (#963): Go's output (a call to a missing function is amber/compile-error) pinned by amber/missing-function's Go contract rows; the core's verdict by toy
+  steps:
+    - {kind: edit, does: write the call to the function to extract before it builds, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the extracted function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/extract-class-in-steps:
   intent: extract a type in two steps, it is unused in between
@@ -606,10 +612,10 @@ refactor-prod/extract-class-in-steps:
     - {kind: edit, does: use the new type in the function, expect: allow, cause: refactor, after: green}
 
 refactor-prod/move-function-to-file:
-  intent: move a function to another file of the package by hand, the step in between does not compile, so it is denied; moves go through a refactoring tool (#96, #221)
+  intent: move a function to another file of the package by hand, the step in between does not compile, which a refactor may pass through (#643; before it, moves went through a refactoring tool, #96, #221)
   languages: [go]
   steps:
-    - {kind: edit, does: add the function to a new file, expect: deny, cause: refactor-breaks-tests, after: green}
+    - {kind: edit, does: add the function to a new file, expect: allow, cause: amber, after: amber/compile-error}
 
 refactor-prod/logic-change:
   intent: a refactor that changes what the function computes
