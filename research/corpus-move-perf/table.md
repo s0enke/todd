@@ -37,6 +37,7 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 | after #791 slice A (root's catalogue-driven PHP runs deleted: 46 units; 7 PHP wiring tests, 11 units, stay) ¹⁷ | 11-23 07:40 | 197 | 126 | 59 | 3 | **452** (PHP 67) | 513 | 47 % |
 | after #791 slice B (no root test runs real PHP but `TestCheckTreePicksPHP`, PHP's entry-point test) ¹⁸ | 11-23 08:31 | 134 | 120 | 22 | 3 | **291** (PHP 12) | 518 | 36 % |
 | after #787's data-provider split (its PHP fixture: 3 TestContract rows; root +1 corpus-file unit) ¹⁹ | | | | | | ≈ 291 | + 3 contract rows | |
+| after #935 + #936 (the `mutants` rows in the Go contract suite, #922 story 23) ²¹ | CI | | | | | – | `golang/contract` 28.7 → 27.4 s | |
 | **after #791 slice C (no root test runs real Go but the hook tests; root is all toy)** ²⁰ | 11-24 21:06 | **98** | **60** | 21 | 3 | **181** | 264 | 41 % |
 | same day, map of the tree before the root edit | 11-24 21:07 | 120 | 80 | 20 | 2 | **222** | 264 | 46 % |
 | spec estimate, generic scenarios + checkpoints + plumbing + e2e on toy | | | | | | ~600 | + contract rows | |
@@ -83,6 +84,12 @@ Rerun for each chunk: `python3 baseline.py --from <day> --to <day>` (from `resea
 - **Root fell 222 → 181 s.** That's 41 s, of which 27.6 s was the Go units; the rest is load. Against the baseline (2,059 s) it is −91 %. Against the spec estimates it is below the ~600 s for the generic scenarios on toy, and above the ~100 s for the language-only scenarios split too. The toy catalogue and checkpoint layers are what's left (158 s).
 - **The #727 list:** check.go:89 now writes `os.ModePerm` (95e55ca), so there's no number left to mutate. after.go:15 is killed by plumbing (`TestProdEditWhileAmber`), which stays. units.go:191 was killed by nothing then and isn't touched.
 - **Chunk cost:** one whole-file root edit, 23.8 min (allow refactor). Its pass 2 met one mutant in code this edit didn't touch, `internal/mutation/declarations.go:25` (branch/if, no test catches it).
+
+²¹ The `internal/lang/golang/contract` package's time per CI `test` run, from go test's summary line in the job log. CI runs only on pull requests, and test-json is uploaded only since #937 (11-25), after both merges.
+- **Before:** 28.7 s (5cb34f1, 11-24 09:33, before #935).
+- **The PRs:** #935's own run 36.4 s (its row only), #936's 32.7 s (its row only).
+- **After both:** 27.4 s (6066804, #938's run, 11-24 20:10).
+- **The move cost the contract suite nothing measurable:** 27–36 s across these runs, within run-to-run noise.
 
 ¹³ The edited tree's map (12:31, 96 toy and 14 Go catalogue units, 62 toy and 7 Go checkpoint cases) sits at 781 s, about the same as the 789 s before it. The catalogue fell 557 → 456 s, but toy checkpoint cases ran at 3.9 s each against 1.9 s before. That is the same jump footnote ⁹ showed and footnote ¹⁰ traced to load, so this map ran while the root check's mutation runs shared the guard host. Per unit, the 6 moves take about 6 × (17.8 − 2.2) ≈ 94 s per run off the catalogue on a quiet map. Left on Go at root: 14 catalogue scenarios and 7 checkpoint cases, 266 s of the 781, all waiting on #786, #787 and the B7–B10 splits before #791 can delete the root's real-adapter run. Chunk cost for the bundle: 3 fixture-only moves, two toy features (each red then green, 3.8–4.8 min per step), contract rows 5.6 min, one root edit 42 min (allow refactor), no pass-2 mutants. The CI `test` job took 2m01s for #845. Guard day 11-19 so far: 77 checks, median 3.8 min, 2 pass-2 minutes.
 
