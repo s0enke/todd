@@ -29,7 +29,7 @@ run)
 esac
 `
 	for path, src := range map[string]string{
-		filepath.Join(bin, "go"):           fake,
+		filepath.Join(bin, "go"):            fake,
 		filepath.Join(root, "calc/calc.go"): "package calc\n",
 		filepath.Join(root, "calc/mutant"):  "package calc\n// mutated\n",
 	} {
