@@ -166,9 +166,14 @@ func (oc *OutcomeCache) Toolchain(c Config) string {
 }
 
 // MapToolchain is the toolchain a coverage map of root is built with
-// (#967).
+// (#967): the check's, else (a checkpoint) its own fingerprint's, so
+// both agree on the maps they share.
 func MapToolchain(l lang.Language, c Config, root string) string {
-	return ""
+	oc := c.Outcomes
+	if oc == nil {
+		oc = &OutcomeCache{Lang: l, Root: root}
+	}
+	return oc.Toolchain(c)
 }
 
 // fingerprinted runs the toolchain fingerprint once per check (#967).
