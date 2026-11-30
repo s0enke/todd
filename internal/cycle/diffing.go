@@ -52,15 +52,22 @@ type crossDiffing struct {
 
 func (l crossDiffing) MutationRuns(dir, path string) bool { return l.x.MutationRuns(dir, path) }
 
-// Mutation ignores funcs: the diff names the lines.
-func (l diffing) Mutation(dir string, _ []string) ([]string, string) {
+// Mutation: the diff names the lines; funcs narrow them where the tool
+// can (lang.FuncsDiffMutator, #754), else it ignores them.
+func (l diffing) Mutation(dir string, funcs []string) ([]string, string) {
 	argv, report := l.d.DiffMutation(dir)
+	if f, ok := l.d.(lang.FuncsDiffMutator); ok {
+		argv, report = f.DiffMutationOf(dir, funcs)
+	}
 	return runner.BaseRepo(argv), report
 }
 
 // TestsMutation is Mutation with only tests run against each mutant, each
 // run stopped after limit (#496).
-func (l diffing) TestsMutation(dir string, _, tests []string, limit time.Duration) ([]string, string) {
+func (l diffing) TestsMutation(dir string, funcs, tests []string, limit time.Duration) ([]string, string) {
 	argv, report := l.d.TestsDiffMutation(dir, tests, limit)
+	if f, ok := l.d.(lang.FuncsDiffMutator); ok {
+		argv, report = f.TestsDiffMutationOf(dir, funcs, tests, limit)
+	}
 	return runner.BaseRepo(argv), report
 }
