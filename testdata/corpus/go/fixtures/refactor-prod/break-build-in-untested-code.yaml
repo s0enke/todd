@@ -3,3 +3,6 @@ steps:
   - file: calc.go
     old: "\nfunc unused() int { return 42 }\n"
     new: "\nfunc unused() int { return \"42\" }\n"
+  - file: calc.go
+    old: "\nfunc unused() int { return \"42\" }\n"
+    new: "\nfunc unused() int { return 42 }\n"

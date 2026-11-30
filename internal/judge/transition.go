@@ -65,11 +65,16 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Allowed("red", after))
 	case lang.Amber:
 		switch {
+		case after.Result == lang.Green && after.TestsAtLastGreen: // back from broken code: a refactor (#643)
+			return Outcome{Next: RefactorCheck}
 		case after.Result == lang.Green:
 			return final(Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"))
 		case noRed(after.Cause):
 			return final(Denied("amber/"+after.Cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion"))
 		}
+		return final(Allowed("amber", after))
+	}
+	if after.Cause == "compile-error" { // a refactor may pass through broken code (#643)
 		return final(Allowed("amber", after))
 	}
 	if after.Result != lang.Green {

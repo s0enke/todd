@@ -25,6 +25,8 @@ func TestRefactorThroughBrokenCode(t *testing.T) {
 		{"into a panic", lang.Production, green, State{Result: lang.Amber, Cause: "panic"},
 			final(Denied("refactor-breaks-tests", "after this edit the tests are not green (amber/panic): a refactor must keep them passing"))},
 		{"a test edit into broken code", lang.Test, green, broken, final(Allowed("amber", broken))},
+		{"still broken, tests the last green's", lang.Production, broken, State{Result: lang.Amber, Cause: "compile-error", TestsAtLastGreen: true},
+			final(Allowed("amber", State{Result: lang.Amber, Cause: "compile-error", TestsAtLastGreen: true}))},
 		{"back to green, tests the last green's", lang.Production, broken, State{Result: lang.Green, TestsAtLastGreen: true}, Outcome{Next: RefactorCheck}},
 		{"back to green, a test changed", lang.Production, broken, green,
 			final(Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"))},
