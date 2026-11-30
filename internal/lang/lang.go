@@ -150,6 +150,19 @@ type Unconfirmer interface {
 	ParseUnconfirmed(report []byte) ([]Mutant, error)
 }
 
+// Resolver is an Unconfirmer that reruns each unconfirmed mutant alone and
+// writes the reruns' verdicts into the report (#754).
+type Resolver interface {
+	Unconfirmer
+	// Rerun is the mutation run argv of only the mutant id, at the limit
+	// of a run alone (Q77).
+	Rerun(argv []string, id string) []string
+	// Resolve is report with each unconfirmed mutant judged by its rerun's
+	// report in reruns, by id: detected if a test failed or it timed out
+	// again, survived if the tests passed.
+	Resolve(report []byte, reruns map[string][]byte) ([]byte, error)
+}
+
 // CrossTester is an adapter whose mutation run of a package can run tests
 // of other packages (#477): PHP's runs Codeception's suites. Without it, a
 // mutation run runs only the package's own tests (Go).
