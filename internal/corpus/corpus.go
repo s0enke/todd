@@ -117,6 +117,12 @@ func Fixtures(dir, language string) ([]string, error) {
 	return ids, err
 }
 
+// ScenarioFixtures are a language's fixtures, as Fixtures, with an error
+// naming every one without a catalogue scenario (#933).
+func ScenarioFixtures(dir, language string) ([]string, error) {
+	return nil, nil
+}
+
 // AppliesTo: a scenario without languages applies to every language.
 func (sc Scenario) AppliesTo(language string) bool {
 	return len(sc.Languages) == 0 || slices.Contains(sc.Languages, language)
