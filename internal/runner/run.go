@@ -165,6 +165,12 @@ func (oc *OutcomeCache) Toolchain(c Config) string {
 	return string(oc.fingerprint)
 }
 
+// MapToolchain is the toolchain a coverage map of root is built with
+// (#967).
+func MapToolchain(l lang.Language, c Config, root string) string {
+	return ""
+}
+
 // fingerprinted runs the toolchain fingerprint once per check (#967).
 func (oc *OutcomeCache) fingerprinted(c Config) {
 	oc.printed.Do(func() {
