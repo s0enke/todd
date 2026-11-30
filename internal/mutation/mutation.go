@@ -121,6 +121,9 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		return Parse(parse, b)
 	}
 	b, problem := Report(l, mutator, c, root, pkg, files, funcs)
+	if problem == "" {
+		b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b)
+	}
 	if problem != "" {
 		return nil, problem
 	}
@@ -163,6 +166,46 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 	}
 	return b, ""
 }
+
+// resolved is report b of mutator's run with each unconfirmed mutant rerun
+// alone, under Q77's lock, and judged by its rerun (#754), when l is a
+// lang.Resolver. A report that does not read stays b: Parse names it.
+func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte) ([]byte, string) {
+	r, ok := l.(lang.Resolver)
+	if !ok {
+		return b, ""
+	}
+	ms, err := r.ParseUnconfirmed(b)
+	if err != nil {
+		return b, ""
+	}
+	argv, report := mutator.Mutation(pkg, funcs)
+	reruns := map[string][]byte{}
+	runner.Alone.Lock()
+	defer runner.Alone.Unlock()
+	for _, m := range ms {
+		rb, problem := Report(l, rerunning{mutator, r.Rerun(argv, m.ID), report}, c, root, pkg, files, funcs)
+		if problem != "" {
+			return nil, problem
+		}
+		reruns[m.ID] = rb
+	}
+	out, err := r.Resolve(b, reruns)
+	if err != nil {
+		return nil, "todd could not resolve the unconfirmed mutants (" + err.Error() + ")"
+	}
+	return out, ""
+}
+
+// rerunning is a language adapter whose mutation run is argv, writing
+// report.
+type rerunning struct {
+	lang.Language
+	argv   []string
+	report string
+}
+
+func (r rerunning) Mutation(string, []string) ([]string, string) { return r.argv, r.report }
 
 // Parse are the mutants parse reads from report b.
 func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant]bool, string) {

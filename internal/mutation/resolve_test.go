@@ -135,7 +135,7 @@ func TestSetResolvesUnconfirmed(t *testing.T) {
 	}
 
 	for _, tc := range []struct{ name, rerun, report, want string }{
-		{"rerun fails", "exit 3", "k k1\nu u1\n", "the mutation tool failed (exit 3)"},
+		{"rerun fails", "exit 3", "k k1\nu u1\n", "the mutation tool failed (exit 3): "},
 		{"rerun tells nothing", "echo 'x u1' > report", "k k1\nu u1\n", "todd could not resolve the unconfirmed mutants (no verdict for u1)"},
 		{"every mutant errored", "echo 'k u1' > report", "u u1\n", "todd could not read the mutation report (every mutant errored)"},
 	} {
