@@ -34,7 +34,10 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // limit of 0 times the unmutated tests first, as mutago did, and gives each
 // mutant 1.5x that (Q56's factor), whole seconds rounded up; a limit of
 // alone, a rerun's, gives 2x that + 10 s (Q71's). Tests that do not build
-// or fail unmutated stop the run, naming the package.
+// or fail unmutated stop the run, naming the package. Then, under every
+// limit, the wrapper runs once on a production file of the package,
+// unmutated: anything but 1 (escaped) stops the run, as a wrapper that
+// fails there would make every mutant unconfirmed.
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
@@ -62,6 +65,13 @@ EOF
 		if [ "$limit" = alone ]; then limit=$(( ns * 2 / 1000000000 + 11 )); else limit=$(( ns * 3 / 2000000000 + 1 )); fi
 		rm -rf "$t"
 	fi
+	for f in "$dir"/*.go; do
+		case $f in *_test.go) continue ;; esac
+		[ -e "$f" ] || break
+		MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
+		[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
+		break
+	done
 	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
 esac
 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
@@ -146,21 +156,24 @@ func mutagoArgv(dir string, funcs []string, flags ...string) []string {
 // report is the part of report.json todd reads.
 type report struct{ Killed, Escaped, NotCovered, Errored []entry }
 
-// read reads report.json. A mutant the tool errored on was neither killed
-// nor survived: its run told nothing, so it is unconfirmed (#754). A report
-// whose every mutant errored names each in an error, so a gate fails closed
-// (Q101): a broken wrapper, or mutago under -cover (#809). Skipped mutants,
-// those that do not compile, are not read.
+// read reads report.json. A mutant the tool errored on after todd's
+// wrapper ran (mutago gives it its diff first) was neither killed nor
+// survived: its run told nothing, so it is unconfirmed (#754). One errored
+// without a diff failed in the tool before any test ran (mutago under
+// -cover, #809): an error names each, so a gate fails closed (Q101).
+// Skipped mutants, those that do not compile, are not read.
 func read(data []byte) (report, error) {
 	var r report
 	if err := json.Unmarshal(data, &r); err != nil {
 		return r, err
 	}
-	if len(r.Errored) > 0 && len(r.Killed) == 0 && len(r.Escaped) == 0 && len(r.NotCovered) == 0 {
-		var names []string
-		for _, m := range mutants(r.Errored) {
+	var names []string
+	for _, m := range mutants(r.Errored) {
+		if m.Diff == "" {
 			names = append(names, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
 		}
+	}
+	if len(names) > 0 {
 		return r, errors.New("the mutation tool errored on " + strings.Join(names, ", "))
 	}
 	return r, nil
@@ -226,8 +239,10 @@ func (Go) Rerun(argv []string, id string) []string {
 }
 
 // Resolve is report.json with each errored mutant judged by its rerun's
-// report (#754): killed, or errored again (a second timeout, Q77), moves it
-// to killed; escaped moves it to escaped; a rerun without it is an error.
+// report (#754): killed, or errored again after the wrapper ran (a diff: a
+// second timeout, Q77), moves it to killed; escaped moves it to escaped; a
+// rerun without it, or errored before the wrapper ran (no diff), is an
+// error.
 // The rest of the report stays; its stats are not recounted (todd reads
 // only the lists).
 func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
@@ -250,10 +265,16 @@ func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
 		_ = json.Unmarshal(raw, &e) // it read with the report
 		var rerun report
 		_ = json.Unmarshal(reruns[e.ID], &rerun) // unreadable: no verdict
+		var ran []entry // errored after the wrapper ran: mutago gave them a diff
+		for _, x := range rerun.Errored {
+			if x.Diff != "" {
+				ran = append(ran, x)
+			}
+		}
 		switch {
 		case has(rerun.Escaped, e.ID):
 			lists.Escaped = append(lists.Escaped, raw)
-		case has(rerun.Killed, e.ID) || has(rerun.Errored, e.ID):
+		case has(rerun.Killed, e.ID) || has(ran, e.ID):
 			lists.Killed = append(lists.Killed, raw)
 		default:
 			return nil, fmt.Errorf("the rerun of %s:%d %s has no verdict", e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine, e.Mutator.MutatorName)
