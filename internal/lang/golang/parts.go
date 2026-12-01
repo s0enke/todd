@@ -12,15 +12,14 @@ import (
 // every other part's, the blacklist mutago skips by checksum before it
 // drops duplicates. Every list counts, so a mutant runs in exactly one part.
 func partsOf(listing []byte, n int) ([]map[string]string, error) {
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(listing, &doc); err != nil {
+	type mutant struct{ Checksum string }
+	var r struct{ Killed, Escaped, Errored, NotCovered, Skipped []mutant }
+	if err := json.Unmarshal(listing, &r); err != nil {
 		return nil, err
 	}
 	sums := map[string]bool{}
-	for _, raw := range doc {
-		var entries []struct{ Checksum string }
-		_ = json.Unmarshal(raw, &entries) // stats: no list
-		for _, e := range entries {
+	for _, list := range [][]mutant{r.Killed, r.Escaped, r.Errored, r.NotCovered, r.Skipped} {
+		for _, e := range list {
 			sums[e.Checksum] = true
 		}
 	}
