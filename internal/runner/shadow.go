@@ -28,12 +28,19 @@ func ShadowCopy(root string, vendor ...string) (string, error) {
 // CopyTree copies src, a folder or a file, to dst as shadowCopy does, but
 // what src's .toddignore lists (Q78).
 func CopyTree(src, dst string, vendor ...string) error {
-	listed := toddignore.Listed(src)
-	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+	abs, _ := filepath.Abs(src) // ponytail: no working dir; the walk reports it
+	return copyFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), dst, toddignore.Listed(src), vendor...)
+}
+
+// copyFS is CopyTree of name in fsys (#453): a seam for the read errors a
+// real tree gives only in a race or to a non-root user. The root is
+// Lstat'ed, as fs.WalkDir would follow a link there.
+func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...string) error {
+	visit := func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(src, path)
+		rel, _ := filepath.Rel(name, path)
 		target := filepath.Join(dst, rel)
 		info, err := d.Info()
 		if err != nil {
@@ -51,20 +58,28 @@ func CopyTree(src, dst string, vendor ...string) error {
 		case d.IsDir():
 			return os.MkdirAll(target, info.Mode().Perm()|0o700)
 		case d.Type()&fs.ModeSymlink != 0:
-			link, err := os.Readlink(path)
+			link, err := fs.ReadLink(fsys, path)
 			if err != nil {
 				return err
 			}
 			return os.Symlink(link, target)
 		case d.Type().IsRegular():
-			b, err := os.ReadFile(path)
+			b, err := fs.ReadFile(fsys, path)
 			if err != nil {
 				return err
 			}
 			return os.WriteFile(target, b, info.Mode().Perm())
 		}
 		return nil // sockets, devices: skip
-	})
+	}
+	info, err := fs.Lstat(fsys, name)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return visit(name, fs.FileInfoToDirEntry(info), nil)
+	}
+	return fs.WalkDir(fsys, name, visit)
 }
 
 // ShadowWith copies root to a new shadow copy, with each of files (relative
