@@ -33,12 +33,14 @@ func TestRerunArgv(t *testing.T) {
 }
 
 // A rerun alone of a timed run gives its mutant 2x the unmutated tests +
-// 10 s, whole seconds rounded up, and runs only that mutant (#754).
+// 10 s, whole seconds rounded up, and runs only that mutant (#754). The
+// clock is scripted (#975): start, the timing's start and end.
 func TestWrapperTimesRerun(t *testing.T) {
 	root, ran := wrapperGo(t)
+	clock := fakeClock(t)
 	timed, _ := Go{}.Mutation("calc", nil)
 
-	code, out := runWrapped(t, root, Go{}.Rerun(timed, "m1"), "FAKE_TESTS=sleep 2")
+	code, out := runWrapped(t, root, Go{}.Rerun(timed, "m1"), "FAKE_TESTS=true", clock("10000000000", "11000000000", "13000000000"))
 
 	b, _ := os.ReadFile(ran)
 	args := strings.Split(string(b), "\n")

@@ -104,12 +104,14 @@ func TestWrapperExitCodes(t *testing.T) {
 // Without todd's limit, the run times the unmutated tests of the package
 // first, as mutago did, and gives each mutant 1.5x that, whole seconds
 // rounded up (#754). Unmutated tests that fail stop the run before mutago,
-// naming the package: a limit from a failing run is no limit.
+// naming the package: a limit from a failing run is no limit. The clock is
+// scripted (#975): start, the timing's start and end.
 func TestWrapperTimesUnmutatedTests(t *testing.T) {
 	root, ran := wrapperGo(t)
+	clock := fakeClock(t)
 	argv, _ := Go{}.Mutation("calc", nil)
 
-	code, out := runWrapped(t, root, argv, "FAKE_TESTS=sleep 2")
+	code, out := runWrapped(t, root, argv, "FAKE_TESTS=true", clock("10000000000", "11000000000", "13000000000"))
 
 	b, _ := os.ReadFile(ran)
 	if want := "--exec=sh .todd-exec.sh 4 ./calc"; code != 0 || !slices.Contains(strings.Split(string(b), "\n"), want) {
@@ -117,7 +119,7 @@ func TestWrapperTimesUnmutatedTests(t *testing.T) {
 	}
 
 	_ = os.Remove(ran)
-	code, out = runWrapped(t, root, argv, "FAKE_TESTS=exit 1")
+	code, out = runWrapped(t, root, argv, "FAKE_TESTS=exit 1", clock("10000000000", "11000000000"))
 
 	if _, err := os.Stat(ran); code == 0 || err == nil || !strings.Contains(out, "./calc") {
 		t.Errorf("failing tests: exit %d, mutago ran: %v; want a failure naming ./calc before mutago\n%s", code, err == nil, out)
