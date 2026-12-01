@@ -141,17 +141,22 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		}
 		maps.Copy(set, more)
 	}
-	c.LogLine("pass 1 run", "package", pkg, "shards", len(shards), "stored", len(shards)-len(run), "whole", funcs == nil)
+	prepared, preamble, problem := preambled(l, mutator, c, root, pkg, files, shards, run)
+	if problem != "" {
+		return nil, problem
+	}
+	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil}, preamble...)...)
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
-		reports[i], problems[i] = Report(l, mutator, c, root, pkg, files, shards[i])
+		argv, report := mutator.Mutation(pkg, shards[i])
+		reports[i], problems[i] = Report(l, rerunning{mutator, prepared(argv), report}, c, root, pkg, files, shards[i])
 	})
 	for _, i := range run {
 		b, problem := reports[i], problems[i]
 		if problem == "" {
 			logPassOne(l, mutator, c, b)
-			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b)
+			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b, prepared)
 		}
 		if problem != "" {
 			return nil, problem
@@ -164,6 +169,32 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		maps.Copy(set, more)
 	}
 	return set, ""
+}
+
+// preambled runs the preamble of mutator's run of the first shard to run,
+// once before the runs (#974), when l is a lang.Preparer and some shard
+// runs (a listing runs no test): prepared turns a run's argv, or a
+// rerun's, into one after it, and preamble is its time and its tests' for
+// the pass 1 run line. Otherwise prepared keeps argv.
+func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (prepared func([]string) []string, preamble []any, problem string) {
+	p, ok := l.(lang.Preparer)
+	if _, listed := mutator.(listing); !ok || listed || len(run) == 0 {
+		return func(argv []string) []string { return argv }, nil, ""
+	}
+	funcs := shards[run[0]]
+	argv, _ := mutator.Mutation(pkg, funcs)
+	pre, file := p.Preamble(argv)
+	start := time.Now()
+	b, problem := Report(l, rerunning{mutator, pre, file}, c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, nil, problem
+	}
+	ms := time.Since(start).Milliseconds()
+	prepared, tests, err := p.Prepare(b)
+	if err != nil {
+		return nil, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
+	}
+	return prepared, []any{"preamble ms", ms, "preamble test ms", tests.Milliseconds()}, ""
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a
@@ -200,9 +231,10 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 }
 
 // resolved is report b of mutator's run with each unconfirmed mutant rerun
-// alone, under Q77's lock, and judged by its rerun (#754), when l is a
-// lang.Resolver. A report that does not read stays b: Parse names it.
-func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte) ([]byte, string) {
+// alone, prepared (#974), under Q77's lock, and judged by its rerun
+// (#754), when l is a lang.Resolver. A report that does not read stays b:
+// Parse names it.
+func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, prepared func([]string) []string) ([]byte, string) {
 	r, ok := l.(lang.Resolver)
 	if !ok {
 		return b, ""
@@ -216,7 +248,7 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 	runner.Alone.Lock()
 	defer runner.Alone.Unlock()
 	for _, m := range ms {
-		rb, problem := Report(l, rerunning{mutator, r.Rerun(argv, m.ID), report}, c, root, pkg, files, funcs)
+		rb, problem := Report(l, rerunning{mutator, prepared(r.Rerun(argv, m.ID)), report}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return nil, problem
 		}
