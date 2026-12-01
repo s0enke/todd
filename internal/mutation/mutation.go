@@ -131,7 +131,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		return func(func([]lang.Unit) time.Duration) []string {
 			argv, _ := mutator.Mutation(pkg, shards[i])
 			if parted {
-				argv = append(argv, fmt.Sprintf("part %d/%d", i, len(shards))) // the key only
+				argv = append(argv, fmt.Sprintf("part %d/%d deal 2", i, len(shards))) // the key only; deal 2: no phantom checksum (#980)
 			}
 			return argv
 		}
