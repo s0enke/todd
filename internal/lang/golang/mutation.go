@@ -41,9 +41,12 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
-	limit=${1#--todd-limit=} run=${2#--todd-run=}
+	limit=${1#--todd-limit=} run=${2#--todd-run=} mode=
 	shift 2
+	case $1 in --todd-prepare|--todd-checked) mode=$1; shift ;; esac
 	for dir; do :; done
+	s0=$(date +%s%N)
+	alone=$limit
 	cat > .todd-exec.sh <<'EOF' || exit 3
 t=$(mktemp -d) || exit 3
 trap 'rm -rf "$t"' EXIT
@@ -62,16 +65,23 @@ EOF
 			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
 		fi
 		ns=$(( $(date +%s%N) - s ))
-		if [ "$limit" = alone ]; then limit=$(( ns * 2 / 1000000000 + 11 )); else limit=$(( ns * 3 / 2000000000 + 1 )); fi
+		alone=$(( ns * 2 / 1000000000 + 11 ))
+		if [ "$limit" = alone ]; then limit=$alone; else limit=$(( ns * 3 / 2000000000 + 1 )); fi
 		rm -rf "$t"
 	fi
-	for f in "$dir"/*.go; do
-		case $f in *_test.go) continue ;; esac
-		[ -e "$f" ] || break
-		MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
-		[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
-		break
-	done
+	if [ "$mode" != --todd-checked ]; then
+		for f in "$dir"/*.go; do
+			case $f in *_test.go) continue ;; esac
+			[ -e "$f" ] || break
+			MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
+			[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
+			break
+		done
+	fi
+	if [ "$mode" = --todd-prepare ]; then
+		printf '{"limit": %s, "alone": %s, "ns": %s}\n' "$limit" "$alone" "$(( $(date +%s%N) - s0 ))" > .todd-preamble.json
+		exit 0
+	fi
 	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
 esac
 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
