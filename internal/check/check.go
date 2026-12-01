@@ -79,6 +79,11 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 		return judge.Denied("todd-error", problem)
 	}
 	defer done()
+	// The map of the base is the one headMap built of it (#562): the
+	// latest map of the base's copy, so its tests do not map it again.
+	if head, ok := covcache.LoadHead(root); ok {
+		_ = covcache.Save(base, head)
+	}
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		if verdict = checkTest(l, c, base, f, tests[f]); verdict.Verdict != "allow" {
