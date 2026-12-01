@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -78,11 +79,7 @@ func TestWholePartsRealRun(t *testing.T) {
 	listed := run(list)
 	all := checksumsOf(t, listed)
 	for _, m := range []string{"numbers/incrementer:3", "numbers/decrementer:3", "arithmetic/base:6"} {
-		found := false
-		for _, got := range all {
-			found = found || got == m
-		}
-		if !found {
+		if !slices.Contains(slices.Collect(maps.Values(all)), m) {
 			t.Errorf("listing %v: no %s", all, m)
 		}
 	}
