@@ -92,9 +92,7 @@ func ShadowWith(root string, files map[string]string, vendor ...string) (shadow,
 func WriteFiles(dir string, files map[string][]byte) error {
 	for name, content := range files {
 		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return err
-		}
+		_ = os.MkdirAll(filepath.Dir(path), 0o755) // a failure fails WriteFile right after (#453)
 		if err := os.WriteFile(path, content, 0o644); err != nil {
 			return err
 		}
