@@ -54,6 +54,18 @@ func (partResolving) Part(argv []string) []string {
 	return append(slices.Clone(argv), "skipping")
 }
 
+// ParseUnconfirmed: none; an empty part's report is no error.
+func (partResolving) ParseUnconfirmed([]byte) ([]lang.Mutant, error) { return nil, nil }
+
+// escaped are report b's escaped mutants; an empty report has none.
+func escaped(b []byte) ([]lang.Mutant, error) {
+	var ms []lang.Mutant
+	for _, id := range reportIDs(b, "e") {
+		ms = append(ms, lang.Mutant{ID: id})
+	}
+	return ms, nil
+}
+
 // partsRun is a whole-package mutation run of the mutants A, B, C and V
 // (a package-level var's, outside any function, #940): it reports each one
 // .skip does not list escaped and logs "run <id>" to the file log, then
@@ -64,7 +76,7 @@ type partsRun struct {
 }
 
 func (r partsRun) Mutation(string, []string) ([]string, string) {
-	return []string{"sh", "-c", fmt.Sprintf(`for id in A B C V; do grep -qx "$id" .skip 2>/dev/null && continue; echo "e $id" >> report; echo "run $id" >> %s; done; echo "part $1" >> %s`, r.log, r.log), "sh"}, "report"
+	return []string{"sh", "-c", fmt.Sprintf(`: >> report; for id in A B C V; do grep -qx "$id" .skip 2>/dev/null && continue; echo "e $id" >> report; echo "run $id" >> %s; done; echo "part $1" >> %s`, r.log, r.log), "sh"}, "report"
 }
 
 // A whole package's pass one splits into GOMAXPROCS runs for an adapter
@@ -83,7 +95,7 @@ func TestWholePackageRunsInParts(t *testing.T) {
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 
-		survived, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, nil)
+		survived, problem := Set(l, tool, c, escaped, root, ".", nil, nil)
 
 		if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "V"}) {
 			t.Errorf("check %d: survived %q, problem %q; want A, B, C, V", check, got, problem)
@@ -117,10 +129,21 @@ func TestWholePackageRunsInParts(t *testing.T) {
 		t.Errorf("a listing: log %q, want one listing, not in parts", b)
 	}
 
+	byFuncs := partResolving{l.resolving, l.list, filepath.Join(t.TempDir(), "log")}
+	runs := filepath.Join(t.TempDir(), "runs")
+	c.Outcomes = nil
+	if _, problem := Set(byFuncs, funcsRun{runs: runs}, c, parseStatus("e"), root, ".", nil, []string{"A", "B"}); problem != "" {
+		t.Fatal(problem)
+	}
+	listed, _ := os.ReadFile(byFuncs.log)
+	if b, _ := os.ReadFile(runs); len(listed) != 0 || strings.Count(string(b), "\n") != min(runtime.GOMAXPROCS(0), 2) {
+		t.Errorf("functions A, B: listing %q, runs %q; want no listing, a run per function shard", listed, b)
+	}
+
 	for _, list := range []string{"exit 3", "echo nothing > report"} {
 		c.Outcomes = nil
 		broken := partResolving{l.resolving, list, filepath.Join(t.TempDir(), "log")}
-		if _, problem := Set(broken, partsRun{log: broken.log}, c, parseStatus("e"), root, ".", nil, nil); problem == "" {
+		if _, problem := Set(broken, partsRun{log: broken.log}, c, escaped, root, ".", nil, nil); problem == "" {
 			t.Errorf("listing %q: no problem", list)
 		}
 		if b, _ := os.ReadFile(broken.log); strings.Contains(string(b), "run ") {
