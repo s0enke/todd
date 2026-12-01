@@ -265,7 +265,8 @@ func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
 		_ = json.Unmarshal(raw, &e) // it read with the report
 		var rerun report
 		_ = json.Unmarshal(reruns[e.ID], &rerun) // unreadable: no verdict
-		var ran []entry // errored after the wrapper ran: mutago gave them a diff
+		// errored after the wrapper ran: mutago gave them a diff
+		var ran []entry
 		for _, x := range rerun.Errored {
 			if x.Diff != "" {
 				ran = append(ran, x)
