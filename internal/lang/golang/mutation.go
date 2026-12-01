@@ -37,7 +37,11 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // or fail unmutated stop the run, naming the package. Then, under every
 // limit, the wrapper runs once on a production file of the package,
 // unmutated: anything but 1 (escaped) stops the run, as a wrapper that
-// fails there would make every mutant unconfirmed.
+// fails there would make every mutant unconfirmed. A third leading
+// argument runs that preamble once per package (#974): --todd-prepare
+// writes the run's and a rerun's limits and its own time to
+// .todd-preamble.json and stops before mutago; --todd-checked skips the
+// self-check, which the preamble ran.
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
