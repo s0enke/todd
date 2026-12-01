@@ -86,3 +86,24 @@ func TestCopyFSReadErrors(t *testing.T) {
 		t.Errorf("nothing fails: copyFS = %v", err)
 	}
 }
+
+// unlistableFS is fsys whose dirs don't list.
+type unlistableFS struct{ fs.FS }
+
+func (unlistableFS) ReadDir(string) ([]fs.DirEntry, error) { return nil, errBroken }
+
+// A dir that doesn't list is the copy's error (#453): the walk hands it to
+// the visit, which stops there.
+func TestCopyFSUnlistableDir(t *testing.T) {
+	t.Parallel()
+	src := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(src, "proj"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	err := copyFS(unlistableFS{os.DirFS(src)}, "proj", t.TempDir(), nil)
+
+	if !errors.Is(err, errBroken) {
+		t.Errorf("copyFS = %v, want %v", err, errBroken)
+	}
+}
