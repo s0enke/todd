@@ -37,13 +37,20 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // or fail unmutated stop the run, naming the package. Then, under every
 // limit, the wrapper runs once on a production file of the package,
 // unmutated: anything but 1 (escaped) stops the run, as a wrapper that
-// fails there would make every mutant unconfirmed.
+// fails there would make every mutant unconfirmed. A third leading
+// argument runs that preamble once per package (#974): --todd-prepare
+// writes the run's and a rerun's limits and its own time to
+// .todd-preamble.json and stops before mutago; --todd-checked skips the
+// self-check, which the preamble ran.
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
-	limit=${1#--todd-limit=} run=${2#--todd-run=}
+	limit=${1#--todd-limit=} run=${2#--todd-run=} mode=
 	shift 2
+	case $1 in --todd-prepare|--todd-checked) mode=$1; shift ;; esac
 	for dir; do :; done
+	s0=$(date +%s%N)
+	alone=$limit
 	cat > .todd-exec.sh <<'EOF' || exit 3
 t=$(mktemp -d) || exit 3
 trap 'rm -rf "$t"' EXIT
@@ -62,16 +69,23 @@ EOF
 			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
 		fi
 		ns=$(( $(date +%s%N) - s ))
-		if [ "$limit" = alone ]; then limit=$(( ns * 2 / 1000000000 + 11 )); else limit=$(( ns * 3 / 2000000000 + 1 )); fi
+		alone=$(( ns * 2 / 1000000000 + 11 ))
+		if [ "$limit" = alone ]; then limit=$alone; else limit=$(( ns * 3 / 2000000000 + 1 )); fi
 		rm -rf "$t"
 	fi
-	for f in "$dir"/*.go; do
-		case $f in *_test.go) continue ;; esac
-		[ -e "$f" ] || break
-		MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
-		[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
-		break
-	done
+	if [ "$mode" != --todd-checked ]; then
+		for f in "$dir"/*.go; do
+			case $f in *_test.go) continue ;; esac
+			[ -e "$f" ] || break
+			MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
+			[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
+			break
+		done
+	fi
+	if [ "$mode" = --todd-prepare ]; then
+		printf '{"limit": %s, "alone": %s, "ns": %s}\n' "$limit" "$alone" "$(( $(date +%s%N) - s0 ))" > .todd-preamble.json
+		exit 0
+	fi
 	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
 esac
 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
@@ -236,6 +250,50 @@ func (Go) Rerun(argv []string, id string) []string {
 		}
 	}
 	return append(out, "--run-mutant-id="+id, argv[len(argv)-1])
+}
+
+// Preamble is the mutation run argv with --todd-prepare (#974): mutagoRun
+// times and self-checks, writes .todd-preamble.json and stops.
+func (Go) Preamble(argv []string) ([]string, string) {
+	return withMode(argv, "--todd-prepare"), ".todd-preamble.json"
+}
+
+// Prepare reads .todd-preamble.json (#974): a prepared run takes its
+// limits in place of a timed one (0, a rerun's alone) and skips the
+// self-check; todd's own limit stays.
+func (Go) Prepare(data []byte) (prepared func([]string) []string, tests time.Duration, err error) {
+	var p struct {
+		Limit, Alone int
+		Ns           int64
+	}
+	if err = json.Unmarshal(data, &p); err != nil {
+		return nil, tests, err
+	}
+	return func(argv []string) []string {
+		out := withMode(argv, "--todd-checked")
+		for i, a := range out {
+			switch a {
+			case "--todd-limit=0":
+				out[i] = fmt.Sprintf("--todd-limit=%d", p.Limit)
+			case "--todd-limit=alone":
+				out[i] = fmt.Sprintf("--todd-limit=%d", p.Alone)
+			}
+		}
+		return out
+	}, time.Duration(p.Ns), nil
+}
+
+// withMode is argv with mode after its --todd-run= argument, mutagoRun's
+// third leading argument.
+func withMode(argv []string, mode string) []string {
+	var out []string
+	for _, a := range argv {
+		out = append(out, a)
+		if strings.HasPrefix(a, "--todd-run=") {
+			out = append(out, mode)
+		}
+	}
+	return out
 }
 
 // Resolve is report.json with each errored mutant judged by its rerun's

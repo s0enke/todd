@@ -174,6 +174,19 @@ type Resolver interface {
 	Resolve(report []byte, reruns map[string][]byte) ([]byte, error)
 }
 
+// Preparer is an adapter whose mutation runs of a package share a preamble
+// that runs once before them (#974): the timing of the unmutated tests and
+// the self-check, which every shard and rerun would run again.
+type Preparer interface {
+	// Preamble is the argv of the preamble of the mutation run argv, and
+	// the file it leaves in the run's dir.
+	Preamble(argv []string) (preamble []string, file string)
+	// Prepare reads that file: prepared turns a mutation run argv, or a
+	// rerun's (Rerun), into one that runs after the preamble; tests is the
+	// time the preamble's own tests took.
+	Prepare(file []byte) (prepared func(argv []string) []string, tests time.Duration, err error)
+}
+
 // CrossTester is an adapter whose mutation run of a package can run tests
 // of other packages (#477): PHP's runs Codeception's suites. Without it, a
 // mutation run runs only the package's own tests (Go).
