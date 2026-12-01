@@ -120,26 +120,47 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		procs = 1 // one run: a timeout under load would count as a kill (Q106)
 	}
 	shards := shardsOf(funcs, procs)
-	command := func(funcs []string) outcomes.Command {
+	p, parted := l.(lang.Partitioner)
+	if _, listed := mutator.(listing); listed || funcs != nil {
+		parted = false
+	}
+	if parted {
+		shards = make([][]string, procs) // the whole package, in parts (#980)
+	}
+	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
-			argv, _ := mutator.Mutation(pkg, funcs)
+			argv, _ := mutator.Mutation(pkg, shards[i])
+			if parted {
+				argv = append(argv, fmt.Sprintf("part %d/%d", i, len(shards))) // the key only
+			}
 			return argv
 		}
 	}
 	set := map[lang.Mutant]bool{}
 	var run []int
-	for i, s := range shards {
-		b, ok := oc.Report(files, command(s))
+	for i := range shards {
+		b, ok := oc.Report(files, command(i))
 		if !ok {
 			run = append(run, i)
 			continue
 		}
-		c.LogLine("store hit", "store", "report", "argv", command(s)(nil)) // the hit rate (#698)
+		c.LogLine("store hit", "store", "report", "argv", command(i)(nil)) // the hit rate (#698)
 		more, problem := Parse(parse, b)
 		if problem != "" {
 			return nil, problem
 		}
 		maps.Copy(set, more)
+	}
+	var parts []map[string]string
+	if parted && run != nil { // a part to run: the listing splits them
+		b, problem := Report(l, listing{l}, c, root, pkg, files, nil)
+		if problem != "" {
+			return nil, problem
+		}
+		var err error
+		if parts, err = p.Parts(b, len(shards)); err != nil {
+			return nil, "todd could not read the mutation listing (" + err.Error() + ")"
+		}
 	}
 	prepared, preamble, problem := preambled(l, mutator, c, root, pkg, files, shards, run)
 	if problem != "" {
@@ -150,7 +171,13 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
 		argv, report := mutator.Mutation(pkg, shards[i])
-		reports[i], problems[i] = Report(l, rerunning{mutator, prepared(argv), report}, c, root, pkg, files, shards[i])
+		in := map[string]string{}
+		maps.Copy(in, files)
+		if parts != nil {
+			argv = p.Part(argv)
+			maps.Copy(in, parts[i])
+		}
+		reports[i], problems[i] = Report(l, rerunning{mutator, prepared(argv), report}, c, root, pkg, in, shards[i])
 	})
 	for _, i := range run {
 		b, problem := reports[i], problems[i]
@@ -165,7 +192,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		if problem != "" {
 			return nil, problem
 		}
-		oc.PutReport(files, command(shards[i]), b)
+		oc.PutReport(files, command(i), b)
 		maps.Copy(set, more)
 	}
 	return set, ""
