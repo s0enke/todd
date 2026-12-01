@@ -105,30 +105,65 @@ func UnitOf(by map[lang.Mutant][2]string) func(lang.Mutant) []lang.Unit {
 // Set is the mutants parse reads from the report of mutator's mutation
 // run on the production files of package pkg in a shadow copy of root
 // (with files set) for l, which mutator may wrap (#477); only the
-// functions funcs unless nil. The report
-// goes through the check's outcome cache: a call stored before does not
-// run again; a call is stored only once its report reads, so a timeout, a
-// failure or an unreadable report runs again (#350, Q74).
+// functions funcs unless nil. For a lang.Resolver the functions split
+// across up to GOMAXPROCS runs at once (#754): a load timeout there only
+// costs a rerun alone, it never fakes a kill (Q106); the reruns start once
+// every run ended. Each run's report goes through the check's outcome
+// cache: a call stored before does not run again; a call is stored only
+// once its report reads, so a timeout, a failure or an unreadable report
+// runs again (#350, Q74).
 func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
-	command := func(func([]lang.Unit) time.Duration) []string {
-		argv, _ := mutator.Mutation(pkg, funcs)
-		return argv
+	procs := runtime.GOMAXPROCS(0)
+	if _, ok := l.(lang.Resolver); !ok {
+		procs = 1 // one run: a timeout under load would count as a kill (Q106)
 	}
-	if b, ok := oc.Report(files, command); ok {
-		c.LogLine("store hit", "store", "report", "argv", command(nil)) // the hit rate (#698)
-		return Parse(parse, b)
+	shards := shardsOf(funcs, procs)
+	command := func(funcs []string) outcomes.Command {
+		return func(func([]lang.Unit) time.Duration) []string {
+			argv, _ := mutator.Mutation(pkg, funcs)
+			return argv
+		}
 	}
-	b, problem := Report(l, mutator, c, root, pkg, files, funcs)
-	if problem != "" {
-		return nil, problem
+	set := map[lang.Mutant]bool{}
+	var run []int
+	for i, s := range shards {
+		b, ok := oc.Report(files, command(s))
+		if !ok {
+			run = append(run, i)
+			continue
+		}
+		c.LogLine("store hit", "store", "report", "argv", command(s)(nil)) // the hit rate (#698)
+		more, problem := Parse(parse, b)
+		if problem != "" {
+			return nil, problem
+		}
+		maps.Copy(set, more)
 	}
-	set, problem := Parse(parse, b)
-	if problem == "" {
-		oc.PutReport(files, command, b)
+	c.LogLine("pass 1 run", "package", pkg, "shards", len(shards), "stored", len(shards)-len(run), "whole", funcs == nil)
+	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
+	runner.Parallel(len(run), len(run), func(j int) {
+		i := run[j]
+		reports[i], problems[i] = Report(l, mutator, c, root, pkg, files, shards[i])
+	})
+	for _, i := range run {
+		b, problem := reports[i], problems[i]
+		if problem == "" {
+			logPassOne(l, mutator, c, b)
+			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b)
+		}
+		if problem != "" {
+			return nil, problem
+		}
+		more, problem := Parse(parse, b)
+		if problem != "" {
+			return nil, problem
+		}
+		oc.PutReport(files, command(shards[i]), b)
+		maps.Copy(set, more)
 	}
-	return set, problem
+	return set, ""
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a
@@ -163,6 +198,83 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 	}
 	return b, ""
 }
+
+// resolved is report b of mutator's run with each unconfirmed mutant rerun
+// alone, under Q77's lock, and judged by its rerun (#754), when l is a
+// lang.Resolver. A report that does not read stays b: Parse names it.
+func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte) ([]byte, string) {
+	r, ok := l.(lang.Resolver)
+	if !ok {
+		return b, ""
+	}
+	ms, err := r.ParseUnconfirmed(b)
+	if err != nil {
+		return b, ""
+	}
+	argv, report := mutator.Mutation(pkg, funcs)
+	reruns := map[string][]byte{}
+	runner.Alone.Lock()
+	defer runner.Alone.Unlock()
+	for _, m := range ms {
+		rb, problem := Report(l, rerunning{mutator, r.Rerun(argv, m.ID), report}, c, root, pkg, files, funcs)
+		if problem != "" {
+			return nil, problem
+		}
+		reruns[m.ID] = rb
+		isM := func(x lang.Mutant) bool { return x.ID == m.ID }
+		survived, _ := l.ParseSurvivors(rb) // errored alone: an error, neither
+		killed, _ := l.ParseMutation(rb)
+		s, k := slices.ContainsFunc(survived, isM), slices.ContainsFunc(killed, isM)
+		c.LogLine("pass 1 rerun", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "detected", !s, "timed out", !s && !k)
+	}
+	out, err := r.Resolve(b, reruns)
+	if err != nil {
+		return nil, "todd could not resolve the unconfirmed mutants (" + err.Error() + ")"
+	}
+	return out, ""
+}
+
+// logPassOne logs each mutant of a fresh pass-one report b of a
+// lang.Resolver: killed, survived or unconfirmed (#754). Other adapters'
+// reports fold a timeout into killed, and a listing ran no test: they log
+// none.
+func logPassOne(l, mutator lang.Language, c runner.Config, b []byte) {
+	r, ok := l.(lang.Resolver)
+	if _, listed := mutator.(listing); !ok || listed {
+		return
+	}
+	killed, _ := l.ParseMutation(b) // unreadable: Parse names it
+	survived, _ := l.ParseSurvivors(b)
+	unconfirmed, _ := r.ParseUnconfirmed(b)
+	for outcome, ms := range map[string][]lang.Mutant{"killed": killed, "survived": survived, "unconfirmed": unconfirmed} {
+		for _, m := range ms {
+			c.LogLine("pass 1 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "outcome", outcome)
+		}
+	}
+}
+
+// shardsOf splits funcs across at most n mutation runs, round robin
+// (#754): each function in exactly one. The whole package (nil) is one run.
+func shardsOf(funcs []string, n int) [][]string {
+	if funcs == nil {
+		return [][]string{nil}
+	}
+	shards := make([][]string, min(n, len(funcs)))
+	for i, f := range funcs {
+		shards[i%len(shards)] = append(shards[i%len(shards)], f)
+	}
+	return shards
+}
+
+// rerunning is a language adapter whose mutation run is argv, writing
+// report.
+type rerunning struct {
+	lang.Language
+	argv   []string
+	report string
+}
+
+func (r rerunning) Mutation(string, []string) ([]string, string) { return r.argv, r.report }
 
 // Parse are the mutants parse reads from report b.
 func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant]bool, string) {

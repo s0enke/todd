@@ -135,12 +135,43 @@ type DiffMutator interface {
 	TestsDiffMutation(dir string, tests []string, limit time.Duration) (argv []string, report string)
 }
 
+// FuncsDiffMutator is a DiffMutator whose diff mode can also narrow to some
+// functions (#754): a shard of the functions holding a package's changed
+// lines. nil funcs is the diff mode of the whole package.
+type FuncsDiffMutator interface {
+	// DiffMutationOf is DiffMutation of the changed lines in funcs only.
+	DiffMutationOf(dir string, funcs []string) (argv []string, report string)
+	// TestsDiffMutationOf is TestsDiffMutation of the changed lines in
+	// funcs only.
+	TestsDiffMutationOf(dir string, funcs, tests []string, limit time.Duration) (argv []string, report string)
+}
+
 // TestsMutator is an adapter whose mutation tool can run only some tests
 // against each mutant, with a per-mutant limit todd sets (#497).
 type TestsMutator interface {
 	// TestsMutation is Mutation with only tests run against each mutant,
 	// each run stopped after limit.
 	TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, report string)
+}
+
+// Unconfirmer is an adapter whose mutation report lists the mutants whose
+// run told nothing, a timeout or a tool error, for a rerun alone (#754).
+type Unconfirmer interface {
+	// ParseUnconfirmed reads the report: those mutants.
+	ParseUnconfirmed(report []byte) ([]Mutant, error)
+}
+
+// Resolver is an Unconfirmer that reruns each unconfirmed mutant alone and
+// writes the reruns' verdicts into the report (#754).
+type Resolver interface {
+	Unconfirmer
+	// Rerun is the mutation run argv of only the mutant id, at the limit
+	// of a run alone (Q77).
+	Rerun(argv []string, id string) []string
+	// Resolve is report with each unconfirmed mutant judged by its rerun's
+	// report in reruns, by id: detected if a test failed or it timed out
+	// again, survived if the tests passed.
+	Resolve(report []byte, reruns map[string][]byte) ([]byte, error)
 }
 
 // CrossTester is an adapter whose mutation run of a package can run tests

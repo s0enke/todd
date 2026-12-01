@@ -10,11 +10,11 @@ import (
 
 // TestsDiffMutation runs mutago through its config script, on the changed
 // lines of dir, with only tests against each mutant, each stopped after
-// limit (#496, #654).
+// limit (#496, #654), in todd's wrapper (#754).
 func TestTestsDiffMutationArgv(t *testing.T) {
 	argv, report := Go{}.TestsDiffMutation("calc", []string{"TestAdd", "TestSub"}, 30*time.Second)
 
-	want := []string{"sh", "-c", mutagoRun, "sh", "--exec-timeout=30", "--test-flags=-run=^(TestAdd|TestSub)$", "--git-diff-lines", "--git-diff-base=HEAD", "./calc"}
+	want := []string{"sh", "-c", mutagoRun, "sh", "--todd-limit=30", "--todd-run=^(TestAdd|TestSub)$", "--git-diff-lines", "--git-diff-base=HEAD", "./calc"}
 	if !slices.Equal(argv, want) || report != "report.json" {
 		t.Errorf("argv %q, report %q; want %q, report.json", argv, report, want)
 	}

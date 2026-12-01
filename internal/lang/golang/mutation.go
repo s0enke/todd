@@ -22,29 +22,80 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // A line that only reads GOMAXPROCS is not mutated: any n < 1 only reads
 // it, so 0 -> -1 is a mutant no test can detect (#109; debt: a line
 // pattern, not the resolved call, Q73).
-const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml && GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0 exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
+//
+// Led by --todd-limit=<s> --todd-run=<regex>, mutago runs each mutant
+// through todd's wrapper, .todd-exec.sh (#754): mutago's own run folds a
+// timeout into killed (#410). The wrapper builds the mutant with an
+// overlay, runs the tests -test.run selects in the package dir (the last
+// argument) up to the limit, and tells mutago by exit code alone: 0 a test
+// failed (killed), 1 none did (escaped), 2 it does not build (skipped), 4
+// timed out (errored: todd reruns it alone). mutago's own limit is off: a
+// build is not the tests' time; TODD_MUTATION_TIMEOUT bounds the run. A
+// limit of 0 times the unmutated tests first, as mutago did, and gives each
+// mutant 1.5x that (Q56's factor), whole seconds rounded up; a limit of
+// alone, a rerun's, gives 2x that + 10 s (Q71's). Tests that do not build
+// or fail unmutated stop the run, naming the package. Then, under every
+// limit, the wrapper runs once on a production file of the package,
+// unmutated: anything but 1 (escaped) stops the run, as a wrapper that
+// fails there would make every mutant unconfirmed.
+const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
+export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
+case $1 in --todd-limit=*)
+	limit=${1#--todd-limit=} run=${2#--todd-run=}
+	shift 2
+	for dir; do :; done
+	cat > .todd-exec.sh <<'EOF' || exit 3
+t=$(mktemp -d) || exit 3
+trap 'rm -rf "$t"' EXIT
+printf '{"Replace":{"%s":"%s"}}' "$(realpath "$MUTATE_ORIGINAL")" "$(realpath "$MUTATE_CHANGED")" > "$t/o.json" || exit 3
+go test -c -overlay="$t/o.json" -o "$t/b" "$2" >&2 || exit 2
+[ -e "$t/b" ] || exit 1
+cd "$2" || exit 3
+timeout -k 5 "$1" "$t/b" -test.run="$3" -test.paniconexit0 >&2
+case $? in 0) exit 1 ;; 124) exit 4 ;; *) exit 0 ;; esac
+EOF
+	if [ "$limit" = 0 ] || [ "$limit" = alone ]; then
+		t=$(mktemp -d) || exit 3
+		go test -c -o "$t/b" "$dir" >&2 || { echo "todd: the tests of $dir do not build unmutated" >&2; exit 3; }
+		s=$(date +%s%N)
+		if [ -e "$t/b" ]; then
+			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
+		fi
+		ns=$(( $(date +%s%N) - s ))
+		if [ "$limit" = alone ]; then limit=$(( ns * 2 / 1000000000 + 11 )); else limit=$(( ns * 3 / 2000000000 + 1 )); fi
+		rm -rf "$t"
+	fi
+	for f in "$dir"/*.go; do
+		case $f in *_test.go) continue ;; esac
+		[ -e "$f" ] || break
+		MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
+		[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
+		break
+	done
+	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
+esac
+exec go run ` + mutago + ` --config=.todd-mutago.yaml "$@"`
 
 // Mutation runs mutago on the production files of the package in dir
 // (relative to the project root), only the functions funcs unless nil. The
 // target stays the package dir (#99). It writes report.json into the root.
-// Each mutant runs all tests of the package, so its timeout is 1.5x their
-// unmutated run, which mutago times first (Q56's factor): a timeout measured
-// on the affected tests was too short for the package's (#309). The whole
-// run stays under TODD_MUTATION_TIMEOUT.
+// Each mutant runs all tests of the package in todd's wrapper, so its limit
+// is 1.5x their unmutated run, timed first (Q56's factor): a timeout
+// measured on the affected tests was too short for the package's (#309).
+// The whole run stays under TODD_MUTATION_TIMEOUT.
 func (Go) Mutation(dir string, funcs []string) (argv []string, reportFile string) {
-	return mutagoArgv(dir, funcs, "--timeout-coefficient=1.5"), "report.json"
+	return mutagoArgv(dir, funcs, "--todd-limit=0", "--todd-run="), "report.json"
 }
 
 // DiffMutation is Mutation of only the lines `git diff HEAD` in the root
 // changes; the root needs a git repo whose HEAD is the base (#361).
 func (Go) DiffMutation(dir string) (argv []string, reportFile string) {
-	return []string{"sh", "-c", mutagoRun, "sh", "--timeout-coefficient=1.5", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
+	return []string{"sh", "-c", mutagoRun, "sh", "--todd-limit=0", "--todd-run=", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
 }
 
 // TestsMutation is Mutation with only tests run against each mutant (`go
-// test -run`), each run stopped after limit. mutago would time its limit on
-// the shorter run of only those tests, and it counts a timeout as killed
-// (#497).
+// test -run`), each run stopped after limit: todd's, as timing only those
+// tests would give a shorter one (#497).
 func (Go) TestsMutation(dir string, funcs, tests []string, limit time.Duration) (argv []string, reportFile string) {
 	return mutagoArgv(dir, funcs, testsFlags(tests, limit)...), "report.json"
 }
@@ -56,10 +107,33 @@ func (Go) TestsDiffMutation(dir string, tests []string, limit time.Duration) (ar
 	return append(argv, "--git-diff-lines", "--git-diff-base=HEAD", "./"+filepath.ToSlash(dir)), "report.json"
 }
 
-// testsFlags are mutago's flags to run only tests against each mutant,
+// DiffMutationOf is DiffMutation of the changed lines in funcs only (#754).
+func (g Go) DiffMutationOf(dir string, funcs []string) ([]string, string) {
+	argv, report := g.DiffMutation(dir)
+	return matching(argv, funcs), report
+}
+
+// TestsDiffMutationOf is TestsDiffMutation of the changed lines in funcs
+// only (#754).
+func (g Go) TestsDiffMutationOf(dir string, funcs, tests []string, limit time.Duration) ([]string, string) {
+	argv, report := g.TestsDiffMutation(dir, tests, limit)
+	return matching(argv, funcs), report
+}
+
+// matching is argv, a mutagoRun call, mutating only funcs unless nil:
+// --match before the package dir, its last argument.
+func matching(argv, funcs []string) []string {
+	if funcs == nil {
+		return argv
+	}
+	out := append([]string{}, argv[:len(argv)-1]...)
+	return append(out, "--match=^("+strings.Join(funcs, "|")+")$", argv[len(argv)-1])
+}
+
+// testsFlags are mutagoRun's flags to run only tests against each mutant,
 // each run stopped after limit.
 func testsFlags(tests []string, limit time.Duration) []string {
-	return []string{fmt.Sprintf("--exec-timeout=%d", int(limit.Seconds())), "--test-flags=-run=^(" + strings.Join(tests, "|") + ")$"}
+	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=^(" + strings.Join(tests, "|") + ")$"}
 }
 
 // MutantList lists the mutants Mutation would run, without running tests:
@@ -82,20 +156,24 @@ func mutagoArgv(dir string, funcs []string, flags ...string) []string {
 // report is the part of report.json todd reads.
 type report struct{ Killed, Escaped, NotCovered, Errored []entry }
 
-// read reads report.json. A mutant the tool errored on was neither killed
-// nor survived (mutago under -cover, #809): an error names each, so a gate
-// fails closed (Q101). Skipped mutants, those that do not compile, are not
-// read.
+// read reads report.json. A mutant the tool errored on after todd's
+// wrapper ran (mutago gives it its diff first) was neither killed nor
+// survived: its run told nothing, so it is unconfirmed (#754). One errored
+// without a diff failed in the tool before any test ran (mutago under
+// -cover, #809): an error names each, so a gate fails closed (Q101).
+// Skipped mutants, those that do not compile, are not read.
 func read(data []byte) (report, error) {
 	var r report
 	if err := json.Unmarshal(data, &r); err != nil {
 		return r, err
 	}
-	if len(r.Errored) > 0 {
-		var names []string
-		for _, m := range mutants(r.Errored) {
+	var names []string
+	for _, m := range mutants(r.Errored) {
+		if m.Diff == "" {
 			names = append(names, fmt.Sprintf("%s:%d %s", m.File, m.Line, m.Mutator))
 		}
+	}
+	if len(names) > 0 {
 		return r, errors.New("the mutation tool errored on " + strings.Join(names, ", "))
 	}
 	return r, nil
@@ -135,6 +213,78 @@ func (Go) ParseMutation(data []byte) ([]lang.Mutant, error) {
 		return nil, err
 	}
 	return mutants(r.Killed), nil
+}
+
+// ParseUnconfirmed reads report.json: the mutants whose run told nothing
+// (#754).
+func (Go) ParseUnconfirmed(data []byte) ([]lang.Mutant, error) {
+	r, err := read(data)
+	if err != nil {
+		return nil, err
+	}
+	return mutants(r.Errored), nil
+}
+
+// Rerun is the mutation run argv of only the mutant id, by mutago's stable
+// id, before the package dir, argv's last argument (#754). A timed limit
+// becomes a rerun's (mutagoRun); todd's own is pass two's already (Q82).
+func (Go) Rerun(argv []string, id string) []string {
+	out := append([]string{}, argv[:len(argv)-1]...)
+	for i, a := range out {
+		if a == "--todd-limit=0" {
+			out[i] = "--todd-limit=alone"
+		}
+	}
+	return append(out, "--run-mutant-id="+id, argv[len(argv)-1])
+}
+
+// Resolve is report.json with each errored mutant judged by its rerun's
+// report (#754): killed, or errored again after the wrapper ran (a diff: a
+// second timeout, Q77), moves it to killed; escaped moves it to escaped; a
+// rerun without it, or errored before the wrapper ran (no diff), is an
+// error.
+// The rest of the report stays; its stats are not recounted (todd reads
+// only the lists).
+func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	var lists struct{ Killed, Escaped, Errored []json.RawMessage }
+	_ = json.Unmarshal(data, &lists) // it read as doc
+	has := func(es []entry, id string) bool {
+		for _, e := range es {
+			if e.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+	for _, raw := range lists.Errored {
+		var e entry
+		_ = json.Unmarshal(raw, &e) // it read with the report
+		var rerun report
+		_ = json.Unmarshal(reruns[e.ID], &rerun) // unreadable: no verdict
+		// errored after the wrapper ran: mutago gave them a diff
+		var ran []entry
+		for _, x := range rerun.Errored {
+			if x.Diff != "" {
+				ran = append(ran, x)
+			}
+		}
+		switch {
+		case has(rerun.Escaped, e.ID):
+			lists.Escaped = append(lists.Escaped, raw)
+		case has(rerun.Killed, e.ID) || has(ran, e.ID):
+			lists.Killed = append(lists.Killed, raw)
+		default:
+			return nil, fmt.Errorf("the rerun of %s:%d %s has no verdict", e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine, e.Mutator.MutatorName)
+		}
+	}
+	doc["killed"], _ = json.Marshal(lists.Killed)
+	doc["escaped"], _ = json.Marshal(lists.Escaped)
+	delete(doc, "errored")
+	return json.Marshal(doc)
 }
 
 // ParseSurvivors reads report.json: the escaped mutants and those on code
