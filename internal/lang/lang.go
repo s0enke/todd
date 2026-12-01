@@ -174,6 +174,18 @@ type Resolver interface {
 	Resolve(report []byte, reruns map[string][]byte) ([]byte, error)
 }
 
+// Partitioner is an adapter whose mutation run of a whole package splits
+// into parts by its listing (MutantList), so they run at once (#980): each
+// part's run skips the other parts' mutants. A mutant the listing misses
+// runs in every part, never in none.
+type Partitioner interface {
+	// Parts reads the listing into n parts, the same for the same listing:
+	// the files (path -> content) that keep a run to each part.
+	Parts(listing []byte, n int) ([]map[string]string, error)
+	// Part is a whole package's mutation run argv that reads those files.
+	Part(argv []string) []string
+}
+
 // Preparer is an adapter whose mutation runs of a package share a preamble
 // that runs once before them (#974): the timing of the unmutated tests and
 // the self-check, which every shard and rerun would run again.

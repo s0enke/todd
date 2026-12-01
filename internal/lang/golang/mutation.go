@@ -157,6 +157,17 @@ func (Go) MutantList(dir string, funcs []string) (argv []string, reportFile stri
 	return mutagoArgv(dir, funcs, "--exec=true"), "report.json"
 }
 
+// Parts splits a whole package's run by the checksums of its listing
+// (#980): each part's run blacklists the others' (.todd-skip).
+func (Go) Parts(listing []byte, n int) ([]map[string]string, error) {
+	return partsOf(listing, n)
+}
+
+// Part is a whole package's run argv that reads .todd-skip (#980).
+func (Go) Part(argv []string) []string {
+	return skipping(argv)
+}
+
 // mutagoArgv runs mutago with flags on the package in dir, only the
 // functions funcs unless nil.
 func mutagoArgv(dir string, funcs []string, flags ...string) []string {
