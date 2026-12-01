@@ -140,14 +140,17 @@ func TestWholePackageRunsInParts(t *testing.T) {
 		t.Errorf("functions A, B: listing %q, runs %q; want no listing, a run per function shard", listed, b)
 	}
 
-	for _, list := range []string{"exit 3", "echo nothing > report"} {
+	for _, bad := range []struct{ list, want string }{
+		{"exit 3", "the mutation tool failed (exit 3)"},
+		{"echo nothing > report", "todd could not read the mutation listing (no mutant listed)"},
+	} {
 		c.Outcomes = nil
-		broken := partResolving{l.resolving, list, filepath.Join(t.TempDir(), "log")}
-		if _, problem := Set(broken, partsRun{log: broken.log}, c, escaped, root, ".", nil, nil); problem == "" {
-			t.Errorf("listing %q: no problem", list)
+		broken := partResolving{l.resolving, bad.list, filepath.Join(t.TempDir(), "log")}
+		if _, problem := Set(broken, partsRun{log: broken.log}, c, escaped, root, ".", nil, nil); !strings.HasPrefix(problem, bad.want) {
+			t.Errorf("listing %q: problem %q, want %q", bad.list, problem, bad.want)
 		}
 		if b, _ := os.ReadFile(broken.log); strings.Contains(string(b), "run ") {
-			t.Errorf("listing %q: log %q, want no run", list, b)
+			t.Errorf("listing %q: log %q, want no run", bad.list, b)
 		}
 	}
 }
