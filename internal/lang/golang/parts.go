@@ -10,7 +10,8 @@ import (
 // partsOf splits listing, a report.json, into n parts by its mutants'
 // checksums, sorted and dealt round robin (#980): part k's .todd-skip lists
 // every other part's, the blacklist mutago skips by checksum before it
-// drops duplicates. Every list counts, so a mutant runs in exactly one part.
+// drops duplicates. Every mutant list counts (mutatorStats rows are no
+// mutants), so a mutant runs in exactly one part.
 func partsOf(listing []byte, n int) ([]map[string]string, error) {
 	type mutant struct{ Checksum string }
 	var r struct{ Killed, Escaped, Errored, NotCovered, Skipped []mutant }
