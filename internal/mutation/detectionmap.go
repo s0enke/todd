@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
@@ -168,22 +169,14 @@ type reachIDer interface {
 }
 
 // packageTestIDs are testIDs by test name, by reach where the adapter
-// offers it; nil and not ok if a test file does not parse.
+// offers it, with the test-only packages' code in every id; nil and not ok
+// if a test file does not parse.
 func packageTestIDs(l lang.Language, ider testIDer, root, pkg string, files map[string]string) (map[string]string, bool) {
-	srcs := map[string]string{}
-	entries, _ := os.ReadDir(filepath.Join(root, pkg)) // unreadable: the mutation run fails on it
-	for _, e := range entries {
-		b, _ := os.ReadFile(filepath.Join(root, pkg, e.Name())) // unreadable: it does not parse
-		srcs[filepath.Join(pkg, e.Name())] = string(b)
-	}
-	for path, src := range files {
-		if filepath.Dir(path) == pkg {
-			srcs[path] = src
-		}
-	}
+	srcs := sources(root, pkg, files)
+	testOnly := testOnlyShapes(l, root, files)
 	if r, ok := ider.(reachIDer); ok {
 		maps.DeleteFunc(srcs, func(path, _ string) bool { return l.Classify(path) != lang.Test })
-		return r.ReachTestIDs(srcs, nil)
+		return r.ReachTestIDs(srcs, testOnly)
 	}
 	var shapes []lang.Shape
 	for _, path := range slices.Sorted(maps.Keys(srcs)) {
@@ -196,5 +189,43 @@ func packageTestIDs(l lang.Language, ider testIDer, root, pkg string, files map[
 		}
 		shapes = append(shapes, s)
 	}
-	return ider.TestIDs(shapes, nil), true
+	return ider.TestIDs(shapes, testOnly), true
+}
+
+// sources are the files of package dir dir by path, with files in place.
+func sources(root, dir string, files map[string]string) map[string]string {
+	srcs := map[string]string{}
+	entries, _ := os.ReadDir(filepath.Join(root, dir)) // unreadable: the mutation run fails on it
+	for _, e := range entries {
+		b, _ := os.ReadFile(filepath.Join(root, dir, e.Name())) // unreadable: it does not parse
+		srcs[filepath.Join(dir, e.Name())] = string(b)
+	}
+	for path, src := range files {
+		if filepath.Dir(path) == dir {
+			srcs[path] = src
+		}
+	}
+	return srcs
+}
+
+// testOnlyShapes are the shapes of the code of every test-only package
+// (Q93, from the last green's map), with files in place, by path: every
+// test may use them (#1011). Their own tests are left out: no other
+// package's test binary holds them.
+func testOnlyShapes(l lang.Language, root string, files map[string]string) []lang.Shape {
+	if t, ok := l.(lang.TestPackager); ok {
+		l = t.WithTestPackages(nil) // an edit to one classified its code as test code
+	}
+	m, _ := base.Map(root) // no map: no test-only package known
+	var shapes []lang.Shape
+	for _, dir := range m.TestPackages {
+		srcs := sources(root, dir, files)
+		for _, path := range slices.Sorted(maps.Keys(srcs)) {
+			if l.Classify(path) == lang.Production {
+				s, _ := l.Shape([]byte(srcs[path])) // unparsable: an empty shape; the mutation run fails on it
+				shapes = append(shapes, s)
+			}
+		}
+	}
+	return shapes
 }
