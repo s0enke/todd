@@ -135,13 +135,13 @@ func TestState(t *testing.T) {
 		runs       []string
 	}{
 		{"red dirty tests", map[string]string{"calc.toy": toySub}, false, toyRed, toyGreen, lang.Red, "", []string{"dirty"}},
-		{"red dirty tests, affected too", map[string]string{"calc.toy": toySub}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "all"}},
+		{"red dirty tests, affected too", map[string]string{"calc.toy": toySub}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "map", "all"}},
 		{"green test edit", map[string]string{"calc_test.toy": toyMore}, false, toyGreen, toyRed, lang.Green, "", []string{"dirty"}},
 		{"green dirty tests, red affected", map[string]string{"calc.toy": toySwap}, false, toyGreen, toyRed, lang.Red, "", []string{"dirty", "all"}},
 		{"green", map[string]string{"calc.toy": toySwap}, false, toyGreen, toyGreen, lang.Green, "", []string{"dirty", "all"}},
 		{"failed build", map[string]string{"calc.toy": toyBroke}, false, toyBroken, toyGreen, lang.Amber, "compile-error", []string{"dirty"}},
 		{"failed build, affected too", map[string]string{"calc.toy": toyBroke}, true, toyBroken, toyRed, lang.Amber, "compile-error", []string{"dirty", "all"}},
-		{"red dirty tests, affected too, test edit", map[string]string{"calc_test.toy": toyMore}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "all"}},
+		{"red dirty tests, affected too, test edit", map[string]string{"calc_test.toy": toyMore}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "map", "all"}},
 		{"no test anywhere", map[string]string{"calc.toy": toySwap}, false, toyNone, toyNone, lang.Amber, "zero-tests", []string{"dirty", "all"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
