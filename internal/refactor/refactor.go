@@ -51,7 +51,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, judge.State{Result: lang.Green}); o.Next == judge.Final {
 		return o.Verdict
 	}
-	kept, problem := testedit.OldTestsKept(l, root, file, content)
+	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {
 	case problem != "":
 		return judge.Denied("todd-error", problem)

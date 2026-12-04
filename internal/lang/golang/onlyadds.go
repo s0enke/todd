@@ -183,8 +183,8 @@ func addition(n ast.Node, own map[string]bool) bool {
 		return n.Name.Name != "init" && n.Name.Name != "TestMain" && !predeclared(n.Name)
 	}
 	g := n.(*ast.GenDecl)
-	if g.Tok == token.VAR {
-		return false
+	if g.Tok == token.VAR && calls(g) {
+		return false // its initializer may run code at init (#985)
 	}
 	for _, s := range g.Specs {
 		switch s := s.(type) {
@@ -216,4 +216,16 @@ func receiver(e ast.Expr) string {
 
 func predeclared(id *ast.Ident) bool {
 	return types.Universe.Lookup(id.Name) != nil
+}
+
+// calls: n has a call in it. A conversion looks the same without types,
+// so it counts as one (#985).
+func calls(n ast.Node) bool {
+	found := false
+	ast.Inspect(n, func(n ast.Node) bool {
+		_, call := n.(*ast.CallExpr)
+		found = found || call
+		return !found
+	})
+	return found
 }
