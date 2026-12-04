@@ -364,6 +364,7 @@ func CoverageMap(l lang.Language, c Config, root string, files map[string]string
 // the units this run gave results for: their pass or fail is the tree's.
 // A run killed at the test timeout is timedOut with a problem.
 func CoverageRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
+	start := time.Now()
 	shadow, problem := ShadowWith(root, files, VendorOf(l)...)
 	if problem != "" {
 		return lang.CoverageMap{}, nil, false, problem
@@ -386,8 +387,12 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 		_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
 		return m, nil, false, ""
 	}
+	// Each map run logs one "coverage map" line (#532): in full or only the
+	// stale units, how many ran and how many the map holds, from todd's own
+	// values; a hit above runs nothing and logs none.
+	kind := "stale"
 	if all {
-		only = nil
+		only, kind = nil, "full"
 	}
 	a := l.Units(c.TestTimeout, once(only))
 	werr := WriteFiles(shadow, a.Files)
@@ -395,7 +400,9 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	LogFailures(l, c.Exec, stdout)
 	cov, perr := l.ParseUnits(stdout)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		return lang.CoverageMap{}, nil, timedOut, "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
+		problem = "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
+		c.LogLine("coverage map", "ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", timedOut, "problem", problem)
+		return lang.CoverageMap{}, nil, timedOut, problem
 	}
 	ran = cov.Units
 	passed := map[[2]string]bool{}
@@ -415,6 +422,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
+	c.LogLine("coverage map", "ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false)
 	return cov, ran, false, ""
 }
 
