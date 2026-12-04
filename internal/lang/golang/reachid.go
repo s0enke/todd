@@ -52,54 +52,60 @@ func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[str
 	}
 	ids := map[string]string{}
 	for name, fs := range files {
-		r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}, funcs: map[types.Object]*ast.FuncDecl{}}
-		conf := types.Config{Error: func(error) {}} // no importer: an import's uses stay unresolved
-		_, _ = conf.Check(name, fset, fs, r.info)
-		shared := map[string]bool{}
-		for _, s := range shapes[name] {
-			shared[s.Skeleton] = true
-		}
-		var gens []*ast.GenDecl
-		for _, f := range fs {
-			for _, d := range f.Decls {
-				switch d := d.(type) {
-				case *ast.GenDecl:
-					gens = append(gens, d)
-				case *ast.FuncDecl:
-					r.funcs[r.info.Defs[d.Name]] = d
-				}
-			}
-		}
-		for _, d := range gens {
-			r.reach(d, shared)
-			for _, spec := range d.Specs {
-				if is, ok := spec.(*ast.ImportSpec); ok && is.Name != nil && (is.Name.Name == "_" || is.Name.Name == ".") {
-					shared[is.Name.Name+" "+is.Path.Value] = true
-				}
-			}
-		}
-		var tests []*ast.FuncDecl
-		for _, d := range r.funcs {
-			switch {
-			case d.Recv != nil || d.Name.Name == "init" || d.Name.Name == "TestMain":
-				shared[funcPiece(d)] = true
-				r.reach(d, shared)
-			case isUnitKey(d.Name.Name):
-				tests = append(tests, d)
-			}
-		}
-		extra := whole(testOnly)
-		if p, ok := strings.CutSuffix(name, "_test"); ok {
-			extra += whole(shapes[p])
-		}
-		for _, d := range tests {
-			pieces := maps.Clone(shared)
-			pieces[funcPiece(d)] = true
-			r.reach(d, pieces)
-			ids[d.Name.Name] = hash([]byte(strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
-		}
+		clauseIDs(fset, name, fs, shapes, testOnly, ids)
 	}
 	return ids, true
+}
+
+// clauseIDs adds to ids the ids of the tests of package clause name, in
+// files fs; shapes are the shapes of every clause's files.
+func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[string][]lang.Shape, testOnly []lang.Shape, ids map[string]string) {
+	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}, funcs: map[types.Object]*ast.FuncDecl{}}
+	conf := types.Config{Error: func(error) {}} // no importer: an import's uses stay unresolved
+	_, _ = conf.Check(name, fset, fs, r.info)
+	shared := map[string]bool{}
+	for _, s := range shapes[name] {
+		shared[s.Skeleton] = true
+	}
+	var gens []*ast.GenDecl
+	for _, f := range fs {
+		for _, d := range f.Decls {
+			switch d := d.(type) {
+			case *ast.GenDecl:
+				gens = append(gens, d)
+			case *ast.FuncDecl:
+				r.funcs[r.info.Defs[d.Name]] = d
+			}
+		}
+	}
+	for _, d := range gens {
+		r.reach(d, shared)
+		for _, spec := range d.Specs {
+			if is, ok := spec.(*ast.ImportSpec); ok && is.Name != nil && (is.Name.Name == "_" || is.Name.Name == ".") {
+				shared[is.Name.Name+" "+is.Path.Value] = true
+			}
+		}
+	}
+	var tests []*ast.FuncDecl
+	for _, d := range r.funcs {
+		switch {
+		case d.Recv != nil || d.Name.Name == "init" || d.Name.Name == "TestMain":
+			shared[funcPiece(d)] = true
+			r.reach(d, shared)
+		case isUnitKey(d.Name.Name):
+			tests = append(tests, d)
+		}
+	}
+	extra := whole(testOnly)
+	if p, ok := strings.CutSuffix(name, "_test"); ok {
+		extra += whole(shapes[p])
+	}
+	for _, d := range tests {
+		pieces := maps.Clone(shared)
+		pieces[funcPiece(d)] = true
+		r.reach(d, pieces)
+		ids[d.Name.Name] = hash([]byte(strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
+	}
 }
 
 // reacher finds what a package clause's code uses: info is its type check,

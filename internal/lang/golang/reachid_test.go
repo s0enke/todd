@@ -154,28 +154,34 @@ func TestReachTestIDs(t *testing.T) {
 			if c.edit != nil {
 				c.edit(after)
 			}
-			was, is := reachIDs(t, base, testIDFixture), reachIDs(t, after, c.testOnly)
-			distinct := map[string]bool{}
-			for _, name := range all {
-				if was[name] != "" {
-					distinct[was[name]] = true
-				}
-			}
-			if len(was) != len(all) || len(distinct) != len(all) {
-				t.Fatalf("ids %v, want distinct ones for %v", was, all)
-			}
-			for name, id := range was {
-				changed := false
-				for _, n := range c.changed {
-					changed = changed || n == name
-				}
-				if (is[name] != id) != changed {
-					t.Errorf("%s: id %q, was %q, want changed %v", name, is[name], id, changed)
-				}
-			}
+			reachChanged(t, reachIDs(t, base, testIDFixture), reachIDs(t, after, c.testOnly), all, c.changed)
 		})
 	}
 	if _, ok := (Go{}).ReachTestIDs(map[string]string{"p/a_test.go": "package p\n\nfunc {"}, nil); ok {
 		t.Error("ok for a test file that does not parse, want not ok")
+	}
+}
+
+// reachChanged fails t unless was has a distinct id for each of all and is
+// differs from it in the ids of changed alone.
+func reachChanged(t *testing.T, was, is map[string]string, all, changed []string) {
+	t.Helper()
+	distinct := map[string]bool{}
+	for _, name := range all {
+		if was[name] != "" {
+			distinct[was[name]] = true
+		}
+	}
+	if len(was) != len(all) || len(distinct) != len(all) {
+		t.Fatalf("ids %v, want distinct ones for %v", was, all)
+	}
+	for name, id := range was {
+		want := false
+		for _, n := range changed {
+			want = want || n == name
+		}
+		if (is[name] != id) != want {
+			t.Errorf("%s: id %q, was %q, want changed %v", name, is[name], id, want)
+		}
 	}
 }
