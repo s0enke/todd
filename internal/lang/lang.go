@@ -224,6 +224,16 @@ type BuildDeps interface {
 	ParseBuildDeps(stdout []byte) (map[string][]string, error)
 }
 
+// TestDepser is an adapter whose package list says what a package's tests
+// link (#985): an import of one of those by a new test file runs no init
+// the old tests didn't.
+type TestDepser interface {
+	// TestDeps reads DepsCommand's stdout: the packages the tests of the
+	// package in dir (relative to the project root) link, itself included;
+	// none for a dir without one.
+	TestDeps(stdout []byte, dir string) (map[string]bool, error)
+}
+
 // TestPackager is an adapter whose package list says which packages only
 // tests build against: their code is test code (#629).
 type TestPackager interface {
