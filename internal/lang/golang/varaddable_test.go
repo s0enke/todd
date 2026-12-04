@@ -19,11 +19,12 @@ func TestVarAddable(t *testing.T) {
 		`var errX = errors.New("x")`:                      false,
 		"var n = int64(1)":                                false,
 		`var xs = []int{len("ab")}`:                       false,
+		`const n = len("ab")`:                             true, // a const runs nothing: its rule stays
 	} {
 		decls, err := Go{}.Decls([]byte("package calc\n\n" + src + "\n"))
 		found, addable := false, false
 		for _, d := range decls {
-			if strings.HasPrefix(d.Source, "var ") {
+			if strings.HasPrefix(d.Source, strings.Fields(src)[0]+" ") {
 				found, addable = true, d.Addable
 			}
 		}
