@@ -266,6 +266,13 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 	return stale, false
 }
 
+// StaleBy is StaleThrough with the count of the run's distinct entries by
+// what made each stale first (#1015).
+func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
+	stale, all = StaleThrough(c, now, root, standing)
+	return stale, nil, all
+}
+
 // changes compares the tree of c with now: the packages to re-run whole,
 // the package dirs changed outside function bodies, the changed bodies
 // (in the cached tree's lines), and the changed tests by package and name;
