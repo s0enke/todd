@@ -75,7 +75,7 @@ func TestA(t *testing.T) { _ = helper() }
 		{"method on an old type", old, old + "func (box) m() int { return 2 }\n", nil, nil, true},
 		{"helper changed and an old type given a method of its name", old, edit("return 1", "return 2") + "func (box) helper() int { return 3 }\n", nil, nil, true},
 		{"method on an added generic type (not told apart)", old, old + "type pair[T any] struct{}\n\nfunc (pair[T]) n() int { return 2 }\n", nil, nil, true},
-		{"var added", old, seeded, nil, nil, true},
+		{"var added", old, seeded, nil, nil, false}, // call-free: an addition (#985)
 		{"var changed", seeded, strings.Replace(seeded, "seed = 1", "seed = 2", 1), nil, nil, true},
 		{"var removed", seeded, old, nil, nil, true},
 		{"init added", old, initial, nil, nil, true},
