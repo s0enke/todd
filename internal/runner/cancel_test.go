@@ -18,8 +18,9 @@ func TestRunStopsWhenDone(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	done := make(chan struct{})
 	returned := make(chan error, 1)
+	e := Exec{Done: done, KillGrace: 100 * time.Millisecond} // a short wait (#996)
 	go func() {
-		_, _, _, err := Exec{Done: done}.RunWithin(t.TempDir(), time.Minute, []string{"sh", "-c", "trap '' TERM; echo $$ > '" + pidFile + "'; sleep 60"})
+		_, _, _, err := e.RunWithin(t.TempDir(), time.Minute, []string{"sh", "-c", "trap '' TERM; echo $$ > '" + pidFile + "'; sleep 60"})
 		returned <- err
 	}()
 	var pid int
