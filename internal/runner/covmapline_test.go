@@ -23,12 +23,12 @@ func TestCoverageMapLogsItsRun(t *testing.T) {
 	})
 	l, c := toy.Toy{}, LoadConfig()
 	for _, step := range []struct {
-		name          string
-		files         map[string]string
-		lines         int
-		cached        string
-		units, total  float64
-		failed        bool
+		name         string
+		files        map[string]string
+		lines        int
+		cached       string
+		units, total float64
+		failed       bool
 	}{
 		{"first call", nil, 1, "full", 2, 2, false},
 		{"nothing changed", nil, 0, "", 0, 0, false},
