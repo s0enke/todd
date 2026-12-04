@@ -11,9 +11,10 @@ import (
 
 // A production edit on a red tree runs its affected tests once, with
 // coverage, as on green (Q91, #990): the coverage run's per-unit results
-// are the tree's, so Q67 still sees a test the edit breaks. Affected tests
-// that are all gone run every test; without a map every test runs in the
-// coverage run.
+// are the tree's, so Q67 still sees a test the edit breaks. A failed unit
+// runs once more, plainly, as a panic reads as a failure with coverage.
+// Affected tests that are all gone run every test; without a map every
+// test runs in the coverage run.
 func TestRedEditOneCoverageRun(t *testing.T) {
 	failed := "ran calc.toy 1\nran calc.toy 2\nran calc.toy 3\nfail test_add\n"
 	sibling := "ran calc.toy 1\npass test_other\n"
@@ -25,9 +26,9 @@ func TestRedEditOneCoverageRun(t *testing.T) {
 		runs     []string
 		breaksIt bool
 	}{
-		{"an affected unit fails", true, failed, lang.Red, []string{"dirty", "map"}, true},
+		{"an affected unit fails", true, failed, lang.Red, []string{"dirty", "map", "units"}, true},
 		{"affected tests gone", true, sibling, lang.Green, []string{"dirty", "map", "all"}, false},
-		{"no map", false, failed, lang.Red, []string{"dirty", "map"}, true},
+		{"no map", false, failed, lang.Red, []string{"dirty", "map", "units"}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
@@ -40,7 +41,7 @@ func TestRedEditOneCoverageRun(t *testing.T) {
 				}
 			}
 
-			s, problem := State(toyCanned{dirty: toyNone, all: toyGreen, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
+			s, problem := State(toyCanned{dirty: toyNone, all: toyGreen, units: toyRed, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
 
 			if got := runs(t, log); problem != "" || s.Result != c.result || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q, runs %v; want %v, runs %v", s.Result, problem, got, c.result, c.runs)
