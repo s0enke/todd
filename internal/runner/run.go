@@ -377,10 +377,17 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
 	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), units...) // never the caller's array
+	// The stale entries by cause, for the coverage map line (#1015).
+	var causes []any
 	if !all {
-		stale, every := covcache.StaleThrough(cached, now, shadow, Standing(l, c, root, files)) // an unseen file through standing lines (#920)
+		stale, by, every := covcache.StaleBy(cached, now, shadow, Standing(l, c, root, files)) // an unseen file through standing lines (#920)
 		all = every
 		only = append(only, stale...)
+		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "whole_pkgs"} {
+			if by[k] > 0 {
+				causes = append(causes, k, by[k])
+			}
+		}
 	}
 	if !all && len(only) == 0 {
 		m := covcache.Moved(cached.Map, cached.Tree, now)
@@ -389,7 +396,8 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
 	// stale units, how many ran and how many the map holds, from todd's own
-	// values; a hit above runs nothing and logs none.
+	// values, and the stale entries by cause; a hit above runs nothing and
+	// logs none.
 	kind := "stale"
 	if all {
 		only, kind = nil, "full"
@@ -401,7 +409,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	cov, perr := l.ParseUnits(stdout)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		problem = "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
-		c.LogLine("coverage map", "ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", timedOut, "problem", problem)
+		c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", timedOut, "problem", problem}, causes...)...)
 		return lang.CoverageMap{}, nil, timedOut, problem
 	}
 	ran = cov.Units
@@ -422,7 +430,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
-	c.LogLine("coverage map", "ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false)
+	c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
 	return cov, ran, false, ""
 }
 

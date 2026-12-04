@@ -216,9 +216,28 @@ func Write(root, name string, c any) error {
 // a standing answer the map is rebuilt, as it is when another toolchain
 // built it (#967).
 func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
+	stale, _, all = StaleBy(c, now, root, standing)
+	return stale, all
+}
+
+// StaleBy is StaleThrough with the count of the run's distinct entries by
+// what made each stale first (#1015): a changed function it ran
+// (by_func), a change to a package dir it ran (by_dir), its test changed
+// (by_test), an unseen file through standing lines (by_unseen), its
+// package run whole (whole_pkgs, one entry each).
+func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
 	whole, dirs, changed, tests, all := changes(c, now)
 	if all || c.Tree.Toolchain != now.Toolchain {
-		return nil, true
+		return nil, nil, true
+	}
+	by = map[string]int{}
+	seen := map[[2]string]bool{}
+	add := func(u lang.Unit, cause string) {
+		if k := [2]string{u.Package, u.Test}; !seen[k] {
+			seen[k] = true
+			by[cause]++
+		}
+		stale = append(stale, u)
 	}
 	known := map[[2]string]bool{}
 	for _, u := range c.Map.Units {
@@ -226,13 +245,19 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 		if test, _, _ := strings.Cut(u.Test, "/"); test != u.Test && tests[[2]string{u.Package, test}] {
 			continue // a data set: its changed test re-runs it (#156)
 		}
-		if !whole[u.Package] && (ranAny(u.Ran, changed) || ranIn(u.Ran, dirs) || tests[[2]string{u.Package, u.Test}]) {
-			stale = append(stale, u)
+		switch {
+		case whole[u.Package]: // its package runs whole
+		case ranAny(u.Ran, changed):
+			add(u, "by_func")
+		case ranIn(u.Ran, dirs):
+			add(u, "by_dir")
+		case tests[[2]string{u.Package, u.Test}]:
+			add(u, "by_test")
 		}
 	}
 	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
 		if !known[t] {
-			stale = append(stale, lang.Unit{Package: t[0], Test: t[1]})
+			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
 		}
 	}
 	var lines []lang.Line // each line of each changed file a copy may run unseen
@@ -248,10 +273,12 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 	}
 	covering, _, err := CoveringTests(c.Map, lines, standing)
 	if err != nil {
-		return nil, true
+		return nil, nil, true
 	}
 	for _, l := range lines {
-		stale = append(stale, covering[l]...) // a unit twice runs once (runner's once)
+		for _, u := range covering[l] { // a unit twice runs once (runner's once)
+			add(u, "by_unseen")
+		}
 	}
 	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
 	for p := range now.Files {
@@ -261,9 +288,9 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 		if dir, ok := c.Map.Packages[pkg]; ok && !have[dir] {
 			continue // gone: no run of it (#823)
 		}
-		stale = append(stale, lang.Unit{Package: pkg})
+		add(lang.Unit{Package: pkg}, "whole_pkgs")
 	}
-	return stale, false
+	return stale, by, false
 }
 
 // changes compares the tree of c with now: the packages to re-run whole,
