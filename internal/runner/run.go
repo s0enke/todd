@@ -377,7 +377,8 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
 	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), units...) // never the caller's array
-	var causes []any // the stale entries by cause, for the coverage map line (#1015)
+	// The stale entries by cause, for the coverage map line (#1015).
+	var causes []any
 	if !all {
 		stale, by, every := covcache.StaleBy(cached, now, shadow, Standing(l, c, root, files)) // an unseen file through standing lines (#920)
 		all = every
