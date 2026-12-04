@@ -64,13 +64,14 @@ func TestRunWithinNeverStarts(t *testing.T) {
 	}
 }
 
-// A command that ignores SIGTERM gets SIGKILL 3s later. The limit fires
-// once the command has set its trap (#817): SIGTERM never comes first.
+// A command that ignores SIGTERM gets SIGKILL its kill grace later (#996:
+// 100 ms here). The limit fires once the command has set its trap (#817):
+// SIGTERM never comes first.
 func TestRunWithinKillsAfterGrace(t *testing.T) {
 	t.Parallel()
 	ready := filepath.Join(t.TempDir(), "ready")
 	var fired time.Time
-	e := Exec{After: func(time.Duration) <-chan time.Time {
+	e := Exec{KillGrace: 100 * time.Millisecond, After: func(time.Duration) <-chan time.Time {
 		ch := make(chan time.Time)
 		go func() {
 			for {
@@ -91,8 +92,8 @@ func TestRunWithinKillsAfterGrace(t *testing.T) {
 
 	_, _, timedOut, _ := e.RunWithin(t.TempDir(), 100*time.Millisecond, []string{"sh", "-c", "trap '' TERM; : > \"$1\"; sleep 20", "sh", ready})
 
-	if took := time.Since(fired); !timedOut || took < 2500*time.Millisecond || took > 10*time.Second {
-		t.Errorf("timed out %v after %v, want killed after 0.1s + 3s", timedOut, took)
+	if took := time.Since(fired); !timedOut || took < 80*time.Millisecond || took > 10*time.Second {
+		t.Errorf("timed out %v after %v, want killed after the 100 ms grace", timedOut, took)
 	}
 }
 

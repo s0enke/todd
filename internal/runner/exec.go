@@ -31,6 +31,21 @@ type Exec struct {
 	// Done, once closed, stops the run in progress and every later one
 	// (#934): the check's client is gone. Nil never closes.
 	Done <-chan struct{}
+	// KillGrace is how long a stopped run's group has between SIGTERM and
+	// SIGKILL; zero is killGrace (#996: a test sets ms).
+	KillGrace time.Duration
+}
+
+// graces gives a run's kill grace and how long Wait keeps its pipes open
+// once its process exited (#940): a second past the kill grace, so a
+// stopped run's group gets its SIGKILL before the pipes close. Pinned by
+// TestRunWithinKillsTheGroupBeforeThePipesClose and TestGraces.
+func (c Exec) graces() (kill, pipe time.Duration) {
+	kill = c.KillGrace
+	if kill == 0 {
+		kill = killGrace
+	}
+	return kill, kill + time.Second
 }
 
 // Run runs a test command like runWithin, the watchdog grace on top of
@@ -89,10 +104,11 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	// Once the run's processes are gone, a process outside its group may
-	// still hold its stdout or stderr: Wait closes them after pipeGrace
+	// still hold its stdout or stderr: Wait closes them after the pipe grace
 	// (#940). Wait's ErrWaitDelay is a problem, never a pass, even after
 	// exit 0: output after the delay is lost.
-	cmd.WaitDelay = pipeGrace
+	kill, pipe := c.graces()
+	cmd.WaitDelay = pipe
 	// The run's fd 3: todd holds its write end until the run is done, so
 	// the run's group dies with todd, however todd ends (#934).
 	held, hold, err := os.Pipe()
@@ -115,7 +131,7 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-done:
-		case <-time.After(killGrace):
+		case <-time.After(kill):
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 			<-done
 		}
@@ -184,12 +200,6 @@ func (e ErrTestCommand) Error() string {
 const watchdogGrace = 10 * time.Second
 
 const killGrace = 3 * time.Second // SIGTERM, then SIGKILL
-
-// pipeGrace is how long Wait keeps a run's pipes open once its process
-// exited (#940): a second past killGrace, so a stopped run's group gets its
-// SIGKILL before the pipes close. Pinned by
-// TestRunWithinKillsTheGroupBeforeThePipesClose.
-const pipeGrace = killGrace + time.Second
 
 // groupWatch starts each run with a watcher in its group: once fd 3 ends,
 // as todd closes it after the run or dies, it kills the group, itself
