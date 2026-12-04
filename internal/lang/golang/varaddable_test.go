@@ -13,13 +13,13 @@ import (
 func TestVarAddable(t *testing.T) {
 	for src, want := range map[string]bool{
 		"var table = []struct{ a, b int }{{1, 2}, {3, 4}}": true,
-		`var errX brokenError = "broken"`:                 true,
-		`var a, b = 1, "x"`:                               true,
-		"var n int":                                       true,
-		`var errX = errors.New("x")`:                      false,
-		"var n = int64(1)":                                false,
-		`var xs = []int{len("ab")}`:                       false,
-		`const n = len("ab")`:                             true, // a const runs nothing: its rule stays
+		`var errX brokenError = "broken"`:                  true,
+		`var a, b = 1, "x"`:                                true,
+		"var n int":                                        true,
+		`var errX = errors.New("x")`:                       false,
+		"var n = int64(1)":                                 false,
+		`var xs = []int{len("ab")}`:                        false,
+		`const n = len("ab")`:                              true, // a const runs nothing: its rule stays
 	} {
 		decls, err := Go{}.Decls([]byte("package calc\n\n" + src + "\n"))
 		found, addable := false, false
