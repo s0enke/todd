@@ -160,8 +160,15 @@ func testIDs(l lang.Language, ider testIDer, root, pkg string, files map[string]
 	return b.String(), ok
 }
 
-// packageTestIDs are testIDs by test name; nil and not ok if a test file
+// reachIDer is a testIDer whose ids hash only the test code each test
+// reaches (#699), from the package's test files by path; not ok if one
 // does not parse.
+type reachIDer interface {
+	ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[string]string, bool)
+}
+
+// packageTestIDs are testIDs by test name, by reach where the adapter
+// offers it; nil and not ok if a test file does not parse.
 func packageTestIDs(l lang.Language, ider testIDer, root, pkg string, files map[string]string) (map[string]string, bool) {
 	srcs := map[string]string{}
 	entries, _ := os.ReadDir(filepath.Join(root, pkg)) // unreadable: the mutation run fails on it
@@ -173,6 +180,10 @@ func packageTestIDs(l lang.Language, ider testIDer, root, pkg string, files map[
 		if filepath.Dir(path) == pkg {
 			srcs[path] = src
 		}
+	}
+	if r, ok := ider.(reachIDer); ok {
+		maps.DeleteFunc(srcs, func(path, _ string) bool { return l.Classify(path) != lang.Test })
+		return r.ReachTestIDs(srcs, nil)
 	}
 	var shapes []lang.Shape
 	for _, path := range slices.Sorted(maps.Keys(srcs)) {
