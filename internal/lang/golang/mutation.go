@@ -27,21 +27,22 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // through todd's wrapper, .todd-exec.sh (#754): mutago's own run folds a
 // timeout into killed (#410). The wrapper builds the mutant with an
 // overlay, runs the tests -test.run selects in the package dir (the last
-// argument) up to the limit, and tells mutago by exit code alone: 0 a test
-// failed (killed), 1 none did (escaped), 2 it does not build (skipped), 4
-// timed out (errored: todd reruns it alone). mutago's own limit is off: a
-// build is not the tests' time; TODD_MUTATION_TIMEOUT bounds the run. A
-// limit of 0 times the unmutated tests first, as mutago did, and gives each
-// mutant 1.5x that (Q56's factor), whole seconds rounded up; a limit of
-// alone, a rerun's, gives 2x that + 10 s (Q71's). Tests that do not build
-// or fail unmutated stop the run, naming the package. Then, under every
-// limit, the wrapper runs once on a production file of the package,
-// unmutated: anything but 1 (escaped) stops the run, as a wrapper that
-// fails there would make every mutant unconfirmed. A third leading
-// argument runs that preamble once per package (#974): --todd-prepare
-// writes the run's and a rerun's limits and its own time to
-// .todd-preamble.json and stops before mutago; --todd-checked skips the
-// self-check, which the preamble ran.
+// argument) up to the limit, stopping at the first failing test (Q80,
+// #995: only whether a test detects the mutant counts), and tells mutago
+// by exit code alone: 0 a test failed (killed), 1 none did (escaped), 2 it
+// does not build (skipped), 4 timed out (errored: todd reruns it alone).
+// mutago's own limit is off: a build is not the tests' time;
+// TODD_MUTATION_TIMEOUT bounds the run. A limit of 0 times the unmutated
+// tests first, as mutago did, and gives each mutant 1.5x that (Q56's
+// factor), whole seconds rounded up; a limit of alone, a rerun's, gives 2x
+// that + 10 s (Q71's). Tests that do not build or fail unmutated stop the
+// run, naming the package. Then, under every limit, the wrapper runs once
+// on a production file of the package, unmutated: anything but 1
+// (escaped) stops the run, as a wrapper that fails there would make every
+// mutant unconfirmed. A third leading argument runs that preamble once per
+// package (#974): --todd-prepare writes the run's and a rerun's limits and
+// its own time to .todd-preamble.json and stops before mutago;
+// --todd-checked skips the self-check, which the preamble ran.
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
@@ -58,7 +59,7 @@ printf '{"Replace":{"%s":"%s"}}' "$(realpath "$MUTATE_ORIGINAL")" "$(realpath "$
 go test -c -overlay="$t/o.json" -o "$t/b" "$2" >&2 || exit 2
 [ -e "$t/b" ] || exit 1
 cd "$2" || exit 3
-timeout -k 5 "$1" "$t/b" -test.run="$3" -test.paniconexit0 >&2
+timeout -k 5 "$1" "$t/b" -test.run="$3" -test.failfast -test.paniconexit0 >&2
 case $? in 0) exit 1 ;; 124) exit 4 ;; *) exit 0 ;; esac
 EOF
 	if [ "$limit" = 0 ] || [ "$limit" = alone ]; then
