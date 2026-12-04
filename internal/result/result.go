@@ -85,9 +85,17 @@ func StateThen(l lang.Language, c runner.Config, root string, files map[string]s
 		}
 	}
 	units := affectedUnits(l, c, root, shadow)
-	if units != nil && len(units) == 0 {
+	switch {
+	case units != nil && len(units) == 0:
 		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
-	} else {
+	case affected:
+		var r lang.Result
+		var cause string
+		var results map[[2]string]bool
+		r, cause, results, problem = coverageResult(l, c, root, files, shadow, units)
+		maps.Copy(s.Units, results)
+		runs = append(runs, judge.Run{Result: r, Cause: cause})
+	default:
 		var r lang.Result
 		var cause string
 		var results map[[2]string]bool
@@ -102,6 +110,42 @@ func StateThen(l lang.Language, c runner.Config, root string, files map[string]s
 	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
+}
+
+// coverageResult is the affected run of a production edit on a red tree:
+// one coverage run of units (every unit if nil) that refreshes the map too,
+// as on green (Q91, #990). Each unit it ran says whether it passed, so Q67
+// sees a test the edit breaks. A run killed at the test timeout is amber.
+// The plain run still tells what coverage cannot: a run that fails, e.g. on
+// a build failure here or elsewhere (#221, #222), runs units plainly;
+// failed units run again plainly for the result, as a panic (amber) reads
+// as a failure; if none of units ran (or none at all), every test runs
+// (#277).
+func coverageResult(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
+	_, ran, timedOut, problem := runner.CoverageRun(l, c, root, files, units, units == nil)
+	switch {
+	case timedOut:
+		return lang.Amber, "timeout", nil, ""
+	case problem != "":
+		r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, units)
+		return r, cause, results, problem
+	case !slices.ContainsFunc(ran, func(u lang.Unit) bool { return units == nil || slices.ContainsFunc(units, same(u)) }):
+		r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
+		return r, cause, results, problem
+	}
+	results = map[[2]string]bool{}
+	var failed []lang.Unit
+	for _, u := range ran {
+		results[[2]string{u.Package, u.Test}] = !u.Failed
+		if u.Failed {
+			failed = append(failed, u)
+		}
+	}
+	if len(failed) == 0 {
+		return lang.Green, "", results, ""
+	}
+	r, cause, _, _, problem = runner.UnitsIn(l, c, root, files, shadow, failed)
+	return r, cause, results, problem
 }
 
 // Of runs the tests in a shadow copy of root, with files (relative
