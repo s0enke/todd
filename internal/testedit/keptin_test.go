@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -77,5 +78,26 @@ func TestOldTestsKeptIn(t *testing.T) {
 				t.Errorf("got %v, problem %q, list runs %q; want %v, listed %v", kept, problem, b, c.kept, c.listed)
 			}
 		})
+	}
+}
+
+// unlistedGo is Go that splits declarations but can't list what tests
+// link: its TestDeps is hidden.
+type unlistedGo struct{ lang.Language }
+
+func (unlistedGo) Decls(src []byte) ([]lang.Decl, error) { return golang.Go{}.Decls(src) }
+
+// An adapter that can't list what tests link lets no new import in (#985).
+func TestOldTestsKeptInUnlisted(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "calc_test.go"), []byte("package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	withExec := "package calc\n\nimport (\n\t\"os/exec\"\n\t\"testing\"\n)\n\nfunc run() { _ = exec.Command(\"true\") }\n\nfunc TestSub(t *testing.T) {}\n"
+
+	kept, problem := testedit.OldTestsKeptIn(unlistedGo{golang.Go{}}, runner.Config{TestTimeout: time.Minute}, root, "sub_test.go", withExec)
+
+	if kept || problem != "" {
+		t.Errorf("got %v, problem %q; want not kept", kept, problem)
 	}
 }
