@@ -3,10 +3,10 @@ updates:
   # poc/ is frozen proof-of-concept code: nothing builds or ships it (#987).
   # Ignore rules also apply to security updates.
   - package-ecosystem: npm
-    directories: ["/poc/**"]
+    directories: ["/poc/mutation"]
     schedule: {interval: monthly}
     ignore: [{dependency-name: "*"}]
   - package-ecosystem: gomod
-    directories: ["/poc/**"]
+    directories: ["/poc/go", "/poc/refactor", "/poc/refactor/astsame", "/poc/refactor/newdecls", "/poc/symbolic"]
     schedule: {interval: monthly}
     ignore: [{dependency-name: "*"}]
