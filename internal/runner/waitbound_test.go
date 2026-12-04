@@ -65,14 +65,15 @@ func afterHolderStarts(t *testing.T, pidFile string) func(time.Duration) <-chan 
 
 // A run returns while a process outside its group still holds its stdout
 // and stderr (#940): once the run's own processes are gone, Wait gives up on
-// the pipes after killGrace. A run that ends at its limit is timed out; one
-// that exits 0 is a problem, never a pass, as output after the delay is lost.
+// the pipes after the pipe grace (graces, #996: a short kill grace here). A
+// run that ends at its limit is timed out; one that exits 0 is a problem,
+// never a pass, as output after the delay is lost.
 func TestRunWithinReturnsPastAHeldPipe(t *testing.T) {
 	for name, fired := range map[string]bool{"the limit fired": true, "the run exits": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			pidFile := filepath.Join(t.TempDir(), "pid")
-			e := Exec{Env: []string{"TODD_PIPE_HOLDER=" + pidFile}}
+			e := Exec{Env: []string{"TODD_PIPE_HOLDER=" + pidFile}, KillGrace: 100 * time.Millisecond}
 			if fired {
 				e.After = afterHolderStarts(t, pidFile)
 			}
