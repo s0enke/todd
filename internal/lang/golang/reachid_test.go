@@ -25,21 +25,30 @@ var hooks = []func() int{viaHook}
 
 type table struct{ name string }
 
+type namer interface{ Name() string }
+
 func (table) Name() string { return "t" }
 
-func init() { n = 2 }
+func init() { n = initN() }
 
 func TestMain(m *testing.M) { m.Run() }
 
 func viaHook() int { return 3 }
 
+func initN() int { return 7 }
+
 func shared() int { return 1 }
 
-func viaA() int { return shared() }
+func viaA() int {
+	if n > 9 {
+		return viaA()
+	}
+	return shared()
+}
 
 func gen[T any](v T) T { return v }
 
-func TestA(t *testing.T) { _ = viaA() }
+func TestA(t *testing.T) { _ = viaA() + len(namer(table{}).Name()) }
 
 func TestC(t *testing.T) { _ = gen(1); _ = x.Sprint() }
 
@@ -119,18 +128,20 @@ func TestReachTestIDs(t *testing.T) {
 	}{
 		{"a comment or format change keeps every id", nil, with("func shared() int { return 1 }", "// shared.\nfunc shared() int {\n\treturn 1\n}"), testIDFixture, nil},
 		{"a helper changes the tests that reach it, transitively", nil, with("return 1 }\n\nfunc viaA", "return 2 }\n\nfunc viaA"), testIDFixture, []string{"TestA", "TestX"}},
-		{"a generic helper changes the tests that reach it", nil, with("return v", "return *new(T)"), testIDFixture, []string{"TestC", "TestX"}},
+		{"a generic helper changes the tests that reach it", nil, with("{ return v }", "{ return *new(T) }"), testIDFixture, []string{"TestC", "TestX"}},
 		{"a named import changes the tests that use it", nil, with(`x "fmt"`, `x "log"`), testIDFixture, []string{"TestC", "TestX"}},
 		{"deleting a test keeps the other ids", nil, with("\n\nfunc TestD(t *testing.T) {}", ""), testIDFixture, []string{"TestD", "TestX"}},
 		{"deleting a test file with its helper and import keeps the other ids", nil, func(srcs map[string]string) { delete(srcs, "p/b_test.go") }, testIDFixture, []string{"TestB", "TestX"}},
 		{"a changed test changes its own id", nil, with("TestD(t *testing.T) {}", "TestD(t *testing.T) { t.Skip() }"), testIDFixture, []string{"TestD", "TestX"}},
 		{"an export_test.go helper changes the p_test tests", nil, with("Exported() int { return 1 }", "Exported() int { return 2 }"), testIDFixture, []string{"TestX"}},
-		{"a changed init changes every id", nil, with("n = 2", "n = 3"), testIDFixture, all},
+		{"a changed init changes every id", nil, with("n = initN()", "n = initN() + 1"), testIDFixture, all},
+		{"a helper init reaches changes every id", nil, with("return 7", "return 8"), testIDFixture, all},
 		{"a changed TestMain changes every id", nil, with("{ m.Run() }", "{ n = 4; m.Run() }"), testIDFixture, all},
 		{"a changed method changes every id", nil, with(`return "t"`, `return "u"`), testIDFixture, all},
 		{"a changed package var changes every id", nil, with("var n = 1", "var n = 5"), testIDFixture, all},
 		{"a helper a package var reaches changes every id", nil, with("return 3", "return 6"), testIDFixture, all},
 		{"a blank import changes every id", nil, with("x \"fmt\"\n", "x \"fmt\"\n\t_ \"os\"\n"), testIDFixture, all},
+		{"a dot import changes every id", nil, with("x \"fmt\"\n", "x \"fmt\"\n\t. \"strings\"\n"), testIDFixture, all},
 		{"a changed test-only package changes every id", nil, nil, strings.Replace(testIDFixture, "return 1", "return 2", 1), all},
 		{"with a linkname every id hashes all test code", linked, with("return 1 }\n\nfunc viaA", "return 2 }\n\nfunc viaA"), testIDFixture, all},
 	} {
