@@ -58,7 +58,13 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	// A removal's test deletions, at each step, against the last green
 	// (#1026, #1028): before the edit a broken test fails or doesn't build.
 	if after.RemovalTests {
-		v := lastGreen(l, c, root, file, content)
+		var passed []string // a test unknown or broken after it detects nothing: it fails on every mutant
+		for u, ok := range after.Units {
+			if ok {
+				passed = append(passed, u[1])
+			}
+		}
+		v := lastGreenOf(l, mutation.Running(l, passed, c.TestTimeout), c, root, file, content)
 		if v.Verdict == "allow" && after.Result == lang.Red {
 			return judge.Allowed("red", after)
 		}
