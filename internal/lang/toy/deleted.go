@@ -22,9 +22,10 @@ func (Toy) Deleted(old, new []byte) (map[int]bool, bool) {
 }
 
 // keptLines matches each line of now to the earliest copy left in was:
-// the lines of was it kept, or not ok if now is no subsequence of was.
-func keptLines(was, now []wordLine) (map[int]bool, bool) {
-	kept := map[int]bool{}
+// each line of was it kept with its line in now, or not ok if now is no
+// subsequence of was.
+func keptLines(was, now []wordLine) (map[int]int, bool) {
+	kept := map[int]int{}
 	i := 0
 	for _, l := range now {
 		for i < len(was) && was[i].text != l.text {
@@ -33,7 +34,7 @@ func keptLines(was, now []wordLine) (map[int]bool, bool) {
 		if i == len(was) {
 			return nil, false
 		}
-		kept[was[i].line] = true
+		kept[was[i].line] = l.line
 		i++
 	}
 	return kept, true
