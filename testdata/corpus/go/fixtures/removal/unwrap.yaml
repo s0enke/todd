@@ -1,0 +1,35 @@
+base: ledger
+files:
+  discount.go: |
+    package ledger
+
+    func Discounted(n int, member bool) int {
+    	p := n * 10
+    	if member {
+    		p -= 5
+    	}
+    	return p
+    }
+  discount_test.go: |
+    package ledger
+
+    import "testing"
+
+    func TestDiscountedMember(t *testing.T) {
+    	if Discounted(2, true) != 15 {
+    		t.Fatal("want 15")
+    	}
+    }
+
+    func TestDiscountedGuest(t *testing.T) {
+    	if Discounted(2, false) != 20 {
+    		t.Fatal("want 20")
+    	}
+    }
+steps:
+  - file: discount.go
+    old: "\tif member {\n\t\tp -= 5\n\t}\n"
+    new: "\tp -= 5\n"
+  - file: discount_test.go
+    old: "\nfunc TestDiscountedGuest(t *testing.T) {\n\tif Discounted(2, false) != 20 {\n\t\tt.Fatal(\"want 20\")\n\t}\n}\n"
+    new: ""
