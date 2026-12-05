@@ -165,7 +165,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 			return nil, "todd could not read the mutation listing (" + err.Error() + ")"
 		}
 	}
-	prepared, preamble, problem := preambled(l, mutator, c, root, pkg, files, shards, run)
+	pre, preamble, problem := preambled(l, mutator, c, root, pkg, files, shards, run)
 	if problem != "" {
 		return nil, problem
 	}
@@ -180,13 +180,13 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 			argv = p.Part(argv)
 			maps.Copy(in, parts[i])
 		}
-		reports[i], problems[i] = Report(l, rerunning{mutator, prepared(argv), report}, c, root, pkg, in, shards[i])
+		reports[i], problems[i] = Report(l, rerunning{mutator, planned(l, argv, lang.MutationRun{Prepared: pre}), report}, c, root, pkg, in, shards[i])
 	})
 	for _, i := range run {
 		b, problem := reports[i], problems[i]
 		if problem == "" {
 			logPassOne(l, mutator, c, b)
-			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b, prepared)
+			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b, pre)
 		}
 		if problem != "" {
 			return nil, problem
@@ -203,28 +203,40 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 
 // preambled runs the preamble of mutator's run of the first shard to run,
 // once before the runs (#974), when l is a lang.Preparer and some shard
-// runs (a listing runs no test): prepared turns a run's argv, or a
-// rerun's, into one after it, and preamble is its time and its tests' for
-// the pass 1 run line. Otherwise prepared keeps argv.
-func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (prepared func([]string) []string, preamble []any, problem string) {
+// runs (a listing runs no test): pre is the preamble's file, which
+// l.Planned turns a run's argv, or a rerun's, into one after it, and
+// preamble is its time and its tests' for the pass 1 run line. Otherwise
+// pre is nil.
+func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (pre []byte, preamble []any, problem string) {
 	p, ok := l.(lang.Preparer)
 	if _, listed := mutator.(listing); !ok || listed || len(run) == 0 {
-		return func(argv []string) []string { return argv }, nil, ""
+		return nil, nil, ""
 	}
 	funcs := shards[run[0]]
 	argv, _ := mutator.Mutation(pkg, funcs)
-	pre, file := p.Preamble(argv)
+	preArgv, file := p.Preamble(argv)
 	start := time.Now()
-	b, problem := Report(l, rerunning{mutator, pre, file}, c, root, pkg, files, funcs)
+	b, problem := Report(l, rerunning{mutator, preArgv, file}, c, root, pkg, files, funcs)
 	if problem != "" {
 		return nil, nil, problem
 	}
 	ms := time.Since(start).Milliseconds()
-	prepared, tests, err := p.Prepare(b)
+	_, tests, err := p.Prepare(b)
 	if err != nil {
 		return nil, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return prepared, []any{"preamble ms", ms, "preamble test ms", tests.Milliseconds()}, ""
+	return b, []any{"preamble ms", ms, "preamble test ms", tests.Milliseconds()}, ""
+}
+
+// planned is l's plan of a mutation run's argv when l is a lang.Planner
+// (#400): a rerun alone (run.Mutant) and, after a preamble (run.Prepared),
+// prepared. Otherwise the argv runs unchanged, so mutation composes neither
+// across the lang boundary.
+func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
+	if pl, ok := l.(lang.Planner); ok {
+		return pl.Planned(argv, run)
+	}
+	return argv
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a
@@ -264,7 +276,7 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 // alone, prepared (#974), under Q77's lock, and judged by its rerun
 // (#754), when l is a lang.Resolver. A report that does not read stays b:
 // Parse names it.
-func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, prepared func([]string) []string) ([]byte, string) {
+func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte) ([]byte, string) {
 	r, ok := l.(lang.Resolver)
 	if !ok {
 		return b, ""
@@ -278,7 +290,7 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 	runner.Alone.Lock()
 	defer runner.Alone.Unlock()
 	for _, m := range ms {
-		rb, problem := Report(l, rerunning{mutator, prepared(r.Rerun(argv, m.ID)), report}, c, root, pkg, files, funcs)
+		rb, problem := Report(l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Prepared: pre}), report}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return nil, problem
 		}

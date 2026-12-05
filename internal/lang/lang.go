@@ -165,6 +165,7 @@ type Unconfirmer interface {
 // writes the reruns' verdicts into the report (#754).
 type Resolver interface {
 	Unconfirmer
+	Planner
 	// Rerun is the mutation run argv of only the mutant id, at the limit
 	// of a run alone (Q77).
 	Rerun(argv []string, id string) []string
@@ -186,10 +187,27 @@ type Partitioner interface {
 	Part(argv []string) []string
 }
 
+// MutationRun is what a mutation run needs beyond its argv (#400): whether
+// it reruns one mutant alone, and the preamble's file to prepare it. An
+// adapter's Planned turns the base argv into the planned one.
+type MutationRun struct {
+	Mutant   string // "": every mutant; else only this one, alone (Q77)
+	Prepared []byte // the preamble's file (Preparer); nil: none ran
+}
+
+// Planner is an adapter that plans a mutation run's argv in one place
+// (#400): Planned turns a base mutation run argv into the run MutationRun
+// describes — a rerun alone (Rerun) and, after a preamble, prepared
+// (Prepare) — so mutation composes neither across the package boundary.
+type Planner interface {
+	Planned(argv []string, run MutationRun) []string
+}
+
 // Preparer is an adapter whose mutation runs of a package share a preamble
 // that runs once before them (#974): the timing of the unmutated tests and
 // the self-check, which every shard and rerun would run again.
 type Preparer interface {
+	Planner
 	// Preamble is the argv of the preamble of the mutation run argv, and
 	// the file it leaves in the run's dir.
 	Preamble(argv []string) (preamble []string, file string)

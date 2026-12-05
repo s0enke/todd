@@ -267,6 +267,22 @@ func (Go) Rerun(argv []string, id string) []string {
 	return append(out, "--run-mutant-id="+id, argv[len(argv)-1])
 }
 
+// Planned is the run's argv planned in one place (#400): a rerun of one
+// mutant (Rerun) and, after the preamble, its prepared form (Prepare), so
+// mutation composes neither. #754 made the order of the two irrelevant
+// (both limits are Q84's rule). Debt: run.Prepared is parsed twice, in
+// Prepare and here.
+func (g Go) Planned(argv []string, run lang.MutationRun) []string {
+	if run.Mutant != "" {
+		argv = g.Rerun(argv, run.Mutant)
+	}
+	if run.Prepared != nil {
+		prepared, _, _ := g.Prepare(run.Prepared) // validated by Prepare
+		argv = prepared(argv)
+	}
+	return argv
+}
+
 // Preamble is the mutation run argv with --todd-prepare (#974): mutagoRun
 // times and self-checks, writes .todd-preamble.json and stops.
 func (Go) Preamble(argv []string) ([]string, string) {
