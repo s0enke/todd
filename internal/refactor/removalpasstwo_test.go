@@ -20,7 +20,9 @@ import (
 func TestOfWithRemovalPassTwo(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-	files := map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "e2e/e2e_test.toy": toyE2E}
+	// Toy runs each test from the root (toyE2E is for canned runs).
+	e2e := ". ./calc.toy\ntest_e2e() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
+	files := map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "e2e/e2e_test.toy": e2e}
 	root := fixture.Committed(t, files)
 	record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
 	for f, s := range files {
