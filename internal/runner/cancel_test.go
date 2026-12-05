@@ -40,7 +40,7 @@ func TestRunStopsWhenDone(t *testing.T) {
 		if !errors.Is(err, ErrCancelled) {
 			t.Errorf("got %v, want ErrCancelled", err)
 		}
-	case <-time.After(killGrace + 2*time.Second):
+	case <-time.After(func() time.Duration { kill, _ := e.graces(); return kill + 2*time.Second }()):
 		t.Fatal("the run did not return after its Done closed")
 	}
 	if !gone(pid, time.Second) {
