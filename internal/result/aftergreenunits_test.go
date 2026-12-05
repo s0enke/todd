@@ -1,0 +1,28 @@
+package result
+
+import (
+	"maps"
+	"os"
+	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// A production edit on a green tree gives the result of each unit of its
+// coverage run (#1000): a deny names the tests that failed, and a removal
+// knows which tests it broke.
+func TestAfterGreenUnits(t *testing.T) {
+	root, log := toyProject(t)
+	if s, problem := Before(toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root); problem != "" || s.Result != lang.Green {
+		t.Fatalf("before: %v %q", s.Result, problem)
+	}
+	if err := os.Remove(log); err != nil {
+		t.Fatal(err)
+	}
+
+	s, problem := AfterGreen(toyCanned{dirty: toyNone, all: toyGreen, cov: "fail test_add\npass test_other\n", log: log}, config(), root, map[string]string{"calc.toy": toySub})
+
+	if want := map[[2]string]bool{{".", "test_add"}: false, {".", "test_other"}: true}; problem != "" || s.Result != lang.Red || !maps.Equal(s.Units, want) {
+		t.Errorf("got %v %v %q, want red with units %v", s.Result, s.Units, problem, want)
+	}
+}

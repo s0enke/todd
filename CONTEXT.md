@@ -44,6 +44,10 @@ _Avoid_: HEAD, last commit, baseline, cycle start
 A step that keeps the tests green before and after and changes only test code or only production code.
 _Avoid_: cleanup, refactoring phase (todd never declares phases)
 
+**Removal**:
+A run of edits from the last green that only deletes code, by the language's tokens, until the next green. The tests it breaks must have run the deleted code, and only code inside them may be deleted afterwards.
+_Avoid_: feature deletion, dead-code removal (that one breaks no test)
+
 ## Code
 
 **Production code**:

@@ -1,8 +1,10 @@
 package check
 
 import (
+	"os"
 	"path/filepath"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -38,7 +40,11 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
-		return judgeAfter(before, after, l, c, root, file, content, true)
+		// A removal (#1000): the last green's map says which tests ran
+		// the lines the edit deletes. A new file has none to delete.
+		m, _ := base.Map(root)
+		old, _ := os.ReadFile(filepath.Join(root, file))
+		return judgeAfter(before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 	}
 	return checkRed(l, c, root, file, content, before)
 }

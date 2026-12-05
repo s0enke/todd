@@ -16,8 +16,8 @@ import (
 // a unit failed, and stores the map, so the map refresh after it runs
 // nothing. The rules are State's: a failed build ends it, a run killed at
 // the test timeout is amber, and affected tests that are all gone run
-// every test. A green tree's verdict reads no unit's result (judge
-// Transition), so it has none.
+// every test. It has each unit's result of the coverage run (#1000): a
+// deny names the tests that failed, a removal the tests it broke.
 func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -33,6 +33,10 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
 	units := affectedUnits(l, c, root, shadow)
 	_, ran, timedOut, failed := runner.CoverageRun(l, c, root, files, units, units == nil)
+	s.Units = map[[2]string]bool{}
+	for _, u := range ran {
+		s.Units[[2]string{u.Package, u.Test}] = !u.Failed
+	}
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
