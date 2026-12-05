@@ -55,6 +55,25 @@ func beforeResult(l lang.Language, c runner.Config, root, pkg string) (lang.Resu
 // OfWith is Of with the tests' state after the edit, its facts included
 // (#1001).
 func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	// A removal's test deletions, at each step, against the last green
+	// (#1026, #1028): before the edit a broken test fails or doesn't build.
+	if after.RemovalTests {
+		var passed []string // a test unknown or broken after it detects nothing: it fails on every mutant
+		for u, ok := range after.Units {
+			if ok {
+				passed = append(passed, u[1])
+			}
+		}
+		var mutator lang.Language // none: no test passes after it (Running with none would run every test)
+		if len(passed) > 0 {
+			mutator = mutation.Running(l, passed, c.TestTimeout)
+		}
+		v := lastGreenOf(l, mutator, c, root, file, content)
+		if v.Verdict == "allow" && after.Result == lang.Red {
+			return judge.Allowed("red", after)
+		}
+		return v
+	}
 	pkg := filepath.Dir(file)
 	before, cause, problem := beforeResult(l, c, root, pkg)
 	if problem != "" {
@@ -62,9 +81,6 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	}
 	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, after); o.Next == judge.Final {
 		return o.Verdict
-	}
-	if cause == "compile-error" { // only a removal's end gets here (#1026): the tree before doesn't build
-		return lastGreen(l, c, root, file, content)
 	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {

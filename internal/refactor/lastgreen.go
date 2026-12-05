@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,16 +27,28 @@ import (
 // be confirmed against the last green yet (#1028): a todd-error. ponytail:
 // no pass two, so a mutant only another package's tests detect is one.
 func lastGreen(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	return lastGreenOf(l, l, c, root, file, content)
+}
+
+// lastGreenOf is lastGreen with mutator's mutation runs, e.g. of only the
+// tests that pass after the edit (#1028): a broken test fails on every
+// mutant, so it would seem to detect them all. No mutator: no test passes
+// after the edit, so none detects a mutant of the code the deleted tests
+// ran.
+func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	cov, problem := lastGreenMap(l, root, base.Since(root, c.Base))
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
+	if mutator == nil && len(targets) > 0 {
+		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
+	}
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	ran := covcache.RanBy(cov.Units, pkg, tests)
 	after := maps.Clone(sources)
 	after[file] = content
-	missed, problem := mutation.PassOneMapped(targets, l, l, c, root, after, func(m lang.Mutant) bool {
+	missed, problem := mutation.PassOneMapped(targets, l, mutator, c, root, after, func(m lang.Mutant) bool {
 		f := filepath.Clean(m.File)
 		return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 	})
