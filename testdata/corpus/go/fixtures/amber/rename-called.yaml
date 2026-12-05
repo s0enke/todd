@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: calc.go
+    old: "func Add(a, b int) int"
+    new: "func Plus(a, b int) int"

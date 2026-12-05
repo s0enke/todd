@@ -1,0 +1,5 @@
+base: calc
+steps:
+  - file: calc.toy
+    old: "add() {\n"
+    new: "plus() {\n"
