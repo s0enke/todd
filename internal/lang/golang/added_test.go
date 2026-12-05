@@ -8,9 +8,12 @@ import (
 
 // The edit's added declarations a test could name — added helper functions,
 // types and consts — are reported in Added (#1052), so the check can tell an
-// addition that nothing uses. A method, a var, an example, init and TestMain
-// are not names a test calls, so none is in Added; a var, init, TestMain and
-// a method on an old type are more than an add, so Other.
+// addition that nothing uses. A method on an added type rides along: it can
+// be reached only through the type. Added is left empty when the edit also
+// adds something that runs on its own — a var's initializer, or an Example or
+// Fuzz go test runs — because that takes effect without a test naming it. A
+// var, init, TestMain and a method on an old type added alone are more than
+// an add, so Other.
 func TestTestFileEditAdded(t *testing.T) {
 	const old = `package calc
 
@@ -40,6 +43,9 @@ func TestA(t *testing.T) { _ = helper() }
 		{"a helper changed and a type added", strings.Replace(old, "return 1", "return 2", 1) + "type pair struct{}\n", []string{"pair"}, false},
 		{"an example", old + "func ExampleHelper() {\n\tprintln(helper())\n\t// Output: 1\n}\n", nil, false},
 		{"a var", old + "var seed = 1\n", nil, false},
+		{"a helper and a var", old + "func other() int { return 2 }\n\nvar seed = 1\n", nil, false},
+		{"a helper and an example", old + "func other() int { return 2 }\n\nfunc ExampleHelper() {\n\tprintln(helper())\n\t// Output: 1\n}\n", nil, false},
+		{"a helper and a fuzz", old + "func other() int { return 2 }\n\nfunc FuzzOther(f *testing.F) { f.Fuzz(func(t *testing.T, b []byte) {}) }\n", nil, false},
 		{"init", old + "func init() { _ = 1 }\n", nil, true},
 		{"TestMain", old + "func TestMain(m *testing.M) { m.Run() }\n", nil, true},
 		{"a method on an old type", old + "func (box) m() int { return 2 }\n", nil, true},
