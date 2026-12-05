@@ -20,9 +20,11 @@ import (
 // lang.CrossTester (#477). Each mutant stops after pass two's limit for those
 // selected tests (Q82, #1066): twice their times in the coverage map plus
 // 10 s, counting only the selected tests and not every unit of the package,
-// and not mutago's own limit from their shorter real run. It is l if the map
-// fails (it only saves time), one of those tests has no time in it or none
-// ran funcs.
+// and not mutago's own limit from their shorter real run. A selected test the
+// map has not timed yet (one the edit adds or renames) widens the limit to the
+// whole package's, so its own run is not cut short (#1066). It is l if the map
+// fails (it only saves time), a selected test present in the map has no time
+// in it, or none ran funcs.
 func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
 	cov, _ := runner.UnitsMap(l, c, root, nil)
 	return TestsRunningIn(l, c, cov, root, pkg, file, content, funcs)
@@ -70,12 +72,20 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 	// ones — not of the whole package (#1066): a slow test that does not run
 	// funcs never runs the mutant, so its time must not stretch the limit.
 	var selected []lang.Unit
+	timed := map[string]bool{}
 	for _, u := range units {
-		if top, _, _ := strings.Cut(u.Test, "/"); tests[top] {
+		top, _, _ := strings.Cut(u.Test, "/")
+		timed[top] = true
+		if tests[top] {
 			selected = append(selected, u)
 		}
 	}
 	limit := runner.UnitsLimit(c, selected).UnitTimeout
+	for name := range tests {
+		if !timed[name] { // a selected test the map has not timed (one the edit adds or renames): widen to the whole package, so its own time is not cut short (#1066)
+			limit = runner.UnitsLimit(c, units).UnitTimeout
+		}
+	}
 	if !ran || limit == 0 {
 		return l
 	}
