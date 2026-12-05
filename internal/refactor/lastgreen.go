@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -87,15 +88,11 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 
 // atLastGreen says for each mutant of missed, of sources as they are after
 // a removal, whether the tests that ran its line at the last green detect
-// it there (#1028): moved back by its changed lines, it runs in a copy of
-// the tree as it was then, alone.
+// it there (#1028): moved back by its changed lines, it runs alone in the
+// last green's own copy of the tree, built only when one is missed, with
+// no file new since (#1033).
 func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 	since := base.Since(root, c.Base)
-	files := map[string]string{}
-	for _, f := range since.Changed(root) {
-		b, _ := since.File(root, f) // new since: empty, as Changed reads a gone file
-		files[filepath.FromSlash(f)] = string(b)
-	}
 	m, _ := base.Map(root) // lastGreenMap had it
 	k := l.(lang.Keeper)   // lastGreenMap had it
 	units := map[lang.Mutant][]lang.Unit{}
@@ -111,7 +108,16 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 		units[back] = covcache.Covering(m.Map.Units, mutation.AtStatement(l, old, back))
 		moved = append(moved, back)
 	}
-	caught, problem := mutation.Confirming(l, c, root, files)(moved, func(m lang.Mutant) []lang.Unit { return units[m] })
+	var caught []bool
+	var problem string
+	if len(moved) > 0 {
+		var tree string
+		tree, problem = base.Tree(root, since)
+		defer func() { _ = os.RemoveAll(tree) }()
+		if problem == "" {
+			caught, problem = mutation.Confirming(l, c, tree, nil)(moved, func(m lang.Mutant) []lang.Unit { return units[m] })
+		}
+	}
 	was := map[lang.Mutant]bool{}
 	for i, ok := range caught { // none on a problem, which the caller denies
 		was[missed[i]] = ok
