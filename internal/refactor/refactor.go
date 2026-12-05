@@ -26,6 +26,12 @@ import (
 // they detected before (production files of the test file's package; in a
 // package without any, the code its tests ran, #180).
 func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	return OfWith(l, c, root, file, content, judge.State{Result: lang.Green})
+}
+
+// OfWith is Of with the tests' state after the edit, its facts included
+// (#1001).
+func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
 	pkg := filepath.Dir(file)
 	before := lang.Green
 	var cause, problem string
@@ -48,7 +54,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, judge.State{Result: lang.Green}); o.Next == judge.Final {
+	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
