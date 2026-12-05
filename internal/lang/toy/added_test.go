@@ -34,3 +34,14 @@ func TestTestFileEditAdded(t *testing.T) {
 		})
 	}
 }
+
+// A variable added next to a helper is a Decl, not an add (#1052): an old
+// test may read it (an unset name reads as empty in bash), so the edit is
+// not only-adds and takes no unused-addition shortcut, unlike a lone helper.
+func TestTestFileEditAddedVariableIsADecl(t *testing.T) {
+	const old = ". ./calc.toy\neq() {\n\t[ \"$1\" = \"$2\" ]\n}\ntest_add() {\n\teq \"$(add 2 3)\" 5\n}\n"
+	e, err := Toy{}.TestFileEdit([]byte(old), []byte(old+"near() {\n\t:\n}\nwide=1\n"))
+	if err != nil || !slices.Equal(e.Added, []string{"near"}) || !slices.Equal(e.Decls, []string{"wide"}) {
+		t.Errorf("Added = %v, Decls = %v, %v; want Added [near], Decls [wide]", e.Added, e.Decls, err)
+	}
+}
