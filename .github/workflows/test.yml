@@ -21,7 +21,21 @@ jobs:
         with:
           path: ${{ env.RUN_DIR }}
           fetch-depth: 0 # origin/main for the linter's new-from-merge-base (#625)
-      - run: make check
+      # A PR that changes only Markdown skips the check: no test, lint or
+      # build reads the repo's .md files. git diff's exit code decides,
+      # against the merge base: 1 = something besides *.md changed.
+      - id: changes
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          if git diff --quiet "$BASE"...HEAD -- . ':(exclude)*.md'; then
+            echo "Only Markdown changed: make check skipped."
+            echo code=false >> "$GITHUB_OUTPUT"
+          else
+            echo code=true >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.code == 'true'
+        run: make check
         env:
           TODD_METRICS: /w/metrics.jsonl # in the container; ./metrics.jsonl here (#75)
           GOTEST_JSON: /w/test.jsonl # go test's event stream: each test's pass or fail (#937)
