@@ -121,11 +121,11 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	}
 	shards := shardsOf(funcs, procs)
 	p, parted := l.(lang.Partitioner)
-	if _, listed := mutator.(listing); listed || funcs != nil {
+	if _, listed := mutator.(listing); listed {
 		parted = false
 	}
 	if parted {
-		shards = make([][]string, procs) // the whole package, in parts (#980)
+		shards = slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
 	}
 	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
@@ -153,7 +153,10 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	}
 	var parts []map[string]string
 	if parted && run != nil { // a part to run: the listing splits them
-		b, problem := Report(l, listing{l}, c, root, pkg, files, nil)
+		// The listing is l's own, so in diff mode it lists every mutant of
+		// funcs, more than the run: an extra checksum only skips a mutant
+		// the run would not run anyway (#1042).
+		b, problem := Report(l, listing{l}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return nil, problem
 		}
