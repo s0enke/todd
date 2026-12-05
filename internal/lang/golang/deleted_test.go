@@ -39,7 +39,7 @@ func log(n int) {}
 		"a deleted field":      {strings.Replace(old, "\tName  string\n", "", 1), map[int]bool{4: true}, true},
 		"a changed token":      {strings.Replace(old, "sum += it.Price", "sum -= it.Price", 1), nil, false},
 		"a renamed identifier": {strings.ReplaceAll(old, "sum", "total"), nil, false},
-		"an added comment changes no token": {strings.Replace(old, "\tlog(sum)\n", "\tlog(sum) // logged\n", 1), map[int]bool{}, true},
+		"an added comment":     {strings.Replace(old, "\tlog(sum)\n", "\tlog(sum) // logged\n", 1), map[int]bool{}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			lines, ok := Go{}.Deleted([]byte(old), []byte(tc.new))
