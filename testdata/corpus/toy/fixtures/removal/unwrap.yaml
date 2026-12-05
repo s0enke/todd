@@ -1,0 +1,25 @@
+base: ledger
+files:
+  discount.toy: |
+    discounted() {
+    	local p=$(($1 * 10))
+    	if [ "$2" = member ]; then
+    		p=$((p - 5))
+    	fi
+    	echo $p
+    }
+  discount_test.toy: |
+    . ./discount.toy
+    test_discounted_member() {
+    	[ "$(discounted 2 member)" = 15 ]
+    }
+    test_discounted_guest() {
+    	[ "$(discounted 2 guest)" = 20 ]
+    }
+steps:
+  - file: discount.toy
+    old: "\tif [ \"$2\" = member ]; then\n\t\tp=$((p - 5))\n\tfi\n"
+    new: "\tp=$((p - 5))\n"
+  - file: discount_test.toy
+    old: "test_discounted_guest() {\n\t[ \"$(discounted 2 guest)\" = 20 ]\n}\n"
+    new: ""
