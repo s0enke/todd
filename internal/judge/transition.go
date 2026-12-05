@@ -206,6 +206,9 @@ func testEdit(before, after State) Outcome {
 	case lang.Green:
 		return Outcome{Next: TestRefactorCheck}
 	}
+	if after.RemovalTests { // the end of a removal: the weakened-test check judges it (#1001)
+		return Outcome{Next: TestRefactorCheck}
+	}
 	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)))
 }
 
