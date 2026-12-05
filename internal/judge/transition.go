@@ -22,6 +22,9 @@ type State struct {
 	// RanDeleted: the units that ran a line the edit deleted, at the last
 	// green (#1000).
 	RanDeleted map[[2]string]bool
+	// RemovalTests: the test edit only deletes inside the tests a removal
+	// broke (#1001).
+	RemovalTests bool
 }
 
 // Next is what Transition asks for after it.
