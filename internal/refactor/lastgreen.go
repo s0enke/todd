@@ -23,10 +23,9 @@ import (
 // a tree that doesn't build (#1026) against the last green, as spec #999
 // says, not against the tree before the edit: the last green's map, moved
 // through the removal, names the remaining lines the edited tests ran
-// there. A mutant on one of them that the tests after the edit miss is
-// lost if the tests that ran it at the last green detect it there
-// (#1028). ponytail: no pass two, so a mutant only another package's
-// tests detect is lost too.
+// there. A mutant on one of them that the tests after the edit miss, in
+// its package and then in all (pass two), is lost if the tests that ran
+// it at the last green detect it there (#1028).
 func lastGreen(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	return lastGreenOf(l, l, c, root, file, content)
 }
@@ -53,6 +52,9 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 		f := filepath.Clean(m.File)
 		return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 	})
+	if problem == "" {
+		missed, problem = passTwo(l, c, root, after, missed)
+	}
 	var was map[lang.Mutant]bool
 	if problem == "" {
 		was, problem = atLastGreen(l, c, root, sources, missed)
@@ -65,6 +67,22 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 		gone[m] = true
 	}
 	return judge.RefactorTests(gone, was)
+}
+
+// passTwo keeps the mutants of missed that no test passing on the tree
+// after the edit (after set) detects either (#1028), as mutation.PassTwo
+// does but for the failing ones: a broken test fails on every mutant.
+func passTwo(l lang.Language, c runner.Config, root string, after map[string]string, missed []lang.Mutant) ([]lang.Mutant, string) {
+	now, _ := runner.UnitsMap(l, c, root, after) // none: no unit, so all are left for the last green
+	var passing []lang.Unit
+	for _, u := range now.Units {
+		if !u.Failed {
+			passing = append(passing, u)
+		}
+	}
+	now.Units = passing
+	left, _, problem := mutation.DetectedIn(l, c, root, after, missed, now)
+	return left, problem
 }
 
 // atLastGreen says for each mutant of missed, of sources as they are after
