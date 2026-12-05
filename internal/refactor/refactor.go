@@ -29,10 +29,8 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 	return OfWith(l, c, root, file, content, judge.State{Result: lang.Green})
 }
 
-// OfWith is Of with the tests' state after the edit, its facts included
-// (#1001).
-func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	pkg := filepath.Dir(file)
+// beforeResult is the tests' result before a test edit in package pkg.
+func beforeResult(l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
 	before := lang.Green
 	var cause, problem string
 	since := base.Since(root, c.Base) // the last green (Q86, #559)
@@ -51,6 +49,14 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	} else {
 		before, cause, problem = result.Of(l, c, root, nil)
 	}
+	return before, cause, problem
+}
+
+// OfWith is Of with the tests' state after the edit, its facts included
+// (#1001).
+func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	pkg := filepath.Dir(file)
+	before, cause, problem := beforeResult(l, c, root, pkg)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
