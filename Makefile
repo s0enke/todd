@@ -46,7 +46,7 @@ REMOTE_TARGETS ?= darwin-arm64
 # The guard's exec prefix: the words of TODD_EXEC before docker compose
 # (remote.sh and its host, or none). install builds the guard's image
 # through it, once, so the guard's runs need no --build (#668).
-GUARD_PREFIX ?= $(shell set -- $$TODD_EXEC; while [ $$# -gt 0 ] && [ "$$1" != docker ]; do printf '%s ' "$$1"; shift; done)
+GUARD_PREFIX ?= $(shell set -- $$TODD_EXEC; while [ -n "$$1" ] && [ "$$1" != docker ]; do printf '%s ' "$$1"; shift; done)
 install: volume
 	mkdir -p $(INSTALL_DIR)
 	$(COMPOSE) -e GOOS=$(HOST_OS) -e GOARCH=$(HOST_ARCH) go sh -c 'go build -buildvcs=false -o /tmp/todd ./cmd/todd && cat /tmp/todd' > $(INSTALL_DIR)/todd.new
