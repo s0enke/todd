@@ -82,10 +82,33 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 	if after.Cause == "compile-error" { // a refactor may pass through broken code (#643)
 		return final(Allowed("amber", after))
 	}
+	if v, ok := removed(after); ok && after.Result == lang.Red {
+		return final(v)
+	}
 	if after.Result != lang.Green {
 		return final(Denied("refactor-breaks-tests", "after this edit "+failedNames(after)+": a refactor must keep them passing"))
 	}
 	return Outcome{Next: RefactorCheck}
+}
+
+// removed is the allow of a removal (#1000): the edit only deletes and
+// each unit that failed after it ran a line it deleted; ok is false with
+// none failed.
+func removed(after State) (v Verdict, ok bool) {
+	var names []string
+	for u, passed := range after.Units {
+		switch {
+		case passed:
+		case !after.RanDeleted[u]:
+			return v, false
+		default:
+			names = append(names, u[0]+" "+u[1])
+		}
+	}
+	slices.Sort(names)
+	v = Allowed("removal", after)
+	v.Reason = "Removal: " + strings.Join(names, ", ") + " went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."
+	return v, after.Deletion && len(names) > 0
 }
 
 // failedNames says which units of s failed (#601): sorted, MaxListed of
