@@ -1,6 +1,7 @@
 package refactor
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -43,19 +44,23 @@ func TestLastGreen(t *testing.T) {
 		now    string       // round.toy after the removal
 		cause  string
 		reason string // in the reason, if not ""
+		test   string // round_test.toy at the last green, if not old
 	}{
-		{"the deleted test ran only deleted lines", toy.Toy{}, round, ranRound, round, "", "refactor", ""},
-		{"a deleted function moves a remaining one up", toy.Toy{}, twice, ranRound, twice, "kept() {\n\techo k\n}\n", "refactor", ""},
-		{"a remaining line it ran moved up", toy.Toy{}, twice, []lang.Block{{File: "round.toy", From: 5, To: 5}}, twice, "kept() {\n\techo k\n}\n", "todd-error", "round.toy:2"},
-		{"it ran a remaining line no test detects now", toy.Toy{}, round, ranBoth, round, "", "todd-error", "keep.toy:2"},
-		{"no map of the last green", toy.Toy{}, round, nil, round, "", "todd-error", ""},
-		{"a map of another version", toy.Toy{}, round, ranRound, "round() {\n}\n", "", "todd-error", ""},
-		{"more than a deletion", toy.Toy{}, round, ranRound, round, "round() {\n\techo 0\n}\n", "todd-error", ""},
-		{"an adapter without Keeper", toyNoKeeper{toy.Toy{}}, round, ranRound, round, "", "todd-error", ""},
+		{"the deleted test ran only deleted lines", toy.Toy{}, round, ranRound, round, "", "refactor", "", ""},
+		{"a deleted function moves a remaining one up", toy.Toy{}, twice, ranRound, twice, "kept() {\n\techo k\n}\n", "refactor", "", ""},
+		{"a remaining line it ran moved up", toy.Toy{}, twice, []lang.Block{{File: "round.toy", From: 5, To: 5}}, twice, "kept() {\n\techo k\n}\n", "todd-error", "round.toy:2", ""},
+		{"it ran a remaining line no test detects now", toy.Toy{}, round, ranBoth, round, "", "todd-error", "keep.toy:2", ""},
+		{"the deleted test would detect it", toy.Toy{}, round, []lang.Block{{File: "keep.toy", From: 2, To: 2}}, round, "", "todd-error", "keep.toy:2",
+			". ./round.toy\n. ./keep.toy\ntest_round() {\n\t[ \"$(keep)\" = kept ]\n}\n"},
+		{"no map of the last green", toy.Toy{}, round, nil, round, "", "todd-error", "", ""},
+		{"a map of another version", toy.Toy{}, round, ranRound, "round() {\n}\n", "", "todd-error", "", ""},
+		{"more than a deletion", toy.Toy{}, round, ranRound, round, "round() {\n\techo 0\n}\n", "todd-error", "", ""},
+		{"an adapter without Keeper", toyNoKeeper{toy.Toy{}}, round, ranRound, round, "", "todd-error", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			files := map[string]string{"round.toy": tc.was, "keep.toy": keep, "round_test.toy": old, "other_test.toy": other}
+			test := cmp.Or(tc.test, old)
+			files := map[string]string{"round.toy": tc.was, "keep.toy": keep, "round_test.toy": test, "other_test.toy": other}
 			root := fixture.Committed(t, files)
 			record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
 			for f, s := range files {
@@ -66,7 +71,7 @@ func TestLastGreen(t *testing.T) {
 			}
 			if tc.ran != nil {
 				if err := covcache.SaveHead(root, covcache.Cache{
-					Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(tc.mapOf), "keep.toy": hash(keep), "round_test.toy": hash(old), "other_test.toy": hash(other)}},
+					Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(tc.mapOf), "keep.toy": hash(keep), "round_test.toy": hash(test), "other_test.toy": hash(other)}},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_round", Ran: tc.ran},
 						{Package: ".", Test: "test_other"},
