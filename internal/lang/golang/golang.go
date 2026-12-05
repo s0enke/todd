@@ -38,6 +38,14 @@ func (g Go) WithTestPackages(dirs []string) lang.Language {
 	return g
 }
 
+// Reclassified reports whether #629 reclassified path from Production to
+// Test: a .go file, not a _test.go, in a test package (#1053). Its types are
+// used by tests in importing packages that a one-dir search misses (#1070).
+func (g Go) Reclassified(path string) bool {
+	return strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") &&
+		slices.Contains(g.testPackages, filepath.Dir(path))
+}
+
 func (Go) Manifest() string { return "go.mod" }
 
 // Fingerprint fingerprints the toolchain and its settings for the outcome

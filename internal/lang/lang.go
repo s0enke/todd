@@ -263,6 +263,16 @@ type TestPackager interface {
 	WithTestPackages(dirs []string) Language
 }
 
+// Reclassified is an adapter that can say whether a file's kind is not its
+// raw one because #629 reclassified it (a test package's code). An adapter
+// that does not implement it has reclassified nothing, so raw == classified.
+type Reclassified interface {
+	// Reclassified reports whether file's kind differs from the adapter's
+	// own (raw) kind for it (#1053): a test package's code, used by tests in
+	// importing packages that a one-dir search does not reach (#1070).
+	Reclassified(file string) bool
+}
+
 // TestFileEdit is what an edit to a test file changes next to its tests
 // (#298).
 type TestFileEdit struct {

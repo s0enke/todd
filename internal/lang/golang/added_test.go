@@ -12,8 +12,8 @@ import (
 // be reached only through the type. Added is left empty when the edit also
 // adds something that runs on its own — a var's initializer, or an Example or
 // Fuzz go test runs — because that takes effect without a test naming it. A
-// var, init, TestMain and a method on an old type added alone are more than
-// an add, so Other.
+// var, init and TestMain added alone are more than an add, so Other; a method
+// on an old type is a changed declaration (#1053), reported in Decls.
 func TestTestFileEditAdded(t *testing.T) {
 	const old = `package calc
 
@@ -49,7 +49,7 @@ func TestA(t *testing.T) { _ = helper() }
 		{"a helper and a fuzz", old + "func other() int { return 2 }\n\nfunc FuzzOther(f *testing.F) { f.Fuzz(func(t *testing.T, b []byte) {}) }\n", nil, false},
 		{"init", old + "func init() { _ = 1 }\n", nil, true},
 		{"TestMain", old + "func TestMain(m *testing.M) { m.Run() }\n", nil, true},
-		{"a method on an old type", old + "func (box) m() int { return 2 }\n", nil, true},
+		{"a method on an old type", old + "func (box) m() int { return 2 }\n", nil, false}, // a changed decl (#1053), not Other
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e, err := Go{}.TestFileEdit([]byte(old), []byte(c.new))
