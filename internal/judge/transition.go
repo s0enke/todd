@@ -17,6 +17,11 @@ type State struct {
 	Dirty  map[[2]string]bool // the units of the dirty tests' run (Q59): a test edit's red step, not a break (#755)
 	// TestsAtLastGreen: every test file is the last green's (#643).
 	TestsAtLastGreen bool
+	// Deletion: the edit only deletes, by the language's tokens (#1000).
+	Deletion bool
+	// RanDeleted: the units that ran a line the edit deleted, at the last
+	// green (#1000).
+	RanDeleted map[[2]string]bool
 }
 
 // Next is what Transition asks for after it.
