@@ -63,6 +63,9 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
+	if cause == "compile-error" { // only a removal's end gets here (#1026): the tree before doesn't build
+		return lastGreen(l, c, root, file, content)
+	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {
 	case problem != "":
