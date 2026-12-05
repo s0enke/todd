@@ -730,4 +730,4 @@ removal/feature:
   intent: remove a feature and the test that pins it, code first (#1000)
   steps:
     - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
-    - {kind: edit, does: delete the broken test, expect: allow, cause: removal, after: green, pending: "#1001"}
+    - {kind: edit, does: delete the broken test, expect: allow, cause: refactor, after: green}
