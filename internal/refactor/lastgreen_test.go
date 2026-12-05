@@ -1,0 +1,83 @@
+package refactor
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+)
+
+// toyNoKeeper is toy without lang.Keeper: it can't tell where the lines a
+// removal kept went.
+type toyNoKeeper struct{ lang.Language }
+
+// The test edit that ends a removal on a tree that doesn't build is judged
+// against the last green (#1026): the last green's map, moved through the
+// removal, names the remaining lines the deleted test ran. None: a
+// refactor. A mutant on one that the tests after the edit miss can't be
+// confirmed against the last green yet (#1028): a todd-error. Without that
+// map, or with one todd can't move, a todd-error too.
+func TestLastGreen(t *testing.T) {
+	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
+	const keep = "keep() {\n\techo kept\n}\n"
+	const old = ". ./round.toy\n. ./keep.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ] && [ \"$(keep)\" = kept ]\n}\n"
+	const other = "test_other() {\n\t:\n}\n"
+	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
+	ranRound := []lang.Block{{File: "round.toy", From: 2, To: 2}}
+	ranBoth := []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "keep.toy", From: 2, To: 2}}
+	for _, tc := range []struct {
+		name  string
+		l     lang.Language
+		ran   []lang.Block // what test_round ran at the last green; nil: no map
+		mapOf string       // the round.toy the map is of
+		now   string       // round.toy after the removal
+		cause string
+	}{
+		{"the deleted test ran only deleted lines", toy.Toy{}, ranRound, round, "", "refactor"},
+		{"it ran a remaining line no test detects now", toy.Toy{}, ranBoth, round, "", "todd-error"},
+		{"no map of the last green", toy.Toy{}, nil, round, "", "todd-error"},
+		{"a map of another version", toy.Toy{}, ranRound, "round() {\n}\n", "", "todd-error"},
+		{"more than a deletion", toy.Toy{}, ranRound, round, "round() {\n\techo 0\n}\n", "todd-error"},
+		{"an adapter without Keeper", toyNoKeeper{toy.Toy{}}, ranRound, round, "", "todd-error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			files := map[string]string{"round.toy": round, "keep.toy": keep, "round_test.toy": old, "other_test.toy": other}
+			root := fixture.Committed(t, files)
+			record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
+			for f, s := range files {
+				record.Files[f], record.Contents[hash(s)] = hash(s), s
+			}
+			if err := base.Save(root, record); err != nil {
+				t.Fatal(err)
+			}
+			if tc.ran != nil {
+				if err := covcache.SaveHead(root, covcache.Cache{
+					Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(tc.mapOf), "keep.toy": hash(keep), "round_test.toy": hash(old), "other_test.toy": hash(other)}},
+					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+						{Package: ".", Test: "test_round", Ran: tc.ran},
+						{Package: ".", Test: "test_other"},
+					}},
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(root, "round.toy"), []byte(tc.now), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			got := lastGreen(tc.l, headConfig(), root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
+
+			if got.Cause != tc.cause {
+				t.Errorf("got %+v, want %s", got, tc.cause)
+			}
+		})
+	}
+}
