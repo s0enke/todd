@@ -31,6 +31,7 @@ func TestOfWithRemovalAgainstLastGreen(t *testing.T) {
 		{"the end on red, no map of the last green", lang.Green, false, "deny", "todd-error"},
 		{"a step that stays red, no map of the last green", lang.Red, false, "deny", "todd-error"},
 		{"a step that stays red, nothing lost", lang.Red, true, "allow", "red"},
+		{"the end on red, nothing lost", lang.Green, true, "allow", "refactor"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
