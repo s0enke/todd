@@ -68,7 +68,7 @@ An edit to a code file after which its code is the same: only formatting, or com
 _Avoid_: comment-only edit (formatting counts too), no-op edit
 
 **Unused test-code addition**:
-An edit to a `_test.go` file that only adds test code — a helper function, a type or a const — that no test in the file's package names. todd allows it at once, cause `unused-addition`, with no run, and it doesn't move the last green: nothing runs the added names, so the edit that later uses them is judged then. A method, a var, an example, `init` and `TestMain` are not names a test calls, so adding one takes the judged path. Test-package code (#629) is imported from other dirs, where a use could hide, so only a `_test.go` file takes this path.
+An edit to a `_test.go` file that only adds test code — a helper function, a type or a const (and methods on an added type) — that no test in the file's package names. todd allows it at once, cause `unused-addition`, with no run, and it doesn't move the last green: nothing runs the added names, so the edit that later uses them is judged then. If the edit also adds anything that runs on its own — a var's initializer, an Example or a Fuzz — it keeps the judged path, since that takes effect without a test naming it. Test-package code (#629) is imported from other dirs, where a use could hide, so only a `_test.go` file takes this path.
 _Avoid_: unused helper (types and consts count too), dead code (the addition is new)
 
 ## Mutation
