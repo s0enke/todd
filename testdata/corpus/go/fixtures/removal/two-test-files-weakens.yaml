@@ -1,0 +1,52 @@
+base: ledger
+files:
+  fee.go: |
+    package ledger
+
+    func Fee(n int) int {
+    	f := n / 10
+    	if n > 100 {
+    		f = 0
+    	}
+    	return f
+    }
+
+    func Rate() int {
+    	return 7
+    }
+  fee_test.go: |
+    package ledger
+
+    import "testing"
+
+    func TestFee(t *testing.T) {
+    	if Fee(50) != 5 {
+    		t.Fatal("want 5")
+    	}
+    }
+
+    func TestFeeFree(t *testing.T) {
+    	if Fee(200) != 0 {
+    		t.Fatal("want 0")
+    	}
+    	if Rate() != 7 {
+    		t.Fatal("want 7")
+    	}
+    }
+  fee_more_test.go: |
+    package ledger
+
+    import "testing"
+
+    func TestFeeFreeAt300(t *testing.T) {
+    	if Fee(300) != 0 {
+    		t.Fatal("want 0")
+    	}
+    }
+steps:
+  - file: fee.go
+    old: "\tif n > 100 {\n\t\tf = 0\n\t}\n"
+    new: ""
+  - file: fee_test.go
+    old: "\nfunc TestFeeFree(t *testing.T) {\n\tif Fee(200) != 0 {\n\t\tt.Fatal(\"want 0\")\n\t}\n\tif Rate() != 7 {\n\t\tt.Fatal(\"want 7\")\n\t}\n}\n"
+    new: ""

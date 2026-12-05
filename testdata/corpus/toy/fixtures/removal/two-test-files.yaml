@@ -1,0 +1,33 @@
+base: ledger
+files:
+  fee.toy: |
+    fee() {
+    	local f=$(($1 / 10))
+    	if [ "$1" -gt 100 ]; then
+    		f=0
+    	fi
+    	echo $f
+    }
+  fee_test.toy: |
+    . ./fee.toy
+    test_fee() {
+    	[ "$(fee 50)" = 5 ]
+    }
+    test_fee_free_above_100() {
+    	[ "$(fee 200)" = 0 ]
+    }
+  fee_more_test.toy: |
+    . ./fee.toy
+    test_fee_free_at_300() {
+    	[ "$(fee 300)" = 0 ]
+    }
+steps:
+  - file: fee.toy
+    old: "\tif [ \"$1\" -gt 100 ]; then\n\t\tf=0\n\tfi\n"
+    new: ""
+  - file: fee_test.toy
+    old: "test_fee_free_above_100() {\n\t[ \"$(fee 200)\" = 0 ]\n}\n"
+    new: ""
+  - file: fee_more_test.toy
+    old: "test_fee_free_at_300() {\n\t[ \"$(fee 300)\" = 0 ]\n}\n"
+    new: ""
