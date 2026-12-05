@@ -276,10 +276,11 @@ type Reclassified interface {
 // TestFileEdit is what an edit to a test file changes next to its tests
 // (#298).
 type TestFileEdit struct {
-	Helpers map[int]bool // lines, in the old file, of the functions it changes or removes
-	Decls   []string     // the types and consts it changes or removes, sorted
-	Added   []string     // the helpers, types and consts it adds that a test could name, sorted; Go leaves it empty when the add also runs on its own (a var, an Example, a Fuzz, an alias), and an add an adapter reports in Decls or Other blocks the shortcut too (#1052)
-	Other   bool         // more than those and adding what no old test can use
+	Helpers  map[int]bool // lines, in the old file, of the functions it changes or removes
+	Decls    []string     // the types and consts it changes or removes, sorted
+	Added    []string     // the helpers, types and consts it adds that a test could name, sorted; Go leaves it empty when the add also runs on its own (a var, an Example, a Fuzz, an alias), and an add an adapter reports in Decls or Other blocks the shortcut too (#1052)
+	Methoded []string     // old types the edit only gives a method, sorted; a subset of Decls, which the flip fold at check time demotes to an unused addition when the method makes the type satisfy no new interface (#1054)
+	Other    bool         // more than those and adding what no old test can use
 }
 
 // Additive is an adapter that tells what a test edit changes next to the

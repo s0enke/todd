@@ -88,7 +88,8 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		}
 	}
 	addedSet := map[string]bool{}
-	onlyNames := true // the add is only names a test could call and methods on added types
+	methoded := map[string]bool{} // the old types the edit only gives a method (a subset of decls, #1054)
+	onlyNames := true             // the add is only names a test could call and methods on added types
 	for _, n := range added {
 		fn, ok := n.(*ast.FuncDecl)
 		recv, old := "", false
@@ -97,8 +98,9 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		}
 		switch {
 		case ok && changed[funcKey(fn)]: // a changed helper's new version
-		case old: // a method extends an old type (maybe via an alias): a changed decl (#1053)
+		case old: // a method extends an old type (maybe via an alias): a changed decl (#1053), one the flip fold may demote (#1054)
 			decls[recv] = true
+			methoded[recv] = true
 		case !addition(n, own):
 			return other, nil
 		default:
@@ -111,6 +113,7 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		}
 	}
 	e.Decls = slices.Sorted(maps.Keys(decls))
+	e.Methoded = slices.Sorted(maps.Keys(methoded))
 	if onlyNames { // anything that runs on its own takes effect unnamed, so it is judged
 		e.Added = slices.Sorted(maps.Keys(addedSet))
 	}

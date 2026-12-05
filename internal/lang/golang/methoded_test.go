@@ -1,0 +1,30 @@
+package golang
+
+import (
+	"slices"
+	"testing"
+)
+
+// An edit that only gives an old type a method reports the type in Methoded as
+// well as Decls, so the flip fold at check time can decide whether the method
+// is a no-op (#1054).
+func TestMethodedReportsOldTypeGivenAMethod(t *testing.T) {
+	const old = `package calc
+
+type fake struct{}
+
+func (fake) do() {}
+`
+	edit := old + "\nfunc (fake) more() {}\n"
+
+	e, err := Go{}.TestFileEdit([]byte(old), []byte(edit))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(e.Methoded, []string{"fake"}) {
+		t.Errorf("Methoded = %v, want [fake]", e.Methoded)
+	}
+	if !slices.Equal(e.Decls, []string{"fake"}) {
+		t.Errorf("Decls = %v, want [fake] (a methoded type is a decl until the fold)", e.Decls)
+	}
+}
