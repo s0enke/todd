@@ -8,22 +8,35 @@ import "strings"
 // earliest copy left in old, so the same files always give the same lines.
 func (Toy) Deleted(old, new []byte) (map[int]bool, bool) {
 	was := wordLines(old)
+	kept, ok := keptLines(was, wordLines(new))
+	if !ok {
+		return nil, false
+	}
 	deleted := map[int]bool{}
+	for _, l := range was {
+		if _, k := kept[l.line]; !k {
+			deleted[l.line] = true
+		}
+	}
+	return deleted, true
+}
+
+// keptLines matches each line of now to the earliest copy left in was:
+// the lines of was it kept, or not ok if now is no subsequence of was.
+func keptLines(was, now []wordLine) (map[int]bool, bool) {
+	kept := map[int]bool{}
 	i := 0
-	for _, l := range wordLines(new) {
+	for _, l := range now {
 		for i < len(was) && was[i].text != l.text {
-			deleted[was[i].line] = true
 			i++
 		}
 		if i == len(was) {
 			return nil, false
 		}
+		kept[was[i].line] = true
 		i++
 	}
-	for ; i < len(was); i++ {
-		deleted[was[i].line] = true
-	}
-	return deleted, true
+	return kept, true
 }
 
 // wordLine is a line of a file without the space around it.
