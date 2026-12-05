@@ -64,7 +64,11 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 				passed = append(passed, u[1])
 			}
 		}
-		v := lastGreenOf(l, mutation.Running(l, passed, c.TestTimeout), c, root, file, content)
+		var mutator lang.Language // none: no test passes after it (Running with none would run every test)
+		if len(passed) > 0 {
+			mutator = mutation.Running(l, passed, c.TestTimeout)
+		}
+		v := lastGreenOf(l, mutator, c, root, file, content)
 		if v.Verdict == "allow" && after.Result == lang.Red {
 			return judge.Allowed("red", after)
 		}
