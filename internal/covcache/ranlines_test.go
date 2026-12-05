@@ -15,6 +15,7 @@ func TestRanLines(t *testing.T) {
 		{Package: "p", Test: "TestB", Ran: []lang.Block{{File: "calc.go", From: 6, To: 8}}},
 		{Package: "p", Test: "TestC", Ran: []lang.Block{{File: "other.go", From: 5, To: 6}}},
 		{Package: "p", Test: "TestD", Ran: []lang.Block{{File: "calc.go", From: 9, To: 10}}},
+		{Package: "p", Test: "TestE", Ran: []lang.Block{{File: "calc.go", From: 1, To: 2}}},
 	}
 
 	got := RanLines(units, "calc.go", map[int]bool{5: true, 6: true})
