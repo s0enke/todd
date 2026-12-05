@@ -13,9 +13,9 @@ import (
 
 // A broken test that also pinned a remaining function, after its failing
 // assertion, may not go unchecked (spec #999 story 17, #1028): judged
-// against the last green, the mutant of rate that no test left detects is
-// a todd-error until todd confirms it there, at the end of the removal as
-// at a step that leaves the tests red.
+// against the last green, the mutant of rate that no test left detects,
+// moved back there, is one the deleted test detected: lost, at the end of
+// the removal as at a step that leaves the tests red.
 func TestHollowBrokenTestDeletion(t *testing.T) {
 	const fee = "fee() {\n\tlocal f=$(($1 / 10))\n\tif [ \"$1\" -gt 100 ]; then\n\t\tf=0\n\tfi\n\techo $f\n}\nrate() {\n\techo 7\n}\n"
 	const hollow = "test_fee_free() {\n\t[ \"$(fee 200)\" = 0 ] && [ \"$(rate)\" = 7 ]\n}\n"
@@ -43,8 +43,8 @@ func TestHollowBrokenTestDeletion(t *testing.T) {
 
 			got := Check(toy.Toy{}, c, root, "fee_test.toy", strings.Replace(tests, hollow, "", 1))
 
-			if got.Cause != "todd-error" || !strings.Contains(got.Reason, "fee.toy:") {
-				t.Errorf("got %+v, want a todd-error naming rate's mutant in fee.toy", got)
+			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "fee.toy:6") {
+				t.Errorf("got %+v, want test-weakened naming rate's mutant at fee.toy:6", got)
 			}
 		})
 	}

@@ -23,9 +23,10 @@ type toyNoKeeper struct{ lang.Language }
 // The test edit that ends a removal on a tree that doesn't build is judged
 // against the last green (#1026): the last green's map, moved through the
 // removal, names the remaining lines the deleted test ran. None: a
-// refactor. A mutant on one that the tests after the edit miss can't be
-// confirmed against the last green yet (#1028): a todd-error naming it.
-// Without that map, or with one todd can't move, a todd-error too.
+// refactor. A mutant on one that the tests after the edit miss is moved
+// back to the last green and run there (#1028): lost if the tests that
+// ran it there detect it. Without that map, or with one todd can't move,
+// a todd-error.
 func TestLastGreen(t *testing.T) {
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const twice = "round() {\n\techo r\n}\nkept() {\n\techo k\n}\n"
@@ -48,10 +49,14 @@ func TestLastGreen(t *testing.T) {
 	}{
 		{"the deleted test ran only deleted lines", toy.Toy{}, round, ranRound, round, "", "refactor", "", ""},
 		{"a deleted function moves a remaining one up", toy.Toy{}, twice, ranRound, twice, "kept() {\n\techo k\n}\n", "refactor", "", ""},
-		{"a remaining line it ran moved up", toy.Toy{}, twice, []lang.Block{{File: "round.toy", From: 5, To: 5}}, twice, "kept() {\n\techo k\n}\n", "todd-error", "round.toy:2", ""},
-		{"it ran a remaining line no test detects now", toy.Toy{}, round, ranBoth, round, "", "todd-error", "keep.toy:2", ""},
-		{"the deleted test would detect it", toy.Toy{}, round, []lang.Block{{File: "keep.toy", From: 2, To: 2}}, round, "", "todd-error", "keep.toy:2",
+		{"a remaining line it ran moved up, undetected there", toy.Toy{}, twice, []lang.Block{{File: "round.toy", From: 5, To: 5}}, twice, "kept() {\n\techo k\n}\n", "refactor", "",
+			". ./round.toy\n. ./keep.toy\ntest_round() {\n\t[ \"$(round 14)\" = r ]\n}\n"},
+		{"it ran a remaining line no test detects now", toy.Toy{}, round, ranBoth, round, "", "test-weakened", "keep.toy:2", ""},
+		{"the deleted test would detect it", toy.Toy{}, round, []lang.Block{{File: "keep.toy", From: 2, To: 2}}, round, "", "test-weakened", "keep.toy:2",
 			". ./round.toy\n. ./keep.toy\ntest_round() {\n\t[ \"$(keep)\" = kept ]\n}\n"},
+		{"only a test that didn't run it there detects it", toy.Toy{}, round, []lang.Block{{File: "keep.toy", From: 2, To: 2}}, round, "", "refactor", "",
+			". ./round.toy\n. ./keep.toy\ntest_round() {\n\t:\n}\ntest_keep() {\n\t[ \"$(keep)\" = kept ]\n}\n"},
+		{"a kept line changed its indent", toy.Toy{}, round, ranRound, round, "round() {\n  echo $((($1 + 5) / 10 * 10))\n}\n", "todd-error", "back to the last green", ""},
 		{"no map of the last green", toy.Toy{}, round, nil, round, "", "todd-error", "", ""},
 		{"a map of another version", toy.Toy{}, round, ranRound, "round() {\n}\n", "", "todd-error", "", ""},
 		{"more than a deletion", toy.Toy{}, round, ranRound, round, "round() {\n\techo 0\n}\n", "todd-error", "", ""},
