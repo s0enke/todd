@@ -1,0 +1,16 @@
+base: ledger
+files:
+  fee.toy: |
+    rate=10
+    fee() {
+    	echo $(($1 * rate / 100))
+    }
+  fee_test.toy: |
+    . ./fee.toy
+    test_fee() {
+    	[ "$(fee 100)" = 10 ]
+    }
+steps:
+  - file: fee.toy
+    old: "rate=10\n"
+    new: ""
