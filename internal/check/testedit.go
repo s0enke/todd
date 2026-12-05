@@ -2,6 +2,8 @@ package check
 
 import (
 	"cmp"
+	"os"
+	"path/filepath"
 
 	"github.com/s0enke/todd/internal/added"
 	"github.com/s0enke/todd/internal/base"
@@ -42,10 +44,32 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
-	v := refactor.Of(l, c, root, file, content)
+	v := refactor.OfWith(l, c, root, file, content, judge.State{Result: lang.Green, RemovalTests: endsRemoval(l, c, root, file, content)})
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
 		return base.TestEdited(l, root, file, content, v)
 	}
 	kills, problem := added.Of(l, c, root, file, content)
 	return base.TestEdited(l, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
+}
+
+// endsRemoval says whether the test edit of file to content only deletes
+// inside the tests the removal since the last green broke (#1001): the
+// production files changed since then and the last green's map tell
+// which.
+func endsRemoval(l lang.Language, c runner.Config, root, file, content string) bool {
+	since := base.Since(root, c.Base) // the last green (Q86)
+	now := cycle.ChangedSince(l, root, since, lang.Production)
+	was := map[string]string{}
+	for f := range now {
+		b, _ := since.File(root, f) // a new file: none
+		was[f] = string(b)
+	}
+	m, _ := base.Map(root)
+	ran, _ := ranRemoved(l, m, was, now)
+	broken := map[string]bool{}
+	for u := range ran {
+		broken[u[1]] = true
+	}
+	old, _ := os.ReadFile(filepath.Join(root, file))
+	return removalTests(l, broken, old, []byte(content))
 }
