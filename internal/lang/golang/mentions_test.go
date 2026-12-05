@@ -64,6 +64,7 @@ func TestWider(t *testing.T) { _ = wider }
 		{"init mentions it", "\nfunc init() { _ = slack }\n", []string{"slack"}, nil, nil, true},
 		{"TestMain mentions it", "\nfunc TestMain(m *testing.M) { _ = slack; m.Run() }\n", []string{"slack"}, nil, nil, true},
 		{"a var mentions it", "\nvar loose = slack\n", []string{"slack"}, nil, nil, true},
+		{"a var mentions a type given a method", "\nvar loose = box{}\n", []string{"box"}, nil, nil, true},
 		{"an example mentions it", "\nfunc ExampleSlack() {\n\tprintln(slack)\n\t// Output: 0\n}\n", []string{"slack"}, nil, nil, true},
 		{"a fuzz test mentions it", "\nfunc FuzzSlack(f *testing.F) { f.Add(slack) }\n", []string{"slack"}, nil, nil, true},
 	} {
