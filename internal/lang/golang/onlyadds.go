@@ -86,8 +86,41 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		if !version && !addition(n, own) {
 			return other, nil
 		}
+		if !version {
+			e.Added = append(e.Added, addedNames(n)...)
+		}
 	}
+	slices.Sort(e.Added)
 	return e, nil
+}
+
+// addedNames are the names a test could call that the added node n declares
+// (#1052): a helper function, a type or a const. A method, a var, an
+// example, init and TestMain are not names a test calls.
+func addedNames(n ast.Node) []string {
+	switch n := n.(type) {
+	case *ast.FuncDecl:
+		if n.Recv == nil && helper(n) {
+			return []string{n.Name.Name}
+		}
+	case *ast.GenDecl:
+		if n.Tok != token.TYPE && n.Tok != token.CONST {
+			return nil
+		}
+		var names []string
+		for _, s := range n.Specs {
+			switch s := s.(type) {
+			case *ast.TypeSpec:
+				names = append(names, s.Name.Name)
+			case *ast.ValueSpec:
+				for _, id := range s.Names {
+					names = append(names, id.Name)
+				}
+			}
+		}
+		return names
+	}
+	return nil
 }
 
 // imports: f imports path (quoted, as in the source), under any name.

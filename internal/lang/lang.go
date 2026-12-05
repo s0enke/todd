@@ -268,6 +268,7 @@ type TestPackager interface {
 type TestFileEdit struct {
 	Helpers map[int]bool // lines, in the old file, of the functions it changes or removes
 	Decls   []string     // the types and consts it changes or removes, sorted
+	Added   []string     // the helpers, types and consts it adds that a test could name, sorted (#1052)
 	Other   bool         // more than those and adding what no old test can use
 }
 
