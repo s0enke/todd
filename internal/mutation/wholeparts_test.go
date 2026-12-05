@@ -136,8 +136,8 @@ func TestWholePackageRunsInParts(t *testing.T) {
 		t.Fatal(problem)
 	}
 	listed, _ := os.ReadFile(byFuncs.log)
-	if b, _ := os.ReadFile(runs); len(listed) != 0 || strings.Count(string(b), "\n") != min(runtime.GOMAXPROCS(0), 2) {
-		t.Errorf("functions A, B: listing %q, runs %q; want no listing, a run per function shard", listed, b)
+	if b, _ := os.ReadFile(runs); string(listed) != "list\n" || strings.Count(string(b), "\n") != runtime.GOMAXPROCS(0) {
+		t.Errorf("functions A, B: listing %q, runs %q; want one listing, a run per part (#1042)", listed, b)
 	}
 
 	for _, bad := range []struct{ list, want string }{
