@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,13 +32,18 @@ func lastGreen(l lang.Language, c runner.Config, root, file, content string) jud
 
 // lastGreenOf is lastGreen with mutator's mutation runs, e.g. of only the
 // tests that pass after the edit (#1028): a broken test fails on every
-// mutant, so it would seem to detect them all.
+// mutant, so it would seem to detect them all. No mutator: no test passes
+// after the edit, so none detects a mutant of the code the deleted tests
+// ran.
 func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	cov, problem := lastGreenMap(l, root, base.Since(root, c.Base))
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
+	if mutator == nil && len(targets) > 0 {
+		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
+	}
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	ran := covcache.RanBy(cov.Units, pkg, tests)
 	after := maps.Clone(sources)
