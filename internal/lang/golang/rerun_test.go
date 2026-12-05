@@ -44,7 +44,7 @@ func TestWrapperTimesRerun(t *testing.T) {
 
 	b, _ := os.ReadFile(ran)
 	args := strings.Split(string(b), "\n")
-	if want := "--exec=sh .todd-exec.sh 15 ./calc"; code != 0 || !slices.Contains(args, want) || !slices.Contains(args, "--run-mutant-id=m1") {
+	if want := "--exec=sh .todd-exec.sh 14 ./calc"; code != 0 || !slices.Contains(args, want) || !slices.Contains(args, "--run-mutant-id=m1") {
 		t.Errorf("tests of 2 s: exit %d, go run %q; want %q and --run-mutant-id=m1\n%s", code, b, want, out)
 	}
 }

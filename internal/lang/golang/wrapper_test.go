@@ -102,10 +102,11 @@ func TestWrapperExitCodes(t *testing.T) {
 }
 
 // Without todd's limit, the run times the unmutated tests of the package
-// first, as mutago did, and gives each mutant 1.5x that, whole seconds
-// rounded up (#754). Unmutated tests that fail stop the run before mutago,
-// naming the package: a limit from a failing run is no limit. The clock is
-// scripted (#975): start, the timing's start and end.
+// first, as mutago did, and gives each mutant twice that plus 10 s (a copy
+// of Q84's rule for the no-preamble path, #754). Unmutated tests that fail
+// stop the run before mutago, naming the package: a limit from a failing
+// run is no limit. The clock is scripted (#975): start, the timing's start
+// and end.
 func TestWrapperTimesUnmutatedTests(t *testing.T) {
 	root, ran := wrapperGo(t)
 	clock := fakeClock(t)
@@ -114,7 +115,7 @@ func TestWrapperTimesUnmutatedTests(t *testing.T) {
 	code, out := runWrapped(t, root, argv, "FAKE_TESTS=true", clock("10000000000", "11000000000", "13000000000"))
 
 	b, _ := os.ReadFile(ran)
-	if want := "--exec=sh .todd-exec.sh 4 ./calc"; code != 0 || !slices.Contains(strings.Split(string(b), "\n"), want) {
+	if want := "--exec=sh .todd-exec.sh 14 ./calc"; code != 0 || !slices.Contains(strings.Split(string(b), "\n"), want) {
 		t.Errorf("tests of 2 s: exit %d, go run %q; want %q\n%s", code, b, want, out)
 	}
 

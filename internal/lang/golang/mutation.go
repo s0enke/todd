@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // mutago is the pinned mutation tool (#124). It needs Go >= 1.26.6
@@ -32,17 +33,18 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // by exit code alone: 0 a test failed (killed), 1 none did (escaped), 2 it
 // does not build (skipped), 4 timed out (errored: todd reruns it alone).
 // mutago's own limit is off: a build is not the tests' time;
-// TODD_MUTATION_TIMEOUT bounds the run. A limit of 0 times the unmutated
-// tests first, as mutago did, and gives each mutant 1.5x that (Q56's
-// factor), whole seconds rounded up; a limit of alone, a rerun's, gives 2x
-// that + 10 s (Q71's). Tests that do not build or fail unmutated stop the
+// TODD_MUTATION_TIMEOUT bounds the run. A limit of 0 or a rerun's alone
+// times the unmutated tests first, as mutago did, and gives each mutant
+// twice that plus 10 s (a copy of Q84's rule for the no-preamble path,
+// #754, whole seconds). Tests that do not build or fail unmutated stop the
 // run, naming the package. Then, under every limit, the wrapper runs once
 // on a production file of the package, unmutated: anything but 1
 // (escaped) stops the run, as a wrapper that fails there would make every
 // mutant unconfirmed. A third leading argument runs that preamble once per
-// package (#974): --todd-prepare writes the run's and a rerun's limits and
-// its own time to .todd-preamble.json and stops before mutago;
-// --todd-checked skips the self-check, which the preamble ran.
+// package (#974): --todd-prepare writes the tests' time and its own time
+// to .todd-preamble.json and stops before mutago, and Go turns the tests'
+// time into the limit by Q84's rule (#754); --todd-checked skips the
+// self-check, which the preamble ran.
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
@@ -51,7 +53,7 @@ case $1 in --todd-limit=*)
 	case $1 in --todd-prepare|--todd-checked) mode=$1; shift ;; esac
 	for dir; do :; done
 	s0=$(date +%s%N)
-	alone=$limit
+	testns=0
 	cat > .todd-exec.sh <<'EOF' || exit 3
 t=$(mktemp -d) || exit 3
 trap 'rm -rf "$t"' EXIT
@@ -69,9 +71,10 @@ EOF
 		if [ -e "$t/b" ]; then
 			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
 		fi
-		ns=$(( $(date +%s%N) - s ))
-		alone=$(( ns * 2 / 1000000000 + 11 ))
-		if [ "$limit" = alone ]; then limit=$alone; else limit=$(( ns * 3 / 2000000000 + 1 )); fi
+		testns=$(( $(date +%s%N) - s ))
+		# no-preamble path only: a copy of Q84's rule, 2x + 10 s (#754);
+		# the preamble path recomputes the limit in Go from test_ns.
+		limit=$(( testns * 2 / 1000000000 + 10 ))
 		rm -rf "$t"
 	fi
 	if [ "$mode" != --todd-checked ]; then
@@ -84,7 +87,7 @@ EOF
 		done
 	fi
 	if [ "$mode" = --todd-prepare ]; then
-		printf '{"limit": %s, "alone": %s, "ns": %s}\n' "$limit" "$alone" "$(( $(date +%s%N) - s0 ))" > .todd-preamble.json
+		printf '{"test_ns": %s, "ns": %s}\n' "$testns" "$(( $(date +%s%N) - s0 ))" > .todd-preamble.json
 		exit 0
 	fi
 	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
@@ -270,25 +273,24 @@ func (Go) Preamble(argv []string) ([]string, string) {
 	return withMode(argv, "--todd-prepare"), ".todd-preamble.json"
 }
 
-// Prepare reads .todd-preamble.json (#974): a prepared run takes its
-// limits in place of a timed one (0, a rerun's alone) and skips the
-// self-check; todd's own limit stays.
+// Prepare reads .todd-preamble.json (#974): a prepared run takes the limit
+// from Q84's rule of the tests' time, for both a timed 0 and a rerun's
+// alone (#754), and skips the self-check; todd's own limit stays.
 func (Go) Prepare(data []byte) (prepared func([]string) []string, tests time.Duration, err error) {
 	var p struct {
-		Limit, Alone int
-		Ns           int64
+		TestNs int64 `json:"test_ns"`
+		Ns     int64
 	}
 	if err = json.Unmarshal(data, &p); err != nil {
 		return nil, tests, err
 	}
+	limit := int(runner.Limit(time.Duration(p.TestNs)).Seconds())
 	return func(argv []string) []string {
 		out := withMode(argv, "--todd-checked")
 		for i, a := range out {
 			switch a {
-			case "--todd-limit=0":
-				out[i] = fmt.Sprintf("--todd-limit=%d", p.Limit)
-			case "--todd-limit=alone":
-				out[i] = fmt.Sprintf("--todd-limit=%d", p.Alone)
+			case "--todd-limit=0", "--todd-limit=alone":
+				out[i] = fmt.Sprintf("--todd-limit=%d", limit)
 			}
 		}
 		return out
