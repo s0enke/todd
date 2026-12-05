@@ -16,12 +16,13 @@ import (
 // TestFileEdit: what the edit from old to new changes in a _test.go file
 // next to its Test functions (#298): the lines, in old, of the functions it
 // changes or removes (helpers), the types and consts it changes or removes
-// (decls), and whether it changes more than those and adds more than
-// functions, types, consts, imports and methods of an added type (other).
-// What runs before the tests (var, init, TestMain), a test that is no Test
-// function (Example, Fuzz), how the file builds (//go: comments, blank and
-// dot imports), a predeclared name shadowed, an old type given a method and
-// a changed import are other changes. A declaration's comments belong to it.
+// together with any old type it gives a method (decls; the old type an added
+// alias stands for too, #1053), and whether it changes more than those and
+// adds more than functions, types, consts, imports and methods of an added
+// type (other). What runs before the tests (var, init, TestMain), a test
+// that is no Test function (Example, Fuzz), how the file builds (//go:
+// comments, blank and dot imports), a predeclared name shadowed and a
+// changed import are other changes. A declaration's comments belong to it.
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	was, err := nonTestParts(old)
 	if err != nil {
