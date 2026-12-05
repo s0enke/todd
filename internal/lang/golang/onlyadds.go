@@ -6,6 +6,7 @@ import (
 	"go/printer"
 	"go/token"
 	"go/types"
+	"maps"
 	"slices"
 	"strings"
 
@@ -80,6 +81,7 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 			}
 		}
 	}
+	addedSet := map[string]bool{}
 	for _, n := range added {
 		fn, ok := n.(*ast.FuncDecl)
 		version := ok && changed[funcKey(fn)] // a changed helper's new version
@@ -87,10 +89,12 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 			return other, nil
 		}
 		if !version {
-			e.Added = append(e.Added, addedNames(n)...)
+			for _, name := range addedNames(n) {
+				addedSet[name] = true
+			}
 		}
 	}
-	slices.Sort(e.Added)
+	e.Added = slices.Sorted(maps.Keys(addedSet))
 	return e, nil
 }
 
