@@ -6,6 +6,7 @@ import (
 	"go/printer"
 	"go/token"
 	"go/types"
+	"maps"
 	"slices"
 	"strings"
 
@@ -80,14 +81,80 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 			}
 		}
 	}
+	addedSet := map[string]bool{}
+	onlyNames := true // the add is only names a test could call and methods on added types
 	for _, n := range added {
 		fn, ok := n.(*ast.FuncDecl)
 		version := ok && changed[funcKey(fn)] // a changed helper's new version
 		if !version && !addition(n, own) {
 			return other, nil
 		}
+		if !version {
+			if runsOnItsOwn(n) {
+				onlyNames = false
+			}
+			for _, name := range addedNames(n) {
+				addedSet[name] = true
+			}
+		}
+	}
+	if onlyNames { // anything that runs on its own takes effect unnamed, so it is judged
+		e.Added = slices.Sorted(maps.Keys(addedSet))
 	}
 	return e, nil
+}
+
+// runsOnItsOwn: the added node takes effect without a test naming it, so an
+// edit adding it is no unused addition (#1052): a var's initializer runs at
+// package init, go test runs an Example or a Fuzz, and an alias can give an
+// old type a new method (#675), which an old test that uses the type then
+// runs. A helper, a new (non-alias) type, a const and a method on an added
+// type do not; a method keeps its name, so helper is true for it (init and
+// TestMain never reach here, they are other).
+func runsOnItsOwn(n ast.Node) bool {
+	switch n := n.(type) {
+	case *ast.FuncDecl:
+		return !helper(n)
+	case *ast.GenDecl:
+		if n.Tok == token.VAR {
+			return true
+		}
+		for _, s := range n.Specs {
+			if t, ok := s.(*ast.TypeSpec); ok && t.Assign.IsValid() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// addedNames are the names a test could call that the added node n declares
+// (#1052): a helper function, a type or a const. A method, a var, an
+// example, init and TestMain are not names a test calls.
+func addedNames(n ast.Node) []string {
+	switch n := n.(type) {
+	case *ast.FuncDecl:
+		if n.Recv == nil && helper(n) {
+			return []string{n.Name.Name}
+		}
+	case *ast.GenDecl:
+		if n.Tok != token.TYPE && n.Tok != token.CONST {
+			return nil
+		}
+		var names []string
+		for _, s := range n.Specs {
+			switch s := s.(type) {
+			case *ast.TypeSpec:
+				names = append(names, s.Name.Name)
+			case *ast.ValueSpec:
+				for _, id := range s.Names {
+					names = append(names, id.Name)
+				}
+			}
+		}
+		return names
+	}
+	return nil
 }
 
 // imports: f imports path (quoted, as in the source), under any name.

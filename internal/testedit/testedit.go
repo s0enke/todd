@@ -130,6 +130,41 @@ func AddsTests(l lang.Language, root, file, content string) bool {
 	return (kept || errors.Is(err, os.ErrNotExist)) && len(now) > len(was)
 }
 
+// UnusedAddition: the edit to the test file file only adds test code
+// (helpers, types, consts) that no test in its package names, so it runs
+// nothing (#1052). The added names are searched against the dir's test
+// files as they are on disk (the edited file pre-edit): the file only adds
+// and no test is added or changed, so a name found there is an old use (an
+// edit since the last green that already calls it), not a no-op. A non-add
+// change, a changed old test, a new test, a missing or unparsable file, or
+// a Mentions error gives no add to search (empty Added) or no match, so it
+// is not the shortcut.
+func UnusedAddition(l lang.Language, root, file, content string) bool {
+	old, _ := os.ReadFile(filepath.Join(root, file))
+	e, _ := Changes(l, old, []byte(content))
+	if len(e.Added) == 0 {
+		return false
+	}
+	if kept, _ := OldTestsKept(l, root, file, content); !kept {
+		return false
+	}
+	if AddsTests(l, root, file, content) {
+		return false
+	}
+	dir := filepath.Dir(file)
+	files := map[string][]byte{}
+	entries, _ := os.ReadDir(filepath.Join(root, dir))
+	for _, entry := range entries {
+		if f := filepath.Join(dir, entry.Name()); l.Classify(f) == lang.Test {
+			files[f], _ = os.ReadFile(filepath.Join(root, f))
+		}
+	}
+	// len(e.Added) > 0 means l split the file into declarations, so it is a
+	// lang.Additive; a language that cannot tell set Other, so Added is empty.
+	tests, helpers, whole, err := l.(lang.Additive).Mentions(files, e.Added)
+	return err == nil && len(tests) == 0 && len(helpers) == 0 && !whole
+}
+
 func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language, content string) (string, []string) {
 	var pkg string
 	for p, dir := range cov.Packages {

@@ -268,6 +268,7 @@ type TestPackager interface {
 type TestFileEdit struct {
 	Helpers map[int]bool // lines, in the old file, of the functions it changes or removes
 	Decls   []string     // the types and consts it changes or removes, sorted
+	Added   []string     // the helpers, types and consts it adds that a test could name, sorted; Go leaves it empty when the add also runs on its own (a var, an Example, a Fuzz, an alias), and an add an adapter reports in Decls or Other blocks the shortcut too (#1052)
 	Other   bool         // more than those and adding what no old test can use
 }
 
