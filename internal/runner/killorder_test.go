@@ -50,7 +50,7 @@ func afterLeaderGone(t *testing.T, pidFile string) func(time.Duration) <-chan ti
 // the kill grace.
 func TestRunWithinKillsTheGroupBeforeThePipesClose(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "pid")
-	e := Exec{After: afterLeaderGone(t, pidFile)}
+	e := Exec{After: afterLeaderGone(t, pidFile), KillGrace: 100 * time.Millisecond} // a short wait (#996)
 
 	_, _, timedOut, err := e.RunWithin(t.TempDir(), time.Minute, []string{"sh", "-c", `trap "" TERM; sleep 60 & echo $! > "$1"`, "sh", pidFile})
 

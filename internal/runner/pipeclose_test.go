@@ -70,7 +70,7 @@ func appears(path string) bool {
 // return finds the pipe closed.
 func TestRunWithinReturnsOnceThePipesClose(t *testing.T) {
 	dir := t.TempDir()
-	e := Exec{Env: []string{"TODD_PIPE_WRITER=" + dir}, After: afterHolderNoted(t, filepath.Join(dir, "pid"))}
+	e := Exec{Env: []string{"TODD_PIPE_WRITER=" + dir}, After: afterHolderNoted(t, filepath.Join(dir, "pid")), KillGrace: 100 * time.Millisecond} // a short wait (#996)
 
 	_, _, timedOut, _ := e.RunWithin(t.TempDir(), time.Minute, []string{os.Args[0], "-test.run=^TestPipeWriter$"})
 
