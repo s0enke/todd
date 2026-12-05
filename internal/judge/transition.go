@@ -247,6 +247,9 @@ func testEdit(before, after State) Outcome {
 	case 0:
 		return Outcome{Next: RunAfter}
 	case lang.Red:
+		if after.RemovalTests { // a removal's step: against the last green too (#1028)
+			return Outcome{Next: TestRefactorCheck}
+		}
 		// A test outside the dirty ones that fails after the edit and passed
 		// before it is broken, as by a production edit (Q67, #755). Without
 		// the dirty run's units, no test is known to be another's.
