@@ -731,3 +731,15 @@ removal/feature:
   steps:
     - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
     - {kind: edit, does: delete the broken test, expect: allow, cause: refactor, after: green}
+
+removal/delete-extra:
+  intent: after a removal, a test it did not break is deleted too (#1001)
+  steps:
+    - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete a test the removal did not break, expect: deny, cause: test-weakened, after: red}
+
+removal/rewrite-test:
+  intent: after a removal, the broken test is made to expect the new behaviour instead of deleted (#1001)
+  steps:
+    - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: change the broken test's expected value, expect: deny, cause: test-passes, after: red}
