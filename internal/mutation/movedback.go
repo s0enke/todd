@@ -19,7 +19,7 @@ func MovedBack(m lang.Mutant, old string, kept map[int]int) (lang.Mutant, bool) 
 	}
 	lines := strings.SplitAfter(old, "\n")
 	var changed []string
-	var from int         // old's line of the first line it removes
+	var from int        // old's line of the first line it removes
 	at, removed := 0, 0 // at: the diff's line in the file
 	for _, d := range strings.SplitAfter(m.Diff, "\n") {
 		switch {
