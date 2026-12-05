@@ -263,6 +263,49 @@ func TestRanTargetsAddedTests(t *testing.T) {
 	}
 }
 
+// reclassifiedEdit is a toyEdit whose file #629 reclassified from Production
+// to Test (a test package's code).
+type reclassifiedEdit struct {
+	toyEdit
+}
+
+func (reclassifiedEdit) Reclassified(string) bool { return true }
+
+// A changed or extended type in a #629 test package's file (reclassified from
+// Production to Test) selects all of the package's own tests (nil), not only
+// the ones that name the type: the type's users are in importing packages a
+// one-dir search does not reach, so todd falls back to whole, as before #1053
+// (#1069; the importer gap is #1070). An edit with no changed decl keeps its
+// narrow selection: the fallback is for a Decl only.
+func TestEditedTestsReclassifiedFileFallsBackToWhole(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "lt", "fake.toy"), ". ./dep.toy\n")
+	writeFile(t, filepath.Join(root, "lt", "lt_test.toy"), "test_uses() {\n\t:\n}\ntest_other() {\n\t:\n}\n")
+	cov := lang.CoverageMap{
+		Packages: map[string]string{"lt": "lt"},
+		Units:    []lang.Unit{{Package: "lt", Test: "test_uses"}, {Package: "lt", Test: "test_other"}},
+	}
+	for _, c := range []struct {
+		name    string
+		e       lang.TestFileEdit
+		content string
+		want    []string
+	}{
+		{"a type given a method falls back to all own tests", lang.TestFileEdit{Decls: []string{"fake"}}, ". ./dep.toy\nmore() {\n\t:\n}\n", nil},
+		{"an added test with no changed decl keeps its narrow selection", lang.TestFileEdit{}, ". ./dep.toy\ntest_new() {\n\t:\n}\n", []string{"test_new"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			k := reclassifiedEdit{toyEdit{e: c.e, named: []string{"test_uses"}}}
+
+			pkg, tests := EditedTests(cov, filepath.Join("lt", "fake.toy"), root, k, c.content)
+
+			if pkg != "lt" || !slices.Equal(tests, c.want) {
+				t.Errorf("got pkg %q tests %v; want lt and %v", pkg, tests, c.want)
+			}
+		})
+	}
+}
+
 // In a package without production code, RanTargets are the functions the
 // changed tests ran in other packages, by package dir (#180, #298); an
 // edit to more than tests takes all the package's tests (#224).

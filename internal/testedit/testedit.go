@@ -174,7 +174,15 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 	}
 	var tests []string
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
-	if e, _ := Changes(l, old, []byte(content)); !e.Other {
+	e, _ := Changes(l, old, []byte(content))
+	if r, ok := l.(lang.Reclassified); ok && r.Reclassified(file) && len(e.Decls) > 0 {
+		// A #629 test package's types are used by tests in importing packages,
+		// which Reached's one-dir search does not reach; a changed or extended
+		// type there runs all of the package's own tests, not only those that
+		// name it, as a whole edit does (#1069, gap #1070).
+		return pkg, nil
+	}
+	if !e.Other {
 		more, whole := Reached(l, cov.Units, pkg, root, file, e) // the tests a changed helper, type or const reaches (#298)
 		if whole {
 			return pkg, nil
