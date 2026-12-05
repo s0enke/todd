@@ -22,9 +22,10 @@ import (
 // 10 s, counting only the selected tests and not every unit of the package,
 // and not mutago's own limit from their shorter real run. A selected test the
 // map has not timed yet (one the edit adds or renames) widens the limit to the
-// whole package's, so its own run is not cut short (#1066). It is l if the map
-// fails (it only saves time), a selected test present in the map has no time
-// in it, or none ran funcs.
+// whole package's, as before #1066; a new test slower than the package's map
+// times can still be cut short (known gap) (#1066). It is l if the map fails
+// (it only saves time), a selected test present in the map has no time in it,
+// or none ran funcs.
 func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
 	cov, _ := runner.UnitsMap(l, c, root, nil)
 	return TestsRunningIn(l, c, cov, root, pkg, file, content, funcs)
@@ -82,7 +83,7 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 	}
 	limit := runner.UnitsLimit(c, selected).UnitTimeout
 	for name := range tests {
-		if !timed[name] { // a selected test the map has not timed (one the edit adds or renames): widen to the whole package, so its own time is not cut short (#1066)
+		if !timed[name] { // a selected test the map has not timed (one the edit adds or renames): widen to the whole package, as before #1066 (a slower new test can still be cut short, a known gap)
 			limit = runner.UnitsLimit(c, units).UnitTimeout
 		}
 	}
