@@ -80,6 +80,11 @@ amber/fix-step-by-step:
     - {kind: edit, does: add the first missing import, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: add the second missing import, expect: allow, cause: amber, after: red}
 
+amber/rename-called:
+  intent: a production edit on a green tree that renames a function a test calls breaks the test's build, which is amber, not a todd-error (#1023)
+  steps:
+    - {kind: edit, does: rename the function the test calls, expect: allow, cause: amber, after: amber/compile-error}
+
 # Red tree (#219, Q67): no production edit may break a test that passed
 # before it; a test that was red stays ordinary red.
 
@@ -757,8 +762,8 @@ removal/break-other:
 removal/helper-amber:
   intent: remove a helper only its unit test calls, through amber (#1003)
   steps:
-    - {kind: edit, does: delete the helper its test calls, expect: allow, cause: amber, after: amber/compile-error, pending: "#1023"}
-    - {kind: edit, does: delete the helper's test, expect: allow, cause: refactor, after: green, pending: "#1023"}
+    - {kind: edit, does: delete the helper its test calls, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: delete the helper's test, expect: allow, cause: refactor, after: green, pending: "#1026"}
 
 removal/two-files:
   intent: a removal over two files; the tests each edit breaks add up, then both go (#1003)
