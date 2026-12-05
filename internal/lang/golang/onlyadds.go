@@ -34,6 +34,7 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	e := lang.TestFileEdit{Helpers: map[int]bool{}}
 	other := lang.TestFileEdit{Other: true}
 	changed := map[string]bool{} // the changed or removed helpers, by funcKey
+	decls := map[string]bool{}   // the types and consts it changes, removes or extends
 	for text, nodes := range was.parts {
 		for _, n := range nodes[min(len(now.parts[text]), len(nodes)):] {
 			switch n := n.(type) {
@@ -52,10 +53,10 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 				for _, s := range n.Specs {
 					switch s := s.(type) {
 					case *ast.TypeSpec:
-						e.Decls = append(e.Decls, s.Name.Name)
+						decls[s.Name.Name] = true
 					case *ast.ValueSpec:
 						for _, id := range s.Names {
-							e.Decls = append(e.Decls, id.Name)
+							decls[id.Name] = true
 						}
 					}
 				}
@@ -68,15 +69,19 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 			}
 		}
 	}
-	slices.Sort(e.Decls)
 	var added []ast.Node
-	own := map[string]bool{} // the added types
+	own := map[string]bool{}       // the added types, aliases included
+	aliasOf := map[string]string{} // an added alias -> the type name it stands for
 	for text, nodes := range now.parts {
 		for _, n := range nodes[min(len(was.parts[text]), len(nodes)):] {
 			added = append(added, n)
 			if g, ok := n.(*ast.GenDecl); ok && g.Tok == token.TYPE {
 				for _, s := range g.Specs {
-					own[s.(*ast.TypeSpec).Name.Name] = true
+					ts := s.(*ast.TypeSpec)
+					own[ts.Name.Name] = true
+					if id, ok := ts.Type.(*ast.Ident); ok && ts.Assign.IsValid() {
+						aliasOf[ts.Name.Name] = id.Name
+					}
 				}
 			}
 		}
@@ -85,11 +90,17 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	onlyNames := true // the add is only names a test could call and methods on added types
 	for _, n := range added {
 		fn, ok := n.(*ast.FuncDecl)
-		version := ok && changed[funcKey(fn)] // a changed helper's new version
-		if !version && !addition(n, own) {
-			return other, nil
+		recv, old := "", false
+		if ok && fn.Recv != nil {
+			recv, old = extendedOldType(fn, own, aliasOf)
 		}
-		if !version {
+		switch {
+		case ok && changed[funcKey(fn)]: // a changed helper's new version
+		case old: // a method extends an old type (maybe via an alias): a changed decl (#1053)
+			decls[recv] = true
+		case !addition(n, own):
+			return other, nil
+		default:
 			if runsOnItsOwn(n) {
 				onlyNames = false
 			}
@@ -98,10 +109,30 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 			}
 		}
 	}
+	e.Decls = slices.Sorted(maps.Keys(decls))
 	if onlyNames { // anything that runs on its own takes effect unnamed, so it is judged
 		e.Added = slices.Sorted(maps.Keys(addedSet))
 	}
 	return e, nil
+}
+
+// extendedOldType: the type an added method extends when that type is not new
+// in this edit — an old type by the method's receiver, or an added alias of
+// an old type — with true; otherwise "" and false. A method on a type the
+// edit adds anew is reached only through that type, so it is not one; a
+// receiver todd cannot name (a generic type) is told apart by no one (#1053).
+func extendedOldType(fn *ast.FuncDecl, own map[string]bool, aliasOf map[string]string) (string, bool) {
+	name := receiver(fn.Recv.List[0].Type)
+	if name == "" {
+		return "", false
+	}
+	if under, ok := aliasOf[name]; ok {
+		name = under
+	}
+	if own[name] {
+		return "", false
+	}
+	return name, true
 }
 
 // runsOnItsOwn: the added node takes effect without a test naming it, so an
