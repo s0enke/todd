@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// An edit that only gives an old type a method reports the type in Methoded as
-// well as Decls, so the flip fold at check time can decide whether the method
-// is a no-op (#1054).
+// An edit that only gives an old type a method reports the type and the method
+// names it adds in Methoded, as well as the type in Decls, so the flip fold at
+// check time can decide whether the methods are a no-op (#1054).
 func TestMethodedReportsOldTypeGivenAMethod(t *testing.T) {
 	const old = `package calc
 
@@ -21,8 +21,8 @@ func (fake) do() {}
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(e.Methoded, []string{"fake"}) {
-		t.Errorf("Methoded = %v, want [fake]", e.Methoded)
+	if got := e.Methoded; len(got) != 1 || !slices.Equal(got["fake"], []string{"more"}) {
+		t.Errorf("Methoded = %v, want {fake: [more]}", got)
 	}
 	if !slices.Equal(e.Decls, []string{"fake"}) {
 		t.Errorf("Decls = %v, want [fake] (a methoded type is a decl until the fold)", e.Decls)
