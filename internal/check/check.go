@@ -177,6 +177,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
+	after = removalSoFar(l, c, root, file, content, after) // a removal goes on (#1003)
 	return judgeAfter(before, after, l, c, root, file, content, green)
 }
 

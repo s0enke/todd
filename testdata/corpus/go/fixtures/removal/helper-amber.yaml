@@ -1,0 +1,23 @@
+base: ledger
+files:
+  round.go: |
+    package ledger
+
+    func round(n int) int { return (n + 5) / 10 * 10 }
+  round_test.go: |
+    package ledger
+
+    import "testing"
+
+    func TestRound(t *testing.T) {
+    	if round(14) != 10 || round(15) != 20 {
+    		t.Fatal("round")
+    	}
+    }
+steps:
+  - file: round.go
+    old: "\nfunc round(n int) int { return (n + 5) / 10 * 10 }\n"
+    new: ""
+  - file: round_test.go
+    old: "\nimport \"testing\"\n\nfunc TestRound(t *testing.T) {\n\tif round(14) != 10 || round(15) != 20 {\n\t\tt.Fatal(\"round\")\n\t}\n}\n"
+    new: ""

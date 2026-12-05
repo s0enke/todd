@@ -753,3 +753,16 @@ removal/break-other:
   intent: a deletion breaks a test that never ran the deleted line; the deny names it (#1002)
   steps:
     - {kind: edit, does: delete a line a test needs but never ran, expect: deny, cause: refactor-breaks-tests, after: green}
+
+removal/helper-amber:
+  intent: remove a helper only its unit test calls, through amber (#1003)
+  steps:
+    - {kind: edit, does: delete the helper its test calls, expect: allow, cause: amber, after: amber/compile-error, pending: "#1023"}
+    - {kind: edit, does: delete the helper's test, expect: allow, cause: refactor, after: green, pending: "#1023"}
+
+removal/two-files:
+  intent: a removal over two files; the tests each edit breaks add up, then both go (#1003)
+  steps:
+    - {kind: edit, does: delete the feature in the first file, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the feature in the second file, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete both broken tests, expect: allow, cause: refactor, after: green}

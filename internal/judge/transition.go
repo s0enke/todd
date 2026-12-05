@@ -66,7 +66,7 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 	}
 	if before.Result != lang.Green {
 		if o, ok := breaksPassing(before, after); ok {
-			return o
+			return removalOnRed(o, before, after)
 		}
 	}
 	switch before.Result {
@@ -136,10 +136,47 @@ func removed(after State) (v Verdict, ok bool) {
 		}
 	}
 	slices.Sort(names)
-	v = Allowed("removal", after)
-	v.Reason = "Removal: " + strings.Join(names, ", ") + " went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."
-	return v, after.Deletion && len(names) > 0
+	return removalAllow(names, after), after.Deletion && len(names) > 0
 }
+
+// removalAllow is the allow of a removal that broke the tests names.
+func removalAllow(names []string, after State) Verdict {
+	v := Allowed("removal", after)
+	v.Reason = "Removal: " + strings.Join(names, ", ") + " went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."
+	return v
+}
+
+// removalOnRed is o, breaksPassing's deny on a tree that isn't green,
+// unless the edit goes on a removal (#1003): it only deletes since the
+// last green, and each unit that passed before it and fails after it ran
+// a line the removal deleted, or its package's tests stop building, which
+// shows they named what it deleted. Then the tests it broke are named.
+func removalOnRed(o Outcome, before, after State) Outcome {
+	if o.Next != Final || !after.Deletion {
+		return o
+	}
+	var names []string
+	for _, u := range slices.SortedFunc(maps.Keys(after.Units), unitOrder) {
+		switch {
+		case after.Units[u]:
+		case u[1] == "": // its package's tests do not build after
+			for _, b := range slices.SortedFunc(maps.Keys(before.Units), unitOrder) {
+				if b[0] == u[0] && before.Units[b] {
+					names = append(names, b[0]+" "+b[1])
+				}
+			}
+		case !before.Units[u]: // failed before too
+		case !after.RanDeleted[u]:
+			return o
+		default:
+			names = append(names, u[0]+" "+u[1])
+		}
+	}
+	return final(removalAllow(names, after))
+}
+
+// unitOrder orders units by package, then test.
+func unitOrder(a, b [2]string) int { return slices.Compare(a[:], b[:]) }
 
 // failedNames says which units of s failed (#601): sorted, MaxListed of
 // them and how many more, a package whose tests do not build as such, then

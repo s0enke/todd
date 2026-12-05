@@ -1,0 +1,18 @@
+base: ledger
+files:
+  round.toy: |
+    round() {
+    	echo $((($1 + 5) / 10 * 10))
+    }
+  round_test.toy: |
+    . ./round.toy
+    test_round() {
+    	[ "$(round 14)" = 10 ] && [ "$(round 15)" = 20 ]
+    }
+steps:
+  - file: round.toy
+    old: "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
+    new: ""
+  - file: round_test.toy
+    old: "test_round() {\n\t[ \"$(round 14)\" = 10 ] && [ \"$(round 15)\" = 20 ]\n}\n"
+    new: ""
