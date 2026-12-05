@@ -25,6 +25,10 @@ type State struct {
 	// RemovalTests: the test edit only deletes inside the tests a removal
 	// broke (#1001).
 	RemovalTests bool
+	// RemovalJudged: whether the edit is a deletion could be told: the
+	// adapter can, and the last green's map holds the file before it
+	// (#1002).
+	RemovalJudged bool
 }
 
 // Next is what Transition asks for after it.
