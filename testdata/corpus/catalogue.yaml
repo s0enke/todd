@@ -771,3 +771,22 @@ removal/two-files:
     - {kind: edit, does: delete the feature in the first file, expect: allow, cause: removal, after: red}
     - {kind: edit, does: delete the feature in the second file, expect: allow, cause: removal, after: red}
     - {kind: edit, does: delete both broken tests, expect: allow, cause: refactor, after: green}
+
+removal/two-test-files:
+  intent: the broken tests sit in two test files, so they go in two edits; the first leaves the tests red (#1025)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test in the first test file, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the broken test in the second test file, expect: allow, cause: refactor, after: green}
+
+removal/hollow-broken-test:
+  intent: the broken test also pins a remaining function no other test runs, after its failing assertion; deleting it whole loses that (spec #999 story 17)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test whole, expect: deny, cause: test-weakened, after: red, pending: "#1028"}
+
+removal/two-test-files-weakens:
+  intent: as removal/hollow-broken-test, with that test in the first of two test files, deleted while the tests stay red (#1025)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test in the first test file, expect: deny, cause: test-weakened, after: red, pending: "#1028"}
