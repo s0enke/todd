@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
 )
 
 func checkEdit(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
@@ -17,6 +18,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
+	raw := l.Classify(file)                   // the adapter's own kind, before #629 reclassification
 	l = classified(l, c, root, file, content) // a testing helper's code is test code (#629)
 	kind := l.Classify(file)
 	if kind == lang.Other {
@@ -26,6 +28,13 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		return judge.Allow("code-unchanged")
 	}
 	if kind == lang.Test {
+		// Only a _test.go file (raw Test): nothing outside its package can use
+		// what it adds, so one dir's tests are every use. A test package (#629,
+		// raw Production reclassified) is imported from other dirs, so it keeps
+		// the judged path (#1052).
+		if raw == lang.Test && testedit.UnusedAddition(l, root, file, content) {
+			return judge.Allow("unused-addition")
+		}
 		return checkTest(l, c, root, file, content)
 	}
 	before, problem := result.Before(l, c, root)
