@@ -17,10 +17,15 @@ import (
 // per the coverage map, and the tests the edit of file changes or adds
 // (#497): no other test runs a mutant of funcs. Of those, only the tests a
 // mutation run of package dir pkg can run: the package's own, or any with
-// lang.CrossTester (#477). Each mutant stops after pass two's limit for all
-// those tests (Q82), not mutago's limit from the shorter run of the
-// selected tests. It is l if the map fails (it only saves time), one of
-// those tests has no time in it or none ran funcs.
+// lang.CrossTester (#477). Each mutant stops after pass two's limit for those
+// selected tests (Q82, #1066): twice their times in the coverage map plus
+// 10 s, counting only the selected tests and not every unit of the package,
+// and not mutago's own limit from their shorter real run. A selected test the
+// map has not timed yet (one the edit adds or renames) widens the limit to the
+// whole package's, as before #1066; a new test slower than the package's map
+// times can still be cut short (known gap) (#1066). It is l if the map fails
+// (it only saves time), a selected test present in the map has no time in it,
+// or none ran funcs.
 func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
 	cov, _ := runner.UnitsMap(l, c, root, nil)
 	return TestsRunningIn(l, c, cov, root, pkg, file, content, funcs)
@@ -64,7 +69,24 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 			}
 		}
 	}
-	limit := runner.UnitsLimit(c, units).UnitTimeout
+	// The mutant's limit is the limit of the tests it runs — the selected
+	// ones — not of the whole package (#1066): a slow test that does not run
+	// funcs never runs the mutant, so its time must not stretch the limit.
+	var selected []lang.Unit
+	timed := map[string]bool{}
+	for _, u := range units {
+		top, _, _ := strings.Cut(u.Test, "/")
+		timed[top] = true
+		if tests[top] {
+			selected = append(selected, u)
+		}
+	}
+	limit := runner.UnitsLimit(c, selected).UnitTimeout
+	for name := range tests {
+		if !timed[name] { // a selected test the map has not timed (one the edit adds or renames): widen to the whole package, as before #1066 (a slower new test can still be cut short, a known gap)
+			limit = runner.UnitsLimit(c, units).UnitTimeout
+		}
+	}
 	if !ran || limit == 0 {
 		return l
 	}
