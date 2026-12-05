@@ -186,6 +186,14 @@ type Partitioner interface {
 	Part(argv []string) []string
 }
 
+// MutationRun is what a mutation run needs beyond its argv (#400): whether
+// it reruns one mutant alone, and the preamble's file to prepare it. An
+// adapter's Planned turns the base argv into the planned one.
+type MutationRun struct {
+	Mutant   string // "": every mutant; else only this one, alone (Q77)
+	Prepared []byte // the preamble's file (Preparer); nil: none ran
+}
+
 // Preparer is an adapter whose mutation runs of a package share a preamble
 // that runs once before them (#974): the timing of the unmutated tests and
 // the self-check, which every shard and rerun would run again.
