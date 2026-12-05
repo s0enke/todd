@@ -70,14 +70,15 @@ func TestAfterGreen(t *testing.T) {
 	}
 }
 
-// A coverage run that fails, or no shadow copy to run in, is a problem,
-// never a result; without a shadow copy no test runs.
+// A coverage run that fails, unless its plain run says a build failed
+// (#1023), or no shadow copy to run in, is a problem, never a result;
+// without a shadow copy no test runs.
 func TestAfterGreenProblems(t *testing.T) {
 	for name, c := range map[string]struct {
 		setup func(t *testing.T)
 		runs  []string
 	}{
-		"map run fails":  {func(*testing.T) {}, []string{"dirty", "map"}},
+		"map run fails":  {func(*testing.T) {}, []string{"dirty", "map", "units"}},
 		"no shadow copy": {func(t *testing.T) { t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) }, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

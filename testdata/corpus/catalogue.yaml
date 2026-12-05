@@ -757,8 +757,8 @@ removal/break-other:
 removal/helper-amber:
   intent: remove a helper only its unit test calls, through amber (#1003)
   steps:
-    - {kind: edit, does: delete the helper its test calls, expect: allow, cause: amber, after: amber/compile-error, pending: "#1023"}
-    - {kind: edit, does: delete the helper's test, expect: allow, cause: refactor, after: green, pending: "#1023"}
+    - {kind: edit, does: delete the helper its test calls, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: delete the helper's test, expect: allow, cause: refactor, after: green, pending: "#1026"}
 
 removal/two-files:
   intent: a removal over two files; the tests each edit breaks add up, then both go (#1003)

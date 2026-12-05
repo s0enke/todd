@@ -41,7 +41,13 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
 	case failed != "":
-		return s, failed
+		// The plain run tells a build failure, as on red (#990, #1023).
+		r, cause, results, _, _ := runner.UnitsIn(l, c, root, files, shadow, units)
+		if cause != "compile-error" {
+			return s, failed
+		}
+		s.Units = results
+		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	case len(units) > 0 && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return slices.ContainsFunc(units, same(u)) }):
 		// None of them is left (#277): all tests say whether the project has any.
 		var r lang.Result
