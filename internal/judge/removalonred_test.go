@@ -25,7 +25,7 @@ func TestRemovalOnRed(t *testing.T) {
 			final(Verdict{Verdict: "allow", Cause: "removal", After: "red", Reason: "Removal: calc TestA, calc TestB went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."})},
 		"a broken test that ran none": {before, State{Result: lang.Red, Units: broken, Deletion: true, RanDeleted: map[[2]string]bool{{"calc", "TestA"}: true}}, breaks},
 		"more than a deletion":        {before, State{Result: lang.Red, Units: broken, RanDeleted: ran}, breaks},
-		"tests that stop building": {State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestRed"}: false, {"geo", ""}: false, {"geo", "TestG"}: true}}, State{Result: lang.Amber, Cause: "compile-error", Units: unbuilt, Deletion: true},
+		"tests that stop building": {State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestRed"}: false, {"calc", "TestOk"}: true, {"geo", ""}: false, {"geo", "TestG"}: true}}, State{Result: lang.Amber, Cause: "compile-error", Units: unbuilt, Deletion: true},
 			final(Verdict{Verdict: "allow", Cause: "removal", After: "amber/compile-error", Reason: "Removal: geo TestG went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."})},
 		"a broken test with no result before": {before, State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestNew"}: false}, Deletion: true, RanDeleted: map[[2]string]bool{{"calc", "TestNew"}: true}},
 			Outcome{Next: RunBeforeFailed}},
