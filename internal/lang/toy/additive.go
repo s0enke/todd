@@ -27,10 +27,13 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	}
 	e := lang.TestFileEdit{Helpers: map[int]bool{}}
 	decls := map[string]bool{}
+	added := map[string]bool{}
+	changed := map[string]bool{} // the names of the helpers it changes or removes
 	for text, parts := range was {
 		for _, p := range parts[min(len(now[text]), len(parts)):] { // changed or removed
 			switch {
 			case p.fn != nil:
+				changed[p.name] = true
 				for l := p.fn.From; l <= p.fn.To; l++ {
 					e.Helpers[l] = true
 				}
@@ -45,6 +48,9 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		for _, p := range parts[min(len(was[text]), len(parts)):] { // added
 			switch {
 			case p.fn != nil:
+				if !changed[p.name] {
+					added[p.name] = true
+				}
 			case p.name != "":
 				decls[p.name] = true
 			default:
@@ -53,6 +59,7 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		}
 	}
 	e.Decls = slices.Sorted(maps.Keys(decls))
+	e.Added = slices.Sorted(maps.Keys(added))
 	return e, nil
 }
 
@@ -76,7 +83,7 @@ func nonTestParts(src []byte) (map[string][]part, error) {
 	parts := map[string][]part{}
 	for name, f := range funcs {
 		if !isTest(name) {
-			parts[f.Body] = append(parts[f.Body], part{fn: &f})
+			parts[f.Body] = append(parts[f.Body], part{fn: &f, name: name})
 		}
 	}
 	for line := range strings.Lines(skeleton) {
