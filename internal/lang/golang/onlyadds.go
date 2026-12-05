@@ -82,6 +82,7 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		}
 	}
 	addedSet := map[string]bool{}
+	onlyNames := true // the add is only names a test could call and methods on added types
 	for _, n := range added {
 		fn, ok := n.(*ast.FuncDecl)
 		version := ok && changed[funcKey(fn)] // a changed helper's new version
@@ -89,13 +90,33 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 			return other, nil
 		}
 		if !version {
+			if runsOnItsOwn(n) {
+				onlyNames = false
+			}
 			for _, name := range addedNames(n) {
 				addedSet[name] = true
 			}
 		}
 	}
-	e.Added = slices.Sorted(maps.Keys(addedSet))
+	if onlyNames { // anything that runs on its own takes effect unnamed, so it is judged
+		e.Added = slices.Sorted(maps.Keys(addedSet))
+	}
 	return e, nil
+}
+
+// runsOnItsOwn: the added node takes effect without a test naming it, so an
+// edit adding it is no unused addition (#1052): a var's initializer runs at
+// package init, and go test runs an Example or a Fuzz. A helper, a type, a
+// const and a method on an added type do not; a method keeps its name, so
+// helper is true for it (init and TestMain never reach here, they are other).
+func runsOnItsOwn(n ast.Node) bool {
+	switch n := n.(type) {
+	case *ast.FuncDecl:
+		return !helper(n)
+	case *ast.GenDecl:
+		return n.Tok == token.VAR
+	}
+	return false
 }
 
 // addedNames are the names a test could call that the added node n declares
