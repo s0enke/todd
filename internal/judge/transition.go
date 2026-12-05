@@ -110,15 +110,14 @@ func removalHint(after State) string {
 		return ""
 	}
 	var never []string
-	for u, passed := range after.Units {
-		if !passed && !after.RanDeleted[u] {
+	for _, u := range slices.SortedFunc(maps.Keys(after.Units), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
+		if !after.Units[u] && !after.RanDeleted[u] {
 			never = append(never, u[0]+" "+u[1])
 		}
 	}
 	if len(never) == 0 {
 		return ""
 	}
-	slices.Sort(never)
 	return ". " + strings.Join(never, ", ") + " broke but never ran the deleted lines: this edit does more than remove."
 }
 
