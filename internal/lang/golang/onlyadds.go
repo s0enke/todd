@@ -113,9 +113,9 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		}
 	}
 	e.Decls = slices.Sorted(maps.Keys(decls))
-	e.Methoded = methoded
 	if onlyNames { // anything that runs on its own takes effect unnamed, so it is judged
 		e.Added = slices.Sorted(maps.Keys(addedSet))
+		e.Methoded = methoded
 	}
 	return e, nil
 }
