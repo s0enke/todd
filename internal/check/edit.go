@@ -29,10 +29,11 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	}
 	if kind == lang.Test {
 		// Only a _test.go file (raw Test): nothing outside its package can use
-		// what it adds, so one dir's tests are every use. A test package (#629,
-		// raw Production reclassified) is imported from other dirs, so it keeps
-		// the judged path (#1052).
-		if raw == lang.Test && testedit.UnusedAddition(l, root, file, content) {
+		// what it adds, so one dir's tests are every use, and an addition no test
+		// names (#1052) or a method the flip analysis proves adds no interface
+		// (#1054) runs nothing. A test package (#629, raw Production reclassified)
+		// is imported from other dirs, so it keeps the judged path.
+		if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(l, c, root, file, content)) {
 			return judge.Allow("unused-addition")
 		}
 		return checkTest(l, c, root, file, content)
@@ -56,4 +57,24 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		return judgeAfter(before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 	}
 	return checkRed(l, c, root, file, content, before)
+}
+
+// flipUnused: an edit that only gives old test types methods lands those types
+// in Decls (the #1053 rule), so UnusedAddition misses it. Run the flip analysis
+// over the method names the edit adds and let FlipUnused fold the types it
+// proves gain no interface; a language without the analysis folds nothing. An
+// analysis that cannot run leaves the types out of noflip, which FlipUnused
+// treats as flips, the fail-safe (#1054).
+func flipUnused(l lang.Language, c runner.Config, root, file, content string) bool {
+	flip := runner.Flip(l, c, root, map[string]string{file: content})
+	if flip == nil {
+		return false
+	}
+	old, _ := os.ReadFile(filepath.Join(root, file))
+	e, _ := testedit.Changes(l, old, []byte(content))
+	if len(e.Methoded) == 0 {
+		return false
+	}
+	noflip, _ := flip(filepath.Dir(file), e.Methoded)
+	return testedit.FlipUnused(l, root, file, content, noflip)
 }
