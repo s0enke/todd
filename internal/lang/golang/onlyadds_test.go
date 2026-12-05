@@ -8,11 +8,11 @@ import (
 )
 
 // Next to the tests, an edit may change or remove helpers (their lines in
-// the old file), types and consts (their names), drop imports only removed
-// tests used (#484), and add declarations no old test can use (#298).
-// Anything else is another change: what runs
-// before the tests, how the file builds, a predeclared name shadowed, an
-// old type given a method, a test that is no Test function (Example, Fuzz).
+// the old file), types and consts (their names), give an old type a method
+// (the type's name, #1053), drop imports only removed tests used (#484), and
+// add declarations no old test can use (#298). Anything else is another
+// change: what runs before the tests, how the file builds, a predeclared
+// name shadowed, a test that is no Test function (Example, Fuzz).
 func TestTestFileEdit(t *testing.T) {
 	const old = `package calc
 
@@ -72,9 +72,12 @@ func TestA(t *testing.T) { _ = helper() }
 		{"const changed", old, edit("unit = 1", "unit = 2"), nil, []string{"unit"}, false},
 		{"const group changed", group, strings.Replace(group, "\thigh\n", "\tmid\n\thigh\n", 1), nil, []string{"high", "low"}, false},
 		{"helper and type changed", old, strings.Replace(edit("return 1", "return 2"), "struct{ n int }", "struct{ n, m int }", 1), []int{6, 7, 8}, []string{"box"}, false},
-		{"method on an old type", old, old + "func (box) m() int { return 2 }\n", nil, nil, true},
-		{"helper changed and an old type given a method of its name", old, edit("return 1", "return 2") + "func (box) helper() int { return 3 }\n", nil, nil, true},
+		{"method on an old type", old, old + "func (box) m() int { return 2 }\n", nil, []string{"box"}, false},
+		{"pointer method on an old type", old, old + "func (*box) m() int { return 2 }\n", nil, []string{"box"}, false},
+		{"method through an alias of an old type", old, old + "type Alias = box\n\nfunc (Alias) m() int { return 2 }\n", nil, []string{"box"}, false},
+		{"helper changed and an old type given a method of its name", old, edit("return 1", "return 2") + "func (box) helper() int { return 3 }\n", []int{6, 7, 8}, []string{"box"}, false},
 		{"method on an added generic type (not told apart)", old, old + "type pair[T any] struct{}\n\nfunc (pair[T]) n() int { return 2 }\n", nil, nil, true},
+		{"method on a defined type of an old one", old, old + "type local box\n\nfunc (local) m() int { return 2 }\n", nil, nil, false}, // local is new, not an alias of box
 		{"var added", old, seeded, nil, nil, false}, // call-free: an addition (#985)
 		{"var changed", seeded, strings.Replace(seeded, "seed = 1", "seed = 2", 1), nil, nil, true},
 		{"var removed", seeded, old, nil, nil, true},
