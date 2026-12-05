@@ -54,6 +54,14 @@ func (r resolving) Rerun(_ []string, id string) []string {
 	return []string{"sh", "-c", fmt.Sprintf("echo %s >> %s; %s", id, r.runs, r.reruns[id])}
 }
 
+// Planned: a mutant's run is its Rerun; resolving has no preamble.
+func (r resolving) Planned(argv []string, run lang.MutationRun) []string {
+	if run.Mutant != "" {
+		return r.Rerun(argv, run.Mutant)
+	}
+	return argv
+}
+
 // Resolve: a rerun that wrote k or u detected its mutant, e let it survive.
 func (resolving) Resolve(b []byte, reruns map[string][]byte) ([]byte, error) {
 	var out []string
