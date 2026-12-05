@@ -273,6 +273,14 @@ type Deleter interface {
 	Deleted(old, new []byte) (lines map[int]bool, ok bool)
 }
 
+// Keeper is an adapter that tells where the lines an edit that only
+// deletes kept went (#1026), matched as its Deleter matches them.
+type Keeper interface {
+	// Kept: whether new is old with lines deleted, and each line of old
+	// it kept with its line in new.
+	Kept(old, new []byte) (lines map[int]int, ok bool)
+}
+
 // PackageTimer is an adapter that reads how long each package of a units
 // run took (#515, Q83).
 type PackageTimer interface {
