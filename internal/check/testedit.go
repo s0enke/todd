@@ -58,18 +58,24 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 // which.
 func endsRemoval(l lang.Language, c runner.Config, root, file, content string) bool {
 	since := base.Since(root, c.Base) // the last green (Q86)
-	now := cycle.ChangedSince(l, root, since, lang.Production)
-	was := map[string]string{}
-	for f := range now {
-		b, _ := since.File(root, f) // a new file: none
-		was[f] = string(b)
-	}
-	m, _ := base.Map(root)
-	ran, _ := ranRemoved(l, m, was, now)
+	ran, _ := removedSince(l, root, since, cycle.ChangedSince(l, root, since, lang.Production))
 	broken := map[string]bool{}
 	for u := range ran {
 		broken[u[1]] = true
 	}
 	old, _ := os.ReadFile(filepath.Join(root, file))
 	return removalTests(l, broken, old, []byte(content))
+}
+
+// removedSince is ranRemoved for the production files now (path ->
+// content) changed since the last green since: the units that ran a line
+// the removal since then deleted, if all of it deletes (#1003).
+func removedSince(l lang.Language, root string, since cycle.Base, now map[string]string) (map[[2]string]bool, bool) {
+	was := map[string]string{}
+	for f := range now {
+		b, _ := since.File(root, f) // a new file: none
+		was[f] = string(b)
+	}
+	m, _ := base.Map(root)
+	return ranRemoved(l, m, was, now)
 }
