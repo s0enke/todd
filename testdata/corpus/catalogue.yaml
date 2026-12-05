@@ -743,3 +743,13 @@ removal/rewrite-test:
   steps:
     - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
     - {kind: edit, does: change the broken test's expected value, expect: deny, cause: test-passes, after: red}
+
+removal/changes-a-line:
+  intent: an edit that deletes the code a test pins and changes another line is no removal; the deny says to only delete (#1002)
+  steps:
+    - {kind: edit, does: delete the code a test pins and change another line, expect: deny, cause: refactor-breaks-tests, after: green}
+
+removal/break-other:
+  intent: a deletion breaks a test that never ran the deleted line; the deny names it (#1002)
+  steps:
+    - {kind: edit, does: delete a line a test needs but never ran, expect: deny, cause: refactor-breaks-tests, after: green}

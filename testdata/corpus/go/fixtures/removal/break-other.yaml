@@ -1,0 +1,31 @@
+base: ledger
+files:
+  fee.go: |
+    package ledger
+
+    var rates = map[string]int{
+    	"std": 10,
+    	"low": 20,
+    }
+
+    func Fee(kind string, n int) int { return n * rates[kind] / 100 }
+  fee_test.go: |
+    package ledger
+
+    import "testing"
+
+    func TestFeeStd(t *testing.T) {
+    	if Fee("std", 100) != 10 {
+    		t.Fatal("want 10")
+    	}
+    }
+
+    func TestFeeLow(t *testing.T) {
+    	if Fee("low", 100) != 20 {
+    		t.Fatal("want 20")
+    	}
+    }
+steps:
+  - file: fee.go
+    old: "\t\"low\": 20,\n"
+    new: ""
