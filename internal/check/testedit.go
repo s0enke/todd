@@ -41,10 +41,11 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	if len(lost) > 0 {
 		return judge.Weakened(touched, lost)
 	}
+	after.RemovalTests = endsRemoval(l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
 	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
-	v := refactor.OfWith(l, c, root, file, content, judge.State{Result: lang.Green, RemovalTests: endsRemoval(l, c, root, file, content)})
+	v := refactor.OfWith(l, c, root, file, content, after)
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
 		return base.TestEdited(l, root, file, content, v)
 	}
