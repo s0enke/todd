@@ -93,9 +93,33 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(v)
 	}
 	if after.Result != lang.Green {
-		return final(Denied("refactor-breaks-tests", "after this edit "+failedNames(after)+": a refactor must keep them passing"))
+		return final(Denied("refactor-breaks-tests", "after this edit "+failedNames(after)+": a refactor must keep them passing"+removalHint(after)))
 	}
 	return Outcome{Next: RefactorCheck}
+}
+
+// removalHint is the way out of a removal that a refactor-breaks-tests
+// deny names (#1002): where a deletion could be judged, an edit that does
+// more is told to only delete; a deletion names the failed units that ran
+// no line it deleted. "" otherwise.
+func removalHint(after State) string {
+	if !after.Deletion {
+		if after.RemovalJudged {
+			return ". Removing a feature? Make this edit only delete, then delete the tests that go red."
+		}
+		return ""
+	}
+	var never []string
+	for u, passed := range after.Units {
+		if !passed && !after.RanDeleted[u] {
+			never = append(never, u[0]+" "+u[1])
+		}
+	}
+	if len(never) == 0 {
+		return ""
+	}
+	slices.Sort(never)
+	return ". " + strings.Join(never, ", ") + " broke but never ran the deleted lines: this edit does more than remove."
 }
 
 // removed is the allow of a removal (#1000): the edit only deletes and
