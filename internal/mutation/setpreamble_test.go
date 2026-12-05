@@ -47,6 +47,16 @@ func (preparing) MutantList(string, []string) ([]string, string) {
 	return []string{"sh", "-c", "echo 'k L1' > report"}, "report"
 }
 
+// Planned: its shardResolving's rerun, then prepared when a preamble ran.
+func (p preparing) Planned(argv []string, run lang.MutationRun) []string {
+	argv = p.shardResolving.Planned(argv, run)
+	if run.Prepared != nil {
+		prepared, _, _ := p.Prepare(run.Prepared)
+		argv = prepared(argv)
+	}
+	return argv
+}
+
 // preambleRunLines are the pass 1 run lines of the metrics file path.
 func preambleRunLines(t *testing.T, path string) []map[string]any {
 	t.Helper()
