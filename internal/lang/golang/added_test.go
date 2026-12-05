@@ -40,6 +40,7 @@ func TestA(t *testing.T) { _ = helper() }
 		{"a type group", old + "type (\n\tpair struct{}\n\ttrio struct{}\n)\n", []string{"pair", "trio"}, false},
 		{"a helper, a type and a const", old + "func other() int { return 2 }\n\ntype pair struct{}\n\nconst two = 2\n", []string{"other", "pair", "two"}, false},
 		{"a type and its method", old + "type pair struct{}\n\nfunc (pair) n() int { return 2 }\n", []string{"pair"}, false},
+		{"an alias of an old type and a method on it", old + "type Alias = box\n\nfunc (Alias) String() string { return \"\" }\n", nil, false},
 		{"a helper changed and a type added", strings.Replace(old, "return 1", "return 2", 1) + "type pair struct{}\n", []string{"pair"}, false},
 		{"an example", old + "func ExampleHelper() {\n\tprintln(helper())\n\t// Output: 1\n}\n", nil, false},
 		{"a var", old + "var seed = 1\n", nil, false},
