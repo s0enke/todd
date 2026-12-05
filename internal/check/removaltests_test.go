@@ -60,7 +60,7 @@ func TestRemovalTests(t *testing.T) {
 		"a changed decl beside":          {testDeleter{lines: gone, ok: true, edit: lang.TestFileEdit{Decls: []string{"box"}}}, false},
 		"other code beside":              {testDeleter{lines: gone, ok: true, edit: lang.TestFileEdit{Other: true}}, false},
 		"an edit it cannot read":         {testDeleter{lines: gone, ok: true, err: errors.New("parse")}, false},
-		"an adapter without Deleter":     {struct {
+		"an adapter without Deleter": {struct {
 			additiveOnly
 			lang.Language
 		}{additiveOnly{testDeleter{}}, testDeleter{}}, false},
