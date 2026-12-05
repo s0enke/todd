@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
@@ -22,10 +23,11 @@ type toyNoKeeper struct{ lang.Language }
 // against the last green (#1026): the last green's map, moved through the
 // removal, names the remaining lines the deleted test ran. None: a
 // refactor. A mutant on one that the tests after the edit miss can't be
-// confirmed against the last green yet (#1028): a todd-error. Without that
-// map, or with one todd can't move, a todd-error too.
+// confirmed against the last green yet (#1028): a todd-error naming it.
+// Without that map, or with one todd can't move, a todd-error too.
 func TestLastGreen(t *testing.T) {
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
+	const twice = "round() {\n\techo r\n}\nkept() {\n\techo k\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
 	const old = ". ./round.toy\n. ./keep.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ] && [ \"$(keep)\" = kept ]\n}\n"
 	const other = "test_other() {\n\t:\n}\n"
@@ -33,23 +35,27 @@ func TestLastGreen(t *testing.T) {
 	ranRound := []lang.Block{{File: "round.toy", From: 2, To: 2}}
 	ranBoth := []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "keep.toy", From: 2, To: 2}}
 	for _, tc := range []struct {
-		name  string
-		l     lang.Language
-		ran   []lang.Block // what test_round ran at the last green; nil: no map
-		mapOf string       // the round.toy the map is of
-		now   string       // round.toy after the removal
-		cause string
+		name   string
+		l      lang.Language
+		was    string       // round.toy at the last green
+		ran    []lang.Block // what test_round ran at the last green; nil: no map
+		mapOf  string       // the round.toy the map is of
+		now    string       // round.toy after the removal
+		cause  string
+		reason string // in the reason, if not ""
 	}{
-		{"the deleted test ran only deleted lines", toy.Toy{}, ranRound, round, "", "refactor"},
-		{"it ran a remaining line no test detects now", toy.Toy{}, ranBoth, round, "", "todd-error"},
-		{"no map of the last green", toy.Toy{}, nil, round, "", "todd-error"},
-		{"a map of another version", toy.Toy{}, ranRound, "round() {\n}\n", "", "todd-error"},
-		{"more than a deletion", toy.Toy{}, ranRound, round, "round() {\n\techo 0\n}\n", "todd-error"},
-		{"an adapter without Keeper", toyNoKeeper{toy.Toy{}}, ranRound, round, "", "todd-error"},
+		{"the deleted test ran only deleted lines", toy.Toy{}, round, ranRound, round, "", "refactor", ""},
+		{"a deleted function moves a remaining one up", toy.Toy{}, twice, ranRound, twice, "kept() {\n\techo k\n}\n", "refactor", ""},
+		{"a remaining line it ran moved up", toy.Toy{}, twice, []lang.Block{{File: "round.toy", From: 5, To: 5}}, twice, "kept() {\n\techo k\n}\n", "todd-error", "round.toy:2"},
+		{"it ran a remaining line no test detects now", toy.Toy{}, round, ranBoth, round, "", "todd-error", "keep.toy:2"},
+		{"no map of the last green", toy.Toy{}, round, nil, round, "", "todd-error", ""},
+		{"a map of another version", toy.Toy{}, round, ranRound, "round() {\n}\n", "", "todd-error", ""},
+		{"more than a deletion", toy.Toy{}, round, ranRound, round, "round() {\n\techo 0\n}\n", "todd-error", ""},
+		{"an adapter without Keeper", toyNoKeeper{toy.Toy{}}, round, ranRound, round, "", "todd-error", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			files := map[string]string{"round.toy": round, "keep.toy": keep, "round_test.toy": old, "other_test.toy": other}
+			files := map[string]string{"round.toy": tc.was, "keep.toy": keep, "round_test.toy": old, "other_test.toy": other}
 			root := fixture.Committed(t, files)
 			record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
 			for f, s := range files {
@@ -75,8 +81,8 @@ func TestLastGreen(t *testing.T) {
 
 			got := lastGreen(tc.l, headConfig(), root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
 
-			if got.Cause != tc.cause {
-				t.Errorf("got %+v, want %s", got, tc.cause)
+			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
+				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)
 			}
 		})
 	}
