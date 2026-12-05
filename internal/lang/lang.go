@@ -265,6 +265,14 @@ type Additive interface {
 	Mentions(files map[string][]byte, names []string) (tests []string, helpers map[string]map[int]bool, whole bool, err error)
 }
 
+// Deleter is an adapter that tells whether an edit only deletes, by the
+// language's tokens (#1000). Without it, no edit is a removal.
+type Deleter interface {
+	// Deleted: whether new is old with lines deleted, and the lines of
+	// old it deleted.
+	Deleted(old, new []byte) (lines map[int]bool, ok bool)
+}
+
 // PackageTimer is an adapter that reads how long each package of a units
 // run took (#515, Q83).
 type PackageTimer interface {
