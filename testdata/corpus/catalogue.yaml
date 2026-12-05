@@ -721,3 +721,13 @@ refactor-prod/dedupe-functions:
   intent: replace two duplicated functions with one helper, all mutants killed  # Yatzy
   steps:
     - {kind: edit, does: implement both through one counting helper, expect: allow, cause: refactor, after: green}
+
+# Removal (#999): from the last green, edits that only delete code, by the
+# language's tokens, may break the tests that ran the deleted code; then
+# only code inside those tests is deleted, until green.
+
+removal/feature:
+  intent: remove a feature and the test that pins it, code first (#1000)
+  steps:
+    - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test, expect: allow, cause: removal, after: green, pending: "#1001"}

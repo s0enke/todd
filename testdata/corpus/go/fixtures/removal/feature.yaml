@@ -1,0 +1,8 @@
+base: ledger
+steps:
+  - file: calc.go
+    old: "\tfor _, x := range xs {\n\t\ttotal += x\n\t}\n\treturn total * 2\n"
+    new: "\treturn total * 2\n"
+  - file: calc_test.go
+    old: "\nfunc TestDouble(t *testing.T) {\n\tif Double([]int{1, 2}) != 6 {\n\t\tt.Fatal(\"double\")\n\t}\n}\n"
+    new: ""
