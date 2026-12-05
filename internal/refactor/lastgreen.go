@@ -23,9 +23,10 @@ import (
 // a tree that doesn't build (#1026) against the last green, as spec #999
 // says, not against the tree before the edit: the last green's map, moved
 // through the removal, names the remaining lines the edited tests ran
-// there. A mutant on one of them that the tests after the edit miss can't
-// be confirmed against the last green yet (#1028): a todd-error. ponytail:
-// no pass two, so a mutant only another package's tests detect is one.
+// there. A mutant on one of them that the tests after the edit miss is
+// lost if the tests that ran it at the last green detect it there
+// (#1028). ponytail: no pass two, so a mutant only another package's
+// tests detect is lost too.
 func lastGreen(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	return lastGreenOf(l, l, c, root, file, content)
 }
@@ -52,17 +53,52 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 		f := filepath.Clean(m.File)
 		return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 	})
-	if len(missed) > 0 {
-		var at []string
-		for _, m := range missed {
-			at = append(at, m.File+":"+strconv.Itoa(m.Line)+" "+m.Mutator)
-		}
-		problem = "the tests after this edit miss " + strings.Join(at, ", ") + ", on code the deleted tests ran at the last green, and todd can't yet confirm against the last green whether they detected it (#1028)"
+	var was map[lang.Mutant]bool
+	if problem == "" {
+		was, problem = atLastGreen(l, c, root, sources, missed)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	gone := map[lang.Mutant]bool{}
+	for _, m := range missed {
+		gone[m] = true
+	}
+	return judge.RefactorTests(gone, was)
+}
+
+// atLastGreen says for each mutant of missed, of sources as they are after
+// a removal, whether the tests that ran its line at the last green detect
+// it there (#1028): moved back by its changed lines, it runs in a copy of
+// the tree as it was then, alone.
+func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	since := base.Since(root, c.Base)
+	files := map[string]string{}
+	for _, f := range since.Changed(root) {
+		b, _ := since.File(root, f) // new since: empty, as Changed reads a gone file
+		files[filepath.FromSlash(f)] = string(b)
+	}
+	m, _ := base.Map(root) // lastGreenMap had it
+	k := l.(lang.Keeper)   // lastGreenMap had it
+	units := map[lang.Mutant][]lang.Unit{}
+	var moved []lang.Mutant
+	for _, mu := range missed {
+		f := filepath.Clean(mu.File)
+		old, _ := since.File(root, f)
+		kept, _ := k.Kept(old, []byte(sources[f])) // lastGreenMap moved the map through it
+		back, ok := mutation.MovedBack(mu, string(old), kept)
+		if !ok {
+			return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green, to confirm it there (#1028)"
+		}
+		units[back] = covcache.Covering(m.Map.Units, mutation.AtStatement(l, old, back))
+		moved = append(moved, back)
+	}
+	caught, problem := mutation.Confirming(l, c, root, files)(moved, func(m lang.Mutant) []lang.Unit { return units[m] })
+	was := map[lang.Mutant]bool{}
+	for i, ok := range caught { // none on a problem, which the caller denies
+		was[missed[i]] = ok
+	}
+	return was, problem
 }
 
 // lastGreenMap is the last green's map moved to the tree as it is (#1026),
