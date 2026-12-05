@@ -11,10 +11,10 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// A run of only the tests that ran funcs stops each mutant after pass
-// two's limit for every test the package's run can run (Q82, #497):
-// test_sub's time counts though only test_add ran add, another package's
-// test_other's does not.
+// A run of only the tests that ran funcs stops each mutant after the limit
+// of those selected tests, not the whole package (Q82, #1066): only test_add
+// ran add, so its 1 s sets the limit; test_sub's 3 s does not count, it never
+// runs the mutant, and another package's test_other does not either.
 func TestTestsRunningInLimitsByTheRunnableTests(t *testing.T) {
 	prod := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": prod})
@@ -33,7 +33,7 @@ func TestTestsRunningInLimitsByTheRunnableTests(t *testing.T) {
 	got := TestsRunningIn(toy.Toy{}, runner.Config{}, cov, root, ".", "calc.toy", prod, []string{"add"})
 
 	r, ok := got.(running)
-	if want := runner.Limit(4 * time.Second); !ok || r.limit != want || !slices.Equal(r.tests, []string{"test_add"}) {
+	if want := runner.Limit(time.Second); !ok || r.limit != want || !slices.Equal(r.tests, []string{"test_add"}) {
 		t.Errorf("got %#v, want a run of only test_add stopped after %s", got, want)
 	}
 }
