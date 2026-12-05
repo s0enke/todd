@@ -41,10 +41,10 @@ func TestRemovalFacts(t *testing.T) {
 		m    covcache.Cache
 		want judge.State
 	}{
-		"a deletion":                  {deletes, m, judge.State{Result: lang.Red, Deletion: true, RanDeleted: map[[2]string]bool{{"p", "TestA"}: true}}},
-		"an adapter without it":       {struct{ lang.Language }{}, m, judge.State{Result: lang.Red}},
-		"an edit that does more":      {cannedDeleter{ok: false}, m, judge.State{Result: lang.Red}},
-		"a map of another version":    {deletes, other, judge.State{Result: lang.Red}},
+		"a deletion":               {deletes, m, judge.State{Result: lang.Red, Deletion: true, RanDeleted: map[[2]string]bool{{"p", "TestA"}: true}}},
+		"an adapter without it":    {struct{ lang.Language }{}, m, judge.State{Result: lang.Red}},
+		"an edit that does more":   {cannedDeleter{ok: false}, m, judge.State{Result: lang.Red}},
+		"a map of another version": {deletes, other, judge.State{Result: lang.Red}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := removal(tc.l, tc.m, "calc.go", old, []byte("new"), judge.State{Result: lang.Red})
