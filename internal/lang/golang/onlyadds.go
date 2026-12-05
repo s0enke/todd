@@ -106,15 +106,24 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 
 // runsOnItsOwn: the added node takes effect without a test naming it, so an
 // edit adding it is no unused addition (#1052): a var's initializer runs at
-// package init, and go test runs an Example or a Fuzz. A helper, a type, a
-// const and a method on an added type do not; a method keeps its name, so
-// helper is true for it (init and TestMain never reach here, they are other).
+// package init, go test runs an Example or a Fuzz, and an alias can give an
+// old type a new method (#675), which an old test that uses the type then
+// runs. A helper, a new (non-alias) type, a const and a method on an added
+// type do not; a method keeps its name, so helper is true for it (init and
+// TestMain never reach here, they are other).
 func runsOnItsOwn(n ast.Node) bool {
 	switch n := n.(type) {
 	case *ast.FuncDecl:
 		return !helper(n)
 	case *ast.GenDecl:
-		return n.Tok == token.VAR
+		if n.Tok == token.VAR {
+			return true
+		}
+		for _, s := range n.Specs {
+			if t, ok := s.(*ast.TypeSpec); ok && t.Assign.IsValid() {
+				return true
+			}
+		}
 	}
 	return false
 }
