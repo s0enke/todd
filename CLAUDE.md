@@ -5,6 +5,12 @@
   schemas), error codes, AST and type information. If only message text is
   available, say so, get the maintainer's OK, and record it as debt in
   `docs/decisions.md`.
+- **The owning tool answers.** Take a fact from the tool that computes it: the
+  parser (go/ast), the type checker, the cover tool's blocks, git's matcher,
+  the linker, mutago's report. A hand-written copy of a tool's rules (which
+  lines cover counts, how gitignore matches) drifts from the tool unseen:
+  StatementLines and #331/#1088 are an example. A copy is the last resort, on
+  the same terms as message text above.
 - **Docker / docker compose are first class.** Never assume a toolchain on the
   host; todd runs tools through the exec prefix (`TODD_EXEC`).
 - **todd guards this repo.** Production code changes need a red test first (see
