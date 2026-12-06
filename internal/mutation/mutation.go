@@ -181,6 +181,9 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if passOne {
 		_, t0, _ := l.(lang.Preparer).Prepare(pre)
 		b, problem := Report(l, po.PassOne(listingBytes, t0, root, files, true), c, root, pkg, files, funcs)
+		if problem == "" {
+			b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
+		}
 		if problem != "" {
 			return nil, problem
 		}

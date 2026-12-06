@@ -104,6 +104,47 @@ func TestSetPassOneOffUsesWrapper(t *testing.T) {
 	}
 }
 
+// preparingPassOneResolver is a resolving toy that is also a Preparer and a
+// passOner: it embeds resolving (its rerun runs reruns[id], so a rerun can make
+// a mutant survive), adds a preamble that only writes the pre file, and a
+// PassOne returning helper. It is the new test's own fake, embedding resolving
+// rather than changing it.
+type preparingPassOneResolver struct {
+	resolving
+	helper lang.Language
+	pre    string
+}
+
+func (p preparingPassOneResolver) Preamble(argv []string) ([]string, string) {
+	return append([]string{"sh", "-c", p.pre}, argv...), "pre"
+}
+
+func (preparingPassOneResolver) Prepare([]byte) (func([]string) []string, time.Duration, error) {
+	return func(argv []string) []string { return argv }, time.Second, nil
+}
+
+func (p preparingPassOneResolver) PassOne([]byte, time.Duration, string, map[string]string, bool) lang.Language {
+	return p.helper
+}
+
+// The sub-path resolves the helper's errored mutants through the original
+// mutator (#1090): a mutant the helper could not judge ('u') reruns alone, and
+// a rerun that lets it survive turns it into a survivor the set reports.
+func TestSetPassOneResolvesErrored(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	base := resolving{fingerprinted: fingerprinted{}, reruns: map[string]string{"u1": "echo 'e u1' > report"}, runs: filepath.Join(dir, "runs")}
+	l := preparingPassOneResolver{base, resolveRun{script: "printf 'u u1\\nk k1\\n' > report"}, "echo 1 > pre"}
+	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
+	tool := resolveRun{script: "true"}
+
+	survived, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	if problem != "" || !slices.Equal(setIDs(survived), []string{"u1"}) {
+		t.Errorf("survived %q, problem %q; want u1, the helper's errored mutant resolved by its rerun", setIDs(survived), problem)
+	}
+}
+
 // List only enumerates mutants and runs no preamble, so even with PassOne on
 // and the language a passOner it lists through the wrapper (#1090): the sub-path
 // needs the preamble's baseline, which List does not run. The helper here would
