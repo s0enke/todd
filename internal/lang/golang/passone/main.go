@@ -169,6 +169,9 @@ func parallel(n, workers int, f func(i int)) {
 type config struct {
 	Pkg     string
 	Workers int
+	// Checked: todd's preamble already built the package, ran its unmutated
+	// tests and self-checked the wrapper, so the helper skips its baseline.
+	Checked bool
 }
 
 // load reads JSON todd wrote into v; a missing file reads as empty, so the
@@ -248,6 +251,18 @@ func realRunner(root string) runner {
 	}
 }
 
+// runnerFor wires run's steps to the toolchain for cfg. A checked run skips
+// the baseline: todd's preamble already built the package, ran its unmutated
+// tests and self-checked the wrapper (#1090), so a second unmutated run would
+// only repeat that.
+func runnerFor(root string, cfg config) runner {
+	rr := realRunner(root)
+	if cfg.Checked {
+		rr.baseline = func(string) string { return "" }
+	}
+	return rr
+}
+
 // todd embeds the helper and runs it in a shadow copy from the module root,
 // the plan, listing and config under .todd-passone:
 //
@@ -257,7 +272,7 @@ func main() {
 	cfg, plan, listing, problem := inputs()
 	var rep report
 	if problem == "" {
-		rep, problem = run(plan, listing, cfg.Pkg, cfg.Workers, realRunner(root))
+		rep, problem = run(plan, listing, cfg.Pkg, cfg.Workers, runnerFor(root, cfg))
 	}
 	if problem != "" {
 		_, _ = os.Stderr.WriteString(problem + "\n")

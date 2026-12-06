@@ -125,6 +125,20 @@ func TestRun(t *testing.T) {
 	}
 }
 
+// A checked run skips the baseline: todd's preamble already built the package,
+// ran its unmutated tests and self-checked the wrapper (#1090), so runnerFor
+// gives a baseline that returns no problem without running the tests. An
+// unchecked run keeps the real baseline, which fails in an empty directory.
+func TestRunnerForChecked(t *testing.T) {
+	t.Chdir(t.TempDir()) // the real baseline's go test runs here, an empty dir
+	if got := runnerFor("", config{Checked: true}).baseline("x"); got != "" {
+		t.Errorf("checked: baseline ran (got %q); want it skipped", got)
+	}
+	if got := runnerFor("", config{Checked: false}).baseline("x"); got == "" {
+		t.Error("unchecked: baseline skipped; want the real baseline, which fails here")
+	}
+}
+
 // A red baseline is a problem, and no mutant runs.
 func TestRunRedBaseline(t *testing.T) {
 	rr := runner{
