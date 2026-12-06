@@ -1,0 +1,40 @@
+t-comment-mid | Q85 | no-op: code-unchanged (Q85) | Reached(naming)=whole/74 | 1 changed: internal/mutation | - |  | 
+t-helper-mid | Q112 | no-op: unused-addition (Q112/Q113) | Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.spikeHelper: 0->0 |  | 
+t-helper-end | Q112 | no-op: unused-addition (Q112/Q113) | Reached(naming)=0/74 | 0 changed:  | mutation.spikeHelper: 0->0 |  | 
+t-const-type-end | Q112 | no-op: unused-addition (Q112/Q113) | Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.spikeT: 0->0 |  | 
+t-var-init | Q112/Q95 var | judged | whole=internal/mutation; Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.spikeV: 0->1; mutation.spikeVal: 0->1 |  | 
+t-init | Q95 init | judged | whole=internal/mutation; Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.spikeInit: 0->1 |  | 
+t-example | Q112 Example | judged | whole=internal/mutation; Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.Example_spike: 0->1 |  | 
+t-fuzz | Q112 Fuzz | judged | whole=internal/mutation; Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.FuzzSpike: 0->1 |  | 
+t-method-old | #1053/Q113 | no-op: unused-addition (Q112/Q113) flip={"resolving": "noflip"} | whole=internal/mutation; Reached(naming)=whole/74 | 1 changed: internal/mutation | resolving.Zzunused: 0->0 |  | 
+t-alias-method | Q112 alias/#675 | judged | whole=internal/mutation; Reached(naming)=whole/74 | 1 changed: internal/mutation | resolving.Zzalias: 0->0 |  | 
+t-method-String | Q113 flip | judged flip={"resolving": "flip"} | whole=internal/mutation; Reached(naming)=whole/74 | 1 changed: internal/mutation | resolving.String: 0->1 |  | 
+t-new-test | Q58 | judged | by_test=TestSpikeNew; Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.TestSpikeNew: 0->1 |  | 
+t-delete-test | Q90 | judged | Reached(naming)=0/26 | 1 changed: internal/judge | judge.TestListedExactlyMax: 1->0 |  | 
+t-newfile-import | Q95 new import | judged | whole=internal/judge; Reached(naming)=0/26 | 1 changed: internal/judge | encoding/xml.Marshal: 0->1; judge.TestSpikeXML: 0->1 |  | 
+t-blank-import | Q95 blank import | judged | whole=internal/judge; Reached(naming)=0/26 | 1 changed: internal/judge | expvar.init: 0->1 |  | 
+t-helper-body | #1056 dirty per use | judged | whole=internal/mutation; Reached(naming)=0/74 | 1 changed: internal/mutation | mutation.reportIDs: 1->1 |  | 
+p-noinline | Q85 (directive) | judged | by_dir=internal/judge; Fallback=internal/judge | 0 changed:  | - |  | 
+p-method-String | Q66/#1051 flip | judged | by_dir=internal/judge; Fallback=internal/judge | 7 changed: (root),cmd/todd,internal/base,internal/check… | judge.Verdict.String: 0->7 |  | 
+p-alias-method | Q66/#1051 alias | judged | by_dir=internal/judge; Fallback=internal/judge | 7 changed: (root),cmd/todd,internal/base,internal/check… | judge.Verdict.Zzalias: 0->0 |  | 
+p-cmd-main | #194/#128 child process | judged | by_func=1 | 1 changed: cmd/todd | - |  | 
+p-unused-end | #1051 | judged | - | 0 changed:  | judge.spikeUnused: 0->0 |  | 
+p-unused-exported-mid | #1051 | judged | - | 14 changed: (root),cmd/todd,internal/added,internal/base… | judge.SpikeExported: 0->0 |  | 
+p-comment-mid | Q85 | no-op: code-unchanged (Q85) | - | 14 changed: (root),cmd/todd,internal/added,internal/base… | - |  | 
+p-body | by_func | judged | by_func=1 | 7 changed: (root),cmd/todd,internal/check,internal/judge… | judge.failedNames: 7->7 |  | 
+p-const | Fallback/by_dir, standing | judged | by_dir=internal/judge; Fallback=internal/judge | 14 changed: (root),cmd/todd,internal/added,internal/base… | - |  | 
+p-var-init | Fallback/by_dir, standing | judged | by_dir=internal/runner; Fallback=internal/runner | 16 changed: (root),cmd/todd,internal/added,internal/base… | runner.ErrCancelled: 16->16 |  | 
+p-tag | Fallback/by_dir | judged | by_dir=internal/judge; Fallback=internal/judge | 7 changed: (root),cmd/todd,internal/base,internal/check… | - |  | 
+p-field | Fallback/by_dir | judged | by_dir=internal/judge; Fallback=internal/judge | 15 changed: (root),cmd/todd,internal/added,internal/base… | - |  | 
+p-method-old | Q66/#1051 method | judged | by_dir=internal/judge; Fallback=internal/judge | 7 changed: (root),cmd/todd,internal/base,internal/check… | judge.Verdict.Zzspike: 0->0 |  | 
+p-newfile-method | Q66 new file | judged | by_dir=internal/judge; Fallback=internal/judge | 14 changed: (root),cmd/todd,internal/added,internal/base… | judge.Verdict.Zzspike2: 0->0 |  | 
+p-embed | #920 embed | allow other | whole=internal/lang/php | 2 changed: cmd/todd,internal/lang/php | - |  | 
+p-buildtag-file | build tags | judged | by_dir=internal/judge; Fallback=internal/judge | 0 changed:  | judge.spikeTagged: 0->0 |  | 
+t-remove-method | Q90 exception (method) | judged | whole=internal/mutation; Reached(naming)=0/74 | 1 changed: internal/mutation | resolving.Zzunused: 0->0 |  | 
+d-planned | Q113 (NumMethod) | no-op: unused-addition (Q112/Q113) flip={"fake": "noflip"} | whole=demo/p; Reached(naming)=4/4 | 1 changed: demo/p | demo/p.fake.Planned: 0->0 |  | --- FAIL: TestCount (0.00s) FAIL	demo/p	0.004s ok  	demo/s	0.012s
+d-plan | Q113 flip (called) | judged flip={"fake": "flip"} | whole=demo/p; Reached(naming)=4/4 | 1 changed: demo/p | demo/p.fake.Plan: 0->1 |  | --- FAIL: TestRun (0.00s) --- FAIL: TestCount (0.00s) FAIL	demo/p	0.004s ok  	demo/s	0.030s
+d-hook | Q113 flip (assertion only) | judged flip={"fake": "flip"} | whole=demo/p; Reached(naming)=4/4 | 1 changed: demo/p | demo/p.fake.Hook: 0->0 |  | --- FAIL: TestHook (0.00s) --- FAIL: TestCount (0.00s) FAIL	demo/p	0.029s ok  	demo/s	0.015s
+d-string | Q113 flip (fmt) | judged flip={"fake": "flip"} | whole=demo/p; Reached(naming)=4/4 | 1 changed: demo/p | demo/p.fake.String: 0->1 |  | --- FAIL: TestCount (0.00s) --- FAIL: TestStr (0.00s) FAIL	demo/p	0.017s ok  	demo/s	0.014s
+d-unexported | Q113 | no-op: unused-addition (Q112/Q113) flip={"fake": "noflip"} | whole=demo/p; Reached(naming)=4/4 | 1 changed: demo/p | demo/p.fake.planned: 0->0 |  | ok  	demo/p	0.004s ok  	demo/s	0.012s
+d-suite-testb | #1074 | no-op: unused-addition (Q112/Q113) flip={"S": "noflip"} | whole=demo/s; Reached(naming)=1/1 | 1 changed: demo/s | demo/s.(*S).TestB: 0->1 |  | ok  	demo/p	0.010s --- FAIL: TestSuite (0.00s)     --- FAIL: TestSuite/TestB (0.00s) FAIL	demo/s	0.008s
+d-suite-helper | #1074 | no-op: unused-addition (Q112/Q113) flip={"S": "noflip"} | whole=demo/s; Reached(naming)=1/1 | 1 changed: demo/s | demo/s.(*S).Helper2: 0->1 |  | ok  	demo/p	0.009s ok  	demo/s	0.016s
