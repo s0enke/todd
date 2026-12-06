@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -15,17 +14,8 @@ import (
 // testdata, an embedded file), and a deleted or new code file has no shape
 // on one side: then the checkpoint runs as before.
 func CodeUnchangedSince(l lang.Language, root, base string) bool {
-	var names []byte
-	for _, args := range [][]string{
-		{"diff", "--name-only", "--relative", "--no-renames", "-z", base}, // a file moved away is deleted
-		{"ls-files", "--others", "--exclude-standard", "-z"},
-	} {
-		git := exec.Command("git", args...)
-		git.Dir = root
-		out, _ := git.Output() // no git or no HEAD: nothing changed
-		names = append(names, out...)
-	}
-	changed := strings.FieldsFunc(string(names), func(r rune) bool { return r == 0 })
+	// --no-renames: a file moved away is a delete, with no shape on one side.
+	changed, _ := changedNames(root, base, "--relative", "--no-renames")
 	if len(changed) == 0 {
 		return false
 	}

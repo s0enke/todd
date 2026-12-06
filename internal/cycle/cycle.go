@@ -39,17 +39,8 @@ func (r Rev) File(root, file string) ([]byte, error) {
 // Changed are the files git's diff against r names, and the untracked
 // ones it does not ignore; without git: none; without r: only the new ones.
 func (r Rev) Changed(root string) []string {
-	var out []byte
-	for _, args := range [][]string{
-		{"diff", "--name-only", "--relative", "-z", string(r)},
-		{"ls-files", "--others", "--exclude-standard", "-z"},
-	} {
-		git := exec.Command("git", args...)
-		git.Dir = root
-		names, _ := git.Output()
-		out = append(out, names...)
-	}
-	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 })
+	names, _ := changedNames(root, string(r), "--relative")
+	return names
 }
 
 // Heads are the versions at b in root of files (path -> content), and the
@@ -131,24 +122,36 @@ func hunkLines(header string) (from, n int, ok bool) {
 	return from, 1, true
 }
 
-// CodeClean says the code files of root are base's, with no new code file
-// that is not ignored: other files (docs, notes, config) may differ (#294).
-// Without git or a base it is not clean.
-func CodeClean(l lang.Language, root, base string) bool {
+// changedNames are the files git's diff against rev names (with diffOpts),
+// and the untracked ones it does not ignore, slash-separated and relative to
+// root; ok is false when a git command failed, and its names are left out.
+func changedNames(root, rev string, diffOpts ...string) (names []string, ok bool) {
+	ok = true
 	var out []byte
 	for _, args := range [][]string{
-		{"diff", "--name-only", "-z", base},
+		append(append([]string{"diff", "--name-only", "-z"}, diffOpts...), rev),
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
 		git := exec.Command("git", args...)
 		git.Dir = root
-		names, err := git.Output()
-		if err != nil {
-			return false
+		if b, err := git.Output(); err == nil {
+			out = append(out, b...)
+		} else {
+			ok = false
 		}
-		out = append(out, names...)
 	}
-	for _, name := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
+	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }), ok
+}
+
+// CodeClean says the code files of root are base's, with no new code file
+// that is not ignored: other files (docs, notes, config) may differ (#294).
+// Without git or a base it is not clean.
+func CodeClean(l lang.Language, root, base string) bool {
+	names, ok := changedNames(root, base)
+	if !ok {
+		return false
+	}
+	for _, name := range names {
 		if l.Classify(name) != lang.Other {
 			return false
 		}
