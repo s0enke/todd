@@ -9,9 +9,10 @@
 // interface literal of any package the test binary builds. The names come
 // from parsed source, not export data, so an anonymous interface counts
 // (errors.Is's interface{ Unwrap() error }, As's interface{ As(any) bool }),
-// which export data would drop. A type is unknown when the edited package's
-// own test code reaches a method without naming it: reflection by method name,
-// or a template package. A toolchain failure is unknown too.
+// which export data would drop. A type is unknown when any package the test
+// binary builds, other than reflect's own packages (#1074), reaches a method
+// without naming it: a reflect method call by name or index, or a template
+// package. A toolchain failure is unknown too.
 package main
 
 import (
@@ -48,8 +49,7 @@ func flips(in input) map[string]string {
 		return out
 	}
 	names := interfaceNames(pkgs)
-	cwd, _ := os.Getwd()
-	dyn := editedDynamic(pkgs, filepath.Join(cwd, in.Dir))
+	dyn := anyDynamic(pkgs)
 	for t, methods := range in.Methods {
 		switch {
 		case dyn:
@@ -64,6 +64,7 @@ func flips(in input) map[string]string {
 }
 
 type listed struct {
+	ImportPath   string
 	Dir          string
 	GoFiles      []string
 	CgoFiles     []string
@@ -112,17 +113,23 @@ func interfaceNames(pkgs []listed) map[string]bool {
 	return names
 }
 
-// editedDynamic reports whether the edited package (the one at own), in its
-// own test files, reaches a method without naming it.
-func editedDynamic(pkgs []listed, own string) bool {
+// reflectPkgs are the packages that define reflect's method calls (Method,
+// MethodByName); their own source calls them, so a scan excludes them and
+// counts only callers, or the fold would die in every binary (#1074).
+var reflectPkgs = map[string]bool{"reflect": true, "internal/reflectlite": true, "internal/abi": true}
+
+// anyDynamic reports whether any package the test binary builds, other than
+// reflect's own packages, reaches a method without naming it: a reflect method
+// call or a template package (#1074). It scans each package's GoFiles; a test
+// variant's GoFiles hold the test files, so the edited package's test code is
+// scanned too. testify's suite.Run walks reflect.Type.Method(i) in testify, so
+// a dependency counts, not only the edited package.
+func anyDynamic(pkgs []listed) bool {
 	for _, p := range pkgs {
-		if p.Dir != own {
+		if reflectPkgs[p.ImportPath] {
 			continue
 		}
-		var files []string
-		files = append(files, p.TestGoFiles...)
-		files = append(files, p.XTestGoFiles...)
-		for _, f := range files {
+		for _, f := range p.GoFiles {
 			if dynamic(parse(filepath.Join(p.Dir, f))) {
 				return true
 			}
@@ -157,26 +164,36 @@ func interfaceMethods(file *ast.File) []string {
 	return out
 }
 
-// dynamic reports whether a file reaches a method without naming it: a call by
-// reflect method name (reflect.Value/Type.MethodByName), or a template package
-// that calls methods named in the template text.
+// dynamic reports whether a file reaches a method without naming it: a call of
+// a reflect method (Method or MethodByName, on a reflect.Type or reflect.Value,
+// testify's suite.Run walks Method(i) in a dependency), or a template package
+// that calls methods named in the template text (#1054, #1074). It matches a
+// call, not any selector, so the abi.Method type reference in runtime is not
+// taken for one. NumMethod only counts and reaches none, so it is not a hit: on
+// Go 1.26.10 encoding/json calls it and every test binary links json, which
+// would kill the fold. A call of a user method named Method counts, a
+// fail-closed false hit (go/types trips it). The callers exclude reflect's own
+// packages, where these calls are the definitions.
 func dynamic(file *ast.File) bool {
-	found := false
+	var tmpl, method bool
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch n := n.(type) {
-		case *ast.SelectorExpr:
-			if n.Sel.Name == "MethodByName" {
-				found = true
+		case *ast.CallExpr:
+			if sel, ok := n.Fun.(*ast.SelectorExpr); ok {
+				switch sel.Sel.Name {
+				case "Method", "MethodByName":
+					method = true
+				}
 			}
 		case *ast.ImportSpec:
-			path := strings.Trim(n.Path.Value, `"`)
-			if path == "text/template" || path == "html/template" {
-				found = true
+			switch strings.Trim(n.Path.Value, `"`) {
+			case "text/template", "html/template":
+				tmpl = true
 			}
 		}
-		return !found
+		return true
 	})
-	return found
+	return tmpl || method
 }
 
 func anyNamed(methods []string, names map[string]bool) bool {

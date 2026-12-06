@@ -127,32 +127,25 @@ func TestInterfaceNames(t *testing.T) {
 	}
 }
 
-// editedDynamic looks only at the edited package's own test files (TestGoFiles
-// and XTestGoFiles): an old test type is invisible to production and to other
-// packages, so a reflective call reaching it lives there.
-func TestEditedDynamic(t *testing.T) {
-	root := t.TempDir()
-	writeTree(t, root, map[string]string{
-		"pkg/i_test.go":     "package p\n\nimport \"reflect\"\n\nvar _ = reflect.ValueOf(0).MethodByName(\"X\")\n",
-		"pkg/e_test.go":     "package p_test\n\nimport \"reflect\"\n\nvar _ = reflect.ValueOf(0).MethodByName(\"Z\")\n",
-		"pkg/clean_test.go": "package p\n",
-		"dep/d_test.go":     "package d\n\nimport \"reflect\"\n\nvar _ = reflect.ValueOf(0).MethodByName(\"Y\")\n",
+// A dependency that walks methods by reflection, not the edited package, makes
+// the edit unknown: testify's suite.Run calls reflect.Type.Method(i) in
+// testify, so an added suite test could run without being named (#1074). The
+// reflect, internal/reflectlite and internal/abi packages, whose own method
+// selectors would otherwise match every binary, are excluded.
+func TestFlipsReflectingDependencyIsUnknown(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"go.mod":        "module example.com/s\n\ngo 1.24\n",
+		"dep/dep.go":    "package dep\n\nimport \"reflect\"\n\nfunc Run(x any) { _ = reflect.TypeOf(x).Method(0) }\n",
+		"pkg/p.go":      "package p\n\nimport \"example.com/s/dep\"\n\nfunc init() { dep.Run(0) }\n",
+		"pkg/p_test.go": "package p\n\ntype box struct{}\n\nfunc (box) Bare() {}\n",
 	})
-	own := filepath.Join(root, "pkg")
-	dep := filepath.Join(root, "dep")
+	t.Chdir(dir)
 
-	// Reflection in an internal test file counts, even with a clean
-	// dependency listed before the edited package.
-	if !editedDynamic([]listed{{Dir: dep}, {Dir: own, TestGoFiles: []string{"i_test.go"}}}, own) {
-		t.Error("internal test reflection in the edited package should count")
-	}
-	// Reflection in an external test file counts.
-	if !editedDynamic([]listed{{Dir: own, XTestGoFiles: []string{"e_test.go"}}}, own) {
-		t.Error("external test reflection in the edited package should count")
-	}
-	// Reflection in a dependency, not the edited package, does not count.
-	if editedDynamic([]listed{{Dir: dep, TestGoFiles: []string{"d_test.go"}}, {Dir: own, TestGoFiles: []string{"clean_test.go"}}}, own) {
-		t.Error("reflection in a dependency should not count")
+	got := flips(input{Dir: "pkg", Methods: map[string][]string{"box": {"Bare"}}})
+
+	if want := map[string]string{"box": "unknown"}; !maps.Equal(got, want) {
+		t.Errorf("flips = %v, want %v (a dependency reflects over methods)", got, want)
 	}
 }
 
@@ -168,6 +161,33 @@ func TestDynamic(t *testing.T) {
 		{"method by name", "package s\n\nimport \"reflect\"\n\nvar _ = reflect.ValueOf(0).MethodByName(\"X\")\n", true},
 		{"text template", "package s\n\nimport \"text/template\"\n\nvar _ = template.New\n", true},
 		{"html template", "package s\n\nimport \"html/template\"\n\nvar _ = template.New\n", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := dynamic(parseSrc(t, c.src)); got != c.want {
+				t.Errorf("dynamic = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// dynamic reports a reflect method call by name or index: a call of Method or
+// MethodByName on a reflect.Type or reflect.Value reaches a method (testify's
+// suite.Run walks Method(i), #1074). NumMethod only counts and reaches none, so
+// it is not a hit: encoding/json calls it and every test binary links json. It
+// must be a call, so the abi.Method type reference in runtime is not taken for
+// one. A call of a user method named Method counts too, a fail-closed false hit
+// the exclusion of reflect's own packages keeps rare (go/types trips it).
+func TestDynamicReflectMethods(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		src  string
+		want bool
+	}{
+		{"type method by index", "package s\n\nimport \"reflect\"\n\nvar _ = reflect.TypeOf(0).Method(0)\n", true},
+		{"counting methods reaches none", "package s\n\nimport \"reflect\"\n\nvar _ = reflect.TypeOf(0).NumMethod()\n", false},
+		{"value method by index", "package s\n\nimport \"reflect\"\n\nvar _ = reflect.ValueOf(0).Method(0)\n", true},
+		{"a Method type reference is not a call", "package s\n\nimport \"example.com/abi\"\n\nvar _ *abi.Method\n", false},
+		{"a user method call named Method counts (fail-closed)", "package s\n\ntype T struct{}\n\nfunc (T) Method() {}\n\nfunc use() { T{}.Method() }\n", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := dynamic(parseSrc(t, c.src)); got != c.want {
