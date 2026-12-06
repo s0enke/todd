@@ -1,6 +1,8 @@
 package check
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -39,5 +41,64 @@ func TestCheckToddignoreGuard(t *testing.T) {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)
 			}
 		})
+	}
+}
+
+// An edit to a code file the current .toddignore hides is denied (#1085), even
+// one that does not exist yet: the base honors .toddignore since #1082, so the
+// guard would otherwise never judge it.
+func TestCheckToddignoreHidesCode(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"})
+
+	got := Check(toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
+
+	if got.Verdict != "deny" || got.Cause != "toddignore-hides-code" {
+		t.Errorf("got %+v, want deny toddignore-hides-code", got)
+	}
+}
+
+// toddignoreHides asks git's own matcher in a fresh empty repo, so only
+// .toddignore counts (not .gitignore or tracked files), a negation re-includes,
+// and a file that does not exist yet is matched by its patterns (#1085).
+func TestToddignoreHides(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{
+		".toddignore": "newpkg/\ngen/*\n!gen/keep.toy\n",
+		".gitignore":  "build/\n",
+		"calc.toy":    "x=1\n",
+	})
+	for _, c := range []struct {
+		file string
+		want bool
+	}{
+		{"newpkg/a.toy", true},  // hidden, and does not exist yet
+		{"gen/x.toy", true},     // hidden by gen/*
+		{"gen/keep.toy", false}, // re-included by the negation
+		{"build/x.toy", false},  // .gitignore only, not .toddignore
+		{"calc.toy", false},     // listed by neither
+	} {
+		if got := toddignoreHides(root, c.file); got != c.want {
+			t.Errorf("toddignoreHides(%q) = %v, want %v", c.file, got, c.want)
+		}
+	}
+}
+
+// Without a temp dir toddignoreHides hides nothing rather than touch the repo.
+func TestToddignoreHidesNoTempdir(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"})
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
+	if toddignoreHides(root, "newpkg/a.toy") {
+		t.Error("with no temp dir: got hidden, want not hidden")
+	}
+}
+
+// toddignoreHides removes the temp repo it makes.
+func TestToddignoreHidesCleansUp(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"})
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	toddignoreHides(root, "newpkg/a.toy")
+	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
+		t.Errorf("toddignoreHides left %d temp entries behind", len(entries))
 	}
 }

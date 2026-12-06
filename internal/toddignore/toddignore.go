@@ -14,24 +14,31 @@ import (
 // matches them (.gitignore syntax), tracked and untracked, by slash path
 // relative to root. Without .toddignore or git: none.
 func Listed(root string) map[string]bool {
-	content, _ := os.ReadFile(filepath.Join(root, ".toddignore")) // none: no patterns
-	return Lists(root, string(content))
+	return listed(root, filepath.Join(root, ".toddignore"))
 }
 
 // Lists are the files under root that .toddignore would list if it held
-// content (#1085): git matches content's patterns, one per line, tracked and
-// untracked. It lets an edit's new .toddignore be checked before it lands. An
-// empty pattern (a blank line) matches nothing; with no pattern at all git
-// lists nothing.
+// content (#1085), so an edit's new .toddignore can be checked before it
+// lands. It writes content to a temp file and matches with that, as Listed
+// does with the real file, so the two read .gitignore syntax the same way (a
+// trailing space trimmed, a # comment, a blank line). No temp file: none.
 func Lists(root, content string) map[string]bool {
-	args := []string{"-C", root, "ls-files", "-z", "-c", "-o", "-i"}
-	for _, line := range strings.Split(content, "\n") {
-		args = append(args, "--exclude="+line)
+	f, err := os.CreateTemp("", "toddignore-")
+	if err != nil {
+		return nil
 	}
-	out, _ := exec.Command("git", args...).Output() // none or no git: no output
-	listed := map[string]bool{}
+	defer func() { _ = os.Remove(f.Name()) }()
+	_, _ = f.WriteString(content)
+	return listed(root, f.Name())
+}
+
+// listed runs git ls-files with excludeFrom as the exclude file: the real
+// .toddignore for Listed, a temp file holding a hypothetical content for Lists.
+func listed(root, excludeFrom string) map[string]bool {
+	out, _ := exec.Command("git", "-C", root, "ls-files", "-z", "-c", "-o", "-i", "--exclude-from="+excludeFrom).Output() // none or no git: no output
+	set := map[string]bool{}
 	for _, p := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
-		listed[p] = true
+		set[p] = true
 	}
-	return listed
+	return set
 }

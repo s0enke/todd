@@ -2,6 +2,7 @@ package toddignore
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -29,5 +30,49 @@ func TestListed(t *testing.T) {
 	}
 	if got := Listed(t.TempDir()); len(got) != 0 {
 		t.Errorf("without git: got %v, want none", got)
+	}
+}
+
+// Listed and Lists match .toddignore as git's --exclude-from does, not pattern
+// by pattern (#1085): a trailing space is trimmed, a # line is a comment, a
+// blank line matches nothing, and a dir/* with a later !dir/keep re-includes
+// keep.
+func TestListedGitignoreSyntax(t *testing.T) {
+	content := "calc.go \n#x\ngen/*\n!gen/keep.go\n\n"
+	root := fixture.Committed(t, map[string]string{
+		".toddignore": content,
+		"calc.go":     "p\n",
+		"#x":          "p\n",
+		"gen/a.go":    "p\n",
+		"gen/keep.go": "p\n",
+		"main.go":     "p\n",
+	})
+	want := map[string]bool{"calc.go": true, "gen/a.go": true}
+	if got := Listed(root); !maps.Equal(got, want) {
+		t.Errorf("Listed = %v, want %v", got, want)
+	}
+	if got := Lists(root, content); !maps.Equal(got, want) {
+		t.Errorf("Lists = %v, want %v", got, want)
+	}
+}
+
+// Lists writes content to a temp file to match it; if it cannot make one it
+// lists nothing (#1085).
+func TestListsBadTempdir(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"calc.go": "p\n"})
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
+	if got := Lists(root, "calc.go\n"); len(got) != 0 {
+		t.Errorf("with no temp dir: got %v, want none", got)
+	}
+}
+
+// Lists removes the temp file it writes.
+func TestListsCleansUp(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"calc.go": "p\n"})
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	Lists(root, "calc.go\n")
+	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
+		t.Errorf("Lists left %d temp entries behind", len(entries))
 	}
 }

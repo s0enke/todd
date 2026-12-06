@@ -3,6 +3,7 @@ package check
 import (
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 
@@ -29,6 +30,9 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 			return toddignored(l, root, content)
 		}
 		return judge.Allow("other")
+	}
+	if toddignoreHides(root, file) {
+		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore")
 	}
 	if cycle.CodeUnchangedBy(l, root, file, content) {
 		return judge.Allow("code-unchanged")
@@ -78,6 +82,20 @@ func toddignored(l lang.Language, root, content string) judge.Verdict {
 		}
 	}
 	return judge.Allow("other")
+}
+
+// toddignoreHides reports whether root's current .toddignore hides file from
+// the guard, even a file that does not exist yet (#1085). It asks git's own
+// matcher in a fresh empty repo whose only excludes are that .toddignore, so
+// .gitignore and tracked files do not count. A temp repo it cannot make or
+// init hides nothing.
+func toddignoreHides(root, file string) bool {
+	tmp, _ := os.MkdirTemp("", "toddignore-")
+	defer func() { _ = os.RemoveAll(tmp) }()
+	ti := filepath.Join(root, ".toddignore")
+	return tmp != "" &&
+		exec.Command("git", "-C", tmp, "init", "-q").Run() == nil &&
+		exec.Command("git", "-C", tmp, "-c", "core.excludesFile="+ti, "check-ignore", "-q", "--", file).Run() == nil
 }
 
 // flipUnused: an edit that only gives old test types methods lands those types
