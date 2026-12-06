@@ -1,8 +1,10 @@
 package check
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
@@ -11,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 func checkEdit(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
@@ -22,6 +25,9 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 	l = classified(l, c, root, file, content) // a testing helper's code is test code (#629)
 	kind := l.Classify(file)
 	if kind == lang.Other {
+		if filepath.Clean(file) == ".toddignore" {
+			return toddignored(l, root, content)
+		}
 		return judge.Allow("other")
 	}
 	if cycle.CodeUnchangedBy(l, root, file, content) {
@@ -57,6 +63,21 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		return judgeAfter(before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 	}
 	return checkRed(l, c, root, file, content, before)
+}
+
+// toddignored guards an edit to .toddignore. Since #1082 the base honors it,
+// so an edit that makes it newly list a production or test file would hide
+// that file from the guard: no coverage, no mutants, allowed unjudged (#1085).
+// Such an edit is denied; unlisting a file, or listing only non-code, stays an
+// allowed other edit.
+func toddignored(l lang.Language, root, content string) judge.Verdict {
+	was := toddignore.Listed(root)
+	for _, f := range slices.Sorted(maps.Keys(toddignore.Lists(root, content))) {
+		if !was[f] && l.Classify(filepath.FromSlash(f)) != lang.Other {
+			return judge.Denied("toddignore-hides-code", ".toddignore would newly hide "+f+" from the guard, a production or test file (#1082): keep code out of .toddignore")
+		}
+	}
+	return judge.Allow("other")
 }
 
 // flipUnused: an edit that only gives old test types methods lands those types
