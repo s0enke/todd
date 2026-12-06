@@ -239,8 +239,17 @@ func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
 	return argv
 }
 
+// A mutator whose run needs files of its own beside the project — a helper
+// program and its inputs — implements filesMutation; Report writes them into
+// the shadow before the run (#1090). Today's mutators carry none.
+type filesMutation interface {
+	MutationFiles(pkg string, funcs []string) map[string][]byte
+}
+
 // Report is the report of Set's tool run: mutator's mutation run in a
-// shadow copy without l's vendor folder (a wrapper hides it).
+// shadow copy without l's vendor folder (a wrapper hides it). A mutator that
+// carries files of its own (filesMutation) has them written into the shadow
+// too; a write that fails surfaces as the run's own failure below.
 func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -248,6 +257,9 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	argv, report := mutator.Mutation(pkg, funcs)
+	if fm, ok := mutator.(filesMutation); ok {
+		_ = runner.WriteFiles(shadow, fm.MutationFiles(pkg, funcs))
+	}
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"

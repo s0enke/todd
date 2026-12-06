@@ -78,3 +78,31 @@ func TestAtStatementMovesToStatementStart(t *testing.T) {
 		t.Errorf("line %d, want 4: the statement starts there", got.Line)
 	}
 }
+
+// filesRun carries a file of its own (not one in the project) and reports its
+// content as an escaped mutant's id, so the report shows that content only if
+// Report wrote the mutator's files into the shadow beside the project.
+type filesRun struct{ fingerprinted }
+
+func (filesRun) Mutation(string, []string) ([]string, string) {
+	return []string{"sh", "-c", `echo "e $(cat carried.txt)" > report`}, "report"
+}
+
+func (filesRun) MutationFiles(string, []string) map[string][]byte {
+	return map[string][]byte{"carried.txt": []byte("C1")}
+}
+
+// Report writes the mutator's own files — a helper program and its inputs —
+// into the shadow before the run (#1090), so a passone-style run finds them.
+func TestReportWritesTheMutatorsFiles(t *testing.T) {
+	t.Parallel()
+	root := fixture.Committed(t, toolRoot)
+	c := runner.Config{MutationTimeout: time.Minute}
+
+	b, problem := Report(fingerprinted{}, filesRun{}, c, root, ".", nil, nil)
+
+	got, _ := escaped(b)
+	if problem != "" || len(got) != 1 || got[0].ID != "C1" {
+		t.Errorf("report %q (problem %q); want the carried file's content C1", b, problem)
+	}
+}
