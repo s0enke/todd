@@ -21,6 +21,9 @@ type Config struct {
 	MutationTimeout time.Duration // the whole mutation run
 	Deadline        time.Duration // the whole check (#82)
 	Cache           string        // the outcome store's directory (#348); "" = in the user cache dir
+	// PassOne runs each package's pass one through the embedded helper
+	// (#1090) instead of the mutation tool's own run; TODD_PASS_ONE=helper.
+	PassOne bool
 	// Bad names each TODD_* time setting that is no duration; a check
 	// denies at its start (#523).
 	Bad error
@@ -85,6 +88,7 @@ func LoadConfig() Config {
 		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
 		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
 		"TODD_CACHE=" + os.Getenv("TODD_CACHE"),
+		"TODD_PASS_ONE=" + os.Getenv("TODD_PASS_ONE"),
 	})
 }
 
@@ -108,6 +112,8 @@ func ConfigFrom(kvs []string) Config {
 			c.Metrics = v
 		case "TODD_CACHE":
 			c.Cache = v
+		case "TODD_PASS_ONE":
+			c.PassOne = v == "helper"
 		default:
 			c.Env = append(c.Env, kv)
 		}
