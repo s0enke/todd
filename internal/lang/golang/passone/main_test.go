@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -188,5 +190,90 @@ func TestRunBinUsesDir(t *testing.T) {
 	}
 	if got, want := runBin(dir, time.Minute, "sh", "-c", "test -f here"), (outcome{exited: true, code: 0}); got != want {
 		t.Errorf("runBin did not run in dir: got %+v, want %+v", got, want)
+	}
+}
+
+// main reads the plan, listing and config todd wrote under .todd-passone,
+// builds each mutant from its overlay and runs it, and prints mutago's
+// report: a mutant its tests catch is killed, one they miss escaped, one
+// that does not compile left out.
+func TestPassOne(t *testing.T) {
+	dir := t.TempDir()
+	orig := filepath.Join(dir, "calc", "calc.go")
+	ov := func(n string) string { return filepath.Join(dir, ".todd-passone", "overlays", n+".go") }
+	files := map[string]string{
+		"go.mod":            "module example.com/m\n\ngo 1.24\n",
+		"calc/calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Unused() int { return 1 }\n",
+		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatalf(\"Add = %d\", Add(1, 2))\n\t}\n}\n",
+		// A mutant its test catches, one it misses, one that does not compile.
+		".todd-passone/overlays/1.go":   "package calc\n\nfunc Add(a, b int) int { return a - b }\n\nfunc Unused() int { return 1 }\n",
+		".todd-passone/overlays/2.go":   "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Unused() int { return 2 }\n",
+		".todd-passone/overlays/3.go":   "package calc\n\nfunc Add(a, b int) int { return a + }\n\nfunc Unused() int { return 1 }\n",
+		".todd-passone/overlays/1.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("1")),
+		".todd-passone/overlays/2.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("2")),
+		".todd-passone/overlays/3.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("3")),
+		".todd-passone/config.json":     `{"Pkg":"calc","Workers":2}`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":10000},{"n":2,"mutant":"m2","limit_ms":10000},{"n":3,"mutant":"m3","limit_ms":10000}]`,
+		".todd-passone/listing.json":    `[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"},{"ID":"m3","Diff":"d3"}]`,
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".todd-passone", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(dir)
+	f, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = f
+	main()
+	os.Stdout = stdout
+
+	b, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got result
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatalf("output %q: %v", b, err)
+	}
+	want := result{Report: report{
+		Killed:  []entry{{ID: "m1", Diff: "d1"}},
+		Escaped: []entry{{ID: "m2", Diff: "d2"}},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// A baseline whose tests fail unmutated is a problem, so no mutant runs.
+func TestRealBaselineRed(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"go.mod":           "module example.com/m\n\ngo 1.24\n",
+		"bad/bad.go":       "package bad\n",
+		"bad/bad_test.go":  "package bad\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Fatal(\"red\") }\n",
+	} {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	if realBaseline("bad") == "" {
+		t.Error("a red baseline: want a problem")
 	}
 }

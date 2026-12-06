@@ -1,13 +1,17 @@
 // Command passone runs a todd pass-one plan (#1090): it builds each listed
 // mutant from the overlay todd's core wrote and runs the plan's tests
-// against it, writing mutago's report shape so everything downstream of pass
-// one reads it unchanged. todd embeds it and runs it in a shadow copy from
-// the module root. Stdlib only: it compiles in the user's project.
+// against it, then prints on stdout the mutago report it built and any
+// red-baseline problem, as JSON. todd embeds it and runs it in a shadow copy
+// from the module root. Stdlib only: it compiles in the user's project.
 package main
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -168,4 +172,78 @@ func parallel(n, workers int, f func(i int)) {
 	wg.Wait()
 }
 
-func main() {}
+// config is what todd wrote for the helper: the package to mutate and how
+// many mutants to run at once.
+type config struct {
+	Pkg     string
+	Workers int
+}
+
+// result is what the helper prints: mutago's report, and a problem if the
+// baseline is red.
+type result struct {
+	Report  report
+	Problem string `json:",omitempty"`
+}
+
+// load reads JSON todd wrote into v.
+func load(path string, v any) {
+	b, _ := os.ReadFile(path)
+	_ = json.Unmarshal(b, v)
+}
+
+// build compiles pkg's test binary with the mutant's overlay into out; a
+// non-empty return is the build's output, so the mutant does not compile and
+// is skipped.
+func build(pkg, overlay, out string) string {
+	cmd := exec.Command("go", "test", "-c", "-overlay="+overlay, "-o", out, "./"+pkg)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return string(b)
+	}
+	return ""
+}
+
+// realBaseline runs pkg's tests unmutated; a non-empty return is the failure,
+// so the baseline is red.
+func realBaseline(pkg string) string {
+	cmd := exec.Command("go", "test", "./"+pkg)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return "todd: the tests of " + pkg + " fail unmutated:\n" + string(b)
+	}
+	return ""
+}
+
+// realRunner wires run's steps to the toolchain: a baseline run of the
+// package, and a per-mutant build from its overlay (under root) then a run of
+// the built binary under the mutant's limit.
+func realRunner(root string) runner {
+	return runner{
+		baseline: func(pkg string) string { return realBaseline(pkg) },
+		mutant: func(m mutant, _ entry, pkg string) string {
+			n := strconv.Itoa(m.N)
+			overlay := filepath.Join(root, ".todd-passone", "overlays", n+".json")
+			out := filepath.Join(root, ".todd-passone", "bin", n)
+			if problem := build(pkg, overlay, out); problem != "" {
+				return "skipped"
+			}
+			limit := time.Duration(m.LimitMs) * time.Millisecond
+			return verdict(runBin(filepath.Join(root, pkg), limit, out, "-test.run="+selection(m.Tests), "-test.failfast"))
+		},
+	}
+}
+
+// todd embeds the helper and runs it in a shadow copy from the module root,
+// the plan, listing and config under .todd-passone:
+//
+//	go run ./.todd-passone/main.go
+func main() {
+	root, _ := os.Getwd()
+	var cfg config
+	load(".todd-passone/config.json", &cfg)
+	var plan []mutant
+	load(".todd-passone/plan.json", &plan)
+	var listing []entry
+	load(".todd-passone/listing.json", &listing)
+	rep, problem := run(plan, listing, cfg.Pkg, cfg.Workers, realRunner(root))
+	_ = json.NewEncoder(os.Stdout).Encode(result{rep, problem})
+}
