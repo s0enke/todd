@@ -171,7 +171,21 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if problem != "" {
 		return nil, problem
 	}
-	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", "wrapper"}, preamble...)...)
+	po, isPassOner := l.(passOner)
+	passOne := isPassOner && c.PassOne
+	path := "wrapper"
+	if passOne {
+		path = "helper"
+	}
+	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
+	if passOne {
+		_, t0, _ := l.(lang.Preparer).Prepare(pre)
+		b, problem := Report(l, po.PassOne(listingBytes, t0, root, files, true), c, root, pkg, files, funcs)
+		if problem != "" {
+			return nil, problem
+		}
+		return Parse(parse, b)
+	}
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
@@ -246,6 +260,14 @@ func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
 // the shadow before the run (#1090). Today's mutators carry none.
 type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
+}
+
+// A language whose pass one todd can run through its embedded helper
+// (#1090) is a passOner: PassOne returns the helper as a mutator for a run
+// whose mutants listing lists, timed against t0, with the production in files
+// (or read from root) to mutate, and checked set when the preamble ran.
+type passOner interface {
+	PassOne(listing []byte, t0 time.Duration, root string, files map[string]string, checked bool) lang.Language
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a
