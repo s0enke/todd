@@ -85,6 +85,7 @@ func TestNamedResultTimeoutAndStartFailure(t *testing.T) {
 	k := askedNamed{asked: filepath.Join(t.TempDir(), "asked")}
 	c := LoadConfig()
 	c.TestTimeout = time.Second
+	c.After = afterFileHas(t, k.asked, "slow_a")
 	r, cause, problem := NamedResult(k, c, root, nil, []string{"slow_a"})
 	if r != lang.Amber || cause != "timeout" || problem != "" {
 		t.Errorf("timeout: got %v %q (problem %q), want amber timeout", r, cause, problem)

@@ -67,11 +67,7 @@ func TestConfirmRunsAlone(t *testing.T) {
 		UnitsOutcome(k, c, root, nil, units)
 	}()
 
-	select {
-	case <-done:
-		t.Error("the confirmation ran beside a run in flight")
-	case <-time.After(time.Second):
-	}
+	waitsForAlone(t, done, "the confirmation ran beside a run in flight")
 	Alone.RUnlock()
 	<-done
 }

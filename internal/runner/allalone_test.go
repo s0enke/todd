@@ -22,11 +22,7 @@ func TestAllTestsRunAlone(t *testing.T) {
 		UnitsOutcome(k, LoadConfig(), root, nil, nil)
 	}()
 
-	select {
-	case <-done:
-		t.Error("the run of all tests ran beside a run in flight")
-	case <-time.After(time.Second):
-	}
+	waitsForAlone(t, done, "the run of all tests ran beside a run in flight")
 	Alone.RUnlock()
 	<-done
 }
