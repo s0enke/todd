@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Base is the tree the cycle's changes are found against (#558): a git
@@ -37,10 +38,25 @@ func (r Rev) File(root, file string) ([]byte, error) {
 }
 
 // Changed are the files git's diff against r names, and the untracked
-// ones it does not ignore; without git: none; without r: only the new ones.
+// ones it does not ignore, .toddignore's left out (#1082); without git:
+// none; without r: only the new ones.
 func (r Rev) Changed(root string) []string {
 	names, _ := changedNames(root, string(r), "--relative")
-	return names
+	return NotIgnored(root, names)
+}
+
+// NotIgnored drops from names the files root's .toddignore lists (Q78), so a
+// file it excludes is neither a change nor recorded (#1082). It reads the
+// list once.
+func NotIgnored(root string, names []string) []string {
+	ignored := toddignore.Listed(root)
+	var kept []string
+	for _, n := range names {
+		if !ignored[n] {
+			kept = append(kept, n)
+		}
+	}
+	return kept
 }
 
 // Heads are the versions at b in root of files (path -> content), and the

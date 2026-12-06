@@ -86,10 +86,10 @@ func TestsSame(l Classifier, b cycle.Base, root string) bool {
 }
 
 // listed are the files of root that git tracks or does not ignore,
-// slash-separated; without git: none.
+// .toddignore's left out (Q78, #1082), slash-separated; without git: none.
 func listed(root string) []string {
 	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	ls.Dir = root
 	out, _ := ls.Output()
-	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 })
+	return cycle.NotIgnored(root, strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }))
 }

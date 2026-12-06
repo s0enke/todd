@@ -1,6 +1,6 @@
 // Package toddignore lists the files a project's .toddignore names (Q78):
-// todd leaves them out of the shadow copy, the outcome key and the
-// coverage map.
+// todd leaves them out of the shadow copy, the outcome key, the coverage
+// map and the base's change lists and record (#1082).
 package toddignore
 
 import (
