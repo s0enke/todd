@@ -274,22 +274,8 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 	return names, ""
 }
 
-// namedResult runs only the tests of these names in a shadow copy of root.
+// namedResult runs only the tests of these names in a shadow copy of root,
+// through the per-tree store (Q88, #1040).
 func namedResult(l lang.Language, c runner.Config, root string, names []string) (r lang.Result, cause, problem string) {
-	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
-	if problem != "" {
-		return
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, names))
-	if timedOut {
-		return lang.Amber, "timeout", ""
-	}
-	if err != nil {
-		problem = "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
-		return
-	}
-	runner.LogFailures(l, c.Exec, stdout)
-	r, cause = l.Parse(stdout)
-	return r, cause, ""
+	return runner.NamedResult(l, c, root, nil, names)
 }
