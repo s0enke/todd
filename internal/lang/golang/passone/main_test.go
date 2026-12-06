@@ -287,6 +287,58 @@ func TestPassOne(t *testing.T) {
 	}
 }
 
+// With the overlay JSON's paths relative, not absolute, go resolves them
+// against its working directory — the shadow root — so the core can write
+// them without knowing the shadow's path (#1090). Same plan and report as
+// TestPassOne, overlays keyed by the package-relative source path.
+func TestPassOneRelativeOverlays(t *testing.T) {
+	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod":            "module example.com/m\n\ngo 1.24\n",
+		"calc/calc.go":      "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Unused() int { return 1 }\n",
+		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatalf(\"Add = %d\", Add(1, 2))\n\t}\n}\n",
+		// A mutant its test catches, one it misses, one that does not compile.
+		".todd-passone/overlays/1.go":   "package calc\n\nfunc Add(a, b int) int { return a - b }\n\nfunc Unused() int { return 1 }\n",
+		".todd-passone/overlays/2.go":   "package calc\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Unused() int { return 2 }\n",
+		".todd-passone/overlays/3.go":   "package calc\n\nfunc Add(a, b int) int { return a + }\n\nfunc Unused() int { return 1 }\n",
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+		".todd-passone/overlays/3.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/3.go"}}`,
+		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000},{"n":3,"mutant":"m3","limit_ms":120000}]`,
+		".todd-passone/listing.json":    `[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"},{"ID":"m3","Diff":"d3"}]`,
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Chdir(dir)
+	main()
+
+	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got report
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatalf("report %q: %v", b, err)
+	}
+	want := report{
+		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
+		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
 // main writes a problem (a red baseline, an unusable input) to stderr and
 // exits non-zero, leaving no report; the green path stays exit-free so
 // TestPassOne can call main() in-process. Re-exec the test binary to pin it.
