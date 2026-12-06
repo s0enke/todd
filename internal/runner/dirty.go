@@ -16,6 +16,19 @@ import (
 // none for a name that matched nothing, and each test's result, as a
 // units run does. stdout is the run's: none if nothing ran.
 func Dirty(l lang.Language, c Config, files map[string]string, shadow string, names []string) (r lang.Result, cause string, units map[[2]string]bool, stdout []byte) {
+	r, cause, units = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[[2]string]bool) {
+		stdout, _, _, _ = c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
+		res, cse := l.Parse(stdout)
+		return res, cse, l.UnitResults(stdout)
+	})
+	return r, cause, units, stdout
+}
+
+// runNamed takes each name's stored units for the tree and runs only the rest
+// through run, which must run them so every package builds, and stores each
+// name's units and each test's result (Q88, #595, #1040). run is not called
+// when each name has a stored result.
+func runNamed(c Config, files map[string]string, names []string, run func(rest []string) (lang.Result, string, map[[2]string]bool)) (lang.Result, string, map[[2]string]bool) {
 	store := c.Outcomes.Start(c)
 	known := map[[2]string]bool{}
 	var rest []string
@@ -29,12 +42,10 @@ func Dirty(l lang.Language, c Config, files map[string]string, shadow string, na
 	if hits := len(names) - len(rest); hits > 0 {
 		c.LogLine("store hit", "store", "tests", "hits", hits, "runs", len(rest)) // the hit rate (#698)
 		if len(rest) == 0 {
-			return settled(known), "", known, nil
+			return settled(known), "", known
 		}
 	}
-	stdout, _, _, _ = c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
-	r, cause = l.Parse(stdout)
-	units = l.UnitResults(stdout)
+	r, cause, units := run(rest)
 	if cause == "" {
 		for _, n := range rest {
 			if own := ofName(units, n); len(own) > 0 {
@@ -44,13 +55,13 @@ func Dirty(l lang.Language, c Config, files map[string]string, shadow string, na
 	}
 	putResults(c, files, units, cause)
 	if len(known) == 0 {
-		return r, cause, units, stdout
+		return r, cause, units
 	}
 	maps.Copy(known, units)
 	if r == lang.Green || cause == "zero-tests" {
 		r, cause = settled(known), ""
 	}
-	return r, cause, known, stdout
+	return r, cause, known
 }
 
 // namedCommand is a dirty run name's key in the store: the units a run of
