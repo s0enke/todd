@@ -1,0 +1,154 @@
+diff --git a/internal/runner/allalone_test.go b/internal/runner/allalone_test.go
+index 22677b8..c2b43e9 100644
+--- a/internal/runner/allalone_test.go
++++ b/internal/runner/allalone_test.go
+@@ -3,7 +3,6 @@ package runner
+ import (
+ 	"path/filepath"
+ 	"testing"
+-	"time"
+ 
+ 	"github.com/s0enke/todd/internal/fixture"
+ 	"github.com/s0enke/todd/internal/lang"
+@@ -22,11 +21,7 @@ func TestAllTestsRunAlone(t *testing.T) {
+ 		UnitsOutcome(k, LoadConfig(), root, nil, nil)
+ 	}()
+ 
+-	select {
+-	case <-done:
+-		t.Error("the run of all tests ran beside a run in flight")
+-	case <-time.After(time.Second):
+-	}
++	waitsForAlone(t, done, "the run of all tests ran beside a run in flight")
+ 	Alone.RUnlock()
+ 	<-done
+ }
+diff --git a/internal/runner/confirm_test.go b/internal/runner/confirm_test.go
+index f7741b4..e0b63a3 100644
+--- a/internal/runner/confirm_test.go
++++ b/internal/runner/confirm_test.go
+@@ -67,11 +67,7 @@ func TestConfirmRunsAlone(t *testing.T) {
+ 		UnitsOutcome(k, c, root, nil, units)
+ 	}()
+ 
+-	select {
+-	case <-done:
+-		t.Error("the confirmation ran beside a run in flight")
+-	case <-time.After(time.Second):
+-	}
++	waitsForAlone(t, done, "the confirmation ran beside a run in flight")
+ 	Alone.RUnlock()
+ 	<-done
+ }
+diff --git a/internal/runner/maptimeout_test.go b/internal/runner/maptimeout_test.go
+index aaf9f8a..02762a9 100644
+--- a/internal/runner/maptimeout_test.go
++++ b/internal/runner/maptimeout_test.go
+@@ -27,7 +27,7 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
+ 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+ 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
+ 	c := LoadConfig()
+-	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
++	c.After = fireNow
+ 
+ 	_, timedOut, problem := CoverageMap(emptyOnTimeout{}, c, root, nil)
+ 
+diff --git a/internal/runner/namedresult_test.go b/internal/runner/namedresult_test.go
+index c6b6f8c..61aa3ec 100644
+--- a/internal/runner/namedresult_test.go
++++ b/internal/runner/namedresult_test.go
+@@ -85,6 +85,7 @@ func TestNamedResultTimeoutAndStartFailure(t *testing.T) {
+ 	k := askedNamed{asked: filepath.Join(t.TempDir(), "asked")}
+ 	c := LoadConfig()
+ 	c.TestTimeout = time.Second
++	c.After = afterFileHas(t, k.asked, "slow_a")
+ 	r, cause, problem := NamedResult(k, c, root, nil, []string{"slow_a"})
+ 	if r != lang.Amber || cause != "timeout" || problem != "" {
+ 		t.Errorf("timeout: got %v %q (problem %q), want amber timeout", r, cause, problem)
+diff --git a/internal/runner/run_test.go b/internal/runner/run_test.go
+index 2f801a6..6a80d89 100644
+--- a/internal/runner/run_test.go
++++ b/internal/runner/run_test.go
+@@ -188,7 +188,7 @@ func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
+ 	t.Parallel()
+ 	c := LoadConfig()
+ 	c.TestTimeout = time.Second
+-	c.Until = time.Now().Add(time.Second) // the check's deadline kills it, not the 10 s watchdog grace
++	c.After = fireNow
+ 
+ 	r, cause, _, err := RunTests(sleeps{}, c, t.TempDir(), []lang.Unit{{Package: "p", Test: "TestP"}})
+ 
+diff --git a/internal/runner/spikeclock_test.go b/internal/runner/spikeclock_test.go
+new file mode 100644
+index 0000000..9fcdbe5
+--- /dev/null
++++ b/internal/runner/spikeclock_test.go
+@@ -0,0 +1,55 @@
++package runner
++
++import (
++	"os"
++	"strings"
++	"testing"
++	"time"
++)
++
++// fireNow is a limit's timer that has already fired.
++func fireNow(time.Duration) <-chan time.Time {
++	ch := make(chan time.Time)
++	close(ch)
++	return ch
++}
++
++// afterFileHas is a limit's timer that fires once the file at path holds s.
++func afterFileHas(t *testing.T, path, s string) func(time.Duration) <-chan time.Time {
++	return func(time.Duration) <-chan time.Time {
++		ch := make(chan time.Time)
++		go func() {
++			for {
++				if b, _ := os.ReadFile(path); strings.Contains(string(b), s) {
++					close(ch)
++					return
++				}
++				select {
++				case <-t.Context().Done():
++					return
++				case <-time.After(5 * time.Millisecond):
++				}
++			}
++		}()
++		return ch
++	}
++}
++
++// waitsForAlone fails the test if done closes before a run waits for Alone:
++// a writer waiting on Alone makes TryRLock fail.
++func waitsForAlone(t *testing.T, done <-chan struct{}, what string) {
++	t.Helper()
++	for {
++		select {
++		case <-done:
++			t.Error(what)
++			return
++		default:
++		}
++		if !Alone.TryRLock() {
++			return
++		}
++		Alone.RUnlock()
++		time.Sleep(time.Millisecond)
++	}
++}
+diff --git a/internal/runner/watchpath_test.go b/internal/runner/watchpath_test.go
+index 78610f3..644b73c 100644
+--- a/internal/runner/watchpath_test.go
++++ b/internal/runner/watchpath_test.go
+@@ -8,7 +8,7 @@ import (
+ // A run needs nothing on PATH for its group's watcher (#934): with an empty
+ // PATH, a run of a command named by its path runs to its end.
+ func TestRunWatcherNeedsNoPath(t *testing.T) {
+-	out, _, _, err := Exec{Env: []string{"PATH="}}.RunWithin(t.TempDir(), time.Minute, []string{"/bin/sh", "-c", "/bin/sleep 1; echo hi"})
++	out, _, _, err := Exec{Env: []string{"PATH="}}.RunWithin(t.TempDir(), time.Minute, []string{"/bin/sh", "-c", "/bin/sleep 0.2; echo hi"})
+ 
+ 	if string(out) != "hi\n" || err != nil {
+ 		t.Errorf("got %q, %v; want hi", out, err)
