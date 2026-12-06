@@ -104,6 +104,23 @@ func TestSetPassOneOffUsesWrapper(t *testing.T) {
 	}
 }
 
+// List only enumerates mutants and runs no preamble, so even with PassOne on
+// and the language a passOner it lists through the wrapper (#1090): the sub-path
+// needs the preamble's baseline, which List does not run. The helper here would
+// error if the sub-path ran it.
+func TestListPassOneLists(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
+	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
+
+	if _, problem := List(l, c, root, nil, ".", nil); problem != "" {
+		t.Errorf("List problem %q; want none — List lists through the wrapper, not the helper", problem)
+	}
+}
+
 // PassOne on but the language not a passOner stays on the wrapper path (#1090):
 // the helper needs the language's own pass-one adapter.
 func TestSetPassOneNonPassOnerUsesWrapper(t *testing.T) {

@@ -172,7 +172,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		return nil, problem
 	}
 	po, isPassOner := l.(passOner)
-	passOne := isPassOner && c.PassOne
+	passOne := isPassOner && c.PassOne && pre != nil
 	path := "wrapper"
 	if passOne {
 		path = "helper"
