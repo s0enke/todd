@@ -62,7 +62,7 @@ go test -c -overlay="$t/o.json" -o "$t/b" "$2" >&2 || exit 2
 [ -e "$t/b" ] || exit 1
 cd "$2" || exit 3
 timeout -k 5 "$1" "$t/b" -test.run="$3" -test.failfast -test.paniconexit0 >&2
-case $? in 0) exit 1 ;; 124) exit 4 ;; *) exit 0 ;; esac
+s=$?; if [ "$s" = 0 ]; then exit 1; elif [ "$s" = 124 ] || [ "$s" -ge 128 ]; then exit 4; else exit 0; fi
 EOF
 	if [ "$limit" = 0 ] || [ "$limit" = alone ]; then
 		t=$(mktemp -d) || exit 3

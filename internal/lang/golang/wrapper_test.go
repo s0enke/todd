@@ -67,8 +67,9 @@ func runWrapped(t *testing.T, root string, argv []string, env ...string) (int, s
 // folds a timeout into killed (#410). The wrapper builds the mutant with an
 // overlay, runs the selected tests up to todd's limit and tells mutago by
 // exit code alone: 0 detected, 1 survived, 2 does not build (skipped), 4
-// timed out (errored, so todd reruns it alone). mutago's own limit is off:
-// a build is not the tests' time.
+// did not complete (timed out, or killed by a signal: SIGKILL from the OOM
+// killer or todd's own -k, #1079; errored, so todd reruns it alone).
+// mutago's own limit is off: a build is not the tests' time.
 func TestWrapperExitCodes(t *testing.T) {
 	root, ran := wrapperGo(t)
 	argv, _ := Go{}.TestsMutation("calc", nil, []string{"TestAdd"}, time.Second)
@@ -94,6 +95,8 @@ func TestWrapperExitCodes(t *testing.T) {
 		{"the tests pass", []string{"FAKE_TESTS=exit 0"}, 1},
 		{"it does not build", []string{"FAKE_BUILD=fail"}, 2},
 		{"past the limit", []string{"FAKE_TESTS=sleep 3"}, 4},
+		{"killed by SIGKILL (137)", []string{"FAKE_TESTS=exit 137"}, 4},
+		{"killed by SIGTERM (143)", []string{"FAKE_TESTS=exit 143"}, 4},
 	} {
 		if code, out := runWrapped(t, root, wrapper, append(slices.Clone(mutant), c.env...)...); code != c.want {
 			t.Errorf("%s: wrapper exit %d, want %d\n%s", c.name, code, c.want, out)
