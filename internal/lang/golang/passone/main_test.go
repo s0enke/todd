@@ -48,22 +48,32 @@ func TestVerdict(t *testing.T) {
 	}
 }
 
+// raw builds an entry from its JSON, as a mutago listing entry is read; the
+// helper carries it into the report verbatim, so a test's want is its bytes.
+func raw(s string) entry {
+	var e entry
+	if err := json.Unmarshal([]byte(s), &e); err != nil {
+		panic(err)
+	}
+	return e
+}
+
 // assemble puts each mutant in mutago's report by its verdict, with its
 // listing entry (its diff included, so an errored mutant is read, not
 // fail-closed); a skipped mutant (one that does not compile) is left out.
 func TestAssemble(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}, {N: 3, ID: "c"}, {N: 4, ID: "d"}}
 	byID := map[string]entry{
-		"a": {ID: "a", Diff: "da"}, "b": {ID: "b", Diff: "db"},
-		"c": {ID: "c", Diff: "dc"}, "d": {ID: "d", Diff: "dd"},
+		"a": raw(`{"ID":"a","Diff":"da"}`), "b": raw(`{"ID":"b","Diff":"db"}`),
+		"c": raw(`{"ID":"c","Diff":"dc"}`), "d": raw(`{"ID":"d","Diff":"dd"}`),
 	}
 
 	got := assemble(plan, byID, []string{"killed", "escaped", "errored", "skipped"})
 
 	want := report{
-		Killed:  []entry{{ID: "a", Diff: "da"}},
-		Escaped: []entry{{ID: "b", Diff: "db"}},
-		Errored: []entry{{ID: "c", Diff: "dc"}},
+		Killed:  []entry{raw(`{"ID":"a","Diff":"da"}`)},
+		Escaped: []entry{raw(`{"ID":"b","Diff":"db"}`)},
+		Errored: []entry{raw(`{"ID":"c","Diff":"dc"}`)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -74,7 +84,7 @@ func TestAssemble(t *testing.T) {
 // them in place on a raw map (doc["killed"]), updates them rather than leaving
 // stale capitalized lists behind.
 func TestReportKeys(t *testing.T) {
-	b, err := json.Marshal(report{Killed: []entry{{ID: "a"}}})
+	b, err := json.Marshal(report{Killed: []entry{raw(`{"ID":"a"}`)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +104,7 @@ func TestReportKeys(t *testing.T) {
 // mutant against its tests and assembles the report.
 func TestRun(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}, {N: 3, ID: "c"}}
-	listing := []entry{{ID: "a", Diff: "da"}, {ID: "b", Diff: "db"}, {ID: "c", Diff: "dc"}}
+	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`), raw(`{"ID":"c","Diff":"dc"}`)}
 	verdicts := map[string]string{"a": "killed", "b": "escaped", "c": "errored"}
 	rr := runner{
 		baseline: func(string) string { return "" },
@@ -104,9 +114,9 @@ func TestRun(t *testing.T) {
 	rep, problem := run(plan, listing, "calc", 2, rr)
 
 	want := report{
-		Killed:  []entry{{ID: "a", Diff: "da"}},
-		Escaped: []entry{{ID: "b", Diff: "db"}},
-		Errored: []entry{{ID: "c", Diff: "dc"}},
+		Killed:  []entry{raw(`{"ID":"a","Diff":"da"}`)},
+		Escaped: []entry{raw(`{"ID":"b","Diff":"db"}`)},
+		Errored: []entry{raw(`{"ID":"c","Diff":"dc"}`)},
 	}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
@@ -273,8 +283,8 @@ func TestPassOne(t *testing.T) {
 		t.Fatalf("output %q: %v", b, err)
 	}
 	want := result{Report: report{
-		Killed:  []entry{{ID: "m1", Diff: "d1"}},
-		Escaped: []entry{{ID: "m2", Diff: "d2"}},
+		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
+		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

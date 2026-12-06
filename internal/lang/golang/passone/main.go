@@ -27,16 +27,11 @@ type mutant struct {
 	LimitMs int64    `json:"limit_ms"`
 }
 
-// entry is the part of mutago's listing, and of the report, todd reads.
-type entry struct {
-	Mutator struct {
-		MutatorName       string
-		OriginalFilePath  string
-		OriginalStartLine int
-	}
-	Diff string
-	ID   string
-}
+// entry is one mutago listing entry, kept as raw JSON so every field it
+// carries (its diff, location and checksum, which todd's Resolve reads and
+// matches on) survives verbatim into the report, rather than through a
+// hand-copied struct that drops the rest. Only its id is decoded, to index it.
+type entry = json.RawMessage
 
 // report is mutago's report shape, with its lowercase keys so todd's Resolve
 // updates the lists in place (doc["killed"]); an empty list is left out, as
@@ -115,7 +110,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	byID := map[string]entry{}
 	for _, e := range listing {
-		byID[e.ID] = e
+		var id struct{ ID string }
+		_ = json.Unmarshal(e, &id)
+		byID[id.ID] = e
 	}
 	verdicts := make([]string, len(plan))
 	parallel(len(plan), workers, func(i int) {
