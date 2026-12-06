@@ -26,9 +26,9 @@ func TestSelection(t *testing.T) {
 }
 
 // verdict reads a run's outcome from its ProcessState into mutago's
-// categories: a test binary that exited 0 escaped, one a signal or todd's
-// limit ended errored (todd reruns it alone), one that exited non-zero
-// killed.
+// categories: a test binary that exited 0 escaped, one that exited non-zero
+// killed, and one that did not exit on its own errored (todd reruns it
+// alone), whether a signal or todd's limit ended it or it never started.
 func TestVerdict(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -40,7 +40,7 @@ func TestVerdict(t *testing.T) {
 		{"other non-zero", outcome{exited: true, code: 5}, "killed"},
 		{"signaled", outcome{signaled: true, code: -1}, "errored"},
 		{"timed out", outcome{timedOut: true}, "errored"},
-		{"neither exited nor signaled", outcome{}, "killed"},
+		{"never started", outcome{}, "errored"},
 	} {
 		if got := verdict(c.o); got != c.want {
 			t.Errorf("%s: verdict(%+v) = %q, want %q", c.name, c.o, got, c.want)

@@ -73,14 +73,15 @@ func selection(tests []string) string {
 	return "^(" + strings.Join(tests, "|") + ")$"
 }
 
-// verdict is mutago's category for a mutant run's outcome: a signal or
-// todd's limit ended it errored (todd reruns it alone), a test binary that
-// exited 0 escaped, one that exited non-zero killed.
+// verdict is mutago's category for a mutant run's outcome: a test binary that
+// exited 0 escaped, one that exited non-zero killed, and one that did not exit
+// on its own errored (todd reruns it alone), whether a signal or todd's limit
+// ended it or it never started, so its run told nothing.
 func verdict(o outcome) string {
 	switch {
-	case o.timedOut || o.signaled:
+	case !o.exited:
 		return "errored"
-	case o.exited && o.code == 0:
+	case o.code == 0:
 		return "escaped"
 	default:
 		return "killed"
