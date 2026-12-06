@@ -1,0 +1,98 @@
+#!/bin/sh
+# #121 gap spike on the guard host (Go 1.26.10, in-container):
+#  W  whole internal/covcache: today's pass one (mutation.Set) vs schemata A
+#  F  function-scoped run (--match, the guard's small case): same two arms
+#  D  diff mode (--git-diff-lines on 0a0bc00): schemata only, plan cost + verdicts vs per-mutant wrapper run
+set -u
+N=8 PKG=internal/covcache FUNCS=StaleBy,StaleThrough DREV=0a0bc00
+export GOMODCACHE=/tmp/gomod GOPROXY=file:///go/pkg/mod/cache/download,https://proxy.golang.org GOFLAGS= GOSUMDB=off CGO_ENABLED=0 TODD_EXEC= XDG_CACHE_HOME=/tmp/xdg GOMAXPROCS=$N
+ns() { date +%s%N; }; ms() { echo $(( ($(ns) - $1) / 1000000 )); }
+echo "== setup $(go version) nproc=$(nproc) load=$(cut -d' ' -f1-3 /proc/loadavg)"
+git clone -q /w /tmp/g 2>&1 | tail -1
+mkdir -p /tmp/r /tmp/out /tmp/bin && tar -C /w --exclude=.git -cf - . | tar -C /tmp/r -xf -
+(cd /tmp/r/research/mutant-schemata-spike && sed -i "s/^go 1.27.3/go 1.26/" go.mod && go build -o /tmp/bin/schemata .) || { echo "no schemata build"; exit 1; }
+GOBIN=/tmp/bin go install github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37 || { echo "no mutago"; exit 1; }
+CFG='json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n'
+cat > /tmp/r/internal/mutation/zz_spike_test.go <<'X'
+package mutation_test
+
+import ("encoding/json";"os";"sort";"strings";"testing";"time"
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner")
+
+func TestSpikeBaseline(t *testing.T) {
+	root, pkg, out := os.Getenv("SPIKE_ROOT"), os.Getenv("SPIKE_PKG"), os.Getenv("SPIKE_OUT")
+	if root == "" { t.Skip("spike only") }
+	var funcs []string
+	if f := os.Getenv("SPIKE_FUNCS"); f != "" { funcs = strings.Split(f, ",") }
+	c := runner.ConfigFrom(nil)
+	c.MutationTimeout = 3 * time.Hour
+	c.Metrics = out + ".metrics.jsonl"
+	g := golang.Go{}
+	start := time.Now()
+	set, problem := mutation.Set(g, g, c, g.ParseSurvivors, root, pkg, nil, funcs)
+	var ids []string
+	for m := range set { ids = append(ids, m.ID) }
+	sort.Strings(ids)
+	b, _ := json.MarshalIndent(map[string]any{"problem": problem, "wall_s": time.Since(start).Seconds(), "survivors": ids}, "", " ")
+	os.WriteFile(out, b, 0o644)
+	if problem != "" { t.Fatal(problem) }
+}
+X
+(cd /tmp/r && go test -c -o /tmp/bin/mut.test ./internal/mutation) || { echo "no driver build"; exit 1; }
+
+baseline() { # name funcs
+	s=$(ns)
+	(cd /tmp/r/internal/mutation && SPIKE_ROOT=/tmp/r SPIKE_PKG=$PKG SPIKE_FUNCS="$2" SPIKE_OUT=/tmp/out/$1-base.json /tmp/bin/mut.test -test.run='^TestSpikeBaseline$' -test.timeout=3h >/tmp/out/$1-base.log 2>&1)
+	echo "$1 baseline wall $(ms $s) ms exit $? load=$(cut -d' ' -f1 /proc/loadavg)"
+	grep -o '"problem": "[^"]*"' /tmp/out/$1-base.json; grep -c '"pass 1 mutant"' /tmp/out/$1-base.json.metrics.jsonl | sed "s/^/$1 baseline mutants /"
+}
+schemata() { # name root listing-flags...
+	n=$1 root=$2; shift 2
+	w=/tmp/s-$n; rm -rf $w; mkdir -p $w
+	s=$(ns)
+	(cd $root && printf "$CFG" > .todd-mutago.yaml && /tmp/bin/mutago --config=.todd-mutago.yaml --exec=true "$@" ./$PKG >/dev/null 2>&1; mv report.json $w/listing.json)
+	l=$(ms $s); s2=$(ns)
+	/tmp/bin/schemata plan -root $root -pkg $PKG -listing $w/listing.json -out $w -workers $N 2>$w/plan.err; p=$(ms $s2); s3=$(ns)
+	(cd $root && GOFLAGS=-trimpath go test -c -overlay=$w/schemata.json -o $w/schemata.test ./$PKG) 2>$w/build.err; b=$(ms $s3)
+	t=$( (cd $root/$PKG && s4=$(ns); $w/schemata.test >/dev/null 2>&1; echo $(( ($(ns)-s4)/1000000 )) ) )
+	s5=$(ns)
+	/tmp/bin/schemata run -plan $w/plan.json -bin $w/schemata.test -dir $root/$PKG -root $root -pkg $PKG -variant A -t0 ${t}ms -workers $N -out $w/res.json 2>$w/run.err; r=$(ms $s5)
+	echo "$n schemata: listing $l ms, plan $p ms, build $b ms, suite $t ms, run $r ms, total $(ms $s) ms"
+	cat > /tmp/v.go <<'X'
+//go:build ignore
+
+package main
+import ("encoding/json";"fmt";"os";"sort")
+func main() {
+	var res []struct{ ID, Status, Verdict string }
+	b, _ := os.ReadFile(os.Args[1]); json.Unmarshal(b, &res)
+	c := map[string]int{}; var surv []string
+	for _, r := range res { c[r.Status+"/"+r.Verdict]++; if r.Verdict == "survived" { surv = append(surv, r.ID) } }
+	sort.Strings(surv)
+	fmt.Println("  counts", c)
+	if len(os.Args) > 2 {
+		var base struct{ Survivors []string }
+		b, _ := os.ReadFile(os.Args[2]); json.Unmarshal(b, &base)
+		bs := map[string]bool{}; for _, s := range base.Survivors { bs[s] = true }
+		same := len(bs) == len(surv); for _, s := range surv { if !bs[s] { same = false } }
+		fmt.Printf("  survivors schemata %d, baseline %d, same set %v\n", len(surv), len(base.Survivors), same)
+		if !same { fmt.Println("  schemata", surv); fmt.Println("  baseline", base.Survivors) }
+	}
+}
+X
+	GOFLAGS= go run /tmp/v.go $w/res.json ${BASE:-}
+	grep -c . $w/plan.err | sed 's/^/  plan stderr lines /'; head -3 $w/build.err
+}
+
+echo "== F: function-scoped ($FUNCS)"
+baseline F "$FUNCS"
+BASE=/tmp/out/F-base.json schemata F /tmp/r "--match=^($(echo $FUNCS | tr , '|'))\$"
+echo "== W: whole package"
+baseline W ""
+BASE=/tmp/out/W-base.json schemata W /tmp/r
+echo "== D: diff mode on $DREV"
+(cd /tmp/g && git checkout -q $DREV)
+BASE= schemata D /tmp/g --git-diff-lines --git-diff-base=$DREV^
+echo "== done load=$(cut -d' ' -f1-3 /proc/loadavg)"

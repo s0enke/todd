@@ -231,3 +231,19 @@ The 15 enabled mutators, over both packages (measured; mutago's semantics from s
    - Measure on the guard host (8 cores) before and after, on a check of `internal/runner` and one of `internal/check`.
 
 Not measured here: the guard host, Docker, `internal/check`, diff mode (`--git-diff-lines`, Q76) and function-scoped runs (`--match`). The listing call takes the same flags, so the plan inherits them (inference).
+
+## Addendum 2026-12-06: the guard host, in the container, small runs
+
+Closes the gaps above: Go 1.26.10 inside `todd-shadow-ro` (golang:1.26-bookworm, read-only repo, tmpfs), the guard's normal run sizes, `--match` and `--git-diff-lines`. Script: [mutant-schemata-spike/run.sh.txt](mutant-schemata-spike/run.sh.txt). Tree: main at f8d313a. GOMAXPROCS 8, 8 workers. One run each. The guard host was loaded by the builder's guard checks: load 16 during the baselines, 34 during the schemata arms (against schemata).
+
+| run | mutants listed / compiled | today (`mutation.Set`, 8 parts) | schemata total | of which plan / build / run | survivors |
+|---|---|---|---|---|---|
+| F: `--match=^(StaleBy\|StaleThrough)$` | 52 / 39 | 11.2 s | 6.3 s | 1.8 / 3.9 / 0.1 s | 1 = 1, same id |
+| W: whole internal/covcache | 609 / 542 | 74.8 s | 29.0 s | 7.5 / 0.4 / 20.1 s | 4 = 4, same ids |
+| D: `--git-diff-lines` on 0a0bc00 | 24 / 17 | not run | 1.4 s | 0.6 / 0.5 / 0.0 s | 0 |
+
+All measured.
+- **Same survivors** as today's pass one on the toolchain the guard runs, in the container. Skipped = mutago's: 13, 67 and 7.
+- **The plan scales with the run:** 0.6 s for 24 mutants, 1.8 s for 52, 7.5 s for 609. The guard's median run is 14 mutants (guard host metrics since 2026-12-01).
+- W's run includes one rerun alone at its 10 s limit, as on the 4-core box. W's 2 fallbacks are package-level consts.
+- **Still not spiked:** the planner as a helper wired into `mutation.Set`; reruns under the host's `runner.Alone`; a diff-mode baseline.
