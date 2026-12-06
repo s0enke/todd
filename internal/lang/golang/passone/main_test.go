@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -228,9 +230,9 @@ func TestRunBinUsesDir(t *testing.T) {
 }
 
 // main reads the plan, listing and config todd wrote under .todd-passone,
-// builds each mutant from its overlay and runs it, and prints mutago's
-// report: a mutant its tests catch is killed, one they miss escaped, one
-// that does not compile left out.
+// builds each mutant from its overlay and runs it, and writes mutago's report
+// to .todd-passone/report.json: a mutant its tests catch is killed, one they
+// miss escaped, one that does not compile left out.
 func TestPassOne(t *testing.T) {
 	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
 	dir := t.TempDir()
@@ -265,29 +267,48 @@ func TestPassOne(t *testing.T) {
 	}
 
 	t.Chdir(dir)
-	f, err := os.Create(filepath.Join(t.TempDir(), "out"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdout := os.Stdout
-	os.Stdout = f
-	main()
-	os.Stdout = stdout
 
-	b, err := os.ReadFile(f.Name())
+	main()
+
+	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got result
+	var got report
 	if err := json.Unmarshal(b, &got); err != nil {
-		t.Fatalf("output %q: %v", b, err)
+		t.Fatalf("report %q: %v", b, err)
 	}
-	want := result{Report: report{
+	want := report{
 		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
-	}}
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// main writes a problem (a red baseline, an unusable input) to stderr and
+// exits non-zero, leaving no report; the green path stays exit-free so
+// TestPassOne can call main() in-process. Re-exec the test binary to pin it.
+func TestMainExitsOnProblem(t *testing.T) {
+	if os.Getenv("TODD_PASSONE_REEXEC") == "1" {
+		main() // a dir with no .todd-passone, so inputs() reports a problem
+		return
+	}
+	dir := t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestMainExitsOnProblem$")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "TODD_PASSONE_REEXEC=1")
+	out, _ := cmd.CombinedOutput()
+
+	if code := cmd.ProcessState.ExitCode(); code != 1 {
+		t.Fatalf("exit code %d, output %s; want 1 on a problem", code, out)
+	}
+	if !strings.Contains(string(out), "todd:") {
+		t.Errorf("output %q; want the problem printed", out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".todd-passone", "report.json")); !os.IsNotExist(err) {
+		t.Errorf("report.json exists (stat err %v); want none on a problem", err)
 	}
 }
 

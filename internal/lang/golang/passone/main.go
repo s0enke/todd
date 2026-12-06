@@ -1,8 +1,10 @@
 // Command passone runs a todd pass-one plan (#1090): it builds each listed
 // mutant from the overlay todd's core wrote and runs the plan's tests
-// against it, then prints on stdout the mutago report it built and any
-// red-baseline problem, as JSON. todd embeds it and runs it in a shadow copy
-// from the module root. Stdlib only: it compiles in the user's project.
+// against it, then writes the mutago report it built to
+// .todd-passone/report.json. A problem (a red baseline, an unusable input)
+// goes to stderr with a non-zero exit, so the report is the run's alone. todd
+// embeds it and runs it in a shadow copy from the module root. Stdlib only: it
+// compiles in the user's project.
 package main
 
 import (
@@ -169,13 +171,6 @@ type config struct {
 	Workers int
 }
 
-// result is what the helper prints: mutago's report, and a problem if the
-// baseline is red.
-type result struct {
-	Report  report
-	Problem string `json:",omitempty"`
-}
-
 // load reads JSON todd wrote into v; a missing file reads as empty, so the
 // unmarshal of a missing or corrupt input is the error, to surface rather than
 // pass vacuously.
@@ -264,5 +259,11 @@ func main() {
 	if problem == "" {
 		rep, problem = run(plan, listing, cfg.Pkg, cfg.Workers, realRunner(root))
 	}
-	_ = json.NewEncoder(os.Stdout).Encode(result{rep, problem})
+	if problem != "" {
+		_, _ = os.Stderr.WriteString(problem + "\n")
+		os.Exit(1)
+	}
+	f, _ := os.Create(".todd-passone/report.json")
+	_ = json.NewEncoder(f).Encode(rep)
+	_ = f.Close()
 }
