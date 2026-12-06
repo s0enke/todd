@@ -102,6 +102,72 @@ func TestSetPassOneOffUsesWrapper(t *testing.T) {
 	}
 }
 
+// A run whose every shard is stored returns the stored result on the wrapper
+// path and never starts the helper (#1090): all shards a store hit means
+// len(run)==0, so preambled runs no preamble and pre is nil. The gate's
+// pre != nil keeps it on the wrapper; without that conjunct a plain passOner
+// would start the helper, which errors here, with no preamble baseline.
+func TestSetPassOneAllStoredUsesWrapper(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
+	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
+	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+		argv, _ := l.Mutation(".", []string{"A"})
+		return argv
+	}, []byte("e e1\nk k1\n")) // the one shard, stored
+
+	set, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	lines := preambleRunLines(t, c.Metrics)
+	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) || len(lines) == 0 || lines[0]["path"] != "wrapper" {
+		t.Errorf("set %v, problem %q, path %v; want e1 on the wrapper, no problem — the helper not started for an all-stored run", setIDs(set), problem, lines)
+	}
+}
+
+// A plain passOner with a preamble but PassOne off stays on the wrapper
+// (#1090): the c.PassOne conjunct of the gate keeps it off, not plain, which
+// is true here. Off's sibling test uses a wrapping mutator, so there plain is
+// already false and does not pin c.PassOne.
+func TestSetPassOneGateNeedsPassOne(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
+	c := runner.Config{MutationTimeout: time.Minute} // PassOne off
+	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+
+	Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	if lines := preambleRunLines(t, c.Metrics); len(lines) == 0 || lines[0]["path"] != "wrapper" {
+		t.Errorf("path %v; want wrapper — PassOne off keeps even a plain passOner on the wrapper", lines)
+	}
+}
+
+// A plain mutator that is not a passOner stays on the wrapper with a preamble
+// and PassOne on (#1090): the isPassOner conjunct keeps it off. The sibling
+// non-passOner test uses a wrapping mutator, so there plain is already false
+// and does not pin isPassOner.
+func TestSetPassOneGateNeedsPassOner(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	l := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
+	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+
+	Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	if lines := preambleRunLines(t, c.Metrics); len(lines) == 0 || lines[0]["path"] != "wrapper" {
+		t.Errorf("path %v; want wrapper — a non-passOner stays on the wrapper even plain with PassOne on", lines)
+	}
+}
+
 // preparingPassOneResolver is a resolving toy that is also a Preparer and a
 // passOner: it embeds resolving (its rerun runs reruns[id], so a rerun can make
 // a mutant survive), adds a preamble that only writes the pre file, and a
@@ -123,6 +189,13 @@ func (preparingPassOneResolver) Prepare([]byte) (func([]string) []string, time.D
 
 func (p preparingPassOneResolver) PassOne([]byte, time.Duration, string, map[string]string, bool) lang.Language {
 	return p.helper
+}
+
+// Mutation names the report file resolving.Rerun writes to ("report"), so the
+// sub-path's rerun of the helper's errored mutant reads the file the rerun
+// produced rather than the embedded toy's own report name.
+func (preparingPassOneResolver) Mutation(string, []string) ([]string, string) {
+	return []string{"true"}, "report"
 }
 
 // The sub-path resolves the helper's errored mutants through the original
