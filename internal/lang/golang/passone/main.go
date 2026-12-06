@@ -41,7 +41,7 @@ type entry = json.RawMessage
 type report struct {
 	Killed     []entry `json:"killed,omitempty"`
 	Escaped    []entry `json:"escaped,omitempty"`
-	NotCovered []entry `json:"notcovered,omitempty"`
+	NotCovered []entry `json:"notCovered,omitempty"`
 	Errored    []entry `json:"errored,omitempty"`
 }
 
