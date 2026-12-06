@@ -67,7 +67,7 @@ type runner struct {
 
 // selection is the -test.run regex for tests, empty for all of them.
 func selection(tests []string) string {
-	if tests == nil {
+	if len(tests) == 0 {
 		return ""
 	}
 	return "^(" + strings.Join(tests, "|") + ")$"

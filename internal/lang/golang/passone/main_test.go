@@ -11,10 +11,14 @@ import (
 	"time"
 )
 
-// selection turns the plan's tests into a -test.run regex; nil is every test.
+// selection turns the plan's tests into a -test.run regex; no tests is every
+// test, whether the plan omitted the field (nil) or gave an empty list.
 func TestSelection(t *testing.T) {
 	if got := selection(nil); got != "" {
 		t.Errorf("nil tests: got %q, want \"\" (all)", got)
+	}
+	if got := selection([]string{}); got != "" {
+		t.Errorf("empty tests: got %q, want \"\" (all)", got)
 	}
 	if got := selection([]string{"TestA", "TestB"}); got != "^(TestA|TestB)$" {
 		t.Errorf("got %q", got)
