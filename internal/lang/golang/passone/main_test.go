@@ -283,3 +283,12 @@ func TestRealBaselineRed(t *testing.T) {
 		t.Error("a red baseline: want a problem")
 	}
 }
+
+// A mutant whose overlay todd did not write errored, not skipped: a skipped
+// mutant is left out of the report, so a missing overlay would drop it
+// silently (fail-open), while erroring surfaces it (todd reruns it).
+func TestMutantMissingOverlay(t *testing.T) {
+	if got := realRunner(t.TempDir()).mutant(mutant{N: 1, ID: "a"}, entry{}, "calc"); got != "errored" {
+		t.Errorf("missing overlay: got %q, want errored", got)
+	}
+}

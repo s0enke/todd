@@ -214,6 +214,9 @@ func realRunner(root string) runner {
 		mutant: func(m mutant, _ entry, pkg string) string {
 			n := strconv.Itoa(m.N)
 			overlay := filepath.Join(root, ".todd-passone", "overlays", n+".json")
+			if _, err := os.Stat(overlay); err != nil {
+				return "errored"
+			}
 			out := filepath.Join(root, ".todd-passone", "bin", n)
 			if problem := build(pkg, overlay, out); problem != "" {
 				return "skipped"
