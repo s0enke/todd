@@ -152,16 +152,18 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		maps.Copy(set, more)
 	}
 	var parts []map[string]string
+	var listingBytes []byte
 	if parted && run != nil { // a part to run: the listing splits them
 		// The listing is l's own, so in diff mode it lists every mutant of
 		// funcs, more than the run: an extra checksum only skips a mutant
 		// the run would not run anyway (#1042).
-		b, problem := Report(l, listing{l}, c, root, pkg, files, funcs)
+		var problem string
+		listingBytes, problem = Report(l, listing{l}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return nil, problem
 		}
 		var err error
-		if parts, err = p.Parts(b, len(shards)); err != nil {
+		if parts, err = p.Parts(listingBytes, len(shards)); err != nil {
 			return nil, "todd could not read the mutation listing (" + err.Error() + ")"
 		}
 	}
@@ -169,7 +171,30 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if problem != "" {
 		return nil, problem
 	}
-	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil}, preamble...)...)
+	po, isPassOner := l.(passOner)
+	// The helper reproduces l's own run: its full listing, every test. A mutator
+	// that wraps l — diff mode (#361) or test selection (#497) — runs a
+	// different set, which the helper does not reproduce yet, so the helper is
+	// taken only when the mutator is l's own type (#1090). The wrapped paths
+	// wait for the diff-mode helper (#1102).
+	plain := fmt.Sprintf("%T", mutator) == fmt.Sprintf("%T", l)
+	passOne := isPassOner && c.PassOne && pre != nil && plain
+	path := "wrapper"
+	if passOne {
+		path = "helper"
+	}
+	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
+	if passOne {
+		_, t0, _ := l.(lang.Preparer).Prepare(pre)
+		b, problem := Report(l, po.PassOne(listingBytes, t0, root, files, true), c, root, pkg, files, funcs)
+		if problem == "" {
+			b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
+		}
+		if problem != "" {
+			return nil, problem
+		}
+		return Parse(parse, b)
+	}
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
@@ -239,8 +264,25 @@ func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
 	return argv
 }
 
+// A mutator whose run needs files of its own beside the project — a helper
+// program and its inputs — implements filesMutation; Report writes them into
+// the shadow before the run (#1090). Today's mutators carry none.
+type filesMutation interface {
+	MutationFiles(pkg string, funcs []string) map[string][]byte
+}
+
+// A language whose pass one todd can run through its embedded helper
+// (#1090) is a passOner: PassOne returns the helper as a mutator for a run
+// whose mutants listing lists, timed against t0, with the production in files
+// (or read from root) to mutate, and checked set when the preamble ran.
+type passOner interface {
+	PassOne(listing []byte, t0 time.Duration, root string, files map[string]string, checked bool) lang.Language
+}
+
 // Report is the report of Set's tool run: mutator's mutation run in a
-// shadow copy without l's vendor folder (a wrapper hides it).
+// shadow copy without l's vendor folder (a wrapper hides it). A mutator that
+// carries files of its own (filesMutation) has them written into the shadow
+// too; a write that fails surfaces as the run's own failure below.
 func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -248,6 +290,9 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	argv, report := mutator.Mutation(pkg, funcs)
+	if fm, ok := mutator.(filesMutation); ok {
+		_ = runner.WriteFiles(shadow, fm.MutationFiles(pkg, funcs))
+	}
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"

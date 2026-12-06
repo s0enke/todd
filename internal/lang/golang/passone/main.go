@@ -1,8 +1,10 @@
 // Command passone runs a todd pass-one plan (#1090): it builds each listed
 // mutant from the overlay todd's core wrote and runs the plan's tests
-// against it, then prints on stdout the mutago report it built and any
-// red-baseline problem, as JSON. todd embeds it and runs it in a shadow copy
-// from the module root. Stdlib only: it compiles in the user's project.
+// against it, then writes the mutago report it built to
+// .todd-passone/report.json. A problem (a red baseline, an unusable input)
+// goes to stderr with a non-zero exit, so the report is the run's alone. todd
+// embeds it and runs it in a shadow copy from the module root. Stdlib only: it
+// compiles in the user's project.
 package main
 
 import (
@@ -39,7 +41,7 @@ type entry = json.RawMessage
 type report struct {
 	Killed     []entry `json:"killed,omitempty"`
 	Escaped    []entry `json:"escaped,omitempty"`
-	NotCovered []entry `json:"notcovered,omitempty"`
+	NotCovered []entry `json:"notCovered,omitempty"`
 	Errored    []entry `json:"errored,omitempty"`
 }
 
@@ -167,13 +169,9 @@ func parallel(n, workers int, f func(i int)) {
 type config struct {
 	Pkg     string
 	Workers int
-}
-
-// result is what the helper prints: mutago's report, and a problem if the
-// baseline is red.
-type result struct {
-	Report  report
-	Problem string `json:",omitempty"`
+	// Checked: todd's preamble already built the package, ran its unmutated
+	// tests and self-checked the wrapper, so the helper skips its baseline.
+	Checked bool
 }
 
 // load reads JSON todd wrote into v; a missing file reads as empty, so the
@@ -253,6 +251,18 @@ func realRunner(root string) runner {
 	}
 }
 
+// runnerFor wires run's steps to the toolchain for cfg. A checked run skips
+// the baseline: todd's preamble already built the package, ran its unmutated
+// tests and self-checked the wrapper (#1090), so a second unmutated run would
+// only repeat that.
+func runnerFor(root string, cfg config) runner {
+	rr := realRunner(root)
+	if cfg.Checked {
+		rr.baseline = func(string) string { return "" }
+	}
+	return rr
+}
+
 // todd embeds the helper and runs it in a shadow copy from the module root,
 // the plan, listing and config under .todd-passone:
 //
@@ -262,7 +272,13 @@ func main() {
 	cfg, plan, listing, problem := inputs()
 	var rep report
 	if problem == "" {
-		rep, problem = run(plan, listing, cfg.Pkg, cfg.Workers, realRunner(root))
+		rep, problem = run(plan, listing, cfg.Pkg, cfg.Workers, runnerFor(root, cfg))
 	}
-	_ = json.NewEncoder(os.Stdout).Encode(result{rep, problem})
+	if problem != "" {
+		_, _ = os.Stderr.WriteString(problem + "\n")
+		os.Exit(1)
+	}
+	f, _ := os.Create(".todd-passone/report.json")
+	_ = json.NewEncoder(f).Encode(rep)
+	_ = f.Close()
 }

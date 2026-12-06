@@ -1,0 +1,90 @@
+package golang
+
+import (
+	_ "embed"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"time"
+
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutation"
+)
+
+// passOneHelper is the embedded source of todd's pass-one helper (#1090),
+// written into the shadow as .todd-passone/main.go and run there.
+//
+//go:embed passone/main.go
+var passOneHelper []byte
+
+// passOne is todd's embedded pass-one helper as a mutator (#1090): its Mutation
+// runs the helper from the shadow root, and MutationFiles writes the helper and
+// its inputs (the plan, the listing and the mutants' overlays) into the shadow.
+type passOne struct {
+	lang.Language
+	mutants []lang.Mutant
+	entries []json.RawMessage
+	t0      time.Duration
+	root    string
+	files   map[string]string
+	checked bool
+}
+
+// PassOne is l's pass-one helper for a run whose mutants `listing` lists, each
+// timed against t0's limit, with the production in files (or read from root for
+// a file files omits) to mutate, and checked set when todd's preamble already
+// built the package, ran its tests and self-checked the wrapper (#1090).
+func (g Go) PassOne(listing []byte, t0 time.Duration, root string, files map[string]string, checked bool) lang.Language {
+	mutants, _ := g.ParseMutation(listing)
+	var r struct{ Killed []json.RawMessage }
+	_ = json.Unmarshal(listing, &r)
+	return passOne{Language: g, mutants: mutants, entries: r.Killed, t0: t0, root: root, files: files, checked: checked}
+}
+
+// Mutation runs the embedded helper from the shadow root; it reads the report
+// the helper writes under .todd-passone.
+func (passOne) Mutation(string, []string) ([]string, string) {
+	return []string{"go", "run", "./.todd-passone/main.go"}, ".todd-passone/report.json"
+}
+
+// MutationFiles are the helper and its inputs, written into the shadow before
+// the run (#1090): the embedded helper, config for the package, the run plan at
+// t0's limit, the listing's entries carried verbatim into the report, and each
+// mutant's overlay — its source with the mutant's diff applied, numbered in
+// listing order, with the overlay JSON go's build reads to use it.
+func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
+	procs := runtime.GOMAXPROCS(0)
+	cfg, _ := json.Marshal(struct {
+		Pkg     string
+		Workers int
+		Checked bool
+	}{pkg, procs, p.checked})
+	plan, _ := json.Marshal(mutation.Plan(p.mutants, nil, p.t0))
+	listing, _ := json.Marshal(p.entries)
+	out := map[string][]byte{
+		".todd-passone/main.go":      passOneHelper,
+		".todd-passone/config.json":  cfg,
+		".todd-passone/plan.json":    plan,
+		".todd-passone/listing.json": listing,
+	}
+	for i, m := range p.mutants {
+		src, ok := p.files[m.File]
+		if !ok {
+			b, _ := os.ReadFile(filepath.Join(p.root, m.File))
+			src = string(b)
+		}
+		mutated, err := judge.ApplyDiff(src, m.Diff)
+		if err != nil {
+			continue
+		}
+		n := strconv.Itoa(i + 1)
+		over := ".todd-passone/overlays/" + n + ".go"
+		out[over] = []byte(mutated)
+		ov, _ := json.Marshal(struct{ Replace map[string]string }{map[string]string{m.File: over}})
+		out[".todd-passone/overlays/"+n+".json"] = ov
+	}
+	return out
+}
