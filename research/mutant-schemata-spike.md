@@ -247,3 +247,9 @@ All measured.
 - **The plan scales with the run:** 0.6 s for 24 mutants, 1.8 s for 52, 7.5 s for 609. The guard's median run is 14 mutants (guard host metrics since 2026-12-01).
 - W's run includes one rerun alone at its 10 s limit, as on the 4-core box. W's 2 fallbacks are package-level consts.
 - **Still not spiked:** the planner as a helper wired into `mutation.Set`; reruns under the host's `runner.Alone`; a diff-mode baseline.
+
+## Addendum 2026-12-06 (#121 grilling, guard host, Go 1.26.10, in container)
+
+- **Reruns (Q2):** covcache with every limit scaled to about 20 ms, so mutants time out on purpose. The helper reran 192 timeouts in 4.3 s, queue included. One new call per rerun would add about 78 ms of rebuild plus 0.63 s of container start each, about 136 s in total. 189 of 192 verdicts matched; the 3 differences are timing noise around the artificial limit under load (inferred). A spike limit rounded to `0.000` ran unbounded for an hour, because `timeout 0` means no limit. So limits travel as whole durations and are never 0.
+- **Covering tests (Q3):** with todd's own map plus standing lines, there was one extra survivor (`166ed150…`, `expression/remove` on `covcache.go:320`, a `case` condition). It is killed only by `TestStaleThroughGoneUnseen`, which checks that case, finds it false and runs the next one. Go's cover tool counts only a case's body, so that test isn't a covering test of line 320: a false deny, filed as #1088.
+- **Every package:** plan and build across todd's 31 packages. 9 failed: 8 on vet's bools check (`go test -c` runs vet; 14 `||`<->`&&` mutants such as `k == lang.Production && k == lang.Test`), and 1 has no listing (`internal/lang/golang/contract`, mutago exit 3). With `-vet=off` all 8 build. Mutants needing their own build: 2 to 8 in each of 6 packages.
