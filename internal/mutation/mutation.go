@@ -172,7 +172,13 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		return nil, problem
 	}
 	po, isPassOner := l.(passOner)
-	passOne := isPassOner && c.PassOne && pre != nil
+	// The helper reproduces l's own run: its full listing, every test. A mutator
+	// that wraps l — diff mode (#361) or test selection (#497) — runs a
+	// different set, which the helper does not reproduce yet, so the helper is
+	// taken only when the mutator is l's own type (#1090). The wrapped paths
+	// wait for the diff-mode helper (#1101).
+	plain := fmt.Sprintf("%T", mutator) == fmt.Sprintf("%T", l)
+	passOne := isPassOner && c.PassOne && pre != nil && plain
 	path := "wrapper"
 	if passOne {
 		path = "helper"

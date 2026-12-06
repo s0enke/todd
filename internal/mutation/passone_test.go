@@ -55,9 +55,8 @@ func TestSetPassOneRunsTheHelper(t *testing.T) {
 	l := preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
-	tool := funcsRun{runs: filepath.Join(dir, "runs")}
 
-	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A", "B"})
+	set, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A", "B"})
 
 	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
 		t.Errorf("set %v, problem %q; want the helper's survivor e1", setIDs(set), problem)
@@ -76,9 +75,8 @@ func TestSetPassOneHelperProblem(t *testing.T) {
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
 	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
-	tool := funcsRun{runs: filepath.Join(dir, "runs")}
 
-	_, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
+	_, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if !strings.Contains(problem, "exit 3") {
 		t.Errorf("problem %q; want the helper's own failure", problem)
@@ -136,12 +134,65 @@ func TestSetPassOneResolvesErrored(t *testing.T) {
 	base := resolving{fingerprinted: fingerprinted{}, reruns: map[string]string{"u1": "echo 'e u1' > report"}, runs: filepath.Join(dir, "runs")}
 	l := preparingPassOneResolver{base, resolveRun{script: "printf 'u u1\\nk k1\\n' > report"}, "echo 1 > pre"}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
-	tool := resolveRun{script: "true"}
 
-	survived, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
+	survived, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if problem != "" || !slices.Equal(setIDs(survived), []string{"u1"}) {
 		t.Errorf("survived %q, problem %q; want u1, the helper's errored mutant resolved by its rerun", setIDs(survived), problem)
+	}
+}
+
+// A selecting mutator restricts the run to the changed lines' mutants and to
+// their covering tests (#361, #497); the helper reproduces neither yet, so a
+// selecting mutator stays on the wrapper even with PassOne on (#1090). The
+// helper here would error if the sub-path ran it.
+func TestSetPassOneSelectingUsesWrapper(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
+	tool := Selecting(l, func(string, []string) lang.Language {
+		return resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}
+	})
+	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
+
+	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
+		t.Errorf("set %v, problem %q; want the wrapper's survivor e1, the helper not run", setIDs(set), problem)
+	}
+}
+
+// testsRunning is a TestsMutator toy whose mutation run writes a fixed report.
+// It is a different type from the passOner language, so the type gate keeps a
+// TestsRunning mutator on the wrapper.
+type testsRunning struct {
+	lang.Language
+	script string
+}
+
+func (r testsRunning) TestsMutation(string, []string, []string, time.Duration) ([]string, string) {
+	return []string{"sh", "-c", r.script}, "report"
+}
+
+// A TestsRunning mutator runs each mutant against only the tests that cover it,
+// under its own limit (#497, #1066); the helper reproduces neither yet, so it
+// stays on the wrapper even with PassOne on (#1090). The helper here would
+// error if the sub-path ran it.
+func TestSetPassOneTestsRunningUsesWrapper(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
+	tool := Running(testsRunning{script: "printf 'e e1\\nk k1\\n' > report"}, nil, time.Second)
+	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
+
+	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
+		t.Errorf("set %v, problem %q; want the wrapper's survivor e1, the helper not run", setIDs(set), problem)
 	}
 }
 
