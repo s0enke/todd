@@ -38,13 +38,14 @@ type entry struct {
 	ID   string
 }
 
-// report is mutago's report shape; an empty list is left out, as mutago
-// leaves it out.
+// report is mutago's report shape, with its lowercase keys so todd's Resolve
+// updates the lists in place (doc["killed"]); an empty list is left out, as
+// mutago leaves it out.
 type report struct {
-	Killed     []entry `json:"Killed,omitempty"`
-	Escaped    []entry `json:"Escaped,omitempty"`
-	NotCovered []entry `json:"NotCovered,omitempty"`
-	Errored    []entry `json:"Errored,omitempty"`
+	Killed     []entry `json:"killed,omitempty"`
+	Escaped    []entry `json:"escaped,omitempty"`
+	NotCovered []entry `json:"notcovered,omitempty"`
+	Errored    []entry `json:"errored,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it

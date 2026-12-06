@@ -70,6 +70,26 @@ func TestAssemble(t *testing.T) {
 	}
 }
 
+// The report uses mutago's lowercase keys, so todd's Resolve, which rewrites
+// them in place on a raw map (doc["killed"]), updates them rather than leaving
+// stale capitalized lists behind.
+func TestReportKeys(t *testing.T) {
+	b, err := json.Marshal(report{Killed: []entry{{ID: "a"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(b, &keys); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := keys["killed"]; !ok {
+		t.Errorf("want lowercase key \"killed\", got keys %v", keys)
+	}
+	if _, ok := keys["Killed"]; ok {
+		t.Errorf("want no capitalized key \"Killed\", got keys %v", keys)
+	}
+}
+
 // run gates on a baseline run of the unmutated package, then runs each
 // mutant against its tests and assembles the report.
 func TestRun(t *testing.T) {
