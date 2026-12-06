@@ -178,10 +178,38 @@ type result struct {
 	Problem string `json:",omitempty"`
 }
 
-// load reads JSON todd wrote into v.
-func load(path string, v any) {
+// load reads JSON todd wrote into v; a missing file reads as empty, so the
+// unmarshal of a missing or corrupt input is the error, to surface rather than
+// pass vacuously.
+func load(path string, v any) error {
 	b, _ := os.ReadFile(path)
-	_ = json.Unmarshal(b, v)
+	return json.Unmarshal(b, v)
+}
+
+// inputs reads the config, plan and listing todd wrote under .todd-passone, or
+// a problem: an unreadable or corrupt input, or a worker count below one (which
+// would wedge the pool), so the helper reports it rather than running a vacuous
+// or deadlocked plan.
+func inputs() (config, []mutant, []entry, string) {
+	var cfg config
+	var plan []mutant
+	var listing []entry
+	for _, in := range []struct {
+		path string
+		v    any
+	}{
+		{".todd-passone/config.json", &cfg},
+		{".todd-passone/plan.json", &plan},
+		{".todd-passone/listing.json", &listing},
+	} {
+		if err := load(in.path, in.v); err != nil {
+			return cfg, plan, listing, "todd: " + err.Error()
+		}
+	}
+	if cfg.Workers < 1 {
+		return cfg, plan, listing, "todd: config.json has " + strconv.Itoa(cfg.Workers) + " workers, want at least one"
+	}
+	return cfg, plan, listing, ""
 }
 
 // build compiles pkg's test binary with the mutant's overlay into out; a
@@ -233,12 +261,10 @@ func realRunner(root string) runner {
 //	go run ./.todd-passone/main.go
 func main() {
 	root, _ := os.Getwd()
-	var cfg config
-	load(".todd-passone/config.json", &cfg)
-	var plan []mutant
-	load(".todd-passone/plan.json", &plan)
-	var listing []entry
-	load(".todd-passone/listing.json", &listing)
-	rep, problem := run(plan, listing, cfg.Pkg, cfg.Workers, realRunner(root))
+	cfg, plan, listing, problem := inputs()
+	var rep report
+	if problem == "" {
+		rep, problem = run(plan, listing, cfg.Pkg, cfg.Workers, realRunner(root))
+	}
 	_ = json.NewEncoder(os.Stdout).Encode(result{rep, problem})
 }

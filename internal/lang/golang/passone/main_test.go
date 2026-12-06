@@ -292,3 +292,69 @@ func TestMutantMissingOverlay(t *testing.T) {
 		t.Errorf("missing overlay: got %q, want errored", got)
 	}
 }
+
+// inputs reads the config, plan and listing todd wrote under .todd-passone. An
+// unreadable or corrupt input, or a worker count below one (which would wedge
+// the pool), is a problem the helper reports rather than running a vacuous or
+// deadlocked plan.
+func TestInputs(t *testing.T) {
+	write := func(t *testing.T, files map[string]string) {
+		dir := t.TempDir()
+		for name, content := range files {
+			p := filepath.Join(dir, name)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Chdir(dir)
+	}
+	ok := map[string]string{
+		".todd-passone/config.json":  `{"Pkg":"calc","Workers":1}`,
+		".todd-passone/plan.json":    `[{"n":1,"mutant":"a"}]`,
+		".todd-passone/listing.json": `[{"ID":"a"}]`,
+	}
+	with := func(over map[string]string) map[string]string {
+		m := map[string]string{}
+		for k, v := range ok {
+			m[k] = v
+		}
+		for k, v := range over {
+			m[k] = v
+		}
+		return m
+	}
+
+	t.Run("valid", func(t *testing.T) {
+		write(t, ok)
+		cfg, plan, listing, problem := inputs()
+		if problem != "" {
+			t.Fatalf("valid inputs: problem %q", problem)
+		}
+		if cfg.Pkg != "calc" || cfg.Workers != 1 || len(plan) != 1 || len(listing) != 1 {
+			t.Errorf("decoded cfg=%+v plan=%+v listing=%+v", cfg, plan, listing)
+		}
+	})
+	t.Run("missing plan", func(t *testing.T) {
+		m := with(nil)
+		delete(m, ".todd-passone/plan.json")
+		write(t, m)
+		if _, _, _, problem := inputs(); problem == "" {
+			t.Error("missing plan.json: want a problem")
+		}
+	})
+	t.Run("corrupt listing", func(t *testing.T) {
+		write(t, with(map[string]string{".todd-passone/listing.json": `{not json`}))
+		if _, _, _, problem := inputs(); problem == "" {
+			t.Error("corrupt listing.json: want a problem")
+		}
+	})
+	t.Run("too few workers", func(t *testing.T) {
+		write(t, with(map[string]string{".todd-passone/config.json": `{"Pkg":"calc","Workers":0}`}))
+		if _, _, _, problem := inputs(); problem == "" {
+			t.Error("zero workers: want a problem")
+		}
+	})
+}
