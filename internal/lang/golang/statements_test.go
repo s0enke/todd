@@ -6,9 +6,10 @@ import (
 )
 
 // Each line of a statement maps to the line it starts on; a switch's case
-// line maps to the switch, which evaluates it (#331); braces, labels, the
-// case lines of type switches and selects, comments, blank lines and
-// declarations outside functions map to nothing (#260).
+// line maps to the switch, which evaluates it (#331), and a select's
+// comm-clause line to the select, likewise (#1088); braces, labels, the
+// case lines of type switches, comments, blank lines and declarations
+// outside functions map to nothing (#260).
 func TestStatementLines(t *testing.T) {
 	src := []byte(`package p
 
@@ -45,6 +46,8 @@ outer:
 	select {
 	case v := <-ch:
 		x = v
+	case ch <- a +
+		1:
 	default:
 	}
 	defer func() {
@@ -64,10 +67,10 @@ func Asm()
 		13: 13, 14: 14, 15: 15, 16: 16, // if, else if: headers
 		19: 19, 20: 20, 21: 21, // for, range, break; not the label
 		24: 24, 25: 24, 26: 26, // switch, its case line
-		28: 28, 29: 29, 31: 31, // type switch
-		33: 33, 35: 35, // select; not the case line
-		38: 38, 39: 39, 40: 38, // defer with a closure: its statement, its last line
-		42: 42, 44: 44, // a bare block, return
+		28: 28, 29: 29, 31: 31, // type switch: not the case line
+		33: 33, 34: 33, 35: 35, 36: 33, 37: 33, 38: 33, // select owns its comm-clause lines, single- and multi-line, and default
+		40: 40, 41: 41, 42: 40, // defer with a closure: its statement, its last line
+		44: 44, 46: 46, // a bare block, return
 	}
 
 	got, err := Go{}.StatementLines(src)
