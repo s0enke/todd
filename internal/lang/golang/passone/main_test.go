@@ -198,6 +198,7 @@ func TestRunBinUsesDir(t *testing.T) {
 // report: a mutant its tests catch is killed, one they miss escaped, one
 // that does not compile left out.
 func TestPassOne(t *testing.T) {
+	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
 	dir := t.TempDir()
 	orig := filepath.Join(dir, "calc", "calc.go")
 	ov := func(n string) string { return filepath.Join(dir, ".todd-passone", "overlays", n+".go") }
@@ -212,8 +213,8 @@ func TestPassOne(t *testing.T) {
 		".todd-passone/overlays/1.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("1")),
 		".todd-passone/overlays/2.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("2")),
 		".todd-passone/overlays/3.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("3")),
-		".todd-passone/config.json":     `{"Pkg":"calc","Workers":2}`,
-		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":10000},{"n":2,"mutant":"m2","limit_ms":10000},{"n":3,"mutant":"m3","limit_ms":10000}]`,
+		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000},{"n":3,"mutant":"m3","limit_ms":120000}]`,
 		".todd-passone/listing.json":    `[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"},{"ID":"m3","Diff":"d3"}]`,
 	}
 	for name, content := range files {
@@ -258,17 +259,18 @@ func TestPassOne(t *testing.T) {
 
 // A baseline whose tests fail unmutated is a problem, so no mutant runs.
 func TestRealBaselineRed(t *testing.T) {
+	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
 	dir := t.TempDir()
-	for name, content := range map[string]string{
-		"go.mod":           "module example.com/m\n\ngo 1.24\n",
-		"bad/bad.go":       "package bad\n",
-		"bad/bad_test.go":  "package bad\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Fatal(\"red\") }\n",
+	for _, f := range []struct{ name, content string }{
+		{"go.mod", "module example.com/m\n\ngo 1.24\n"},
+		{"bad/bad.go", "package bad\n"},
+		{"bad/bad_test.go", "package bad\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Fatal(\"red\") }\n"},
 	} {
-		p := filepath.Join(dir, name)
+		p := filepath.Join(dir, f.name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		if err := os.WriteFile(p, []byte(f.content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

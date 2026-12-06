@@ -128,21 +128,12 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 func runBin(dir string, limit time.Duration, bin string, args ...string) outcome {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	cmd := exec.Command(bin, args...)
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	if err := cmd.Run(); err != nil && cmd.ProcessState == nil {
 		return outcome{}
-	}
-	done := make(chan error)
-	go func() { done <- cmd.Wait() }()
-	var timedOut bool
-	select {
-	case <-done:
-	case <-ctx.Done():
-		timedOut = true
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		<-done
 	}
 	ps := cmd.ProcessState
 	ws := ps.Sys().(syscall.WaitStatus)
@@ -150,7 +141,7 @@ func runBin(dir string, limit time.Duration, bin string, args ...string) outcome
 		exited:   ps.Exited(),
 		code:     ps.ExitCode(),
 		signaled: ws.Signaled(),
-		timedOut: timedOut,
+		timedOut: ctx.Err() == context.DeadlineExceeded,
 	}
 }
 
