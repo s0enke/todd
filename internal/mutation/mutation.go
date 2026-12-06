@@ -152,16 +152,18 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		maps.Copy(set, more)
 	}
 	var parts []map[string]string
+	var listingBytes []byte
 	if parted && run != nil { // a part to run: the listing splits them
 		// The listing is l's own, so in diff mode it lists every mutant of
 		// funcs, more than the run: an extra checksum only skips a mutant
 		// the run would not run anyway (#1042).
-		b, problem := Report(l, listing{l}, c, root, pkg, files, funcs)
+		var problem string
+		listingBytes, problem = Report(l, listing{l}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return nil, problem
 		}
 		var err error
-		if parts, err = p.Parts(b, len(shards)); err != nil {
+		if parts, err = p.Parts(listingBytes, len(shards)); err != nil {
 			return nil, "todd could not read the mutation listing (" + err.Error() + ")"
 		}
 	}
@@ -169,7 +171,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if problem != "" {
 		return nil, problem
 	}
-	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil}, preamble...)...)
+	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", "wrapper"}, preamble...)...)
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
