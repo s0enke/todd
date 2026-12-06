@@ -1,0 +1,52 @@
+package mutation_test
+
+// Spike driver (not for the repo): runs today's pass one, mutation.Set with
+// the real Go adapter (preamble, GOMAXPROCS parts, wrapper, reruns), on the
+// whole package SPIKE_PKG of SPIKE_ROOT, and writes the survivors' ids, the
+// wall time and the children's CPU time to SPIKE_OUT.
+
+import (
+	"encoding/json"
+	"os"
+	"runtime"
+	"sort"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+func TestSpikeBaseline(t *testing.T) {
+	root, pkg, out := os.Getenv("SPIKE_ROOT"), os.Getenv("SPIKE_PKG"), os.Getenv("SPIKE_OUT")
+	if root == "" {
+		t.Skip("spike only")
+	}
+	c := runner.ConfigFrom(nil)
+	c.MutationTimeout = 3 * time.Hour
+	c.Metrics = out + ".metrics.jsonl"
+	g := golang.Go{}
+	start := time.Now()
+	set, problem := mutation.Set(g, g, c, g.ParseSurvivors, root, pkg, nil, nil)
+	wall := time.Since(start)
+	var ru syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_CHILDREN, &ru)
+	cpu := time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
+	var ids []string
+	for m := range set {
+		ids = append(ids, m.ID)
+	}
+	sort.Strings(ids)
+	b, _ := json.MarshalIndent(map[string]any{
+		"problem": problem, "wall_s": wall.Seconds(), "cpu_s": cpu.Seconds(),
+		"gomaxprocs": runtime.GOMAXPROCS(0), "survivors": ids,
+	}, "", " ")
+	if err := os.WriteFile(out, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if problem != "" {
+		t.Fatal(problem)
+	}
+}
