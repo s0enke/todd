@@ -61,6 +61,25 @@ func TestTestEditGreenListsNoMutants(t *testing.T) {
 	}
 }
 
+// A weakened edit that loses more than one mutant names the first confirmed
+// alone and lists the other candidates as likely also lost (Q89, #549): the
+// deny confirms calc.toy:2 and still points at calc.toy:3.
+func TestTestEditRedLosingManyMutantsNamesCandidates(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	red := "test_red() {\n\tfalse\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      "add() {\n\tx=$(($1 + $2))\n\techo $x\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+	})
+
+	got := Check(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
+
+	if got.Verdict != "deny" || got.Cause != "test-weakened" || !strings.Contains(got.Reason, "likely also calc.toy:3") {
+		t.Errorf("got %+v, want deny test-weakened naming calc.toy:3 as likely also lost", got)
+	}
+}
+
 // A test edit after which the tests are red that loses one mutant (test_add
 // no longer checks add) is denied as weakened.
 func TestTestEditRedLosingOneMutantDenied(t *testing.T) {
