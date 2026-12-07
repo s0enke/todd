@@ -72,7 +72,7 @@ func Rerun(missed, was map[lang.Mutant]bool, cov lang.CoverageMap, dir string, c
 			units = append(units, u)
 		}
 	}
-	confirmed, problem := Confirmed(gone, func(lang.Mutant) []lang.Unit { return units }, caught)
+	confirmed, problem := FirstConfirmed(gone, func(lang.Mutant) []lang.Unit { return units }, caught)
 	kept := map[lang.Mutant]bool{}
 	for _, m := range confirmed {
 		kept[m] = true
