@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/ast"
+	"go/types"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -162,6 +163,14 @@ var vOrdered = time.Duration(1)
 		if got != r.want || gotOK != r.wantOK {
 			t.Errorf("%s: typeString = %q, %v; want %q, %v", r.name, got, gotOK, r.want, r.wantOK)
 		}
+	}
+
+	// An Invalid type is recorded when the checker swallows an error (#1105,
+	// roborev 111); its name "invalid type" is in no scope, so rendering it
+	// would break the schemata build. typeString must fall back.
+	invExpr, invFile := findVar(ti, "vInt")
+	if got, gotOK := typeString(types.Typ[types.Invalid], ti.pkg, invFile, invExpr); got != "" || gotOK {
+		t.Errorf("invalid type: typeString = %q, %v; want %q, false", got, gotOK, "")
 	}
 }
 

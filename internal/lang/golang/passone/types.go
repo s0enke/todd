@@ -73,17 +73,16 @@ func typeInfo(root, pkg string) (*typed, error) {
 // typeString renders t as it must be written at site and reports whether t can
 // be named there (#1105). A wrong name would make the generated schemata fail
 // to compile, so when a name is not plainly usable at the site the type falls
-// back. A basic type is its own name unless it is untyped or unsafe.Pointer; a
-// named type is its bare name when it is the universe's or the local package's
-// and that name still resolves to it at the site, and a qualified name when it
-// is an exported type of a package the file imports under a qualifier that
-// resolves to that import. Instantiated generics and composites fall back.
+// back. A basic type is nameable when its name still resolves to that universe
+// type at the site; an untyped, invalid, or unsafe.Pointer basic has no name in
+// scope and falls back. A named type is its bare name when it is the universe's
+// or the local package's and that name still resolves to it at the site, and a
+// qualified name when it is an exported type of a package the file imports under
+// a qualifier that resolves to that import. Instantiated generics and composites
+// fall back.
 func typeString(t types.Type, pkg *types.Package, file *ast.File, site ast.Node) (string, bool) {
 	switch t := types.Unalias(t).(type) {
 	case *types.Basic:
-		if t.Info()&types.IsUntyped != 0 || t.Kind() == types.UnsafePointer {
-			return "", false
-		}
 		name := t.Name()
 		if resolves(pkg, site.Pos(), name, types.Universe.Lookup(name)) {
 			return name, true
@@ -121,9 +120,15 @@ func namedString(t *types.Named, pkg *types.Package, file *ast.File, site ast.No
 	return "", false
 }
 
-// resolves reports whether name, written at pos, denotes want there (#1105): a
-// local that shadows a package-level or universe name would change its meaning.
+// resolves reports whether name, written at pos, denotes want there (#1105). A
+// want of nil is never resolved to: a name the universe does not define, such as
+// an untyped or invalid basic's, is not nameable. A local that shadows a
+// package-level or universe name would change its meaning, so it does not
+// resolve either.
 func resolves(pkg *types.Package, pos token.Pos, name string, want types.Object) bool {
+	if want == nil {
+		return false
+	}
 	_, obj := pkg.Scope().Innermost(pos).LookupParent(name, pos)
 	return obj == want
 }
