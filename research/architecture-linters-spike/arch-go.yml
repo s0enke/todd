@@ -1,0 +1,16 @@
+version: 1
+dependenciesRules:
+  - package: "**.internal.lang.golang.**"
+    shouldOnlyDependsOn:
+      internal:
+        - "**.internal.lang"
+        - "**.internal.lang.golang.**"
+        - "**.internal.runner.**"
+        - "**.internal.judge.**"
+  - package: "**.internal.lang.php.**"
+    shouldOnlyDependsOn:
+      internal:
+        - "**.internal.lang"
+        - "**.internal.lang.php.**"
+        - "**.internal.runner.**"
+        - "**.internal.judge.**"

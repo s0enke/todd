@@ -1,0 +1,31 @@
+version: "2"
+linters:
+  default: none
+  enable:
+    - depguard
+  settings:
+    depguard:
+      rules:
+        adapters:
+          list-mode: strict
+          files:
+            - "**/internal/lang/golang/**"
+            - "**/internal/lang/php/**"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/s0enke/todd/internal/lang
+            - github.com/s0enke/todd/internal/runner
+            - github.com/s0enke/todd/internal/judge
+        adapter-wiring:
+          files:
+            - "$all"
+            - "!**/cmd/todd/**"
+            - "!**/internal/lang/golang/**"
+            - "!**/internal/lang/php/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/lang/golang
+              desc: only cmd/todd wires adapters
+            - pkg: github.com/s0enke/todd/internal/lang/php
+              desc: only cmd/todd wires adapters

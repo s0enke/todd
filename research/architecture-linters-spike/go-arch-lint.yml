@@ -1,0 +1,52 @@
+version: 3
+workdir: .
+allow:
+  depOnAnyVendor: true
+  deepScan: true
+exclude:
+  - poc
+  - research
+  - research_notes
+  - reports
+excludeFiles:
+  - "^.*_test\\.go$"
+components:
+  port:     { in: internal/lang }
+  adapters: { in: [internal/lang/golang/**, internal/lang/php/**] }
+  runner:   { in: internal/runner/** }
+  judge:    { in: internal/judge/** }
+  wiring:   { in: cmd/** }
+  core:
+    in:
+      - internal/added/**
+      - internal/base/**
+      - internal/check/**
+      - internal/corpus/**
+      - internal/covcache/**
+      - internal/cycle/**
+      - internal/fixture/**
+      - internal/lost/**
+      - internal/mutation/**
+      - internal/outcomes/**
+      - internal/parsing/**
+      - internal/refactor/**
+      - internal/result/**
+      - internal/testedit/**
+      - internal/toddignore/**
+      - internal/weakened/**
+  root: { in: . }
+deps:
+  adapters:
+    mayDependOn: [port, runner, judge, adapters]
+  core:
+    mayDependOn: [port, runner, judge, core]
+  port:
+    mayDependOn: [runner, judge]
+  runner:
+    mayDependOn: [port, judge, core]
+  judge:
+    mayDependOn: [port, runner]
+  wiring:
+    anyProjectDeps: true
+  root:
+    anyProjectDeps: true
