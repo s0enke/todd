@@ -59,12 +59,22 @@ type outcome struct {
 	timedOut bool
 }
 
-// runner is the two steps run needs, as fields so a test fakes them: a
-// baseline run of the unmutated package (a problem if its tests fail), and a
-// run of one mutant returning its verdict.
+// runner is the steps run needs, as fields so a test fakes them: a baseline
+// run of the unmutated package (a problem if its tests fail), a run of one
+// mutant from its own overlay build returning its verdict, and the one-build
+// path (#1118) — a single build of the package with every switchable mutant
+// folded in, then a run of one switched mutant against that binary.
+//
+// oneBuild switches the plan's mutants into the package and builds it once; it
+// returns the numbers it switched (the rest fall back to their own build) and
+// whether the build failed (every mutant then falls back). A nil oneBuild is
+// the pre-#1118 path: no switch, every mutant built on its own. switched runs
+// one switched mutant against the one build, selected by TODD_MUTANT.
 type runner struct {
 	baseline func(pkg string) string
 	mutant   func(m mutant, e entry, pkg string) string
+	oneBuild func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
+	switched func(m mutant, pkg string) string
 }
 
 // selection is the -test.run regex for tests, empty for all of them.
@@ -123,9 +133,24 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		_ = json.Unmarshal(e, &id)
 		byID[id.ID] = e
 	}
+	// The one-build path (#1118): one build of the package with the switchable
+	// mutants folded in, then each switched mutant runs against that binary. A
+	// mutant the build did not fold in, and every mutant if the build failed,
+	// falls back to its own overlay build.
+	var switched map[int]bool
+	var buildFailed bool
+	if rr.oneBuild != nil {
+		switched, buildFailed = rr.oneBuild(plan, pkg)
+	}
+	runMutant := func(m mutant) string {
+		if !buildFailed && switched[m.N] {
+			return rr.switched(m, pkg)
+		}
+		return rr.mutant(m, byID[m.ID], pkg)
+	}
 	verdicts := make([]string, len(plan))
 	parallel(len(plan), workers, func(i int) {
-		verdicts[i] = rr.mutant(plan[i], byID[plan[i].ID], pkg)
+		verdicts[i] = runMutant(plan[i])
 	})
 	// A mutant that timed out in the queue reruns alone, in sequence, after the
 	// queue drains (#1092): one slow only under load passes now, one that hangs

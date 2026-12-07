@@ -126,6 +126,143 @@ func TestRun(t *testing.T) {
 	}
 }
 
+// On the one-build path (#1118), a clean one build runs each switched mutant
+// against that binary with its own tests and limit, not its own build: run
+// consults oneBuild, dispatches each switched mutant to switched with its full
+// plan entry, and assembles the report from those verdicts.
+func TestRunOneBuild(t *testing.T) {
+	plan := []mutant{
+		{N: 1, ID: "a", Tests: []string{"TestA"}, LimitMs: 1000},
+		{N: 2, ID: "b", Tests: []string{"TestB"}, LimitMs: 2000},
+		{N: 3, ID: "c", LimitMs: 3000},
+	}
+	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`), raw(`{"ID":"c","Diff":"dc"}`)}
+	verdicts := map[string]string{"a": "killed", "b": "escaped", "c": "errored"}
+	var mu sync.Mutex
+	ran := map[int]mutant{}
+	built := false
+	rr := runner{
+		baseline: func(string) string { return "" },
+		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
+			mu.Lock()
+			defer mu.Unlock()
+			built = true
+			sw := map[int]bool{}
+			for _, m := range p {
+				sw[m.N] = true
+			}
+			return sw, false
+		},
+		switched: func(m mutant, _ string) string {
+			mu.Lock()
+			ran[m.N] = m
+			mu.Unlock()
+			return verdicts[m.ID]
+		},
+		mutant: func(mutant, entry, string) string {
+			t.Error("a switched mutant built on its own; want it run against the one build")
+			return ""
+		},
+	}
+
+	rep, problem := run(plan, listing, "calc", 2, rr)
+
+	want := report{
+		Killed:  []entry{raw(`{"ID":"a","Diff":"da"}`)},
+		Escaped: []entry{raw(`{"ID":"b","Diff":"db"}`)},
+		Errored: []entry{raw(`{"ID":"c","Diff":"dc"}`)},
+	}
+	if problem != "" || !reflect.DeepEqual(rep, want) {
+		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+	if !built {
+		t.Error("oneBuild was not called; want the package built once")
+	}
+	for _, m := range plan {
+		got, ok := ran[m.N]
+		if !ok {
+			t.Errorf("mutant %d did not run against the one build", m.N)
+			continue
+		}
+		if !reflect.DeepEqual(got.Tests, m.Tests) || got.LimitMs != m.LimitMs {
+			t.Errorf("mutant %d ran with tests %v limit %d; want tests %v limit %d", m.N, got.Tests, got.LimitMs, m.Tests, m.LimitMs)
+		}
+	}
+}
+
+// A failed one build (#1118) falls back to a per-mutant build for every
+// mutant, with the same verdicts: oneBuild reports the build failed, so run
+// runs each mutant through its own build (mutant), never against the one
+// binary, even though every mutant was switchable.
+func TestRunOneBuildFailsBack(t *testing.T) {
+	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}
+	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`)}
+	verdicts := map[string]string{"a": "killed", "b": "escaped"}
+	rr := runner{
+		baseline: func(string) string { return "" },
+		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
+			sw := map[int]bool{}
+			for _, m := range p {
+				sw[m.N] = true
+			}
+			return sw, true // every mutant switched, but the build failed
+		},
+		switched: func(m mutant, _ string) string {
+			t.Errorf("mutant %d ran against a failed one build; want its own build", m.N)
+			return ""
+		},
+		mutant: func(m mutant, _ entry, _ string) string { return verdicts[m.ID] },
+	}
+
+	rep, problem := run(plan, listing, "calc", 2, rr)
+
+	want := report{Killed: []entry{raw(`{"ID":"a","Diff":"da"}`)}, Escaped: []entry{raw(`{"ID":"b","Diff":"db"}`)}}
+	if problem != "" || !reflect.DeepEqual(rep, want) {
+		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+}
+
+// An unswitchable mutant (#1118) the one build did not fold in runs through its
+// own build, while the switched mutants run against the one binary: run
+// dispatches each mutant by whether oneBuild switched it.
+func TestRunOneBuildUnswitchable(t *testing.T) {
+	plan := []mutant{{N: 1, ID: "sw"}, {N: 2, ID: "own"}}
+	listing := []entry{raw(`{"ID":"sw","Diff":"ds"}`), raw(`{"ID":"own","Diff":"do"}`)}
+	var mu sync.Mutex
+	viaSwitched, viaOwn := map[int]bool{}, map[int]bool{}
+	rr := runner{
+		baseline: func(string) string { return "" },
+		oneBuild: func([]mutant, string) (map[int]bool, bool) {
+			return map[int]bool{1: true}, false // only mutant 1 switched
+		},
+		switched: func(m mutant, _ string) string {
+			mu.Lock()
+			viaSwitched[m.N] = true
+			mu.Unlock()
+			return "killed"
+		},
+		mutant: func(m mutant, _ entry, _ string) string {
+			mu.Lock()
+			viaOwn[m.N] = true
+			mu.Unlock()
+			return "escaped"
+		},
+	}
+
+	rep, problem := run(plan, listing, "calc", 2, rr)
+
+	want := report{Killed: []entry{raw(`{"ID":"sw","Diff":"ds"}`)}, Escaped: []entry{raw(`{"ID":"own","Diff":"do"}`)}}
+	if problem != "" || !reflect.DeepEqual(rep, want) {
+		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+	if !viaSwitched[1] || viaOwn[1] {
+		t.Errorf("mutant 1 (switched) ran via switched=%v own=%v; want switched only", viaSwitched[1], viaOwn[1])
+	}
+	if viaSwitched[2] || !viaOwn[2] {
+		t.Errorf("mutant 2 (unswitchable) ran via switched=%v own=%v; want own only", viaSwitched[2], viaOwn[2])
+	}
+}
+
 // A mutant that times out in the queue is rerun alone after the queue drains
 // (#1092): a second timeout is a detection (killed), a pass on the rerun a
 // survival (escaped). A mutant that did not time out is not rerun.
