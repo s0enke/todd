@@ -119,3 +119,19 @@ func innermost(file *ast.File, lo, hi int, fset *token.FileSet) ast.Node {
 	})
 	return best
 }
+
+// isBool is true for a syntactically boolean expression — a comparison or
+// logical binary expression, or a negation — which the planner switches
+// without types, since its closure returns bool.
+func isBool(e ast.Expr) bool {
+	switch e := e.(type) {
+	case *ast.BinaryExpr:
+		switch e.Op {
+		case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ, token.LAND, token.LOR:
+			return true
+		}
+	case *ast.UnaryExpr:
+		return e.Op == token.NOT
+	}
+	return false
+}

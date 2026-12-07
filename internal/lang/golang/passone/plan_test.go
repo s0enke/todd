@@ -134,3 +134,34 @@ func parseFile(t *testing.T, src string) (*ast.File, *token.FileSet) {
 	}
 	return f, fset
 }
+
+// isBool is true for a syntactically boolean expression: a comparison or
+// logical binary expression, or a negation. The planner switches such an
+// expression without types, since its closure returns bool.
+func TestIsBool(t *testing.T) {
+	for _, tc := range []struct {
+		expr string
+		want bool
+	}{
+		{"a > b", true},
+		{"a == b", true},
+		{"a && b", true},
+		{"a || b", true},
+		{"!x", true},
+		{"a + b", false},
+		{"a * b", false},
+		{"x", false},
+		{"-x", false},
+		{"1", false},
+	} {
+		t.Run(tc.expr, func(t *testing.T) {
+			e, err := parser.ParseExpr(tc.expr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := isBool(e); got != tc.want {
+				t.Errorf("isBool(%q) = %v, want %v", tc.expr, got, tc.want)
+			}
+		})
+	}
+}
