@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"slices"
 	"testing"
 )
 
@@ -387,6 +388,47 @@ func TestMutantVar(t *testing.T) {
 	want := "package calc\n\nimport (\n\t\"os\"\n\t\"strconv\"\n)\n\nvar toddMutant, _ = strconv.Atoi(os.Getenv(\"TODD_MUTANT\"))\n"
 	if got != want {
 		t.Errorf("mutantVar =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// keep partitions sites into those the planner switches and those that fall
+// back. Sites are taken in source order, the earliest (start, end) first.
+// Sites at the same place share one switch and are all kept; a site that
+// overlaps a kept site at a different place cannot share the simple scheme, so
+// it falls back. The input is left in its original order.
+func TestKeep(t *testing.T) {
+	s := func(n, start, end int) *site { return &site{n: n, start: start, end: end, kind: "expr"} }
+	ns := func(ss []*site) []int {
+		out := []int{}
+		for _, x := range ss {
+			out = append(out, x.n)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name       string
+		sites      []*site
+		kept, drop []int
+	}{
+		{"disjoint", []*site{s(1, 0, 3), s(2, 5, 8)}, []int{1, 2}, []int{}},
+		{"same place grouped", []*site{s(1, 0, 3), s(2, 0, 3)}, []int{1, 2}, []int{}},
+		{"adjacent touching", []*site{s(1, 0, 3), s(2, 3, 6)}, []int{1, 2}, []int{}},
+		{"nested drops the inner", []*site{s(1, 0, 10), s(2, 2, 5)}, []int{1}, []int{2}},
+		{"same start keeps the inner", []*site{s(1, 0, 5), s(2, 0, 3)}, []int{2}, []int{1}},
+		{"same end keeps the earlier start", []*site{s(1, 0, 5), s(2, 3, 5)}, []int{1}, []int{2}},
+		{"drop between keeps", []*site{s(1, 0, 3), s(2, 1, 2), s(3, 5, 8)}, []int{1, 3}, []int{2}},
+		{"sorted into source order", []*site{s(1, 5, 8), s(2, 0, 3)}, []int{2, 1}, []int{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := ns(tc.sites)
+			kept, drop := keep(tc.sites)
+			if !slices.Equal(ns(kept), tc.kept) || !slices.Equal(ns(drop), tc.drop) {
+				t.Errorf("keep = kept %v drop %v; want kept %v drop %v", ns(kept), ns(drop), tc.kept, tc.drop)
+			}
+			if !slices.Equal(ns(tc.sites), before) {
+				t.Errorf("keep reordered its input to %v, want %v", ns(tc.sites), before)
+			}
+		})
 	}
 }
 

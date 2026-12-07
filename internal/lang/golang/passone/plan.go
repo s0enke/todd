@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"slices"
 	"strings"
 )
 
@@ -150,6 +152,31 @@ func reparsesStmt(text string) bool {
 // TODD_MUTANT the helper exports for the mutant it is running.
 func mutantVar(pkg string) string {
 	return fmt.Sprintf("package %s\n\nimport (\n\t\"os\"\n\t\"strconv\"\n)\n\nvar toddMutant, _ = strconv.Atoi(os.Getenv(\"TODD_MUTANT\"))\n", pkg)
+}
+
+// keep partitions sites into those the planner switches and those that fall
+// back. Sites are taken in source order, the earliest (start, end) first.
+// Sites at the same place share one switch and are all kept; a site that
+// overlaps a kept site at a different place cannot share the simple scheme, so
+// it falls back. Kept sites stay disjoint, so only the last one can overlap the
+// next. The input is left in its original order.
+func keep(sites []*site) (kept, dropped []*site) {
+	sorted := slices.Clone(sites)
+	slices.SortStableFunc(sorted, func(a, b *site) int {
+		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(a.end, b.end))
+	})
+	for _, s := range sorted {
+		if len(kept) > 0 {
+			last := kept[len(kept)-1]
+			samePlace := last.start == s.start && last.end == s.end
+			if !samePlace && s.start < last.end {
+				dropped = append(dropped, s)
+				continue
+			}
+		}
+		kept = append(kept, s)
+	}
+	return kept, dropped
 }
 
 // siteOf is the switch site for the mutant numbered n, whose overlay is mut
