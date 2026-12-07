@@ -77,8 +77,11 @@ type diffListing struct {
 	d lang.DiffMutantLister
 }
 
-func (l diffListing) Mutation(dir string, _ []string) ([]string, string) {
+func (l diffListing) Mutation(dir string, funcs []string) ([]string, string) {
 	argv, report := l.d.DiffMutantList(dir)
+	if f, ok := l.d.(lang.FuncsDiffMutantLister); ok {
+		argv, report = f.DiffMutantListOf(dir, funcs)
+	}
 	return runner.BaseRepo(argv), report
 }
 

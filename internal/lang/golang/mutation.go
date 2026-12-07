@@ -168,6 +168,14 @@ func (Go) DiffMutantList(dir string) (argv []string, reportFile string) {
 	return []string{"sh", "-c", mutagoRun, "sh", "--exec=true", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
 }
 
+// DiffMutantListOf is DiffMutantList of the changed lines in funcs only
+// (#754, #1102): --match narrows the listing as it narrows the run, so a
+// funcs-narrowed diff run and its pass-one listing stay the same set.
+func (g Go) DiffMutantListOf(dir string, funcs []string) ([]string, string) {
+	argv, report := g.DiffMutantList(dir)
+	return matching(argv, funcs), report
+}
+
 // Parts splits a whole package's run by the checksums of its listing
 // (#980): each part's run blacklists the others' (.todd-skip).
 func (Go) Parts(listing []byte, n int) ([]map[string]string, error) {
