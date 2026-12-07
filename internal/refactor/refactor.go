@@ -236,10 +236,11 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	return judge.RefactorLost(detected, kept)
 }
 
-// rerunLost is lost.Rerun through todd's own runs on root (#410): the
-// mutants a test edit lost run again with the package's tests, as mutago
-// counts a timeout as a kill. A map todd can't build is its problem: with
-// no tests to run, every mutant would stay lost (#960).
+// rerunLost confirms the mutants a test edit lost through todd's own runs on
+// root (#410): lost.Gone picks the lost mutants and the package's units from
+// the map, and mutation.ConfirmLost reruns them, as mutago counts a timeout
+// as a kill. A map todd can't build is its problem: with no tests to run,
+// every mutant would stay lost (#960).
 func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
 	cov, problem := runner.UnitsMap(l, c, root, nil)
 	if problem != "" {
