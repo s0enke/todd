@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -33,6 +34,15 @@ func List(l lang.Language, c runner.Config, root string, files map[string]string
 // (#335; Q56 times only the test binary, these runs build it too): a
 // mutant that hangs times out, which counts as Caught.
 func Caught(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	return caughtWith(l, c, root, files, mutants, units, nil, nil)
+}
+
+// caughtWith is Caught with an optional per-unit-set limit cache. A
+// confirmation (Confirming) runs the lost one at a time (lost.FirstConfirmed),
+// so a cache lets it time each unit set once and reuse that limit instead of
+// timing the same set for every mutant (#549). A nil cache times every call,
+// as a plain Caught does.
+func caughtWith(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, string) {
 	out := make([]bool, len(mutants))
 	if len(mutants) == 0 {
 		return out, ""
@@ -47,9 +57,7 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 			}
 		}
 	}
-	start := time.Now()
-	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
-	c.TestTimeout = runner.Limit(time.Since(start))
+	c.TestTimeout = confirmLimit(l, c, root, files, all, timed, mu)
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
@@ -80,12 +88,41 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	return out, ""
 }
 
+// confirmLimit times the unmutated run of all and returns twice it plus 10 s
+// (#335), the limit a mutant's run stops at. With a cache it times a unit set
+// once and reuses that limit (#549); the mutex guards the map, which several
+// callers may reach.
+func confirmLimit(l lang.Language, c runner.Config, root string, files map[string]string, all []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) time.Duration {
+	var key string
+	if mu != nil {
+		key = fmt.Sprintf("%v", all)
+		mu.Lock()
+		d, ok := timed[key]
+		mu.Unlock()
+		if ok {
+			return d
+		}
+	}
+	start := time.Now()
+	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
+	d := runner.Limit(time.Since(start))
+	if mu != nil {
+		mu.Lock()
+		timed[key] = d
+		mu.Unlock()
+	}
+	return d
+}
+
 // Confirming is Caught as a confirmation run (Q89, #549), for
-// lost.Confirmed: alone, past the outcome store.
+// lost.FirstConfirmed: alone, past the outcome store, timing each unit set
+// once across the one-at-a-time runs.
 func Confirming(l lang.Language, c runner.Config, root string, files map[string]string) func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	c.Confirm = true
+	timed := map[string]time.Duration{}
+	var mu sync.Mutex
 	return func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return Caught(l, c, root, files, ms, units)
+		return caughtWith(l, c, root, files, ms, units, timed, &mu)
 	}
 }
 
