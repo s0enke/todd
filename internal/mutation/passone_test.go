@@ -132,10 +132,9 @@ func TestSetPassOneAllStoredUsesWrapper(t *testing.T) {
 	}
 }
 
-// A plain passOner with a preamble but PassOne off stays on the wrapper
-// (#1090): the c.PassOne conjunct of the gate keeps it off, not plain, which
-// is true here. Off's sibling test uses a wrapping mutator, so there plain is
-// already false and does not pin c.PassOne.
+// A passOner with a preamble but PassOne off stays on the wrapper (#1090): the
+// c.PassOne conjunct of the gate keeps it off. The sibling GateNeedsPassOner
+// test holds c.PassOne on, so between them each of the two conjuncts is pinned.
 func TestSetPassOneGateNeedsPassOne(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
@@ -152,10 +151,8 @@ func TestSetPassOneGateNeedsPassOne(t *testing.T) {
 	}
 }
 
-// A plain mutator that is not a passOner stays on the wrapper with a preamble
-// and PassOne on (#1090): the isPassOner conjunct keeps it off. The sibling
-// non-passOner test uses a wrapping mutator, so there plain is already false
-// and does not pin isPassOner.
+// A mutator that is not a passOner stays on the wrapper with a preamble and
+// PassOne on (#1090): the isPassOner conjunct of the gate keeps it off.
 func TestSetPassOneGateNeedsPassOner(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
@@ -218,25 +215,25 @@ func TestSetPassOneResolvesErrored(t *testing.T) {
 	}
 }
 
-// A selecting mutator restricts the run to the changed lines' mutants and to
-// their covering tests (#361, #497); the helper reproduces neither yet, so a
-// selecting mutator stays on the wrapper even with PassOne on (#1090). The
-// helper here would error if the sub-path ran it.
-func TestSetPassOneSelectingUsesWrapper(t *testing.T) {
+// A selecting mutator now reaches the helper with PassOne on (#1102): the type
+// gate is gone, so the sub-path runs l's pass one, not the wrapper's pick. The
+// helper's survivor is the set; the pick, consulted only for the listing and a
+// selection it does not carry here, does not run.
+func TestSetPassOneSelectingRunsTheHelper(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
-	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
+	l := preparingPassOne{base, resolveRun{script: "printf 'e helper\\nk k1\\n' > report"}}
 	tool := Selecting(l, func(string, []string) lang.Language {
-		return resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}
+		return resolveRun{script: "printf 'e wrapper\\n' > report"}
 	})
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
 	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
 
-	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
-		t.Errorf("set %v, problem %q; want the wrapper's survivor e1, the helper not run", setIDs(set), problem)
+	if problem != "" || !slices.Equal(setIDs(set), []string{"helper"}) {
+		t.Errorf("set %v, problem %q; want the helper's survivor, not the wrapper's", setIDs(set), problem)
 	}
 }
 
@@ -321,23 +318,61 @@ func TestSetPassOneKeyHasFingerprint(t *testing.T) {
 	}
 }
 
-// A TestsRunning mutator runs each mutant against only the tests that cover it,
-// under its own limit (#497, #1066); the helper reproduces neither yet, so it
-// stays on the wrapper even with PassOne on (#1090). The helper here would
-// error if the sub-path ran it.
-func TestSetPassOneTestsRunningUsesWrapper(t *testing.T) {
+// selectingRun is a resolveRun that also takes a selection (#1102): WithSelection
+// rewrites its script to report an id built from the tests and the limit, so a
+// run shows the selection reached the helper. Its own fake, embedding resolveRun.
+type selectingRun struct {
+	resolveRun
+}
+
+func (r selectingRun) WithSelection(tests []string, limit time.Duration) lang.Language {
+	r.script = "printf 'e " + strings.Join(tests, "+") + "-" + limit.String() + "\\n' > report"
+	return r
+}
+
+// A TestsRunning mutator now reaches the helper with PassOne on (#1102), with
+// the tests and limit it carries handed to the helper's run (#497, #1066): the
+// helper's survivor names them, so the selection reached it, not the wrapper.
+func TestSetPassOneTestsRunningRunsTheHelper(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
-	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
-	tool := Running(testsRunning{script: "printf 'e e1\\nk k1\\n' > report"}, nil, time.Second)
+	l := preparingPassOne{base, selectingRun{resolveRun{script: "printf 'e all\\n' > report"}}}
+	tool := Running(testsRunning{script: "printf 'e wrapper\\n' > report"}, []string{"TestX"}, time.Second)
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
 	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
 
-	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
-		t.Errorf("set %v, problem %q; want the wrapper's survivor e1, the helper not run", setIDs(set), problem)
+	if problem != "" || !slices.Equal(setIDs(set), []string{"TestX-1s"}) {
+		t.Errorf("set %v, problem %q; want the helper's survivor TestX-1s, the selection applied", setIDs(set), problem)
+	}
+}
+
+// The helper's store key is the mutator's own mutation argv (#1102): a plain run
+// and a test-selecting run of the same package, l and files share no stored
+// report, because their argvs differ. The plain run stores first; the selecting
+// run, keyed on its own argv, misses it and runs its own helper with the
+// selection, not the plain run's report. Keyed on l's argv, as before #1102, it
+// would have taken it.
+func TestSetPassOneKeyIsTheMutatorsArgv(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := preparingPassOne{base, selectingRun{resolveRun{script: "printf 'e plain\\n' > report"}}}
+	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
+	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+
+	if _, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+		t.Fatal(problem) // the plain run stores "e plain" under l's own argv
+	}
+	tool := Running(testsRunning{script: "printf 'e wrapper\\n' > report"}, []string{"TestX"}, time.Second)
+
+	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	if problem != "" || !slices.Equal(setIDs(set), []string{"TestX-1s"}) {
+		t.Errorf("set %v, problem %q; want TestX-1s — the selecting run misses the plain run's report and runs its own", setIDs(set), problem)
 	}
 }
 

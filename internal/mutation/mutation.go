@@ -128,23 +128,27 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		shards = slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
 	}
 	po, isPassOner := l.(passOner)
-	// The helper reproduces l's own run: its full listing, every test. A mutator
-	// that wraps l — diff mode (#361) or test selection (#497) — runs a
-	// different set, which the helper does not reproduce yet, so the helper is
-	// taken only when the mutator is l's own type (#1090). The wrapped paths
-	// wait for the diff-mode helper (#1102).
-	plain := fmt.Sprintf("%T", mutator) == fmt.Sprintf("%T", l)
-	eligible := isPassOner && c.PassOne && plain
+	// The helper reproduces the mutator's run (#1090): its mutants and its tests.
+	// A mutator that wraps l — diff mode (#361) or test selection (#497) —
+	// restricts both; passOneSetup takes the restricted listing and the selection
+	// from it, so the helper runs exactly that set (#1102).
+	eligible := isPassOner && c.PassOne
+	listingMut := lang.Language(listing{l})
+	var selTests []string
+	var selLimit time.Duration
+	var selected bool
 	if eligible {
 		shards = [][]string{funcs} // the helper is one run of the whole package, so one store key (#1099)
+		listingMut, selTests, selLimit, selected = passOneSetup(l, mutator, pkg, funcs)
 	}
 	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
 			if eligible {
-				// l's own mutation argv carries pkg and funcs, so two packages do
-				// not collide; the suffix keeps the helper's report apart from the
+				// The mutator's own argv carries pkg and funcs and tells a plain run
+				// from a diff-mode / test-selecting one (#1102), so they do not
+				// collide; the suffix keeps the helper's report apart from the
 				// wrapper's and, with the fingerprint, from an older helper's (#1099).
-				argv, _ := l.Mutation(pkg, funcs)
+				argv, _ := mutator.Mutation(pkg, funcs)
 				suffix := "pass-one helper"
 				if f, ok := l.(passOneFingerprinter); ok {
 					suffix += " " + f.PassOneFingerprint()
@@ -176,11 +180,12 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	var parts []map[string]string
 	var listingBytes []byte
 	if parted && run != nil { // a part to run: the listing splits them
-		// The listing is l's own, so in diff mode it lists every mutant of
-		// funcs, more than the run: an extra checksum only skips a mutant
-		// the run would not run anyway (#1042).
+		// The listing is the mutator's restricted one (its whole package, or a
+		// diff run's changed lines): in diff mode it lists every mutant of funcs,
+		// more than the run, so an extra checksum only skips a mutant the run
+		// would not run anyway (#1042, #1102).
 		var problem string
-		listingBytes, problem = Report(l, listing{l}, c, root, pkg, files, funcs)
+		listingBytes, problem = Report(l, listingMut, c, root, pkg, files, funcs)
 		if problem != "" {
 			return nil, problem
 		}
@@ -201,7 +206,11 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
 	if passOne {
 		_, t0, _ := l.(lang.Preparer).Prepare(pre)
-		b, problem := Report(l, po.PassOne(listingBytes, t0, root, files, true), c, root, pkg, files, funcs)
+		h := po.PassOne(listingBytes, t0, root, files, true)
+		if selected {
+			h = h.(passOneSelector).WithSelection(selTests, selLimit)
+		}
+		b, problem := Report(l, h, c, root, pkg, files, funcs)
 		if problem == "" {
 			if rr, ok := po.(passOneRerunner); ok {
 				c.LogLine("pass 1 reruns", "package", pkg, "reruns", rr.PassOneReruns(b))
@@ -314,6 +323,13 @@ type passOneRerunner interface {
 // not reused.
 type passOneFingerprinter interface {
 	PassOneFingerprint() string
+}
+
+// A passOner helper that can run each mutant against only a selection of tests
+// under a set limit (#1102, #497); Set hands it the selection a diff-mode /
+// test-selecting mutator carries, else the helper runs all the package's tests.
+type passOneSelector interface {
+	WithSelection(tests []string, limit time.Duration) lang.Language
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a
@@ -776,4 +792,25 @@ func (l running) Listing() lang.Language {
 // resolve is the mutator selecting picks for the package's funcs (#497).
 func (s selecting) resolve(pkg string, funcs []string) lang.Language {
 	return s.pick(pkg, funcs)
+}
+
+// passOneSetup is what the pass-one helper runs for mutator (#1102): the listing
+// mutator whose report lists exactly the run's mutants — l's whole package, or a
+// diff-mode run's changed lines in its base repo — and, when the mutator selects
+// tests, the tests and the limit to run each mutant under (selected true). A
+// selecting mutator is resolved to the mutator it picks for pkg's funcs first.
+func passOneSetup(l, mutator lang.Language, pkg string, funcs []string) (listingMut lang.Language, tests []string, limit time.Duration, selected bool) {
+	picked := mutator
+	if pk, ok := mutator.(picking); ok {
+		picked = pk.resolve(pkg, funcs)
+	}
+	listingMut = listing{l}
+	if lm, ok := picked.(listingMutator); ok {
+		listingMut = lm.Listing()
+	}
+	if sr, ok := picked.(selectedRun); ok {
+		tests, limit = sr.SelectedRun()
+		selected = true
+	}
+	return listingMut, tests, limit, selected
 }
