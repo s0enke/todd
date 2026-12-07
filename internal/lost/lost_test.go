@@ -57,8 +57,8 @@ func TestConfirmedRerunProblem(t *testing.T) {
 
 // The lost mutants of a test edit, detected before it (was) and missed after
 // it, run again with the tests of the edited package from the coverage map,
-// as the mutation tool ran them; the others don't run. Here a catches again,
-// b does not, c was detected before but not missed, d missed but never
+// as the mutation tool ran them; the others don't run. Here b catches again,
+// a does not, c was detected before but not missed, d missed but never
 // detected.
 func TestRerunLostWithPackageTests(t *testing.T) {
 	a := lang.Mutant{File: "calc/calc.go", Line: 4, Mutator: "statement/remove"}
@@ -79,13 +79,13 @@ func TestRerunLostWithPackageTests(t *testing.T) {
 			for _, u := range units(m) {
 				tests = append(tests, u.Test)
 			}
-			hit[i] = m == a
+			hit[i] = m == b
 		}
 		return hit, ""
 	})
 
-	if problem != "" || len(got) != 1 || !got[a] {
-		t.Errorf("lost %v, problem %q; want only %v", got, problem, a)
+	if problem != "" || len(got) != 1 || !got[b] {
+		t.Errorf("lost %v, problem %q; want only %v", got, problem, b)
 	}
 	if len(ran) != 2 || !ran[a] || !ran[b] {
 		t.Errorf("ran %v again, want only the lost %v and %v", ran, a, b)
