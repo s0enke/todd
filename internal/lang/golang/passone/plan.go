@@ -145,6 +145,26 @@ func reparsesStmt(text string) bool {
 	return err == nil
 }
 
+// siteOf is the switch site for the mutant numbered n, whose overlay is mut
+// against the original orig, parsed as file: the innermost original node that
+// holds the byte change, classified. The second return is the reason the mutant
+// is not switchable, for the fallback metrics.
+func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site, string) {
+	p, s := trim(orig, mut)
+	node := innermost(file, p, len(orig)-s, fset)
+	if node == nil {
+		return nil, "no node holds the change"
+	}
+	off := func(pos token.Pos) int { return fset.Position(pos).Offset }
+	lo, hi := off(node.Pos()), off(node.End())
+	mutated := string(mut[lo : hi+len(mut)-len(orig)])
+	kind, typ, reason := classify(file, node, mutated)
+	if reason != "" {
+		return nil, reason
+	}
+	return &site{n: n, kind: kind, start: lo, end: hi, mutated: mutated, typ: typ}, ""
+}
+
 // classify is the switch kind and closure type for an original node with its
 // mutant text, or the reason it is not switchable. An expression switches as
 // bool when it re-parses and the first cut can read it as bool; a plain

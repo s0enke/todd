@@ -318,6 +318,67 @@ func TestClassify(t *testing.T) {
 	}
 }
 
+// siteOf is the switch site for a mutant whose overlay is mut against the
+// original orig, parsed as file: the innermost original node that holds the
+// byte change, classified. A comparison change is an expression site, c++
+// turned into an assignment a statement site; a change under no node, a
+// non-boolean expression, or an unswitchable statement is a fallback with its
+// reason.
+func TestSiteOf(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		orig, mut string
+		n         int
+		want      *site // nil for a fallback
+		reason    string
+	}{
+		{
+			"comparison",
+			"package p\n\nfunc f(a, b int) bool { return a > b }\n",
+			"package p\n\nfunc f(a, b int) bool { return a >= b }\n",
+			7, &site{n: 7, kind: "expr", mutated: "a >= b", typ: "bool"}, "",
+		},
+		{
+			"increment",
+			"package p\n\nfunc f() { c := 0; c++ }\n",
+			"package p\n\nfunc f() { c := 0; _ = c }\n",
+			3, &site{n: 3, kind: "stmt", mutated: "_ = c"}, "",
+		},
+		{
+			"no node",
+			"package p\n\nvar x = 1\n",
+			"package p\n\nvar x = 1\nvar y = 2\n",
+			1, nil, "no node holds the change",
+		},
+		{
+			"non-boolean",
+			"package p\n\nfunc f(a, b int) int { return a + b }\n",
+			"package p\n\nfunc f(a, b int) int { return a - b }\n",
+			1, nil, "non-boolean expression",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, fset := parseFile(t, tc.orig)
+			got, reason := siteOf(tc.n, []byte(tc.orig), []byte(tc.mut), file, fset)
+			if reason != tc.reason {
+				t.Errorf("reason = %q, want %q", reason, tc.reason)
+			}
+			if tc.want == nil {
+				if got != nil {
+					t.Errorf("site = %+v, want nil", got)
+				}
+				return
+			}
+			if got == nil {
+				t.Fatalf("site = nil, want %+v", tc.want)
+			}
+			if got.n != tc.want.n || got.kind != tc.want.kind || got.mutated != tc.want.mutated || got.typ != tc.want.typ {
+				t.Errorf("site = %+v, want n=%d kind=%q mutated=%q typ=%q", got, tc.want.n, tc.want.kind, tc.want.mutated, tc.want.typ)
+			}
+		})
+	}
+}
+
 // first is the first node of type T in f, in source order, for the AST tests.
 func first[T ast.Node](f *ast.File) T {
 	var found T
