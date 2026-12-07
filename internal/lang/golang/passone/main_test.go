@@ -419,11 +419,11 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 		// return fast once the marker exists (Slow still returns 1, so TestSlow
 		// never detects it, it only times out once).
 		".todd-passone/overlays/1.go":   "package calc\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i-- {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int { return 1 }\n",
-		".todd-passone/overlays/2.go":   "package calc\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i++ {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int {\n\tif _, err := os.Stat(\"slow.marker\"); err != nil {\n\t\t_ = os.WriteFile(\"slow.marker\", nil, 0o644)\n\t\ttime.Sleep(2 * time.Second)\n\t}\n\treturn 1\n}\n",
+		".todd-passone/overlays/2.go":   "package calc\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i++ {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int {\n\tif _, err := os.Stat(\"slow.marker\"); err != nil {\n\t\t_ = os.WriteFile(\"slow.marker\", nil, 0o644)\n\t\ttime.Sleep(4 * time.Second)\n\t}\n\treturn 1\n}\n",
 		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
 		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
 		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
-		".todd-passone/plan.json":       `[{"n":1,"mutant":"loop","limit_ms":300},{"n":2,"mutant":"slow","limit_ms":300}]`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"loop","limit_ms":1000},{"n":2,"mutant":"slow","limit_ms":1000}]`,
 		".todd-passone/listing.json":    `[{"ID":"loop","Diff":"d1"},{"ID":"slow","Diff":"d2"}]`,
 	}
 	for name, content := range files {
