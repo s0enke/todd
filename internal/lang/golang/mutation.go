@@ -161,6 +161,13 @@ func (Go) MutantList(dir string, funcs []string) (argv []string, reportFile stri
 	return mutagoArgv(dir, funcs, "--exec=true"), "report.json"
 }
 
+// DiffMutantList is MutantList of only the lines `git diff HEAD` changes
+// (#361), listed in the base repo runner.BaseRepo builds, so mutago filters
+// to the diff and the pass-one helper runs exactly that set (#1102).
+func (Go) DiffMutantList(dir string) (argv []string, reportFile string) {
+	return []string{"sh", "-c", mutagoRun, "sh", "--exec=true", "--git-diff-lines", "--git-diff-base=HEAD", "./" + filepath.ToSlash(dir)}, "report.json"
+}
+
 // Parts splits a whole package's run by the checksums of its listing
 // (#980): each part's run blacklists the others' (.todd-skip).
 func (Go) Parts(listing []byte, n int) ([]map[string]string, error) {
