@@ -143,6 +143,16 @@ type DiffMutantLister interface {
 	DiffMutantList(dir string) (argv []string, report string)
 }
 
+// FuncsDiffMutantLister is a DiffMutantLister whose listing can also narrow to
+// some functions, as FuncsDiffMutator narrows the run (#754, #1102): the
+// pass-one helper lists only the mutants the diff run of funcs would run, so a
+// funcs-narrowed run and its listing stay the same set. nil funcs is the whole
+// diff.
+type FuncsDiffMutantLister interface {
+	// DiffMutantListOf is DiffMutantList of the changed lines in funcs only.
+	DiffMutantListOf(dir string, funcs []string) (argv []string, report string)
+}
+
 // FuncsDiffMutator is a DiffMutator whose diff mode can also narrow to some
 // functions (#754): a shard of the functions holding a package's changed
 // lines. nil funcs is the diff mode of the whole package.
