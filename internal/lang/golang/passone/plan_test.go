@@ -1,6 +1,12 @@
 package main
 
-import "testing"
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"testing"
+)
 
 // render wraps each mutant's site in a run-time switch on toddMutant, keeping
 // the original as the default. An expression site becomes a called closure
@@ -95,4 +101,36 @@ func TestTrim(t *testing.T) {
 			}
 		})
 	}
+}
+
+// innermost is the smallest node of the original file whose byte range holds
+// the whole changed range [lo, hi): a comparison's operator change lands on
+// the binary expression, a literal's change on the literal, and c++ turned
+// into an assignment on the increment statement.
+func TestInnermost(t *testing.T) {
+	for _, tc := range []struct{ name, orig, mut, want string }{
+		{"comparison", "package p\n\nfunc f(a, b int) bool { return a > b }\n", "package p\n\nfunc f(a, b int) bool { return a >= b }\n", "*ast.BinaryExpr"},
+		{"literal", "package p\n\nfunc f() int { return 1 }\n", "package p\n\nfunc f() int { return 2 }\n", "*ast.BasicLit"},
+		{"increment", "package p\n\nfunc f() { c := 0; c++ }\n", "package p\n\nfunc f() { c := 0; _ = c }\n", "*ast.IncDecStmt"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, fset := parseFile(t, tc.orig)
+			p, s := trim([]byte(tc.orig), []byte(tc.mut))
+			got := fmt.Sprintf("%T", innermost(f, p, len(tc.orig)-s, fset))
+			if got != tc.want {
+				t.Errorf("innermost = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// parseFile is src parsed, with its file set for byte offsets.
+func parseFile(t *testing.T, src string) (*ast.File, *token.FileSet) {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f, fset
 }

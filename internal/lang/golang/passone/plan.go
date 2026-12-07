@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"go/ast"
+	"go/token"
 	"strings"
 )
 
@@ -100,4 +102,20 @@ func trim(a, b []byte) (p, s int) {
 		s++
 	}
 	return p, s
+}
+
+// innermost is the smallest node of file whose byte range [off(Pos), off(End))
+// holds the whole changed range [lo, hi), or nil if none does. The walk keeps
+// the last holder it meets, which is the deepest, since a child is visited
+// after its parent and a node holds the range only if it contains it.
+func innermost(file *ast.File, lo, hi int, fset *token.FileSet) ast.Node {
+	off := func(p token.Pos) int { return fset.Position(p).Offset }
+	var best ast.Node
+	ast.Inspect(file, func(n ast.Node) bool {
+		if n != nil && off(n.Pos()) <= lo && off(n.End()) >= hi {
+			best = n
+		}
+		return true
+	})
+	return best
 }
