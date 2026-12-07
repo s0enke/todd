@@ -729,3 +729,51 @@ type running struct {
 func (l running) Mutation(dir string, funcs []string) ([]string, string) {
 	return l.t.TestsMutation(dir, funcs, l.tests, l.limit)
 }
+
+// listingMutator is a mutator that lists exactly its run's mutants: a diff-mode
+// run lists only the changed lines, in its base repo (#1102). The pass-one
+// helper lists its set with Listing; a mutator without it lists l's whole
+// package (listing{l}).
+type listingMutator interface {
+	Listing() lang.Language
+}
+
+// selectedRun is a mutator that runs each mutant against only some tests under a
+// limit it carries (#497, #1066); the pass-one helper puts the same tests and
+// limit on every plan entry. A mutator without it runs all the package's tests
+// at Plan's limit from t0.
+type selectedRun interface {
+	SelectedRun() (tests []string, limit time.Duration)
+}
+
+// picking is a mutator that picks a concrete mutator for a package's funcs
+// (selecting, #497); Set resolves it before asking the picked mutator for the
+// helper's listing and selected run.
+type picking interface {
+	resolve(pkg string, funcs []string) lang.Language
+}
+
+var (
+	_ listingMutator = running{}
+	_ selectedRun    = running{}
+	_ picking        = selecting{}
+)
+
+// SelectedRun is the tests and limit the running wrapper carries (#497, #1066).
+func (l running) SelectedRun() ([]string, time.Duration) {
+	return l.tests, l.limit
+}
+
+// Listing lists through the mutator running wraps: its diff listing when it
+// lists one (#1102), else l's whole package.
+func (l running) Listing() lang.Language {
+	if lm, ok := l.Language.(listingMutator); ok {
+		return lm.Listing()
+	}
+	return listing{l.Language}
+}
+
+// resolve is the mutator selecting picks for the package's funcs (#497).
+func (s selecting) resolve(pkg string, funcs []string) lang.Language {
+	return s.pick(pkg, funcs)
+}
