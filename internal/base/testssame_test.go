@@ -46,3 +46,41 @@ func TestRecordTestsSame(t *testing.T) {
 		})
 	}
 }
+
+// The production is the last green's when no production file differs from the
+// record's (#1104): changed, new or gone, as Changed counts them. A changed
+// test file doesn't count. It is the production side of TestsSame.
+func TestRecordProdSame(t *testing.T) {
+	committed := map[string]string{"calc.toy": add, "calc_test.toy": tested}
+	for _, tc := range []struct {
+		name string
+		disk func(t *testing.T, root string)
+		want bool
+	}{
+		{"the record's tree", func(*testing.T, string) {}, true},
+		{"a test file changed", func(t *testing.T, root string) {
+			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tested+"test_more() {\n\tadd 1 1\n}\n")
+		}, true},
+		{"a production file changed", func(t *testing.T, root string) {
+			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
+		}, false},
+		{"a new production file", func(t *testing.T, root string) {
+			fixture.WriteFile(t, filepath.Join(root, "more.toy"), add)
+		}, false},
+		{"a recorded production file is gone", func(t *testing.T, root string) {
+			if err := os.Remove(filepath.Join(root, "calc.toy")); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := fixture.Committed(t, committed)
+			r, _ := Next(toy.Toy{}, Record{}, committed, Step{Allowed: true, Green: true, Judged: true})
+			tc.disk(t, root)
+
+			if got := r.ProdSame(toy.Toy{}, root); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

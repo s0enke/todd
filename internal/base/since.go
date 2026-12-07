@@ -85,6 +85,24 @@ func TestsSame(l Classifier, b cycle.Base, root string) bool {
 	return true
 }
 
+// ProdSame says whether root's production files are the record's: none of them
+// differs from it, as Changed counts them (#1104). It is the production side of
+// TestsSame.
+func (r Record) ProdSame(l Classifier, root string) bool {
+	return ProdSame(l, r, root)
+}
+
+// ProdSame says whether root's production files are those of b, the base Since
+// picks: none of them is in b's Changed (#1104).
+func ProdSame(l Classifier, b cycle.Base, root string) bool {
+	for _, name := range b.Changed(root) {
+		if l.Classify(name) == lang.Production {
+			return false
+		}
+	}
+	return true
+}
+
 // listed are the files of root that git tracks or does not ignore,
 // .toddignore's left out (Q78, #1082), slash-separated; without git: none.
 func listed(root string) []string {

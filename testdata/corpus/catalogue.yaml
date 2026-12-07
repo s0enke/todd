@@ -796,3 +796,22 @@ removal/two-test-files-weakens:
   steps:
     - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
     - {kind: edit, does: delete the broken test in the first test file, expect: deny, cause: test-weakened, after: red}
+
+# Resolved (#1104, Q116): a test edit that reaches green from red or amber
+# while no production file changed since the last green is judged against the
+# last green, the mirror of a production edit from amber to green (Q107). A
+# test wrong at the start can be fixed or deleted without a maintainer
+# override; one that was green and alone caught a mutant still cannot be
+# dropped.
+
+resolved/wrong-test-fixed:
+  intent: a new test is red from a wrong expectation, not a production bug; fixing it in place reaches green, judged a refactor against the last green since no production changed (#1104)
+  steps:
+    - {kind: edit, does: add a test with a wrong expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the test's expectation, expect: allow, cause: refactor, after: green}
+
+resolved/weakens:
+  intent: a test that passed at the last green is made red, then deleted; it alone detected a mutant, so deleting it is denied even though no production changed (#1104)
+  steps:
+    - {kind: edit, does: break the only test of a function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the broken test, expect: deny, cause: test-weakened, after: red}

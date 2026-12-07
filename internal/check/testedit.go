@@ -42,6 +42,9 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 		return judge.Weakened(touched, lost)
 	}
 	after.RemovalTests = endsRemoval(l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
+	if r, ok := base.Load(root); ok {                           // production is the tree's: a test edit does not touch it (#1104)
+		after.ProdAtLastGreen = r.ProdSame(l, root)
+	}
 	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
