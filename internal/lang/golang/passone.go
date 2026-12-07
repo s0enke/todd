@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // passOneHelper is the embedded source of todd's pass-one helper (#1090),
@@ -74,9 +75,9 @@ func (Go) PassOneReruns(report []byte) int {
 
 // MutationFiles are the helper and its inputs, written into the shadow before
 // the run (#1090): the embedded helper, config for the package, the run plan at
-// t0's limit, the listing's entries carried verbatim into the report, and each
-// mutant's overlay — its source with the mutant's diff applied, numbered in
-// listing order, with the overlay JSON go's build reads to use it.
+// Q84's limit for t0, the listing's entries carried verbatim into the report,
+// and each mutant's overlay — its source with the mutant's diff applied,
+// numbered in listing order, with the overlay JSON go's build reads to use it.
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	procs := runtime.GOMAXPROCS(0)
 	cfg, _ := json.Marshal(struct {
@@ -84,7 +85,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		Workers int
 		Checked bool
 	}{pkg, procs, p.checked})
-	plan, _ := json.Marshal(mutation.Plan(p.mutants, nil, p.t0))
+	plan, _ := json.Marshal(mutation.Plan(p.mutants, nil, runner.Limit(p.t0)))
 	listing, _ := json.Marshal(p.entries)
 	out := map[string][]byte{
 		".todd-passone/main.go":      passOneHelper,
