@@ -152,6 +152,33 @@ func TestPassOneOverlaySkipsUnappliableDiff(t *testing.T) {
 	}
 }
 
+// WithSelection runs each mutant against only the selected tests, each stopped
+// after the selected limit (#1102, #497): every plan entry gets those tests and
+// that limit, in place of all the package's tests at Q84's limit for t0.
+func TestPassOneWithSelection(t *testing.T) {
+	listing := []byte(`{"killed":[` +
+		`{"ID":"m1","Diff":"d1","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":3,"MutatorName":"arithmetic/base"}},` +
+		`{"ID":"m2","Diff":"d2","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":5,"MutatorName":"numbers/incrementer"}}` +
+		`]}`)
+	sel, ok := Go{}.PassOne(listing, 2*time.Second, "", nil, true).(interface {
+		WithSelection(tests []string, limit time.Duration) lang.Language
+	})
+	if !ok {
+		t.Fatal("the pass-one helper does not take a selection")
+	}
+
+	fm := sel.WithSelection([]string{"TestX"}, 5*time.Second).(filesMutator).MutationFiles("calc", nil)
+
+	mutants := []lang.Mutant{
+		{File: "calc/calc.go", Line: 3, Mutator: "arithmetic/base", Diff: "d1", ID: "m1"},
+		{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"},
+	}
+	wantPlan, _ := json.Marshal(mutation.Plan(mutants, [][]string{{"TestX"}, {"TestX"}}, 5*time.Second))
+	if !bytes.Equal(fm[".todd-passone/plan.json"], wantPlan) {
+		t.Errorf("plan.json = %s; want every entry against TestX at 5s", fm[".todd-passone/plan.json"])
+	}
+}
+
 // filesMutator is the file-carrying part of a mutator (mutation.filesMutation),
 // here so the test can reach MutationFiles on the adapter.
 type filesMutator interface {
