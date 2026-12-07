@@ -65,6 +65,17 @@ func (p passOne) WithSelection(tests []string, limit time.Duration) lang.Languag
 	return p
 }
 
+// PassOneFor builds the pass-one helper from run (#1118): PassOne for the
+// listing and production, then, when run carries a selection, the helper's
+// selection of run.Tests at run.Limit.
+func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
+	h := g.PassOne(run.Listing, run.T0, run.Root, run.Files, run.Checked)
+	if run.Limit != 0 {
+		h = h.(passOne).WithSelection(run.Tests, run.Limit)
+	}
+	return h
+}
+
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
