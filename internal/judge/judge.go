@@ -93,6 +93,42 @@ func Weakened(tests []string, lost []lang.Mutant) Verdict {
 	return Denied("test-weakened", "after this test edit no passing test catches "+listed(lost)+", which "+strings.Join(tests, ", ")+" caught before: keep the check, or change the test once the tree is green")
 }
 
+// RefactorLost judges the lost mutants of a green -> green test edit,
+// confirmed one at a time (#549, Q89): candidates are those the tests after
+// the edit miss and detected before, confirmed the first that stood a run
+// alone. None confirmed is a refactor step.
+func RefactorLost(candidates, confirmed []lang.Mutant) Verdict {
+	if len(confirmed) == 0 {
+		return Allowed("refactor", State{Result: lang.Green})
+	}
+	return Denied("test-weakened", "after this test edit the tests no longer detect "+confirmedList(candidates, confirmed)+": keep the checks that detected these mutants")
+}
+
+// WeakenedLost denies a test edit that ends red after which no passing test
+// catches the confirmed lost mutant, which tests caught before it (Q71), and
+// names the candidates it stands for (#549).
+func WeakenedLost(tests []string, candidates, confirmed []lang.Mutant) Verdict {
+	return Denied("test-weakened", "after this test edit no passing test catches "+confirmedList(candidates, confirmed)+", which "+strings.Join(tests, ", ")+" caught before: keep the check, or change the test once the tree is green")
+}
+
+// confirmedList names the one confirmed lost mutant, then the other
+// candidates it stands for, which FirstConfirmed did not run (#549): a fix of
+// the named one is checked against all of them.
+func confirmedList(candidates, confirmed []lang.Mutant) string {
+	one := confirmed[0]
+	list := fmt.Sprintf("%s:%d %s (confirmed alone)", one.File, one.Line, one.Mutator)
+	var others []lang.Mutant
+	for _, m := range candidates {
+		if m != one {
+			others = append(others, m)
+		}
+	}
+	if len(others) > 0 {
+		list += ", likely also " + listed(others)
+	}
+	return list
+}
+
 // AddedTests judges an edit that only adds tests, which pass at once (Q58,
 // #97): kills are the mutants the new tests detect that no test detected
 // before.
