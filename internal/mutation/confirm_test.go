@@ -57,7 +57,7 @@ func TestCaughtConfirmRunsPastTheStore(t *testing.T) {
 	}
 }
 
-// Confirming is Caught as a confirmation run (Q89), for lost.Confirmed:
+// Confirming is Caught as a confirmation run (Q89), for lost.FirstConfirmed:
 // the mutant caught by chance before, and stored, is not caught.
 func TestConfirming(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
@@ -80,7 +80,7 @@ func TestConfirming(t *testing.T) {
 
 // UnitOf is the unit that detected each mutant (DetectedBy's), as a run
 // takes it; none for a mutant whose unit can't be told, so its catch
-// stands (lost.Confirmed).
+// stands (lost.FirstConfirmed).
 func TestUnitOf(t *testing.T) {
 	m, n := lang.Mutant{ID: "m"}, lang.Mutant{ID: "n"}
 	units := UnitOf(map[lang.Mutant][2]string{m: {"example.com/calc", "TestAdd"}})
