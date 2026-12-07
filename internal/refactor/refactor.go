@@ -220,7 +220,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	// A catch before the edit counts only once the unit that caught it,
 	// run alone, catches it again (#549, Q89).
 	if problem == "" {
-		kept, problem = lost.FirstConfirmed(detected, mutation.UnitOf(by), mutation.Confirming(l, c, root, sources))
+		kept, problem = mutation.ConfirmLost(l, c, root, sources, detected, mutation.UnitOf(by))
 	}
 	// The declarations the edited tests reach there (#855): lost ones deny alone.
 	var declGone, declWas map[lang.Mutant]bool
