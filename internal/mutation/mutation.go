@@ -188,6 +188,9 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		_, t0, _ := l.(lang.Preparer).Prepare(pre)
 		b, problem := Report(l, po.PassOne(listingBytes, t0, root, files, true), c, root, pkg, files, funcs)
 		if problem == "" {
+			if rr, ok := po.(passOneRerunner); ok {
+				c.LogLine("pass 1 reruns", "package", pkg, "reruns", rr.PassOneReruns(b))
+			}
 			b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
 		}
 		if problem != "" {
@@ -277,6 +280,12 @@ type filesMutation interface {
 // (or read from root) to mutate, and checked set when the preamble ran.
 type passOner interface {
 	PassOne(listing []byte, t0 time.Duration, root string, files map[string]string, checked bool) lang.Language
+}
+
+// A passOner whose helper also reports how many mutants it reran alone inside
+// the run (#1092); todd logs the count per package.
+type passOneRerunner interface {
+	PassOneReruns(report []byte) int
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a

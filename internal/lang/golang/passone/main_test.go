@@ -29,8 +29,9 @@ func TestSelection(t *testing.T) {
 
 // verdict reads a run's outcome from its ProcessState into mutago's
 // categories: a test binary that exited 0 escaped, one that exited non-zero
-// killed, and one that did not exit on its own errored (todd reruns it
-// alone), whether a signal or todd's limit ended it or it never started.
+// killed, one that todd's limit timed out is timedout (the helper reruns it
+// alone, #1092), and one that did not exit for another reason errored,
+// whether a signal ended it or it never started.
 func TestVerdict(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -41,7 +42,7 @@ func TestVerdict(t *testing.T) {
 		{"failed", outcome{exited: true, code: 1}, "killed"},
 		{"other non-zero", outcome{exited: true, code: 5}, "killed"},
 		{"signaled", outcome{signaled: true, code: -1}, "errored"},
-		{"timed out", outcome{timedOut: true}, "errored"},
+		{"timed out", outcome{timedOut: true}, "timedout"},
 		{"never started", outcome{}, "errored"},
 	} {
 		if got := verdict(c.o); got != c.want {
@@ -122,6 +123,52 @@ func TestRun(t *testing.T) {
 	}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+}
+
+// A mutant that times out in the queue is rerun alone after the queue drains
+// (#1092): a second timeout is a detection (killed), a pass on the rerun a
+// survival (escaped). A mutant that did not time out is not rerun.
+func TestRunRerunsTimeouts(t *testing.T) {
+	// fast comes first, before the timed-out mutants, so a rerun loop that
+	// breaks on the first non-timeout instead of skipping it leaves slow and
+	// loop unresolved and is caught.
+	plan := []mutant{{N: 1, ID: "fast"}, {N: 2, ID: "slow"}, {N: 3, ID: "loop"}}
+	listing := []entry{raw(`{"ID":"fast"}`), raw(`{"ID":"slow"}`), raw(`{"ID":"loop"}`)}
+	var mu sync.Mutex
+	calls := map[string]int{}
+	rr := runner{
+		baseline: func(string) string { return "" },
+		mutant: func(m mutant, _ entry, _ string) string {
+			mu.Lock()
+			calls[m.ID]++
+			n := calls[m.ID]
+			mu.Unlock()
+			switch {
+			case m.ID == "slow" && n == 1: // slow under load, passes alone
+				return "timedout"
+			case m.ID == "slow":
+				return "escaped"
+			case m.ID == "loop": // hangs even alone
+				return "timedout"
+			default:
+				return "escaped"
+			}
+		},
+	}
+
+	rep, problem := run(plan, listing, "calc", 2, rr)
+
+	want := report{
+		Killed:  []entry{raw(`{"ID":"loop"}`)},
+		Escaped: []entry{raw(`{"ID":"fast"}`), raw(`{"ID":"slow"}`)},
+		Reruns:  2, // slow and loop each rerun once
+	}
+	if problem != "" || !reflect.DeepEqual(rep, want) {
+		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+	if calls["slow"] != 2 || calls["loop"] != 2 || calls["fast"] != 1 {
+		t.Errorf("calls %v; want slow and loop rerun once each, fast not rerun", calls)
 	}
 }
 
@@ -347,6 +394,66 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 	want := report{
 		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// A mutant that times out reruns alone inside the helper (#1092): overlay 1
+// makes Loop never terminate, so its test hangs and it times out in the queue
+// and again alone — a detection (killed). Overlay 2 makes Slow sleep past the
+// limit on its first run, writing a marker first, then return fast once the
+// marker exists; the queue run times out and the rerun alone passes, so the
+// mutant escapes. The baseline is unmutated, so it does neither. The report
+// counts both reruns.
+func TestPassOneTimeoutRerun(t *testing.T) {
+	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod":            "module example.com/m\n\ngo 1.24\n",
+		"calc/calc.go":      "package calc\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i++ {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int { return 1 }\n",
+		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestLoop(t *testing.T) {\n\tif Loop(3) != 3 {\n\t\tt.Fatal(\"Loop\")\n\t}\n}\n\nfunc TestSlow(t *testing.T) {\n\tif Slow() != 1 {\n\t\tt.Fatal(\"Slow\")\n\t}\n}\n",
+		// Overlay 1 makes Loop count down so it never terminates; overlay 2 makes
+		// Slow sleep past the limit the first time, after writing a marker, then
+		// return fast once the marker exists (Slow still returns 1, so TestSlow
+		// never detects it, it only times out once).
+		".todd-passone/overlays/1.go":   "package calc\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i-- {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int { return 1 }\n",
+		".todd-passone/overlays/2.go":   "package calc\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i++ {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int {\n\tif _, err := os.Stat(\"slow.marker\"); err != nil {\n\t\t_ = os.WriteFile(\"slow.marker\", nil, 0o644)\n\t\ttime.Sleep(4 * time.Second)\n\t}\n\treturn 1\n}\n",
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"loop","limit_ms":1000},{"n":2,"mutant":"slow","limit_ms":1000}]`,
+		".todd-passone/listing.json":    `[{"ID":"loop","Diff":"d1"},{"ID":"slow","Diff":"d2"}]`,
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".todd-passone", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(dir)
+	main()
+
+	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got report
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatalf("report %q: %v", b, err)
+	}
+	want := report{
+		Killed:  []entry{raw(`{"ID":"loop","Diff":"d1"}`)},
+		Escaped: []entry{raw(`{"ID":"slow","Diff":"d2"}`)},
+		Reruns:  2,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

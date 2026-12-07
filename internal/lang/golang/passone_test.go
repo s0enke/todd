@@ -14,6 +14,18 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 )
 
+// PassOneReruns reads the helper report's rerun count, which todd logs per
+// package (#1092). A report without the field — mutago's own, on the wrapper
+// path — is zero.
+func TestPassOneReruns(t *testing.T) {
+	if got := (Go{}).PassOneReruns([]byte(`{"reruns":3,"killed":[]}`)); got != 3 {
+		t.Errorf("PassOneReruns = %d, want 3", got)
+	}
+	if got := (Go{}).PassOneReruns([]byte(`{"killed":[]}`)); got != 0 {
+		t.Errorf("PassOneReruns with no field = %d, want 0", got)
+	}
+}
+
 // PassOne's mutator runs todd's embedded helper from the shadow root and reads
 // the report the helper writes there (#1090).
 func TestPassOneMutation(t *testing.T) {

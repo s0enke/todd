@@ -1,6 +1,9 @@
 package mutation
 
 import (
+	"bytes"
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -300,4 +303,57 @@ func TestSetPassOneNonPassOnerUsesWrapper(t *testing.T) {
 	if lines := preambleRunLines(t, c.Metrics); problem != "" || len(lines) == 0 || lines[0]["path"] != "wrapper" {
 		t.Errorf("path %v, problem %q; want wrapper for a non-passOner language", lines, problem)
 	}
+}
+
+// rerunCounting is a passOner that also reports how many mutants its helper
+// reran alone (#1092), so the sub-path has a count to log. It embeds
+// preparingPassOne for the rest.
+type rerunCounting struct {
+	preparingPassOne
+	reruns int
+}
+
+func (r rerunCounting) PassOneReruns([]byte) int { return r.reruns }
+
+// On the helper path the sub-path logs a "pass 1 reruns" line with the package
+// and the count the language reports (#1092), so todd's metrics count the
+// helper's internal reruns per package.
+func TestSetPassOneLogsReruns(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := rerunCounting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, 2}
+	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
+	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+
+	if _, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+		t.Fatal(problem)
+	}
+
+	lines := metricsNamed(t, c.Metrics, "pass 1 reruns")
+	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) {
+		t.Errorf("pass 1 reruns lines = %v; want one for package . with reruns 2", lines)
+	}
+}
+
+// metricsNamed are the metrics lines of the file at path whose msg is the
+// given one.
+func metricsNamed(t *testing.T, path, msg string) []map[string]any {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []map[string]any
+	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
+		var m map[string]any
+		if err := d.Decode(&m); err != nil {
+			t.Fatal(err)
+		}
+		if m["msg"] == msg {
+			out = append(out, m)
+		}
+	}
+	return out
 }
