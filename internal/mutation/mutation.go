@@ -127,7 +127,7 @@ func Confirming(l lang.Language, c runner.Config, root string, files map[string]
 }
 
 // UnitOf is the unit that detected each mutant in by (DetectedBy's), as
-// a run takes it; none if it can't be told, so lost.Confirmed keeps the
+// a run takes it; none if it can't be told, so lost.FirstConfirmed keeps the
 // catch.
 func UnitOf(by map[lang.Mutant][2]string) func(lang.Mutant) []lang.Unit {
 	return func(m lang.Mutant) []lang.Unit {
