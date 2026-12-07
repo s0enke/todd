@@ -23,7 +23,7 @@ func TestFirstConfirmedStopsAtTheFirst(t *testing.T) {
 	m3 := lang.Mutant{File: "calc.go", Line: 12, Mutator: "statement/remove"}
 	var ran [][]lang.Mutant
 
-	got, problem := firstConfirmed([]lang.Mutant{m2, m3, m1}, oneUnit, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	got, problem := FirstConfirmed([]lang.Mutant{m2, m3, m1}, oneUnit, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		ran = append(ran, ms)
 		hit := make([]bool, len(ms))
 		for i := range hit {
@@ -51,7 +51,7 @@ func TestFirstConfirmedTriesAllWhenNoneStands(t *testing.T) {
 	mFile := lang.Mutant{File: "b.go", Line: 1, ID: "a"}
 	var ran [][]lang.Mutant
 
-	got, problem := firstConfirmed([]lang.Mutant{mFile, mTie, mID, mLine}, oneUnit, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	got, problem := FirstConfirmed([]lang.Mutant{mFile, mTie, mID, mLine}, oneUnit, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		ran = append(ran, ms)
 		return make([]bool, len(ms)), "" // none stands
 	})
@@ -78,7 +78,7 @@ func TestFirstConfirmedTakesNoUnitsMutantFirst(t *testing.T) {
 		return nil
 	}
 
-	got, problem := firstConfirmed([]lang.Mutant{withTests, noTests}, units, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	got, problem := FirstConfirmed([]lang.Mutant{withTests, noTests}, units, func(ms []lang.Mutant, _ func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		t.Error("caught ran; want a no-units mutant confirmed at zero cost")
 		return make([]bool, len(ms)), ""
 	})
@@ -93,7 +93,7 @@ func TestFirstConfirmedTakesNoUnitsMutantFirst(t *testing.T) {
 func TestFirstConfirmedRerunProblem(t *testing.T) {
 	m := lang.Mutant{File: "calc.go", Line: 4, Mutator: "statement/remove"}
 
-	got, problem := firstConfirmed([]lang.Mutant{m}, oneUnit, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	got, problem := FirstConfirmed([]lang.Mutant{m}, oneUnit, func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return nil, "todd could not run the tests"
 	})
 
