@@ -12,7 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lost"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
@@ -20,11 +19,20 @@ import (
 )
 
 // Of: for a test edit after which the tests are red (after), the tests
-// it changed that still pass (touched) and the mutants they caught before
-// that no passing test catches after it (Q71). Only the code the changed
-// tests ran before is mutated (#298); after it, a mutant meets the passing
-// tests that ran its line.
-func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, problem string) {
+// it changed that still pass (touched) and the confirmed lost mutants they
+// caught before that no passing test catches after it (Q71).
+func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
+	touched, _, confirmed, problem = OfLost(l, c, root, file, content, after)
+	return touched, confirmed, problem
+}
+
+// OfLost is Of with the lost candidates before confirmation (gone) as well as
+// the confirmed ones: the mutants the changed tests caught before that no
+// passing test catches after the edit, and, of those, the ones a run alone
+// repeats the catch of (Q89, #549). Only the code the changed tests ran before
+// is mutated (#298); after it, a mutant meets the passing tests that ran its
+// line.
+func OfLost(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests
 	was, _ := l.Tests(old)
 	now, _ := l.Tests([]byte(content)) // parses: its tests ran
@@ -57,13 +65,13 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 		maybe = maybe || !kept
 	}
 	if !maybe {
-		return nil, nil, ""
+		return nil, nil, nil, ""
 	}
 	before, timedOut, problem := runner.CoverageMap(l, c, root, nil)
 	if problem != "" && !timedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
 		if prev, _ := result.State(l, c, root, nil, false); prev.Cause == "compile-error" {
-			return nil, nil, ""
+			return nil, nil, nil, ""
 		}
 	}
 	var pkg string
@@ -87,7 +95,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 		}
 	}
 	if len(touched) == 0 {
-		return nil, nil, problem
+		return nil, nil, nil, problem
 	}
 	targets, _ := testedit.RanTargets(l, root, before, file, content)
 	ran := covcache.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
@@ -161,7 +169,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 		first, problem = mutation.Caught(l, c, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
 	}
 	if problem != "" {
-		return touched, nil, problem
+		return touched, nil, nil, problem
 	}
 	var missed []lang.Mutant
 	for i, m := range run {
@@ -171,7 +179,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 	}
 	is, problem := mutation.Caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
 	if problem != "" {
-		return touched, nil, problem
+		return touched, nil, nil, problem
 	}
 	for i, m := range missed {
 		if !is[i] {
@@ -180,6 +188,6 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 	}
 	// Each lost mutant's catch before the edit counts only once a run alone
 	// repeats it (#549, Q89): under load a test can fail by chance.
-	confirmed, confirming := lost.FirstConfirmed(gone, func(lang.Mutant) []lang.Unit { return units }, mutation.Confirming(l, c, root, nil))
-	return touched, confirmed, cmp.Or(problem, confirming)
+	confirmed, confirming := mutation.ConfirmLost(l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
+	return touched, gone, confirmed, cmp.Or(problem, confirming)
 }
