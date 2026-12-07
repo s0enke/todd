@@ -211,8 +211,12 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		if problem != "" {
 			return nil, problem
 		}
-		oc.PutReport(files, command(run[0]), b) // the helper's report, keyed as the re-check reads it (#1099)
-		return Parse(parse, b)
+		more, problem := Parse(parse, b)
+		if problem != "" {
+			return nil, problem
+		}
+		oc.PutReport(files, command(run[0]), b) // store only a report that read, keyed as the re-check reads it (Q74, #350, #1099)
+		return more, ""
 	}
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
