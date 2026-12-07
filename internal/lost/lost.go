@@ -56,6 +56,25 @@ func FirstConfirmed(lost []lang.Mutant, units func(lang.Mutant) []lang.Unit, cau
 	return nil, ""
 }
 
+// Gone are the mutants a test edit lost: those detected before it (was) and
+// missed after it, with the units of the package in dir from the coverage map
+// cov, as the mutation tool ran them.
+func Gone(missed, was map[lang.Mutant]bool, cov lang.CoverageMap, dir string) ([]lang.Mutant, []lang.Unit) {
+	var gone []lang.Mutant
+	for m := range missed {
+		if was[m] {
+			gone = append(gone, m)
+		}
+	}
+	var units []lang.Unit
+	for _, u := range cov.Units {
+		if cov.Packages[u.Package] == filepath.ToSlash(dir) {
+			units = append(units, u)
+		}
+	}
+	return gone, units
+}
+
 // Rerun confirms the mutants a test edit lost, those detected before it
 // (was) and missed after it, with the tests of the package in dir from the
 // coverage map cov, as the mutation tool ran them.
