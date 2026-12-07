@@ -127,8 +127,30 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if parted {
 		shards = slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
 	}
+	po, isPassOner := l.(passOner)
+	// The helper reproduces l's own run: its full listing, every test. A mutator
+	// that wraps l — diff mode (#361) or test selection (#497) — runs a
+	// different set, which the helper does not reproduce yet, so the helper is
+	// taken only when the mutator is l's own type (#1090). The wrapped paths
+	// wait for the diff-mode helper (#1102).
+	plain := fmt.Sprintf("%T", mutator) == fmt.Sprintf("%T", l)
+	eligible := isPassOner && c.PassOne && plain
+	if eligible {
+		shards = [][]string{funcs} // the helper is one run of the whole package, so one store key (#1099)
+	}
 	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
+			if eligible {
+				// l's own mutation argv carries pkg and funcs, so two packages do
+				// not collide; the suffix keeps the helper's report apart from the
+				// wrapper's and, with the fingerprint, from an older helper's (#1099).
+				argv, _ := l.Mutation(pkg, funcs)
+				suffix := "pass-one helper"
+				if f, ok := l.(passOneFingerprinter); ok {
+					suffix += " " + f.PassOneFingerprint()
+				}
+				return append(argv, suffix)
+			}
 			argv, _ := mutator.Mutation(pkg, shards[i])
 			if parted {
 				argv = append(argv, fmt.Sprintf("part %d/%d deal 2", i, len(shards))) // the key only; deal 2: no phantom checksum (#980)
@@ -171,14 +193,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if problem != "" {
 		return nil, problem
 	}
-	po, isPassOner := l.(passOner)
-	// The helper reproduces l's own run: its full listing, every test. A mutator
-	// that wraps l — diff mode (#361) or test selection (#497) — runs a
-	// different set, which the helper does not reproduce yet, so the helper is
-	// taken only when the mutator is l's own type (#1090). The wrapped paths
-	// wait for the diff-mode helper (#1102).
-	plain := fmt.Sprintf("%T", mutator) == fmt.Sprintf("%T", l)
-	passOne := isPassOner && c.PassOne && pre != nil && plain
+	passOne := eligible && pre != nil
 	path := "wrapper"
 	if passOne {
 		path = "helper"
@@ -196,7 +211,12 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		if problem != "" {
 			return nil, problem
 		}
-		return Parse(parse, b)
+		more, problem := Parse(parse, b)
+		if problem != "" {
+			return nil, problem
+		}
+		oc.PutReport(files, command(run[0]), b) // store only a report that read, keyed as the re-check reads it (Q74, #350, #1099)
+		return more, ""
 	}
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
@@ -286,6 +306,14 @@ type passOner interface {
 // the run (#1092); todd logs the count per package.
 type passOneRerunner interface {
 	PassOneReruns(report []byte) int
+}
+
+// A passOner that fingerprints its embedded helper source (#1099); the sub-path
+// folds the fingerprint into the helper report's store key, so a report an
+// older helper wrote, which the toolchain fingerprint does not tell apart, is
+// not reused.
+type passOneFingerprinter interface {
+	PassOneFingerprint() string
 }
 
 // Report is the report of Set's tool run: mutator's mutation run in a
