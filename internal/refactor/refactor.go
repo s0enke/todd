@@ -249,10 +249,7 @@ func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was m
 	if problem != "" {
 		return nil, problem
 	}
-	c.Confirm = true // a confirmation, alone (Q89, #549)
-	return lost.Rerun(missed, was, cov, pkg, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return mutation.Caught(l, c, root, nil, ms, units)
-	})
+	return lost.Rerun(missed, was, cov, pkg, mutation.Confirming(l, c, root, nil))
 }
 
 // packageTests names the tests in the test files of the package in dir

@@ -180,10 +180,6 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 	}
 	// Each lost mutant's catch before the edit counts only once a run alone
 	// repeats it (#549, Q89): under load a test can fail by chance.
-	confirm := c
-	confirm.Confirm = true
-	confirmed, confirming := lost.FirstConfirmed(gone, func(lang.Mutant) []lang.Unit { return units }, func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return mutation.Caught(l, confirm, root, nil, ms, units)
-	})
+	confirmed, confirming := lost.FirstConfirmed(gone, func(lang.Mutant) []lang.Unit { return units }, mutation.Confirming(l, c, root, nil))
 	return touched, confirmed, cmp.Or(problem, confirming)
 }
