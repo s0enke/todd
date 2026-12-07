@@ -13,7 +13,9 @@ import (
 // fake.
 type diffLister struct{ lang.Language }
 
-func (diffLister) Listing() lang.Language { return rerunning{argv: []string{"diff-listing"}, report: "d"} }
+func (diffLister) Listing() lang.Language {
+	return rerunning{argv: []string{"diff-listing"}, report: "d"}
+}
 
 // pkgLister is a plain mutator whose MutantList lets listing{l} fall back to it.
 type pkgLister struct{ lang.Language }
