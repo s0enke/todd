@@ -133,6 +133,13 @@ func coverageResult(l lang.Language, c runner.Config, root string, files map[str
 		r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
 		return r, cause, results, problem
 	}
+	return settle(l, c, root, files, shadow, ran)
+}
+
+// settle is a coverage run's result from the units it ran: the result of
+// each, green if none failed, else the failed units re-run plainly, since a
+// unit can fail under coverage yet pass plainly (#118).
+func settle(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, ran []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
 	results = map[[2]string]bool{}
 	var failed []lang.Unit
 	for _, u := range ran {
