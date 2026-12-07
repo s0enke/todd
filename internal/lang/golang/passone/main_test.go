@@ -400,6 +400,66 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 	}
 }
 
+// A mutant that times out reruns alone inside the helper (#1092): overlay 1
+// makes Loop never terminate, so its test hangs and it times out in the queue
+// and again alone — a detection (killed). Overlay 2 makes Slow sleep past the
+// limit on its first run, writing a marker first, then return fast once the
+// marker exists; the queue run times out and the rerun alone passes, so the
+// mutant escapes. The baseline is unmutated, so it does neither. The report
+// counts both reruns.
+func TestPassOneTimeoutRerun(t *testing.T) {
+	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod":            "module example.com/m\n\ngo 1.24\n",
+		"calc/calc.go":      "package calc\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i++ {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int { return 1 }\n",
+		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestLoop(t *testing.T) {\n\tif Loop(3) != 3 {\n\t\tt.Fatal(\"Loop\")\n\t}\n}\n\nfunc TestSlow(t *testing.T) {\n\tif Slow() != 1 {\n\t\tt.Fatal(\"Slow\")\n\t}\n}\n",
+		// Overlay 1 makes Loop count down so it never terminates; overlay 2 makes
+		// Slow sleep past the limit the first time, after writing a marker, then
+		// return fast once the marker exists (Slow still returns 1, so TestSlow
+		// never detects it, it only times out once).
+		".todd-passone/overlays/1.go":   "package calc\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i-- {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int { return 1 }\n",
+		".todd-passone/overlays/2.go":   "package calc\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i++ {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int {\n\tif _, err := os.Stat(\"slow.marker\"); err != nil {\n\t\t_ = os.WriteFile(\"slow.marker\", nil, 0o644)\n\t\ttime.Sleep(2 * time.Second)\n\t}\n\treturn 1\n}\n",
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"loop","limit_ms":300},{"n":2,"mutant":"slow","limit_ms":300}]`,
+		".todd-passone/listing.json":    `[{"ID":"loop","Diff":"d1"},{"ID":"slow","Diff":"d2"}]`,
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".todd-passone", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(dir)
+	main()
+
+	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got report
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatalf("report %q: %v", b, err)
+	}
+	want := report{
+		Killed:  []entry{raw(`{"ID":"loop","Diff":"d1"}`)},
+		Escaped: []entry{raw(`{"ID":"slow","Diff":"d2"}`)},
+		Reruns:  2,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
 // main writes a problem (a red baseline, an unusable input) to stderr and
 // exits non-zero, leaving no report; the green path stays exit-free so
 // TestPassOne can call main() in-process. Re-exec the test binary to pin it.
