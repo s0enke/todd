@@ -70,3 +70,29 @@ func TestRender(t *testing.T) {
 		})
 	}
 }
+
+// trim is the common prefix length and common suffix length of a and b, the
+// suffix capped so prefix and suffix do not overlap in either. The changed
+// range is a[p : len(a)-s] against b[p : len(b)-s]: a comparison operator
+// change trims to an empty range at the operator, a whole-token change trims
+// to nothing common, and an insertion or deletion trims to one side empty.
+func TestTrim(t *testing.T) {
+	for _, tc := range []struct {
+		name, a, b string
+		p, s       int
+	}{
+		{"operator insertion", "a > b", "a >= b", 3, 2},
+		{"whole token", "1", "2", 0, 0},
+		{"prefix consumes the shorter b", "xxx", "xx", 2, 0},
+		{"suffix capped by the shorter a", "xx", "xxx", 2, 0},
+		{"both ends common", "a>b", "a<b", 1, 1},
+		{"common suffix only", "xb", "yb", 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, s := trim([]byte(tc.a), []byte(tc.b))
+			if p != tc.p || s != tc.s {
+				t.Errorf("trim(%q, %q) = %d, %d; want %d, %d", tc.a, tc.b, p, s, tc.p, tc.s)
+			}
+		})
+	}
+}

@@ -88,3 +88,16 @@ func wrap(g *group, orig string) string {
 	}
 	return w.String()
 }
+
+// trim is the common prefix length p and common suffix length s of a and b,
+// with s capped so the prefix and suffix do not overlap in either. The
+// changed range is a[p:len(a)-s] against b[p:len(b)-s].
+func trim(a, b []byte) (p, s int) {
+	for p < len(a) && p < len(b) && a[p] == b[p] {
+		p++
+	}
+	for s < len(a)-p && s < len(b)-p && a[len(a)-1-s] == b[len(b)-1-s] {
+		s++
+	}
+	return p, s
+}
