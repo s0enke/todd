@@ -145,6 +145,13 @@ func reparsesStmt(text string) bool {
 	return err == nil
 }
 
+// mutantVar is the source of the file the planner adds to a switched package:
+// the toddMutant variable the rendered switches read, set once from the
+// TODD_MUTANT the helper exports for the mutant it is running.
+func mutantVar(pkg string) string {
+	return fmt.Sprintf("package %s\n\nimport (\n\t\"os\"\n\t\"strconv\"\n)\n\nvar toddMutant, _ = strconv.Atoi(os.Getenv(\"TODD_MUTANT\"))\n", pkg)
+}
+
 // siteOf is the switch site for the mutant numbered n, whose overlay is mut
 // against the original orig, parsed as file: the innermost original node that
 // holds the byte change, classified. The second return is the reason the mutant

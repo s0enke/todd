@@ -379,6 +379,17 @@ func TestSiteOf(t *testing.T) {
 	}
 }
 
+// mutantVar is the source of the file the planner adds to a switched package:
+// the toddMutant variable the rendered switches read, set once from the
+// TODD_MUTANT the helper exports for the mutant it is running.
+func TestMutantVar(t *testing.T) {
+	got := mutantVar("calc")
+	want := "package calc\n\nimport (\n\t\"os\"\n\t\"strconv\"\n)\n\nvar toddMutant, _ = strconv.Atoi(os.Getenv(\"TODD_MUTANT\"))\n"
+	if got != want {
+		t.Errorf("mutantVar =\n%q\nwant\n%q", got, want)
+	}
+}
+
 // first is the first node of type T in f, in source order, for the AST tests.
 func first[T ast.Node](f *ast.File) T {
 	var found T
