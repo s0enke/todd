@@ -294,12 +294,13 @@ func TestClassify(t *testing.T) {
 		return e
 	}
 	for _, tc := range []struct {
-		name       string
-		file       string
-		node       func(*ast.File) ast.Node
-		mutated    string
-		kind, typ  string
-		reason     string
+		name    string
+		file    string
+		node    func(*ast.File) ast.Node
+		mutated string
+		kind    string
+		typ     string
+		reason  string
 	}{
 		{"boolean expression", "package p\n", func(*ast.File) ast.Node { return expr("a > b") }, "a >= b", "expr", "bool", ""},
 		{"replacement not an expression", "package p\n", func(*ast.File) ast.Node { return expr("a > b") }, "a +", "", "", "replacement is not an expression"},
