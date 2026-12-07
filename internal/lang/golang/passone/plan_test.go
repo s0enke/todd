@@ -432,6 +432,74 @@ func TestKeep(t *testing.T) {
 	}
 }
 
+// switchFile is the schemata source of one production file and the mutants of
+// it that fell back: each mutant's overlay is a switch site where siteOf can
+// place it and it does not overlap a kept site; the kept sites are rendered
+// into the original, the rest fall back with their reason. A file that does not
+// parse switches nothing, and every mutant of it falls back.
+func TestSwitchFile(t *testing.T) {
+	mo := func(n int, s string) mutantOverlay { return mutantOverlay{n: n, overlay: []byte(s)} }
+	for _, tc := range []struct {
+		name     string
+		orig     string
+		mutants  []mutantOverlay
+		switched string
+		fbs      []fallback
+	}{
+		{
+			"switches a boolean expression",
+			"package c\n\nfunc f(a, b int) bool { return a > b }\n",
+			[]mutantOverlay{mo(1, "package c\n\nfunc f(a, b int) bool { return a >= b }\n")},
+			"package c\n\nfunc f(a, b int) bool { return func() bool {\nswitch toddMutant {\ncase 1:\nreturn a >= b\n}\nreturn a > b\n}() }\n",
+			nil,
+		},
+		{
+			"falls back a non-boolean expression",
+			"package c\n\nfunc f(a, b int) int { return a + b }\n",
+			[]mutantOverlay{mo(1, "package c\n\nfunc f(a, b int) int { return a - b }\n")},
+			"package c\n\nfunc f(a, b int) int { return a + b }\n",
+			[]fallback{{1, "non-boolean expression"}},
+		},
+		{
+			"switches a mutant after a fallback",
+			"package c\n\nfunc f(a, b int) bool { return a + b > 0 }\n",
+			[]mutantOverlay{
+				mo(1, "package c\n\nfunc f(a, b int) bool { return a - b > 0 }\n"),
+				mo(2, "package c\n\nfunc f(a, b int) bool { return a + b >= 0 }\n"),
+			},
+			"package c\n\nfunc f(a, b int) bool { return func() bool {\nswitch toddMutant {\ncase 2:\nreturn a + b >= 0\n}\nreturn a + b > 0\n}() }\n",
+			[]fallback{{1, "non-boolean expression"}},
+		},
+		{
+			"falls back an overlapping site",
+			"package c\n\nfunc f(a, b, c, d int) bool { return a > b && c > d }\n",
+			[]mutantOverlay{
+				mo(1, "package c\n\nfunc f(a, b, c, d int) bool { return a >= b && c > d }\n"),
+				mo(2, "package c\n\nfunc f(a, b, c, d int) bool { return a > b || c > d }\n"),
+			},
+			"package c\n\nfunc f(a, b, c, d int) bool { return func() bool {\nswitch toddMutant {\ncase 1:\nreturn a >= b\n}\nreturn a > b\n}() && c > d }\n",
+			[]fallback{{2, "overlapping site"}},
+		},
+		{
+			"falls back every mutant of an unparseable file",
+			"this is not go\n",
+			[]mutantOverlay{mo(1, "x"), mo(2, "y")},
+			"this is not go\n",
+			[]fallback{{1, "file does not parse"}, {2, "file does not parse"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			switched, fbs := switchFile([]byte(tc.orig), tc.mutants)
+			if switched != tc.switched {
+				t.Errorf("switched =\n%q\nwant\n%q", switched, tc.switched)
+			}
+			if !slices.Equal(fbs, tc.fbs) {
+				t.Errorf("fbs = %v, want %v", fbs, tc.fbs)
+			}
+		})
+	}
+}
+
 // first is the first node of type T in f, in source order, for the AST tests.
 func first[T ast.Node](f *ast.File) T {
 	var found T

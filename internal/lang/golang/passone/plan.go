@@ -154,6 +154,52 @@ func mutantVar(pkg string) string {
 	return fmt.Sprintf("package %s\n\nimport (\n\t\"os\"\n\t\"strconv\"\n)\n\nvar toddMutant, _ = strconv.Atoi(os.Getenv(\"TODD_MUTANT\"))\n", pkg)
 }
 
+// mutantOverlay is one mutant's number and the overlay of the file it mutates:
+// the file's full source with that mutant's diff applied, as core ships it.
+type mutantOverlay struct {
+	n       int
+	overlay []byte
+}
+
+// fallback is a mutant the planner did not switch into the file, by its number
+// and the reason; the helper builds it from its own overlay instead.
+type fallback struct {
+	n      int
+	reason string
+}
+
+// switchFile is the schemata source of one production file and the mutants of
+// it that fell back: each mutant's overlay is a switch site where siteOf can
+// place it and it does not overlap a kept site; the kept sites are rendered
+// into the original, the rest fall back with their reason. A file that does not
+// parse switches nothing, and every mutant of it falls back.
+func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "x.go", orig, 0)
+	if err != nil {
+		var fbs []fallback
+		for _, m := range mutants {
+			fbs = append(fbs, fallback{m.n, "file does not parse"})
+		}
+		return string(orig), fbs
+	}
+	var sites []*site
+	var fbs []fallback
+	for _, m := range mutants {
+		s, reason := siteOf(m.n, orig, m.overlay, file, fset)
+		if reason != "" {
+			fbs = append(fbs, fallback{m.n, reason})
+			continue
+		}
+		sites = append(sites, s)
+	}
+	kept, dropped := keep(sites)
+	for _, d := range dropped {
+		fbs = append(fbs, fallback{d.n, "overlapping site"})
+	}
+	return render(orig, 0, len(orig), groupsOf(kept)), fbs
+}
+
 // keep partitions sites into those the planner switches and those that fall
 // back. Sites are taken in source order, the earliest (start, end) first.
 // Sites at the same place share one switch and are all kept; a site that
