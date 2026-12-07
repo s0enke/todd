@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
 )
 
 // Plan numbers each mutant from 1 in listing order, carries its id and the
@@ -16,8 +17,8 @@ func TestPlan(t *testing.T) {
 	mutants := []lang.Mutant{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 
 	// nil tests is all the package's tests; the limit is used as given.
-	all := Plan(mutants, nil, 16*time.Second)
-	want := []PlanEntry{
+	all := passoneplan.Plan(mutants, nil, 16*time.Second)
+	want := []passoneplan.PlanEntry{
 		{N: 1, ID: "a", LimitMs: 16000},
 		{N: 2, ID: "b", LimitMs: 16000},
 		{N: 3, ID: "c", LimitMs: 16000},
@@ -27,8 +28,8 @@ func TestPlan(t *testing.T) {
 	}
 
 	// the tests per mutant are carried through, under the limit given.
-	per := Plan(mutants, [][]string{{"TestX"}, nil, {"TestY", "TestZ"}}, 12*time.Second)
-	want2 := []PlanEntry{
+	per := passoneplan.Plan(mutants, [][]string{{"TestX"}, nil, {"TestY", "TestZ"}}, 12*time.Second)
+	want2 := []passoneplan.PlanEntry{
 		{N: 1, ID: "a", Tests: []string{"TestX"}, LimitMs: 12000},
 		{N: 2, ID: "b", LimitMs: 12000},
 		{N: 3, ID: "c", Tests: []string{"TestY", "TestZ"}, LimitMs: 12000},
