@@ -245,7 +245,13 @@ func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was m
 	if problem != "" {
 		return nil, problem
 	}
-	return lost.Rerun(missed, was, cov, pkg, mutation.Confirming(l, c, root, nil))
+	gone, units := lost.Gone(missed, was, cov, pkg)
+	confirmed, problem := mutation.ConfirmLost(l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
+	kept := map[lang.Mutant]bool{}
+	for _, m := range confirmed {
+		kept[m] = true
+	}
+	return kept, problem
 }
 
 // packageTests names the tests in the test files of the package in dir
