@@ -43,6 +43,10 @@ type report struct {
 	Escaped    []entry `json:"escaped,omitempty"`
 	NotCovered []entry `json:"notCovered,omitempty"`
 	Errored    []entry `json:"errored,omitempty"`
+	// Reruns is how many mutants the helper reran alone after the queue
+	// (#1092); todd logs it per package. mutago's own report omits it, and
+	// todd's report parse ignores it, so the wrapper path is unchanged.
+	Reruns int `json:"reruns,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -72,11 +76,14 @@ func selection(tests []string) string {
 }
 
 // verdict is mutago's category for a mutant run's outcome: a test binary that
-// exited 0 escaped, one that exited non-zero killed, and one that did not exit
-// on its own errored (todd reruns it alone), whether a signal or todd's limit
-// ended it or it never started, so its run told nothing.
+// exited 0 escaped, one that exited non-zero killed, one that todd's limit
+// timed out is timedout (the helper reruns it alone, #1092), and one that did
+// not exit for another reason errored, whether a signal ended it or it never
+// started, so its run told nothing.
 func verdict(o outcome) string {
 	switch {
+	case o.timedOut:
+		return "timedout"
 	case !o.exited:
 		return "errored"
 	case o.code == 0:
@@ -120,7 +127,25 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	parallel(len(plan), workers, func(i int) {
 		verdicts[i] = rr.mutant(plan[i], byID[plan[i].ID], pkg)
 	})
-	return assemble(plan, byID, verdicts), ""
+	// A mutant that timed out in the queue reruns alone, in sequence, after the
+	// queue drains (#1092): one slow only under load passes now, one that hangs
+	// even alone times out again and is a detection (Q77, Q109). A rerun that
+	// fails is a kill; only a clean pass is a survival.
+	reruns := 0
+	for i := range plan {
+		if verdicts[i] != "timedout" {
+			continue
+		}
+		reruns++
+		if v := rr.mutant(plan[i], byID[plan[i].ID], pkg); v == "timedout" {
+			verdicts[i] = "killed"
+		} else {
+			verdicts[i] = v
+		}
+	}
+	rep := assemble(plan, byID, verdicts)
+	rep.Reruns = reruns
+	return rep, ""
 }
 
 // runBin runs bin in dir under the limit, killing the whole process group

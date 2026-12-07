@@ -29,8 +29,9 @@ func TestSelection(t *testing.T) {
 
 // verdict reads a run's outcome from its ProcessState into mutago's
 // categories: a test binary that exited 0 escaped, one that exited non-zero
-// killed, and one that did not exit on its own errored (todd reruns it
-// alone), whether a signal or todd's limit ended it or it never started.
+// killed, one that todd's limit timed out is timedout (the helper reruns it
+// alone, #1092), and one that did not exit for another reason errored,
+// whether a signal ended it or it never started.
 func TestVerdict(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -41,7 +42,7 @@ func TestVerdict(t *testing.T) {
 		{"failed", outcome{exited: true, code: 1}, "killed"},
 		{"other non-zero", outcome{exited: true, code: 5}, "killed"},
 		{"signaled", outcome{signaled: true, code: -1}, "errored"},
-		{"timed out", outcome{timedOut: true}, "errored"},
+		{"timed out", outcome{timedOut: true}, "timedout"},
 		{"never started", outcome{}, "errored"},
 	} {
 		if got := verdict(c.o); got != c.want {
@@ -122,6 +123,52 @@ func TestRun(t *testing.T) {
 	}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+}
+
+// A mutant that times out in the queue is rerun alone after the queue drains
+// (#1092): a second timeout is a detection (killed), a pass on the rerun a
+// survival (escaped). A mutant that did not time out is not rerun.
+func TestRunRerunsTimeouts(t *testing.T) {
+	// fast comes first, before the timed-out mutants, so a rerun loop that
+	// breaks on the first non-timeout instead of skipping it leaves slow and
+	// loop unresolved and is caught.
+	plan := []mutant{{N: 1, ID: "fast"}, {N: 2, ID: "slow"}, {N: 3, ID: "loop"}}
+	listing := []entry{raw(`{"ID":"fast"}`), raw(`{"ID":"slow"}`), raw(`{"ID":"loop"}`)}
+	var mu sync.Mutex
+	calls := map[string]int{}
+	rr := runner{
+		baseline: func(string) string { return "" },
+		mutant: func(m mutant, _ entry, _ string) string {
+			mu.Lock()
+			calls[m.ID]++
+			n := calls[m.ID]
+			mu.Unlock()
+			switch {
+			case m.ID == "slow" && n == 1: // slow under load, passes alone
+				return "timedout"
+			case m.ID == "slow":
+				return "escaped"
+			case m.ID == "loop": // hangs even alone
+				return "timedout"
+			default:
+				return "escaped"
+			}
+		},
+	}
+
+	rep, problem := run(plan, listing, "calc", 2, rr)
+
+	want := report{
+		Killed:  []entry{raw(`{"ID":"loop"}`)},
+		Escaped: []entry{raw(`{"ID":"fast"}`), raw(`{"ID":"slow"}`)},
+		Reruns:  2, // slow and loop each rerun once
+	}
+	if problem != "" || !reflect.DeepEqual(rep, want) {
+		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+	if calls["slow"] != 2 || calls["loop"] != 2 || calls["fast"] != 1 {
+		t.Errorf("calls %v; want slow and loop rerun once each, fast not rerun", calls)
 	}
 }
 
