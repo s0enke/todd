@@ -36,15 +36,15 @@ vuln: volume
 check: lint vuln test corpus-php
 
 # Builds todd in Docker for the host (the container's OS and architecture
-# may differ from the host's) and installs it for the Claude plugin hooks. The binary streams
-# out via stdout, so no root-owned file lands in the tree.
+# may differ from the host's) and installs it for the Claude plugin hooks.
+# The binary streams out via stdout, so no root-owned file lands in the tree.
 HOST_OS     := $(shell uname -s | tr A-Z a-z)
 HOST_ARCH   := $(subst aarch64,arm64,$(subst x86_64,amd64,$(shell uname -m)))
-# todd for the hosts poc/remote-exec/remote-hook.sh runs it on, installed as
+# todd for the remote hosts an exec prefix runs it on, installed as
 # todd-<goos>-<goarch> next to todd (empty: none)
-REMOTE_TARGETS ?= darwin-arm64
+REMOTE_TARGETS ?=
 # The guard's exec prefix: the words of TODD_EXEC before docker compose
-# (remote.sh and its host, or none). install builds the guard's image
+# (a remote prefix and its host, or none). install builds the guard's image
 # through it, once, so the guard's runs need no --build (#668).
 GUARD_PREFIX ?= $(shell set -- $$TODD_EXEC; while [ -n "$$1" ] && [ "$$1" != docker ]; do printf '%s ' "$$1"; shift; done)
 install: volume
