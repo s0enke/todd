@@ -1,0 +1,90 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+// site is one mutant's switch site: the byte range of the original file the
+// switch replaces, the mutated text for the switch's case, and, for an
+// expression site, the result type of the closure that holds the switch.
+type site struct {
+	n          int
+	kind       string // expr | stmt | block | clause
+	start, end int
+	mutated    string
+	typ        string
+}
+
+// group is the sites that share one switch: the mutants at the same place,
+// which the default (the original) is restored for.
+type group struct {
+	kind       string
+	start, end int
+	typ        string
+	sites      []*site
+}
+
+// groupsOf collects sites by their place into one group each, in source
+// order: mutants at the same place share a switch.
+func groupsOf(sites []*site) []*group {
+	byKey := map[[3]any]*group{}
+	var gs []*group
+	for _, s := range sites {
+		k := [3]any{s.kind, s.start, s.end}
+		g, ok := byKey[k]
+		if !ok {
+			g = &group{kind: s.kind, start: s.start, end: s.end, typ: s.typ}
+			byKey[k] = g
+			gs = append(gs, g)
+		}
+		g.sites = append(g.sites, s)
+	}
+	return gs
+}
+
+// render is src[a:b] with each group's place switched, the groups in source
+// order and not overlapping.
+func render(src []byte, a, b int, groups []*group) string {
+	var out strings.Builder
+	pos := a
+	for _, g := range groups {
+		out.Write(src[pos:g.start])
+		out.WriteString(wrap(g, string(src[g.start:g.end])))
+		pos = g.end
+	}
+	out.Write(src[pos:b])
+	return out.String()
+}
+
+// wrap is g's place switched on toddMutant, with orig the original text the
+// default restores. An expression becomes a called closure that returns the
+// mutated value for its case; a statement, block or clause becomes an
+// if/else chain, and a block or clause is set off by its own newlines so it
+// stays a run of statements.
+func wrap(g *group, orig string) string {
+	var w strings.Builder
+	switch g.kind {
+	case "expr":
+		fmt.Fprintf(&w, "func() %s {\nswitch toddMutant {\n", g.typ)
+		for _, s := range g.sites {
+			fmt.Fprintf(&w, "case %d:\nreturn %s\n", s.n, s.mutated)
+		}
+		fmt.Fprintf(&w, "}\nreturn %s\n}()", orig)
+	default:
+		if g.kind != "stmt" {
+			w.WriteString("\n")
+		}
+		for i, s := range g.sites {
+			if i > 0 {
+				w.WriteString(" else ")
+			}
+			fmt.Fprintf(&w, "if toddMutant == %d {\n%s\n}", s.n, s.mutated)
+		}
+		fmt.Fprintf(&w, " else {\n%s\n}", orig)
+		if g.kind != "stmt" {
+			w.WriteString("\n")
+		}
+	}
+	return w.String()
+}
