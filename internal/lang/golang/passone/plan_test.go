@@ -280,6 +280,44 @@ func TestReparsesStmt(t *testing.T) {
 	}
 }
 
+// classify is the switch kind and closure type for an original node with its
+// mutant text, or the reason it is not switchable. An expression switches as
+// bool when it re-parses and the first cut can read it as bool; a plain
+// statement switches when its text re-parses; everything else falls back.
+func TestClassify(t *testing.T) {
+	expr := func(s string) ast.Node {
+		e, err := parser.ParseExpr(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	for _, tc := range []struct {
+		name       string
+		file       string
+		node       func(*ast.File) ast.Node
+		mutated    string
+		kind, typ  string
+		reason     string
+	}{
+		{"boolean expression", "package p\n", func(*ast.File) ast.Node { return expr("a > b") }, "a >= b", "expr", "bool", ""},
+		{"replacement not an expression", "package p\n", func(*ast.File) ast.Node { return expr("a > b") }, "a +", "", "", "replacement is not an expression"},
+		{"non-boolean expression", "package p\n", func(*ast.File) ast.Node { return expr("a + b") }, "a - b", "", "", "non-boolean expression"},
+		{"switchable statement", "package p\nfunc f() { c := 0; c++ }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "_ = c", "stmt", "", ""},
+		{"unswitchable statement", "package p\nfunc f() { x := 1; _ = x }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f) }, "_ = 1", "", "", "unswitchable statement"},
+		{"replacement not a statement", "package p\nfunc f() { c := 0; c++ }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "1 +", "", "", "replacement is not a statement"},
+		{"unsupported node", "package p\n", func(*ast.File) ast.Node { return &ast.Field{} }, "x", "", "", "unsupported node"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, _ := parseFile(t, tc.file)
+			kind, typ, reason := classify(file, tc.node(file), tc.mutated)
+			if kind != tc.kind || typ != tc.typ || reason != tc.reason {
+				t.Errorf("classify = %q, %q, %q; want %q, %q, %q", kind, typ, reason, tc.kind, tc.typ, tc.reason)
+			}
+		})
+	}
+}
+
 // first is the first node of type T in f, in source order, for the AST tests.
 func first[T ast.Node](f *ast.File) T {
 	var found T

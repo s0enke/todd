@@ -145,6 +145,34 @@ func reparsesStmt(text string) bool {
 	return err == nil
 }
 
+// classify is the switch kind and closure type for an original node with its
+// mutant text, or the reason it is not switchable. An expression switches as
+// bool when it re-parses and the first cut can read it as bool; a plain
+// statement switches when its text re-parses; everything else falls back, which
+// the reason records for the fallback metrics.
+func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason string) {
+	switch node := node.(type) {
+	case ast.Expr:
+		repl, err := parser.ParseExpr(mutated)
+		if err != nil {
+			return "", "", "replacement is not an expression"
+		}
+		if !boolExpr(file, node, repl) {
+			return "", "", "non-boolean expression"
+		}
+		return "expr", "bool", ""
+	case ast.Stmt:
+		if !switchableStmt(node) {
+			return "", "", "unswitchable statement"
+		}
+		if !reparsesStmt(mutated) {
+			return "", "", "replacement is not a statement"
+		}
+		return "stmt", "", ""
+	}
+	return "", "", "unsupported node"
+}
+
 // boolExpr is the first cut's rule for switching an expression site as bool
 // without types: the original is syntactically bool, its replacement is, or the
 // language forces the site to bool. Any other expression falls back, to switch
