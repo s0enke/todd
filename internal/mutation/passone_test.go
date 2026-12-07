@@ -28,6 +28,19 @@ func (p preparingPassOne) PassOne([]byte, time.Duration, string, map[string]stri
 	return p.helper
 }
 
+func (p preparingPassOne) PassOneFor(run lang.PassOneRun) lang.Language {
+	if run.Limit != 0 {
+		return p.helper.(interface {
+			WithSelection([]string, time.Duration) lang.Language
+		}).WithSelection(run.Tests, run.Limit)
+	}
+	return p.helper
+}
+
+func (preparingPassOne) PassOneReruns([]byte) int { return 0 }
+
+func (preparingPassOne) PassOneFingerprint() string { return "fp" }
+
 // The pass-one run line says which executor ran the pass: path=wrapper for the
 // mutation tool's own run (#1090).
 func TestSetPassOnePathWrapper(t *testing.T) {
@@ -121,7 +134,7 @@ func TestSetPassOneAllStoredUsesWrapper(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := l.Mutation(".", []string{"A"})
-		return append(argv, "pass-one helper") // the helper's own key, under which the sub-path stores (#1099)
+		return append(argv, "pass-one helper fp") // the helper's own key, under which the sub-path stores (#1099)
 	}, []byte("e e1\nk k1\n")) // the one shard, stored
 
 	set, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
@@ -190,6 +203,19 @@ func (preparingPassOneResolver) Prepare([]byte) (func([]string) []string, time.D
 func (p preparingPassOneResolver) PassOne([]byte, time.Duration, string, map[string]string, bool) lang.Language {
 	return p.helper
 }
+
+func (p preparingPassOneResolver) PassOneFor(run lang.PassOneRun) lang.Language {
+	if run.Limit != 0 {
+		return p.helper.(interface {
+			WithSelection([]string, time.Duration) lang.Language
+		}).WithSelection(run.Tests, run.Limit)
+	}
+	return p.helper
+}
+
+func (preparingPassOneResolver) PassOneReruns([]byte) int { return 0 }
+
+func (preparingPassOneResolver) PassOneFingerprint() string { return "fp" }
 
 // Mutation names the report file resolving.Rerun writes to ("report"), so the
 // sub-path's rerun of the helper's errored mutant reads the file the rerun
