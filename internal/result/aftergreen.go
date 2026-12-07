@@ -46,10 +46,11 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		s.Units = results
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	case len(units) > 0 && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return slices.ContainsFunc(units, same(u)) }):
-		// None of them is left (#277): all tests say whether the project has any.
+		// None of them is left (#277): all tests say whether the project has
+		// any, and the plain run's results name the tests that failed (#1000).
 		var r lang.Result
 		var cause string
-		r, cause, _, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
+		r, cause, s.Units, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	default:
 		// A unit can fail under coverage yet pass plainly (#118): settle
