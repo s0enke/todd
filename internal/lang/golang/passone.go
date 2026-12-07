@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // passOneHelper is the embedded source of todd's pass-one helper (#1090),
@@ -38,21 +39,30 @@ type passOne struct {
 	lang.Language
 	mutants []lang.Mutant
 	entries []json.RawMessage
-	t0      time.Duration
 	root    string
 	files   map[string]string
 	checked bool
+	tests   []string      // the selected tests, nil for all the package's
+	limit   time.Duration // the per-mutant limit: Q84's for t0, or the selection's
 }
 
 // PassOne is l's pass-one helper for a run whose mutants `listing` lists, each
-// timed against t0's limit, with the production in files (or read from root for
-// a file files omits) to mutate, and checked set when todd's preamble already
-// built the package, ran its tests and self-checked the wrapper (#1090).
+// timed against Q84's limit for t0, with the production in files (or read from
+// root for a file files omits) to mutate, and checked set when todd's preamble
+// already built the package, ran its tests and self-checked the wrapper (#1090).
 func (g Go) PassOne(listing []byte, t0 time.Duration, root string, files map[string]string, checked bool) lang.Language {
 	mutants, _ := g.ParseMutation(listing)
 	var r struct{ Killed []json.RawMessage }
 	_ = json.Unmarshal(listing, &r)
-	return passOne{Language: g, mutants: mutants, entries: r.Killed, t0: t0, root: root, files: files, checked: checked}
+	return passOne{Language: g, mutants: mutants, entries: r.Killed, limit: runner.Limit(t0), root: root, files: files, checked: checked}
+}
+
+// WithSelection runs each mutant against only tests, each stopped after limit
+// (#1102, #497): the plan then gives every entry these tests and this limit, in
+// place of all the package's tests at Q84's limit for t0.
+func (p passOne) WithSelection(tests []string, limit time.Duration) lang.Language {
+	p.tests, p.limit = tests, limit
+	return p
 }
 
 // Mutation runs the embedded helper from the shadow root; it reads the report
@@ -74,9 +84,10 @@ func (Go) PassOneReruns(report []byte) int {
 
 // MutationFiles are the helper and its inputs, written into the shadow before
 // the run (#1090): the embedded helper, config for the package, the run plan at
-// t0's limit, the listing's entries carried verbatim into the report, and each
-// mutant's overlay — its source with the mutant's diff applied, numbered in
-// listing order, with the overlay JSON go's build reads to use it.
+// the per-mutant limit against the selected tests (all the package's tests when
+// none are selected, #1102), the listing's entries carried verbatim into the
+// report, and each mutant's overlay — its source with the mutant's diff applied,
+// numbered in listing order, with the overlay JSON go's build reads to use it.
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	procs := runtime.GOMAXPROCS(0)
 	cfg, _ := json.Marshal(struct {
@@ -84,7 +95,11 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		Workers int
 		Checked bool
 	}{pkg, procs, p.checked})
-	plan, _ := json.Marshal(mutation.Plan(p.mutants, nil, p.t0))
+	var tests [][]string
+	for range p.mutants {
+		tests = append(tests, p.tests)
+	}
+	plan, _ := json.Marshal(mutation.Plan(p.mutants, tests, p.limit))
 	listing, _ := json.Marshal(p.entries)
 	out := map[string][]byte{
 		".todd-passone/main.go":      passOneHelper,

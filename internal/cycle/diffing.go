@@ -62,6 +62,26 @@ func (l diffing) Mutation(dir string, funcs []string) ([]string, string) {
 	return runner.BaseRepo(argv), report
 }
 
+// Listing lists the diff's mutants through the diff-mode listing argv, in the
+// base repo the run uses (#1102), so the pass-one helper runs exactly the set
+// the diff run mutates. l.d lists them; every DiffMutator todd runs the helper
+// for is a lang.DiffMutantLister (Go).
+func (l diffing) Listing() lang.Language {
+	return diffListing{l.Language, l.d.(lang.DiffMutantLister)}
+}
+
+// diffListing is a language adapter whose mutation run lists the diff's
+// mutants in the base repo.
+type diffListing struct {
+	lang.Language
+	d lang.DiffMutantLister
+}
+
+func (l diffListing) Mutation(dir string, _ []string) ([]string, string) {
+	argv, report := l.d.DiffMutantList(dir)
+	return runner.BaseRepo(argv), report
+}
+
 // TestsMutation is Mutation with only tests run against each mutant, each
 // run stopped after limit (#496).
 func (l diffing) TestsMutation(dir string, funcs, tests []string, limit time.Duration) ([]string, string) {

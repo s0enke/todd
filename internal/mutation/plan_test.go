@@ -10,14 +10,13 @@ import (
 
 // Plan numbers each mutant from 1 in listing order, carries its id and the
 // tests to run it against (nil: all the package's tests), and gives every
-// mutant Q84's limit for the unmutated tests' time t0, in whole
-// milliseconds, never 0 (#1090). The tests per mutant are the only input
-// #1094 changes.
+// mutant the limit limit in whole milliseconds (#1090). The caller limits the
+// unmutated tests' time now (#1102); the tests per mutant are #1094's input.
 func TestPlan(t *testing.T) {
 	mutants := []lang.Mutant{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 
-	// slice 1: nil tests is all the package's tests; t0 = 3 s -> 16 s.
-	all := Plan(mutants, nil, 3*time.Second)
+	// nil tests is all the package's tests; the limit is used as given.
+	all := Plan(mutants, nil, 16*time.Second)
 	want := []PlanEntry{
 		{N: 1, ID: "a", LimitMs: 16000},
 		{N: 2, ID: "b", LimitMs: 16000},
@@ -27,13 +26,8 @@ func TestPlan(t *testing.T) {
 		t.Errorf("all tests: got %+v, want %+v", all, want)
 	}
 
-	// a zero test time still bounds the run: 10 s, never 0.
-	if z := Plan(mutants[:1], nil, 0); z[0].LimitMs != 10000 {
-		t.Errorf("t0 0: limit_ms %d, want 10000 (never 0)", z[0].LimitMs)
-	}
-
-	// the tests per mutant are carried through; t0 = 1 s -> 12 s.
-	per := Plan(mutants, [][]string{{"TestX"}, nil, {"TestY", "TestZ"}}, time.Second)
+	// the tests per mutant are carried through, under the limit given.
+	per := Plan(mutants, [][]string{{"TestX"}, nil, {"TestY", "TestZ"}}, 12*time.Second)
 	want2 := []PlanEntry{
 		{N: 1, ID: "a", Tests: []string{"TestX"}, LimitMs: 12000},
 		{N: 2, ID: "b", LimitMs: 12000},

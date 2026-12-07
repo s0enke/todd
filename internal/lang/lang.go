@@ -135,6 +135,14 @@ type DiffMutator interface {
 	TestsDiffMutation(dir string, tests []string, limit time.Duration) (argv []string, report string)
 }
 
+// DiffMutantLister is a DiffMutator that can also list the mutants of only
+// the changed lines, for the pass-one helper to run exactly the diff run's set
+// (#1102); todd lists through it inside runner.BaseRepo.
+type DiffMutantLister interface {
+	// DiffMutantList is MutantList of the changed lines only.
+	DiffMutantList(dir string) (argv []string, report string)
+}
+
 // FuncsDiffMutator is a DiffMutator whose diff mode can also narrow to some
 // functions (#754): a shard of the functions holding a package's changed
 // lines. nil funcs is the diff mode of the whole package.
