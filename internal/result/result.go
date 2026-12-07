@@ -151,7 +151,9 @@ func settle(l lang.Language, c runner.Config, root string, files map[string]stri
 	if len(failed) == 0 {
 		return lang.Green, "", results, ""
 	}
-	r, cause, _, _, problem = runner.UnitsIn(l, c, root, files, shadow, failed)
+	var rerun map[[2]string]bool
+	r, cause, rerun, _, problem = runner.UnitsIn(l, c, root, files, shadow, failed)
+	maps.Copy(results, rerun) // the plain result is a unit's truth (#118)
 	return r, cause, results, problem
 }
 
