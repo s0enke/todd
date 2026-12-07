@@ -70,6 +70,40 @@ func typeInfo(root, pkg string) (*typed, error) {
 	return &typed{info: info, fset: fset, files: files, pkg: tpkg}, nil
 }
 
+// exprType classifies the mutation site node into the type a typed closure must
+// return, or the reason the planner cannot switch it (#1105). The reasons come
+// from go/types: an expression with no recorded type (a package qualifier), a
+// type expression, an untyped expression, a multi-value expression, an
+// addressable expression whose address a closure would not preserve, a constant
+// operand of a constant expression that must keep folding, and a type with no
+// name in scope. parent is node's parent in the file, for the constant check.
+func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string, string) {
+	tv, ok := t.info.Types[node]
+	if !ok {
+		return "", "untyped expression"
+	}
+	if tv.IsType() {
+		return "", "type expression"
+	}
+	if b, ok := tv.Type.(*types.Basic); ok && b.Info()&types.IsUntyped != 0 {
+		return "", "untyped expression"
+	}
+	if _, ok := tv.Type.(*types.Tuple); ok {
+		return "", "multi-value expression"
+	}
+	if tv.Addressable() {
+		return "", "addressable expression"
+	}
+	if pe, _ := parent.(ast.Expr); t.info.Types[pe].Value != nil {
+		return "", "constant operand of a constant expression"
+	}
+	s, ok := typeString(tv.Type, t.pkg, file, node)
+	if !ok {
+		return "", "unnameable type"
+	}
+	return s, ""
+}
+
 // typeString renders t as it must be written at site and reports whether t can
 // be named there (#1105). A wrong name would make the generated schemata fail
 // to compile, so when a name is not plainly usable at the site the type falls
