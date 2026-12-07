@@ -305,6 +305,11 @@ func TestClassify(t *testing.T) {
 		{"boolean expression", "package p\n", func(*ast.File) ast.Node { return expr("a > b") }, "a >= b", "expr", "bool", ""},
 		{"replacement not an expression", "package p\n", func(*ast.File) ast.Node { return expr("a > b") }, "a +", "", "", "replacement is not an expression"},
 		{"non-boolean expression", "package p\n", func(*ast.File) ast.Node { return expr("a + b") }, "a - b", "", "", "non-boolean expression"},
+		{"constant context: const value", "package p\n\nconst c = 1 < 2\n", func(f *ast.File) ast.Node { return first[*ast.BinaryExpr](f) }, "1 <= 2", "", "", "constant context"},
+		{"constant context: array length", "package p\n\nvar a [3]int\n", func(f *ast.File) ast.Node { return first[*ast.BasicLit](f) }, "4", "", "", "constant context"},
+		{"go call", "package p\n\nfunc f() { go g() }\nfunc g() {}\n", func(f *ast.File) ast.Node { return first[*ast.GoStmt](f).Call }, "h()", "", "", "go/defer call"},
+		{"defer call", "package p\n\nfunc f() { defer g() }\nfunc g() {}\n", func(f *ast.File) ast.Node { return first[*ast.DeferStmt](f).Call }, "h()", "", "", "go/defer call"},
+		{"sub-expression of a const value", "package p\n\nconst c = 1 + 2*3\n", func(f *ast.File) ast.Node { return first[*ast.BinaryExpr](f).Y }, "2 / 3", "", "", "constant context"},
 		{"switchable statement", "package p\nfunc f() { c := 0; c++ }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "_ = c", "stmt", "", ""},
 		{"unswitchable statement", "package p\nfunc f() { x := 1; _ = x }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f) }, "_ = 1", "", "", "unswitchable statement"},
 		{"replacement not a statement", "package p\nfunc f() { c := 0; c++ }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "1 +", "", "", "replacement is not a statement"},
@@ -315,6 +320,58 @@ func TestClassify(t *testing.T) {
 			kind, typ, reason := classify(file, tc.node(file), tc.mutated)
 			if kind != tc.kind || typ != tc.typ || reason != tc.reason {
 				t.Errorf("classify = %q, %q, %q; want %q, %q, %q", kind, typ, reason, tc.kind, tc.typ, tc.reason)
+			}
+		})
+	}
+}
+
+// inConstantContext is true for an expression in a constant-only position: the
+// value of a const declaration or an array length. A node outside any such
+// position, and a slice's nil length, are not constant contexts.
+func TestInConstantContext(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		src  string
+		node func(*ast.File) ast.Node
+		want bool
+	}{
+		{"const value", "package p\n\nconst c = 1 + 2\n", func(f *ast.File) ast.Node { return first[*ast.BinaryExpr](f) }, true},
+		{"array length", "package p\n\nvar a [3]int\n", func(f *ast.File) ast.Node { return first[*ast.BasicLit](f) }, true},
+		{"a node outside the array", "package p\n\nvar a [3]int\nvar n = 5\n", func(f *ast.File) ast.Node { return last[*ast.BasicLit](f) }, false},
+		{"a slice has no length", "package p\n\nvar s []int\nvar n = 5\n", func(f *ast.File) ast.Node { return first[*ast.BasicLit](f) }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, _ := parseFile(t, tc.src)
+			if got := inConstantContext(file, tc.node(file)); got != tc.want {
+				t.Errorf("inConstantContext = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// contains is true when inner lies within outer by position, so a changed
+// sub-expression of a constant value or array length is caught, not only the
+// whole value.
+func TestContains(t *testing.T) {
+	outer, err := parser.ParseExpr("a + b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := outer.(*ast.BinaryExpr)
+	for _, tc := range []struct {
+		name         string
+		outer, inner ast.Node
+		want         bool
+	}{
+		{"same node", bin, bin, true},
+		{"left operand shares the start", bin, bin.X, true},
+		{"right operand shares the end", bin, bin.Y, true},
+		{"left does not contain right", bin.X, bin.Y, false},
+		{"right does not contain left", bin.Y, bin.X, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := contains(tc.outer, tc.inner); got != tc.want {
+				t.Errorf("contains = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -508,6 +565,18 @@ func first[T ast.Node](f *ast.File) T {
 	ast.Inspect(f, func(n ast.Node) bool {
 		if t, is := n.(T); is && !ok {
 			found, ok = t, true
+		}
+		return true
+	})
+	return found
+}
+
+// last is the last node of type T in f, in source order, for the AST tests.
+func last[T ast.Node](f *ast.File) T {
+	var found T
+	ast.Inspect(f, func(n ast.Node) bool {
+		if t, is := n.(T); is {
+			found = t
 		}
 		return true
 	})
