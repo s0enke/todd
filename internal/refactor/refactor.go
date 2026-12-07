@@ -165,7 +165,7 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	return judge.RefactorTests(missed, was)
+	return judge.RefactorLost(slices.Collect(maps.Keys(missed)), slices.Collect(maps.Keys(was)))
 }
 
 // testOnlyRefactor judges a test edit in a package without production code
@@ -233,11 +233,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	if v := judge.RefactorTests(declGone, declWas); v.Cause != "refactor" {
 		return v
 	}
-	gone, was := map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
-	for _, m := range missed {
-		gone[m], was[m] = true, slices.Contains(kept, m)
-	}
-	return judge.RefactorTests(gone, was)
+	return judge.RefactorLost(missed, kept)
 }
 
 // rerunLost is lost.Rerun through todd's own runs on root (#410): the
