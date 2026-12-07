@@ -34,7 +34,7 @@
   alternative is guarded edits. Prefer gopls (pinned
   release) for renames, extracts and inlines; rf (`rsc.io/rf`, pinned commit, no
   releases) only for what gopls can't do from the CLI, like moves between
-  packages. Run them in Docker. Their type-checked output
+  packages. Run them in Docker: `docker compose run --rm refactor gopls …` or `… rf …`. Their type-checked output
   may land outside the guard; run `go test ./...` once afterwards and name the tool
   and script in the commit.
 - **No test run of your own before a PR.** For guarded edits, the guard's

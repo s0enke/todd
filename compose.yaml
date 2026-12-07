@@ -19,6 +19,19 @@ services:
   lint:
     <<: *go
     image: golangci/golangci-lint:v2.15.0
+  # Deterministic refactoring tools for todd's own code (CLAUDE.md):
+  # gopls (pinned release) and rf (pinned commit, no releases), installed
+  # outside /go so the shared volume doesn't hide them. Go 1.27: gopls
+  # v0.24.0 needs it to build.
+  refactor:
+    <<: *go
+    image: todd-refactor
+    build:
+      dockerfile_inline: |
+        FROM golang:1.27-bookworm
+        RUN GOBIN=/usr/local/bin go install golang.org/x/tools/gopls@v0.24.0 \
+         && GOBIN=/usr/local/bin go install rsc.io/rf@v0.0.0-20260710193434-85dbf8d53aee \
+         && rm -rf /root/go /root/.cache
   # The PHP corpus (make corpus-php): Go runs the corpus, a pinned
   # Codeception in /opt/todd-php runs the fixtures' tests.
   php:
