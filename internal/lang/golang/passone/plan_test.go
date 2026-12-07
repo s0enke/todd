@@ -197,6 +197,35 @@ func TestInBoolContext(t *testing.T) {
 	}
 }
 
+// switchableStmt is true for a statement the planner can wrap in an if/else on
+// toddMutant: a plain statement or a non-defining assignment. A short variable
+// declaration, a declaration, a label, or a block or clause is not switchable
+// — wrapping it would move a binding's scope or break its role — so it falls
+// back to its own overlay build.
+func TestSwitchableStmt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		src  string
+		pick func(*ast.File) ast.Stmt
+		want bool
+	}{
+		{"expression statement", "package p\nfunc f() { g() }\n", func(f *ast.File) ast.Stmt { return first[*ast.ExprStmt](f) }, true},
+		{"increment", "package p\nfunc f() { c++ }\n", func(f *ast.File) ast.Stmt { return first[*ast.IncDecStmt](f) }, true},
+		{"assignment", "package p\nfunc f() { x = 1 }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, true},
+		{"short declaration", "package p\nfunc f() { x := 1; _ = x }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
+		{"declaration", "package p\nfunc f() { var x int; _ = x }\n", func(f *ast.File) ast.Stmt { return first[*ast.DeclStmt](f) }, false},
+		{"label", "package p\nfunc f() { L: g() }\n", func(f *ast.File) ast.Stmt { return first[*ast.LabeledStmt](f) }, false},
+		{"block", "package p\nfunc f() { { g() } }\n", func(f *ast.File) ast.Stmt { return first[*ast.BlockStmt](f) }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, _ := parseFile(t, tc.src)
+			if got := switchableStmt(tc.pick(file)); got != tc.want {
+				t.Errorf("switchableStmt = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // first is the first node of type T in f, in source order, for the AST tests.
 func first[T ast.Node](f *ast.File) T {
 	var found T

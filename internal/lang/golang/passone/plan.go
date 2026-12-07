@@ -120,6 +120,20 @@ func innermost(file *ast.File, lo, hi int, fset *token.FileSet) ast.Node {
 	return best
 }
 
+// switchableStmt is true for a statement the planner can wrap in an if/else on
+// toddMutant. A short variable declaration, a declaration, a label, or a block
+// or clause is not: wrapping it would move a binding's scope or break its role,
+// so it falls back to its own overlay build.
+func switchableStmt(s ast.Stmt) bool {
+	switch s := s.(type) {
+	case *ast.AssignStmt:
+		return s.Tok != token.DEFINE
+	case *ast.DeclStmt, *ast.LabeledStmt, *ast.BlockStmt, *ast.CaseClause, *ast.CommClause:
+		return false
+	}
+	return true
+}
+
 // isBool is true for a syntactically boolean expression — a comparison or
 // logical binary expression, or a negation — which the planner switches
 // without types, since its closure returns bool.
