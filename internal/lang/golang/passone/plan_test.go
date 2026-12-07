@@ -260,6 +260,26 @@ func TestBoolExpr(t *testing.T) {
 	}
 }
 
+// reparsesStmt is true if text is a valid statement body. The planner switches
+// a statement site only when the mutant text re-parses as a statement, so a
+// mis-sliced range falls back to its own overlay instead of breaking the
+// one-build package.
+func TestReparsesStmt(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want bool
+	}{
+		{"s--", true},
+		{"1 +", false},
+	} {
+		t.Run(tc.text, func(t *testing.T) {
+			if got := reparsesStmt(tc.text); got != tc.want {
+				t.Errorf("reparsesStmt(%q) = %v, want %v", tc.text, got, tc.want)
+			}
+		})
+	}
+}
+
 // first is the first node of type T in f, in source order, for the AST tests.
 func first[T ast.Node](f *ast.File) T {
 	var found T

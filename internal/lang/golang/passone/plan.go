@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/parser"
 	"go/token"
 	"strings"
 )
@@ -132,6 +133,16 @@ func switchableStmt(s ast.Stmt) bool {
 		return false
 	}
 	return true
+}
+
+// reparsesStmt is true if text is a valid statement body. The planner switches
+// a statement site only when the mutant text re-parses as a statement, so a
+// mis-sliced range falls back to its own overlay instead of breaking the
+// one-build package. An expression site re-parses through parser.ParseExpr,
+// which also yields the node boolExpr reads.
+func reparsesStmt(text string) bool {
+	_, err := parser.ParseFile(token.NewFileSet(), "x.go", "package p\nfunc _() {\n"+text+"\n}\n", 0)
+	return err == nil
 }
 
 // boolExpr is the first cut's rule for switching an expression site as bool
