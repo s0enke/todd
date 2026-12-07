@@ -233,7 +233,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	if v := judge.RefactorTests(declGone, declWas); v.Cause != "refactor" {
 		return v
 	}
-	return judge.RefactorLost(missed, kept)
+	return judge.RefactorLost(detected, kept)
 }
 
 // rerunLost is lost.Rerun through todd's own runs on root (#410): the
