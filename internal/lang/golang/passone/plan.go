@@ -257,6 +257,9 @@ func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason 
 		if err != nil {
 			return "", "", "replacement is not an expression"
 		}
+		if reason := exprContext(file, node); reason != "" {
+			return "", "", reason
+		}
 		if !boolExpr(file, node, repl) {
 			return "", "", "non-boolean expression"
 		}
@@ -323,4 +326,74 @@ func inBoolContext(file *ast.File, node ast.Node) bool {
 		return true
 	})
 	return found
+}
+
+// exprContext is the reason an expression at node cannot switch whatever its
+// result type: the switch's closure is not a constant and is called at run
+// time (#1105). A constant position does not build, and a go or defer call's
+// arguments would move from the statement to the switch's call. Empty means the
+// context is fine.
+func exprContext(file *ast.File, node ast.Node) string {
+	if inConstantContext(file, node) {
+		return "constant context"
+	}
+	if isGoDeferCall(file, node) {
+		return "go/defer call"
+	}
+	return ""
+}
+
+// inConstantContext is true for an expression in a constant-only position — the
+// value of a const declaration, or an array length — where a called closure is
+// not a constant and the package does not build.
+func inConstantContext(file *ast.File, node ast.Node) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.GenDecl:
+			if n.Tok == token.CONST {
+				for _, spec := range n.Specs {
+					for _, v := range spec.(*ast.ValueSpec).Values {
+						if contains(v, node) {
+							found = true
+						}
+					}
+				}
+			}
+		case *ast.ArrayType:
+			if n.Len != nil && contains(n.Len, node) {
+				found = true
+			}
+		}
+		return true
+	})
+	return found
+}
+
+// isGoDeferCall is true when node is the call of a go or defer statement, whose
+// arguments evaluate when the statement runs; a closure around the call moves
+// that evaluation to the switch's own call instead.
+func isGoDeferCall(file *ast.File, node ast.Node) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.GoStmt:
+			if n.Call == node {
+				found = true
+			}
+		case *ast.DeferStmt:
+			if n.Call == node {
+				found = true
+			}
+		}
+		return true
+	})
+	return found
+}
+
+// contains is true when inner lies within outer by position, so a changed
+// sub-expression of a constant value or array length is caught, not only the
+// whole value.
+func contains(outer, inner ast.Node) bool {
+	return inner.Pos() >= outer.Pos() && inner.End() <= outer.End()
 }
