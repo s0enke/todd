@@ -1,7 +1,9 @@
 package golang
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -19,6 +21,15 @@ import (
 //
 //go:embed passone/main.go
 var passOneHelper []byte
+
+// PassOneFingerprint is the sha256 of the embedded helper source (#1099); the
+// outcome store folds it into the helper report's key, so a report an older
+// helper wrote — which the Go toolchain fingerprint does not tell apart — is
+// not reused.
+func (Go) PassOneFingerprint() string {
+	sum := sha256.Sum256(passOneHelper)
+	return hex.EncodeToString(sum[:])
+}
 
 // passOne is todd's embedded pass-one helper as a mutator (#1090): its Mutation
 // runs the helper from the shadow root, and MutationFiles writes the helper and

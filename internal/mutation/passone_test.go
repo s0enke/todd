@@ -121,7 +121,7 @@ func TestSetPassOneAllStoredUsesWrapper(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := l.Mutation(".", []string{"A"})
-		return argv
+		return append(argv, "pass-one helper") // the helper's own key, under which the sub-path stores (#1099)
 	}, []byte("e e1\nk k1\n")) // the one shard, stored
 
 	set, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
@@ -250,6 +250,75 @@ type testsRunning struct {
 
 func (r testsRunning) TestsMutation(string, []string, []string, time.Duration) ([]string, string) {
 	return []string{"sh", "-c", r.script}, "report"
+}
+
+// The helper sub-path stores its report in the outcome cache under the
+// package's own key (#1099): a second check of the same tree takes the stored
+// report and does not run the helper again, and two packages share one store
+// without colliding. The helper is one run of the whole package, so its run
+// line names one shard. The helper's script logs an "x" per run to runs; before
+// #1099 the sub-path returned without storing, so every check reran the helper.
+func TestSetPassOneStoresTheReport(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	runs := filepath.Join(dir, "runs")
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := preparingPassOne{base, resolveRun{script: "echo x >> " + runs + "; printf 'e e1\\nk k1\\n' > report"}}
+	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
+	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+
+	for pass := 0; pass < 2; pass++ { // one package, twice: the second is a store hit
+		if _, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A", "B"}); problem != "" {
+			t.Fatal(problem)
+		}
+	}
+	if _, problem := Set(l, l, c, parseStatus("e"), root, "sub", nil, []string{"A", "B"}); problem != "" {
+		t.Fatal(problem) // a second package: its own key, so its own run
+	}
+
+	if b, err := os.ReadFile(runs); err != nil || strings.Count(string(b), "x") != 2 {
+		t.Errorf("helper runs %q (err %v); want two — once per package, the repeat check served from the store", b, err)
+	}
+	if lines := preambleRunLines(t, c.Metrics); len(lines) == 0 || lines[0]["path"] != "helper" || lines[0]["shards"] != float64(1) {
+		t.Errorf("first pass 1 run %v; want the helper on one shard", lines)
+	}
+}
+
+// fingerprintingPassOne is a passOner that also fingerprints its embedded
+// helper source (#1099): PassOneFingerprint goes into the sub-path's store key,
+// so a report an older helper wrote is not reused. Its own fake, embedding
+// preparingPassOne.
+type fingerprintingPassOne struct {
+	preparingPassOne
+	fp string
+}
+
+func (p fingerprintingPassOne) PassOneFingerprint() string { return p.fp }
+
+// The sub-path's store key carries the helper's fingerprint (#1099): a report
+// stored under the key with the fingerprint is a hit, so the helper does not
+// run. Without the fingerprint in the key the pre-stored report would be missed
+// and the helper, which errors here, would run.
+func TestSetPassOneKeyHasFingerprint(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := fingerprintingPassOne{preparingPassOne{base, resolveRun{script: "exit 3"}}, "fp7"}
+	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
+	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+		argv, _ := l.Mutation(".", []string{"A"})
+		return append(argv, "pass-one helper fp7")
+	}, []byte("e e1\nk k1\n"))
+
+	set, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
+
+	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
+		t.Errorf("set %v, problem %q; want e1 from the store, the helper not run — the fingerprint keys the report", setIDs(set), problem)
+	}
 }
 
 // A TestsRunning mutator runs each mutant against only the tests that cover it,
