@@ -31,15 +31,15 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	}
 	after, problem := result.StateThen(l, c, root, map[string]string{file: content}, false, refresh)
 	var touched []string
-	var lost []lang.Mutant
+	var candidates, lost []lang.Mutant
 	if after.Result == lang.Red { // a problem leaves no red result
-		touched, lost, problem = weakened.Of(l, c, root, file, content, after)
+		touched, candidates, lost, problem = weakened.OfLost(l, c, root, file, content, after)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	if len(lost) > 0 {
-		return judge.WeakenedLost(touched, lost, lost)
+		return judge.WeakenedLost(touched, candidates, lost)
 	}
 	after.RemovalTests = endsRemoval(l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
 	if r, ok := base.Load(root); ok {                           // production is the tree's: a test edit does not touch it (#1104)
