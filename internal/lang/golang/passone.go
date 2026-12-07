@@ -50,6 +50,17 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 	return []string{"go", "run", "./.todd-passone/main.go"}, ".todd-passone/report.json"
 }
 
+// PassOneReruns is how many mutants the helper reran alone (#1092), read from
+// the report's reruns field; mutago's own report omits it, so a wrapper-path
+// report is zero.
+func (Go) PassOneReruns(report []byte) int {
+	var r struct {
+		Reruns int `json:"reruns"`
+	}
+	_ = json.Unmarshal(report, &r)
+	return r.Reruns
+}
+
 // MutationFiles are the helper and its inputs, written into the shadow before
 // the run (#1090): the embedded helper, config for the package, the run plan at
 // t0's limit, the listing's entries carried verbatim into the report, and each
