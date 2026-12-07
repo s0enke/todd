@@ -65,7 +65,12 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	return s, problem
 }
 
-// same says whether a unit is u.
+// same says whether the affected unit v counts as run by u, a unit the
+// coverage run reported. A unit matches its own test; a whole-package affected
+// unit (Test "") matches any test of its package (#1071), so the run need not
+// fall back to every test (#277) when it reported a test of that package.
 func same(u lang.Unit) func(lang.Unit) bool {
-	return func(v lang.Unit) bool { return v.Package == u.Package && v.Test == u.Test }
+	return func(v lang.Unit) bool {
+		return v.Package == u.Package && (v.Test == u.Test || v.Test == "")
+	}
 }
