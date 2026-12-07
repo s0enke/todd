@@ -1,5 +1,12 @@
 # todd
 
+[![test](https://github.com/s0enke/todd/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/s0enke/todd/actions/workflows/test.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/s0enke/todd.svg)](https://pkg.go.dev/github.com/s0enke/todd)
+[![Go Report Card](https://goreportcard.com/badge/github.com/s0enke/todd)](https://goreportcard.com/report/github.com/s0enke/todd)
+[![Go version](https://img.shields.io/github/go-mod/go-version/s0enke/todd)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Guarded by todd](https://img.shields.io/badge/TDD-guarded_by_todd-2ea44f)](#what-it-checks)
+
 **todd enforces test-driven development, deterministically.** It sits in front of an AI coding agent (Claude Code today) and judges every edit before it lands. Production code may change only while a test fails for the right reason, and no change may do more than the tests demand. No LLM judges anything: verdicts come from exit codes, structured test output, the AST, per-test coverage and mutation testing.
 
 ```
@@ -95,6 +102,8 @@ Each check adds one more line with the file, the verdict, the cause and its dura
 ## Working on todd
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): setup, daily work under todd's own guard, and what to do when todd blocks you.
+
+CI runs `make check` (lint, govulncheck, the Go suite and the PHP corpus) on GitHub-hosted runners, for every pull request and every push to `main`.
 
 - **Terms:** [CONTEXT.md](CONTEXT.md).
 - **Design decisions:** [docs/adr/](docs/adr/) and [docs/decisions.md](docs/decisions.md).

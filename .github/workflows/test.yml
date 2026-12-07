@@ -1,7 +1,10 @@
 name: test
-# Only PRs: a push to a PR branch ran the same tree twice (push and
-# pull_request), and a PR rebased onto main merges with the tree it tested.
-on: [pull_request]
+# PRs, and main after each merge (the README's badge). Not every push: a
+# push to a PR branch ran the same tree twice (push and pull_request).
+on:
+  pull_request:
+  push:
+    branches: [main]
 # GitHub-hosted runners: the self-hosted runner is gone. Each run
 # checks out into a directory of its own (#847), from the self-hosted
 # days; harmless on a fresh runner.
