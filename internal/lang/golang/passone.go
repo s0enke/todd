@@ -13,7 +13,7 @@ import (
 
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -99,7 +99,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	for range p.mutants {
 		tests = append(tests, p.tests)
 	}
-	plan, _ := json.Marshal(mutation.Plan(p.mutants, tests, p.limit))
+	plan, _ := json.Marshal(passoneplan.Plan(p.mutants, tests, p.limit))
 	listing, _ := json.Marshal(p.entries)
 	out := map[string][]byte{
 		".todd-passone/main.go":      passOneHelper,

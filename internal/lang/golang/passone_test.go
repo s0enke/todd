@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -66,7 +66,7 @@ func TestPassOneFiles(t *testing.T) {
 		{File: "calc/calc.go", Line: 3, Mutator: "arithmetic/base", Diff: "d1", ID: "m1"},
 		{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"},
 	}
-	wantPlan, _ := json.Marshal(mutation.Plan(mutants, nil, runner.Limit(t0)))
+	wantPlan, _ := json.Marshal(passoneplan.Plan(mutants, nil, runner.Limit(t0)))
 	if !bytes.Equal(fm[".todd-passone/plan.json"], wantPlan) {
 		t.Errorf("plan.json = %s; want %s", fm[".todd-passone/plan.json"], wantPlan)
 	}
@@ -173,7 +173,7 @@ func TestPassOneWithSelection(t *testing.T) {
 		{File: "calc/calc.go", Line: 3, Mutator: "arithmetic/base", Diff: "d1", ID: "m1"},
 		{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"},
 	}
-	wantPlan, _ := json.Marshal(mutation.Plan(mutants, [][]string{{"TestX"}, {"TestX"}}, 5*time.Second))
+	wantPlan, _ := json.Marshal(passoneplan.Plan(mutants, [][]string{{"TestX"}, {"TestX"}}, 5*time.Second))
 	if !bytes.Equal(fm[".todd-passone/plan.json"], wantPlan) {
 		t.Errorf("plan.json = %s; want every entry against TestX at 5s", fm[".todd-passone/plan.json"])
 	}
