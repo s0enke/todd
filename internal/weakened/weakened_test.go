@@ -61,6 +61,7 @@ func TestOf(t *testing.T) {
 		after         map[[2]string]bool
 		k             toyCanned
 		touched, lost []string
+		cands         []string // the lost candidates before confirmation; nil means same as lost
 		problem       bool
 		quiet         bool     // nothing runs
 		runs          []string // these runs, unless nil
@@ -73,7 +74,7 @@ func TestOf(t *testing.T) {
 		// A catch before the edit counts only once confirmed alone (Q89, #549).
 		{name: "weakened, but caught by chance before", content: toyWeakAdd, after: passes("test_add"),
 			k:       toyCanned{after: "ran", catchAfter: map[string]string{"test_sub": toySubLine}, once: "once"},
-			touched: []string{"test_add"}},
+			touched: []string{"test_add"}, cands: []string{toyAdd.ID}},
 		{name: "still caught", content: toyWeakAdd, after: passes("test_add"),
 			k:       toyCanned{after: "ran", catchAfter: catches},
 			touched: []string{"test_add"}},
@@ -141,12 +142,16 @@ func TestOf(t *testing.T) {
 			}
 			k.list = map[string]string{"": toyListed(toyAdd, toySub), "bad": toyListed(toyBad)}[k.list]
 
-			touched, lost, problem := Of(k, cfg, root, "calc_test.toy", c.content, judge.State{Result: lang.Red, Units: c.after})
+			touched, cands, lost, problem := OfLost(k, cfg, root, "calc_test.toy", c.content, judge.State{Result: lang.Red, Units: c.after})
 
 			slices.Sort(touched)
 			ran := runs(t, log)
-			if !slices.Equal(touched, c.touched) || !slices.Equal(ids(lost), c.lost) || (problem != "") != c.problem || c.quiet && ran != nil || c.runs != nil && !slices.Equal(ran, c.runs) {
-				t.Errorf("got %v %v %q, runs %v; want %v %v, problem %v, quiet %v, runs %v", touched, ids(lost), problem, ran, c.touched, c.lost, c.problem, c.quiet, c.runs)
+			wantCands := c.cands
+			if wantCands == nil {
+				wantCands = c.lost
+			}
+			if !slices.Equal(touched, c.touched) || !slices.Equal(ids(lost), c.lost) || !slices.Equal(ids(cands), wantCands) || (problem != "") != c.problem || c.quiet && ran != nil || c.runs != nil && !slices.Equal(ran, c.runs) {
+				t.Errorf("got %v cands %v %v %q, runs %v; want %v cands %v %v, problem %v, quiet %v, runs %v", touched, ids(cands), ids(lost), problem, ran, c.touched, wantCands, c.lost, c.problem, c.quiet, c.runs)
 			}
 		})
 	}
