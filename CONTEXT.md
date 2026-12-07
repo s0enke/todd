@@ -81,7 +81,7 @@ A test that ran the line. A line no test can run itself is covered by the tests 
 _Avoid_: reached (that is a test edit's word for the tests it can affect)
 
 **Detected**:
-A mutant is detected when the tests fail or time out with it in place. A timeout counts once a rerun alone times out too (Q77); in the mutation tool's own run it counts at once (#410).
+A mutant is detected when the tests fail or time out with it in place. A mutant that does not compile is detected too: no test can let it through (Q114). A timeout counts once a rerun alone times out too (Q77); in the mutation tool's own run it counts at once (#410).
 _Avoid_: killed (go-mutesting's word for failing only)
 
 **Detection map**:
