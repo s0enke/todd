@@ -135,3 +135,31 @@ func isBool(e ast.Expr) bool {
 	}
 	return false
 }
+
+// inBoolContext is true for an expression the language forces to bool whatever
+// its own syntax: the condition of an if or for, or an operand of &&, || or !.
+func inBoolContext(file *ast.File, node ast.Node) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.IfStmt:
+			if n.Cond == node {
+				found = true
+			}
+		case *ast.ForStmt:
+			if n.Cond == node {
+				found = true
+			}
+		case *ast.BinaryExpr:
+			if (n.Op == token.LAND || n.Op == token.LOR) && (n.X == node || n.Y == node) {
+				found = true
+			}
+		case *ast.UnaryExpr:
+			if n.Op == token.NOT && n.X == node {
+				found = true
+			}
+		}
+		return true
+	})
+	return found
+}

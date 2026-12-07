@@ -165,3 +165,47 @@ func TestIsBool(t *testing.T) {
 		})
 	}
 }
+
+// inBoolContext is true for an expression the language forces to bool whatever
+// its own syntax: the condition of an if or for, or an operand of &&, || or !.
+// The planner switches such a site without types. An operand of another
+// operator, or the value of an assignment, is not in a bool context.
+func TestInBoolContext(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		src  string
+		pick func(*ast.File) ast.Node
+		want bool
+	}{
+		{"if condition", "package p\nfunc f() { if g() { h() } }\n", func(f *ast.File) ast.Node { return first[*ast.IfStmt](f).Cond }, true},
+		{"for condition", "package p\nfunc f() { for g() { h() } }\n", func(f *ast.File) ast.Node { return first[*ast.ForStmt](f).Cond }, true},
+		{"and operand", "package p\nfunc f() { _ = g() && h() }\n", func(f *ast.File) ast.Node { return first[*ast.BinaryExpr](f).X }, true},
+		{"or operand", "package p\nfunc f() { _ = g() || h() }\n", func(f *ast.File) ast.Node { return first[*ast.BinaryExpr](f).Y }, true},
+		{"not operand", "package p\nfunc f() { _ = !g() }\n", func(f *ast.File) ast.Node { return first[*ast.UnaryExpr](f).X }, true},
+		{"other operator operand", "package p\nfunc f() { _ = g() + h() }\n", func(f *ast.File) ast.Node { return first[*ast.BinaryExpr](f).X }, false},
+		{"other unary operand", "package p\nfunc f() { _ = -g() }\n", func(f *ast.File) ast.Node { return first[*ast.UnaryExpr](f).X }, false},
+		{"assignment value", "package p\nfunc f() { x := g(); _ = x }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f).Rhs[0] }, false},
+		{"unrelated to a logical operator", "package p\nfunc f() { _ = g() && h(); _ = 1 }\n", func(f *ast.File) ast.Node { return first[*ast.BasicLit](f) }, false},
+		{"unrelated to a negation", "package p\nfunc f() { _ = !g(); _ = 1 }\n", func(f *ast.File) ast.Node { return first[*ast.BasicLit](f) }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, _ := parseFile(t, tc.src)
+			if got := inBoolContext(file, tc.pick(file)); got != tc.want {
+				t.Errorf("inBoolContext = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// first is the first node of type T in f, in source order, for the AST tests.
+func first[T ast.Node](f *ast.File) T {
+	var found T
+	ok := false
+	ast.Inspect(f, func(n ast.Node) bool {
+		if t, is := n.(T); is && !ok {
+			found, ok = t, true
+		}
+		return true
+	})
+	return found
+}
