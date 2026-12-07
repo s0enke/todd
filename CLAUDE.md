@@ -39,9 +39,11 @@
   and script in the commit.
 - **No test run of your own before a PR.** For guarded edits, the guard's
   verdicts and CI are the evidence: open the PR without running the suite.
-  CI runs it anyway, and a local run costs time, loads the machine CI
-  shares, and blocks guarded edits meanwhile. Only output that landed
-  outside the guard (rf/gopls, above) gets its one `go test ./...`.
+  CI runs it anyway, on GitHub-hosted runners (open-source minutes, not the
+  guard host), so an early or draft PR is the way to get a full run. A local run
+  costs time, loads the machine the guard runs on, and blocks guarded edits
+  meanwhile. Only output that landed outside the guard (rf/gopls, above)
+  gets its one `go test ./...`.
 - **No new pass-2 mutants.** Every step, prefactors included, leaves no mutant
   of its new code for pass 2: the allow hint lists the mutants that needed
   pass 2. If one is yours, add a unit test in its own package that kills it in

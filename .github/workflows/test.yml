@@ -2,9 +2,9 @@ name: test
 # Only PRs: a push to a PR branch ran the same tree twice (push and
 # pull_request), and a PR rebased onto main merges with the tree it tested.
 on: [pull_request]
-# Each run checks out into a directory of its own (#847): the guard host's
-# The Docker VM keeps showing containers a host file it has seen for minutes
-# after a checkout deletes it, when the reused workspace path had it.
+# GitHub-hosted runners: the self-hosted runner is gone. Each run
+# checks out into a directory of its own (#847), from the self-hosted
+# days; harmless on a fresh runner.
 # The compose project keeps one name, so runs share one network instead
 # of leaving one behind each (run --rm keeps it).
 env:
@@ -12,7 +12,7 @@ env:
   COMPOSE_PROJECT_NAME: todd-ci
 jobs:
   test:
-    runs-on: [self-hosted, macOS]
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ${{ env.RUN_DIR }}
@@ -58,7 +58,7 @@ jobs:
   # PR itself merges with a merge commit). GitHub Pro would enforce this.
   no-merge-commits:
     if: github.event_name == 'pull_request'
-    runs-on: [self-hosted, macOS]
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: ${{ env.RUN_DIR }}
