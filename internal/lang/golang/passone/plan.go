@@ -134,6 +134,14 @@ func switchableStmt(s ast.Stmt) bool {
 	return true
 }
 
+// boolExpr is the first cut's rule for switching an expression site as bool
+// without types: the original is syntactically bool, its replacement is, or the
+// language forces the site to bool. Any other expression falls back, to switch
+// once go/types gives its result type.
+func boolExpr(file *ast.File, node, repl ast.Expr) bool {
+	return isBool(node) || isBool(repl) || inBoolContext(file, node)
+}
+
 // isBool is true for a syntactically boolean expression — a comparison or
 // logical binary expression, or a negation — which the planner switches
 // without types, since its closure returns bool.

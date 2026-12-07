@@ -226,6 +226,40 @@ func TestSwitchableStmt(t *testing.T) {
 	}
 }
 
+// boolExpr is the first cut's rule for switching an expression site as bool
+// without types: the original is syntactically bool, its replacement is, or the
+// language forces the site to bool. Any other expression falls back, to switch
+// once go/types gives its result type. Each of the three is isolated: a case
+// where it alone holds.
+func TestBoolExpr(t *testing.T) {
+	expr := func(s string) ast.Expr {
+		e, err := parser.ParseExpr(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	for _, tc := range []struct {
+		name string
+		file string
+		node func(*ast.File) ast.Expr
+		repl ast.Expr
+		want bool
+	}{
+		{"original is boolean", "package p\n", func(*ast.File) ast.Expr { return expr("a > b") }, expr("x"), true},
+		{"replacement is boolean", "package p\n", func(*ast.File) ast.Expr { return expr("x") }, expr("a > b"), true},
+		{"forced to boolean by context", "package p\nfunc f() { if x { } }\n", func(f *ast.File) ast.Expr { return first[*ast.IfStmt](f).Cond }, expr("y"), true},
+		{"neither boolean nor forced", "package p\n", func(*ast.File) ast.Expr { return expr("x") }, expr("y"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, _ := parseFile(t, tc.file)
+			if got := boolExpr(file, tc.node(file), tc.repl); got != tc.want {
+				t.Errorf("boolExpr = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // first is the first node of type T in f, in source order, for the AST tests.
 func first[T ast.Node](f *ast.File) T {
 	var found T
