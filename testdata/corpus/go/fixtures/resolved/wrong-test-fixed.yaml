@@ -1,0 +1,7 @@
+base: calc
+steps:
+  - file: calc_test.go
+    append: "\nfunc TestAddMore(t *testing.T) {\n\tif Add(1, 1) != 3 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n"
+  - file: calc_test.go
+    old: "Add(1, 1) != 3"
+    new: "Add(1, 1) != 2"

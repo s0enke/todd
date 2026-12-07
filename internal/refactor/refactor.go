@@ -79,8 +79,14 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	if o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, after); o.Next == judge.Final {
+	switch o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, after); o.Next {
+	case judge.Final:
 		return o.Verdict
+	case judge.TestLastGreen:
+		// The tree before the edit was broken but production is the last
+		// green's: judge against that last green, not the broken tree, which
+		// detects nothing (#1104). The tests pass after it, so each may mutate.
+		return lastGreen(l, c, root, file, content)
 	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {

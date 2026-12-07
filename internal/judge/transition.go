@@ -17,6 +17,9 @@ type State struct {
 	Dirty  map[[2]string]bool // the units of the dirty tests' run (Q59): a test edit's red step, not a break (#755)
 	// TestsAtLastGreen: every test file is the last green's (#643).
 	TestsAtLastGreen bool
+	// ProdAtLastGreen: every production file is the last green's, so a test
+	// edit reaching green is judged against that last green (#1104).
+	ProdAtLastGreen bool
 	// Deletion: the edit only deletes, by the language's tokens (#1000).
 	Deletion bool
 	// RanDeleted: the units that ran a line the edit deleted, at the last
@@ -41,6 +44,7 @@ const (
 	OverImplementedGate
 	RefactorCheck
 	TestRefactorCheck
+	TestLastGreen   // a test edit reaching green from a broken tree whose production is the last green's (#1104)
 	RunBeforeFailed // the units that failed after, on the tree before (Q67)
 )
 
@@ -275,6 +279,9 @@ func testEdit(before, after State) Outcome {
 	}
 	if after.RemovalTests { // the end of a removal: the weakened-test check judges it (#1001)
 		return Outcome{Next: TestRefactorCheck}
+	}
+	if after.ProdAtLastGreen { // production is the last green's: judge the test edit against it, not the broken tree (#1104)
+		return Outcome{Next: TestLastGreen}
 	}
 	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)))
 }

@@ -88,6 +88,10 @@ func TestTransition(t *testing.T) {
 		{lang.Test, amber("panic"), green, deny("test-passes")},
 		{lang.Test, amber("compile-error"), green, deny("test-passes")},
 		{lang.Test, green, green, next(TestRefactorCheck)},
+		// A test edit reaching green while production is the last green's is judged
+		// against the last green, not denied test-passes (#1104, Q116).
+		{lang.Test, red, State{Result: lang.Green, ProdAtLastGreen: true}, next(TestLastGreen)},
+		{lang.Test, amber("compile-error"), State{Result: lang.Green, ProdAtLastGreen: true}, next(TestLastGreen)},
 	} {
 		name := fmt.Sprintf("%v/%+v->%+v", tc.kind, tc.before, tc.after)
 		got := Transition(tc.kind, tc.before, tc.after)

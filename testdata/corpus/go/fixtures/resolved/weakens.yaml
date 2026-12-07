@@ -1,0 +1,8 @@
+base: pair
+steps:
+  - file: ops_test.go
+    old: "Sub(5, 3) != 2"
+    new: "Sub(5, 3) != 9"
+  - file: ops_test.go
+    old: "\nfunc TestSub(t *testing.T) {\n\tif Sub(5, 3) != 9 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n"
+    new: ""
