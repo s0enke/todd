@@ -1,0 +1,32 @@
+package lang
+
+import "time"
+
+// PassOneRun is what todd decides for a pass-one run of a package through the
+// embedded helper (#1090, #1118): the mutants its Listing lists, each timed
+// against T0 (Q84's limit), with the production in Files (or read from Root for
+// a file Files omits) to mutate, and Checked set when todd's preamble already
+// built the package, ran its tests and self-checked the wrapper. Tests and
+// Limit carry a test selection (#1102, #497): each mutant runs against only
+// Tests, each stopped after Limit; a zero Limit means no selection, so the
+// helper runs all the package's tests at T0's limit.
+type PassOneRun struct {
+	Listing []byte
+	T0      time.Duration
+	Root    string
+	Files   map[string]string
+	Checked bool
+	Tests   []string
+	Limit   time.Duration
+}
+
+// PassOner is a language whose pass one todd can run through its embedded
+// helper (#1090): PassOneFor returns the helper as a mutator for the run,
+// PassOneReruns reports how many mutants the helper reran alone inside it
+// (#1092), and PassOneFingerprint fingerprints the embedded helper source so a
+// report an older helper wrote is not reused (#1099).
+type PassOner interface {
+	PassOneFor(run PassOneRun) Language
+	PassOneReruns(report []byte) int
+	PassOneFingerprint() string
+}
