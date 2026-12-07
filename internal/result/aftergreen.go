@@ -34,9 +34,6 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	units := affectedUnits(l, c, root, shadow)
 	_, ran, timedOut, failed := runner.CoverageRun(l, c, root, files, units, units == nil)
 	s.Units = map[[2]string]bool{}
-	for _, u := range ran {
-		s.Units[[2]string{u.Package, u.Test}] = !u.Failed
-	}
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
@@ -54,10 +51,15 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		var cause string
 		r, cause, _, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
-	case slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }):
-		runs = append(runs, judge.Run{Result: lang.Red})
 	default:
-		runs = append(runs, judge.Run{Result: lang.Green})
+		// A unit can fail under coverage yet pass plainly (#118): settle
+		// re-runs the failed units plainly, as coverageResult does.
+		var r lang.Result
+		var cause string
+		var results map[[2]string]bool
+		r, cause, results, problem = settle(l, c, root, files, shadow, ran)
+		s.Units = results
+		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem

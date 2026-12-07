@@ -22,20 +22,20 @@ func TestAfterGreen(t *testing.T) {
 	sibling := "pass test_other\n"
 	for _, c := range []struct {
 		name, file, content string
-		dirty, cov          string
+		dirty, cov, units   string
 		hangs               bool
 		result              lang.Result
 		cause               string
 		runs                []string
 	}{
-		{"affected test passes", "calc.toy", toySwap, toyNone, toyCovMap, false, lang.Green, "", []string{"dirty", "map"}},
-		{"affected test fails", "calc.toy", toySub, toyNone, failed, false, lang.Red, "", []string{"dirty", "map"}},
-		{"map run times out", "calc.toy", toySwap, toyNone, toyCovMap, true, lang.Amber, "timeout", []string{"dirty"}},
-		{"build fails", "calc.toy", toyBroke, toyBroken, toyCovMap, false, lang.Amber, "compile-error", []string{"dirty"}},
-		{"dirty tests red", "calc.toy", toySub, toyRed, toyCovMap, false, lang.Red, "", []string{"dirty"}},
-		{"no affected test", "zero.toy", "zero() {\n\techo 1\n}\n", toyNone, toyCovMap, false, lang.Green, "", []string{"dirty"}},
-		{"affected tests gone, the same test elsewhere ran", "calc.toy", toySwap, toyNone, other, false, lang.Green, "", []string{"dirty", "map", "all"}},
-		{"affected tests gone, another test ran", "calc.toy", toySwap, toyNone, sibling, false, lang.Green, "", []string{"dirty", "map", "all"}},
+		{"affected test passes", "calc.toy", toySwap, toyNone, toyCovMap, "", false, lang.Green, "", []string{"dirty", "map"}},
+		{"affected test fails", "calc.toy", toySub, toyNone, failed, failed, false, lang.Red, "", []string{"dirty", "map", "units"}},
+		{"map run times out", "calc.toy", toySwap, toyNone, toyCovMap, "", true, lang.Amber, "timeout", []string{"dirty"}},
+		{"build fails", "calc.toy", toyBroke, toyBroken, toyCovMap, "", false, lang.Amber, "compile-error", []string{"dirty"}},
+		{"dirty tests red", "calc.toy", toySub, toyRed, toyCovMap, "", false, lang.Red, "", []string{"dirty"}},
+		{"no affected test", "zero.toy", "zero() {\n\techo 1\n}\n", toyNone, toyCovMap, "", false, lang.Green, "", []string{"dirty"}},
+		{"affected tests gone, the same test elsewhere ran", "calc.toy", toySwap, toyNone, other, "", false, lang.Green, "", []string{"dirty", "map", "all"}},
+		{"affected tests gone, another test ran", "calc.toy", toySwap, toyNone, sibling, "", false, lang.Green, "", []string{"dirty", "map", "all"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
@@ -45,7 +45,7 @@ func TestAfterGreen(t *testing.T) {
 			if err := os.Remove(log); err != nil {
 				t.Fatal(err)
 			}
-			var l lang.Language = toyCanned{dirty: c.dirty, all: toyGreen, cov: c.cov, log: log}
+			var l lang.Language = toyCanned{dirty: c.dirty, all: toyGreen, cov: c.cov, units: c.units, log: log}
 			conf := config()
 			if c.hangs {
 				// Only the map run times out, and always after the dirty run (#817).
