@@ -23,6 +23,16 @@ import (
 //go:embed passone/main.go
 var passOneHelper []byte
 
+// passOnePlan and passOneOneBuild are the helper's other source files (#1118):
+// plan.go switches a package's mutants into one build, onebuild.go assembles
+// and runs it. They ship beside main.go and compile with it as one program.
+//
+//go:embed passone/plan.go
+var passOnePlan []byte
+
+//go:embed passone/onebuild.go
+var passOneOneBuild []byte
+
 // PassOneFingerprint is the sha256 of the embedded helper source (#1099); the
 // outcome store folds it into the helper report's key, so a report an older
 // helper wrote — which the Go toolchain fingerprint does not tell apart — is
@@ -68,7 +78,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go"}, ".todd-passone/report.json"
 }
 
 // PassOneReruns is how many mutants the helper reran alone (#1092), read from
@@ -103,6 +113,8 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	listing, _ := json.Marshal(p.entries)
 	out := map[string][]byte{
 		".todd-passone/main.go":      passOneHelper,
+		".todd-passone/plan.go":      passOnePlan,
+		".todd-passone/onebuild.go":  passOneOneBuild,
 		".todd-passone/config.json":  cfg,
 		".todd-passone/plan.json":    plan,
 		".todd-passone/listing.json": listing,
