@@ -263,6 +263,43 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 	}
 }
 
+// A mutant the type check took out of the switch (#1119) is detected without a
+// build: run marks it killed and counts it in TypeCheckRemoved, and does not
+// hand it to oneBuild or build it on its own. The remaining mutants run against
+// the one build as before.
+func TestRunTypeCheckRemoved(t *testing.T) {
+	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}
+	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`)}
+	rr := runner{
+		baseline:         func(string) string { return "" },
+		typeCheckRemoved: func([]mutant, string) map[int]bool { return map[int]bool{1: true} },
+		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
+			for _, m := range p {
+				if m.N == 1 {
+					t.Error("oneBuild got the removed mutant 1; want it filtered out")
+				}
+			}
+			return map[int]bool{2: true}, false
+		},
+		switched: func(m mutant, _ string) string { return "escaped" },
+		mutant: func(m mutant, _ entry, _ string) string {
+			t.Errorf("mutant %d built on its own; want it detected or switched", m.N)
+			return ""
+		},
+	}
+
+	rep, problem := run(plan, listing, "calc", 2, rr)
+
+	want := report{
+		Killed:           []entry{raw(`{"ID":"a","Diff":"da"}`)},
+		Escaped:          []entry{raw(`{"ID":"b","Diff":"db"}`)},
+		TypeCheckRemoved: 1,
+	}
+	if problem != "" || !reflect.DeepEqual(rep, want) {
+		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+}
+
 // A mutant that times out in the queue is rerun alone after the queue drains
 // (#1092): a second timeout is a detection (killed), a pass on the rerun a
 // survival (escaped). A mutant that did not time out is not rerun.

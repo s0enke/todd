@@ -53,6 +53,9 @@ type report struct {
 	// to its own build. todd logs both per package; mutago omits them.
 	OwnBuilds     int  `json:"ownBuilds,omitempty"`
 	WholeFallback bool `json:"wholeFallback,omitempty"`
+	// TypeCheckRemoved is how many mutants the type check took out of the switch
+	// as detected without a build (#1119); todd logs it per package.
+	TypeCheckRemoved int `json:"typeCheckRemoved,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -71,16 +74,21 @@ type outcome struct {
 // path (#1118) — a single build of the package with every switchable mutant
 // folded in, then a run of one switched mutant against that binary.
 //
-// oneBuild switches the plan's mutants into the package and builds it once; it
-// returns the numbers it switched (the rest fall back to their own build) and
-// whether the build failed (every mutant then falls back). A nil oneBuild is
-// the pre-#1118 path: no switch, every mutant built on its own. switched runs
-// one switched mutant against the one build, selected by TODD_MUTANT.
+// typeCheckRemoved type-checks the switched package first and returns the
+// mutants whose branch does not compile (#1119); run detects them without a
+// build and does not hand them to oneBuild. A nil typeCheckRemoved removes
+// none, the pre-#1119 path. oneBuild switches the remaining mutants into the
+// package and builds it once; it returns the numbers it switched (the rest fall
+// back to their own build) and whether the build failed (every mutant then
+// falls back). A nil oneBuild is the pre-#1118 path: no switch, every mutant
+// built on its own. switched runs one switched mutant against the one build,
+// selected by TODD_MUTANT.
 type runner struct {
-	baseline func(pkg string) string
-	mutant   func(m mutant, e entry, pkg string) string
-	oneBuild func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
-	switched func(m mutant, pkg string) string
+	baseline         func(pkg string) string
+	mutant           func(m mutant, e entry, pkg string) string
+	typeCheckRemoved func(plan []mutant, pkg string) map[int]bool
+	oneBuild         func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
+	switched         func(m mutant, pkg string) string
 }
 
 // selection is the -test.run regex for tests, empty for all of them.
@@ -139,6 +147,18 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		_ = json.Unmarshal(e, &id)
 		byID[id.ID] = e
 	}
+	// The type check (#1119): a mutant whose switched branch does not compile is
+	// detected without a build, so run does not hand it to the one build.
+	var removed map[int]bool
+	if rr.typeCheckRemoved != nil {
+		removed = rr.typeCheckRemoved(plan, pkg)
+	}
+	var buildPlan []mutant
+	for _, m := range plan {
+		if !removed[m.N] {
+			buildPlan = append(buildPlan, m)
+		}
+	}
 	// The one-build path (#1118): one build of the package with the switchable
 	// mutants folded in, then each switched mutant runs against that binary. A
 	// mutant the build did not fold in, and every mutant if the build failed,
@@ -146,9 +166,12 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	var switched map[int]bool
 	var buildFailed bool
 	if rr.oneBuild != nil {
-		switched, buildFailed = rr.oneBuild(plan, pkg)
+		switched, buildFailed = rr.oneBuild(buildPlan, pkg)
 	}
 	runMutant := func(m mutant) string {
+		if removed[m.N] {
+			return "killed"
+		}
 		if !buildFailed && switched[m.N] {
 			return rr.switched(m, pkg)
 		}
@@ -176,15 +199,17 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	rep := assemble(plan, byID, verdicts)
 	rep.Reruns = reruns
+	rep.TypeCheckRemoved = len(removed)
 	// The one-build stats (#1118): a failed one build is a whole-package
-	// fallback; otherwise each mutant the build did not fold in was an own-build
-	// fallback. A nil oneBuild is the pre-#1118 path, which neither switches nor
-	// falls back, so both stay zero.
+	// fallback; otherwise each mutant the build did not fold in, and that the
+	// type check did not remove (#1119), was an own-build fallback. A nil
+	// oneBuild is the pre-#1118 path, which neither switches nor falls back, so
+	// both stay zero.
 	if buildFailed {
 		rep.WholeFallback = true
 	} else if rr.oneBuild != nil {
 		for _, m := range plan {
-			if !switched[m.N] {
+			if !removed[m.N] && !switched[m.N] {
 				rep.OwnBuilds++
 			}
 		}
