@@ -46,34 +46,23 @@ type passOne struct {
 	limit   time.Duration // the per-mutant limit: Q84's for t0, or the selection's
 }
 
-// PassOne is l's pass-one helper for a run whose mutants `listing` lists, each
-// timed against Q84's limit for t0, with the production in files (or read from
-// root for a file files omits) to mutate, and checked set when todd's preamble
-// already built the package, ran its tests and self-checked the wrapper (#1090).
-func (g Go) PassOne(listing []byte, t0 time.Duration, root string, files map[string]string, checked bool) lang.Language {
-	mutants, _ := g.ParseMutation(listing)
-	var r struct{ Killed []json.RawMessage }
-	_ = json.Unmarshal(listing, &r)
-	return passOne{Language: g, mutants: mutants, entries: r.Killed, limit: runner.Limit(t0), root: root, files: files, checked: checked}
-}
-
-// WithSelection runs each mutant against only tests, each stopped after limit
-// (#1102, #497): the plan then gives every entry these tests and this limit, in
-// place of all the package's tests at Q84's limit for t0.
-func (p passOne) WithSelection(tests []string, limit time.Duration) lang.Language {
-	p.tests, p.limit = tests, limit
-	return p
-}
-
-// PassOneFor builds the pass-one helper from run (#1118): PassOne for the
-// listing and production, then, when run carries a selection, the helper's
-// selection of run.Tests at run.Limit.
+// PassOneFor builds the pass-one helper from run (#1118): its mutants from
+// run.Listing, each timed against Q84's limit for run.T0, with the production
+// in run.Files (or read from run.Root for a file run.Files omits) to mutate,
+// and run.Checked set when todd's preamble already built the package, ran its
+// tests and self-checked the wrapper (#1090). A run that carries a selection
+// (a non-zero run.Limit) runs each mutant against only run.Tests, each stopped
+// after run.Limit (#1102, #497), in place of all the package's tests at Q84's
+// limit for run.T0.
 func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
-	h := g.PassOne(run.Listing, run.T0, run.Root, run.Files, run.Checked)
+	mutants, _ := g.ParseMutation(run.Listing)
+	var r struct{ Killed []json.RawMessage }
+	_ = json.Unmarshal(run.Listing, &r)
+	p := passOne{Language: g, mutants: mutants, entries: r.Killed, limit: runner.Limit(run.T0), root: run.Root, files: run.Files, checked: run.Checked}
 	if run.Limit != 0 {
-		h = h.(passOne).WithSelection(run.Tests, run.Limit)
+		p.tests, p.limit = run.Tests, run.Limit
 	}
-	return h
+	return p
 }
 
 // Mutation runs the embedded helper from the shadow root; it reads the report
