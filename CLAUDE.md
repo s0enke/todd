@@ -29,6 +29,11 @@
   (Q87, own package only). Give the new test its own small fake (a new type,
   embedding the old one if useful). If a shared fake must change, make that
   its own step.
+- **Hit a wall, tidy first.** When a change breaks coupled tests or code, or
+  the guard can't take it in one edit (a signature used by two files), stop
+  and prefactor: expand–contract. Add the new form beside the old, move the
+  callers one step at a time, then delete the old. A step the guard deadlocks
+  on goes to rf/gopls, or gets its own ticket.
 - **Deterministic refactoring tools first**, even in several steps (e.g. move
   shared test helpers into a package so rf can move the tests); the only
   alternative is guarded edits. Prefer gopls (pinned
