@@ -28,6 +28,18 @@ func TestPassOneStats(t *testing.T) {
 	}
 }
 
+// fingerprint folds every shipped helper file's content into the key, not only
+// main.go's (#1118): a change to plan.go's content alone changes the
+// fingerprint, so a report an older helper with a different plan.go wrote is
+// not reused.
+func TestFingerprintCoversEveryShippedFile(t *testing.T) {
+	base := map[string][]byte{"main.go": {1}, "plan.go": {2}, "onebuild.go": {3}}
+	changed := map[string][]byte{"main.go": {1}, "plan.go": {9}, "onebuild.go": {3}}
+	if fingerprint(base) == fingerprint(changed) {
+		t.Error("fingerprint ignored a change to plan.go's content")
+	}
+}
+
 // PassOne's mutator runs todd's embedded helper from the shadow root and reads
 // the report the helper writes there (#1090).
 func TestPassOneMutation(t *testing.T) {
