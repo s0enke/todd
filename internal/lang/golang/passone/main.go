@@ -56,6 +56,11 @@ type report struct {
 	// TypeCheckRemoved is how many mutants the type check took out of the switch,
 	// left out of the report without a build (#1119); todd logs it per package.
 	TypeCheckRemoved int `json:"typeCheckRemoved,omitempty"`
+	// TypeCheckRemovedMutants are the listing entries of those mutants, carried
+	// verbatim so todd logs each by its file, line and mutator (#1119);
+	// TypeCheckMs is the wall time of the type check. mutago omits both.
+	TypeCheckRemovedMutants []entry `json:"typeCheckRemovedMutants,omitempty"`
+	TypeCheckMs             int64   `json:"typeCheckMs,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it

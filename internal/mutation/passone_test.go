@@ -447,14 +447,22 @@ func (s statsReporting) PassOneStats([]byte) lang.PassOneStats { return s.stats 
 
 // On the helper path the sub-path logs a "pass 1 stats" line with the package
 // and the counts the language reports (#1092, #1118, #1119), so todd's metrics
-// carry the helper's reruns, own-build fallbacks, whole-package fallback and
-// type-check removals per package.
+// carry the helper's reruns, own-build fallbacks, whole-package fallback,
+// type-check removals and the type check's wall time per package, plus one
+// "pass 1 type-check removed" line naming each removed mutant by file, line and
+// mutator.
 func TestSetPassOneLogsStats(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
-	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{Reruns: 2, OwnBuilds: 1, WholeFallback: true, TypeCheckRemoved: 3}}
+	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{
+		Reruns: 2, OwnBuilds: 1, WholeFallback: true, TypeCheckRemoved: 3, TypeCheckMs: 5,
+		TypeCheckRemovedMutants: []lang.PassOneRemoved{
+			{File: "calc/calc.go", Line: 4, Mutator: "statement/remove"},
+			{File: "calc/calc.go", Line: 7, Mutator: "loop/condition"},
+		},
+	}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
@@ -463,8 +471,24 @@ func TestSetPassOneLogsStats(t *testing.T) {
 	}
 
 	lines := metricsNamed(t, c.Metrics, "pass 1 stats")
-	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) || lines[0]["ownBuilds"] != float64(1) || lines[0]["wholeFallback"] != true || lines[0]["typeCheckRemoved"] != float64(3) {
-		t.Errorf("pass 1 stats lines = %v; want one for package . with reruns 2, ownBuilds 1, wholeFallback true, typeCheckRemoved 3", lines)
+	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) || lines[0]["ownBuilds"] != float64(1) || lines[0]["wholeFallback"] != true || lines[0]["typeCheckRemoved"] != float64(3) || lines[0]["typeCheckMs"] != float64(5) {
+		t.Errorf("pass 1 stats lines = %v; want one for package . with reruns 2, ownBuilds 1, wholeFallback true, typeCheckRemoved 3, typeCheckMs 5", lines)
+	}
+
+	removed := metricsNamed(t, c.Metrics, "pass 1 type-check removed")
+	want := []map[string]any{
+		{"package": ".", "file": "calc/calc.go", "line": float64(4), "mutator": "statement/remove"},
+		{"package": ".", "file": "calc/calc.go", "line": float64(7), "mutator": "loop/condition"},
+	}
+	if len(removed) != len(want) {
+		t.Fatalf("pass 1 type-check removed lines = %v; want one per removed mutant (%d)", removed, len(want))
+	}
+	for i, w := range want {
+		for k, v := range w {
+			if removed[i][k] != v {
+				t.Errorf("removed[%d][%q] = %v; want %v", i, k, removed[i][k], v)
+			}
+		}
 	}
 }
 
