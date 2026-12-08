@@ -6,7 +6,7 @@ steps:
   - file: calc.toy
     append: "sub() {\n\techo $(($1 - $2))\n}\n"
   - file: calc_test.toy
-    append: "test_sub() {\n\t:\n}\n"
+    append: "test_sub() {\n\tcommand -v sub >/dev/null\n}\n"
   - file: calc_test.toy
     old: "\t[ \"$(add 1 1)\" = 3 ]\n"
     new: ""

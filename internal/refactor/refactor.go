@@ -64,16 +64,23 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	return ofWith(l, c, root, file, content, after, nil)
 }
 
-// removalStep judges a removal's test deletions, at each step, against the
-// last green (#1026, #1028): before the edit a broken test fails or doesn't
-// build.
-func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	var passed []string // a test unknown or broken after it detects nothing: it fails on every mutant
-	for u, ok := range after.Units {
+// passedTests are the names of the units that pass: a test unknown or
+// broken after the edit detects nothing, it fails on every mutant.
+func passedTests(units map[[2]string]bool) []string {
+	var passed []string
+	for u, ok := range units {
 		if ok {
 			passed = append(passed, u[1])
 		}
 	}
+	return passed
+}
+
+// removalStep judges a removal's test deletions, at each step, against the
+// last green (#1026, #1028): before the edit a broken test fails or doesn't
+// build.
+func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	passed := passedTests(after.Units)
 	var mutator lang.Language // none: no test passes after it (Running with none would run every test)
 	if len(passed) > 0 {
 		mutator = mutation.Running(l, passed, c.TestTimeout)
@@ -83,6 +90,18 @@ func removalStep(l lang.Language, c runner.Config, root, file, content string, a
 		return judge.Allowed("red", after)
 	}
 	return v
+}
+
+// packageKinds says whether the package pkg holds production code and
+// whether it holds tests.
+func packageKinds(l lang.Language, root, pkg string) (production, tested bool, err error) {
+	entries, err := os.ReadDir(filepath.Join(root, pkg))
+	for _, e := range entries {
+		kind := l.Classify(filepath.Join(pkg, e.Name())) // by path: PHP's tests are what is under tests/
+		production = production || (!e.IsDir() && kind == lang.Production)
+		tested = tested || kind == lang.Test
+	}
+	return production, tested, err
 }
 
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
@@ -114,15 +133,9 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 	case kept:
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	entries, err := os.ReadDir(filepath.Join(root, pkg))
+	production, tested, err := packageKinds(l, root, pkg)
 	if err != nil {
 		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
-	}
-	production, tested := false, false
-	for _, e := range entries {
-		kind := l.Classify(filepath.Join(pkg, e.Name())) // by path: PHP's tests are what is under tests/
-		production = production || (!e.IsDir() && kind == lang.Production)
-		tested = tested || kind == lang.Test
 	}
 	if !production {
 		return testOnlyRefactor(l, c, root, file, content)

@@ -835,7 +835,7 @@ resolved/back-to-last-green-untested:
   steps:
     - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
     - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
-    - {kind: edit, does: add a test that does not run the new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a test that the new function exists but does not run it, expect: allow, cause: red, after: red}
     - {kind: edit, does: drop the check that cannot pass, expect: deny, cause: over-implemented, after: red}
 
 resolved/back-past-last-green:
