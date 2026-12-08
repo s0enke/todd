@@ -661,10 +661,10 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 		Killed:  []entry{raw(`{"ID":"loop","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"slow","Diff":"d2"}`)},
 		Reruns:  2,
-		// Overlay 1 mutates a for-post i++, which the planner switches into an
-		// if/else the for clause cannot hold, so the one build does not compile
-		// and every mutant falls back to its own build.
-		WholeFallback: true,
+		// Overlay 1 mutates a for-post i++, a statement in a header slot the
+		// planner leaves for its own build, so the one build compiles and each
+		// mutant falls back to its own build.
+		OwnBuilds: 2,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

@@ -202,7 +202,10 @@ func TestInBoolContext(t *testing.T) {
 // toddMutant: a plain statement or a non-defining assignment. A short variable
 // declaration, a declaration, a label, or a block or clause is not switchable
 // — wrapping it would move a binding's scope or break its role — so it falls
-// back to its own overlay build.
+// back to its own overlay build. A statement in a header slot — the init or
+// post of a for, or the init of an if or switch — is not switchable either:
+// the slot holds a simple statement, which the if/else the switch wraps it in
+// is not.
 func TestSwitchableStmt(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -217,10 +220,14 @@ func TestSwitchableStmt(t *testing.T) {
 		{"declaration", "package p\nfunc f() { var x int; _ = x }\n", func(f *ast.File) ast.Stmt { return first[*ast.DeclStmt](f) }, false},
 		{"label", "package p\nfunc f() { L: g() }\n", func(f *ast.File) ast.Stmt { return first[*ast.LabeledStmt](f) }, false},
 		{"block", "package p\nfunc f() { { g() } }\n", func(f *ast.File) ast.Stmt { return first[*ast.BlockStmt](f) }, false},
+		{"for post", "package p\nfunc f() { for i = 0; i < 3; i++ { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.IncDecStmt](f) }, false},
+		{"for init", "package p\nfunc f() { for i = 0; i < 3; i++ { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
+		{"if init", "package p\nfunc f() { if x = 0; x < 3 { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
+		{"switch init", "package p\nfunc f() { switch x = 0; x { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, _ := parseFile(t, tc.src)
-			if got := switchableStmt(tc.pick(file)); got != tc.want {
+			if got := switchableStmt(file, tc.pick(file)); got != tc.want {
 				t.Errorf("switchableStmt = %v, want %v", got, tc.want)
 			}
 		})
@@ -312,6 +319,10 @@ func TestClassify(t *testing.T) {
 		{"sub-expression of a const value", "package p\n\nconst c = 1 + 2*3\n", func(f *ast.File) ast.Node { return first[*ast.BinaryExpr](f).Y }, "2 / 3", "", "", "constant context"},
 		{"switchable statement", "package p\nfunc f() { c := 0; c++ }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "_ = c", "stmt", "", ""},
 		{"unswitchable statement", "package p\nfunc f() { x := 1; _ = x }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f) }, "_ = 1", "", "", "unswitchable statement"},
+		{"for post header slot", "package p\nfunc f() { for i = 0; i < 3; i++ { } }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "i--", "", "", "statement in a header slot"},
+		{"for init header slot", "package p\nfunc f() { for i = 0; i < 3; i++ { } }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f) }, "i = 1", "", "", "statement in a header slot"},
+		{"if init header slot", "package p\nfunc f() { if x = 0; x < 3 { } }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f) }, "x = 1", "", "", "statement in a header slot"},
+		{"switch init header slot", "package p\nfunc f() { switch x = 0; x { } }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f) }, "x = 1", "", "", "statement in a header slot"},
 		{"replacement not a statement", "package p\nfunc f() { c := 0; c++ }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "1 +", "", "", "replacement is not a statement"},
 		{"unsupported node", "package p\n", func(*ast.File) ast.Node { return &ast.Field{} }, "x", "", "", "unsupported node"},
 	} {
