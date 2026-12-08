@@ -23,12 +23,10 @@ import (
 
 // The embedded pass-one helper is a drop-in for the mutation tool's own run
 // (#1090): over a package with a killed mutant (Add, which TestAdd pins), a
-// surviving one (Sign, which no test runs) and ones that do not compile (a
-// removed return), TODD_PASS_ONE=helper leaves the same killed set and the same
-// survivor set as the wrapper. maps.Equal is per-mutant, so the agreement is
-// per-mutator too; the failure message groups the divergence by mutator name.
-// A non-compiling mutant is skipped by both paths, so it is in neither set —
-// were one path to count it killed, the killed sets would differ here.
+// surviving one (Sign, which no test runs), TODD_PASS_ONE=helper leaves the
+// same killed set and the same survivor set as the wrapper. maps.Equal is
+// per-mutant, so the agreement is per-mutator too; the failure message groups
+// the divergence by mutator name.
 //
 // The helper's type check (#1119) is a net under this run. mutago keeps its
 // mutants compiling: statement/remove turns t++ into _ = t, and branch/if
