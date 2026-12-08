@@ -2,10 +2,64 @@ package main
 
 import (
 	"go/ast"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
 )
+
+// typeCheckPrune switches a package's mutants, type-checks it, and takes out
+// each mutant whose branch holds the first error, re-switching and re-checking
+// until it is clean or an error falls outside every branch (#1119). A broken
+// branch loses exactly its mutant and leaves a clean one; two broken branches
+// need two rounds; an error outside every branch (a dropped return the function
+// still needs) falls the package back whole.
+func TestTypeCheckPrune(t *testing.T) {
+	orig := "package calc\n\nfunc F() int {\n\tc := 0\n\tc++\n\td := 0\n\td--\n\treturn c + d\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.25\n",
+		"calc/calc.go": orig,
+	})
+	pl, err := listPkg(root, "calc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	originals := map[string][]byte{"calc.go": []byte(orig)}
+	overlay := func(n int, was, now string) mutantOverlay {
+		return mutantOverlay{n, []byte(strings.Replace(orig, was, now, 1))}
+	}
+
+	t.Run("a broken branch loses its mutant, a clean one stays", func(t *testing.T) {
+		byFile := map[string][]mutantOverlay{"calc.go": {
+			overlay(1, "c++", "nope()"),
+			overlay(2, "d--", "d++"),
+		}}
+		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		if whole || !slices.Equal(removed, []int{1}) {
+			t.Errorf("removed %v, whole %v; want [1], false", removed, whole)
+		}
+	})
+	t.Run("two broken branches need two rounds", func(t *testing.T) {
+		byFile := map[string][]mutantOverlay{"calc.go": {
+			overlay(1, "c++", "nope1()"),
+			overlay(2, "d--", "nope2()"),
+		}}
+		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		slices.Sort(removed)
+		if whole || !slices.Equal(removed, []int{1, 2}) {
+			t.Errorf("removed %v, whole %v; want [1 2], false", removed, whole)
+		}
+	})
+	t.Run("an error outside every branch falls back whole", func(t *testing.T) {
+		byFile := map[string][]mutantOverlay{"calc.go": {
+			overlay(1, "return c + d", "_ = c"),
+		}}
+		if _, whole := typeCheckPrune(pl, "calc", originals, byFile); !whole {
+			t.Error("a dropped return leaves a missing-return error outside any branch; want whole fallback")
+		}
+	})
+}
 
 // checkSwitched type-checks the switched package and returns the file and node
 // at the first type error, or ok=false when it type-checks (#1119). Over a

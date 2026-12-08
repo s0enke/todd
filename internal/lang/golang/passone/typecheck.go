@@ -41,6 +41,41 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 	return n, found
 }
 
+// typeCheckPrune switches byFile's mutants into originals, type-checks the
+// package, and takes out the mutant whose branch holds the first error, then
+// re-switches and re-checks until the package is clean or an error falls
+// outside every branch (#1119). It returns the numbers of the mutants it took
+// out, which the one build detects without compiling, and whether an error
+// outside every branch leaves the whole package to the fallback. One error is
+// taken per round on purpose: an error in one branch can cascade into another,
+// so the rounds equal the broken mutants rather than a false kill.
+func typeCheckPrune(pl *pkgList, pkgName string, originals map[string][]byte, byFile map[string][]mutantOverlay) ([]int, bool) {
+	toddVar := "package " + pkgName + "\n\nvar toddMutant int\n"
+	var removed []int
+	for {
+		sources := map[string]string{"toddmutant.go": toddVar}
+		for f, ms := range byFile {
+			var kept []mutantOverlay
+			for _, m := range ms {
+				if !slices.Contains(removed, m.n) {
+					kept = append(kept, m)
+				}
+			}
+			src, _ := switchFile(originals[f], kept)
+			sources[f] = src
+		}
+		file, node, bad := checkSwitched(pl, sources)
+		if !bad {
+			return removed, false
+		}
+		n, ok := mutantAt(file, node)
+		if !ok {
+			return removed, true
+		}
+		removed = append(removed, n)
+	}
+}
+
 // checkSwitched type-checks the switched package pl with the file sources in
 // `sources` overriding or adding to its production files, and returns the file
 // and innermost node at the FIRST type error, or ok=false when the package
