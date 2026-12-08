@@ -34,36 +34,43 @@ type typed struct {
 // Check's errors are swallowed: an expression the checker cannot type has no
 // entry, and exprType falls back for it.
 func typeInfo(root, pkg string) (*typed, error) {
-	importPath, dir, goFiles, exports, err := listPkg(root, pkg)
+	pl, err := listPkg(root, pkg)
 	if err != nil {
 		return nil, err
 	}
 	fset := token.NewFileSet()
 	var files []*ast.File
-	for _, name := range goFiles {
-		f, _ := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.SkipObjectResolution)
+	for _, name := range pl.goFiles {
+		f, _ := parser.ParseFile(fset, filepath.Join(pl.dir, name), nil, parser.SkipObjectResolution)
 		files = append(files, f)
 	}
 	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
-	conf := types.Config{Importer: exportImporter(fset, exports), Error: func(error) {}}
-	tpkg, _ := conf.Check(importPath, fset, files, info)
+	conf := types.Config{Importer: exportImporter(fset, pl.exports), Error: func(error) {}}
+	tpkg, _ := conf.Check(pl.importPath, fset, files, info)
 	return &typed{info: info, fset: fset, files: files, pkg: tpkg}, nil
 }
 
-// listPkg runs `go list -deps -export` for pkg under root (#1105): it returns
-// the named package's import path, directory and production Go files, and the
-// compiled export file of every dependency for the gc importer. go list honours
-// the build tags in GOFLAGS and lists only the production files, so the files
-// and types are the one build's (#1119). go list lists the named package last;
-// it has validated the JSON and the files, so a decode there cannot fail.
-func listPkg(root, pkg string) (importPath, dir string, goFiles []string, exports map[string]string, err error) {
+// pkgList is a package as `go list` describes it (#1105): its import path, its
+// directory, its production Go files, and the compiled export file of every
+// dependency for the gc importer.
+type pkgList struct {
+	importPath, dir string
+	goFiles         []string
+	exports         map[string]string
+}
+
+// listPkg runs `go list -deps -export` for pkg under root (#1105). go list
+// honours the build tags in GOFLAGS and lists only the production files, so the
+// files and types are the one build's (#1119). go list lists the named package
+// last; it has validated the JSON and the files, so a decode there cannot fail.
+func listPkg(root, pkg string) (*pkgList, error) {
 	cmd := exec.Command("go", "list", "-deps", "-export", "-json=ImportPath,Export,Dir,GoFiles", "./"+pkg)
 	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {
-		return "", "", nil, nil, err
+		return nil, err
 	}
-	exports = map[string]string{}
+	pl := &pkgList{exports: map[string]string{}}
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for dec.More() {
 		var p struct {
@@ -72,11 +79,11 @@ func listPkg(root, pkg string) (importPath, dir string, goFiles []string, export
 		}
 		_ = dec.Decode(&p)
 		if p.Export != "" {
-			exports[p.ImportPath] = p.Export
+			pl.exports[p.ImportPath] = p.Export
 		}
-		importPath, dir, goFiles = p.ImportPath, p.Dir, p.GoFiles
+		pl.importPath, pl.dir, pl.goFiles = p.ImportPath, p.Dir, p.GoFiles
 	}
-	return importPath, dir, goFiles, exports, nil
+	return pl, nil
 }
 
 // exportImporter is the gc importer that reads each dependency's compiled export
