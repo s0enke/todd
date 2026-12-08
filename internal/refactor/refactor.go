@@ -52,9 +52,19 @@ func beforeResult(l lang.Language, c runner.Config, root, pkg string) (lang.Resu
 	return before, cause, problem
 }
 
+// OfGated is OfWith with gate, the cycle-end gate the caller runs when the
+// test edit leaves the verdict to it (#1147).
+func OfGated(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
+	return ofWith(l, c, root, file, content, after, gate)
+}
+
 // OfWith is Of with the tests' state after the edit, its facts included
 // (#1001).
 func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	return ofWith(l, c, root, file, content, after, nil)
+}
+
+func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
 	// A removal's test deletions, at each step, against the last green
 	// (#1026, #1028): before the edit a broken test fails or doesn't build.
 	if after.RemovalTests {
@@ -87,6 +97,10 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 		// green's: judge against that last green, not the broken tree, which
 		// detects nothing (#1104). The tests pass after it, so each may mutate.
 		return lastGreen(l, c, root, file, content)
+	case judge.OverImplementedGate:
+		// The tests the edit touches are the last green's again: the cycle's
+		// production faces the cycle-end gates (#1147).
+		return gate()
 	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {

@@ -815,3 +815,32 @@ resolved/weakens:
   steps:
     - {kind: edit, does: break the only test of a function, expect: allow, cause: red, after: red}
     - {kind: edit, does: delete the broken test, expect: deny, cause: test-weakened, after: red}
+
+# Back to the last green (#1147): a test edit that reaches green from red or
+# amber while production changed since the last green is allowed when every
+# test function it touches ends with its last-green shape, or is deleted and
+# was not there. The cycle-end gates (Q57) then run on that production. Any
+# other test edit to green stays test-passes.
+
+resolved/back-to-last-green:
+  intent: a check that cannot pass is added to a test of the last green, production changes while the tests are red; dropping the check puts the test back to the last green, and the new code is pinned (#1147)
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a test that pins the new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: drop the check that cannot pass, expect: allow, cause: red, after: green}
+
+resolved/back-to-last-green-untested:
+  intent: as resolved/back-to-last-green, but the agent's new test does not run the new function; dropping the check faces the cycle-end gates, which deny the untested code (#1147)
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a test that does not run the new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: drop the check that cannot pass, expect: deny, cause: over-implemented, after: red}
+
+resolved/back-past-last-green:
+  intent: as resolved/back-to-last-green-untested, but the edit to green also drops the check the last green had; the test does not end as at the last green, so it stays test-passes (#1147)
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: replace both checks with a bare call, expect: deny, cause: test-passes, after: red}

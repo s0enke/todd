@@ -89,7 +89,7 @@ For one state of the production code: which test detected which mutant, and whic
 _Avoid_: kill map, mutant map, kill matrix (that one holds every detecting test; a detection map may hold only the first)
 
 **Over-implemented**:
-A red production edit that ends green is over-implemented when a production line changed since the last green, in any file, is covered by no test or has a mutant that is not detected: the code does more than the tests demand. The deny lands on that last edit, the only moment todd can act. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
+A red production edit that ends green, or a test edit that ends green by taking back the cycle's own tests (Q117), is over-implemented when a production line changed since the last green, in any file, is covered by no test or has a mutant that is not detected: the code does more than the tests demand. The deny lands on that last edit, the only moment todd can act. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
 _Avoid_: untested change (that is the refactor rules' word), gold plating
 
 **Weakened test**:

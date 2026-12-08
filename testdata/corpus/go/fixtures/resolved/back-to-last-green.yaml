@@ -1,0 +1,12 @@
+base: calc
+steps:
+  - file: calc_test.go
+    old: "\t\tt.Fatal(\"want 5\")\n\t}\n"
+    new: "\t\tt.Fatal(\"want 5\")\n\t}\n\tif Add(1, 1) != 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n"
+  - file: calc.go
+    append: "\nfunc Sub(a, b int) int { return a - b }\n"
+  - file: calc_test.go
+    append: "\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
+  - file: calc_test.go
+    old: "\tif Add(1, 1) != 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n"
+    new: ""
