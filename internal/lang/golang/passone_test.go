@@ -23,7 +23,7 @@ func TestPassOneStats(t *testing.T) {
 	got := (Go{}).PassOneStats([]byte(`{"reruns":3,"ownBuilds":2,"wholeFallback":true,"typeCheckRemoved":4,"typeCheckMs":12,"typeCheckRemovedMutants":[{"Mutator":{"MutatorName":"statement/remove","OriginalFilePath":"calc/calc.go","OriginalStartLine":4},"ID":"x","Diff":"d"}],"killed":[]}`))
 	want := lang.PassOneStats{
 		Reruns: 3, OwnBuilds: 2, WholeFallback: true, TypeCheckRemoved: 4, TypeCheckMs: 12,
-		TypeCheckRemovedMutants: []lang.PassOneRemoved{{File: "calc/calc.go", Line: 4, Mutator: "statement/remove"}},
+		TypeCheckRemovedMutants: []lang.PassOneRemoved{{File: "calc/calc.go", Line: 4, Mutator: "statement/remove", ID: "x"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PassOneStats = %+v, want %+v", got, want)
