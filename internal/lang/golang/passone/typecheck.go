@@ -41,6 +41,41 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 	return n, found
 }
 
+// removedByTypeCheck lists the package under root and prunes the plan's mutants
+// whose switched branch does not compile (#1119), returning them by number so
+// run detects them without a build. Each mutant's overlay (the file's source
+// with its diff applied) is read and grouped by the file it mutates, keyed by
+// base name to match the package's listed files; typeCheckPrune switches them,
+// type-checks the package and takes out the broken ones. A package that will
+// not list removes none, leaving the one build and its fallback as the net.
+func removedByTypeCheck(root, pkg string, plan []mutant) map[int]bool {
+	pl, err := listPkg(root, pkg)
+	if err != nil {
+		return nil
+	}
+	byFile := map[string][]mutantOverlay{}
+	originals := map[string][]byte{}
+	for _, m := range plan {
+		var ov struct{ Replace map[string]string }
+		_ = load(filepath.Join(".todd-passone", "overlays", strconv.Itoa(m.N)+".json"), &ov)
+		for file, path := range ov.Replace {
+			base := filepath.Base(file)
+			src, _ := os.ReadFile(path)
+			byFile[base] = append(byFile[base], mutantOverlay{m.N, src})
+			if _, ok := originals[base]; !ok {
+				orig, _ := os.ReadFile(file)
+				originals[base] = orig
+			}
+		}
+	}
+	removed, _ := typeCheckPrune(pl, pkg, originals, byFile)
+	out := map[int]bool{}
+	for _, n := range removed {
+		out[n] = true
+	}
+	return out
+}
+
 // typeCheckPrune switches byFile's mutants into originals, type-checks the
 // package, and takes out the mutant whose branch holds the first error, then
 // re-switches and re-checks until the package is clean or an error falls

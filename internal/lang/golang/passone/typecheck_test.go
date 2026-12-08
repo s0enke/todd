@@ -61,6 +61,35 @@ func TestTypeCheckPrune(t *testing.T) {
 	})
 }
 
+// removedByTypeCheck reads the plan's overlays, lists the package and prunes
+// the mutants whose switched branch does not compile (#1119): over a committed
+// fixture with one broken overlay (a statement swapped for a call to an
+// undefined name) and one clean one, it returns just the broken mutant.
+func TestRemovedByTypeCheck(t *testing.T) {
+	orig := "package calc\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
+	broken := "package calc\n\nfunc F() int {\n\tc := 0\n\tnope()\n\treturn c\n}\n"
+	clean := "package calc\n\nfunc F() int {\n\tc := 0\n\tc--\n\treturn c\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":                        "module example.com/calc\n\ngo 1.25\n",
+		"calc/calc.go":                  orig,
+		".todd-passone/overlays/1.go":   broken,
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.go":   clean,
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+	})
+	t.Chdir(root)
+
+	removed := removedByTypeCheck(root, "calc", []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}})
+
+	if !removed[1] || removed[2] {
+		t.Errorf("removed = %v; want the broken mutant 1 only", removed)
+	}
+
+	if r := removedByTypeCheck(root, "missing", []mutant{{N: 1, ID: "a"}}); len(r) != 0 {
+		t.Errorf("a package that will not list removed %v; want none", r)
+	}
+}
+
 // checkSwitched type-checks the switched package and returns the file and node
 // at the first type error, or ok=false when it type-checks (#1119). Over a
 // committed fixture, a switched source whose branch holds an undefined name is
