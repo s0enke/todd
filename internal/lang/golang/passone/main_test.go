@@ -272,8 +272,8 @@ func TestRunTypeCheckRemoved(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`)}
 	rr := runner{
-		baseline:         func(string) string { return "" },
-		typeCheckRemoved: func([]mutant, string) map[int]bool { return map[int]bool{1: true} },
+		baseline:  func(string) string { return "" },
+		typeCheck: func([]mutant, string) (map[int]bool, string) { return map[int]bool{1: true}, "" },
 		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
 			for _, m := range p {
 				if m.N == 1 {
