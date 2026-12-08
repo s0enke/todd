@@ -392,8 +392,7 @@ func realRunner(root string) runner {
 			if problem := build(pkg, overlay, out); problem != "" {
 				return "skipped"
 			}
-			limit := time.Duration(m.LimitMs) * time.Millisecond
-			return verdict(runBin(filepath.Join(root, pkg), limit, nil, out, "-test.run="+selection(m.Tests), "-test.failfast"))
+			return patternRun(filepath.Join(root, pkg), out, nil, m, runBin)
 		},
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
 			return typeCheck(root, pkg, plan)
