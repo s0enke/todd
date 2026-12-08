@@ -46,17 +46,20 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 	return n, found
 }
 
-// removedByTypeCheck lists the package under root and prunes the plan's mutants
-// whose switched branch does not compile (#1119), returning them by number so
-// run leaves them out of the report without a build. Each mutant's overlay (the file's source
-// with its diff applied) is read and grouped by the file it mutates, keyed by
-// base name to match the package's listed files; typeCheckPrune switches them,
-// type-checks the package and takes out the broken ones. A package that will
-// not list removes none, leaving the one build and its fallback as the net.
-func removedByTypeCheck(root, pkg string, plan []mutant) map[int]bool {
+// typeCheck lists the package under root and prunes the plan's mutants whose
+// switched branch does not compile (#1119), returning them by number so run
+// leaves them out of the report without a build. Each mutant's overlay (its
+// source with the diff applied) is read and grouped by the file it mutates,
+// keyed by base name to match the package's listed files; typeCheckPrune
+// switches them, type-checks the package and takes out the broken ones.
+//
+// The second result is the check's problem: empty here, set in a later step to
+// the error when the package will not list, so run logs it rather than removing
+// none in silence (#1119).
+func typeCheck(root, pkg string, plan []mutant) (map[int]bool, string) {
 	pl, err := listPkg(root, pkg)
 	if err != nil {
-		return nil
+		return nil, ""
 	}
 	byFile := map[string][]mutantOverlay{}
 	originals := map[string][]byte{}
@@ -78,7 +81,14 @@ func removedByTypeCheck(root, pkg string, plan []mutant) map[int]bool {
 	for _, n := range removed {
 		out[n] = true
 	}
-	return out
+	return out, ""
+}
+
+// removedByTypeCheck is the pre-problem caller shape of typeCheck, dropping the
+// problem; its callers move to typeCheck before it is removed (#1119).
+func removedByTypeCheck(root, pkg string, plan []mutant) map[int]bool {
+	removed, _ := typeCheck(root, pkg, plan)
+	return removed
 }
 
 // typeCheckPrune switches byFile's mutants into originals, type-checks the
