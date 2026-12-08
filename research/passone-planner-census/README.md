@@ -99,3 +99,38 @@ header-slot statements and the branch/if mutants that land on a block.
 862, since more switchable mutants compete for the same place. `replacement is
 not an expression` (51) is gone. The mutant set grew by 79 (5747 to 5826)
 because astdiff.go, added by this change, is itself a measured package's source.
+
+## Results: after the block and clause kinds (2026-12-08, #1128 step 2)
+
+`classify` now returns a `block` or `clause` site for a mutant whose deepest
+differing pair is an `*ast.BlockStmt` or `*ast.CaseClause`, and `siteOf` takes
+the inner statement-list range so the switch keeps the braces or the case header
+the grammar needs. `keep` takes sites smallest span first and keeps each one
+that overlaps nothing kept so far, so a block or clause switches only when no
+smaller site inside it is switched.
+
+5847 mutants over 30 packages:
+
+| outcome | count | share |
+|---------|------:|------:|
+| switched in place | 3904 | 66.8% |
+| fell back | 1943 | 33.2% |
+
+Fallback reasons (share of the 1943 fallbacks):
+
+| count | share | reason |
+|------:|------:|--------|
+|  827 | 42.6% | non-boolean expression |
+|  806 | 41.5% | overlapping site |
+|  310 | 16.0% | constant context |
+
+The switched share rose from 58.1% to 66.8%. `statement in a header slot` (365)
+and `unswitchable statement` (82) are gone: a statement or branch mutant whose
+deepest pair is a block or clause now switches that statement list instead of
+falling back. `overlapping site` fell from 862 to 806: smallest span first keeps
+the smaller of two overlapping sites, so an expression or statement inside a
+block switches and the block around it falls back, where the start-order rule
+had kept the block and dropped the inner site. `non-boolean expression` (827)
+and `constant context` (310) are unchanged, as those mutants were never a block
+or clause. The mutant set grew by 21 (5826 to 5847) because plan.go, widened by
+this change, is itself a measured package's source.
