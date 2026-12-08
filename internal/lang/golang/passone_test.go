@@ -33,6 +33,16 @@ func TestPassOneStats(t *testing.T) {
 	}
 }
 
+// PassOneStats reads the type check's problem (#1119): a report whose
+// typeCheckProblem is set reads it into the stats, so todd logs the error on the
+// pass 1 stats line rather than the check removing none in silence.
+func TestPassOneStatsProblem(t *testing.T) {
+	got := (Go{}).PassOneStats([]byte(`{"typeCheckProblem":"todd: cannot type-check calc: boom","killed":[]}`))
+	if got.TypeCheckProblem != "todd: cannot type-check calc: boom" {
+		t.Errorf("TypeCheckProblem = %q; want the report's problem", got.TypeCheckProblem)
+	}
+}
+
 // fingerprint folds every shipped helper file's content into the key, not only
 // main.go's (#1118): a change to plan.go's content alone changes the
 // fingerprint, so a report an older helper with a different plan.go wrote is
