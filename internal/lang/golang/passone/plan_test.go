@@ -395,11 +395,12 @@ func TestContains(t *testing.T) {
 }
 
 // siteOf is the switch site for a mutant whose overlay is mut against the
-// original orig, parsed as file: the innermost original node that holds the
-// byte change, classified. A comparison change is an expression site, c++
-// turned into an assignment a statement site; a change under no node, a
-// non-boolean expression, or an unswitchable statement is a fallback with its
-// reason.
+// original file: the AST diff's deepest differing node pair gives the original
+// node, whose byte range and overlay text siteOf returns, classified. A
+// comparison change is an expression site; an expression statement an
+// assignment replaces, and c++ turned into an assignment, are statement sites.
+// A change the deepest pair does not classify, a non-boolean expression, or an
+// overlay that does not parse is a fallback with its reason.
 func TestSiteOf(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
@@ -415,22 +416,34 @@ func TestSiteOf(t *testing.T) {
 			7, &site{n: 7, kind: "expr", mutated: "a >= b", typ: "bool"}, "",
 		},
 		{
+			"statement removal",
+			"package p\n\nfunc f() { g() }\nfunc g() int { return 0 }\n",
+			"package p\n\nfunc f() { _ = g() }\nfunc g() int { return 0 }\n",
+			3, &site{n: 3, kind: "stmt", mutated: "_ = g()"}, "",
+		},
+		{
 			"increment",
 			"package p\n\nfunc f() { c := 0; c++ }\n",
 			"package p\n\nfunc f() { c := 0; _ = c }\n",
 			3, &site{n: 3, kind: "stmt", mutated: "_ = c"}, "",
 		},
 		{
-			"no node",
+			"unsupported node",
 			"package p\n\nvar x = 1\n",
 			"package p\n\nvar x = 1\nvar y = 2\n",
-			1, nil, "no node holds the change",
+			1, nil, "unsupported node",
 		},
 		{
 			"non-boolean",
 			"package p\n\nfunc f(a, b int) int { return a + b }\n",
 			"package p\n\nfunc f(a, b int) int { return a - b }\n",
 			1, nil, "non-boolean expression",
+		},
+		{
+			"overlay does not parse",
+			"package p\n\nfunc f() { g() }\nfunc g() {}\n",
+			"package p\n\nfunc f() { g( }\nfunc g() {}\n",
+			1, nil, "overlay does not parse",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

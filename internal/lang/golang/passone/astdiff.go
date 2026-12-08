@@ -118,6 +118,9 @@ func diffChildren(a, b reflect.Value) (diffs []pair, own bool) {
 // differs and both sides have the same type; it stops at the node that owns the
 // change, that holds two or more differing children, or whose two sides diverge
 // in type.
+//
+// mutago's report gives the enclosing node's range for these mutants (the whole
+// block for a statement/remove), so the site comes from walking the trees here.
 func sitePath(a, b ast.Node) []pair {
 	path := []pair{{a, b}}
 	for {
