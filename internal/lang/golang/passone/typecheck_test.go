@@ -3,7 +3,45 @@ package main
 import (
 	"go/ast"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
+
+// checkSwitched type-checks the switched package and returns the file and node
+// at the first type error, or ok=false when it type-checks (#1119). Over a
+// committed fixture, a switched source whose branch holds an undefined name is
+// not clean, and the error maps to that branch's mutant; a switched source
+// whose branches all type-check is clean. The toddMutant variable is declared
+// as a bare int, which is all the branches need; its run-time initializer and
+// its os/strconv imports are the build's, not the check's.
+func TestCheckSwitched(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":         "module example.com/calc\n\ngo 1.25\n",
+		"calc/calc.go":   "package calc\n\nfunc F(s int) int {\n\treturn s + base()\n}\n",
+		"calc/helper.go": "package calc\n\nfunc base() int {\n\treturn 1\n}\n",
+	})
+	pl, err := listPkg(root, "calc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// helper.go is not in sources, so checkSwitched reads it from disk, as it
+	// does for a package's files that no mutant switches.
+	toddVar := "package calc\n\nvar toddMutant int\n"
+
+	broken := "package calc\n\nfunc F(s int) int {\n\tif toddMutant == 1 {\n\t\treturn missing\n\t}\n\treturn s\n}\n"
+	file, node, bad := checkSwitched(pl, map[string]string{"calc.go": broken, "toddmutant.go": toddVar})
+	if !bad {
+		t.Fatal("checkSwitched should report the undefined name in branch 1")
+	}
+	if n, ok := mutantAt(file, node); !ok || n != 1 {
+		t.Errorf("the first error maps to mutant %d (ok %v); want 1", n, ok)
+	}
+
+	clean := "package calc\n\nfunc F(s int) int {\n\tif toddMutant == 1 {\n\t\treturn s - 1\n\t}\n\treturn s\n}\n"
+	if _, _, bad := checkSwitched(pl, map[string]string{"calc.go": clean, "toddmutant.go": toddVar}); bad {
+		t.Error("a clean switched source should type-check")
+	}
+}
 
 // mutantAt maps a node to the switch branch that holds it (#1119): the planner
 // renders each mutant as `if toddMutant == N { … }` or a `case N:` of a

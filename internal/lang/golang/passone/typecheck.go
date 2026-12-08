@@ -2,6 +2,12 @@ package main
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 )
 
@@ -33,6 +39,52 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 		return true
 	})
 	return n, found
+}
+
+// checkSwitched type-checks the switched package pl with the file sources in
+// `sources` overriding or adding to its production files, and returns the file
+// and innermost node at the FIRST type error, or ok=false when the package
+// type-checks (#1119). Only the first error is reported on purpose: an error in
+// one mutant's branch can cascade into follow-on errors inside another's, so
+// the caller takes out the first error's mutant, re-renders and re-checks,
+// which makes the rounds equal the broken mutants rather than a false kill.
+func checkSwitched(pl *pkgList, sources map[string]string) (*ast.File, ast.Node, bool) {
+	fset := token.NewFileSet()
+	byPath := map[string]*ast.File{}
+	var list []*ast.File
+	add := func(name, src string) {
+		path := filepath.Join(pl.dir, name)
+		f, _ := parser.ParseFile(fset, path, src, parser.SkipObjectResolution)
+		byPath[path] = f
+		list = append(list, f)
+	}
+	for _, name := range pl.goFiles {
+		src, ok := sources[name]
+		if !ok {
+			b, _ := os.ReadFile(filepath.Join(pl.dir, name))
+			src = string(b)
+		}
+		add(name, src)
+	}
+	for name, src := range sources {
+		if !slices.Contains(pl.goFiles, name) {
+			add(name, src)
+		}
+	}
+	var pos token.Pos
+	have := false
+	conf := types.Config{Importer: exportImporter(fset, pl.exports), Error: func(e error) {
+		if !have {
+			pos, have = e.(types.Error).Pos, true
+		}
+	}}
+	_, _ = conf.Check(pl.importPath, fset, list, nil)
+	if !have {
+		return nil, nil, false
+	}
+	p := fset.Position(pos)
+	file := byPath[p.Filename]
+	return file, innermost(file, p.Offset, p.Offset, fset), true
 }
 
 // isToddMutant is true when e is the toddMutant variable the planner switches on.
