@@ -126,11 +126,11 @@ func innermost(file *ast.File, lo, hi int, fset *token.FileSet) ast.Node {
 // switchableStmt is true for a statement the planner can wrap in an if/else on
 // toddMutant. A short variable declaration, a declaration, a label, or a block
 // or clause is not: wrapping it would move a binding's scope or break its role.
-// A statement in a header slot is not either (inHeaderSlot): the slot holds a
-// simple statement, which the if/else is not. An unswitchable statement falls
-// back to its own overlay build.
+// A statement outside a statement list is not either (inStmtList): a header
+// slot holds a simple statement, which the if/else is not. An unswitchable
+// statement falls back to its own overlay build.
 func switchableStmt(file *ast.File, s ast.Stmt) bool {
-	if inHeaderSlot(file, s) {
+	if !inStmtList(file, s) {
 		return false
 	}
 	switch s := s.(type) {
@@ -142,26 +142,27 @@ func switchableStmt(file *ast.File, s ast.Stmt) bool {
 	return true
 }
 
-// inHeaderSlot is true when node is a statement in a for, if or switch header
-// slot — the init or post of a for, or the init of an if or switch — where the
-// grammar holds a simple statement, which the if/else the planner wraps a
-// switched statement in is not. Such a statement falls back to its own build.
-func inHeaderSlot(file *ast.File, node ast.Node) bool {
+// inStmtList is true when node is an element of a statement list — a block's
+// statements, or a case or comm clause's body — where the grammar takes a
+// statement and the if/else the planner wraps a switched statement in fits. A
+// statement in any other position — a for, if, switch, type-switch or select
+// header slot, or a labeled statement's body — falls back to its own build.
+// The allowlist fails closed: a position no case lists is not switchable, so
+// it cannot break the one-build.
+func inStmtList(file *ast.File, node ast.Stmt) bool {
 	found := false
 	ast.Inspect(file, func(n ast.Node) bool {
+		var list []ast.Stmt
 		switch n := n.(type) {
-		case *ast.ForStmt:
-			if n.Init == node || n.Post == node {
-				found = true
-			}
-		case *ast.IfStmt:
-			if n.Init == node {
-				found = true
-			}
-		case *ast.SwitchStmt:
-			if n.Init == node {
-				found = true
-			}
+		case *ast.BlockStmt:
+			list = n.List
+		case *ast.CaseClause:
+			list = n.Body
+		case *ast.CommClause:
+			list = n.Body
+		}
+		if slices.Contains(list, node) {
+			found = true
 		}
 		return true
 	})
@@ -297,7 +298,7 @@ func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason 
 		return "expr", "bool", ""
 	case ast.Stmt:
 		if !switchableStmt(file, node) {
-			if inHeaderSlot(file, node) {
+			if !inStmtList(file, node) {
 				return "", "", "statement in a header slot"
 			}
 			return "", "", "unswitchable statement"

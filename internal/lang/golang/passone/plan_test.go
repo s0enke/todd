@@ -202,10 +202,11 @@ func TestInBoolContext(t *testing.T) {
 // toddMutant: a plain statement or a non-defining assignment. A short variable
 // declaration, a declaration, a label, or a block or clause is not switchable
 // — wrapping it would move a binding's scope or break its role — so it falls
-// back to its own overlay build. A statement in a header slot — the init or
-// post of a for, or the init of an if or switch — is not switchable either:
-// the slot holds a simple statement, which the if/else the switch wraps it in
-// is not.
+// back to its own overlay build. A statement switches only where the grammar
+// takes a statement list — a block, case or comm-clause body — so a statement
+// in a for, if, switch, type-switch or select header slot, or a labeled
+// statement's body, is not switchable either: the slot holds a simple
+// statement, which the if/else the switch wraps it in is not.
 func TestSwitchableStmt(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -224,6 +225,11 @@ func TestSwitchableStmt(t *testing.T) {
 		{"for init", "package p\nfunc f() { for i = 0; i < 3; i++ { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
 		{"if init", "package p\nfunc f() { if x = 0; x < 3 { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
 		{"switch init", "package p\nfunc f() { switch x = 0; x { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
+		{"type switch init", "package p\nfunc f(i any) { switch x = 0; v := i.(type) { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
+		{"select receive guard", "package p\nfunc f() { select { case x = <-ch: } }\n", func(f *ast.File) ast.Stmt { return first[*ast.AssignStmt](f) }, false},
+		{"labeled loop", "package p\nfunc f() { L: for { } }\n", func(f *ast.File) ast.Stmt { return first[*ast.ForStmt](f) }, false},
+		{"case clause body", "package p\nfunc f() { switch { case true: g() } }\n", func(f *ast.File) ast.Stmt { return first[*ast.ExprStmt](f) }, true},
+		{"comm clause body", "package p\nfunc f() { select { default: g() } }\n", func(f *ast.File) ast.Stmt { return first[*ast.ExprStmt](f) }, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, _ := parseFile(t, tc.src)
