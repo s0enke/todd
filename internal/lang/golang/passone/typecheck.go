@@ -48,7 +48,7 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 
 // removedByTypeCheck lists the package under root and prunes the plan's mutants
 // whose switched branch does not compile (#1119), returning them by number so
-// run detects them without a build. Each mutant's overlay (the file's source
+// run leaves them out of the report without a build. Each mutant's overlay (the file's source
 // with its diff applied) is read and grouped by the file it mutates, keyed by
 // base name to match the package's listed files; typeCheckPrune switches them,
 // type-checks the package and takes out the broken ones. A package that will
@@ -85,7 +85,7 @@ func removedByTypeCheck(root, pkg string, plan []mutant) map[int]bool {
 // package, and takes out the mutant whose branch holds the first error, then
 // re-switches and re-checks until the package is clean or an error falls
 // outside every branch (#1119). It returns the numbers of the mutants it took
-// out, which the one build detects without compiling, and whether the whole
+// out, which run leaves out of the report without a build, and whether the whole
 // package is left to the fallback. One error is taken per round on purpose: an
 // error in one branch can cascade into another, so the rounds equal the broken
 // mutants rather than a false kill.
