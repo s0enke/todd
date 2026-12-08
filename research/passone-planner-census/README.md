@@ -1,0 +1,67 @@
+# passone planner census (#1128)
+
+A census of the pass-one planner: for every mutant mutago lists in todd's own
+packages, does the planner switch it in place, or does it fall back, and for
+which reason. #1128 widens the planner (AST diff, then `block` and `clause`
+switch kinds) so that statement and branch mutants switch instead of arriving as
+whole-file fallbacks. The acceptance criteria are before/after fallback counts,
+so the same measurement tool has to run at both points. This is that tool, kept
+so the "after" run is the same code as the "before".
+
+## Where the code is
+
+`internal/lang/golang/passone/census_test.go`, behind `//go:build census`.
+
+It calls the unexported `switchFile` and `mutantOverlay`, so it lives in the
+`passone` package: the owning tool answers, with no hand-copy of the planner's
+rules (repo rule in CLAUDE.md). The build tag keeps it out of `go test ./...`
+and out of the self-guard's build; it compiles only under `-tags census`.
+
+## How to run it (go service)
+
+```
+docker compose run --rm go \
+  go test -tags census -run TestCensus -v -count=1 -timeout=40m \
+  ./internal/lang/golang/passone/
+```
+
+It lists each product package with mutago, applies each mutant's diff to form
+the overlay, and runs the real `switchFile`, tallying switched against fallback
+by reason. It reads no toolchain of its own beyond mutago and prints totals, a
+fallback-reason histogram, and a per-package table. `switchFile` is a pure
+go/ast function and the mutago listing is deterministic, so the counts do not
+depend on the service; the php shadow gives the same numbers.
+
+Dot-dirs, `testdata`, `vendor` and the `poc/` spike fixtures are skipped, which
+leaves todd's 30 product packages. Set `TODD_CENSUS_PKGS` (comma-separated,
+module-relative, e.g. `internal/judge,internal/runner`) to measure a subset.
+
+## Results, 2026-12-08
+
+5747 mutants over 30 packages:
+
+| outcome | count | share |
+|---------|------:|------:|
+| switched in place | 1435 | 25.0% |
+| fell back | 4312 | 75.0% |
+
+Fallback reasons (share of the 4312 fallbacks):
+
+| count | share | reason |
+|------:|------:|--------|
+| 2063 | 47.8% | statement in a header slot |
+|  801 | 18.6% | non-boolean expression |
+|  796 | 18.5% | overlapping site |
+|  310 |  7.2% | constant context |
+|  291 |  6.7% | unswitchable statement |
+|   51 |  1.2% | replacement is not an expression |
+
+`statement in a header slot` is the reason #1128 targets. Today a `statement`
+or `branch` mutant of a top-level statement trims to the enclosing function body
+(`*ast.BlockStmt`), which is not in a statement list, so `classify` returns this
+reason. The AST diff plus the `block` and `clause` kinds are what move those
+into a switch. This bucket also holds genuine header-slot statements (for-init,
+if-init, and so on) that the AST diff will not switch, so 2063 is an upper bound
+on the win. `non-boolean expression` (801) is #1105's domain. `overlapping
+site` (796) is the single-switch-per-place limit of the scheme. The rest are the
+tail.
