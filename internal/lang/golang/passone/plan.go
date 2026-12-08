@@ -258,23 +258,28 @@ func keep(sites []*site) (kept, dropped []*site) {
 }
 
 // siteOf is the switch site for the mutant numbered n, whose overlay is mut
-// against the original orig, parsed as file: the innermost original node that
-// holds the byte change, classified. The second return is the reason the mutant
-// is not switchable, for the fallback metrics.
+// against the original file, parsed as file (orig is unused: the site comes from
+// the trees, not a byte compare). It walks the original and overlay parse trees
+// to the deepest pair that holds the change and classifies the original node
+// there. The second return is the reason the mutant is not switchable, for the
+// fallback metrics.
 func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site, string) {
-	p, s := trim(orig, mut)
-	node := innermost(file, p, len(orig)-s, fset)
-	if node == nil {
-		return nil, "no node holds the change"
+	fsetMut := token.NewFileSet()
+	fileMut, err := parser.ParseFile(fsetMut, "x.go", mut, 0)
+	if err != nil {
+		return nil, "overlay does not parse"
 	}
+	path := sitePath(file, fileMut)
+	last := path[len(path)-1]
 	off := func(pos token.Pos) int { return fset.Position(pos).Offset }
-	lo, hi := off(node.Pos()), off(node.End())
-	mutated := string(mut[lo : hi+len(mut)-len(orig)])
-	kind, typ, reason := classify(file, node, mutated)
+	offMut := func(pos token.Pos) int { return fsetMut.Position(pos).Offset }
+	start, end := off(last.a.Pos()), off(last.a.End())
+	mutated := string(mut[offMut(last.b.Pos()):offMut(last.b.End())])
+	kind, typ, reason := classify(file, last.a, mutated)
 	if reason != "" {
 		return nil, reason
 	}
-	return &site{n: n, kind: kind, start: lo, end: hi, mutated: mutated, typ: typ}, ""
+	return &site{n: n, kind: kind, start: start, end: end, mutated: mutated, typ: typ}, ""
 }
 
 // classify is the switch kind and closure type for an original node with its
