@@ -1,16 +1,10 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"go/ast"
-	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
-	"io"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 )
@@ -48,50 +42,6 @@ func typeInfo(root, pkg string) (*typed, error) {
 	conf := types.Config{Importer: exportImporter(fset, pl.exports), Error: func(error) {}}
 	tpkg, _ := conf.Check(pl.importPath, fset, files, info)
 	return &typed{info: info, fset: fset, files: files, pkg: tpkg}, nil
-}
-
-// pkgList is a package as `go list` describes it (#1105): its import path, its
-// directory, its production Go files, and the compiled export file of every
-// dependency for the gc importer.
-type pkgList struct {
-	importPath, dir string
-	goFiles         []string
-	exports         map[string]string
-}
-
-// listPkg runs `go list -deps -export` for pkg under root (#1105). go list
-// honours the build tags in GOFLAGS and lists only the production files, so the
-// files and types are the one build's (#1119). go list lists the named package
-// last; it has validated the JSON and the files, so a decode there cannot fail.
-func listPkg(root, pkg string) (*pkgList, error) {
-	cmd := exec.Command("go", "list", "-deps", "-export", "-json=ImportPath,Export,Dir,GoFiles", "./"+pkg)
-	cmd.Dir = root
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, err
-	}
-	pl := &pkgList{exports: map[string]string{}}
-	dec := json.NewDecoder(bytes.NewReader(out))
-	for dec.More() {
-		var p struct {
-			ImportPath, Export, Dir string
-			GoFiles                 []string
-		}
-		_ = dec.Decode(&p)
-		if p.Export != "" {
-			pl.exports[p.ImportPath] = p.Export
-		}
-		pl.importPath, pl.dir, pl.goFiles = p.ImportPath, p.Dir, p.GoFiles
-	}
-	return pl, nil
-}
-
-// exportImporter is the gc importer that reads each dependency's compiled export
-// file from exports, the source importer being 0.7-2s per package (#1105).
-func exportImporter(fset *token.FileSet, exports map[string]string) types.Importer {
-	return importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
-		return os.Open(exports[path])
-	})
 }
 
 // exprType classifies the mutation site node into the type a typed closure must
