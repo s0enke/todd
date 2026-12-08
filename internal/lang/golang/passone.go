@@ -94,18 +94,19 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go"}, ".todd-passone/report.json"
 }
 
-// PassOneStats reads the helper report's per-package counts (#1092, #1118):
-// the reruns, own-build fallbacks and whole-package fallback the helper
-// recorded. mutago's own report omits the fields, so a wrapper-path report
-// reads as the zero stats.
+// PassOneStats reads the helper report's per-package counts (#1092, #1118,
+// #1119): the reruns, own-build fallbacks, whole-package fallback and
+// type-check removals the helper recorded. mutago's own report omits the
+// fields, so a wrapper-path report reads as the zero stats.
 func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	var r struct {
-		Reruns        int  `json:"reruns"`
-		OwnBuilds     int  `json:"ownBuilds"`
-		WholeFallback bool `json:"wholeFallback"`
+		Reruns           int  `json:"reruns"`
+		OwnBuilds        int  `json:"ownBuilds"`
+		WholeFallback    bool `json:"wholeFallback"`
+		TypeCheckRemoved int  `json:"typeCheckRemoved"`
 	}
 	_ = json.Unmarshal(report, &r)
-	return lang.PassOneStats{Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback}
+	return lang.PassOneStats{Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback, TypeCheckRemoved: r.TypeCheckRemoved}
 }
 
 // MutationFiles are the helper and its inputs, written into the shadow before

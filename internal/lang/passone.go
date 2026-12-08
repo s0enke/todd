@@ -21,15 +21,18 @@ type PassOneRun struct {
 }
 
 // PassOneStats are the per-package counts todd logs from a pass-one helper
-// report (#1092, #1118): Reruns is how many mutants the helper reran alone
-// after the queue, OwnBuilds how many of the one build's mutants fell back to
-// their own overlay build because the planner could not switch them, and
-// WholeFallback whether the one build failed so every mutant fell back. mutago's
-// own report omits the fields, so the wrapper path reads them as zero.
+// report (#1092, #1118, #1119): Reruns is how many mutants the helper reran
+// alone after the queue, OwnBuilds how many of the one build's mutants fell back
+// to their own overlay build because the planner could not switch them,
+// WholeFallback whether the one build failed so every mutant fell back, and
+// TypeCheckRemoved how many mutants the type check took out of the switch as
+// detected without a build. mutago's own report omits the fields, so the wrapper
+// path reads them as zero.
 type PassOneStats struct {
-	Reruns        int
-	OwnBuilds     int
-	WholeFallback bool
+	Reruns           int
+	OwnBuilds        int
+	WholeFallback    bool
+	TypeCheckRemoved int
 }
 
 // PassOner is a language whose pass one todd can run through its embedded

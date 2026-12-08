@@ -16,11 +16,11 @@ import (
 )
 
 // PassOneStats reads the helper report's per-package counts, which todd logs
-// (#1092, #1118): a report without the fields — mutago's own, on the wrapper
-// path — is the zero stats.
+// (#1092, #1118, #1119): a report without the fields — mutago's own, on the
+// wrapper path — is the zero stats.
 func TestPassOneStats(t *testing.T) {
-	got := (Go{}).PassOneStats([]byte(`{"reruns":3,"ownBuilds":2,"wholeFallback":true,"killed":[]}`))
-	if want := (lang.PassOneStats{Reruns: 3, OwnBuilds: 2, WholeFallback: true}); got != want {
+	got := (Go{}).PassOneStats([]byte(`{"reruns":3,"ownBuilds":2,"wholeFallback":true,"typeCheckRemoved":4,"killed":[]}`))
+	if want := (lang.PassOneStats{Reruns: 3, OwnBuilds: 2, WholeFallback: true, TypeCheckRemoved: 4}); got != want {
 		t.Errorf("PassOneStats = %+v, want %+v", got, want)
 	}
 	if got := (Go{}).PassOneStats([]byte(`{"killed":[]}`)); got != (lang.PassOneStats{}) {

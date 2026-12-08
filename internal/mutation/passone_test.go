@@ -446,15 +446,15 @@ type statsReporting struct {
 func (s statsReporting) PassOneStats([]byte) lang.PassOneStats { return s.stats }
 
 // On the helper path the sub-path logs a "pass 1 stats" line with the package
-// and the counts the language reports (#1092, #1118), so todd's metrics carry
-// the helper's reruns, own-build fallbacks and whole-package fallback per
-// package.
+// and the counts the language reports (#1092, #1118, #1119), so todd's metrics
+// carry the helper's reruns, own-build fallbacks, whole-package fallback and
+// type-check removals per package.
 func TestSetPassOneLogsStats(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
-	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{Reruns: 2, OwnBuilds: 1, WholeFallback: true}}
+	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{Reruns: 2, OwnBuilds: 1, WholeFallback: true, TypeCheckRemoved: 3}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
@@ -463,8 +463,8 @@ func TestSetPassOneLogsStats(t *testing.T) {
 	}
 
 	lines := metricsNamed(t, c.Metrics, "pass 1 stats")
-	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) || lines[0]["ownBuilds"] != float64(1) || lines[0]["wholeFallback"] != true {
-		t.Errorf("pass 1 stats lines = %v; want one for package . with reruns 2, ownBuilds 1, wholeFallback true", lines)
+	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) || lines[0]["ownBuilds"] != float64(1) || lines[0]["wholeFallback"] != true || lines[0]["typeCheckRemoved"] != float64(3) {
+		t.Errorf("pass 1 stats lines = %v; want one for package . with reruns 2, ownBuilds 1, wholeFallback true, typeCheckRemoved 3", lines)
 	}
 }
 
