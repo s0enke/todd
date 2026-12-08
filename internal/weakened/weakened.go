@@ -49,7 +49,7 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 		return nil, nil, nil, problem
 	}
 	problem, candidates := candidateMutants(l, root, before, file, content, pkg, touched, problem, c, units)
-	files, problem, run, covering, gone, first, packages := coveringRunsOf(file, content, problem, l, c, root, candidates, gone, units, after)
+	files, problem, run, covering, gone, first, packages := coveringRuns(file, content, problem, l, c, root, candidates, gone, units, after)
 	if problem != "" {
 		return touched, nil, nil, problem
 	}
@@ -178,12 +178,12 @@ func candidateMutants(l lang.Language, root string, before lang.CoverageMap, fil
 	return problem, candidates
 }
 
-// coveringRunsOf groups the candidates by the passing tests covering their lines
+// coveringRuns groups the candidates by the passing tests covering their lines
 // (#855): a candidate no passing test covers is lost without a run (gone); for
 // the rest (run) it returns the covering tests (covering) and whether a
 // still-passing touched test catches each first (#334), with the packages of
 // the map after the edit (#1148).
-func coveringRunsOf(file string, content string, problem string, l lang.Language, c runner.Config, root string, candidates []lang.Mutant, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
+func coveringRuns(file string, content string, problem string, l lang.Language, c runner.Config, root string, candidates []lang.Mutant, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
