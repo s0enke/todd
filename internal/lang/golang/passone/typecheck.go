@@ -131,15 +131,7 @@ func typeCheckPrune(pl *pkgList, pkgName string, originals map[string][]byte, by
 		}
 		n, ok := mutantAt(file, node)
 		if !ok {
-			_, _, baselineBad := checkSwitched(pl, sourcesWith(func(int) bool { return false }))
-			var failedAlone []int
-			if !baselineBad {
-				for _, k := range keptNums {
-					if _, _, bad := checkSwitched(pl, sourcesWith(func(x int) bool { return x == k })); bad {
-						failedAlone = append(failedAlone, k)
-					}
-				}
-			}
+			failedAlone := brokenAlone(pl, sourcesWith, keptNums)
 			if failedAlone == nil {
 				return removed, true
 			}
@@ -148,6 +140,25 @@ func typeCheckPrune(pl *pkgList, pkgName string, originals map[string][]byte, by
 		}
 		removed = append(removed, n)
 	}
+}
+
+// brokenAlone re-checks each kept mutant on its own and returns the ones whose
+// branch still breaks the package, so typeCheckPrune can take them out when the
+// first error fell outside every branch (#1119). It returns nil when the
+// unswitched baseline is not clean — go/types disagreeing with the gc build,
+// e.g. cgo — since then no mutant can be blamed and the whole package goes to
+// the fallback.
+func brokenAlone(pl *pkgList, sourcesWith func(keep func(int) bool) map[string]string, keptNums []int) []int {
+	_, _, baselineBad := checkSwitched(pl, sourcesWith(func(int) bool { return false }))
+	var failedAlone []int
+	if !baselineBad {
+		for _, k := range keptNums {
+			if _, _, bad := checkSwitched(pl, sourcesWith(func(x int) bool { return x == k })); bad {
+				failedAlone = append(failedAlone, k)
+			}
+		}
+	}
+	return failedAlone
 }
 
 // checkSwitched type-checks the switched package pl with the file sources in
