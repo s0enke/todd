@@ -109,11 +109,11 @@ the grammar needs. `keep` takes sites smallest span first and keeps each one
 that overlaps nothing kept so far, so a block or clause switches only when no
 smaller site inside it is switched.
 
-5847 mutants over 30 packages:
+5848 mutants over 30 packages:
 
 | outcome | count | share |
 |---------|------:|------:|
-| switched in place | 3904 | 66.8% |
+| switched in place | 3905 | 66.8% |
 | fell back | 1943 | 33.2% |
 
 Fallback reasons (share of the 1943 fallbacks):
@@ -132,5 +132,8 @@ the smaller of two overlapping sites, so an expression or statement inside a
 block switches and the block around it falls back, where the start-order rule
 had kept the block and dropped the inner site. `non-boolean expression` (827)
 and `constant context` (310) are unchanged, as those mutants were never a block
-or clause. The mutant set grew by 21 (5826 to 5847) because plan.go, widened by
-this change, is itself a measured package's source.
+or clause. No mutant fell back with `block or clause changed kind`, the reason
+`siteOf` returns when the overlay replaces a block or clause with a statement of
+another kind: the case is real but does not arise in todd's own source. The
+mutant set grew by 22 (5826 to 5848) because plan.go, widened by this change, is
+itself a measured package's source.
