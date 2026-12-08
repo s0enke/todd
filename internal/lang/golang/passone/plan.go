@@ -233,36 +233,59 @@ func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
 }
 
 // keep partitions sites into those the planner switches and those that fall
-// back. Sites are taken in source order, the earliest (start, end) first.
-// Sites at the same place share one switch and are all kept; a site that
-// overlaps a kept site at a different place cannot share the simple scheme, so
-// it falls back. Kept sites stay disjoint, so only the last one can overlap the
-// next. The input is left in its original order.
+// back. Sites are taken smallest span first; each is kept when it overlaps no
+// site kept so far, and falls back otherwise. Sites at the same place share one
+// switch and are all kept. Smallest first means a site contained in another is
+// kept and the one around it falls back, so a block or clause switches only
+// when no smaller site inside it is switched. The kept sites are returned in
+// source order, the earliest (start, end) first, for render; the input is left
+// in its original order.
 func keep(sites []*site) (kept, dropped []*site) {
-	sorted := slices.Clone(sites)
-	slices.SortStableFunc(sorted, func(a, b *site) int {
-		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(a.end, b.end))
+	bySpan := slices.Clone(sites)
+	slices.SortStableFunc(bySpan, func(a, b *site) int {
+		return cmp.Or(cmp.Compare(a.end-a.start, b.end-b.start), cmp.Compare(a.start, b.start))
 	})
-	for _, s := range sorted {
-		if len(kept) > 0 {
-			last := kept[len(kept)-1]
-			samePlace := last.start == s.start && last.end == s.end
-			if !samePlace && s.start < last.end {
-				dropped = append(dropped, s)
-				continue
+	for _, s := range bySpan {
+		overlaps := false
+		for _, k := range kept {
+			samePlace := k.start == s.start && k.end == s.end
+			if !samePlace && s.start < k.end && k.start < s.end {
+				overlaps = true
+				break
 			}
+		}
+		if overlaps {
+			dropped = append(dropped, s)
+			continue
 		}
 		kept = append(kept, s)
 	}
+	slices.SortStableFunc(kept, func(a, b *site) int {
+		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(a.end, b.end))
+	})
 	return kept, dropped
+}
+
+// inner is the statement-list range of a block or clause — between a block's
+// braces, or after a case clause's colon — with ok true for those two node
+// kinds and false for any other. A block or clause site switches its statement
+// list, keeping the braces or the case header the grammar needs around it.
+func inner(n ast.Node) (lo, hi token.Pos, ok bool) {
+	switch n := n.(type) {
+	case *ast.BlockStmt:
+		return n.Lbrace + 1, n.Rbrace, true
+	case *ast.CaseClause:
+		return n.Colon + 1, n.End(), true
+	}
+	return 0, 0, false
 }
 
 // siteOf is the switch site for the mutant numbered n, whose overlay is mut
 // against the original file, parsed as file (orig is unused: the site comes from
 // the trees, not a byte compare). It walks the original and overlay parse trees
 // to the deepest pair that holds the change and classifies the original node
-// there. The second return is the reason the mutant is not switchable, for the
-// fallback metrics.
+// there. A block or clause pair switches its inner statement list. The second
+// return is the reason the mutant is not switchable, for the fallback metrics.
 func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site, string) {
 	fsetMut := token.NewFileSet()
 	fileMut, err := parser.ParseFile(fsetMut, "x.go", mut, 0)
@@ -273,8 +296,14 @@ func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site
 	last := path[len(path)-1]
 	off := func(pos token.Pos) int { return fset.Position(pos).Offset }
 	offMut := func(pos token.Pos) int { return fsetMut.Position(pos).Offset }
-	start, end := off(last.a.Pos()), off(last.a.End())
-	mutated := string(mut[offMut(last.b.Pos()):offMut(last.b.End())])
+	lo, hi := last.a.Pos(), last.a.End()
+	loMut, hiMut := last.b.Pos(), last.b.End()
+	if il, ih, ok := inner(last.a); ok {
+		lo, hi = il, ih
+		loMut, hiMut, _ = inner(last.b)
+	}
+	start, end := off(lo), off(hi)
+	mutated := string(mut[offMut(loMut):offMut(hiMut)])
 	kind, typ, reason := classify(file, last.a, mutated)
 	if reason != "" {
 		return nil, reason
@@ -301,6 +330,10 @@ func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason 
 			return "", "", "non-boolean expression"
 		}
 		return "expr", "bool", ""
+	case *ast.BlockStmt:
+		return listSite("block", mutated)
+	case *ast.CaseClause:
+		return listSite("clause", mutated)
 	case ast.Stmt:
 		if !switchableStmt(file, node) {
 			if !inStmtList(file, node) {
@@ -314,6 +347,18 @@ func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason 
 		return "stmt", "", ""
 	}
 	return "", "", "unsupported node"
+}
+
+// listSite classifies a block or clause whose statement list a mutant rewrites:
+// the kind, or the reason it falls back when the mutant text does not re-parse
+// as a statement list, so a mis-sliced range builds on its own overlay instead
+// of breaking the one-build package. A rewrite that re-parses but does not
+// compile is the type check's to prune, not the planner's.
+func listSite(kind, mutated string) (k, typ, reason string) {
+	if !reparsesStmt(mutated) {
+		return "", "", "replacement is not a statement list"
+	}
+	return kind, "", ""
 }
 
 // boolExpr is the first cut's rule for switching an expression site as bool

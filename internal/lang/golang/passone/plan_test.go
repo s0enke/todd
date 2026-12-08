@@ -331,6 +331,10 @@ func TestClassify(t *testing.T) {
 		{"switch init header slot", "package p\nfunc f() { switch x = 0; x { } }\n", func(f *ast.File) ast.Node { return first[*ast.AssignStmt](f) }, "x = 1", "", "", "statement in a header slot"},
 		{"replacement not a statement", "package p\nfunc f() { c := 0; c++ }\n", func(f *ast.File) ast.Node { return first[*ast.IncDecStmt](f) }, "1 +", "", "", "replacement is not a statement"},
 		{"unsupported node", "package p\n", func(*ast.File) ast.Node { return &ast.Field{} }, "x", "", "", "unsupported node"},
+		{"block", "package p\nfunc f() { g() }\n", func(f *ast.File) ast.Node { return first[*ast.BlockStmt](f) }, "g()", "block", "", ""},
+		{"block replacement not a statement list", "package p\nfunc f() { g() }\n", func(f *ast.File) ast.Node { return first[*ast.BlockStmt](f) }, "1 +", "", "", "replacement is not a statement list"},
+		{"clause", "package p\nfunc f() { switch { case true: g() } }\n", func(f *ast.File) ast.Node { return first[*ast.CaseClause](f) }, "g()", "clause", "", ""},
+		{"clause replacement not a statement list", "package p\nfunc f() { switch { case true: g() } }\n", func(f *ast.File) ast.Node { return first[*ast.CaseClause](f) }, "1 +", "", "", "replacement is not a statement list"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, _ := parseFile(t, tc.file)
@@ -445,6 +449,18 @@ func TestSiteOf(t *testing.T) {
 			"package p\n\nfunc f() { g( }\nfunc g() {}\n",
 			1, nil, "overlay does not parse",
 		},
+		{
+			"block rewrite",
+			"package p\n\nfunc f() { a(); b() }\n",
+			"package p\n\nfunc f() { a() }\n",
+			3, &site{n: 3, kind: "block", mutated: " a() "}, "",
+		},
+		{
+			"clause rewrite",
+			"package p\n\nfunc f() { switch { case true: g(); h() } }\n",
+			"package p\n\nfunc f() { switch { case true: g() } }\n",
+			4, &site{n: 4, kind: "clause", mutated: " g()"}, "",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, fset := parseFile(t, tc.orig)
@@ -501,10 +517,11 @@ func TestKeep(t *testing.T) {
 		{"disjoint", []*site{s(1, 0, 3), s(2, 5, 8)}, []int{1, 2}, []int{}},
 		{"same place grouped", []*site{s(1, 0, 3), s(2, 0, 3)}, []int{1, 2}, []int{}},
 		{"adjacent touching", []*site{s(1, 0, 3), s(2, 3, 6)}, []int{1, 2}, []int{}},
-		{"nested drops the inner", []*site{s(1, 0, 10), s(2, 2, 5)}, []int{1}, []int{2}},
+		{"nested keeps the inner", []*site{s(1, 0, 10), s(2, 2, 5)}, []int{2}, []int{1}},
 		{"same start keeps the inner", []*site{s(1, 0, 5), s(2, 0, 3)}, []int{2}, []int{1}},
-		{"same end keeps the earlier start", []*site{s(1, 0, 5), s(2, 3, 5)}, []int{1}, []int{2}},
-		{"drop between keeps", []*site{s(1, 0, 3), s(2, 1, 2), s(3, 5, 8)}, []int{1, 3}, []int{2}},
+		{"same end keeps the smaller span", []*site{s(1, 0, 5), s(2, 3, 5)}, []int{2}, []int{1}},
+		{"inner wins, a disjoint one stays", []*site{s(1, 0, 3), s(2, 1, 2), s(3, 5, 8)}, []int{2, 3}, []int{1}},
+		{"overlaps an earlier keep, not the last", []*site{s(1, 0, 5), s(2, 20, 25), s(3, 3, 18)}, []int{1, 2}, []int{3}},
 		{"sorted into source order", []*site{s(1, 5, 8), s(2, 0, 3)}, []int{2, 1}, []int{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -574,6 +591,23 @@ func TestSwitchFile(t *testing.T) {
 			[]mutantOverlay{mo(1, "x"), mo(2, "y")},
 			"this is not go\n",
 			[]fallback{{1, "file does not parse"}, {2, "file does not parse"}},
+		},
+		{
+			"switches a block rewrite",
+			"package c\n\nfunc f() { a(); b() }\n",
+			[]mutantOverlay{mo(1, "package c\n\nfunc f() { a() }\n")},
+			"package c\n\nfunc f() {\nif toddMutant == 1 {\n a() \n} else {\n a(); b() \n}\n}\n",
+			nil,
+		},
+		{
+			"an expression inside a block wins the overlap",
+			"package c\n\nfunc f(a, b int) { c := a < b; g(c) }\n",
+			[]mutantOverlay{
+				mo(1, "package c\n\nfunc f(a, b int) { c := a < b }\n"),
+				mo(2, "package c\n\nfunc f(a, b int) { c := a <= b; g(c) }\n"),
+			},
+			"package c\n\nfunc f(a, b int) { c := func() bool {\nswitch toddMutant {\ncase 2:\nreturn a <= b\n}\nreturn a < b\n}(); g(c) }\n",
+			[]fallback{{1, "overlapping site"}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
