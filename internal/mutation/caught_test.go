@@ -41,7 +41,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 		{"test_weak", nil, false},
 		{"test_weak", strong, true},
 	} {
-		got, problem := Caught(l, c, root, tc.files, mutants, func(lang.Mutant) []lang.Unit {
+		got, problem := CaughtIn(l, c, nil, root, tc.files, mutants, func(lang.Mutant) []lang.Unit {
 			return []lang.Unit{{Package: ".", Test: tc.test}}
 		})
 		if problem != "" {
@@ -53,7 +53,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 	}
 
 	bad := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -99 +99 @@\n-\techo $(($1 + $2))\n+:\n"} // past the end of calc.toy
-	if _, problem := Caught(l, c, root, nil, []lang.Mutant{bad}, func(lang.Mutant) []lang.Unit { return nil }); problem == "" {
+	if _, problem := CaughtIn(l, c, nil, root, nil, []lang.Mutant{bad}, func(lang.Mutant) []lang.Unit { return nil }); problem == "" {
 		t.Error("a mutant that does not apply: want a problem")
 	}
 }
@@ -66,7 +66,7 @@ func TestCaughtShadowCopyFails(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 
-	got, problem := Caught(toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy/x.toy": "x() {\n\t:\n}\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	got, problem := CaughtIn(toy.Toy{}, runner.LoadConfig(), nil, root, map[string]string{"calc.toy/x.toy": "x() {\n\t:\n}\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 
@@ -91,7 +91,7 @@ func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 	}
 	c.Until = time.Now().Add(-time.Second)
 
-	got, problem := Caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit {
+	got, problem := CaughtIn(l, c, nil, root, nil, mutants, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 
@@ -122,7 +122,7 @@ func TestCaughtStoresMutantRuns(t *testing.T) {
 	check := func() { // a new check's Q71 run of m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		got, problem := Caught(l, c, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+		got, problem := CaughtIn(l, c, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 			return []lang.Unit{{Package: ".", Test: "test_add"}}
 		})
 		if problem != "" || !slices.Equal(got, []bool{true}) {

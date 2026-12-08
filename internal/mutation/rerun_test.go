@@ -87,7 +87,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	var limits []time.Duration
 	l := hangs{mu: &sync.Mutex{}, limits: &limits}
 
-	got, problem := Caught(l, c, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
+	got, problem := CaughtIn(l, c, nil, root, nil, []lang.Mutant{hang}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_mul"}}
 	})
 
