@@ -53,8 +53,8 @@ type report struct {
 	// to its own build. todd logs both per package; mutago omits them.
 	OwnBuilds     int  `json:"ownBuilds,omitempty"`
 	WholeFallback bool `json:"wholeFallback,omitempty"`
-	// TypeCheckRemoved is how many mutants the type check took out of the switch
-	// as detected without a build (#1119); todd logs it per package.
+	// TypeCheckRemoved is how many mutants the type check took out of the switch,
+	// left out of the report without a build (#1119); todd logs it per package.
 	TypeCheckRemoved int `json:"typeCheckRemoved,omitempty"`
 }
 
@@ -75,8 +75,8 @@ type outcome struct {
 // folded in, then a run of one switched mutant against that binary.
 //
 // typeCheckRemoved type-checks the switched package first and returns the
-// mutants whose branch does not compile (#1119); run detects them without a
-// build and does not hand them to oneBuild. A nil typeCheckRemoved removes
+// mutants whose branch does not compile (#1119); run leaves them out of the
+// report without a build and does not hand them to oneBuild. A nil typeCheckRemoved removes
 // none, the pre-#1119 path. oneBuild switches the remaining mutants into the
 // package and builds it once; it returns the numbers it switched (the rest fall
 // back to their own build) and whether the build failed (every mutant then
@@ -148,7 +148,8 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		byID[id.ID] = e
 	}
 	// The type check (#1119): a mutant whose switched branch does not compile is
-	// detected without a build, so run does not hand it to the one build.
+	// left out of the report without a build, as a mutant that fails to build is
+	// on the old path, so run does not hand it to the one build.
 	var removed map[int]bool
 	if rr.typeCheckRemoved != nil {
 		removed = rr.typeCheckRemoved(plan, pkg)
@@ -170,7 +171,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	runMutant := func(m mutant) string {
 		if removed[m.N] {
-			return "killed"
+			return "skipped"
 		}
 		if !buildFailed && switched[m.N] {
 			return rr.switched(m, pkg)
