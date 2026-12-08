@@ -101,7 +101,7 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 	return out, ""
 }
 
-// passOneCaught decides through pass one each mutant whose units are all of
+// passOneCaught decides through pass one each mutant that has units, all of
 // its own package (#1148): one helper run per package, each mutant against its
 // own tests at c's limit. A mutant the report names as killed is caught, one
 // it names as survived is not, and both are done. A run that fails, or a
@@ -110,7 +110,7 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 	groups := map[string][]int{}
 	for i, m := range mutants {
 		dir := filepath.Dir(m.File)
-		if !slices.ContainsFunc(units(m), func(u lang.Unit) bool { return packages[u.Package] != filepath.ToSlash(dir) }) {
+		if len(units(m)) > 0 && !slices.ContainsFunc(units(m), func(u lang.Unit) bool { return packages[u.Package] != filepath.ToSlash(dir) }) {
 			groups[dir] = append(groups[dir], i)
 		}
 	}

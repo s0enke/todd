@@ -160,6 +160,21 @@ func TestCaughtInNilMapNoUnits(t *testing.T) {
 	}
 }
 
+// With a map, a mutant with no units stays out of pass one too (#1148): its
+// own run decides it, as Caught has it.
+func TestCaughtInMapNoUnits(t *testing.T) {
+	root := caughtInRoot(t)
+	l := newCaughtPassOne("printf 's m1\\n' > report")
+	c := runner.LoadConfig()
+	c.PassOne = true
+
+	got, problem := CaughtIn(l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return nil })
+
+	if problem != "" || !slices.Equal(got, []bool{true}) || len(*l.runs) != 0 {
+		t.Errorf("caught %v, problem %q, %d runs; want the per-mutant [true], no pass-one run", got, problem, len(*l.runs))
+	}
+}
+
 // A pass-one run that fails leaves its package's mutants to their own runs
 // (#1148): the per-mutant verdicts, no problem.
 func TestCaughtInPassOneProblemFallsBack(t *testing.T) {
