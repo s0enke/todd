@@ -75,7 +75,7 @@ func TestSkipField(t *testing.T) {
 		{field(ast.File{}, "Unresolved"), true},
 		{field(ast.File{}, "Imports"), true},
 		{field(ast.File{}, "GoVersion"), true},
-		{field(ast.Ident{}, "Name"), false},   // a plain leaf
+		{field(ast.Ident{}, "Name"), false},    // a plain leaf
 		{field(ast.File{}, "Name"), false},     // a node child
 		{field(ast.BinaryExpr{}, "Op"), false}, // an operator token
 	} {
@@ -148,6 +148,14 @@ func TestEqual(t *testing.T) {
 	})
 }
 
+// wantOwn asserts the node holds the difference itself: no child diffs.
+func wantOwn(t *testing.T, diffs []pair, own bool) {
+	t.Helper()
+	if !own || diffs != nil {
+		t.Errorf("diffChildren = %v, own %v; want nil, true", diffs, own)
+	}
+}
+
 // diffChildren are the differing node children, or own when the node holds the
 // difference itself.
 func TestDiffChildren(t *testing.T) {
@@ -156,9 +164,7 @@ func TestDiffChildren(t *testing.T) {
 	}
 	t.Run("a non-node field differs", func(t *testing.T) {
 		diffs, own := dc(exprOf(t, "a > b"), exprOf(t, "a >= b"))
-		if !own || diffs != nil {
-			t.Errorf("diffChildren = %v, own %v; want nil, true", diffs, own)
-		}
+		wantOwn(t, diffs, own)
 	})
 	t.Run("the first node child differs", func(t *testing.T) {
 		diffs, own := dc(exprOf(t, "a > b"), exprOf(t, "c > b"))
@@ -171,9 +177,7 @@ func TestDiffChildren(t *testing.T) {
 	})
 	t.Run("a child list of a different length", func(t *testing.T) {
 		diffs, own := dc(exprOf(t, "f(a)"), exprOf(t, "f(a, b)"))
-		if !own || diffs != nil {
-			t.Errorf("diffChildren = %v, own %v; want nil, true", diffs, own)
-		}
+		wantOwn(t, diffs, own)
 	})
 	t.Run("the first list element differs", func(t *testing.T) {
 		diffs, own := dc(exprOf(t, "f(a, b)"), exprOf(t, "f(c, b)"))
@@ -186,9 +190,7 @@ func TestDiffChildren(t *testing.T) {
 	})
 	t.Run("a nil node child against a set one", func(t *testing.T) {
 		diffs, own := dc(stmtOf(t, "if c {\n}"), stmtOf(t, "if c {\n} else {\n}"))
-		if !own || diffs != nil {
-			t.Errorf("diffChildren = %v, own %v; want nil, true", diffs, own)
-		}
+		wantOwn(t, diffs, own)
 	})
 	t.Run("a both-nil node child before a differing one", func(t *testing.T) {
 		// both ifs have a nil Init, which the walk skips, and then a differing
@@ -203,9 +205,7 @@ func TestDiffChildren(t *testing.T) {
 	})
 	t.Run("a set node child against a nil one", func(t *testing.T) {
 		diffs, own := dc(stmtOf(t, "if c {\n} else {\n}"), stmtOf(t, "if c {\n}"))
-		if !own || diffs != nil {
-			t.Errorf("diffChildren = %v, own %v; want nil, true", diffs, own)
-		}
+		wantOwn(t, diffs, own)
 	})
 	t.Run("two equal nodes", func(t *testing.T) {
 		diffs, own := dc(exprOf(t, "a > b"), exprOf(t, "a > b"))
