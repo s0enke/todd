@@ -36,7 +36,7 @@ Dot-dirs, `testdata`, `vendor` and the `poc/` spike fixtures are skipped, which
 leaves todd's 30 product packages. Set `TODD_CENSUS_PKGS` (comma-separated,
 module-relative, e.g. `internal/judge,internal/runner`) to measure a subset.
 
-## Results, 2026-12-08
+## Results: baseline (2026-12-08)
 
 5747 mutants over 30 packages:
 
@@ -65,3 +65,37 @@ if-init, and so on) that the AST diff will not switch, so 2063 is an upper bound
 on the win. `non-boolean expression` (801) is #1105's domain. `overlapping
 site` (796) is the single-switch-per-place limit of the scheme. The rest are the
 tail.
+
+## Results: after the AST diff (2026-12-08, #1128 step 1)
+
+`siteOf` now walks the original and overlay parse trees to the deepest differing
+pair and classifies that node (commit `1e734ad`), in place of the byte trim and
+the innermost-node lookup. The `block` and `clause` switch kinds are step 2, so
+a mutant whose deepest pair is a block or clause — a branch/if mutant among them
+— still falls back.
+
+5826 mutants over 30 packages:
+
+| outcome | count | share |
+|---------|------:|------:|
+| switched in place | 3387 | 58.1% |
+| fell back | 2439 | 41.9% |
+
+Fallback reasons (share of the 2439 fallbacks):
+
+| count | share | reason |
+|------:|------:|--------|
+|  862 | 35.3% | overlapping site |
+|  820 | 33.6% | non-boolean expression |
+|  365 | 15.0% | statement in a header slot |
+|  310 | 12.7% | constant context |
+|   82 |  3.4% | unswitchable statement |
+
+The switched share rose from 25.0% to 58.1%. `statement in a header slot` fell
+from 2063 to 365: a statement/remove mutant lands on its own statement now
+rather than the enclosing function body, so it switches. The 365 that remain are the genuine
+header-slot statements and the branch/if mutants that land on a block.
+`unswitchable statement` fell from 291 to 82. `overlapping site` rose from 796 to
+862, since more switchable mutants compete for the same place. `replacement is
+not an expression` (51) is gone. The mutant set grew by 79 (5747 to 5826)
+because astdiff.go, added by this change, is itself a measured package's source.
