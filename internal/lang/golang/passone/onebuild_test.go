@@ -118,6 +118,44 @@ func TestOneBuild(t *testing.T) {
 	}
 }
 
+// oneBuild reads each original file the way go reads an overlay key: relative
+// to the working directory, or as an absolute path (#1118). Here the key is
+// absolute, so the switchable comparison folds in only when oneBuild finds the
+// original at that path rather than joining it onto the root.
+func TestOneBuildAbsoluteKey(t *testing.T) {
+	dir := t.TempDir()
+	absKey := filepath.Join(dir, "calc", "calc.go")
+	ov, err := json.Marshal(struct{ Replace map[string]string }{map[string]string{absKey: ".todd-passone/overlays/1.go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"calc/calc.go":                  "package calc\n\nfunc Positive(n int) bool { return n > 0 }\n",
+		".todd-passone/overlays/1.go":   "package calc\n\nfunc Positive(n int) bool { return n >= 0 }\n",
+		".todd-passone/overlays/1.json": string(ov),
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+
+	build := func(overlay, out string) string { return "" }
+	switched, failed := oneBuild(dir, "calc", []mutant{{N: 1, ID: "a"}}, build)
+
+	if failed {
+		t.Error("the fake build succeeded, but oneBuild reported it failed")
+	}
+	if !switched[1] {
+		t.Errorf("switched = %v; want the mutant switched, its original read at the absolute key", switched)
+	}
+}
+
 // packageName reads the package clause of a source file; junk that does not
 // parse yields the empty string rather than a panic.
 func TestPackageName(t *testing.T) {

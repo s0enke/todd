@@ -43,7 +43,7 @@ func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) s
 	switched := map[int]bool{}
 	replace := map[string]string{}
 	for file, muts := range byFile {
-		orig, _ := os.ReadFile(filepath.Join(root, file))
+		orig, _ := os.ReadFile(file)
 		pkgName = packageName(orig)
 		src, fbs := switchFile(orig, muts)
 		fell := map[int]bool{}
