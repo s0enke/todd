@@ -517,6 +517,7 @@ func TestKeep(t *testing.T) {
 		{"disjoint", []*site{s(1, 0, 3), s(2, 5, 8)}, []int{1, 2}, []int{}},
 		{"same place grouped", []*site{s(1, 0, 3), s(2, 0, 3)}, []int{1, 2}, []int{}},
 		{"adjacent touching", []*site{s(1, 0, 3), s(2, 3, 6)}, []int{1, 2}, []int{}},
+		{"ends where a smaller keep starts", []*site{s(1, 0, 3), s(2, 3, 5)}, []int{1, 2}, []int{}},
 		{"nested keeps the inner", []*site{s(1, 0, 10), s(2, 2, 5)}, []int{2}, []int{1}},
 		{"same start keeps the inner", []*site{s(1, 0, 5), s(2, 0, 3)}, []int{2}, []int{1}},
 		{"same end keeps the smaller span", []*site{s(1, 0, 5), s(2, 3, 5)}, []int{2}, []int{1}},
