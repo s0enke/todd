@@ -216,7 +216,7 @@ func TestRunOneBuildFailsBack(t *testing.T) {
 
 	rep, problem := run(plan, listing, "calc", 2, rr)
 
-	want := report{Killed: []entry{raw(`{"ID":"a","Diff":"da"}`)}, Escaped: []entry{raw(`{"ID":"b","Diff":"db"}`)}}
+	want := report{Killed: []entry{raw(`{"ID":"a","Diff":"da"}`)}, Escaped: []entry{raw(`{"ID":"b","Diff":"db"}`)}, WholeFallback: true}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
 	}
@@ -251,7 +251,7 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 
 	rep, problem := run(plan, listing, "calc", 2, rr)
 
-	want := report{Killed: []entry{raw(`{"ID":"sw","Diff":"ds"}`)}, Escaped: []entry{raw(`{"ID":"own","Diff":"do"}`)}}
+	want := report{Killed: []entry{raw(`{"ID":"sw","Diff":"ds"}`)}, Escaped: []entry{raw(`{"ID":"own","Diff":"do"}`)}, OwnBuilds: 1}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
 	}

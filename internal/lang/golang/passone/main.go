@@ -47,6 +47,12 @@ type report struct {
 	// (#1092); todd logs it per package. mutago's own report omits it, and
 	// todd's report parse ignores it, so the wrapper path is unchanged.
 	Reruns int `json:"reruns,omitempty"`
+	// OwnBuilds is how many mutants fell back to their own overlay build on the
+	// one-build path because the planner could not switch them (#1118);
+	// WholeFallback is set when the one build failed and every mutant fell back
+	// to its own build. todd logs both per package; mutago omits them.
+	OwnBuilds     int  `json:"ownBuilds,omitempty"`
+	WholeFallback bool `json:"wholeFallback,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -170,6 +176,19 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	rep := assemble(plan, byID, verdicts)
 	rep.Reruns = reruns
+	// The one-build stats (#1118): a failed one build is a whole-package
+	// fallback; otherwise each mutant the build did not fold in was an own-build
+	// fallback. A nil oneBuild is the pre-#1118 path, which neither switches nor
+	// falls back, so both stay zero.
+	if buildFailed {
+		rep.WholeFallback = true
+	} else if rr.oneBuild != nil {
+		for _, m := range plan {
+			if !switched[m.N] {
+				rep.OwnBuilds++
+			}
+		}
+	}
 	return rep, ""
 }
 
