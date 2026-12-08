@@ -64,25 +64,30 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	return ofWith(l, c, root, file, content, after, nil)
 }
 
+// removalStep judges a removal's test deletions, at each step, against the
+// last green (#1026, #1028): before the edit a broken test fails or doesn't
+// build.
+func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	var passed []string // a test unknown or broken after it detects nothing: it fails on every mutant
+	for u, ok := range after.Units {
+		if ok {
+			passed = append(passed, u[1])
+		}
+	}
+	var mutator lang.Language // none: no test passes after it (Running with none would run every test)
+	if len(passed) > 0 {
+		mutator = mutation.Running(l, passed, c.TestTimeout)
+	}
+	v := lastGreenOf(l, mutator, c, root, file, content)
+	if v.Verdict == "allow" && after.Result == lang.Red {
+		return judge.Allowed("red", after)
+	}
+	return v
+}
+
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
-	// A removal's test deletions, at each step, against the last green
-	// (#1026, #1028): before the edit a broken test fails or doesn't build.
 	if after.RemovalTests {
-		var passed []string // a test unknown or broken after it detects nothing: it fails on every mutant
-		for u, ok := range after.Units {
-			if ok {
-				passed = append(passed, u[1])
-			}
-		}
-		var mutator lang.Language // none: no test passes after it (Running with none would run every test)
-		if len(passed) > 0 {
-			mutator = mutation.Running(l, passed, c.TestTimeout)
-		}
-		v := lastGreenOf(l, mutator, c, root, file, content)
-		if v.Verdict == "allow" && after.Result == lang.Red {
-			return judge.Allowed("red", after)
-		}
-		return v
+		return removalStep(l, c, root, file, content, after)
 	}
 	pkg := filepath.Dir(file)
 	before, cause, problem := beforeResult(l, c, root, pkg)
