@@ -56,6 +56,27 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // package of the pattern, data sets below a cut), which only costs time.
 // It asks limit once per go test call, with that call's units (Q84).
 func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	of := runGroups(units)
+	var runs []string
+	for r := range of {
+		runs = append(runs, r)
+	}
+	slices.Sort(runs)
+	argv := []string{"sh", "-c", `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -timeout "$3"` +
+		` -run "$1" $2 || st=$?; shift 3; done; exit $st`, "sh"}
+	for _, r := range runs {
+		var pkgs []string
+		for _, u := range of[r] {
+			pkgs = append(pkgs, u.Package)
+		}
+		argv = append(argv, r, strings.Join(slices.Compact(slices.Sorted(slices.Values(pkgs))), " "), limit(of[r]).String())
+	}
+	return argv
+}
+
+// runGroups are UnitsCommand's go test calls for units: each -run pattern
+// with the units it runs.
+func runGroups(units []lang.Unit) map[string][]lang.Unit {
 	of := map[string][]lang.Unit{}      // pattern -> the units of its go test call
 	groups := map[string][][]string{}   // test with data sets -> their levels; "" -> top-level units
 	grouped := map[string][]lang.Unit{} // the same key -> its units
@@ -72,24 +93,10 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 		groups[key] = append(groups[key], l)
 		grouped[key] = append(grouped[key], u)
 	}
-	var runs []string
 	for key, levels := range groups {
 		of[levelPattern(levels)] = grouped[key]
 	}
-	for r := range of {
-		runs = append(runs, r)
-	}
-	slices.Sort(runs)
-	argv := []string{"sh", "-c", `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -timeout "$3"` +
-		` -run "$1" $2 || st=$?; shift 3; done; exit $st`, "sh"}
-	for _, r := range runs {
-		var pkgs []string
-		for _, u := range of[r] {
-			pkgs = append(pkgs, u.Package)
-		}
-		argv = append(argv, r, strings.Join(slices.Compact(slices.Sorted(slices.Values(pkgs))), " "), limit(of[r]).String())
-	}
-	return argv
+	return of
 }
 
 // FirstFailureCommand is UnitsCommand that stops at the first failing test
