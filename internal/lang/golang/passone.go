@@ -33,6 +33,14 @@ var passOnePlan []byte
 //go:embed passone/onebuild.go
 var passOneOneBuild []byte
 
+// passOneTypeCheck is the helper's type-check source (#1119): it lists the
+// switched package and prunes the mutants that do not compile, so the run
+// detects them without a build. It ships beside the others and compiles with
+// them as one program.
+//
+//go:embed passone/typecheck.go
+var passOneTypeCheck []byte
+
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
 // #1118): main.go and the plan.go and onebuild.go that ship beside it. The
 // outcome store folds it into the helper report's key, so a report an older
