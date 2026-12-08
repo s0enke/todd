@@ -121,7 +121,7 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	_ = json.Unmarshal(report, &r)
 	var removed []lang.PassOneRemoved
 	for _, m := range mutants(r.TypeCheckRemovedMutants) {
-		removed = append(removed, lang.PassOneRemoved{File: m.File, Line: m.Line, Mutator: m.Mutator})
+		removed = append(removed, lang.PassOneRemoved{File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID})
 	}
 	return lang.PassOneStats{
 		Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback,
