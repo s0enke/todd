@@ -69,8 +69,8 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 	c.TestTimeout = confirmLimit(l, c, root, files, all, timed, mu)
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
 	done := make([]bool, len(mutants))
-	if po, ok := l.(lang.PassOner); ok && c.PassOne {
-		passOneCaught(l, po, c, packages, root, files, mutants, units, out, done) // a nil map groups none
+	if po, ok := l.(lang.PassOner); ok && c.PassOne && packages != nil {
+		passOneCaught(l, po, c, packages, root, files, mutants, units, out, done)
 	}
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
