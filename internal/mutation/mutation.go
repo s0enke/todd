@@ -127,7 +127,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if parted {
 		shards = slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
 	}
-	po, isPassOner := l.(passOner)
+	po, isPassOner := l.(lang.PassOner)
 	// The helper reproduces the mutator's run (#1090): its mutants and its tests.
 	// A mutator that wraps l — diff mode (#361) or test selection (#497) —
 	// restricts both; passOneSetup takes the restricted listing and the selection
@@ -150,9 +150,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 				// wrapper's and, with the fingerprint, from an older helper's (#1099).
 				argv, _ := mutator.Mutation(pkg, funcs)
 				suffix := "pass-one helper"
-				if f, ok := l.(passOneFingerprinter); ok {
-					suffix += " " + f.PassOneFingerprint()
-				}
+				suffix += " " + po.PassOneFingerprint()
 				return append(argv, suffix)
 			}
 			argv, _ := mutator.Mutation(pkg, shards[i])
@@ -206,15 +204,14 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
 	if passOne {
 		_, t0, _ := l.(lang.Preparer).Prepare(pre)
-		h := po.PassOne(listingBytes, t0, root, files, true)
+		por := lang.PassOneRun{Listing: listingBytes, T0: t0, Root: root, Files: files, Checked: true}
 		if selected {
-			h = h.(passOneSelector).WithSelection(selTests, selLimit)
+			por.Tests, por.Limit = selTests, selLimit
 		}
+		h := po.PassOneFor(por)
 		b, problem := Report(l, h, c, root, pkg, files, funcs)
 		if problem == "" {
-			if rr, ok := po.(passOneRerunner); ok {
-				c.LogLine("pass 1 reruns", "package", pkg, "reruns", rr.PassOneReruns(b))
-			}
+			c.LogLine("pass 1 reruns", "package", pkg, "reruns", po.PassOneReruns(b))
 			b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
 		}
 		if problem != "" {
