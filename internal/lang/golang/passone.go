@@ -33,12 +33,25 @@ var passOnePlan []byte
 //go:embed passone/onebuild.go
 var passOneOneBuild []byte
 
-// PassOneFingerprint is the sha256 of the embedded helper source (#1099); the
+// PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
+// #1118): main.go and the plan.go and onebuild.go that ship beside it. The
 // outcome store folds it into the helper report's key, so a report an older
 // helper wrote — which the Go toolchain fingerprint does not tell apart — is
-// not reused.
+// not reused, including when only plan.go or onebuild.go changed.
 func (Go) PassOneFingerprint() string {
-	sum := sha256.Sum256(passOneHelper)
+	return fingerprint(map[string][]byte{
+		"main.go":     passOneHelper,
+		"plan.go":     passOnePlan,
+		"onebuild.go": passOneOneBuild,
+	})
+}
+
+// fingerprint is the sha256 of the shipped helper files' content (#1118): the
+// JSON of the name->content map, whose keys encoding/json sorts, so a change to
+// any file's content changes the fingerprint.
+func fingerprint(files map[string][]byte) string {
+	b, _ := json.Marshal(files)
+	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
 

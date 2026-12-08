@@ -1,17 +1,19 @@
 package golang
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"testing"
 )
 
-// PassOneFingerprint is the sha256 of the embedded helper source (#1099), which
-// the outcome store folds into the helper report's key so a report an older
-// helper wrote is not reused.
+// PassOneFingerprint folds every shipped helper file into the key (#1099,
+// #1118), not only main.go, so the outcome store does not reuse a report an
+// older helper with a different plan.go or onebuild.go wrote.
 func TestPassOneFingerprint(t *testing.T) {
-	sum := sha256.Sum256(passOneHelper)
-	if got, want := (Go{}).PassOneFingerprint(), hex.EncodeToString(sum[:]); got != want {
-		t.Errorf("PassOneFingerprint = %q, want %q (the sha256 of the embedded helper)", got, want)
+	want := fingerprint(map[string][]byte{
+		"main.go":     passOneHelper,
+		"plan.go":     passOnePlan,
+		"onebuild.go": passOneOneBuild,
+	})
+	if got := (Go{}).PassOneFingerprint(); got != want {
+		t.Errorf("PassOneFingerprint = %q, want the fingerprint of every shipped file %q", got, want)
 	}
 }
