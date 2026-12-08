@@ -20,13 +20,25 @@ type PassOneRun struct {
 	Limit   time.Duration
 }
 
+// PassOneStats are the per-package counts todd logs from a pass-one helper
+// report (#1092, #1118): Reruns is how many mutants the helper reran alone
+// after the queue, OwnBuilds how many of the one build's mutants fell back to
+// their own overlay build because the planner could not switch them, and
+// WholeFallback whether the one build failed so every mutant fell back. mutago's
+// own report omits the fields, so the wrapper path reads them as zero.
+type PassOneStats struct {
+	Reruns        int
+	OwnBuilds     int
+	WholeFallback bool
+}
+
 // PassOner is a language whose pass one todd can run through its embedded
 // helper (#1090): PassOneFor returns the helper as a mutator for the run,
-// PassOneReruns reports how many mutants the helper reran alone inside it
-// (#1092), and PassOneFingerprint fingerprints the embedded helper source so a
+// PassOneStats reports the helper's per-package counts todd logs (#1092,
+// #1118), and PassOneFingerprint fingerprints the embedded helper source so a
 // report an older helper wrote is not reused (#1099).
 type PassOner interface {
 	PassOneFor(run PassOneRun) Language
-	PassOneReruns(report []byte) int
+	PassOneStats(report []byte) PassOneStats
 	PassOneFingerprint() string
 }

@@ -15,15 +15,16 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// PassOneReruns reads the helper report's rerun count, which todd logs per
-// package (#1092). A report without the field — mutago's own, on the wrapper
-// path — is zero.
-func TestPassOneReruns(t *testing.T) {
-	if got := (Go{}).PassOneReruns([]byte(`{"reruns":3,"killed":[]}`)); got != 3 {
-		t.Errorf("PassOneReruns = %d, want 3", got)
+// PassOneStats reads the helper report's per-package counts, which todd logs
+// (#1092, #1118): a report without the fields — mutago's own, on the wrapper
+// path — is the zero stats.
+func TestPassOneStats(t *testing.T) {
+	got := (Go{}).PassOneStats([]byte(`{"reruns":3,"ownBuilds":2,"wholeFallback":true,"killed":[]}`))
+	if want := (lang.PassOneStats{Reruns: 3, OwnBuilds: 2, WholeFallback: true}); got != want {
+		t.Errorf("PassOneStats = %+v, want %+v", got, want)
 	}
-	if got := (Go{}).PassOneReruns([]byte(`{"killed":[]}`)); got != 0 {
-		t.Errorf("PassOneReruns with no field = %d, want 0", got)
+	if got := (Go{}).PassOneStats([]byte(`{"killed":[]}`)); got != (lang.PassOneStats{}) {
+		t.Errorf("PassOneStats with no fields = %+v, want zero", got)
 	}
 }
 
