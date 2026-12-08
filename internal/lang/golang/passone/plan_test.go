@@ -609,6 +609,13 @@ func TestSwitchFile(t *testing.T) {
 			"package c\n\nfunc f(a, b int) { c := func() bool {\nswitch toddMutant {\ncase 2:\nreturn a <= b\n}\nreturn a < b\n}(); g(c) }\n",
 			[]fallback{{1, "overlapping site"}},
 		},
+		{
+			"falls back a block that changed kind",
+			"package c\n\nfunc f() { { a() } }\n",
+			[]mutantOverlay{mo(1, "package c\n\nfunc f() { a() }\n")},
+			"package c\n\nfunc f() { { a() } }\n",
+			[]fallback{{1, "block or clause changed kind"}},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			switched, fbs := switchFile([]byte(tc.orig), tc.mutants)
