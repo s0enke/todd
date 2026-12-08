@@ -459,8 +459,8 @@ func TestSetPassOneLogsStats(t *testing.T) {
 	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{
 		Reruns: 2, OwnBuilds: 1, WholeFallback: true, TypeCheckRemoved: 3, TypeCheckMs: 5,
 		TypeCheckRemovedMutants: []lang.PassOneRemoved{
-			{File: "calc/calc.go", Line: 4, Mutator: "statement/remove"},
-			{File: "calc/calc.go", Line: 7, Mutator: "loop/condition"},
+			{File: "calc/calc.go", Line: 4, Mutator: "statement/remove", ID: "r1"},
+			{File: "calc/calc.go", Line: 7, Mutator: "loop/condition", ID: "r2"},
 		},
 	}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
@@ -477,8 +477,8 @@ func TestSetPassOneLogsStats(t *testing.T) {
 
 	removed := metricsNamed(t, c.Metrics, "pass 1 type-check removed")
 	want := []map[string]any{
-		{"package": ".", "file": "calc/calc.go", "line": float64(4), "mutator": "statement/remove"},
-		{"package": ".", "file": "calc/calc.go", "line": float64(7), "mutator": "loop/condition"},
+		{"package": ".", "file": "calc/calc.go", "line": float64(4), "mutator": "statement/remove", "id": "r1"},
+		{"package": ".", "file": "calc/calc.go", "line": float64(7), "mutator": "loop/condition", "id": "r2"},
 	}
 	if len(removed) != len(want) {
 		t.Fatalf("pass 1 type-check removed lines = %v; want one per removed mutant (%d)", removed, len(want))
