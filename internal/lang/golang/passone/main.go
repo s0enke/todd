@@ -164,17 +164,14 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// on the old path, so run does not hand it to the one build.
 	var removed map[int]bool
 	var typeCheckProblem string
-	var typeCheckMs int64
+	start := time.Now()
 	switch {
 	case rr.typeCheck != nil:
-		start := time.Now()
 		removed, typeCheckProblem = rr.typeCheck(plan, pkg)
-		typeCheckMs = time.Since(start).Milliseconds()
 	case rr.typeCheckRemoved != nil:
-		start := time.Now()
 		removed = rr.typeCheckRemoved(plan, pkg)
-		typeCheckMs = time.Since(start).Milliseconds()
 	}
+	typeCheckMs := time.Since(start).Milliseconds()
 	var buildPlan []mutant
 	for _, m := range plan {
 		if !removed[m.N] {
