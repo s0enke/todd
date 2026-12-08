@@ -30,17 +30,11 @@ import (
 // A non-compiling mutant is skipped by both paths, so it is in neither set —
 // were one path to count it killed, the killed sets would differ here.
 //
-// The helper's type check (#1119) is a net under this run. Add's and Decl's
-// removed returns do not compile: Add loses its only return, Decl its return and
-// leaves s unused. The planner switches each as a block rewrite (#1128), so the
-// type check takes it out of the switch without a build, and typeCheckRemoved is
-// positive. Loop's removed return spans the loop condition; that condition
-// switches as the smaller site, so Loop's block rewrite falls back rather than
-// switching. A mutant the check removes is in the switch for neither path — the
-// wrapper's own build of it fails too — so it stays out of both the killed and
-// the survivor set, and the sets still agree. The one build stands
-// (wholeFallback is false), and the check ran, so it logs no problem on the
-// pass 1 stats line.
+// The helper's type check (#1119) is a net under this run. mutago keeps its
+// mutants compiling: statement/remove turns t++ into _ = t, and branch/if
+// leaves a body that still returns. So on calc every switched mutant compiles
+// and the check removes none. The one build stands (wholeFallback is false),
+// and the check ran, so it logs no problem on the pass 1 stats line.
 func TestPassOneMatchesTheWrapper(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
@@ -78,7 +72,6 @@ func TestPassOneMatchesTheWrapper(t *testing.T) {
 	if len(stats) == 0 {
 		t.Fatal("no pass 1 stats line logged; the checks below would pass vacuously")
 	}
-	removed := 0.0
 	for _, s := range stats {
 		if s["wholeFallback"] == true {
 			t.Errorf("pass 1 stats logged wholeFallback true; want false, the one build stands")
@@ -86,12 +79,6 @@ func TestPassOneMatchesTheWrapper(t *testing.T) {
 		if s["typeCheckProblem"] != "" {
 			t.Errorf("pass 1 stats logged typeCheckProblem %q; want none, the check ran", s["typeCheckProblem"])
 		}
-		if r, ok := s["typeCheckRemoved"].(float64); ok {
-			removed += r
-		}
-	}
-	if removed == 0 {
-		t.Error("pass 1 stats logged no typeCheckRemoved; want the switched block rewrites that do not compile pruned")
 	}
 }
 
