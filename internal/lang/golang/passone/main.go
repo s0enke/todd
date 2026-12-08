@@ -344,6 +344,9 @@ func realRunner(root string) runner {
 			limit := time.Duration(m.LimitMs) * time.Millisecond
 			return verdict(runBin(filepath.Join(root, pkg), limit, nil, out, "-test.run="+selection(m.Tests), "-test.failfast"))
 		},
+		typeCheckRemoved: func(plan []mutant, pkg string) map[int]bool {
+			return removedByTypeCheck(root, pkg, plan)
+		},
 		oneBuild: func(plan []mutant, pkg string) (map[int]bool, bool) {
 			return oneBuild(root, pkg, plan, func(overlay, out string) string {
 				return build(pkg, overlay, out)
