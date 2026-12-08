@@ -105,17 +105,28 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 
 // PassOneStats reads the helper report's per-package counts (#1092, #1118,
 // #1119): the reruns, own-build fallbacks, whole-package fallback and
-// type-check removals the helper recorded. mutago's own report omits the
-// fields, so a wrapper-path report reads as the zero stats.
+// type-check removals the helper recorded, each removal named through the
+// listing-entry mapping (mutants) so todd logs its file, line and mutator, and
+// the type check's wall time. mutago's own report omits the fields, so a
+// wrapper-path report reads as the zero stats.
 func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	var r struct {
-		Reruns           int  `json:"reruns"`
-		OwnBuilds        int  `json:"ownBuilds"`
-		WholeFallback    bool `json:"wholeFallback"`
-		TypeCheckRemoved int  `json:"typeCheckRemoved"`
+		Reruns                  int     `json:"reruns"`
+		OwnBuilds               int     `json:"ownBuilds"`
+		WholeFallback           bool    `json:"wholeFallback"`
+		TypeCheckRemoved        int     `json:"typeCheckRemoved"`
+		TypeCheckRemovedMutants []entry `json:"typeCheckRemovedMutants"`
+		TypeCheckMs             int64   `json:"typeCheckMs"`
 	}
 	_ = json.Unmarshal(report, &r)
-	return lang.PassOneStats{Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback, TypeCheckRemoved: r.TypeCheckRemoved}
+	var removed []lang.PassOneRemoved
+	for _, m := range mutants(r.TypeCheckRemovedMutants) {
+		removed = append(removed, lang.PassOneRemoved{File: m.File, Line: m.Line, Mutator: m.Mutator})
+	}
+	return lang.PassOneStats{
+		Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback,
+		TypeCheckRemoved: r.TypeCheckRemoved, TypeCheckRemovedMutants: removed, TypeCheckMs: r.TypeCheckMs,
+	}
 }
 
 // MutationFiles are the helper and its inputs, written into the shadow before

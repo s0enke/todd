@@ -249,7 +249,10 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		b, problem := Report(l, h, c, root, pkg, files, funcs)
 		if problem == "" {
 			s := po.PassOneStats(b)
-			c.LogLine("pass 1 stats", "package", pkg, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved)
+			c.LogLine("pass 1 stats", "package", pkg, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs)
+			for _, m := range s.TypeCheckRemovedMutants {
+				c.LogLine("pass 1 type-check removed", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator)
+			}
 			b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
 		}
 		if problem != "" {
