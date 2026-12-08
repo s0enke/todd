@@ -37,12 +37,27 @@ func Caught(l lang.Language, c runner.Config, root string, files map[string]stri
 	return caughtWith(l, c, root, files, mutants, units, nil, nil)
 }
 
+// CaughtIn is Caught that sends the mutants whose units are all of the
+// mutant's own package through one pass-one run of that package, each mutant
+// against its own tests, when l is a lang.PassOner and c.PassOne is on
+// (#1148). packages maps a unit's package to its dir, as a coverage map's
+// Packages does; a nil map runs every mutant alone, as Caught does.
+func CaughtIn(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	return caughtIn(l, c, packages, root, files, mutants, units, nil, nil)
+}
+
 // caughtWith is Caught with an optional per-unit-set limit cache. A
 // confirmation (Confirming) runs the lost one at a time (lost.FirstConfirmed),
 // so a cache lets it time each unit set once and reuse that limit instead of
 // timing the same set for every mutant (#549). A nil cache times every call,
 // as a plain Caught does.
 func caughtWith(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, string) {
+	return caughtIn(l, c, nil, root, files, mutants, units, timed, mu)
+}
+
+// caughtIn is caughtWith that first decides through pass one what it can of
+// packages (passOneCaught), and runs the rest alone.
+func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, string) {
 	out := make([]bool, len(mutants))
 	if len(mutants) == 0 {
 		return out, ""
@@ -59,9 +74,16 @@ func caughtWith(l lang.Language, c runner.Config, root string, files map[string]
 	}
 	c.TestTimeout = confirmLimit(l, c, root, files, all, timed, mu)
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
+	done := make([]bool, len(mutants))
+	if po, ok := l.(lang.PassOner); ok && c.PassOne {
+		passOneCaught(l, po, c, packages, root, files, mutants, units, out, done) // a nil map groups none
+	}
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
 	runner.Parallel(len(mutants), limit, func(i int) {
+		if done[i] {
+			return
+		}
 		m := mutants[i]
 		set := map[string]string{}
 		maps.Copy(set, files)
@@ -86,6 +108,39 @@ func caughtWith(l lang.Language, c runner.Config, root string, files map[string]
 		}
 	}
 	return out, ""
+}
+
+// passOneCaught decides through pass one each mutant whose units are all of
+// its own package (#1148): one helper run per package, each mutant against its
+// own tests at c's limit. A mutant the report names as killed is caught, one
+// it names as survived is not, and both are done. A run that fails, or a
+// mutant the report does not name, is left to its own run.
+func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
+	groups := map[string][]int{}
+	for i, m := range mutants {
+		dir := filepath.Dir(m.File)
+		if !slices.ContainsFunc(units(m), func(u lang.Unit) bool { return packages[u.Package] != filepath.ToSlash(dir) }) {
+			groups[dir] = append(groups[dir], i)
+		}
+	}
+	for dir, is := range groups {
+		run := lang.PassOneRun{Root: root, Files: files, Limit: c.TestTimeout}
+		for _, i := range is {
+			var tests []string
+			for _, u := range units(mutants[i]) {
+				tests = append(tests, u.Test)
+			}
+			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests})
+		}
+		b, _ := Report(l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
+		killed, _ := l.ParseMutation(b)
+		survived, _ := l.ParseSurvivors(b)
+		for _, i := range is {
+			isM := func(x lang.Mutant) bool { return x.ID == mutants[i].ID }
+			k := slices.ContainsFunc(killed, isM)
+			out[i], done[i] = k, k || slices.ContainsFunc(survived, isM)
+		}
+	}
 }
 
 // confirmLimit times the unmutated run of all and returns twice it plus 10 s
