@@ -44,7 +44,7 @@ func declarationsIn(l lang.Language, c runner.Config, root, file, content string
 		answer = "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"
 	}
 	missed, was = map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
-	hit, caughtAfter := mutation.Caught(l, c, root, files, decls, func(m lang.Mutant) []lang.Unit {
+	hit, caughtAfter := mutation.CaughtIn(l, c, nil, root, files, decls, func(m lang.Mutant) []lang.Unit {
 		return covering[lines[slices.Index(decls, m)]] // none: no run, missed
 	})
 	for i, m := range decls[:len(hit)] { // none on a problem
