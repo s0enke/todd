@@ -393,9 +393,18 @@ func TestRunBin(t *testing.T) {
 		{"over the limit", "sh", []string{"-c", "sleep 2"}, 100 * time.Millisecond, outcome{exited: false, code: -1, signaled: true, timedOut: true}},
 		{"never starts", "/no/such/binary", nil, time.Minute, outcome{}},
 	} {
-		if got := runBin(t.TempDir(), c.limit, c.bin, c.args...); got != c.want {
+		if got := runBin(t.TempDir(), c.limit, nil, c.bin, c.args...); got != c.want {
 			t.Errorf("%s: runBin = %+v, want %+v", c.name, got, c.want)
 		}
+	}
+}
+
+// runBin adds env to the binary's environment on top of the parent's, so a
+// switched run selects its mutant by TODD_MUTANT without losing the rest.
+func TestRunBinEnv(t *testing.T) {
+	got := runBin(t.TempDir(), time.Minute, []string{"TODD_MUTANT=5"}, "sh", "-c", `test "$TODD_MUTANT" = 5`)
+	if want := (outcome{exited: true, code: 0}); got != want {
+		t.Errorf("runBin did not pass env: got %+v, want %+v", got, want)
 	}
 }
 
@@ -406,7 +415,7 @@ func TestRunBin(t *testing.T) {
 func TestRunBinGroupKill(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "survived")
-	runBin(dir, 100*time.Millisecond, "sh", "-c", "(sleep 1; : > "+marker+") & wait")
+	runBin(dir, 100*time.Millisecond, nil, "sh", "-c", "(sleep 1; : > "+marker+") & wait")
 	for range 50 { // ~1.5s, well past the child's 1s if it lives
 		time.Sleep(30 * time.Millisecond)
 		if _, err := os.Stat(marker); err == nil {
@@ -422,7 +431,7 @@ func TestRunBinUsesDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "here"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := runBin(dir, time.Minute, "sh", "-c", "test -f here"), (outcome{exited: true, code: 0}); got != want {
+	if got, want := runBin(dir, time.Minute, nil, "sh", "-c", "test -f here"), (outcome{exited: true, code: 0}); got != want {
 		t.Errorf("runBin did not run in dir: got %+v, want %+v", got, want)
 	}
 }
