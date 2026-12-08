@@ -448,9 +448,9 @@ func (s statsReporting) PassOneStats([]byte) lang.PassOneStats { return s.stats 
 // On the helper path the sub-path logs a "pass 1 stats" line with the package
 // and the counts the language reports (#1092, #1118, #1119), so todd's metrics
 // carry the helper's reruns, own-build fallbacks, whole-package fallback,
-// type-check removals and the type check's wall time per package, plus one
-// "pass 1 type-check removed" line naming each removed mutant by file, line and
-// mutator.
+// type-check removals, the type check's wall time and its problem when it could
+// not run, per package, plus one "pass 1 type-check removed" line naming each
+// removed mutant by file, line and mutator.
 func TestSetPassOneLogsStats(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
@@ -458,6 +458,7 @@ func TestSetPassOneLogsStats(t *testing.T) {
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
 	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{
 		Reruns: 2, OwnBuilds: 1, WholeFallback: true, TypeCheckRemoved: 3, TypeCheckMs: 5,
+		TypeCheckProblem: "todd: cannot type-check calc: boom",
 		TypeCheckRemovedMutants: []lang.PassOneRemoved{
 			{File: "calc/calc.go", Line: 4, Mutator: "statement/remove", ID: "r1"},
 			{File: "calc/calc.go", Line: 7, Mutator: "loop/condition", ID: "r2"},
@@ -471,8 +472,8 @@ func TestSetPassOneLogsStats(t *testing.T) {
 	}
 
 	lines := metricsNamed(t, c.Metrics, "pass 1 stats")
-	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) || lines[0]["ownBuilds"] != float64(1) || lines[0]["wholeFallback"] != true || lines[0]["typeCheckRemoved"] != float64(3) || lines[0]["typeCheckMs"] != float64(5) {
-		t.Errorf("pass 1 stats lines = %v; want one for package . with reruns 2, ownBuilds 1, wholeFallback true, typeCheckRemoved 3, typeCheckMs 5", lines)
+	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) || lines[0]["ownBuilds"] != float64(1) || lines[0]["wholeFallback"] != true || lines[0]["typeCheckRemoved"] != float64(3) || lines[0]["typeCheckMs"] != float64(5) || lines[0]["typeCheckProblem"] != "todd: cannot type-check calc: boom" {
+		t.Errorf("pass 1 stats lines = %v; want one for package . with reruns 2, ownBuilds 1, wholeFallback true, typeCheckRemoved 3, typeCheckMs 5, typeCheckProblem set", lines)
 	}
 
 	removed := metricsNamed(t, c.Metrics, "pass 1 type-check removed")
