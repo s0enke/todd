@@ -99,6 +99,21 @@ func runGroups(units []lang.Unit) map[string][]lang.Unit {
 	return of
 }
 
+// runPatterns are the -run patterns, sorted, UnitsCommand runs tests of one
+// package by (#1148).
+func runPatterns(tests []string) []string {
+	var units []lang.Unit
+	for _, t := range tests {
+		units = append(units, lang.Unit{Test: t})
+	}
+	var runs []string
+	for r := range runGroups(units) {
+		runs = append(runs, r)
+	}
+	slices.Sort(runs)
+	return runs
+}
+
 // FirstFailureCommand is UnitsCommand that stops at the first failing test
 // (Q80): go test -failfast, and no go test after a failed one.
 func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
