@@ -42,15 +42,16 @@ var passOneOneBuild []byte
 var passOneTypeCheck []byte
 
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118): main.go and the plan.go and onebuild.go that ship beside it. The
-// outcome store folds it into the helper report's key, so a report an older
-// helper wrote — which the Go toolchain fingerprint does not tell apart — is
-// not reused, including when only plan.go or onebuild.go changed.
+// #1118, #1119): main.go and the plan.go, onebuild.go and typecheck.go that
+// ship beside it. The outcome store folds it into the helper report's key, so a
+// report an older helper wrote — which the Go toolchain fingerprint does not
+// tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
 	return fingerprint(map[string][]byte{
-		"main.go":     passOneHelper,
-		"plan.go":     passOnePlan,
-		"onebuild.go": passOneOneBuild,
+		"main.go":      passOneHelper,
+		"plan.go":      passOnePlan,
+		"onebuild.go":  passOneOneBuild,
+		"typecheck.go": passOneTypeCheck,
 	})
 }
 
@@ -99,7 +100,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go"}, ".todd-passone/report.json"
 }
 
 // PassOneStats reads the helper report's per-package counts (#1092, #1118,
@@ -140,6 +141,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/main.go":      passOneHelper,
 		".todd-passone/plan.go":      passOnePlan,
 		".todd-passone/onebuild.go":  passOneOneBuild,
+		".todd-passone/typecheck.go": passOneTypeCheck,
 		".todd-passone/config.json":  cfg,
 		".todd-passone/plan.json":    plan,
 		".todd-passone/listing.json": listing,
