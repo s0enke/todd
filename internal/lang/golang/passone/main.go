@@ -61,6 +61,10 @@ type report struct {
 	// TypeCheckMs is the wall time of the type check. mutago omits both.
 	TypeCheckRemovedMutants []entry `json:"typeCheckRemovedMutants,omitempty"`
 	TypeCheckMs             int64   `json:"typeCheckMs,omitempty"`
+	// TypeCheckProblem is set when the type check could not run (the package will
+	// not list), so todd logs the error on the pass 1 stats line rather than the
+	// check silently removing none (#1119). mutago omits it.
+	TypeCheckProblem string `json:"typeCheckProblem,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -79,18 +83,21 @@ type outcome struct {
 // path (#1118) — a single build of the package with every switchable mutant
 // folded in, then a run of one switched mutant against that binary.
 //
-// typeCheckRemoved type-checks the switched package first and returns the
-// mutants whose branch does not compile (#1119); run leaves them out of the
-// report without a build and does not hand them to oneBuild. A nil typeCheckRemoved removes
-// none, the pre-#1119 path. oneBuild switches the remaining mutants into the
-// package and builds it once; it returns the numbers it switched (the rest fall
-// back to their own build) and whether the build failed (every mutant then
-// falls back). A nil oneBuild is the pre-#1118 path: no switch, every mutant
-// built on its own. switched runs one switched mutant against the one build,
-// selected by TODD_MUTANT.
+// typeCheck type-checks the switched package first and returns the mutants
+// whose branch does not compile (#1119), and a problem when it could not run;
+// run leaves the removed mutants out of the report without a build and does not
+// hand them to oneBuild. A nil typeCheck removes none, the pre-#1119 path.
+// typeCheckRemoved is the pre-problem shape of typeCheck, kept until its callers
+// move over. oneBuild switches the remaining mutants into the package and builds
+// it once; it returns the numbers it switched (the rest fall back to their own
+// build) and whether the build failed (every mutant then falls back). A nil
+// oneBuild is the pre-#1118 path: no switch, every mutant built on its own.
+// switched runs one switched mutant against the one build, selected by
+// TODD_MUTANT.
 type runner struct {
 	baseline         func(pkg string) string
 	mutant           func(m mutant, e entry, pkg string) string
+	typeCheck        func(plan []mutant, pkg string) (map[int]bool, string)
 	typeCheckRemoved func(plan []mutant, pkg string) map[int]bool
 	oneBuild         func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
 	switched         func(m mutant, pkg string) string
@@ -157,7 +164,12 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// on the old path, so run does not hand it to the one build.
 	var removed map[int]bool
 	var typeCheckMs int64
-	if rr.typeCheckRemoved != nil {
+	switch {
+	case rr.typeCheck != nil:
+		start := time.Now()
+		removed, _ = rr.typeCheck(plan, pkg)
+		typeCheckMs = time.Since(start).Milliseconds()
+	case rr.typeCheckRemoved != nil:
 		start := time.Now()
 		removed = rr.typeCheckRemoved(plan, pkg)
 		typeCheckMs = time.Since(start).Milliseconds()
@@ -360,6 +372,9 @@ func realRunner(root string) runner {
 			}
 			limit := time.Duration(m.LimitMs) * time.Millisecond
 			return verdict(runBin(filepath.Join(root, pkg), limit, nil, out, "-test.run="+selection(m.Tests), "-test.failfast"))
+		},
+		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
+			return typeCheck(root, pkg, plan)
 		},
 		typeCheckRemoved: func(plan []mutant, pkg string) map[int]bool {
 			return removedByTypeCheck(root, pkg, plan)
