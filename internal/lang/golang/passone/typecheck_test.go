@@ -139,12 +139,12 @@ func TestTypeCheckProblem(t *testing.T) {
 	}
 }
 
-// realRunner wires typeCheckRemoved to removedByTypeCheck (#1119), so the real
-// helper takes a mutant whose switched branch does not compile out of the switch
-// and detects it without a build. Over a committed fixture with one broken
-// overlay (a statement swapped for a call to an undefined name, an in-branch
-// error) and one clean one, the wired function returns just the broken mutant;
-// before it is wired the field is nil.
+// realRunner wires typeCheck to todd's type check (#1119), so the real helper
+// takes a mutant whose switched branch does not compile out of the switch and
+// detects it without a build. Over a committed fixture with one broken overlay
+// (a statement swapped for a call to an undefined name, an in-branch error) and
+// one clean one, the wired function returns just the broken mutant; before it is
+// wired the field is nil.
 func TestRealRunnerTypeCheckRemoved(t *testing.T) {
 	orig := "package calc\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
 	broken := "package calc\n\nfunc F() int {\n\tc := 0\n\tnope()\n\treturn c\n}\n"
@@ -159,11 +159,11 @@ func TestRealRunnerTypeCheckRemoved(t *testing.T) {
 	})
 	t.Chdir(root)
 
-	tc := realRunner(root).typeCheckRemoved
+	tc := realRunner(root).typeCheck
 	if tc == nil {
-		t.Fatal("realRunner did not wire typeCheckRemoved; want it set to removedByTypeCheck")
+		t.Fatal("realRunner did not wire typeCheck; want it set to todd's type check")
 	}
-	if removed := tc([]mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}, "calc"); !removed[1] || removed[2] {
+	if removed, _ := tc([]mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}, "calc"); !removed[1] || removed[2] {
 		t.Errorf("removed = %v; want the broken mutant 1 only", removed)
 	}
 }
