@@ -1,7 +1,13 @@
 package main
 
 import (
+	"encoding/json"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -13,4 +19,69 @@ func switchedRun(dir, bin string, m mutant, run func(dir string, limit time.Dura
 	limit := time.Duration(m.LimitMs) * time.Millisecond
 	env := []string{"TODD_MUTANT=" + strconv.Itoa(m.N)}
 	return verdict(run(dir, limit, env, bin, "-test.run="+selection(m.Tests), "-test.failfast"))
+}
+
+// oneBuild switches the plan's mutants into the package and builds it once
+// (#1118). Each mutant's overlay (the file's source with its diff applied) is
+// read and grouped by the file it mutates; switchFile folds the switchable ones
+// into that file and reports the rest as fallbacks. A toddMutant variable is
+// added to the package so a run can select a mutant by TODD_MUTANT. The build
+// runs once over the combined overlay; a non-empty build output is a failed one
+// build, so every mutant falls back to its own build. The returned set is the
+// mutants the build folded in; build is injected so a test fakes it.
+func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]bool, bool) {
+	byFile := map[string][]mutantOverlay{}
+	for _, m := range plan {
+		var ov struct{ Replace map[string]string }
+		_ = load(filepath.Join(".todd-passone", "overlays", strconv.Itoa(m.N)+".json"), &ov)
+		for file, path := range ov.Replace {
+			src, _ := os.ReadFile(path)
+			byFile[file] = append(byFile[file], mutantOverlay{m.N, src})
+		}
+	}
+	var pkgName string
+	switched := map[int]bool{}
+	replace := map[string]string{}
+	for file, muts := range byFile {
+		orig, _ := os.ReadFile(filepath.Join(root, file))
+		pkgName = packageName(orig)
+		src, fbs := switchFile(orig, muts)
+		fell := map[int]bool{}
+		for _, fb := range fbs {
+			fell[fb.n] = true
+		}
+		for _, mo := range muts {
+			if !fell[mo.n] {
+				switched[mo.n] = true
+			}
+		}
+		tmp := filepath.Join(".todd-passone", "sw_"+strings.ReplaceAll(file, "/", "_"))
+		writeFile(tmp, []byte(src))
+		replace[file] = tmp
+	}
+	mv := filepath.Join(".todd-passone", "sw_toddmutant.go")
+	writeFile(mv, []byte(mutantVar(pkgName)))
+	replace[filepath.Join(pkg, "toddmutant.go")] = mv
+	ovPath := filepath.Join(".todd-passone", "sw_overlay.json")
+	b, _ := json.Marshal(struct{ Replace map[string]string }{replace})
+	writeFile(ovPath, b)
+	out := filepath.Join(root, ".todd-passone", "bin", "onebuild")
+	return switched, build(ovPath, out) != ""
+}
+
+// writeFile writes data to path, creating or truncating it, like main's report
+// write and so without an explicit mode (os.Create's default, as the shadow is
+// todd's own).
+func writeFile(path string, data []byte) {
+	f, _ := os.Create(path)
+	_, _ = f.Write(data)
+	_ = f.Close()
+}
+
+// packageName is the package clause of a Go source file; the toddMutant file
+// the one build adds must name the same package. Source that does not parse
+// yields the empty string, which no production file does.
+func packageName(src []byte) string {
+	f, _ := parser.ParseFile(token.NewFileSet(), "x.go", src, parser.PackageClauseOnly)
+	return f.Name.Name
 }
