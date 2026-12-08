@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -172,6 +173,39 @@ func TestCaughtInMapNoUnits(t *testing.T) {
 
 	if problem != "" || !slices.Equal(got, []bool{true}) || len(*l.runs) != 0 {
 		t.Errorf("caught %v, problem %q, %d runs; want the per-mutant [true], no pass-one run", got, problem, len(*l.runs))
+	}
+}
+
+// Each pass-one run of CaughtIn logs one line (#1148): its package, how many
+// mutants it took, how many the report named killed and survived, how many fell
+// back to their own run, and the run's problem, so a measurement shows pass one
+// fired.
+func TestCaughtInLogsPassOne(t *testing.T) {
+	root := caughtInRoot(t)
+	units := map[string][]lang.Unit{"m1": {{Package: ".", Test: "test_weak"}}, "m2": {{Package: ".", Test: "test_add"}}, "m4": {{Package: ".", Test: "test_add"}}}
+	mutants := []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2"), caughtInMutant("m4")}
+	for _, tc := range []struct {
+		script                     string
+		killed, survived, fallback float64
+		problem                    bool
+	}{
+		{"printf 'k m1\\ns m2\\n' > report", 1, 1, 1, false},
+		{"exit 3", 0, 0, 3, true},
+	} {
+		c := runner.LoadConfig()
+		c.PassOne = true
+		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+
+		_, _ = CaughtIn(newCaughtPassOne(tc.script), c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
+
+		lines := metricsNamed(t, c.Metrics, "pass 1 caught")
+		if len(lines) != 1 {
+			t.Fatalf("%s: %d pass 1 caught lines; want 1", tc.script, len(lines))
+		}
+		l := lines[0]
+		if l["package"] != "." || l["mutants"] != 3.0 || l["killed"] != tc.killed || l["survived"] != tc.survived || l["fallback"] != tc.fallback || (l["problem"] != "") != tc.problem {
+			t.Errorf("%s: line %v; want package ., 3 mutants, %v killed, %v survived, %v fallback, problem %v", tc.script, l, tc.killed, tc.survived, tc.fallback, tc.problem)
+		}
 	}
 }
 

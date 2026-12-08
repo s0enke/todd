@@ -123,14 +123,19 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 			}
 			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests})
 		}
-		b, _ := Report(l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
+		b, problem := Report(l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
 		killed, _ := l.ParseMutation(b)
 		survived, _ := l.ParseSurvivors(b)
+		named := map[bool]int{} // by killed
 		for _, i := range is {
 			isM := func(x lang.Mutant) bool { return x.ID == mutants[i].ID }
 			k := slices.ContainsFunc(killed, isM)
 			out[i], done[i] = k, k || slices.ContainsFunc(survived, isM)
+			if done[i] {
+				named[k]++
+			}
 		}
+		c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", named[true], "survived", named[false], "fallback", len(is)-named[true]-named[false], "problem", problem)
 	}
 }
 
