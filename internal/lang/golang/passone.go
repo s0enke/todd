@@ -84,6 +84,7 @@ type passOne struct {
 	files   map[string]string
 	checked bool
 	tests   []string      // the selected tests, nil for all the package's
+	testsOf [][]string    // each mutant's own tests (#1148), in place of tests
 	limit   time.Duration // the per-mutant limit: Q84's for t0, or the selection's
 }
 
@@ -102,6 +103,15 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	p := passOne{Language: g, mutants: mutants, entries: r.Killed, limit: runner.Limit(run.T0), root: run.Root, files: run.Files, checked: run.Checked}
 	if run.Limit != 0 {
 		p.tests, p.limit = run.Tests, run.Limit
+	}
+	if run.Mutants != nil {
+		for _, pm := range run.Mutants {
+			var e entry
+			e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
+			e.Diff, e.ID = pm.Mutant.Diff, pm.Mutant.ID
+			b, _ := json.Marshal(e)
+			p.mutants, p.entries, p.testsOf = append(p.mutants, pm.Mutant), append(p.entries, b), append(p.testsOf, pm.Tests)
+		}
 	}
 	return p
 }
@@ -153,9 +163,11 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		Workers int
 		Checked bool
 	}{pkg, procs, p.checked})
-	var tests [][]string
-	for range p.mutants {
-		tests = append(tests, p.tests)
+	tests := p.testsOf
+	if tests == nil {
+		for range p.mutants {
+			tests = append(tests, p.tests)
+		}
 	}
 	plan, _ := json.Marshal(passoneplan.Plan(p.mutants, tests, p.limit))
 	listing, _ := json.Marshal(p.entries)

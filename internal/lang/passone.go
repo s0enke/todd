@@ -9,7 +9,9 @@ import "time"
 // built the package, ran its tests and self-checked the wrapper. Tests and
 // Limit carry a test selection (#1102, #497): each mutant runs against only
 // Tests, each stopped after Limit; a zero Limit means no selection, so the
-// helper runs all the package's tests at T0's limit.
+// helper runs all the package's tests at T0's limit. Mutants, set with Listing
+// left nil, are the run's mutants, each against its own tests at Limit (#1148):
+// mutant i's verdict is entry i's.
 type PassOneRun struct {
 	Listing []byte
 	T0      time.Duration
@@ -18,6 +20,14 @@ type PassOneRun struct {
 	Checked bool
 	Tests   []string
 	Limit   time.Duration
+	Mutants []PassOneMutant
+}
+
+// PassOneMutant is a mutant of a pass-one run with the tests it runs against
+// (#1148).
+type PassOneMutant struct {
+	Mutant Mutant
+	Tests  []string
 }
 
 // PassOneStats are the per-package counts todd logs from a pass-one helper
