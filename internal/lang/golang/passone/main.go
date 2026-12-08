@@ -13,6 +13,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -103,12 +105,32 @@ type runner struct {
 	switched         func(m mutant, pkg string) string
 }
 
-// selection is the -test.run regex for tests, empty for all of them.
+// selection is the -test.run regex for tests, empty for all of them. As
+// todd's levelPattern does for a units run (#1148), it splits each name at
+// "/" and gives each level the quoted names any of them has there, down to
+// the shallowest: a data set TestFoo/case_1 runs that subtest.
 func selection(tests []string) string {
 	if len(tests) == 0 {
 		return ""
 	}
-	return "^(" + strings.Join(tests, "|") + ")$"
+	var levels [][]string
+	for _, t := range tests {
+		levels = append(levels, strings.Split(t, "/"))
+	}
+	depth := len(levels[0])
+	for _, l := range levels {
+		depth = min(depth, len(l))
+	}
+	parts := make([]string, depth)
+	for i := range parts {
+		var names []string
+		for _, l := range levels {
+			names = append(names, regexp.QuoteMeta(l[i]))
+		}
+		slices.Sort(names)
+		parts[i] = "^(" + strings.Join(slices.Compact(names), "|") + ")$"
+	}
+	return strings.Join(parts, "/")
 }
 
 // verdict is mutago's category for a mutant run's outcome: a test binary that
