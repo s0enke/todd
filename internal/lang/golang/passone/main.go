@@ -156,8 +156,11 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// left out of the report without a build, as a mutant that fails to build is
 	// on the old path, so run does not hand it to the one build.
 	var removed map[int]bool
+	var typeCheckMs int64
 	if rr.typeCheckRemoved != nil {
+		start := time.Now()
 		removed = rr.typeCheckRemoved(plan, pkg)
+		typeCheckMs = time.Since(start).Milliseconds()
 	}
 	var buildPlan []mutant
 	for _, m := range plan {
@@ -206,6 +209,14 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	rep := assemble(plan, byID, verdicts)
 	rep.Reruns = reruns
 	rep.TypeCheckRemoved = len(removed)
+	rep.TypeCheckMs = typeCheckMs
+	// The removed mutants' listing entries, in plan order, so todd logs each by
+	// its file, line and mutator (#1119).
+	for _, m := range plan {
+		if removed[m.N] {
+			rep.TypeCheckRemovedMutants = append(rep.TypeCheckRemovedMutants, byID[m.ID])
+		}
+	}
 	// The one-build stats (#1118): a failed one build is a whole-package
 	// fallback; otherwise each mutant the build did not fold in, and that the
 	// type check did not remove (#1119), was an own-build fallback. A nil
