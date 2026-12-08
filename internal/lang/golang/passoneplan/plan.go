@@ -14,6 +14,7 @@ type PlanEntry struct {
 	N       int      `json:"n"`
 	ID      string   `json:"mutant"`
 	Tests   []string `json:"tests,omitempty"`
+	Runs    []string `json:"runs,omitempty"`
 	LimitMs int64    `json:"limit_ms"`
 }
 
