@@ -300,35 +300,6 @@ type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
 }
 
-// A language whose pass one todd can run through its embedded helper
-// (#1090) is a passOner: PassOne returns the helper as a mutator for a run
-// whose mutants listing lists, timed against t0, with the production in files
-// (or read from root) to mutate, and checked set when the preamble ran.
-type passOner interface {
-	PassOne(listing []byte, t0 time.Duration, root string, files map[string]string, checked bool) lang.Language
-}
-
-// A passOner whose helper also reports how many mutants it reran alone inside
-// the run (#1092); todd logs the count per package.
-type passOneRerunner interface {
-	PassOneReruns(report []byte) int
-}
-
-// A passOner that fingerprints its embedded helper source (#1099); the sub-path
-// folds the fingerprint into the helper report's store key, so a report an
-// older helper wrote, which the toolchain fingerprint does not tell apart, is
-// not reused.
-type passOneFingerprinter interface {
-	PassOneFingerprint() string
-}
-
-// A passOner helper that can run each mutant against only a selection of tests
-// under a set limit (#1102, #497); Set hands it the selection a diff-mode /
-// test-selecting mutator carries, else the helper runs all the package's tests.
-type passOneSelector interface {
-	WithSelection(tests []string, limit time.Duration) lang.Language
-}
-
 // Report is the report of Set's tool run: mutator's mutation run in a
 // shadow copy without l's vendor folder (a wrapper hides it). A mutator that
 // carries files of its own (filesMutation) has them written into the shadow
