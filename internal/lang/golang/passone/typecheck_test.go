@@ -13,8 +13,9 @@ import (
 // each mutant whose branch holds the first error, re-switching and re-checking
 // until it is clean or an error falls outside every branch (#1119). A broken
 // branch loses exactly its mutant and leaves a clean one; two broken branches
-// need two rounds; an error outside every branch (a dropped return the function
-// still needs) falls the package back whole.
+// need two rounds. An error outside every branch is a missing return: the
+// mutant that still breaks the package alone loses its mutant, a clean sibling
+// stays, and a baseline go/types itself rejects falls the package back whole.
 func TestTypeCheckPrune(t *testing.T) {
 	orig := "package calc\n\nfunc F() int {\n\tc := 0\n\tc++\n\td := 0\n\td--\n\treturn c + d\n}\n"
 	root := fixture.Committed(t, map[string]string{
@@ -51,12 +52,40 @@ func TestTypeCheckPrune(t *testing.T) {
 			t.Errorf("removed %v, whole %v; want [1 2], false", removed, whole)
 		}
 	})
-	t.Run("an error outside every branch falls back whole", func(t *testing.T) {
+	t.Run("a dropped return breaks alone and loses its mutant", func(t *testing.T) {
 		byFile := map[string][]mutantOverlay{"calc.go": {
 			overlay(1, "return c + d", "_ = c"),
 		}}
-		if _, whole := typeCheckPrune(pl, "calc", originals, byFile); !whole {
-			t.Error("a dropped return leaves a missing-return error outside any branch; want whole fallback")
+		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		if whole || !slices.Equal(removed, []int{1}) {
+			t.Errorf("removed %v, whole %v; want [1], false", removed, whole)
+		}
+	})
+	t.Run("a dropped return loses its mutant, a clean sibling stays", func(t *testing.T) {
+		byFile := map[string][]mutantOverlay{"calc.go": {
+			overlay(1, "return c + d", "_ = c"),
+			overlay(2, "d--", "d++"),
+		}}
+		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		if whole || !slices.Equal(removed, []int{1}) {
+			t.Errorf("removed %v, whole %v; want [1], false", removed, whole)
+		}
+	})
+	t.Run("a baseline go/types rejects falls back whole", func(t *testing.T) {
+		// A missing return is judged by fail-alone, which needs a baseline that
+		// type-checks. Here go/types rejects the unswitched package (the real
+		// case is cgo: gc compiles, go/types cannot), so every mutant would look
+		// broken alone; the package goes whole rather than kill them all. pl is
+		// built directly, since go list would not export a package gc rejects.
+		src := "package calc\n\nvar bad = undefined\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
+		pl := &pkgList{importPath: "calc", dir: t.TempDir(), goFiles: []string{"calc.go"}, exports: map[string]string{}}
+		originals := map[string][]byte{"calc.go": []byte(src)}
+		byFile := map[string][]mutantOverlay{"calc.go": {
+			{1, []byte(strings.Replace(src, "return c", "_ = c", 1))},
+		}}
+		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		if !whole || len(removed) != 0 {
+			t.Errorf("removed %v, whole %v; want [], true", removed, whole)
 		}
 	})
 }
