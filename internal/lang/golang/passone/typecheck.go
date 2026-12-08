@@ -53,13 +53,13 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 // keyed by base name to match the package's listed files; typeCheckPrune
 // switches them, type-checks the package and takes out the broken ones.
 //
-// The second result is the check's problem: empty here, set in a later step to
-// the error when the package will not list, so run logs it rather than removing
-// none in silence (#1119).
+// The second result is the check's problem: empty when it ran, and the error
+// when the package will not list, which removes none, so run logs it rather
+// than removing none in silence (#1119).
 func typeCheck(root, pkg string, plan []mutant) (map[int]bool, string) {
 	pl, err := listPkg(root, pkg)
 	if err != nil {
-		return nil, ""
+		return nil, "todd: cannot type-check " + pkg + ": " + err.Error()
 	}
 	byFile := map[string][]mutantOverlay{}
 	originals := map[string][]byte{}
