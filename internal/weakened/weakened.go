@@ -221,7 +221,7 @@ func coveringRuns(file string, content string, problem string, l lang.Language, 
 	}
 	first := make([]bool, len(run))
 	if problem == "" && len(alive) > 0 { // none left: no units would run every test
-		first, problem = mutation.CaughtIn(l, c, nil, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
+		first, problem = mutation.CaughtIn(l, c, cov.Packages, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
 	}
 	return files, problem, run, covering, gone, first
 }
