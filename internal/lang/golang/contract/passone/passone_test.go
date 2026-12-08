@@ -7,7 +7,6 @@ package passone
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -31,14 +30,15 @@ import (
 // A non-compiling mutant is skipped by both paths, so it is in neither set —
 // were one path to count it killed, the killed sets would differ here.
 //
-// Decl and Loop add mutants whose switched branch does not compile (#1119): a
-// removed return leaves the function with no value to return, a loop condition
-// that leaves i unused is a build error. The helper's type check takes each out
-// of the switch before the build, so the one build stands (wholeFallback is
-// false) and the helper logs one "pass 1 type-check removed" line per removed
-// mutant, naming it by file, line and mutator. Decl's s := a + b and Loop's
-// t := 0 are short var decls, which the planner sends to their own build, so
-// they are not in that set.
+// The helper's type check (#1119) is a net under this run: it removes a mutant
+// only when the planner switches it into a branch, and today's planner switches
+// boolean expressions and in-list statements, which compile. Decl's removed
+// return and Loop's broken condition do not compile, but they arrive as block
+// rewrites, which the planner sends to their own build, so they never reach the
+// switch the type check prunes. The check removes none here, the one build
+// stands (wholeFallback is false), and the check ran, so it logs no problem on
+// the pass 1 stats line. #1128 tracks widening the planner so such mutants
+// switch and the check prunes them.
 func TestPassOneMatchesTheWrapper(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
@@ -74,23 +74,15 @@ func TestPassOneMatchesTheWrapper(t *testing.T) {
 
 	stats := metricsNamed(t, metrics, "pass 1 stats")
 	if len(stats) == 0 {
-		t.Fatal("no pass 1 stats line logged; the wholeFallback check below would pass vacuously")
+		t.Fatal("no pass 1 stats line logged; the checks below would pass vacuously")
 	}
 	for _, s := range stats {
 		if s["wholeFallback"] == true {
 			t.Errorf("pass 1 stats logged wholeFallback true; want false, the one build stands")
 		}
-	}
-	got := removedLines(t, metrics)
-	want := []string{
-		"calc/calc.go:11 statement/remove",
-		"calc/calc.go:14 statement/remove",
-		"calc/calc.go:16 loop/condition",
-		"calc/calc.go:16 statement/remove",
-		"calc/calc.go:4 statement/remove",
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("pass 1 type-check removed lines = %v; want %v", got, want)
+		if s["typeCheckProblem"] != "" {
+			t.Errorf("pass 1 stats logged typeCheckProblem %q; want none, the check ran", s["typeCheckProblem"])
+		}
 	}
 }
 
@@ -219,18 +211,5 @@ func metricsNamed(t *testing.T, path, msg string) []map[string]any {
 			out = append(out, m)
 		}
 	}
-	return out
-}
-
-// removedLines are the "file:line mutator" of each "pass 1 type-check removed"
-// line, deduped (the helper runs once per Set call) and sorted.
-func removedLines(t *testing.T, path string) []string {
-	t.Helper()
-	seen := map[string]bool{}
-	for _, m := range metricsNamed(t, path, "pass 1 type-check removed") {
-		seen[fmt.Sprintf("%s:%d %s", m["file"], int(m["line"].(float64)), m["mutator"])] = true
-	}
-	out := slices.Collect(maps.Keys(seen))
-	slices.Sort(out)
 	return out
 }
