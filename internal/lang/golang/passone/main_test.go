@@ -321,6 +321,29 @@ func TestRunTypeCheckMs(t *testing.T) {
 	}
 }
 
+// run carries the type check's problem to the report (#1119): when the check
+// could not run it returns a non-empty problem, which run puts on the report so
+// todd logs it on the pass 1 stats line. The problem is a stat, so run returns
+// no problem of its own and the report still assembles.
+func TestRunTypeCheckProblem(t *testing.T) {
+	plan := []mutant{{N: 1, ID: "a"}}
+	listing := []entry{raw(`{"ID":"a","Diff":"da"}`)}
+	rr := runner{
+		baseline:  func(string) string { return "" },
+		typeCheck: func([]mutant, string) (map[int]bool, string) { return nil, "todd: cannot type-check calc: boom" },
+		mutant:    func(mutant, entry, string) string { return "escaped" },
+	}
+
+	rep, problem := run(plan, listing, "calc", 1, rr)
+
+	if problem != "" {
+		t.Errorf("run returned problem %q; want none, a type-check problem is a stat", problem)
+	}
+	if rep.TypeCheckProblem != "todd: cannot type-check calc: boom" {
+		t.Errorf("TypeCheckProblem = %q; want the check's problem on the report", rep.TypeCheckProblem)
+	}
+}
+
 // A mutant that times out in the queue is rerun alone after the queue drains
 // (#1092): a second timeout is a detection (killed), a pass on the rerun a
 // survival (escaped). A mutant that did not time out is not rerun.
