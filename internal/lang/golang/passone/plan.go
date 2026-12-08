@@ -246,14 +246,10 @@ func keep(sites []*site) (kept, dropped []*site) {
 		return cmp.Or(cmp.Compare(a.end-a.start, b.end-b.start), cmp.Compare(a.start, b.start))
 	})
 	for _, s := range bySpan {
-		overlaps := false
-		for _, k := range kept {
+		overlaps := slices.ContainsFunc(kept, func(k *site) bool {
 			samePlace := k.start == s.start && k.end == s.end
-			if !samePlace && s.start < k.end && k.start < s.end {
-				overlaps = true
-				break
-			}
-		}
+			return !samePlace && s.start < k.end && k.start < s.end
+		})
 		if overlaps {
 			dropped = append(dropped, s)
 			continue
@@ -277,7 +273,7 @@ func inner(n ast.Node) (lo, hi token.Pos, ok bool) {
 	case *ast.CaseClause:
 		return n.Colon + 1, n.End(), true
 	}
-	return 0, 0, false
+	return lo, hi, false
 }
 
 // siteOf is the switch site for the mutant numbered n, whose overlay is mut
