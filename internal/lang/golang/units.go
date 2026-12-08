@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -106,12 +107,7 @@ func runPatterns(tests []string) []string {
 	for _, t := range tests {
 		units = append(units, lang.Unit{Test: t})
 	}
-	var runs []string
-	for r := range runGroups(units) {
-		runs = append(runs, r)
-	}
-	slices.Sort(runs)
-	return runs
+	return slices.Sorted(maps.Keys(runGroups(units)))
 }
 
 // FirstFailureCommand is UnitsCommand that stops at the first failing test
