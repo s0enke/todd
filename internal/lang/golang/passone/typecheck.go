@@ -85,32 +85,66 @@ func removedByTypeCheck(root, pkg string, plan []mutant) map[int]bool {
 // package, and takes out the mutant whose branch holds the first error, then
 // re-switches and re-checks until the package is clean or an error falls
 // outside every branch (#1119). It returns the numbers of the mutants it took
-// out, which the one build detects without compiling, and whether an error
-// outside every branch leaves the whole package to the fallback. One error is
-// taken per round on purpose: an error in one branch can cascade into another,
-// so the rounds equal the broken mutants rather than a false kill.
+// out, which the one build detects without compiling, and whether the whole
+// package is left to the fallback. One error is taken per round on purpose: an
+// error in one branch can cascade into another, so the rounds equal the broken
+// mutants rather than a false kill.
+//
+// An error outside every branch is a missing return. An if or switch is
+// terminating only when every branch is, and wrap renders the original in the
+// else or default, so a dropped return is the only error that can fall outside
+// a branch. The mutant to blame is the one that still breaks the package when
+// it is the only one switched, so each still-kept mutant is re-checked alone.
+// That needs a baseline go/types accepts: go/types reads the listed files and
+// can disagree with the gc build (cgo), and then every mutant looks broken
+// alone. So the unswitched package is checked first; if it is not clean, or no
+// mutant breaks alone, the whole package goes to the fallback.
 func typeCheckPrune(pl *pkgList, pkgName string, originals map[string][]byte, byFile map[string][]mutantOverlay) ([]int, bool) {
 	toddVar := "package " + pkgName + "\n\nvar toddMutant int\n"
-	var removed []int
-	for {
+	sourcesWith := func(keep func(int) bool) map[string]string {
 		sources := map[string]string{"toddmutant.go": toddVar}
 		for f, ms := range byFile {
 			var kept []mutantOverlay
 			for _, m := range ms {
-				if !slices.Contains(removed, m.n) {
+				if keep(m.n) {
 					kept = append(kept, m)
 				}
 			}
 			src, _ := switchFile(originals[f], kept)
 			sources[f] = src
 		}
-		file, node, bad := checkSwitched(pl, sources)
+		return sources
+	}
+	var removed []int
+	for {
+		var keptNums []int
+		for _, ms := range byFile {
+			for _, m := range ms {
+				if !slices.Contains(removed, m.n) {
+					keptNums = append(keptNums, m.n)
+				}
+			}
+		}
+		file, node, bad := checkSwitched(pl, sourcesWith(func(n int) bool { return !slices.Contains(removed, n) }))
 		if !bad {
 			return removed, false
 		}
 		n, ok := mutantAt(file, node)
 		if !ok {
-			return removed, true
+			_, _, baselineBad := checkSwitched(pl, sourcesWith(func(int) bool { return false }))
+			var failedAlone []int
+			if !baselineBad {
+				for _, k := range keptNums {
+					if _, _, bad := checkSwitched(pl, sourcesWith(func(x int) bool { return x == k })); bad {
+						failedAlone = append(failedAlone, k)
+					}
+				}
+			}
+			if failedAlone == nil {
+				return removed, true
+			}
+			removed = append(removed, failedAlone...)
+			continue
 		}
 		removed = append(removed, n)
 	}
