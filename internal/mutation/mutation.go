@@ -34,7 +34,7 @@ func List(l lang.Language, c runner.Config, root string, files map[string]string
 // (#335; Q56 times only the test binary, these runs build it too): a
 // mutant that hangs times out, which counts as Caught.
 func Caught(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-	return caughtWith(l, c, root, files, mutants, units, nil, nil)
+	return CaughtIn(l, c, nil, root, files, mutants, units)
 }
 
 // CaughtIn is Caught that sends the mutants whose units are all of the
@@ -46,17 +46,11 @@ func CaughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 	return caughtIn(l, c, packages, root, files, mutants, units, nil, nil)
 }
 
-// caughtWith is Caught with an optional per-unit-set limit cache. A
+// caughtIn is CaughtIn with an optional per-unit-set limit cache. A
 // confirmation (Confirming) runs the lost one at a time (lost.FirstConfirmed),
 // so a cache lets it time each unit set once and reuse that limit instead of
 // timing the same set for every mutant (#549). A nil cache times every call,
 // as a plain Caught does.
-func caughtWith(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, string) {
-	return caughtIn(l, c, nil, root, files, mutants, units, timed, mu)
-}
-
-// caughtIn is caughtWith that first decides through pass one what it can of
-// packages (passOneCaught), and runs the rest alone.
 func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, string) {
 	out := make([]bool, len(mutants))
 	if len(mutants) == 0 {
@@ -177,7 +171,7 @@ func Confirming(l lang.Language, c runner.Config, root string, files map[string]
 	timed := map[string]time.Duration{}
 	var mu sync.Mutex
 	return func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return caughtWith(l, c, root, files, ms, units, timed, &mu)
+		return caughtIn(l, c, nil, root, files, ms, units, timed, &mu)
 	}
 }
 

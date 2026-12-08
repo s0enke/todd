@@ -59,7 +59,7 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 			missed = append(missed, m)
 		}
 	}
-	is, problem := mutation.Caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
+	is, problem := mutation.CaughtIn(l, c, nil, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
 	if problem != "" {
 		return touched, nil, nil, problem
 	}
@@ -167,7 +167,7 @@ func candidateMutants(l lang.Language, root string, before lang.CoverageMap, fil
 	problem = cmp.Or(problem, listing)
 	var hit []bool
 	if problem == "" {
-		hit, problem = mutation.Caught(l, c, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
+		hit, problem = mutation.CaughtIn(l, c, nil, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
 	}
 	var candidates []lang.Mutant
 	for i, m := range mutants {
@@ -221,7 +221,7 @@ func coveringRuns(file string, content string, problem string, l lang.Language, 
 	}
 	first := make([]bool, len(run))
 	if problem == "" && len(alive) > 0 { // none left: no units would run every test
-		first, problem = mutation.Caught(l, c, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
+		first, problem = mutation.CaughtIn(l, c, nil, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
 	}
 	return files, problem, run, covering, gone, first
 }
