@@ -263,10 +263,11 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 	}
 }
 
-// A mutant the type check took out of the switch (#1119) is detected without a
-// build: run marks it killed and counts it in TypeCheckRemoved, and does not
-// hand it to oneBuild or build it on its own. The remaining mutants run against
-// the one build as before.
+// A mutant the type check took out of the switch (#1119) is left out of the
+// report — neither killed nor survivor — as a mutant that fails to build is on
+// the old path: run counts it in TypeCheckRemoved, and does not hand it to
+// oneBuild or build it on its own. The remaining mutants run against the one
+// build as before.
 func TestRunTypeCheckRemoved(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`)}
@@ -291,7 +292,6 @@ func TestRunTypeCheckRemoved(t *testing.T) {
 	rep, problem := run(plan, listing, "calc", 2, rr)
 
 	want := report{
-		Killed:           []entry{raw(`{"ID":"a","Diff":"da"}`)},
 		Escaped:          []entry{raw(`{"ID":"b","Diff":"db"}`)},
 		TypeCheckRemoved: 1,
 	}
