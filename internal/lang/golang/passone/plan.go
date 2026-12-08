@@ -299,8 +299,12 @@ func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site
 	lo, hi := last.a.Pos(), last.a.End()
 	loMut, hiMut := last.b.Pos(), last.b.End()
 	if il, ih, ok := inner(last.a); ok {
+		ilMut, ihMut, okMut := inner(last.b)
+		if !okMut {
+			return nil, "block or clause changed kind"
+		}
 		lo, hi = il, ih
-		loMut, hiMut, _ = inner(last.b)
+		loMut, hiMut = ilMut, ihMut
 	}
 	start, end := off(lo), off(hi)
 	mutated := string(mut[offMut(loMut):offMut(hiMut)])
