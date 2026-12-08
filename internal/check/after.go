@@ -1,6 +1,8 @@
 package check
 
 import (
+	"maps"
+
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -22,21 +24,32 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
+	return gate(l, c, root, file, content, cycle.ChangedProduction(l, root, base.Since(root, c.Base), file, content), green)
+}
+
+// gate is the cycle-end gate (Q57) on files, the production changed since
+// the last green, after the edit of file to content: every changed line
+// runs, and no mutant of it survives. green: the tests passed before, a
+// refactor.
+func gate(l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	since := base.Since(root, c.Base)
-	files := cycle.ChangedProduction(l, root, since, file, content)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
-	scope, problem := cycle.ScopeOf(l, root, since, file, content)
+	scope, problem := cycle.ScopeOfFiles(l, root, since, files)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
+	// The tests run with file set to content: a test edit's file is no
+	// production file (#1147).
+	tree := maps.Clone(files)
+	tree[file] = content
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
-	cov, problem := runner.UnitsMap(l, c, root, files)
+	cov, problem := runner.UnitsMap(l, c, root, tree)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	unrun, problem := cycle.UnrunThrough(l, scope, cov, files, runner.Standing(l, c, root, files)) // a declaration too (#853)
+	unrun, problem := cycle.UnrunThrough(l, scope, cov, tree, runner.Standing(l, c, root, tree)) // a declaration too (#853)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -46,10 +59,11 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
 	dl, mutated := cycle.Diffing(l, root, since, files)
+	mutated[file] = content
 	run := mutation.Selecting(dl, func(pkg string, funcs []string) lang.Language {
 		return mutation.TestsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
 	})
-	left, problem := mutation.SurvivorsWith(l, run, c, root, files, mutated, scope.Packages, scope.Changed)
+	left, problem := mutation.SurvivorsWith(l, run, c, root, tree, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}

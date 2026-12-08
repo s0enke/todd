@@ -20,6 +20,10 @@ type State struct {
 	// ProdAtLastGreen: every production file is the last green's, so a test
 	// edit reaching green is judged against that last green (#1104).
 	ProdAtLastGreen bool
+	// TestsBackToLastGreen: every test function a test edit touches ends
+	// with its last-green shape, or is deleted and was not at the last
+	// green, so the edit takes back only tests of this cycle (#1147).
+	TestsBackToLastGreen bool
 	// Deletion: the edit only deletes, by the language's tokens (#1000).
 	Deletion bool
 	// RanDeleted: the units that ran a line the edit deleted, at the last
@@ -282,6 +286,9 @@ func testEdit(before, after State) Outcome {
 	}
 	if after.ProdAtLastGreen { // production is the last green's: judge the test edit against it, not the broken tree (#1104)
 		return Outcome{Next: TestLastGreen}
+	}
+	if after.TestsBackToLastGreen { // the tests are the last green's again: the cycle's production faces the cycle-end gates (#1147)
+		return Outcome{Next: OverImplementedGate}
 	}
 	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)))
 }

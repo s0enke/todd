@@ -44,11 +44,16 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	after.RemovalTests = endsRemoval(l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
 	if r, ok := base.Load(root); ok {                           // production is the tree's: a test edit does not touch it (#1104)
 		after.ProdAtLastGreen = r.ProdSame(l, root)
+		last, _ := r.File(root, file) // not there at the last green: none
+		old, _ := os.ReadFile(filepath.Join(root, file))
+		after.TestsBackToLastGreen = cycle.BackTo(l, last, old, []byte(content)) // the cycle's own tests taken back (#1147)
 	}
 	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
-	v := refactor.OfWith(l, c, root, file, content, after)
+	v := refactor.OfGated(l, c, root, file, content, after, func() judge.Verdict {
+		return gate(l, c, root, file, content, cycle.ChangedSince(l, root, base.Since(root, c.Base), lang.Production), false)
+	})
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
 		return base.TestEdited(l, root, file, content, v)
 	}

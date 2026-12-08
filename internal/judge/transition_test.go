@@ -92,6 +92,10 @@ func TestTransition(t *testing.T) {
 		// against the last green, not denied test-passes (#1104, Q116).
 		{lang.Test, red, State{Result: lang.Green, ProdAtLastGreen: true}, next(TestLastGreen)},
 		{lang.Test, amber("compile-error"), State{Result: lang.Green, ProdAtLastGreen: true}, next(TestLastGreen)},
+		// A test edit reaching green that puts every test it touches back to the
+		// last green leaves the cycle's production to the cycle-end gates (#1147).
+		{lang.Test, red, State{Result: lang.Green, TestsBackToLastGreen: true}, next(OverImplementedGate)},
+		{lang.Test, amber("compile-error"), State{Result: lang.Green, TestsBackToLastGreen: true}, next(OverImplementedGate)},
 	} {
 		name := fmt.Sprintf("%v/%+v->%+v", tc.kind, tc.before, tc.after)
 		got := Transition(tc.kind, tc.before, tc.after)
