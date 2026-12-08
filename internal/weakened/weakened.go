@@ -33,6 +33,52 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
 // line.
 func OfLost(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
+	now, changed, helpers, maybe := maybeChanged(root, file, l, content, after)
+	if !maybe {
+		return nil, nil, nil, ""
+	}
+	before, timedOut, problem := runner.CoverageMap(l, c, root, nil)
+	if problem != "" && !timedOut { // a run of it would only time out again
+		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
+		if prev, _ := result.State(l, c, root, nil, false); prev.Cause == "compile-error" {
+			return nil, nil, nil, ""
+		}
+	}
+	pkg, units, touched := touchedUnits(before, file, helpers, changed, now, after, touched)
+	if len(touched) == 0 {
+		return nil, nil, nil, problem
+	}
+	problem, candidates := candidateMutants(l, root, before, file, content, pkg, touched, problem, c, units)
+	files, problem, run, covering, gone, first := coveringRuns(file, content, problem, l, c, root, candidates, gone, units, after)
+	if problem != "" {
+		return touched, nil, nil, problem
+	}
+	var missed []lang.Mutant
+	for i, m := range run {
+		if !first[i] {
+			missed = append(missed, m)
+		}
+	}
+	is, problem := mutation.Caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
+	if problem != "" {
+		return touched, nil, nil, problem
+	}
+	for i, m := range missed {
+		if !is[i] {
+			gone = append(gone, m)
+		}
+	}
+	// Each lost mutant's catch before the edit counts only once a run alone
+	// repeats it (#549, Q89): under load a test can fail by chance.
+	confirmed, confirming := mutation.ConfirmLost(l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
+	return touched, gone, confirmed, cmp.Or(problem, confirming)
+}
+
+// maybeChanged parses the tests before and after the edit and reports the tests
+// after it (now), the changed test names (changed), the lines of the changed
+// helpers (#224), and whether the edit could have a run before it (maybe): a
+// changed test that still passes, a deleted test, or a changed helper.
+func maybeChanged(root string, file string, l lang.Language, content string, after judge.State) (map[string]string, []string, map[int]bool, bool) {
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests
 	was, _ := l.Tests(old)
 	now, _ := l.Tests([]byte(content)) // parses: its tests ran
@@ -64,16 +110,13 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 		_, kept := now[name]
 		maybe = maybe || !kept
 	}
-	if !maybe {
-		return nil, nil, nil, ""
-	}
-	before, timedOut, problem := runner.CoverageMap(l, c, root, nil)
-	if problem != "" && !timedOut { // a run of it would only time out again
-		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
-		if prev, _ := result.State(l, c, root, nil, false); prev.Cause == "compile-error" {
-			return nil, nil, nil, ""
-		}
-	}
+	return now, changed, helpers, maybe
+}
+
+// touchedUnits names the package of file, adds the tests that reached a changed
+// helper (covcache.Reaching, #224), and returns the changed tests that ran
+// before and still pass or were deleted (touched) with their units.
+func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, changed []string, now map[string]string, after judge.State, touched []string) (string, []lang.Unit, []string) {
 	var pkg string
 	for p, dir := range before.Packages {
 		if dir == filepath.ToSlash(filepath.Dir(file)) {
@@ -94,9 +137,13 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 			units = append(units, lang.Unit{Package: pkg, Test: name})
 		}
 	}
-	if len(touched) == 0 {
-		return nil, nil, nil, problem
-	}
+	return pkg, units, touched
+}
+
+// candidateMutants lists the mutants on the lines the touched tests ran (#493)
+// and the declarations they reach (#855), and keeps the ones the touched tests
+// caught before the edit (candidates).
+func candidateMutants(l lang.Language, root string, before lang.CoverageMap, file string, content string, pkg string, touched []string, problem string, c runner.Config, units []lang.Unit) (string, []lang.Mutant) {
 	targets, _ := testedit.RanTargets(l, root, before, file, content)
 	ran := covcache.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
 	var mutants []lang.Mutant
@@ -128,6 +175,14 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 			candidates = append(candidates, m)
 		}
 	}
+	return problem, candidates
+}
+
+// coveringRuns groups the candidates by the passing tests covering their lines
+// (#855): a candidate no passing test covers is lost without a run (gone); for
+// the rest (run) it returns the covering tests (covering) and whether a
+// still-passing touched test catches each first (#334).
+func coveringRuns(file string, content string, problem string, l lang.Language, c runner.Config, root string, candidates []lang.Mutant, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool) {
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
@@ -168,26 +223,5 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 	if problem == "" && len(alive) > 0 { // none left: no units would run every test
 		first, problem = mutation.Caught(l, c, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
 	}
-	if problem != "" {
-		return touched, nil, nil, problem
-	}
-	var missed []lang.Mutant
-	for i, m := range run {
-		if !first[i] {
-			missed = append(missed, m)
-		}
-	}
-	is, problem := mutation.Caught(l, c, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
-	if problem != "" {
-		return touched, nil, nil, problem
-	}
-	for i, m := range missed {
-		if !is[i] {
-			gone = append(gone, m)
-		}
-	}
-	// Each lost mutant's catch before the edit counts only once a run alone
-	// repeats it (#549, Q89): under load a test can fail by chance.
-	confirmed, confirming := mutation.ConfirmLost(l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
-	return touched, gone, confirmed, cmp.Or(problem, confirming)
+	return files, problem, run, covering, gone, first
 }
