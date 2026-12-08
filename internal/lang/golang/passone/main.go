@@ -319,6 +319,15 @@ func realRunner(root string) runner {
 			limit := time.Duration(m.LimitMs) * time.Millisecond
 			return verdict(runBin(filepath.Join(root, pkg), limit, nil, out, "-test.run="+selection(m.Tests), "-test.failfast"))
 		},
+		oneBuild: func(plan []mutant, pkg string) (map[int]bool, bool) {
+			return oneBuild(root, pkg, plan, func(overlay, out string) string {
+				return build(pkg, overlay, out)
+			})
+		},
+		switched: func(m mutant, pkg string) string {
+			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
+			return switchedRun(filepath.Join(root, pkg), bin, m, runBin)
+		},
 	}
 }
 

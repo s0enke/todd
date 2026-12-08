@@ -488,6 +488,65 @@ func TestPassOne(t *testing.T) {
 	want := report{
 		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
+		// All three overlays fall back — two are non-boolean expressions and one
+		// does not re-parse — so the one build switches nothing and each mutant
+		// builds on its own.
+		OwnBuilds: 3,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// On the one-build path a switchable mutant runs against the single build
+// through switched (#1118): overlay 1 flips a boolean comparison the planner
+// folds into one build, so the mutant runs against that binary selected by
+// TODD_MUTANT; overlay 2 changes a package-level const, which the planner
+// cannot switch, so it builds on its own. Both are killed, and the report
+// counts the one own-build fallback.
+func TestPassOneSwitched(t *testing.T) {
+	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod":            "module example.com/m\n\ngo 1.24\n",
+		"calc/calc.go":      "package calc\n\nfunc Positive(n int) bool { return n > 0 }\n\nconst Max = 100\n",
+		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestPositive(t *testing.T) {\n\tif Positive(0) {\n\t\tt.Fatal(\"0 is not positive\")\n\t}\n}\n\nfunc TestMax(t *testing.T) {\n\tif Max != 100 {\n\t\tt.Fatalf(\"Max = %d\", Max)\n\t}\n}\n",
+		// A switchable comparison, and a const the planner cannot switch.
+		".todd-passone/overlays/1.go":   "package calc\n\nfunc Positive(n int) bool { return n >= 0 }\n\nconst Max = 100\n",
+		".todd-passone/overlays/2.go":   "package calc\n\nfunc Positive(n int) bool { return n > 0 }\n\nconst Max = 101\n",
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000}]`,
+		".todd-passone/listing.json":    `[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"}]`,
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".todd-passone", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir(dir)
+	main()
+
+	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got report
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatalf("report %q: %v", b, err)
+	}
+	want := report{
+		Killed:    []entry{raw(`{"ID":"m1","Diff":"d1"}`), raw(`{"ID":"m2","Diff":"d2"}`)},
+		OwnBuilds: 1,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -540,6 +599,8 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 	want := report{
 		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
+		// The same three fall-backs as TestPassOne: each mutant builds on its own.
+		OwnBuilds: 3,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -600,6 +661,10 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 		Killed:  []entry{raw(`{"ID":"loop","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"slow","Diff":"d2"}`)},
 		Reruns:  2,
+		// Overlay 1 mutates a for-post i++, which the planner switches into an
+		// if/else the for clause cannot hold, so the one build does not compile
+		// and every mutant falls back to its own build.
+		WholeFallback: true,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
