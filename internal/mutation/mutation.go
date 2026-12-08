@@ -28,20 +28,17 @@ func List(l lang.Language, c runner.Config, root string, files map[string]string
 	return slices.Collect(maps.Keys(set)), problem
 }
 
-// Caught says for each mutant whether one of the units chosen for it fails
+// CaughtIn says for each mutant whether one of the units chosen for it fails
 // with the mutant applied in a shadow copy of root (with files set) (Q71).
 // A run stops at twice the unmutated run of all those units plus 10 s
 // (#335; Q56 times only the test binary, these runs build it too): a
-// mutant that hangs times out, which counts as Caught.
-func Caught(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-	return CaughtIn(l, c, nil, root, files, mutants, units)
-}
-
-// CaughtIn is Caught that sends the mutants whose units are all of the
-// mutant's own package through one pass-one run of that package, each mutant
-// against its own tests, when l is a lang.PassOner and c.PassOne is on
-// (#1148). packages maps a unit's package to its dir, as a coverage map's
-// Packages does; a nil map runs every mutant alone, as Caught does.
+// mutant that hangs times out, which counts as caught.
+//
+// It sends the mutants whose units are all of the mutant's own package
+// through one pass-one run of that package, each mutant against its own
+// tests, when l is a lang.PassOner and c.PassOne is on (#1148). packages maps
+// a unit's package to its dir, as a coverage map's Packages does; a nil map
+// runs every mutant alone.
 func CaughtIn(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	return caughtIn(l, c, packages, root, files, mutants, units, nil, nil)
 }
