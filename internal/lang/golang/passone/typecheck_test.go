@@ -90,6 +90,35 @@ func TestRemovedByTypeCheck(t *testing.T) {
 	}
 }
 
+// realRunner wires typeCheckRemoved to removedByTypeCheck (#1119), so the real
+// helper takes a mutant whose switched branch does not compile out of the switch
+// and detects it without a build. Over a committed fixture with one broken
+// overlay (a statement swapped for a call to an undefined name, an in-branch
+// error) and one clean one, the wired function returns just the broken mutant;
+// before it is wired the field is nil.
+func TestRealRunnerTypeCheckRemoved(t *testing.T) {
+	orig := "package calc\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
+	broken := "package calc\n\nfunc F() int {\n\tc := 0\n\tnope()\n\treturn c\n}\n"
+	clean := "package calc\n\nfunc F() int {\n\tc := 0\n\tc--\n\treturn c\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":                        "module example.com/calc\n\ngo 1.25\n",
+		"calc/calc.go":                  orig,
+		".todd-passone/overlays/1.go":   broken,
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.go":   clean,
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+	})
+	t.Chdir(root)
+
+	tc := realRunner(root).typeCheckRemoved
+	if tc == nil {
+		t.Fatal("realRunner did not wire typeCheckRemoved; want it set to removedByTypeCheck")
+	}
+	if removed := tc([]mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}, "calc"); !removed[1] || removed[2] {
+		t.Errorf("removed = %v; want the broken mutant 1 only", removed)
+	}
+}
+
 // checkSwitched type-checks the switched package and returns the file and node
 // at the first type error, or ok=false when it type-checks (#1119). Over a
 // committed fixture, a switched source whose branch holds an undefined name is
