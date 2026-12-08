@@ -119,6 +119,26 @@ func TestRemovedByTypeCheck(t *testing.T) {
 	}
 }
 
+// typeCheck surfaces a problem when the check cannot run (#1119): a package that
+// will not list removes none and returns a non-empty problem naming it, so run
+// logs the error rather than removing none in silence.
+func TestTypeCheckProblem(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":       "module example.com/calc\n\ngo 1.25\n",
+		"calc/calc.go": "package calc\n\nfunc F() int {\n\treturn 0\n}\n",
+	})
+	t.Chdir(root)
+
+	removed, problem := typeCheck(root, "missing", []mutant{{N: 1, ID: "a"}})
+
+	if len(removed) != 0 {
+		t.Errorf("a package that will not list removed %v; want none", removed)
+	}
+	if !strings.Contains(problem, "missing") {
+		t.Errorf("problem = %q; want a non-empty problem naming the package that would not list", problem)
+	}
+}
+
 // realRunner wires typeCheckRemoved to removedByTypeCheck (#1119), so the real
 // helper takes a mutant whose switched branch does not compile out of the switch
 // and detects it without a build. Over a committed fixture with one broken
