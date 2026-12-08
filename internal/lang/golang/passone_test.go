@@ -32,7 +32,7 @@ func TestPassOneReruns(t *testing.T) {
 func TestPassOneMutation(t *testing.T) {
 	argv, report := Go{}.PassOneFor(lang.PassOneRun{}).Mutation("calc", nil)
 
-	wantArgv := []string{"go", "run", "./.todd-passone/main.go"}
+	wantArgv := []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go"}
 	if !slices.Equal(argv, wantArgv) || report != ".todd-passone/report.json" {
 		t.Errorf("Mutation = %v, %q; want %v, %q", argv, report, wantArgv, ".todd-passone/report.json")
 	}
@@ -81,6 +81,12 @@ func TestPassOneFiles(t *testing.T) {
 
 	if !bytes.Equal(fm[".todd-passone/main.go"], passOneHelper) {
 		t.Error("main.go is not the embedded helper source")
+	}
+	if !bytes.Equal(fm[".todd-passone/plan.go"], passOnePlan) {
+		t.Error("plan.go is not the embedded helper source")
+	}
+	if !bytes.Equal(fm[".todd-passone/onebuild.go"], passOneOneBuild) {
+		t.Error("onebuild.go is not the embedded helper source")
 	}
 }
 
