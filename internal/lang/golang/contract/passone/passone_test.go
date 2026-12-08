@@ -72,7 +72,11 @@ func TestPassOneMatchesTheWrapper(t *testing.T) {
 		t.Fatalf("want both a killed and a surviving mutant; killed %d, survived %d", len(killedOn), len(survOn))
 	}
 
-	for _, s := range metricsNamed(t, metrics, "pass 1 stats") {
+	stats := metricsNamed(t, metrics, "pass 1 stats")
+	if len(stats) == 0 {
+		t.Fatal("no pass 1 stats line logged; the wholeFallback check below would pass vacuously")
+	}
+	for _, s := range stats {
 		if s["wholeFallback"] == true {
 			t.Errorf("pass 1 stats logged wholeFallback true; want false, the one build stands")
 		}
