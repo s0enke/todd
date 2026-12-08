@@ -28,8 +28,9 @@ type PassOneRun struct {
 // TypeCheckRemoved how many mutants the type check took out of the switch as
 // detected without a build. TypeCheckRemovedMutants names each of those, so todd
 // logs it by file, line, mutator and id, and TypeCheckMs is the type check's
-// wall time. mutago's own report omits the fields, so the wrapper path reads
-// them as zero.
+// wall time. TypeCheckProblem is set when the type check could not run, so todd
+// logs the error rather than the check removing none in silence. mutago's own
+// report omits the fields, so the wrapper path reads them as zero.
 type PassOneStats struct {
 	Reruns                  int
 	OwnBuilds               int
@@ -37,6 +38,7 @@ type PassOneStats struct {
 	TypeCheckRemoved        int
 	TypeCheckRemovedMutants []PassOneRemoved
 	TypeCheckMs             int64
+	TypeCheckProblem        string
 }
 
 // PassOneRemoved names a mutant the type check took out of the switch (#1119),
