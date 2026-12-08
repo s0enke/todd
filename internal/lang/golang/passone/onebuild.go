@@ -18,8 +18,15 @@ import (
 // pattern, and the first verdict other than escaped decides. run is injected
 // so a test fakes the exec.
 func switchedRun(dir, bin string, m mutant, run func(dir string, limit time.Duration, env []string, bin string, args ...string) outcome) string {
+	return patternRun(dir, bin, []string{"TODD_MUTANT=" + strconv.Itoa(m.N)}, m, run)
+}
+
+// patternRun runs m against the test binary bin in dir with env under m's own
+// limit, once per -run pattern todd planned for it (#1148), or once with
+// selection(m.Tests) when the plan carries none; the first verdict other than
+// escaped decides.
+func patternRun(dir, bin string, env []string, m mutant, run func(dir string, limit time.Duration, env []string, bin string, args ...string) outcome) string {
 	limit := time.Duration(m.LimitMs) * time.Millisecond
-	env := []string{"TODD_MUTANT=" + strconv.Itoa(m.N)}
 	patterns := m.Runs
 	if len(patterns) == 0 {
 		patterns = []string{selection(m.Tests)}
