@@ -51,3 +51,23 @@ func TestOfFirstRunTakesPassOne(t *testing.T) {
 		t.Errorf("lost %v, problem %q, pass-one tests %v; want none lost, %v", ids(lost), problem, *k.tests, want)
 	}
 }
+
+// With pass one on, the other covering tests meet a candidate the touched
+// tests miss through pass one too (#1148): add goes through it as a candidate,
+// against the weakened test_add, then against test_sub, the one test that ran
+// its line after the edit.
+func TestOfCoveringRunTakesPassOne(t *testing.T) {
+	root, log := toyProject(t)
+	both := toyCoverage(toyUnit("test_add", false, toyLines(1, 3)), toyUnit("test_sub", false, toyLines(4, 6), toyLines(1, 3)))
+	subOnly := toyCoverage(toyUnit("test_add", false), toyUnit("test_sub", false, toyLines(4, 6), toyLines(1, 3)))
+	k := passOneToy{toyCanned{before: both, after: subOnly, list: toyListed(toyAdd), catch: map[string]string{"test_add": toyAddLine}, catchAfter: map[string]string{"test_sub": toyAddLine}, log: log}, &[][]string{}}
+	c := config()
+	c.PassOne = true
+
+	_, lost, problem := Of(k, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_add"}: true}})
+
+	want := [][]string{{"test_add"}, {"test_add"}, {"test_sub"}}
+	if len(lost) != 0 || problem != "" || !slices.EqualFunc(*k.tests, want, slices.Equal) {
+		t.Errorf("lost %v, problem %q, pass-one tests %v; want none lost, %v", ids(lost), problem, *k.tests, want)
+	}
+}
