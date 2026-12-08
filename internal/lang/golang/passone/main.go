@@ -28,6 +28,7 @@ type mutant struct {
 	N       int      `json:"n"`
 	ID      string   `json:"mutant"`
 	Tests   []string `json:"tests"`
+	Runs    []string `json:"runs"`
 	LimitMs int64    `json:"limit_ms"`
 }
 

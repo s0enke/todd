@@ -42,6 +42,41 @@ func TestSwitchedRun(t *testing.T) {
 	}
 }
 
+// A mutant whose plan carries todd's -run patterns (#1148) runs once per
+// pattern, as todd's units run of the same tests does: the first run that does
+// not pass decides it. A mutant planned against TestA/x and TestB/y is not
+// killed by TestA/y, which a single cross-level pattern would also run.
+func TestSwitchedRunPatterns(t *testing.T) {
+	a, b := "^(TestA)$/^(x)$", "^(TestB)$/^(y)$"
+	for _, tc := range []struct {
+		name     string
+		outcomes map[string]outcome // by pattern; any other passes
+		want     string
+		ran      []string
+	}{
+		{"none fails", map[string]outcome{"^(TestA)$/^(y)$": {exited: true, code: 1}}, "escaped", []string{a, b}},
+		{"the second fails", map[string]outcome{b: {exited: true, code: 1}}, "killed", []string{a, b}},
+		{"the first fails", map[string]outcome{a: {exited: true, code: 1}}, "killed", []string{a}},
+		{"the first times out", map[string]outcome{a: {timedOut: true}}, "timedout", []string{a}},
+	} {
+		var ran []string
+		run := func(_ string, _ time.Duration, _ []string, _ string, args ...string) outcome {
+			p := strings.TrimPrefix(args[0], "-test.run=")
+			ran = append(ran, p)
+			if o, ok := tc.outcomes[p]; ok {
+				return o
+			}
+			return outcome{exited: true}
+		}
+
+		got := switchedRun("calc", "bin", mutant{N: 1, Tests: []string{"TestA/x", "TestB/y"}, Runs: []string{a, b}, LimitMs: 1000}, run)
+
+		if got != tc.want || !slices.Equal(ran, tc.ran) {
+			t.Errorf("%s: verdict %q after runs %q; want %q after %q", tc.name, got, ran, tc.want, tc.ran)
+		}
+	}
+}
+
 // oneBuild switches the plan's mutants into the package and builds it once
 // (#1118): a switchable mutant stays in the switched set, one the planner
 // cannot switch (here a package-level const) drops out to its own build, and
