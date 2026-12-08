@@ -95,7 +95,9 @@ type passOne struct {
 // tests and self-checked the wrapper (#1090). A run that carries a selection
 // (a non-zero run.Limit) runs each mutant against only run.Tests, each stopped
 // after run.Limit (#1102, #497), in place of all the package's tests at Q84's
-// limit for run.T0.
+// limit for run.T0. A run that carries run.Mutants, with run.Listing left nil,
+// lists those mutants in the order given, each planned against its own Tests
+// at run.Limit (#1148).
 func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	mutants, _ := g.ParseMutation(run.Listing)
 	var r struct{ Killed []json.RawMessage }
@@ -104,14 +106,12 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	if run.Limit != 0 {
 		p.tests, p.limit = run.Tests, run.Limit
 	}
-	if run.Mutants != nil {
-		for _, pm := range run.Mutants {
-			var e entry
-			e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
-			e.Diff, e.ID = pm.Mutant.Diff, pm.Mutant.ID
-			b, _ := json.Marshal(e)
-			p.mutants, p.entries, p.testsOf = append(p.mutants, pm.Mutant), append(p.entries, b), append(p.testsOf, pm.Tests)
-		}
+	for _, pm := range run.Mutants {
+		var e entry
+		e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
+		e.Diff, e.ID = pm.Mutant.Diff, pm.Mutant.ID
+		b, _ := json.Marshal(e)
+		p.mutants, p.entries, p.testsOf = append(p.mutants, pm.Mutant), append(p.entries, b), append(p.testsOf, pm.Tests)
 	}
 	return p
 }
@@ -153,7 +153,8 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 // MutationFiles are the helper and its inputs, written into the shadow before
 // the run (#1090): the embedded helper, config for the package, the run plan at
 // the per-mutant limit against the selected tests (all the package's tests when
-// none are selected, #1102), the listing's entries carried verbatim into the
+// none are selected, #1102) or each mutant against its own tests (#1148), the
+// listing's entries carried verbatim into the
 // report, and each mutant's overlay — its source with the mutant's diff applied,
 // numbered in listing order, with the overlay JSON go's build reads to use it.
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
