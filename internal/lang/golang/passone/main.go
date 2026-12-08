@@ -192,14 +192,16 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	return rep, ""
 }
 
-// runBin runs bin in dir under the limit, killing the whole process group
-// if the limit passes, and reads the outcome from the process's final state:
-// a binary that never starts is the zero outcome.
-func runBin(dir string, limit time.Duration, bin string, args ...string) outcome {
+// runBin runs bin in dir under the limit with env added to its environment,
+// killing the whole process group if the limit passes, and reads the outcome
+// from the process's final state: a binary that never starts is the zero
+// outcome.
+func runBin(dir string, limit time.Duration, env []string, bin string, args ...string) outcome {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	if err := cmd.Run(); err != nil && cmd.ProcessState == nil {
@@ -315,7 +317,7 @@ func realRunner(root string) runner {
 				return "skipped"
 			}
 			limit := time.Duration(m.LimitMs) * time.Millisecond
-			return verdict(runBin(filepath.Join(root, pkg), limit, out, "-test.run="+selection(m.Tests), "-test.failfast"))
+			return verdict(runBin(filepath.Join(root, pkg), limit, nil, out, "-test.run="+selection(m.Tests), "-test.failfast"))
 		},
 	}
 }
