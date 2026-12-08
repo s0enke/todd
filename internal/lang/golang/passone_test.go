@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"testing"
@@ -19,11 +20,15 @@ import (
 // (#1092, #1118, #1119): a report without the fields — mutago's own, on the
 // wrapper path — is the zero stats.
 func TestPassOneStats(t *testing.T) {
-	got := (Go{}).PassOneStats([]byte(`{"reruns":3,"ownBuilds":2,"wholeFallback":true,"typeCheckRemoved":4,"killed":[]}`))
-	if want := (lang.PassOneStats{Reruns: 3, OwnBuilds: 2, WholeFallback: true, TypeCheckRemoved: 4}); got != want {
+	got := (Go{}).PassOneStats([]byte(`{"reruns":3,"ownBuilds":2,"wholeFallback":true,"typeCheckRemoved":4,"typeCheckMs":12,"typeCheckRemovedMutants":[{"Mutator":{"MutatorName":"statement/remove","OriginalFilePath":"calc/calc.go","OriginalStartLine":4},"ID":"x","Diff":"d"}],"killed":[]}`))
+	want := lang.PassOneStats{
+		Reruns: 3, OwnBuilds: 2, WholeFallback: true, TypeCheckRemoved: 4, TypeCheckMs: 12,
+		TypeCheckRemovedMutants: []lang.PassOneRemoved{{File: "calc/calc.go", Line: 4, Mutator: "statement/remove"}},
+	}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PassOneStats = %+v, want %+v", got, want)
 	}
-	if got := (Go{}).PassOneStats([]byte(`{"killed":[]}`)); got != (lang.PassOneStats{}) {
+	if got := (Go{}).PassOneStats([]byte(`{"killed":[]}`)); !reflect.DeepEqual(got, lang.PassOneStats{}) {
 		t.Errorf("PassOneStats with no fields = %+v, want zero", got)
 	}
 }

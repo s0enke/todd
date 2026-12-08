@@ -290,13 +290,34 @@ func TestRunTypeCheckRemoved(t *testing.T) {
 	}
 
 	rep, problem := run(plan, listing, "calc", 2, rr)
+	rep.TypeCheckMs = 0 // timing is not deterministic; TestRunTypeCheckMs pins it
 
 	want := report{
-		Escaped:          []entry{raw(`{"ID":"b","Diff":"db"}`)},
-		TypeCheckRemoved: 1,
+		Escaped:                 []entry{raw(`{"ID":"b","Diff":"db"}`)},
+		TypeCheckRemoved:        1,
+		TypeCheckRemovedMutants: []entry{raw(`{"ID":"a","Diff":"da"}`)},
 	}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
+	}
+}
+
+// run times the type check and reports its wall time (#1119): a type check
+// that takes real time reports a positive typeCheckMs, which todd adds to the
+// pass 1 stats line.
+func TestRunTypeCheckMs(t *testing.T) {
+	plan := []mutant{{N: 1, ID: "a"}}
+	listing := []entry{raw(`{"ID":"a","Diff":"da"}`)}
+	rr := runner{
+		baseline:         func(string) string { return "" },
+		typeCheckRemoved: func([]mutant, string) map[int]bool { time.Sleep(2 * time.Millisecond); return nil },
+		mutant:           func(mutant, entry, string) string { return "escaped" },
+	}
+
+	rep, problem := run(plan, listing, "calc", 1, rr)
+
+	if problem != "" || rep.TypeCheckMs <= 0 {
+		t.Errorf("typeCheckMs = %d (%q); want a positive wall time", rep.TypeCheckMs, problem)
 	}
 }
 
@@ -530,6 +551,7 @@ func TestPassOne(t *testing.T) {
 		// builds on its own.
 		OwnBuilds: 3,
 	}
+	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
@@ -585,6 +607,7 @@ func TestPassOneSwitched(t *testing.T) {
 		Killed:    []entry{raw(`{"ID":"m1","Diff":"d1"}`), raw(`{"ID":"m2","Diff":"d2"}`)},
 		OwnBuilds: 1,
 	}
+	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
@@ -639,6 +662,7 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 		// The same three fall-backs as TestPassOne: each mutant builds on its own.
 		OwnBuilds: 3,
 	}
+	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
@@ -703,6 +727,7 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 		// mutant falls back to its own build.
 		OwnBuilds: 2,
 	}
+	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}

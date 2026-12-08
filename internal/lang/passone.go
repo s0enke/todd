@@ -26,13 +26,25 @@ type PassOneRun struct {
 // to their own overlay build because the planner could not switch them,
 // WholeFallback whether the one build failed so every mutant fell back, and
 // TypeCheckRemoved how many mutants the type check took out of the switch as
-// detected without a build. mutago's own report omits the fields, so the wrapper
-// path reads them as zero.
+// detected without a build. TypeCheckRemovedMutants names each of those, so todd
+// logs it by file, line and mutator, and TypeCheckMs is the type check's wall
+// time. mutago's own report omits the fields, so the wrapper path reads them as
+// zero.
 type PassOneStats struct {
-	Reruns           int
-	OwnBuilds        int
-	WholeFallback    bool
-	TypeCheckRemoved int
+	Reruns                  int
+	OwnBuilds               int
+	WholeFallback           bool
+	TypeCheckRemoved        int
+	TypeCheckRemovedMutants []PassOneRemoved
+	TypeCheckMs             int64
+}
+
+// PassOneRemoved names a mutant the type check took out of the switch (#1119),
+// so todd logs it by the file and line it mutated and its mutator.
+type PassOneRemoved struct {
+	File    string
+	Line    int
+	Mutator string
 }
 
 // PassOner is a language whose pass one todd can run through its embedded
