@@ -32,8 +32,8 @@ import (
 // 124/>=128 exit into exit 4 — and todd's resolved() reruns it once alone; on
 // the helper path the helper reruns it once alone in-process. So under
 // TODD_PASS_ONE=helper the killed set and the survivor set are the same as
-// without it, and the helper's "pass 1 reruns" metric is at least one, which no
-// wrapper run reports.
+// without it, and the helper's "pass 1 stats" metric reports at least one
+// rerun, which no wrapper run reports.
 //
 // A "slow under load" mutant could not stand in for the loop mutant on both
 // paths: each Report runs in its own shadow (ShadowWith, removed on return), so
@@ -113,7 +113,7 @@ func reruns(t *testing.T, path string) int {
 		if err := d.Decode(&m); err != nil {
 			t.Fatal(err)
 		}
-		if r, ok := m["reruns"].(float64); ok && m["msg"] == "pass 1 reruns" && int(r) > n {
+		if r, ok := m["reruns"].(float64); ok && m["msg"] == "pass 1 stats" && int(r) > n {
 			n = int(r)
 		}
 	}

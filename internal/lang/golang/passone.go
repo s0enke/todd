@@ -81,15 +81,18 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go"}, ".todd-passone/report.json"
 }
 
-// PassOneReruns is how many mutants the helper reran alone (#1092), read from
-// the report's reruns field; mutago's own report omits it, so a wrapper-path
-// report is zero.
-func (Go) PassOneReruns(report []byte) int {
+// PassOneStats reads the helper report's per-package counts (#1092, #1118):
+// the reruns, own-build fallbacks and whole-package fallback the helper
+// recorded. mutago's own report omits the fields, so a wrapper-path report
+// reads as the zero stats.
+func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	var r struct {
-		Reruns int `json:"reruns"`
+		Reruns        int  `json:"reruns"`
+		OwnBuilds     int  `json:"ownBuilds"`
+		WholeFallback bool `json:"wholeFallback"`
 	}
 	_ = json.Unmarshal(report, &r)
-	return r.Reruns
+	return lang.PassOneStats{Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback}
 }
 
 // MutationFiles are the helper and its inputs, written into the shadow before

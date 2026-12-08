@@ -248,7 +248,8 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		h := po.PassOneFor(por)
 		b, problem := Report(l, h, c, root, pkg, files, funcs)
 		if problem == "" {
-			c.LogLine("pass 1 reruns", "package", pkg, "reruns", po.PassOneReruns(b))
+			s := po.PassOneStats(b)
+			c.LogLine("pass 1 stats", "package", pkg, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback)
 			b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
 		}
 		if problem != "" {

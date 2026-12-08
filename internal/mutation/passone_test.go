@@ -37,7 +37,7 @@ func (p preparingPassOne) PassOneFor(run lang.PassOneRun) lang.Language {
 	return p.helper
 }
 
-func (preparingPassOne) PassOneReruns([]byte) int { return 0 }
+func (preparingPassOne) PassOneStats([]byte) lang.PassOneStats { return lang.PassOneStats{} }
 
 func (preparingPassOne) PassOneFingerprint() string { return "fp" }
 
@@ -213,7 +213,7 @@ func (p preparingPassOneResolver) PassOneFor(run lang.PassOneRun) lang.Language 
 	return p.helper
 }
 
-func (preparingPassOneResolver) PassOneReruns([]byte) int { return 0 }
+func (preparingPassOneResolver) PassOneStats([]byte) lang.PassOneStats { return lang.PassOneStats{} }
 
 func (preparingPassOneResolver) PassOneFingerprint() string { return "fp" }
 
@@ -435,25 +435,26 @@ func TestSetPassOneNonPassOnerUsesWrapper(t *testing.T) {
 	}
 }
 
-// rerunCounting is a passOner that also reports how many mutants its helper
-// reran alone (#1092), so the sub-path has a count to log. It embeds
-// preparingPassOne for the rest.
-type rerunCounting struct {
+// statsReporting is a passOner that reports its helper's per-package stats
+// (#1092, #1118), so the sub-path has counts to log. It embeds preparingPassOne
+// for the rest.
+type statsReporting struct {
 	preparingPassOne
-	reruns int
+	stats lang.PassOneStats
 }
 
-func (r rerunCounting) PassOneReruns([]byte) int { return r.reruns }
+func (s statsReporting) PassOneStats([]byte) lang.PassOneStats { return s.stats }
 
-// On the helper path the sub-path logs a "pass 1 reruns" line with the package
-// and the count the language reports (#1092), so todd's metrics count the
-// helper's internal reruns per package.
-func TestSetPassOneLogsReruns(t *testing.T) {
+// On the helper path the sub-path logs a "pass 1 stats" line with the package
+// and the counts the language reports (#1092, #1118), so todd's metrics carry
+// the helper's reruns, own-build fallbacks and whole-package fallback per
+// package.
+func TestSetPassOneLogsStats(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
-	l := rerunCounting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, 2}
+	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{Reruns: 2, OwnBuilds: 1, WholeFallback: true}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
@@ -461,9 +462,9 @@ func TestSetPassOneLogsReruns(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	lines := metricsNamed(t, c.Metrics, "pass 1 reruns")
-	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) {
-		t.Errorf("pass 1 reruns lines = %v; want one for package . with reruns 2", lines)
+	lines := metricsNamed(t, c.Metrics, "pass 1 stats")
+	if len(lines) != 1 || lines[0]["package"] != "." || lines[0]["reruns"] != float64(2) || lines[0]["ownBuilds"] != float64(1) || lines[0]["wholeFallback"] != true {
+		t.Errorf("pass 1 stats lines = %v; want one for package . with reruns 2, ownBuilds 1, wholeFallback true", lines)
 	}
 }
 
