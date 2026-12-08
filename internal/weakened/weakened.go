@@ -167,7 +167,7 @@ func candidateMutants(l lang.Language, root string, before lang.CoverageMap, fil
 	problem = cmp.Or(problem, listing)
 	var hit []bool
 	if problem == "" {
-		hit, problem = mutation.CaughtIn(l, c, nil, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
+		hit, problem = mutation.CaughtIn(l, c, before.Packages, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
 	}
 	var candidates []lang.Mutant
 	for i, m := range mutants {
