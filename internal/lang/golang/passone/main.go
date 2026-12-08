@@ -163,11 +163,12 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// left out of the report without a build, as a mutant that fails to build is
 	// on the old path, so run does not hand it to the one build.
 	var removed map[int]bool
+	var typeCheckProblem string
 	var typeCheckMs int64
 	switch {
 	case rr.typeCheck != nil:
 		start := time.Now()
-		removed, _ = rr.typeCheck(plan, pkg)
+		removed, typeCheckProblem = rr.typeCheck(plan, pkg)
 		typeCheckMs = time.Since(start).Milliseconds()
 	case rr.typeCheckRemoved != nil:
 		start := time.Now()
@@ -222,6 +223,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	rep.Reruns = reruns
 	rep.TypeCheckRemoved = len(removed)
 	rep.TypeCheckMs = typeCheckMs
+	rep.TypeCheckProblem = typeCheckProblem
 	// The removed mutants' listing entries, in plan order, so todd logs each by
 	// its file, line and mutator (#1119).
 	for _, m := range plan {
