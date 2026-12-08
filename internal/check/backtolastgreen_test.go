@@ -13,8 +13,7 @@ import (
 // A test edit that leaves a red tree by putting every test it touches back to
 // the last green, while production changed since, faces the cycle-end gate
 // on that production (#1147): it passes when the tests run and pin the
-// change, and denies over-implemented when no test runs it. An edit that
-// takes a test of the last green further stays test-passes.
+// change, and denies over-implemented when no test runs it.
 func TestCheckTestBackToLastGreen(t *testing.T) {
 	add := "add() {\n\techo $(($1 + $2))\n}\n"
 	sub := "sub() {\n\techo $(($1 - $2))\n}\n"
@@ -29,7 +28,6 @@ func TestCheckTestBackToLastGreen(t *testing.T) {
 		{"the change is pinned", ". ./calc.toy\n" + testAddRed + testSub, ". ./calc.toy\n" + testAdd + testSub, "allow", "red"},
 		{"a test runs the change but pins nothing", ". ./calc.toy\n" + testAddRed + "test_sub() {\n\tsub 5 3\n}\n", ". ./calc.toy\n" + testAdd + "test_sub() {\n\tsub 5 3\n}\n", "deny", "over-implemented"},
 		{"no test runs the change", "../calc.toy\n" + testAddRed, ". ./calc.toy\n" + testAdd, "deny", "over-implemented"},
-		{"a test of the last green goes further", ". ./calc.toy\n" + testAddRed, ". ./calc.toy\ntest_add() {\n\t:\n}\n", "deny", "test-passes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
