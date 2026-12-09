@@ -282,8 +282,9 @@ func parallel(n, workers int, f func(i int)) {
 type config struct {
 	Pkg     string
 	Workers int
-	// Checked: todd's preamble already built the package, ran its unmutated
-	// tests and self-checked the wrapper, so the helper skips its baseline.
+	// Checked: todd ran the tests this run names unmutated and they passed:
+	// the preamble's run of the package (#1090), or caughtIn's timing run of
+	// the mutants' units (#1205). The helper takes that as its baseline.
 	Checked bool
 }
 
@@ -376,9 +377,10 @@ func realRunner(root string) runner {
 }
 
 // runnerFor wires run's steps to the toolchain for cfg. A checked run skips
-// the baseline: todd's preamble already built the package, ran its unmutated
-// tests and self-checked the wrapper (#1090), so a second unmutated run would
-// only repeat that.
+// the baseline: todd already ran the tests this run names unmutated and they
+// passed, in the preamble's run of the package (#1090) or caughtIn's timing
+// run of the mutants' units (#1205), so a second unmutated run would only
+// repeat that.
 func runnerFor(root string, cfg config) runner {
 	rr := realRunner(root)
 	if cfg.Checked {

@@ -124,8 +124,31 @@ func TestCaughtInPassOne(t *testing.T) {
 		r := (*l.runs)[0]
 		if !slices.EqualFunc(r.Mutants, tc.run, func(a, b lang.PassOneMutant) bool {
 			return a.Mutant == b.Mutant && slices.Equal(a.Tests, b.Tests)
-		}) || r.Limit == 0 || r.Checked {
-			t.Errorf("%s: run %+v; want mutants %v at a limit, unchecked", tc.name, r, tc.run)
+		}) || r.Limit == 0 || !r.Checked {
+			t.Errorf("%s: run %+v; want mutants %v at a limit, checked by the green timing run (#1205)", tc.name, r, tc.run)
+		}
+	}
+}
+
+// A timing run that is not green, a failing test or one that does not build,
+// sends no mutant through pass one (#1205): each runs alone, and its own run
+// decides it.
+func TestCaughtInPassOneAfterNotGreenTimingRun(t *testing.T) {
+	c := runner.LoadConfig()
+	c.PassOne = true
+	for _, tc := range []struct{ name, test string }{
+		{"red", ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"},
+		{"unbuilt", ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n"},
+	} {
+		root := fixture.Committed(t, map[string]string{"calc.toy": caughtInSrc, "calc_test.toy": tc.test})
+		l := newCaughtPassOne("printf 's m1\\n' > report")
+
+		got, problem := Caught(l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit {
+			return []lang.Unit{{Package: ".", Test: "test_add"}}
+		})
+
+		if problem != "" || !slices.Equal(got, []bool{true}) || len(*l.runs) != 0 {
+			t.Errorf("%s: caught %v, problem %q, %d runs; want the per-mutant [true], no pass-one run", tc.name, got, problem, len(*l.runs))
 		}
 	}
 }
