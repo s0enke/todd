@@ -207,8 +207,12 @@ func brokenAlone(pl *pkgList, sourcesWith func(keep func(int) bool) map[string]s
 // brokenOwn type-checks each mutant in its own files, unswitched, and returns
 // the ones that do not compile (#1188). The switched source hides an error
 // that only the mutant's own file shows: a removal that leaves a variable or
-// import unused still has the original branch using it.
+// import unused still has the original branch using it. As in brokenAlone, a
+// baseline go/types rejects (cgo) blames none.
 func brokenOwn(pl *pkgList, own map[int]map[string]string) []int {
+	if _, _, bad := checkSwitched(pl, nil); bad {
+		return nil
+	}
 	var broken []int
 	for n, sources := range own {
 		if _, _, bad := checkSwitched(pl, sources); bad {
