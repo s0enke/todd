@@ -34,8 +34,8 @@ func List(l lang.Language, c runner.Config, root string, files map[string]string
 // (#335; Q56 times only the test binary, these runs build it too): a
 // mutant that hangs times out, which counts as caught.
 //
-// It sends the mutants whose units are all of the mutant's own package
-// through one pass-one run of that package, each mutant against its own
+// It sends the mutants whose units are all of one test package through one
+// pass-one run of that package, each mutant against its own
 // tests, when l is a lang.PassOner and c.PassOne is on (#1148). packages maps
 // a unit's package to its dir, as a coverage map's Packages does; a nil map
 // runs every mutant alone.
@@ -102,16 +102,17 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 }
 
 // passOneCaught decides through pass one each mutant that has units, all of
-// its own package (#1148): one helper run per package, each mutant against its
-// own tests at c's limit. A mutant the report names as killed is caught, one
-// it names as survived is not, and both are done. A run that fails, or a
-// mutant the report does not name, is left to its own run.
+// one test package, whatever package its file is in (#1148): one helper run
+// per test package, each mutant against its own tests at c's limit. A mutant
+// the report names as killed is caught, one it names as survived is not, and
+// both are done. A run that fails, or a mutant the report does not name, is
+// left to its own run, as is a mutant whose units span test packages.
 func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
 	for i, m := range mutants {
-		dir := filepath.Dir(m.File)
-		if len(units(m)) > 0 && !slices.ContainsFunc(units(m), func(u lang.Unit) bool { return packages[u.Package] != filepath.ToSlash(dir) }) {
-			groups[dir] = append(groups[dir], i)
+		us := units(m)
+		if len(us) > 0 && !slices.ContainsFunc(us, func(u lang.Unit) bool { return packages[u.Package] != packages[us[0].Package] }) {
+			groups[packages[us[0].Package]] = append(groups[packages[us[0].Package]], i)
 		}
 	}
 	for dir, is := range groups {
