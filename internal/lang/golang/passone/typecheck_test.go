@@ -125,6 +125,29 @@ func TestTypeCheckRemovesTheBroken(t *testing.T) {
 	}
 }
 
+// typeCheck removes a mutant that compiles only in the switched build (#1188):
+// removing `!ran` leaves ran declared and not used, which the switched source
+// hides, as its original branch still reads ran. The mutant's own source does
+// not compile, so it is removed; a clean sibling stays.
+func TestTypeCheckRemovesWhatBreaksAlone(t *testing.T) {
+	orig := "package calc\n\nfunc F(limit int) bool {\n\tran := limit > 1\n\tif !ran || limit == 0 {\n\t\treturn true\n\t}\n\treturn false\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":                        "module example.com/calc\n\ngo 1.25\n",
+		"calc/calc.go":                  orig,
+		".todd-passone/overlays/1.go":   strings.Replace(orig, "!ran || ", "false || ", 1),
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.go":   strings.Replace(orig, "limit > 1", "limit >= 1", 1),
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+	})
+	t.Chdir(root)
+
+	removed, problem := typeCheck(root, "calc", []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}})
+
+	if problem != "" || !removed[1] || removed[2] {
+		t.Errorf("removed = %v, problem %q; want mutant 1 only, which does not compile alone", removed, problem)
+	}
+}
+
 // typeCheck surfaces a problem when the check cannot run (#1119): a package that
 // will not list removes none and returns a non-empty problem naming it, so run
 // logs the error rather than removing none in silence.
