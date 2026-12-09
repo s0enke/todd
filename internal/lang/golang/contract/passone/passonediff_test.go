@@ -62,7 +62,7 @@ func TestPassOneDiffMatchesTheWrapper(t *testing.T) {
 		}
 		return out
 	}
-	off, on := []string{"TODD_PASS_ONE=wrapper", "GOFLAGS="},[]string{"TODD_PASS_ONE=helper", "GOFLAGS="}
+	off, on := []string{"TODD_PASS_ONE=wrapper", "GOFLAGS="}, []string{"TODD_PASS_ONE=helper", "GOFLAGS="}
 
 	killedOff, killedOn := set(off, l.ParseMutation), set(on, l.ParseMutation)
 	survOff, survOn := set(off, l.ParseSurvivors), set(on, l.ParseSurvivors)
