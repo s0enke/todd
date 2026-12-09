@@ -57,8 +57,14 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	if v.Verdict != "allow" {
 		return v
 	}
-	// The other test files changed since the last green, as edits from it to
-	// disk on the tree with the edit: amber steps were not judged (#1192).
+	return otherTestsSince(l, mutator, c, root, file, content, since, cov, was, v)
+}
+
+// otherTestsSince is v, the verdict on the edit of file to content, unless
+// a test file other than file changed since the last green, judged as an
+// edit from it to disk on the tree with the edit, is denied: amber steps
+// were not judged (#1192).
+func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string), v judge.Verdict) judge.Verdict {
 	for _, f := range since.Changed(root) {
 		if f == filepath.ToSlash(file) || l.Classify(f) != lang.Test {
 			continue
