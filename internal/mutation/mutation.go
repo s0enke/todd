@@ -850,7 +850,7 @@ func Running(l lang.Language, tests []string, limit time.Duration) lang.Language
 	if !ok {
 		return l
 	}
-	return running{l, t, tests, limit}
+	return running{Language: l, t: t, tests: tests, limit: limit}
 }
 
 // running is a language adapter whose mutation run runs only its tests.
@@ -859,6 +859,7 @@ type running struct {
 	t     lang.TestsMutator
 	tests []string
 	limit time.Duration
+	cov   lang.CoverageMap // the map tests were chosen from (#1094), if any
 }
 
 func (l running) Mutation(dir string, funcs []string) ([]string, string) {
@@ -897,6 +898,17 @@ var (
 // SelectedRun is the tests and limit the running wrapper carries (#497, #1066).
 func (l running) SelectedRun() ([]string, time.Duration) {
 	return l.tests, l.limit
+}
+
+// coveredRun is a mutator that carries the coverage map it chose its tests
+// from (#1094): pass one plans each mutant against its own covering tests.
+type coveredRun interface {
+	CoverageMap() lang.CoverageMap
+}
+
+// CoverageMap is the map the running wrapper's tests were chosen from (#1094).
+func (l running) CoverageMap() lang.CoverageMap {
+	return l.cov
 }
 
 // Listing lists through the mutator running wraps: its diff listing when it
