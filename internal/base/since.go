@@ -125,7 +125,11 @@ func listed(root string) []string {
 	if err != nil {
 		var all []string
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type().IsRegular() {
+			switch {
+			case err != nil:
+			case d.Name() == ".git" && d.IsDir():
+				return filepath.SkipDir
+			case d.Name() != ".git" && d.Type().IsRegular(): // a linked worktree's .git file: not the project's
 				rel, _ := filepath.Rel(root, p)
 				all = append(all, filepath.ToSlash(rel))
 			}
