@@ -119,6 +119,14 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 			return judge.Denied("todd-error", "todd has no map of the last green to judge "+name+", changed since then, against it (#1187)")
 		}
 	}
+	r, _ := base.Load(root) // TestsBackToLastGreen had it
+	for _, u := range m.Map.Units {
+		for _, b := range u.Ran {
+			if m.Tree.Files[b.File] != r.Files[b.File] {
+				return judge.Denied("todd-error", "the last green's map is of another version of "+b.File+" (#1187)")
+			}
+		}
+	}
 	cov := m.Map
 	for _, f := range since.Changed(root) { // changed production is the gate's
 		cov = covcache.Kept(cov, f, nil)
