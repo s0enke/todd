@@ -10,7 +10,9 @@ import "time"
 // package's tests), stopped after Limit, which core always sets: Q84's limit
 // for the preamble's timed run, or a selection's (#1102, #497, #1135).
 // Mutants, set with Listing left nil, are the run's mutants, each against its
-// own tests at Limit (#1148): mutant i's verdict is entry i's.
+// own tests at Limit (#1148): mutant i's verdict is entry i's. Mutated is each
+// mutant's file with its diff applied, by mutant ID: core applies the diffs
+// (#1137), the adapter writes them as overlays.
 type PassOneRun struct {
 	Listing []byte
 	Root    string
@@ -19,6 +21,7 @@ type PassOneRun struct {
 	Tests   []string
 	Limit   time.Duration
 	Mutants []PassOneMutant
+	Mutated map[string]string
 }
 
 // PassOneMutant is a mutant of a pass-one run with the tests it runs against

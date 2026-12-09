@@ -100,18 +100,24 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 // per test package, each mutant against its own tests at c's limit. A mutant
 // the report names as killed is caught, one it names as survived is not, and
 // both are done. A run that fails, or a mutant the report does not name, is
-// left to its own run, as is a mutant whose units span test packages.
+// left to its own run, as is a mutant whose units span test packages. Core
+// applies each mutant's diff and sends the mutated files in the run (#1137); a
+// mutant whose diff does not apply is left to its own run, which reports it.
 func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
+	srcs := make([]string, len(mutants))
 	for i, m := range mutants {
 		us := units(m)
-		if len(us) > 0 && !slices.ContainsFunc(us, func(u lang.Unit) bool { return packages[u.Package] != packages[us[0].Package] }) {
+		var problem string
+		srcs[i], problem = applied(root, files, m)
+		if problem == "" && len(us) > 0 && !slices.ContainsFunc(us, func(u lang.Unit) bool { return packages[u.Package] != packages[us[0].Package] }) {
 			groups[packages[us[0].Package]] = append(groups[packages[us[0].Package]], i)
 		}
 	}
 	for dir, is := range groups {
-		run := lang.PassOneRun{Root: root, Files: files, Limit: c.TestTimeout}
+		run := lang.PassOneRun{Root: root, Files: files, Limit: c.TestTimeout, Mutated: map[string]string{}}
 		for _, i := range is {
+			run.Mutated[mutants[i].ID] = srcs[i]
 			var tests []string
 			for _, u := range units(mutants[i]) {
 				tests = append(tests, u.Test)
