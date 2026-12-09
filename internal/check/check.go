@@ -205,7 +205,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	if broke.Cause == "breaks-passing-test" {
 		return broke
 	}
-	if skipped { // the rerun of the tree before waits for T0 (Q119)
+	if skipped { // the rerun of the tree before waits for the skip base (Q119)
 		return sinceSkipBase(l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
 	after = removalSoFar(l, c, root, file, content, after) // a removal goes on (#1003)

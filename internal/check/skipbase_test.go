@@ -148,7 +148,8 @@ func TestSkipBaseRunsTheUnitInItsPackage(t *testing.T) {
 	}
 }
 
-// loggedSkipBaseRun says whether metrics has a t0 run line for units units.
+// loggedSkipBaseRun says whether metrics has a skip base run line for units
+// units.
 func loggedSkipBaseRun(t *testing.T, metrics string, units float64) bool {
 	f, err := os.Open(metrics)
 	if err != nil {
@@ -160,7 +161,7 @@ func loggedSkipBaseRun(t *testing.T, metrics string, units float64) bool {
 		if err := d.Decode(&r); err != nil {
 			t.Fatal(err)
 		}
-		if r["msg"] == "t0 run" && r["units"] == units {
+		if r["msg"] == "skip base run" && r["units"] == units {
 			return true
 		}
 	}
