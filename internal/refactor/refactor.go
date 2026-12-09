@@ -110,7 +110,10 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // mutant there needs no move.
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.Since(root, c.Base)
-	old, _ := since.File(root, file)
+	old, err := since.File(root, file)
+	if err != nil { // not at the last green: nothing in it can be weakened against it
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	}
 	m, ok := base.Map(root)
 	named, _ := l.Tests(old)
 	is, _ := l.Tests([]byte(content))
