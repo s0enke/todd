@@ -328,6 +328,12 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 			}
 			por.Mutated[m.ID] = src
 		}
+		// A run that carries its map plans each mutant against its own
+		// covering tests (#1094), in place of the listing.
+		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok && cr.CoverageMap().Units != nil {
+			por.Mutants, _ = passOneMutants(l, c, root, files, pkg, listed, cr.CoverageMap(), por.Tests)
+			por.Listing = nil
+		}
 		h := po.PassOneFor(por)
 		start := time.Now()
 		b, problem := Report(l, h, c, root, pkg, files, funcs)
@@ -962,10 +968,7 @@ func (s selecting) resolve(pkg string, funcs []string) lang.Language {
 // tests, the tests and the limit to run each mutant under (selected true). A
 // selecting mutator is resolved to the mutator it picks for pkg's funcs first.
 func passOneSetup(l, mutator lang.Language, pkg string, funcs []string) (listingMut lang.Language, tests []string, limit time.Duration, selected bool) {
-	picked := mutator
-	if pk, ok := mutator.(picking); ok {
-		picked = pk.resolve(pkg, funcs)
-	}
+	picked := pickedFor(mutator, pkg, funcs)
 	listingMut = listing{l}
 	if lm, ok := picked.(listingMutator); ok {
 		listingMut = lm.Listing()
@@ -975,6 +978,15 @@ func passOneSetup(l, mutator lang.Language, pkg string, funcs []string) (listing
 		selected = true
 	}
 	return listingMut, tests, limit, selected
+}
+
+// pickedFor is the mutator that runs pkg's funcs: a selecting mutator's pick,
+// else mutator itself.
+func pickedFor(mutator lang.Language, pkg string, funcs []string) lang.Language {
+	if pk, ok := mutator.(picking); ok {
+		return pk.resolve(pkg, funcs)
+	}
+	return mutator
 }
 
 // Detected says whether a run with a mutant in place, of result r and
