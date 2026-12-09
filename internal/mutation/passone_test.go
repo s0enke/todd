@@ -196,10 +196,6 @@ func (p preparingPassOneResolver) Preamble(argv []string) ([]string, string) {
 	return append([]string{"sh", "-c", p.pre}, argv...), "pre"
 }
 
-func (preparingPassOneResolver) Prepare([]byte) (func([]string) []string, time.Duration, error) {
-	return func(argv []string) []string { return argv }, time.Second, nil
-}
-
 func (preparingPassOneResolver) Times([]byte) (time.Duration, time.Duration, error) {
 	return time.Second, time.Second, nil
 }
