@@ -19,7 +19,7 @@ import (
 // step, a denied one's too, in a dir of its own under dir: l's diff mode
 // mutates the lines the step changed against the tree before it (the base
 // repo, runner.BaseRepo); each survivor then meets the whole project, l's
-// test command, detected as pass 2 tells (lang.Detected).
+// test command, detected as pass 2 tells (mutation.Detected).
 func (r Row) checkMutants(l lang.Language, dir string, env []string) error {
 	if r.Mutants == "" {
 		return nil
