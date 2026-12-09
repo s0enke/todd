@@ -82,16 +82,25 @@ func ChangedLines(root string, b Base, file string, content string) (map[int]boo
 	if err != nil {
 		return nil, ""
 	}
+	diff, problem := diffOf(file, head, []byte(content))
+	if problem != "" {
+		return nil, problem
+	}
+	return diffLines(file, diff)
+}
+
+// diffOf is git's --unified=0 diff of file from head to content.
+func diffOf(file string, head, content []byte) (string, string) {
 	dir, err := os.MkdirTemp("", "todd-diff-")
 	if err != nil {
-		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
+		return "", "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	a, n := filepath.Join(dir, "head"), filepath.Join(dir, "new")
 	// A write into todd's own 0700 temp dir fails only on a full disk. Any
 	// mode: the dir is 0700, and a new file writes whatever its mode.
-	if err := errors.Join(writeFile(a, head, os.ModePerm), writeFile(n, []byte(content), os.ModePerm)); err != nil {
-		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
+	if err := errors.Join(writeFile(a, head, os.ModePerm), writeFile(n, content, os.ModePerm)); err != nil {
+		return "", "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
 	// Exit 1 means the files differ. In the temp dir: git discovers no
 	// repository there, a working dir's may not open (#489).
@@ -100,9 +109,9 @@ func ChangedLines(root string, b Base, file string, content string) (map[int]boo
 	out, err := diff.Output()
 	var exit *exec.ExitError
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
-		return nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
+		return "", "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
-	return diffLines(file, string(out))
+	return string(out), ""
 }
 
 // diffLines is the changed lines in diff, a --unified=0 diff of file: its
@@ -123,6 +132,63 @@ func diffLines(file string, diff string) (map[int]bool, string) {
 		}
 	}
 	return changed, ""
+}
+
+// KeptLines is each line of old that git's diff to new keeps, with its line
+// in new (#1194).
+func KeptLines(file string, old, new []byte) (map[int]int, string) {
+	diff, problem := diffOf(file, old, new)
+	if problem != "" {
+		return nil, problem
+	}
+	lines := strings.SplitAfter(string(old), "\n")
+	if lines[len(lines)-1] == "" { // after a last newline, or an empty file
+		lines = lines[:len(lines)-1]
+	}
+	return diffKept(file, diff, len(lines))
+}
+
+// diffKept is each line of the oldLines old lines that diff, a --unified=0
+// diff, keeps, with its line in the new file (#1194): the lines outside its
+// hunks, moved by the lines the hunks before them add and remove.
+func diffKept(file string, diff string, oldLines int) (map[int]int, string) {
+	kept := map[int]int{}
+	at, moved := 1, 0 // at: the next old line outside a hunk
+	for _, line := range strings.Split(diff, "\n") {
+		if !strings.HasPrefix(line, "@@ ") {
+			continue
+		}
+		from, n, ok := hunkOld(line)
+		_, added, okNew := hunkLines(line)
+		if !ok || !okNew {
+			return nil, "todd could not read the diff of " + file + " (" + line + ")"
+		}
+		end := from // the hunk's first old line
+		if n == 0 {
+			end = from + 1 // it adds after old line from
+		}
+		for ; at < end; at++ {
+			kept[at] = at + moved
+		}
+		at, moved = end+n, moved+added-n
+	}
+	for ; at <= oldLines; at++ {
+		kept[at] = at + moved
+	}
+	return kept, ""
+}
+
+// hunkOld is the old lines of hunk header: n from from, read from its
+// -old[,n] span; not ok if it does not read.
+func hunkOld(header string) (from, n int, ok bool) {
+	span := strings.TrimPrefix(strings.Fields(header)[1], "-")
+	if _, err := fmt.Sscanf(span, "%d,%d", &from, &n); err == nil {
+		return from, n, true
+	}
+	if _, err := fmt.Sscanf(span, "%d", &from); err == nil {
+		return from, 1, true
+	}
+	return
 }
 
 // hunkLines is the new lines of hunk header: n from from, read from its
