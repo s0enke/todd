@@ -16,18 +16,20 @@ import (
 )
 
 // A green test edit moves the record and leaves the map (base.TestEdited),
-// so the last green's map may hold an older test file than the record:
-// its production lines are still the last green's, and a test changed
-// since then is judged on them (#1187), not a todd-error.
+// so the last green's map may hold an older test file than the record,
+// here two_test.toy, as it is on disk: its production lines are still the
+// last green's, and a test changed since then is judged on them (#1187),
+// not a todd-error.
 func TestOfGatedJudgesOnMapOfOlderTestFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
 	const test = ". ./round.toy\n. ./keep.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ] && [ \"$(keep)\" = kept ]\n}\ntest_other() {\n\t[ \"$(round 25)\" = 30 ]\n}\n"
+	const two = ". ./round.toy\ntest_two() {\n\t[ \"$(round 35)\" = 40 ]\n}\n"
 	weakened := strings.Replace(test, " && [ \"$(keep)\" = kept ]", "", 1)
 	broken := strings.Replace(weakened, "= 30 ]", "= 99 ]", 1)
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-	files := map[string]string{"round.toy": round, "keep.toy": keep, "round_test.toy": test}
+	files := map[string]string{"round.toy": round, "keep.toy": keep, "round_test.toy": test, "two_test.toy": two}
 	root := fixture.Committed(t, files)
 	record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
 	for f, s := range files {
@@ -36,11 +38,19 @@ func TestOfGatedJudgesOnMapOfOlderTestFile(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
+	tests, err := toy.Toy{}.Tests([]byte(test))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash("an older round_test.toy")}},
+		Tree: covcache.Tree{
+			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test), "two_test.toy": hash("an older two_test.toy")},
+			Tests: map[string]covcache.TestFile{"round_test.toy": {Tests: tests}},
+		},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
-			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "keep.toy", From: 2, To: 2}, {File: "round_test.toy", From: 4, To: 4}}},
+			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "keep.toy", From: 2, To: 2}}},
 			{Package: ".", Test: "test_other", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
+			{Package: ".", Test: "test_two", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "two_test.toy", From: 3, To: 3}}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
