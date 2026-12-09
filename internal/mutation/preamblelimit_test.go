@@ -13,9 +13,8 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// timing is a preparing that is also a lang.Timer: its preamble's file pre
-// holds the timed run in seconds. It records the limit of each run Planned
-// plans.
+// timing is a preparing whose Times reads the preamble's file as the timed
+// run in seconds. It records the limit of each run Planned plans.
 type timing struct {
 	preparing
 	mu     *sync.Mutex
