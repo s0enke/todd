@@ -54,6 +54,9 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 		return atLastGreen(l, c, root, sources, missed)
 	}
 	v := lostSince(l, mutator, c, root, file, old, content, cov, was)
+	if v.Verdict != "allow" {
+		return v
+	}
 	// The other test files changed since the last green, as edits from it to
 	// disk on the tree with the edit: amber steps were not judged (#1192).
 	for _, f := range since.Changed(root) {
