@@ -55,7 +55,7 @@ func TestCaughtUnmutatedRun(t *testing.T) {
 			cfg := runner.LoadConfig()
 			cfg.TestTimeout = 60 * time.Second
 
-			_, problem := CaughtIn(unitsRecorded{all: &all, units: &units}, cfg, nil, root, nil, c.mutants, func(lang.Mutant) []lang.Unit { return []lang.Unit{add} })
+			_, problem := Caught(unitsRecorded{all: &all, units: &units}, cfg, nil, root, nil, c.mutants, func(lang.Mutant) []lang.Unit { return []lang.Unit{add} })
 
 			if problem != "" || (len(units) > 0) != c.runs || !c.runs && all > 0 || slices.ContainsFunc(units, notAdd) {
 				t.Errorf("units commands %v, commands of every test %d, problem %q; want test_add once each, any: %v", units, all, problem, c.runs)

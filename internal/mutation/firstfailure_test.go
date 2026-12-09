@@ -64,7 +64,7 @@ func TestMutantRunsStopAtFirstFailure(t *testing.T) {
 		t.Errorf("pass 2: survivors %v, problem %q, %d runs that stop at the first failure; want none, some", left, problem, l.n.Load())
 	}
 	l.n.Store(0)
-	caught, problem := CaughtIn(l, c, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	caught, problem := Caught(l, c, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 	if problem != "" || !slices.Equal(caught, []bool{true}) || l.n.Load() == 0 {

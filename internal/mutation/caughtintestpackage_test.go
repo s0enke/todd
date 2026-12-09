@@ -18,7 +18,7 @@ func TestCaughtInPassOneTestPackage(t *testing.T) {
 	c.PassOne = true
 	l := newCaughtPassOne("printf 'k m1\\n' > report")
 
-	got, problem := CaughtIn(l, c, map[string]string{".": ".", "other": "other"}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	got, problem := Caught(l, c, map[string]string{".": ".", "other": "other"}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: "other", Test: "test_weak"}}
 	})
 
