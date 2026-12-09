@@ -79,17 +79,17 @@ func caughtInRoot(t *testing.T) string {
 	})
 }
 
-// CaughtIn sends the mutants whose units are all of the mutant's own package
-// (packages maps a unit's package to its dir) through one pass-one run of that
+// CaughtIn sends the mutants whose units are all of one package (packages
+// maps a unit's package to its dir) through one pass-one run of that
 // package, each against its own tests (#1148). The report decides a mutant it
 // names: killed is caught, survived is not, whatever the per-mutant run would
-// say. A mutant the report does not name, or one with a unit of another
-// package, runs alone as before. A nil packages map runs every mutant alone.
+// say. A mutant the report does not name, or one whose units span two
+// packages, runs alone as before. A nil packages map runs every mutant alone.
 func TestCaughtInPassOne(t *testing.T) {
 	root := caughtInRoot(t)
 	weak, add := []lang.Unit{{Package: ".", Test: "test_weak"}}, []lang.Unit{{Package: ".", Test: "test_add"}}
 	killed, survived, cross, unnamed := caughtInMutant("m1"), caughtInMutant("m2"), caughtInMutant("m3"), caughtInMutant("m4")
-	units := map[string][]lang.Unit{"m1": weak, "m2": add, "m3": {{Package: "other", Test: "test_add"}}, "m4": add}
+	units := map[string][]lang.Unit{"m1": weak, "m2": add, "m3": {{Package: ".", Test: "test_add"}, {Package: "other", Test: "test_add"}}, "m4": add}
 	of := func(m lang.Mutant) []lang.Unit { return units[m.ID] }
 	mutants := []lang.Mutant{killed, survived, cross, unnamed}
 	c := runner.LoadConfig()
