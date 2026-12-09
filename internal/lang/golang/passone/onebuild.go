@@ -43,7 +43,9 @@ func patternRun(dir, bin string, env []string, m mutant, run func(dir string, li
 // (#1118). Each mutant's overlay (the file's source with its diff applied) is
 // read and grouped by the file it mutates; switchFile folds the switchable ones
 // into that file and reports the rest as fallbacks. A toddMutant variable is
-// added to the package so a run can select a mutant by TODD_MUTANT. The build
+// added to each mutated file's package so a run can select a mutant by
+// TODD_MUTANT; the built package pkg may be another, whose tests import it
+// (#1148). The build
 // runs once over the combined overlay; a non-empty build output is a failed one
 // build, so every mutant falls back to its own build. The returned set is the
 // mutants the build folded in; build is injected so a test fakes it.
@@ -57,12 +59,10 @@ func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) s
 			byFile[file] = append(byFile[file], mutantOverlay{m.N, src})
 		}
 	}
-	var pkgName string
 	switched := map[int]bool{}
 	replace := map[string]string{}
 	for file, muts := range byFile {
 		orig, _ := os.ReadFile(file)
-		pkgName = packageName(orig)
 		src, fbs := switchFile(orig, muts)
 		fell := map[int]bool{}
 		for _, fb := range fbs {
@@ -76,10 +76,13 @@ func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) s
 		tmp := filepath.Join(".todd-passone", "sw_"+strings.ReplaceAll(file, "/", "_"))
 		writeFile(tmp, []byte(src))
 		replace[file] = tmp
+		// The toddMutant variable goes into the mutated file's own package,
+		// which need not be the tested one (#1148).
+		dir := filepath.Dir(file)
+		mv := filepath.Join(".todd-passone", "sw_toddmutant_"+strings.ReplaceAll(dir, "/", "_")+".go")
+		writeFile(mv, []byte(mutantVar(packageName(orig))))
+		replace[filepath.Join(dir, "toddmutant.go")] = mv
 	}
-	mv := filepath.Join(".todd-passone", "sw_toddmutant.go")
-	writeFile(mv, []byte(mutantVar(pkgName)))
-	replace[filepath.Join(pkg, "toddmutant.go")] = mv
 	ovPath := filepath.Join(".todd-passone", "sw_overlay.json")
 	b, _ := json.Marshal(struct{ Replace map[string]string }{replace})
 	writeFile(ovPath, b)
