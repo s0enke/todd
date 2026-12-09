@@ -22,14 +22,14 @@ func switchedRun(dir, bin string, m mutant, run func(dir string, limit time.Dura
 }
 
 // patternRun runs m against the test binary bin in dir with env under m's own
-// limit, once per -run pattern todd planned for it (#1148), or once with
-// selection(m.Tests) when the plan carries none; the first verdict other than
-// escaped decides.
+// limit, once per -run pattern todd planned for it (#1148), or once with every
+// test when the plan carries none; the first verdict other than escaped
+// decides.
 func patternRun(dir, bin string, env []string, m mutant, run func(dir string, limit time.Duration, env []string, bin string, args ...string) outcome) string {
 	limit := time.Duration(m.LimitMs) * time.Millisecond
 	patterns := m.Runs
 	if len(patterns) == 0 {
-		patterns = []string{selection(m.Tests)}
+		patterns = []string{""}
 	}
 	for _, p := range patterns {
 		if v := verdict(run(dir, limit, env, bin, "-test.run="+p, "-test.failfast")); v != "escaped" {

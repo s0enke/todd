@@ -12,7 +12,8 @@ import (
 
 // switchedRun runs one switched mutant against the one-build binary in its dir
 // (#1118): it sets TODD_MUTANT so the switches select this mutant, passes the
-// mutant's own tests and limit, and reads the run's outcome as a verdict.
+// mutant's own -run patterns and limit, and reads the run's outcome as a
+// verdict.
 func TestSwitchedRun(t *testing.T) {
 	var gotDir, gotBin string
 	var gotEnv, gotArgs []string
@@ -21,7 +22,7 @@ func TestSwitchedRun(t *testing.T) {
 		gotDir, gotLimit, gotEnv, gotBin, gotArgs = dir, limit, env, bin, args
 		return outcome{exited: true, code: 1}
 	}
-	m := mutant{N: 5, Tests: []string{"TestX"}, LimitMs: 2000}
+	m := mutant{N: 5, Tests: []string{"TestX"}, Runs: []string{"^(TestX)$"}, LimitMs: 2000}
 
 	got := switchedRun("calc", "bin", m, run)
 
