@@ -292,7 +292,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	}
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
 	if passOne {
-		_, t0, _ := l.(lang.Preparer).Prepare(pre)
+		_, t0, _ := l.(lang.Preparer).Times(pre)
 		por := lang.PassOneRun{Listing: listingBytes, Checked: true, Limit: runner.Limit(t0)}
 		if selected {
 			por.Tests, por.Limit = selTests, selLimit
@@ -379,7 +379,7 @@ func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, file
 		return nil, nil, problem
 	}
 	ms := time.Since(start).Milliseconds()
-	_, tests, err := p.Prepare(b)
+	_, tests, err := p.Times(b)
 	if err != nil {
 		return nil, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
@@ -388,9 +388,14 @@ func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, file
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner
 // (#400): a rerun alone (run.Mutant) and, after a preamble (run.Prepared),
-// prepared. Otherwise the argv runs unchanged, so mutation composes neither
-// across the lang boundary.
+// prepared at the limit core computes by Q84's rule of the preamble's timed
+// run (#1136). Otherwise the argv runs unchanged, so mutation composes
+// neither across the lang boundary.
 func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
+	if p, ok := l.(lang.Preparer); ok && run.Prepared != nil {
+		timed, _, _ := p.Times(run.Prepared) // validated by preambled
+		run.Limit = runner.Limit(timed)
+	}
 	if pl, ok := l.(lang.Planner); ok {
 		return pl.Planned(argv, run)
 	}

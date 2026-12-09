@@ -43,6 +43,11 @@ func (p preparing) Prepare(b []byte) (func([]string) []string, time.Duration, er
 	}, time.Duration(ms) * time.Millisecond, nil
 }
 
+func (preparing) Times(b []byte) (time.Duration, time.Duration, error) {
+	ms, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	return time.Duration(ms) * time.Millisecond, time.Duration(ms) * time.Millisecond, err
+}
+
 func (preparing) MutantList(string, []string) ([]string, string) {
 	return []string{"sh", "-c", "echo 'k L1' > report"}, "report"
 }
