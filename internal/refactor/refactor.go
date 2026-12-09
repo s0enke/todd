@@ -138,9 +138,10 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	for _, f := range since.Changed(root) { // changed production is the gate's
 		cov = covcache.Kept(cov, f, nil)
 	}
-	return lostSince(l, l, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true })
-	})
+	}
+	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
 }
 
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
