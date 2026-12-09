@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -66,6 +67,27 @@ func TestPassOnePlanned(t *testing.T) {
 	}
 	if problem != "" || !reflect.DeepEqual(run, want) || !slices.Equal(left, []lang.Mutant{far}) {
 		t.Errorf("run %+v, left %v, problem %q; want run %+v, left %v", run, left, problem, want, []lang.Mutant{far})
+	}
+}
+
+// The helper runs each planned mutant against its own covering tests, and
+// one passOnePlan leaves against the run's tests at the run's limit, as
+// without a map (#1094): the stored report holds its verdict too.
+func TestPassOneMutants(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"})
+	cov := lang.CoverageMap{Units: []lang.Unit{
+		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}, Elapsed: time.Second},
+		{Package: "other", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 5, To: 5}}, Elapsed: time.Second},
+	}, Packages: map[string]string{".": ".", "other": "other"}}
+	add := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove"}
+	sub := lang.Mutant{ID: "m2", File: "calc.toy", Line: 5, Mutator: "statement/remove"}
+
+	got, problem := passOneMutants(toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, ".", []lang.Mutant{add, sub}, cov, []string{"test_sel"})
+
+	want := []lang.PassOneMutant{{Mutant: add, Tests: []string{"test_add"}, Limit: 12 * time.Second}, {Mutant: sub, Tests: []string{"test_sel"}}}
+	if problem != "" || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, problem %q; want %+v", got, problem, want)
 	}
 }
 
