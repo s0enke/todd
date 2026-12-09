@@ -365,7 +365,8 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 // once before the runs (#974), when l is a lang.Preparer and some shard
 // runs (a listing runs no test): pre is the preamble's file, which
 // l.Planned turns a run's argv, or a rerun's, into one after it, and
-// preamble is its time and its tests' for the pass 1 run line. Otherwise
+// preamble is its wall time, its tests' timed run and its own time for the
+// pass 1 run line (#1075). Otherwise
 // pre is nil.
 func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (pre []byte, preamble []any, problem string) {
 	p, ok := l.(lang.Preparer)
@@ -385,7 +386,7 @@ func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, file
 	if err != nil {
 		return nil, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return b, []any{"preamble ms", ms, "preamble test ms", own.Milliseconds(), "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
+	return b, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
 }
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner

@@ -142,7 +142,7 @@ func TestSetRunsOnePreamble(t *testing.T) {
 		t.Errorf("prepared runs %q, want each shard's and U's rerun %q", prepared, want)
 	}
 	lines := preambleRunLines(t, c.Metrics)
-	if len(lines) < 2 || lines[0]["preamble test ms"] != 7.0 || lines[0]["preamble ms"] == nil || lines[1]["preamble ms"] != nil || lines[1]["preamble test ms"] != nil {
+	if len(lines) < 2 || lines[0]["preamble own ms"] != 7.0 || lines[0]["preamble ms"] == nil || lines[1]["preamble ms"] != nil || lines[1]["preamble own ms"] != nil {
 		t.Errorf("pass 1 run lines %v; want the preamble's ms and tests' 7 ms in the first, neither when all were stored", lines)
 	}
 
