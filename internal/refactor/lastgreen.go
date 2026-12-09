@@ -60,14 +60,20 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 // tests after it miss, in its package and then in all (pass two), is lost
 // if was says the tests that ran it at the last green detect it there.
 func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
-	targets, sources := testedit.RanTargetsFrom(l, root, cov, file, old, content)
+	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
+	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was)
+}
+
+// lostSinceOf is lostSince of the tests of pkg (all of pkg's if none), on
+// the tree with edited set.
+func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
+	targets, sources := testedit.RanTargetsOf(l, root, cov, pkg, tests)
 	if mutator == nil && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
 	}
-	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
 	ran := covcache.RanBy(cov.Units, pkg, tests)
 	after := maps.Clone(sources)
-	after[file] = content
+	maps.Copy(after, edited)
 	missed, problem := mutation.PassOneMapped(targets, l, mutator, c, root, after, func(m lang.Mutant) bool {
 		f := filepath.Clean(m.File)
 		return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
