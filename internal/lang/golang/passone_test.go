@@ -76,7 +76,7 @@ func TestPassOneFiles(t *testing.T) {
 		`]}`)
 	t0 := 2 * time.Second
 
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, T0: t0, Checked: true}).(filesMutator).MutationFiles("calc", nil)
+	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, T0: t0, Checked: true, Limit: runner.Limit(t0)}).(filesMutator).MutationFiles("calc", nil)
 
 	var cfg struct {
 		Pkg     string
