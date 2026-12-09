@@ -8,12 +8,11 @@ import "time"
 // Checked set when todd's preamble already built the package, ran its tests and
 // self-checked the wrapper. Each mutant runs against Tests (nil: all the
 // package's tests), stopped after Limit, which core always sets: Q84's limit
-// for the preamble's T0, or a selection's (#1102, #497, #1135). Mutants, set with Listing
-// left nil, are the run's mutants, each against its own tests at Limit (#1148):
-// mutant i's verdict is entry i's.
+// for the preamble's timed run, or a selection's (#1102, #497, #1135).
+// Mutants, set with Listing left nil, are the run's mutants, each against its
+// own tests at Limit (#1148): mutant i's verdict is entry i's.
 type PassOneRun struct {
 	Listing []byte
-	T0      time.Duration
 	Root    string
 	Files   map[string]string
 	Checked bool
