@@ -41,8 +41,8 @@ func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 			if err := base.Save(root, record); err != nil { // no map saved with it
 				t.Fatal(err)
 			}
-			fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n")                                // production changed since the last green
-			fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), row.disk) // a red tree before the edit
+			fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the last green
+			fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), row.disk)                             // a red tree before the edit
 			gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
 			got := OfGated(toy.Toy{}, headConfig(), root, "round_test.toy", row.content, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)

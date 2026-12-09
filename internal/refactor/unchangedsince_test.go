@@ -45,7 +45,7 @@ func TestOfGatedJudgesUnchangedSinceLastGreen(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the last green
-	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                                // a red tree before the edit
+	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
 	got := OfGated(toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)

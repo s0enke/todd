@@ -43,7 +43,7 @@ func TestOfGatedLeavesChangedProductionToTheGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), "half() {\n\techo $(($1 / 2))\n}\n"+round) // production changed since the last green: its line 2 is half's now
-	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                         // a red tree before the edit
+	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
 	got := OfGated(toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)

@@ -44,7 +44,7 @@ func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n")                    // production changed since the last green
+	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n")                       // production changed since the last green
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), strings.Replace(test, " && [ \"$(keep)\" = kept ]", "", 1)) // weakened in amber, not this edit's
 	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), strings.Replace(added, "= 20 ]", "= 99 ]", 1))                // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
