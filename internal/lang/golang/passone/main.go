@@ -30,6 +30,8 @@ type mutant struct {
 	Tests   []string `json:"tests"`
 	Runs    []string `json:"runs"`
 	LimitMs int64    `json:"limit_ms"`
+	// Pkg is the mutant's own package, when it is not the tested one (#1148).
+	Pkg string `json:"pkg,omitempty"`
 }
 
 // entry is one mutago listing entry, kept as raw JSON so every field it
