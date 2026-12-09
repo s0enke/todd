@@ -23,7 +23,7 @@ func (unrunnable) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []s
 	return []string{"/todd-no-such-command"}
 }
 
-// withSkipBase is a project whose T0 is its committed tree (#606).
+// withSkipBase is a project whose skip base is its committed tree (#606).
 func withSkipBase(t *testing.T) string {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
@@ -51,13 +51,13 @@ var (
 	wantBroken = "test_add passed before the edits to calc.toy, more.toy: if intended, change test_add first so it expects the new behaviour"
 )
 
-// editedSinceSkipBase changes calc.toy and more.toy on disk after T0.
+// editedSinceSkipBase changes calc.toy and more.toy on disk after the skip base.
 func editedSinceSkipBase(t *testing.T, root string) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), subtracts["calc.toy"])
 	fixture.WriteFile(t, filepath.Join(root, "more.toy"), "mul() {\n\techo $(($1 / $2))\n}\n")
 }
 
-// With no unit failing after the step, none broke since T0 (#606).
+// With no unit failing after the step, none broke since the skip base (#606).
 func TestNothingBrokenSinceSkipBaseWhenAllPass(t *testing.T) {
 	root := withSkipBase(t)
 
@@ -66,7 +66,7 @@ func TestNothingBrokenSinceSkipBaseWhenAllPass(t *testing.T) {
 	}
 }
 
-// A run in T0's tree that cannot start is a todd-error (#606).
+// A run in the skip base's tree that cannot start is a todd-error (#606).
 func TestSkipBaseRunThatCannotStartIsAToddError(t *testing.T) {
 	root := withSkipBase(t)
 
@@ -76,7 +76,7 @@ func TestSkipBaseRunThatCannotStartIsAToddError(t *testing.T) {
 	}
 }
 
-// A T0 tree that cannot be copied is a todd-error (#606).
+// A skip base tree that cannot be copied is a todd-error (#606).
 func TestSkipBaseTreeThatCannotBeCopiedIsAToddError(t *testing.T) {
 	root := withSkipBase(t)
 	if err := os.RemoveAll(root); err != nil {
@@ -89,9 +89,9 @@ func TestSkipBaseTreeThatCannotBeCopiedIsAToddError(t *testing.T) {
 	}
 }
 
-// A unit that fails after the step and passed at T0 is denied, naming each
-// file edited since T0 once, in order, the step's too (#606, Q119); its
-// run at T0 writes a metrics line.
+// A unit that fails after the step and passed at the skip base is denied,
+// naming each file edited since once, in order, the step's too (#606, Q119);
+// its run at the skip base writes a metrics line.
 func TestBrokenSinceSkipBaseNamesTheEdits(t *testing.T) {
 	root := withSkipBase(t)
 	editedSinceSkipBase(t, root)
@@ -104,11 +104,12 @@ func TestBrokenSinceSkipBaseNamesTheEdits(t *testing.T) {
 		t.Errorf("got %+v, %v; want breaks-passing-test: %s", v, ok, wantBroken)
 	}
 	if !loggedSkipBaseRun(t, c.Metrics, 1) {
-		t.Error("no t0 run metrics line for 1 unit")
+		t.Error("no skip base run metrics line for 1 unit")
 	}
 }
 
-// The deny names the step's own file among those edited since T0 (#606).
+// The deny names the step's own file among those edited since the skip base
+// (#606).
 func TestBrokenSinceSkipBaseNamesTheStepsFile(t *testing.T) {
 	root := withSkipBase(t)
 	fixture.WriteFile(t, filepath.Join(root, "more.toy"), "mul() {\n\techo $(($1 / $2))\n}\n")
@@ -136,7 +137,7 @@ func (k unitsSeen) UnitsCommand(limit func([]lang.Unit) time.Duration, units []l
 	return k.Toy.UnitsCommand(limit, units)
 }
 
-// A unit runs at T0 in its own package (#606).
+// A unit runs at the skip base in its own package (#606).
 func TestSkipBaseRunsTheUnitInItsPackage(t *testing.T) {
 	root := withSkipBase(t)
 	k := unitsSeen{seen: filepath.Join(t.TempDir(), "seen")}
@@ -168,7 +169,8 @@ func loggedSkipBaseRun(t *testing.T, metrics string, units float64) bool {
 	return false
 }
 
-// A failing unit whose test changed since T0 is no test broken (#606).
+// A failing unit whose test changed since the skip base is no test broken
+// (#606).
 func TestChangedTestIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
@@ -183,7 +185,7 @@ type storedToy struct{ toy.Toy }
 
 func (storedToy) Fingerprint() []string { return []string{"echo", "toy"} }
 
-// The results of the run at T0 are stored under T0's tree (#606), so the
+// The results of the run at the skip base are stored under its tree (#606), so the
 // tree as it is now has none of them.
 func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 	root := withSkipBase(t)
@@ -192,7 +194,7 @@ func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
 	if _, ok := brokenSinceSkipBase(storedToy{}, c, root, subtracts, addFails); !ok {
-		t.Fatal("test_add not broken since T0")
+		t.Fatal("test_add not broken since the skip base")
 	}
 
 	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
@@ -203,7 +205,7 @@ func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 }
 
 // A unit that a removal broke, having run the lines it deleted, is the
-// removal's (#1000), no test broken since T0 (#606).
+// removal's (#1000), no test broken since the skip base (#606).
 func TestRemovalsUnitIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
@@ -214,29 +216,29 @@ func TestRemovalsUnitIsNotBrokenSinceSkipBase(t *testing.T) {
 }
 
 // A unit that ran lines an edit changed, which is no removal, is judged
-// since T0 (#606).
+// since the skip base (#606).
 func TestRanChangedLinesWithoutRemovalIsJudgedSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	edit := judge.State{Result: lang.Red, Units: addFails.Units, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
 
 	if _, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, edit); !ok {
-		t.Error("test_add not broken since T0")
+		t.Error("test_add not broken since the skip base")
 	}
 }
 
 // A unit that a removal broke without running the lines it deleted is
-// judged since T0 (#606).
+// judged since the skip base (#606).
 func TestRemovalBreakingAnotherUnitIsJudgedSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{}}
 
 	if _, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, removal); !ok {
-		t.Error("test_add not broken since T0")
+		t.Error("test_add not broken since the skip base")
 	}
 }
 
 // A package whose tests a removal stops building is the removal's
-// (#1000), no test broken since T0 (#606).
+// (#1000), no test broken since the skip base (#606).
 func TestRemovalsUnbuiltPackageIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: map[[2]string]bool{{".", ""}: false}, Deletion: true, RanDeleted: map[[2]string]bool{}}
@@ -246,7 +248,7 @@ func TestRemovalsUnbuiltPackageIsNotBrokenSinceSkipBase(t *testing.T) {
 	}
 }
 
-// A unit that failed at T0 too is no test broken since T0 (#606).
+// A unit that failed at the skip base too is no test broken since the skip base (#606).
 func TestFailingAtSkipBaseIsNotBrokenSinceSkipBase(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
@@ -262,7 +264,7 @@ func TestFailingAtSkipBaseIsNotBrokenSinceSkipBase(t *testing.T) {
 	}
 }
 
-// A step that ended at its dirty run writes T0 when there is none, and
+// A step that ended at its dirty run writes the skip base when there is none, and
 // keeps its verdict (#606).
 func TestSkippedStepWritesSkipBase(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -272,11 +274,11 @@ func TestSkippedStepWritesSkipBase(t *testing.T) {
 	got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, judge.State{}, true, amber)
 
 	if _, ok := base.SkipBase(root); got != amber || !ok {
-		t.Errorf("got %+v, T0 %v; want the step's allow and a T0", got, ok)
+		t.Errorf("got %+v, skip base %v; want the step's allow and a skip base", got, ok)
 	}
 }
 
-// A step that ended at its dirty run and cannot write T0 is a todd-error
+// A step that ended at its dirty run and cannot write the skip base is a todd-error
 // (#606): a later step would miss a test it broke.
 func TestSkippedStepThatCannotWriteSkipBaseIsAToddError(t *testing.T) {
 	cache := filepath.Join(t.TempDir(), "cache")
@@ -290,7 +292,7 @@ func TestSkippedStepThatCannotWriteSkipBaseIsAToddError(t *testing.T) {
 	}
 }
 
-// A step that ended at its dirty run judges nothing since T0 (#606): its
+// A step that ended at its dirty run judges nothing since the skip base (#606): its
 // tests did not run.
 func TestSkippedStepJudgesNothingSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
@@ -301,7 +303,7 @@ func TestSkippedStepJudgesNothingSinceSkipBase(t *testing.T) {
 	}
 }
 
-// An allowed step that ran its tests is denied for a test broken since T0
+// An allowed step that ran its tests is denied for a test broken since the skip base
 // (#606).
 func TestAllowedStepDeniedForATestBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
@@ -313,7 +315,7 @@ func TestAllowedStepDeniedForATestBrokenSinceSkipBase(t *testing.T) {
 	}
 }
 
-// A step that is denied keeps its verdict and T0 (#606).
+// A step that is denied keeps its verdict and the skip base (#606).
 func TestDeniedStepKeepsSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	denied := judge.Denied("weakened", "a test lost a mutant")
@@ -321,11 +323,11 @@ func TestDeniedStepKeepsSkipBase(t *testing.T) {
 	got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, false, denied)
 
 	if _, ok := base.SkipBase(root); got != denied || !ok {
-		t.Errorf("got %+v, T0 %v; want the step's deny and T0 kept", got, ok)
+		t.Errorf("got %+v, skip base %v; want the step's deny and the skip base kept", got, ok)
 	}
 }
 
-// An allowed step that ran its tests and broke none drops T0 (#606).
+// An allowed step that ran its tests and broke none drops the skip base (#606).
 func TestCheckedStepDropsSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	allowed := judge.Allowed("green", addPasses)
@@ -333,6 +335,6 @@ func TestCheckedStepDropsSkipBase(t *testing.T) {
 	got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addPasses, false, allowed)
 
 	if _, ok := base.SkipBase(root); got != allowed || ok {
-		t.Errorf("got %+v, T0 %v; want the step's allow and no T0", got, ok)
+		t.Errorf("got %+v, skip base %v; want the step's allow and no skip base", got, ok)
 	}
 }
