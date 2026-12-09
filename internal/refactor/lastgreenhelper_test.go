@@ -39,7 +39,7 @@ func TestLastGreenDeletedTestFileReachesHelperUsers(t *testing.T) {
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_noop"},
 			{Package: ".", Test: "test_b"},
-			{Package: ".", Test: "test_c", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
+			{Package: ".", Test: "test_c", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "b_test.toy", From: 2, To: 2}}},
 		}},
 	}); err != nil {
 		t.Fatal(err)

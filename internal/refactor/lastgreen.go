@@ -69,7 +69,7 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 		}
 		now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		pkg, tests := testedit.EditedTestsFrom(cov, f, root, l, old, string(now))
-		if os.IsNotExist(err) { // deleted: exactly its tests, not all of pkg's as an edit todd can't read
+		if _, unread := testedit.Changes(l, old, now); os.IsNotExist(err) && unread != nil { // deleted, an edit the language can't read: exactly its tests, not all of pkg's (gap #1196)
 			named, _ := l.Tests(old)
 			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
 		}
