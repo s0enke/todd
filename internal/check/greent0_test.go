@@ -49,10 +49,10 @@ func TestGreenEditThatDoesNotBuildWritesT0(t *testing.T) {
 func TestGreenEditThatBuildsWritesNoT0(t *testing.T) {
 	root := greenProject(t)
 
-	checkEdit(toy.Toy{}, t0Config(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	v := checkEdit(toy.Toy{}, t0Config(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
-	if _, ok := base.T0(root); ok {
-		t.Error("got a T0; want none")
+	if _, ok := base.T0(root); v.Verdict != "allow" || ok {
+		t.Errorf("got %+v, a T0 %v; want allowed and none", v, ok)
 	}
 }
 
