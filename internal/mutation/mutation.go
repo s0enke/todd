@@ -292,7 +292,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	}
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
 	if passOne {
-		_, t0, _ := l.(lang.Preparer).Times(pre)
+		t0, _, _ := l.(lang.Preparer).Times(pre) // the tests' timed run, as planned's base (#1075)
 		por := lang.PassOneRun{Listing: listingBytes, Checked: true, Limit: runner.Limit(t0)}
 		if selected {
 			por.Tests, por.Limit = selTests, selLimit
