@@ -231,6 +231,20 @@ func TestSkippedStepWritesT0(t *testing.T) {
 	}
 }
 
+// A step that ended at its dirty run and cannot write T0 is a todd-error
+// (#606): a later step would miss a test it broke.
+func TestSkippedStepThatCannotWriteT0IsAToddError(t *testing.T) {
+	cache := filepath.Join(t.TempDir(), "cache")
+	fixture.WriteFile(t, cache, "a file, not a dir")
+	t.Setenv("XDG_CACHE_HOME", cache)
+	root := fixture.Committed(t, map[string]string{"calc.toy": subtracts["calc.toy"]})
+	amber := judge.Allowed("amber", judge.State{Result: lang.Amber, Cause: "compile-error"})
+
+	if got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, judge.State{}, true, amber); got.Cause != "todd-error" {
+		t.Errorf("got %+v; want a todd-error", got)
+	}
+}
+
 // A step that ended at its dirty run judges nothing since T0 (#606): its
 // tests did not run.
 func TestSkippedStepJudgesNothingSinceT0(t *testing.T) {

@@ -19,7 +19,9 @@ import (
 // is denied for a test broken since T0, or drops it (#606, Q119).
 func sinceT0(l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
 	if skipped {
-		base.Skipped(l, root)
+		if err := base.Skipped(l, root); err != nil {
+			return judge.Denied("todd-error", "todd could not write T0, the tree before this step ("+err.Error()+")")
+		}
 		return v
 	}
 	if v.Verdict != "allow" {
