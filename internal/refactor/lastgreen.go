@@ -50,6 +50,16 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	if err != nil {
 		old, _ = os.ReadFile(filepath.Join(root, file))
 	}
+	return lostSince(l, mutator, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+		return atLastGreen(l, c, root, sources, missed)
+	})
+}
+
+// lostSince judges the edit of file from old to content by cov, a map of
+// the last green: a mutant of a line the edited tests ran there that the
+// tests after it miss, in its package and then in all (pass two), is lost
+// if was says the tests that ran it at the last green detect it there.
+func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
 	targets, sources := testedit.RanTargetsFrom(l, root, cov, file, old, content)
 	if mutator == nil && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
@@ -65,9 +75,9 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	if problem == "" {
 		missed, problem = passTwo(l, c, root, after, missed)
 	}
-	var was map[lang.Mutant]bool
+	var at map[lang.Mutant]bool
 	if problem == "" {
-		was, problem = atLastGreen(l, c, root, sources, missed)
+		at, problem = was(sources, missed)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -76,7 +86,7 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	for _, m := range missed {
 		gone[m] = true
 	}
-	return judge.RefactorTests(gone, was)
+	return judge.RefactorTests(gone, at)
 }
 
 // passTwo keeps the mutants of missed that no test passing on the tree
@@ -102,16 +112,24 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 // file new since (#1033), through pass one by the last green map's
 // packages (#1148), and a kill counts once a run alone repeats it (Q89).
 func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	k := l.(lang.Keeper) // lastGreenMap had it
+	return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool) {
+		kept, _ := k.Kept(old, now) // lastGreenMap moved the map through it
+		return mutation.MovedBack(mu, string(old), kept)
+	})
+}
+
+// atLastGreenBy is atLastGreen with move, which moves a mutant of a file now
+// back to the file at the last green (old).
+func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool)) (map[lang.Mutant]bool, string) {
 	since := base.Since(root, c.Base)
 	m, _ := base.Map(root) // lastGreenMap had it
-	k := l.(lang.Keeper)   // lastGreenMap had it
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved []lang.Mutant
 	for _, mu := range missed {
 		f := filepath.Clean(mu.File)
 		old, _ := since.File(root, f)
-		kept, _ := k.Kept(old, []byte(sources[f])) // lastGreenMap moved the map through it
-		back, ok := mutation.MovedBack(mu, string(old), kept)
+		back, ok := move(mu, old, []byte(sources[f]))
 		if !ok {
 			return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green, to confirm it there (#1028)"
 		}

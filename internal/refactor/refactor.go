@@ -104,6 +104,45 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 	return production, tested, err
 }
 
+// unchangedSince judges the tests of file changed since the last green,
+// also in steps todd did not judge (amber), against it (#1187): on the
+// production unchanged since then, whose lines are the last green's, so a
+// mutant there needs no move.
+func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	since := base.Since(root, c.Base)
+	old, err := since.File(root, file)
+	if err != nil { // not at the last green: nothing in it can be weakened against it
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	}
+	m, _ := base.Map(root)
+	r, _ := base.Load(root) // TestsBackToLastGreen had it
+	for _, u := range m.Map.Units {
+		for _, b := range u.Ran {
+			// A green test edit moves the record, not the map (base.TestEdited);
+			// a file git does not list (gitignored) is in the map only.
+			if h, listed := r.Files[b.File]; listed && l.Classify(b.File) == lang.Production && m.Tree.Files[b.File] != h {
+				return judge.Denied("todd-error", "the last green's map is of another version of "+b.File+" (#1187)")
+			}
+		}
+	}
+	named, _ := l.Tests(old)
+	is, _ := l.Tests([]byte(content))
+	for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
+		// A test of the last green changed or removed is judged on the map's
+		// coverage of it: none (no map) or an older one's is not the last green's.
+		if is[name] != named[name] && m.Tree.Tests[filepath.ToSlash(file)].Tests[name] != named[name] {
+			return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)")
+		}
+	}
+	cov := m.Map
+	for _, f := range since.Changed(root) { // changed production is the gate's
+		cov = covcache.Kept(cov, f, nil)
+	}
+	return lostSince(l, l, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true })
+	})
+}
+
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
 	if after.RemovalTests {
 		return removalStep(l, c, root, file, content, after)
@@ -123,7 +162,11 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		return lastGreen(l, c, root, file, content)
 	case judge.OverImplementedGate:
 		// The tests the edit touches are the last green's again: the cycle's
-		// production faces the cycle-end gates (#1147).
+		// production faces the cycle-end gates (#1147), after the tests
+		// changed since the last green face it (#1187).
+		if v := unchangedSince(l, c, root, file, content); v.Verdict != "allow" {
+			return v
+		}
 		return gate()
 	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
