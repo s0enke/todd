@@ -55,6 +55,17 @@ func State(l lang.Language, c runner.Config, root string, files map[string]strin
 // from a panic or timeout skips it even if the affected run then settles
 // red or green; the next check on a clean tree refreshes it.
 func StateThen(l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func()) (s judge.State, problem string) {
+	return stateThen(l, c, root, files, affected, then, nil)
+}
+
+// StateUnless is State of a production edit on a red tree, affected tests
+// included, that ends at a dirty run whose build failed when stop, given
+// that state, says so (#1132).
+func StateUnless(l lang.Language, c runner.Config, root string, files map[string]string, stop func(judge.State) bool) (judge.State, string) {
+	return stateThen(l, c, root, files, true, nil, stop)
+}
+
+func stateThen(l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
@@ -80,7 +91,7 @@ func StateThen(l lang.Language, c runner.Config, root string, files map[string]s
 	// in another package is seen (#222).
 	if s.Cause == "compile-error" {
 		runs[0].Final = true
-		if !affected {
+		if !affected || stop != nil && stop(s) {
 			return s, ""
 		}
 	}
