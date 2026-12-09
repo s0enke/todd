@@ -153,14 +153,25 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		kept[f], _ = cycle.KeptLines(f, was, now)
 		cov = covcache.Kept(cov, f, kept[f])
 	}
+	back := func(mu lang.Mutant) (lang.Mutant, bool) {
+		f := filepath.ToSlash(filepath.Clean(mu.File))
+		k, changed := kept[f]
+		if !changed {
+			return mu, true
+		}
+		old, _ := since.File(root, f)
+		return mutation.MovedBack(mu, string(old), k)
+	}
 	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
-		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, old, _ []byte) (lang.Mutant, bool) {
-			k, changed := kept[filepath.ToSlash(filepath.Clean(mu.File))]
-			if !changed {
-				return mu, true
+		// A mutant spanning a changed line sits on a statement this cycle
+		// changed: it is left to the gate's changed-line mutants.
+		var unchanged []lang.Mutant
+		for _, mu := range missed {
+			if _, ok := back(mu); ok {
+				unchanged = append(unchanged, mu)
 			}
-			return mutation.MovedBack(mu, string(old), k)
-		})
+		}
+		return atLastGreenBy(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back(mu) })
 	}
 	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
 }
