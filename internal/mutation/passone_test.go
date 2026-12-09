@@ -493,6 +493,28 @@ func TestSetPassOneLogsStats(t *testing.T) {
 	}
 }
 
+// The "pass 1 stats" line carries the package's pass-one wall time in ms, from
+// core's clock around the helper's run (#1164): the helper's run here sleeps
+// 200 ms.
+func TestSetPassOneLogsStatsMs(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	dir := t.TempDir()
+	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
+	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
+	l := statsReporting{preparingPassOne{base, resolveRun{script: "sleep 0.2; printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{}}
+	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
+	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+
+	if _, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+		t.Fatal(problem)
+	}
+
+	lines := metricsNamed(t, c.Metrics, "pass 1 stats")
+	if ms, _ := lines[0]["ms"].(float64); len(lines) != 1 || ms < 200 {
+		t.Errorf("pass 1 stats lines = %v; want one with ms >= 200, the helper's run", lines)
+	}
+}
+
 // metricsNamed are the metrics lines of the file at path whose msg is the
 // given one.
 func metricsNamed(t *testing.T, path, msg string) []map[string]any {
