@@ -53,7 +53,7 @@ func brokenSinceT0(l lang.Language, c runner.Config, root string, files map[stri
 	changed := result.DirtyTests(l, root, t0, files)
 	var failing []lang.Unit
 	for u, passed := range after.Units {
-		if !passed && !slices.Contains(changed, u[1]) && !(after.Deletion && after.RanDeleted[u]) { // a removal's are its own (#1000)
+		if !passed && !slices.Contains(changed, u[1]) && !(after.Deletion && (u[1] == "" || after.RanDeleted[u])) { // a removal's are its own, unbuilt packages too (#1000)
 			failing = append(failing, lang.Unit{Package: u[0], Test: u[1]})
 		}
 	}

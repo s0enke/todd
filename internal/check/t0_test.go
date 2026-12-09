@@ -234,6 +234,17 @@ func TestRemovalBreakingAnotherUnitIsJudgedSinceT0(t *testing.T) {
 	}
 }
 
+// A package whose tests a removal stops building is the removal's
+// (#1000), no test broken since T0 (#606).
+func TestRemovalsUnbuiltPackageIsNotBrokenSinceT0(t *testing.T) {
+	root := withT0(t)
+	removal := judge.State{Result: lang.Red, Units: map[[2]string]bool{{".", ""}: false}, Deletion: true, RanDeleted: map[[2]string]bool{}}
+
+	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, removal); ok {
+		t.Errorf("got %+v; want none broken", v)
+	}
+}
+
 // A unit that failed at T0 too is no test broken since T0 (#606).
 func TestFailingAtT0IsNotBrokenSinceT0(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
