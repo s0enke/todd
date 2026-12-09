@@ -2,18 +2,18 @@ package base
 
 import "github.com/s0enke/todd/internal/covcache"
 
-// T0 lives beside the record (#606): the tree before the first step since
-// the last full check that ended at its dirty run.
-const skipBaseFile = "t0.json"
+// The skip base lives beside the record (#606): the tree before the first
+// step since the last full check that ended at its dirty run.
+const skipBaseFile = "skipbase.json"
 
-// SkipBase reads the SkipBase of the project at root; ok is false without one.
+// SkipBase reads the skip base of the project at root; ok is false without one.
 func SkipBase(root string) (Record, bool) {
 	r, ok := covcache.Read[Record](root, skipBaseFile)
 	return r, ok && r.Files != nil // Checked leaves an empty record
 }
 
-// Skipped writes root's tree as its T0, unless it has one: a step ended at
-// its dirty run. An error says T0 could not be written.
+// Skipped writes root's tree as its skip base, unless it has one: a step
+// ended at its dirty run. An error says the skip base could not be written.
 func Skipped(l Classifier, root string) error {
 	if _, ok := SkipBase(root); ok {
 		return nil
@@ -22,7 +22,7 @@ func Skipped(l Classifier, root string) error {
 	return covcache.Write(root, skipBaseFile, r)
 }
 
-// Checked drops the T0 of the project at root: a step ran its affected
+// Checked drops the skip base of the project at root: a step ran its affected
 // tests.
 func Checked(root string) {
 	_ = covcache.Write(root, skipBaseFile, Record{})

@@ -184,7 +184,7 @@ func (storedToy) Fingerprint() []string { return []string{"echo", "toy"} }
 
 // The results of the run at T0 are stored under T0's tree (#606), so the
 // tree as it is now has none of them.
-func TestT0ResultsAreStoredUnderT0(t *testing.T) {
+func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	editedSinceSkipBase(t, root)
 	c := skipBaseConfig()
@@ -246,7 +246,7 @@ func TestRemovalsUnbuiltPackageIsNotBrokenSinceSkipBase(t *testing.T) {
 }
 
 // A unit that failed at T0 too is no test broken since T0 (#606).
-func TestFailingAtT0IsNotBrokenSinceT0(t *testing.T) {
+func TestFailingAtSkipBaseIsNotBrokenSinceSkipBase(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      subtracts["calc.toy"],
