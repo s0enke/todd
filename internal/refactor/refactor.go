@@ -110,10 +110,7 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // mutant there needs no move.
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.Since(root, c.Base)
-	old, err := since.File(root, file)
-	if err != nil { // not at the last green: nothing in it can be weakened against it
-		return judge.Allowed("refactor", judge.State{Result: lang.Green})
-	}
+	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
 	m, _ := base.Map(root)
 	r, _ := base.Load(root) // TestsBackToLastGreen had it
 	for _, u := range m.Map.Units {
