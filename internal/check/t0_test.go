@@ -1,0 +1,279 @@
+package check
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// unrunnable is toy, whose units command cannot start.
+type unrunnable struct{ toy.Toy }
+
+func (unrunnable) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
+	return []string{"/todd-no-such-command"}
+}
+
+// withT0 is a project whose T0 is its committed tree (#606).
+func withT0(t *testing.T) string {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+		"more.toy":      "mul() {\n\techo $(($1 * $2))\n}\n",
+	})
+	if err := base.Skipped(toy.Toy{}, root); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func t0Config() runner.Config {
+	c := runner.LoadConfig()
+	c.TestTimeout = 10 * time.Second
+	c.Base = "HEAD"
+	return c
+}
+
+var (
+	subtracts  = map[string]string{"calc.toy": "add() {\n\techo $(($1 - $2))\n}\n"}
+	addFails   = judge.State{Result: lang.Red, Units: map[[2]string]bool{{".", "test_add"}: false}}
+	addPasses  = judge.State{Result: lang.Green, Units: map[[2]string]bool{{".", "test_add"}: true}}
+	wantBroken = "test_add passed before the edits to calc.toy, more.toy: if intended, change test_add first so it expects the new behaviour"
+)
+
+// editedSinceT0 changes calc.toy and more.toy on disk after T0.
+func editedSinceT0(t *testing.T, root string) {
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), subtracts["calc.toy"])
+	fixture.WriteFile(t, filepath.Join(root, "more.toy"), "mul() {\n\techo $(($1 / $2))\n}\n")
+}
+
+// With no unit failing after the step, none broke since T0 (#606).
+func TestNothingBrokenSinceT0WhenAllPass(t *testing.T) {
+	root := withT0(t)
+
+	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addPasses); ok {
+		t.Errorf("got %+v; want none broken", v)
+	}
+}
+
+// A run in T0's tree that cannot start is a todd-error (#606).
+func TestT0RunThatCannotStartIsAToddError(t *testing.T) {
+	root := withT0(t)
+
+	v, ok := brokenSinceT0(unrunnable{}, t0Config(), root, subtracts, addFails)
+	if !ok || v.Cause != "todd-error" {
+		t.Errorf("got %+v, %v; want a todd-error", v, ok)
+	}
+}
+
+// A T0 tree that cannot be copied is a todd-error (#606).
+func TestT0TreeThatCannotBeCopiedIsAToddError(t *testing.T) {
+	root := withT0(t)
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+
+	v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails)
+	if !ok || v.Cause != "todd-error" {
+		t.Errorf("got %+v, %v; want a todd-error", v, ok)
+	}
+}
+
+// A unit that fails after the step and passed at T0 is denied, naming each
+// file edited since T0 once, in order, the step's too (#606, Q119); its
+// run at T0 writes a metrics line.
+func TestBrokenSinceT0NamesTheEdits(t *testing.T) {
+	root := withT0(t)
+	editedSinceT0(t, root)
+	c := t0Config()
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+
+	v, ok := brokenSinceT0(toy.Toy{}, c, root, subtracts, addFails)
+
+	if !ok || v.Cause != "breaks-passing-test" || v.Reason != wantBroken {
+		t.Errorf("got %+v, %v; want breaks-passing-test: %s", v, ok, wantBroken)
+	}
+	if !loggedT0Run(t, c.Metrics, 1) {
+		t.Error("no t0 run metrics line for 1 unit")
+	}
+}
+
+// The deny names the step's own file among those edited since T0 (#606).
+func TestBrokenSinceT0NamesTheStepsFile(t *testing.T) {
+	root := withT0(t)
+	fixture.WriteFile(t, filepath.Join(root, "more.toy"), "mul() {\n\techo $(($1 / $2))\n}\n")
+
+	v, _ := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails)
+
+	if v.Reason != wantBroken {
+		t.Errorf("got %+v; want %s", v, wantBroken)
+	}
+}
+
+// unitsSeen is toy, writing the package of each unit its units command
+// runs to seen.
+type unitsSeen struct {
+	toy.Toy
+	seen string
+}
+
+func (k unitsSeen) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	var pkgs []string
+	for _, u := range units {
+		pkgs = append(pkgs, u.Package)
+	}
+	_ = os.WriteFile(k.seen, []byte(strings.Join(pkgs, " ")), 0o644)
+	return k.Toy.UnitsCommand(limit, units)
+}
+
+// A unit runs at T0 in its own package (#606).
+func TestT0RunsTheUnitInItsPackage(t *testing.T) {
+	root := withT0(t)
+	k := unitsSeen{seen: filepath.Join(t.TempDir(), "seen")}
+
+	brokenSinceT0(k, t0Config(), root, subtracts, addFails)
+
+	if b, _ := os.ReadFile(k.seen); string(b) != "." {
+		t.Errorf("ran units of packages %q; want .", b)
+	}
+}
+
+// loggedT0Run says whether metrics has a t0 run line for units units.
+func loggedT0Run(t *testing.T, metrics string, units float64) bool {
+	f, err := os.Open(metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	for d := json.NewDecoder(f); d.More(); {
+		var r map[string]any
+		if err := d.Decode(&r); err != nil {
+			t.Fatal(err)
+		}
+		if r["msg"] == "t0 run" && r["units"] == units {
+			return true
+		}
+	}
+	return false
+}
+
+// A failing unit whose test changed since T0 is no test broken (#606).
+func TestChangedTestIsNotBrokenSinceT0(t *testing.T) {
+	root := withT0(t)
+	files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
+
+	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, files, addFails); ok {
+		t.Errorf("got %+v; want none broken", v)
+	}
+}
+
+// storedToy is toy with a toolchain fingerprint, so its runs are stored.
+type storedToy struct{ toy.Toy }
+
+func (storedToy) Fingerprint() []string { return []string{"echo", "toy"} }
+
+// The results of the run at T0 are stored under T0's tree (#606), so the
+// tree as it is now has none of them.
+func TestT0ResultsAreStoredUnderT0(t *testing.T) {
+	root := withT0(t)
+	editedSinceT0(t, root)
+	c := t0Config()
+	c.Cache = t.TempDir()
+	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
+	if _, ok := brokenSinceT0(storedToy{}, c, root, subtracts, addFails); !ok {
+		t.Fatal("test_add not broken since T0")
+	}
+
+	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
+	_, _, now, _, problem := runner.UnitsIn(storedToy{}, c, root, nil, root, []lang.Unit{{Package: ".", Test: "test_add"}})
+	if problem != "" || now[[2]string{".", "test_add"}] {
+		t.Errorf("test_add now: %v, %q; want it run and failing", now, problem)
+	}
+}
+
+// A unit that failed at T0 too is no test broken since T0 (#606).
+func TestFailingAtT0IsNotBrokenSinceT0(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      subtracts["calc.toy"],
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+	})
+	if err := base.Skipped(toy.Toy{}, root); err != nil {
+		t.Fatal(err)
+	}
+
+	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails); ok {
+		t.Errorf("got %+v; want none broken", v)
+	}
+}
+
+// A step that ended at its dirty run writes T0 when there is none, and
+// keeps its verdict (#606).
+func TestSkippedStepWritesT0(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{"calc.toy": subtracts["calc.toy"]})
+	amber := judge.Allowed("amber", judge.State{Result: lang.Amber, Cause: "compile-error"})
+
+	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, judge.State{}, true, amber)
+
+	if _, ok := base.T0(root); got != amber || !ok {
+		t.Errorf("got %+v, T0 %v; want the step's allow and a T0", got, ok)
+	}
+}
+
+// A step that ended at its dirty run judges nothing since T0 (#606): its
+// tests did not run.
+func TestSkippedStepJudgesNothingSinceT0(t *testing.T) {
+	root := withT0(t)
+	amber := judge.Allowed("amber", addFails)
+
+	if got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails, true, amber); got != amber {
+		t.Errorf("got %+v; want the step's allow", got)
+	}
+}
+
+// An allowed step that ran its tests is denied for a test broken since T0
+// (#606).
+func TestAllowedStepDeniedForATestBrokenSinceT0(t *testing.T) {
+	root := withT0(t)
+
+	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails, false, judge.Allowed("red", addFails))
+
+	if got.Cause != "breaks-passing-test" {
+		t.Errorf("got %+v; want breaks-passing-test", got)
+	}
+}
+
+// A step that is denied keeps its verdict and T0 (#606).
+func TestDeniedStepKeepsT0(t *testing.T) {
+	root := withT0(t)
+	denied := judge.Denied("weakened", "a test lost a mutant")
+
+	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails, false, denied)
+
+	if _, ok := base.T0(root); got != denied || !ok {
+		t.Errorf("got %+v, T0 %v; want the step's deny and T0 kept", got, ok)
+	}
+}
+
+// An allowed step that ran its tests and broke none drops T0 (#606).
+func TestCheckedStepDropsT0(t *testing.T) {
+	root := withT0(t)
+	allowed := judge.Allowed("green", addPasses)
+
+	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addPasses, false, allowed)
+
+	if _, ok := base.T0(root); got != allowed || ok {
+		t.Errorf("got %+v, T0 %v; want the step's allow and no T0", got, ok)
+	}
+}
