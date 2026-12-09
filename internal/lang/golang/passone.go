@@ -81,6 +81,7 @@ type passOne struct {
 	entries []json.RawMessage
 	root    string
 	files   map[string]string
+	mutated map[string]string // each mutant's mutated file by ID, applied by core (#1137)
 	checked bool
 	tests   []string      // the selected tests, nil for all the package's
 	testsOf [][]string    // each mutant's own tests (#1148), in place of tests
@@ -99,7 +100,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	mutants, _ := g.ParseMutation(run.Listing)
 	var r struct{ Killed []json.RawMessage }
 	_ = json.Unmarshal(run.Listing, &r)
-	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, root: run.Root, files: run.Files, checked: run.Checked}
+	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, root: run.Root, files: run.Files, mutated: run.Mutated, checked: run.Checked}
 	for _, pm := range run.Mutants {
 		var e entry
 		e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
@@ -187,13 +188,18 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/listing.json": listing,
 	}
 	for i, m := range p.mutants {
-		src, ok := p.files[m.File]
-		if !ok {
-			b, _ := os.ReadFile(filepath.Join(p.root, m.File))
-			src = string(b)
+		mutated, ok := p.mutated[m.ID]
+		if p.mutated == nil {
+			src, read := p.files[m.File]
+			if !read {
+				b, _ := os.ReadFile(filepath.Join(p.root, m.File))
+				src = string(b)
+			}
+			var err error
+			mutated, err = judge.ApplyDiff(src, m.Diff)
+			ok = err == nil
 		}
-		mutated, err := judge.ApplyDiff(src, m.Diff)
-		if err != nil {
+		if !ok {
 			continue
 		}
 		n := strconv.Itoa(i + 1)
