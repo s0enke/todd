@@ -174,7 +174,10 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 	}
 	var tests []string
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
-	e, _ := Changes(l, old, []byte(content))
+	e, err := Changes(l, old, []byte(content))
+	if err != nil {
+		return pkg, nil // an edit todd cannot read: all of pkg's tests
+	}
 	if r, ok := l.(lang.Reclassified); ok && r.Reclassified(file) && len(e.Decls) > 0 {
 		// A #629 test package's types are used by tests in importing packages,
 		// which Reached's one-dir search does not reach; a changed or extended
@@ -187,7 +190,7 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 		if whole {
 			return pkg, nil
 		}
-		tests = more
+		tests = append([]string{}, more...) // none changed: no test, not all of pkg's (#1158)
 		named, _ := l.Tests(old)
 		is, _ := l.Tests([]byte(content))
 		for name, src := range named {
