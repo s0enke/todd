@@ -2,7 +2,7 @@
 
 Before the helper became pass one's default (Q114, rollout), the same pass one ran over todd's own packages once on each path and the survivor sets were compared. The harness is in `pass-one-comparison/` (`run.sh`, `compare.sh`, the driver).
 
-**Result (measured, 9abfe22, cold caches):** both sides ran all 30 packages without a problem. 29 of 30 packages had equal survivors. The one difference is explained and fixed by #1188 (below). The helper took 4174 s against 5074 s on the wrapper path, 18 % less.
+**Result (measured, 9abfe22, cold caches):** both sides ran all 30 packages without a problem. 29 of 30 packages had equal survivors. The one difference is explained by #1188 and fixed in #1203 (below). The helper took 4174 s against 5074 s on the wrapper path, 18 % less.
 
 ## Conditions
 
@@ -38,4 +38,4 @@ The biggest package barely moves: `internal/lang/golang` took 2067 s against 199
 
 ## The one difference (#1188)
 
-`internal/mutation/selection.go:90 expression/remove` (7a78f12e) survived on the helper side only. The mutant removes `!ran`, which leaves `ran` declared and not used. On the wrapper path its own build fails and mutago skips it. In the helper's switched source the original branch still reads `ran`, so the type check passed and the one build ran the mutant, which no test detects. #1188 adds a second type check: each kept mutant in its own files, unswitched. A mutant that does not compile there is taken out as on the wrapper path. With that, the survivor sets are equal.
+`internal/mutation/selection.go:90 expression/remove` (7a78f12e) survived on the helper side only. The mutant removes `!ran`, which leaves `ran` declared and not used. On the wrapper path its own build fails and mutago skips it. In the helper's switched source the original branch still reads `ran`, so the type check passed and the one build ran the mutant, which no test detects. #1188 (PR #1203, merged before the flip) adds a second type check: each kept mutant in its own files, unswitched. A mutant that does not compile there is taken out as on the wrapper path. The comparison ran before that fix and was not rerun. The fix is pinned by a unit test with 7a78f12e's shape (`TestTypeCheckRemovesWhatBreaksAlone`).
