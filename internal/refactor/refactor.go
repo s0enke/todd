@@ -105,6 +105,9 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 	return production, tested, err
 }
 
+// keptLines is cycle.KeptLines, swapped by tests for a diff that fails.
+var keptLines = cycle.KeptLines
+
 // unchangedSince judges the tests of file changed since the last green,
 // also in steps todd did not judge (amber), against it (#1187): on the
 // lines of production unchanged since then, moved back there by git's diff
@@ -150,7 +153,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	for _, f := range since.Changed(root) {
 		was, _ := since.File(root, f)
 		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-		kept[f], _ = cycle.KeptLines(f, was, now)
+		kept[f], _ = keptLines(f, was, now)
 		cov = covcache.Kept(cov, f, kept[f])
 	}
 	back := func(mu lang.Mutant) (lang.Mutant, bool) {
