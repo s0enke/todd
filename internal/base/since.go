@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Since is the base a check of the project at root finds its changes
@@ -38,6 +39,15 @@ func Of(l Classifier, root string) cycle.Base {
 	t0, _ := Next(l, Record{}, onDisk(root), Step{})
 	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
 	return t0
+}
+
+// For is the base of a check with c: Of for an edit's check (c.T0, #560),
+// else Since c.Base, a checkpoint's (#562).
+func For(l Classifier, root string, c runner.Config) cycle.Base {
+	if c.T0 {
+		return Of(l, root)
+	}
+	return Since(root, c.Base)
 }
 
 // File is file's content at the last green; an error if it was no
