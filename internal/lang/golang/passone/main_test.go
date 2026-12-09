@@ -13,38 +13,6 @@ import (
 	"time"
 )
 
-// selection turns the plan's tests into a -test.run regex; no tests is every
-// test, whether the plan omitted the field (nil) or gave an empty list.
-func TestSelection(t *testing.T) {
-	if got := selection(nil); got != "" {
-		t.Errorf("nil tests: got %q, want \"\" (all)", got)
-	}
-	if got := selection([]string{}); got != "" {
-		t.Errorf("empty tests: got %q, want \"\" (all)", got)
-	}
-	if got := selection([]string{"TestA", "TestB"}); got != "^(TestA|TestB)$" {
-		t.Errorf("got %q", got)
-	}
-}
-
-// selection takes a data set as todd's units run does (#1148): split at "/",
-// each level its own quoted alternation down to the shallowest name, so
-// TestFoo/case_1 runs that subtest instead of matching no top-level test.
-func TestSelectionDataSets(t *testing.T) {
-	for _, tc := range []struct {
-		tests []string
-		want  string
-	}{
-		{[]string{"TestFoo/case_1"}, "^(TestFoo)$/^(case_1)$"},
-		{[]string{"TestFoo/a.b", "TestBar/c"}, `^(TestBar|TestFoo)$/^(a\.b|c)$`},
-		{[]string{"TestFoo/x", "TestBar"}, "^(TestBar|TestFoo)$"},
-	} {
-		if got := selection(tc.tests); got != tc.want {
-			t.Errorf("selection(%q) = %q; want %q", tc.tests, got, tc.want)
-		}
-	}
-}
-
 // verdict reads a run's outcome from its ProcessState into mutago's
 // categories: a test binary that exited 0 escaped, one that exited non-zero
 // killed, one that todd's limit timed out is timedout (the helper reruns it

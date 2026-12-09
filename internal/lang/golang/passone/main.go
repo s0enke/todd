@@ -13,17 +13,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
 )
 
 // mutant is one entry of the plan todd wrote: the mutant by its 1-based
-// number, the tests to run it against (empty: all), and its limit.
+// number, its tests, the -run patterns it runs by (#1148; empty: all the
+// package's tests), and its limit.
 type mutant struct {
 	N       int      `json:"n"`
 	ID      string   `json:"mutant"`
@@ -106,34 +104,6 @@ type runner struct {
 	typeCheckRemoved func(plan []mutant, pkg string) map[int]bool
 	oneBuild         func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
 	switched         func(m mutant, pkg string) string
-}
-
-// selection is the -test.run regex for tests, empty for all of them. As
-// todd's levelPattern does for a units run (#1148), it splits each name at
-// "/" and gives each level the quoted names any of them has there, down to
-// the shallowest: a data set TestFoo/case_1 runs that subtest.
-func selection(tests []string) string {
-	if len(tests) == 0 {
-		return ""
-	}
-	var levels [][]string
-	for _, t := range tests {
-		levels = append(levels, strings.Split(t, "/"))
-	}
-	depth := len(levels[0])
-	for _, l := range levels {
-		depth = min(depth, len(l))
-	}
-	parts := make([]string, depth)
-	for i := range parts {
-		var names []string
-		for _, l := range levels {
-			names = append(names, regexp.QuoteMeta(l[i]))
-		}
-		slices.Sort(names)
-		parts[i] = "^(" + strings.Join(slices.Compact(names), "|") + ")$"
-	}
-	return strings.Join(parts, "/")
 }
 
 // verdict is mutago's category for a mutant run's outcome: a test binary that
