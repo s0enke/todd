@@ -90,20 +90,17 @@ type outcome struct {
 // whose branch does not compile (#1119), and a problem when it could not run;
 // run leaves the removed mutants out of the report without a build and does not
 // hand them to oneBuild. A nil typeCheck removes none, the pre-#1119 path.
-// typeCheckRemoved is the pre-problem shape of typeCheck, kept until its callers
-// move over. oneBuild switches the remaining mutants into the package and builds
-// it once; it returns the numbers it switched (the rest fall back to their own
-// build) and whether the build failed (every mutant then falls back). A nil
-// oneBuild is the pre-#1118 path: no switch, every mutant built on its own.
-// switched runs one switched mutant against the one build, selected by
-// TODD_MUTANT.
+// oneBuild switches the remaining mutants into the package and builds it once;
+// it returns the numbers it switched (the rest fall back to their own build)
+// and whether the build failed (every mutant then falls back). A nil oneBuild
+// is the pre-#1118 path: no switch, every mutant built on its own. switched
+// runs one switched mutant against the one build, selected by TODD_MUTANT.
 type runner struct {
-	baseline         func(pkg string) string
-	mutant           func(m mutant, e entry, pkg string) string
-	typeCheck        func(plan []mutant, pkg string) (map[int]bool, string)
-	typeCheckRemoved func(plan []mutant, pkg string) map[int]bool
-	oneBuild         func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
-	switched         func(m mutant, pkg string) string
+	baseline  func(pkg string) string
+	mutant    func(m mutant, e entry, pkg string) string
+	typeCheck func(plan []mutant, pkg string) (map[int]bool, string)
+	oneBuild  func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
+	switched  func(m mutant, pkg string) string
 }
 
 // verdict is mutago's category for a mutant run's outcome: a test binary that
@@ -160,11 +157,8 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	var removed map[int]bool
 	var typeCheckProblem string
 	start := time.Now()
-	switch {
-	case rr.typeCheck != nil:
+	if rr.typeCheck != nil {
 		removed, typeCheckProblem = rr.typeCheck(plan, pkg)
-	case rr.typeCheckRemoved != nil:
-		removed = rr.typeCheckRemoved(plan, pkg)
 	}
 	typeCheckMs := time.Since(start).Milliseconds()
 	var buildPlan []mutant
@@ -368,9 +362,6 @@ func realRunner(root string) runner {
 		},
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
 			return typeCheck(root, pkg, plan)
-		},
-		typeCheckRemoved: func(plan []mutant, pkg string) map[int]bool {
-			return removedByTypeCheck(root, pkg, plan)
 		},
 		oneBuild: func(plan []mutant, pkg string) (map[int]bool, bool) {
 			return oneBuild(root, pkg, plan, func(overlay, out string) string {
