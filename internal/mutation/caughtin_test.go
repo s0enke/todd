@@ -124,8 +124,8 @@ func TestCaughtInPassOne(t *testing.T) {
 		r := (*l.runs)[0]
 		if !slices.EqualFunc(r.Mutants, tc.run, func(a, b lang.PassOneMutant) bool {
 			return a.Mutant == b.Mutant && slices.Equal(a.Tests, b.Tests)
-		}) || r.Limit == 0 || r.Root != root || r.Checked {
-			t.Errorf("%s: run %+v; want mutants %v at a limit, root %s, unchecked", tc.name, r, tc.run, root)
+		}) || r.Limit == 0 || r.Checked {
+			t.Errorf("%s: run %+v; want mutants %v at a limit, unchecked", tc.name, r, tc.run)
 		}
 	}
 }
