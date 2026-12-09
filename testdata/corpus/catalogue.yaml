@@ -75,7 +75,7 @@ amber/breaks-passing-test:
     - {kind: edit, does: add the missing import, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
 
 amber/breaks-passing-test-stored:
-  intent: the same deferred deny when the step before T0 already ran the broken test, so its result at T0 is stored (#606, Q88)
+  intent: the same deferred deny when the step before the skip base already ran the broken test, so its result at the skip base is stored (#606, Q88)
   steps:
     - {kind: edit, does: production edit in another package that keeps its test passing while a committed test fails, expect: allow, cause: red, after: red}
     - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
@@ -83,7 +83,7 @@ amber/breaks-passing-test-stored:
     - {kind: edit, does: add the missing import, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
 
 amber/breaks-passing-test-from-green:
-  intent: a green tree is T0 for the steps after an edit that does not build, and a later such step keeps it (#606)
+  intent: a green tree is the skip base for the steps after an edit that does not build, and a later such step keeps it (#606)
   steps:
     - {kind: edit, does: break a passing test and the build of its package on a green tree, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: another edit to that package that still does not build, expect: allow, cause: amber, after: amber/compile-error}
