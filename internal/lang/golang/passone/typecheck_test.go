@@ -90,11 +90,11 @@ func TestTypeCheckPrune(t *testing.T) {
 	})
 }
 
-// removedByTypeCheck reads the plan's overlays, lists the package and prunes
+// typeCheck reads the plan's overlays, lists the package and prunes
 // the mutants whose switched branch does not compile (#1119): over a committed
 // fixture with one broken overlay (a statement swapped for a call to an
 // undefined name) and one clean one, it returns just the broken mutant.
-func TestRemovedByTypeCheck(t *testing.T) {
+func TestTypeCheckRemovesTheBroken(t *testing.T) {
 	orig := "package calc\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
 	broken := "package calc\n\nfunc F() int {\n\tc := 0\n\tnope()\n\treturn c\n}\n"
 	clean := "package calc\n\nfunc F() int {\n\tc := 0\n\tc--\n\treturn c\n}\n"
@@ -108,13 +108,19 @@ func TestRemovedByTypeCheck(t *testing.T) {
 	})
 	t.Chdir(root)
 
-	removed := removedByTypeCheck(root, "calc", []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}})
+	removed := func() map[int]bool {
+		removed, _ := typeCheck(root, "calc", []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}})
+		return removed
+	}()
 
 	if !removed[1] || removed[2] {
 		t.Errorf("removed = %v; want the broken mutant 1 only", removed)
 	}
 
-	if r := removedByTypeCheck(root, "missing", []mutant{{N: 1, ID: "a"}}); len(r) != 0 {
+	if r := func() map[int]bool {
+		removed, _ := typeCheck(root, "missing", []mutant{{N: 1, ID: "a"}})
+		return removed
+	}(); len(r) != 0 {
 		t.Errorf("a package that will not list removed %v; want none", r)
 	}
 }
