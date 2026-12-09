@@ -22,7 +22,8 @@ type Config struct {
 	Deadline        time.Duration // the whole check (#82)
 	Cache           string        // the outcome store's directory (#348); "" = in the user cache dir
 	// PassOne runs each package's pass one through the embedded helper
-	// (#1090) instead of the mutation tool's own run; TODD_PASS_ONE=helper.
+	// (#1090), by default since #1093; TODD_PASS_ONE=wrapper selects the
+	// mutation tool's own run.
 	PassOne bool
 	// Bad names each TODD_* time setting that is no duration; a check
 	// denies at its start (#523).
@@ -96,7 +97,7 @@ func LoadConfig() Config {
 // (#174): TODD_* set the config (empty = default), every other pair goes
 // to each command todd runs.
 func ConfigFrom(kvs []string) Config {
-	c := Config{TestTimeout: 5 * time.Minute, MutationTimeout: 4 * time.Minute, Deadline: 9 * time.Minute}
+	c := Config{TestTimeout: 5 * time.Minute, MutationTimeout: 4 * time.Minute, Deadline: 9 * time.Minute, PassOne: true}
 	for _, kv := range kvs {
 		k, v, _ := strings.Cut(kv, "=")
 		switch k {
@@ -113,7 +114,7 @@ func ConfigFrom(kvs []string) Config {
 		case "TODD_CACHE":
 			c.Cache = v
 		case "TODD_PASS_ONE":
-			c.PassOne = v == "helper"
+			c.PassOne = v != "wrapper"
 		default:
 			c.Env = append(c.Env, kv)
 		}
