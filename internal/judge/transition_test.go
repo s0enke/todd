@@ -124,7 +124,9 @@ func TestBuildBreakReason(t *testing.T) {
 // A build break names the packages whose tests no longer build, from the
 // structured units, in name order (#1132).
 func TestBuildBreakNamesUnbuiltPackages(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{{"example.com/b", "TestAdd"}: true, {"example.com/a", "TestSub"}: true}}
+	before := State{Result: lang.Red, Units: map[[2]string]bool{
+		{"example.com/b", ""}: false, {"example.com/b", "TestAdd"}: true, {"example.com/a", ""}: false, {"example.com/a", "TestSub"}: true,
+	}}
 	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"example.com/b", ""}: false, {"example.com/a", ""}: false}}
 
 	for range 20 {
