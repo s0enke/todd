@@ -91,7 +91,7 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 // it there (#1028): moved back by its changed lines, it runs in the last
 // green's own copy of the tree, built only when one is missed, with no
 // file new since (#1033), through pass one by the last green map's
-// packages (#1148).
+// packages (#1148), and a kill counts once a run alone repeats it (Q89).
 func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 	since := base.Since(root, c.Base)
 	m, _ := base.Map(root) // lastGreenMap had it
@@ -115,8 +115,22 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 		var tree string
 		tree, problem = base.Tree(root, since)
 		defer func() { _ = os.RemoveAll(tree) }()
+		of := func(m lang.Mutant) []lang.Unit { return units[m] }
 		if problem == "" {
-			caught, problem = mutation.ConfirmingIn(l, c, m.Map.Packages, tree, nil)(moved, func(m lang.Mutant) []lang.Unit { return units[m] })
+			caught, problem = mutation.Caught(l, c, m.Map.Packages, tree, nil, moved, of)
+		}
+		if problem == "" {
+			// A kill counts only once a run alone repeats it (#549, Q89).
+			var kills, confirmed []lang.Mutant
+			for i, ok := range caught {
+				if ok {
+					kills = append(kills, moved[i])
+				}
+			}
+			confirmed, problem = mutation.ConfirmLost(l, c, tree, nil, kills, of)
+			for i := range caught {
+				caught[i] = slices.Contains(confirmed, moved[i])
+			}
 		}
 	}
 	was := map[lang.Mutant]bool{}
