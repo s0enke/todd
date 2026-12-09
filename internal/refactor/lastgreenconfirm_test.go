@@ -19,7 +19,7 @@ import (
 type lastGreenKiller struct{ toy.Toy }
 
 func (k lastGreenKiller) PassOneFor(lang.PassOneRun) lang.Language {
-	return lastGreenKillerRun{k.Toy}
+	return lastGreenKillerRun(k)
 }
 
 func (lastGreenKiller) PassOneStats([]byte) lang.PassOneStats { return lang.PassOneStats{} }
