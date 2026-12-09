@@ -295,9 +295,9 @@ func TestRunTypeCheckMs(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}}
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`)}
 	rr := runner{
-		baseline:         func(string) string { return "" },
-		typeCheckRemoved: func([]mutant, string) map[int]bool { time.Sleep(2 * time.Millisecond); return nil },
-		mutant:           func(mutant, entry, string) string { return "escaped" },
+		baseline:  func(string) string { return "" },
+		typeCheck: func([]mutant, string) (map[int]bool, string) { time.Sleep(2 * time.Millisecond); return nil, "" },
+		mutant:    func(mutant, entry, string) string { return "escaped" },
 	}
 
 	rep, problem := run(plan, listing, "calc", 1, rr)
