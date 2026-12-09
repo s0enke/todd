@@ -173,9 +173,26 @@ func baseGreen(l lang.Language, c runner.Config, root string) bool {
 // detects (or no test runs): then it does more than the tests demand.
 func checkRed(l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
-	after, problem := result.State(l, c, root, map[string]string{file: content}, !green)
+	files := map[string]string{file: content}
+	var after judge.State
+	var problem string
+	var broke judge.Verdict
+	if before.Result == lang.Red {
+		// A build the edit fails that stops a test building which passed
+		// before (Q67) is denied at the dirty run: no affected run can undo
+		// it (#1132).
+		after, problem = result.StateUnless(l, c, root, files, func(s judge.State) bool {
+			broke = transition(l, c, root, lang.Production, before, removalSoFar(l, c, root, file, content, s)).Verdict
+			return broke.Cause == "breaks-passing-test"
+		})
+	} else {
+		after, problem = result.State(l, c, root, files, !green)
+	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
+	}
+	if broke.Cause == "breaks-passing-test" {
+		return broke
 	}
 	after = removalSoFar(l, c, root, file, content, after) // a removal goes on (#1003)
 	return judgeAfter(before, after, l, c, root, file, content, green)
