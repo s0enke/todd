@@ -166,6 +166,13 @@ func UnusedAddition(l lang.Language, root, file, content string) bool {
 }
 
 func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language, content string) (string, []string) {
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
+	return EditedTestsFrom(cov, file, root, l, old, content)
+}
+
+// EditedTestsFrom is EditedTests against old, the file before the edit as
+// the caller sees it, e.g. at the last green (#1186), instead of on disk.
+func EditedTestsFrom(cov lang.CoverageMap, file string, root string, l lang.Language, old []byte, content string) (string, []string) {
 	var pkg string
 	for p, dir := range cov.Packages {
 		if dir == filepath.ToSlash(filepath.Dir(file)) || dir == filepath.ToSlash(file) { // a PHP class maps to its file
@@ -173,7 +180,6 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 		}
 	}
 	var tests []string
-	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
 	e, err := Changes(l, old, []byte(content))
 	if err != nil {
 		return pkg, nil // an edit todd cannot read: all of pkg's tests
@@ -211,7 +217,14 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 // ran (#298, #97), by package dir (all its package's tests if the edit changes more
 // than tests: helpers other files may use), and the sources of their files.
 func RanTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
-	pkg, tests := EditedTests(cov, file, root, l, content)
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
+	return RanTargetsFrom(l, root, cov, file, old, content)
+}
+
+// RanTargetsFrom is RanTargets against old, the file before the edit as the
+// caller sees it (EditedTestsFrom, #1186).
+func RanTargetsFrom(l lang.Language, root string, cov lang.CoverageMap, file string, old []byte, content string) (map[string]cycle.Target, map[string]string) {
+	pkg, tests := EditedTestsFrom(cov, file, root, l, old, content)
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
 	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
 		if l.Classify(f) != lang.Production {
