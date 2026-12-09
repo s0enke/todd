@@ -376,8 +376,8 @@ func TestRunRerunsTimeouts(t *testing.T) {
 	}
 }
 
-// A checked run skips the baseline: todd's preamble already built the package,
-// ran its unmutated tests and self-checked the wrapper (#1090), so runnerFor
+// A checked run skips the baseline: todd already ran the tests this run names
+// unmutated and they passed (#1090, #1205), so runnerFor
 // gives a baseline that returns no problem without running the tests. An
 // unchecked run keeps the real baseline, which fails in an empty directory.
 func TestRunnerForChecked(t *testing.T) {
