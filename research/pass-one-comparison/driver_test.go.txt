@@ -40,7 +40,7 @@ func TestPassOneComparison(t *testing.T) {
 		start := time.Now()
 		set, problem := mutation.Set(g, g, c, g.ParseSurvivors, root, pkg, nil, nil)
 		wall := time.Since(start)
-		var survivors []string
+		survivors := []string{}
 		for m := range set {
 			survivors = append(survivors, m.ID+" "+m.File+":"+strconv.Itoa(m.Line)+" "+m.Mutator)
 		}
