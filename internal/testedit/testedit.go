@@ -228,8 +228,8 @@ func RanTargetsFrom(l lang.Language, root string, cov lang.CoverageMap, file str
 	return RanTargetsOf(l, root, cov, pkg, tests)
 }
 
-// RanTargetsOf are the functions that tests of pkg (all of pkg's if none)
-// ran, by package dir, and the sources of their files.
+// RanTargetsOf are the functions that tests of pkg ran, by package dir, and
+// the sources of their files. tests nil: all of pkg's; empty: none (#1158).
 func RanTargetsOf(l lang.Language, root string, cov lang.CoverageMap, pkg string, tests []string) (map[string]cycle.Target, map[string]string) {
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
 	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {

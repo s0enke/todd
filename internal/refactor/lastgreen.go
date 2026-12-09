@@ -64,8 +64,8 @@ func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old
 	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was)
 }
 
-// lostSinceOf is lostSince of the tests of pkg (all of pkg's if none), on
-// the tree with edited set.
+// lostSinceOf is lostSince of the tests of pkg (nil: all of pkg's; empty:
+// none, #1158), on the tree with edited set.
 func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
 	targets, sources := testedit.RanTargetsOf(l, root, cov, pkg, tests)
 	if mutator == nil && len(targets) > 0 {
