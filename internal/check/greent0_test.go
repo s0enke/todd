@@ -45,6 +45,17 @@ func TestGreenEditThatDoesNotBuildWritesT0(t *testing.T) {
 	}
 }
 
+// A production edit on a green tree that builds writes no T0 (#606).
+func TestGreenEditThatBuildsWritesNoT0(t *testing.T) {
+	root := greenProject(t)
+
+	checkEdit(toy.Toy{}, t0Config(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+
+	if _, ok := base.T0(root); ok {
+		t.Error("got a T0; want none")
+	}
+}
+
 // A green tree ends an older T0 (#606): T0 is the green tree before the
 // edit that does not build.
 func TestGreenTreeEndsAnOlderT0(t *testing.T) {
