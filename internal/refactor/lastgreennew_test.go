@@ -1,0 +1,66 @@
+package refactor
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+)
+
+// newFileEdit is toy whose test file edit fails on an empty old file, as
+// Go's does on a missing source.
+type newFileEdit struct{ toy.Toy }
+
+func (k newFileEdit) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
+	if len(old) == 0 {
+		return lang.TestFileEdit{}, errors.New("no package clause")
+	}
+	return k.Toy.TestFileEdit(old, new)
+}
+
+// A test file that was not at the last green is judged against the one on
+// disk (#1186): nothing in it was green, so nothing in it can be weakened
+// against the last green, and its steps were judged one by one. An edit
+// that leaves it as it is names no test, not every test of its package,
+// so no mutant needs a passing test to detect it.
+func TestLastGreenNewFileComparesDisk(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
+	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n"
+	const added = ". ./round.toy\ntest_new() {\n\t[ \"$(round 15)\" = 20 ]\n}\n"
+	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
+	files := map[string]string{"round.toy": round, "round_test.toy": test}
+	root := fixture.Committed(t, files)
+	record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
+	for f, s := range files {
+		record.Files[f], record.Contents[hash(s)] = hash(s), s
+	}
+	if err := base.Save(root, record); err != nil {
+		t.Fatal(err)
+	}
+	if err := covcache.SaveHead(root, covcache.Cache{
+		Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(round), "round_test.toy": hash(test)}},
+		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "new_test.toy"), []byte(added), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := lastGreenOf(newFileEdit{}, nil, headConfig(), root, "new_test.toy", added)
+
+	if got.Cause != "refactor" {
+		t.Errorf("got %+v, want refactor", got)
+	}
+}
