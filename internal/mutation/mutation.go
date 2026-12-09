@@ -67,8 +67,8 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 	c.TestTimeout, green = confirmLimit(l, c, root, files, all, timed, mu)
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
 	done := make([]bool, len(mutants))
-	if po, ok := l.(lang.PassOner); ok && c.PassOne && packages != nil {
-		passOneCaught(l, po, c, packages, root, files, mutants, units, green, out, done)
+	if po, ok := l.(lang.PassOner); ok && c.PassOne && packages != nil && green { // a timing run that is not green leaves each mutant to its own run (#1205)
+		passOneCaught(l, po, c, packages, root, files, mutants, units, out, done)
 	}
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
@@ -105,9 +105,10 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
 // A run that reads logs the helper's stats as Set does (#1169), and a mutant
-// its type check removed does not compile, so it is caught and done. checked
-// is the timing run's green (#1205): the helper then skips its baseline.
-func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, checked bool, out, done []bool) {
+// its type check removed does not compile, so it is caught and done. caughtIn
+// calls it only after a green timing run of the mutants' units, so each run
+// is Checked and the helper skips its baseline (#1205).
+func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
 	for i, m := range mutants {
@@ -119,7 +120,7 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 		}
 	}
 	for dir, is := range groups {
-		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: checked, Mutated: map[string]string{}}
+		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: true, Mutated: map[string]string{}}
 		for _, i := range is {
 			run.Mutated[mutants[i].ID] = srcs[i]
 			var tests []string
