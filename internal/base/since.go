@@ -24,6 +24,15 @@ func Since(root, rev string) cycle.Base {
 	return cycle.Rev(rev)
 }
 
+// Of is the base a check of the project at root finds its changes against:
+// its record or, without one, T0, the tree of this first check, saved as
+// the record (Q86, #560).
+func Of(l Classifier, root string) cycle.Base {
+	r, _ := Next(l, Record{}, onDisk(root), Step{})
+	_ = Save(root, r) // not saved: the next check is a first run again
+	return r
+}
+
 // File is file's content at the last green; an error if it was no
 // production or test file there.
 func (r Record) File(_, file string) ([]byte, error) {
