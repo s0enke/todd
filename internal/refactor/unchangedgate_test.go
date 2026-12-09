@@ -33,8 +33,15 @@ func TestOfGatedLeavesChangedProductionToTheGate(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
+	tests, err := toy.Toy{}.Tests([]byte(test))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(round), "round_test.toy": hash(test)}},
+		Tree: covcache.Tree{
+			Files: map[string]string{"round.toy": hash(round), "round_test.toy": hash(test)},
+			Tests: map[string]covcache.TestFile{"round_test.toy": {Tests: tests}},
+		},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
 			{Package: ".", Test: "test_other", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
