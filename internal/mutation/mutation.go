@@ -243,9 +243,13 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	var selTests []string
 	var selLimit time.Duration
 	var selected bool
+	var cov lang.CoverageMap // the map the picked run carries, if any (#1094)
 	if eligible {
 		shards = [][]string{funcs} // the helper is one run of the whole package, so one store key (#1099)
 		listingMut, selTests, selLimit, selected = passOneSetup(l, mutator, pkg, funcs)
+		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok {
+			cov = cr.CoverageMap()
+		}
 	}
 	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
@@ -258,7 +262,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 				suffix := "pass-one helper"
 				suffix += " " + po.PassOneFingerprint()
 				// A planned run's report is apart from a listing run's (#1094).
-				if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok && cr.CoverageMap().Units != nil {
+				if cov.Units != nil {
 					suffix += " planned"
 				}
 				return append(argv, suffix)
@@ -334,8 +338,8 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		}
 		// A run that carries its map plans each mutant against its own
 		// covering tests (#1094), in place of the listing.
-		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok && cr.CoverageMap().Units != nil {
-			por.Mutants, problem = passOneMutants(l, c, root, files, pkg, listed, cr.CoverageMap(), por.Tests)
+		if cov.Units != nil {
+			por.Mutants, problem = passOneMutants(l, c, root, files, pkg, listed, cov, por.Tests)
 			if problem != "" {
 				return nil, problem
 			}
