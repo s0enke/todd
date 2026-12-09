@@ -200,6 +200,10 @@ func (preparingPassOneResolver) Prepare([]byte) (func([]string) []string, time.D
 	return func(argv []string) []string { return argv }, time.Second, nil
 }
 
+func (preparingPassOneResolver) Times([]byte) (time.Duration, time.Duration, error) {
+	return time.Second, time.Second, nil
+}
+
 func (p preparingPassOneResolver) PassOne([]byte, time.Duration, string, map[string]string, bool) lang.Language {
 	return p.helper
 }

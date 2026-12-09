@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // mutago is the pinned mutation tool (#124). It needs Go >= 1.26.6
@@ -283,17 +282,22 @@ func (Go) Rerun(argv []string, id string) []string {
 }
 
 // Planned is the run's argv planned in one place (#400): a rerun of one
-// mutant (Rerun) and, after the preamble, its prepared form (Prepare), so
-// mutation composes neither. #754 made the order of the two irrelevant
-// (both limits are Q84's rule). Debt: run.Prepared is parsed twice, in
-// Prepare and here.
+// mutant (Rerun) and, after the preamble, the limit core gives it (#1136)
+// for both a timed 0 and a rerun's alone, with the self-check skipped;
+// todd's own limit stays. mutation composes neither.
 func (g Go) Planned(argv []string, run lang.MutationRun) []string {
 	if run.Mutant != "" {
 		argv = g.Rerun(argv, run.Mutant)
 	}
-	if run.Prepared != nil {
-		prepared, _, _ := g.Prepare(run.Prepared) // validated by Prepare
-		argv = prepared(argv)
+	if run.Limit != 0 {
+		out := withMode(argv, "--todd-checked")
+		for i, a := range out {
+			switch a {
+			case "--todd-limit=0", "--todd-limit=alone":
+				out[i] = fmt.Sprintf("--todd-limit=%d", int(run.Limit.Seconds()))
+			}
+		}
+		return out
 	}
 	return argv
 }
@@ -304,28 +308,15 @@ func (Go) Preamble(argv []string) ([]string, string) {
 	return withMode(argv, "--todd-prepare"), ".todd-preamble.json"
 }
 
-// Prepare reads .todd-preamble.json (#974): a prepared run takes the limit
-// from Q84's rule of the tests' time, for both a timed 0 and a rerun's
-// alone (#754), and skips the self-check; todd's own limit stays.
-func (Go) Prepare(data []byte) (prepared func([]string) []string, tests time.Duration, err error) {
+// Times reads .todd-preamble.json (#1136): timed is the unmutated tests'
+// timed run, own the preamble's own time.
+func (Go) Times(data []byte) (timed, own time.Duration, err error) {
 	var p struct {
 		TestNs int64 `json:"test_ns"`
 		Ns     int64
 	}
-	if err = json.Unmarshal(data, &p); err != nil {
-		return nil, tests, err
-	}
-	limit := int(runner.Limit(time.Duration(p.TestNs)).Seconds())
-	return func(argv []string) []string {
-		out := withMode(argv, "--todd-checked")
-		for i, a := range out {
-			switch a {
-			case "--todd-limit=0", "--todd-limit=alone":
-				out[i] = fmt.Sprintf("--todd-limit=%d", limit)
-			}
-		}
-		return out
-	}, time.Duration(p.Ns), nil
+	err = json.Unmarshal(data, &p)
+	return time.Duration(p.TestNs), time.Duration(p.Ns), err
 }
 
 // withMode is argv with mode after its --todd-run= argument, mutagoRun's

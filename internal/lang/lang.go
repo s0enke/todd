@@ -209,8 +209,9 @@ type Partitioner interface {
 // it reruns one mutant alone, and the preamble's file to prepare it. An
 // adapter's Planned turns the base argv into the planned one.
 type MutationRun struct {
-	Mutant   string // "": every mutant; else only this one, alone (Q77)
-	Prepared []byte // the preamble's file (Preparer); nil: none ran
+	Mutant   string        // "": every mutant; else only this one, alone (Q77)
+	Prepared []byte        // the preamble's file (Preparer); nil: none ran
+	Limit    time.Duration // after a preamble, each mutant's limit core computed (Q84, #1136); 0: none given
 }
 
 // Planner is an adapter that plans a mutation run's argv in one place
@@ -229,10 +230,11 @@ type Preparer interface {
 	// Preamble is the argv of the preamble of the mutation run argv, and
 	// the file it leaves in the run's dir.
 	Preamble(argv []string) (preamble []string, file string)
-	// Prepare reads that file: prepared turns a mutation run argv, or a
-	// rerun's (Rerun), into one that runs after the preamble; tests is the
-	// time the preamble's own tests took.
-	Prepare(file []byte) (prepared func(argv []string) []string, tests time.Duration, err error)
+	// Times reads that file (#1136): timed is the unmutated tests' timed
+	// run, which core turns into the prepared runs' limit by Q84's rule, and
+	// own the preamble's own time. Planned, given that limit, turns a mutation
+	// run argv, or a rerun's (Rerun), into one that runs after the preamble.
+	Times(file []byte) (timed, own time.Duration, err error)
 }
 
 // CrossTester is an adapter whose mutation run of a package can run tests
