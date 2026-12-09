@@ -14,10 +14,10 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// sinceT0 keeps T0 for v, the verdict of a step: a step that skipped its
+// sinceSkipBase keeps T0 for v, the verdict of a step: a step that skipped its
 // affected run writes it, unless there is one; an allowed step that ran them
 // is denied for a test broken since T0, or drops it (#606, Q119).
-func sinceT0(l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
+func sinceSkipBase(l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
 	if skipped {
 		if err := base.Skipped(l, root); err != nil {
 			return judge.Denied("todd-error", "todd could not write T0, the tree before this step ("+err.Error()+")")
@@ -27,30 +27,30 @@ func sinceT0(l lang.Language, c runner.Config, root string, files map[string]str
 	if v.Verdict != "allow" {
 		return v
 	}
-	if broke, ok := brokenSinceT0(l, c, root, files, after); ok {
+	if broke, ok := brokenSinceSkipBase(l, c, root, files, after); ok {
 		return broke
 	}
 	base.Checked(root)
 	return v
 }
 
-// brokenSinceT0 judges a step whose tests ran after steps that ended at
+// brokenSinceSkipBase judges a step whose tests ran after steps that ended at
 // their dirty run (#606, Q119): a unit that fails after it, passed at T0
 // and whose test is unchanged since T0 was broken by the edits since. The
 // units with no stored result at T0 (Q88) run in T0's tree. ok is false
 // when none broke.
-func brokenSinceT0(l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
-	t0, ok := base.T0(root)
+func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
+	sb, ok := base.SkipBase(root)
 	if !ok {
 		return v, false
 	}
-	edited := t0.Changed(root)
+	edited := sb.Changed(root)
 	for f := range files {
 		edited = append(edited, f)
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	changed := result.DirtyTests(l, root, t0, files)
+	changed := result.DirtyTests(l, root, sb, files)
 	var failing []lang.Unit
 	for u, passed := range after.Units {
 		if !passed && !slices.Contains(changed, u[1]) && !(after.Deletion && (u[1] == "" || after.RanDeleted[u])) { // a removal's are its own, unbuilt packages too (#1000)
@@ -60,14 +60,14 @@ func brokenSinceT0(l lang.Language, c runner.Config, root string, files map[stri
 	if len(failing) == 0 {
 		return v, false
 	}
-	shadow, problem := base.Tree(root, t0)
+	shadow, problem := base.Tree(root, sb)
 	if problem != "" {
 		return judge.Denied("todd-error", problem), true
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	at := map[string]string{} // T0's tree in the store's key: root with these set
-	for _, f := range t0.Changed(root) {
-		b, _ := t0.File(root, f) // a file new since T0: empty
+	for _, f := range sb.Changed(root) {
+		b, _ := sb.File(root, f) // a file new since T0: empty
 		at[f] = string(b)
 	}
 	start := time.Now()

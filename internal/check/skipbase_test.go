@@ -23,8 +23,8 @@ func (unrunnable) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []s
 	return []string{"/todd-no-such-command"}
 }
 
-// withT0 is a project whose T0 is its committed tree (#606).
-func withT0(t *testing.T) string {
+// withSkipBase is a project whose T0 is its committed tree (#606).
+func withSkipBase(t *testing.T) string {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
@@ -37,7 +37,7 @@ func withT0(t *testing.T) string {
 	return root
 }
 
-func t0Config() runner.Config {
+func skipBaseConfig() runner.Config {
 	c := runner.LoadConfig()
 	c.TestTimeout = 10 * time.Second
 	c.Base = "HEAD"
@@ -51,39 +51,39 @@ var (
 	wantBroken = "test_add passed before the edits to calc.toy, more.toy: if intended, change test_add first so it expects the new behaviour"
 )
 
-// editedSinceT0 changes calc.toy and more.toy on disk after T0.
-func editedSinceT0(t *testing.T, root string) {
+// editedSinceSkipBase changes calc.toy and more.toy on disk after T0.
+func editedSinceSkipBase(t *testing.T, root string) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), subtracts["calc.toy"])
 	fixture.WriteFile(t, filepath.Join(root, "more.toy"), "mul() {\n\techo $(($1 / $2))\n}\n")
 }
 
 // With no unit failing after the step, none broke since T0 (#606).
-func TestNothingBrokenSinceT0WhenAllPass(t *testing.T) {
-	root := withT0(t)
+func TestNothingBrokenSinceSkipBaseWhenAllPass(t *testing.T) {
+	root := withSkipBase(t)
 
-	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addPasses); ok {
+	if v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addPasses); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
 
 // A run in T0's tree that cannot start is a todd-error (#606).
-func TestT0RunThatCannotStartIsAToddError(t *testing.T) {
-	root := withT0(t)
+func TestSkipBaseRunThatCannotStartIsAToddError(t *testing.T) {
+	root := withSkipBase(t)
 
-	v, ok := brokenSinceT0(unrunnable{}, t0Config(), root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(unrunnable{}, skipBaseConfig(), root, subtracts, addFails)
 	if !ok || v.Cause != "todd-error" {
 		t.Errorf("got %+v, %v; want a todd-error", v, ok)
 	}
 }
 
 // A T0 tree that cannot be copied is a todd-error (#606).
-func TestT0TreeThatCannotBeCopiedIsAToddError(t *testing.T) {
-	root := withT0(t)
+func TestSkipBaseTreeThatCannotBeCopiedIsAToddError(t *testing.T) {
+	root := withSkipBase(t)
 	if err := os.RemoveAll(root); err != nil {
 		t.Fatal(err)
 	}
 
-	v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
 	if !ok || v.Cause != "todd-error" {
 		t.Errorf("got %+v, %v; want a todd-error", v, ok)
 	}
@@ -92,28 +92,28 @@ func TestT0TreeThatCannotBeCopiedIsAToddError(t *testing.T) {
 // A unit that fails after the step and passed at T0 is denied, naming each
 // file edited since T0 once, in order, the step's too (#606, Q119); its
 // run at T0 writes a metrics line.
-func TestBrokenSinceT0NamesTheEdits(t *testing.T) {
-	root := withT0(t)
-	editedSinceT0(t, root)
-	c := t0Config()
+func TestBrokenSinceSkipBaseNamesTheEdits(t *testing.T) {
+	root := withSkipBase(t)
+	editedSinceSkipBase(t, root)
+	c := skipBaseConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v, ok := brokenSinceT0(toy.Toy{}, c, root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(toy.Toy{}, c, root, subtracts, addFails)
 
 	if !ok || v.Cause != "breaks-passing-test" || v.Reason != wantBroken {
 		t.Errorf("got %+v, %v; want breaks-passing-test: %s", v, ok, wantBroken)
 	}
-	if !loggedT0Run(t, c.Metrics, 1) {
+	if !loggedSkipBaseRun(t, c.Metrics, 1) {
 		t.Error("no t0 run metrics line for 1 unit")
 	}
 }
 
 // The deny names the step's own file among those edited since T0 (#606).
-func TestBrokenSinceT0NamesTheStepsFile(t *testing.T) {
-	root := withT0(t)
+func TestBrokenSinceSkipBaseNamesTheStepsFile(t *testing.T) {
+	root := withSkipBase(t)
 	fixture.WriteFile(t, filepath.Join(root, "more.toy"), "mul() {\n\techo $(($1 / $2))\n}\n")
 
-	v, _ := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails)
+	v, _ := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
 
 	if v.Reason != wantBroken {
 		t.Errorf("got %+v; want %s", v, wantBroken)
@@ -137,19 +137,19 @@ func (k unitsSeen) UnitsCommand(limit func([]lang.Unit) time.Duration, units []l
 }
 
 // A unit runs at T0 in its own package (#606).
-func TestT0RunsTheUnitInItsPackage(t *testing.T) {
-	root := withT0(t)
+func TestSkipBaseRunsTheUnitInItsPackage(t *testing.T) {
+	root := withSkipBase(t)
 	k := unitsSeen{seen: filepath.Join(t.TempDir(), "seen")}
 
-	brokenSinceT0(k, t0Config(), root, subtracts, addFails)
+	brokenSinceSkipBase(k, skipBaseConfig(), root, subtracts, addFails)
 
 	if b, _ := os.ReadFile(k.seen); string(b) != "." {
 		t.Errorf("ran units of packages %q; want .", b)
 	}
 }
 
-// loggedT0Run says whether metrics has a t0 run line for units units.
-func loggedT0Run(t *testing.T, metrics string, units float64) bool {
+// loggedSkipBaseRun says whether metrics has a t0 run line for units units.
+func loggedSkipBaseRun(t *testing.T, metrics string, units float64) bool {
 	f, err := os.Open(metrics)
 	if err != nil {
 		t.Fatal(err)
@@ -168,11 +168,11 @@ func loggedT0Run(t *testing.T, metrics string, units float64) bool {
 }
 
 // A failing unit whose test changed since T0 is no test broken (#606).
-func TestChangedTestIsNotBrokenSinceT0(t *testing.T) {
-	root := withT0(t)
+func TestChangedTestIsNotBrokenSinceSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
 
-	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, files, addFails); ok {
+	if v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, files, addFails); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
@@ -185,12 +185,12 @@ func (storedToy) Fingerprint() []string { return []string{"echo", "toy"} }
 // The results of the run at T0 are stored under T0's tree (#606), so the
 // tree as it is now has none of them.
 func TestT0ResultsAreStoredUnderT0(t *testing.T) {
-	root := withT0(t)
-	editedSinceT0(t, root)
-	c := t0Config()
+	root := withSkipBase(t)
+	editedSinceSkipBase(t, root)
+	c := skipBaseConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
-	if _, ok := brokenSinceT0(storedToy{}, c, root, subtracts, addFails); !ok {
+	if _, ok := brokenSinceSkipBase(storedToy{}, c, root, subtracts, addFails); !ok {
 		t.Fatal("test_add not broken since T0")
 	}
 
@@ -203,44 +203,44 @@ func TestT0ResultsAreStoredUnderT0(t *testing.T) {
 
 // A unit that a removal broke, having run the lines it deleted, is the
 // removal's (#1000), no test broken since T0 (#606).
-func TestRemovalsUnitIsNotBrokenSinceT0(t *testing.T) {
-	root := withT0(t)
+func TestRemovalsUnitIsNotBrokenSinceSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
 
-	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, removal); ok {
+	if v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
 
 // A unit that ran lines an edit changed, which is no removal, is judged
 // since T0 (#606).
-func TestRanChangedLinesWithoutRemovalIsJudgedSinceT0(t *testing.T) {
-	root := withT0(t)
+func TestRanChangedLinesWithoutRemovalIsJudgedSinceSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	edit := judge.State{Result: lang.Red, Units: addFails.Units, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
 
-	if _, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, edit); !ok {
+	if _, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, edit); !ok {
 		t.Error("test_add not broken since T0")
 	}
 }
 
 // A unit that a removal broke without running the lines it deleted is
 // judged since T0 (#606).
-func TestRemovalBreakingAnotherUnitIsJudgedSinceT0(t *testing.T) {
-	root := withT0(t)
+func TestRemovalBreakingAnotherUnitIsJudgedSinceSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{}}
 
-	if _, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, removal); !ok {
+	if _, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, removal); !ok {
 		t.Error("test_add not broken since T0")
 	}
 }
 
 // A package whose tests a removal stops building is the removal's
 // (#1000), no test broken since T0 (#606).
-func TestRemovalsUnbuiltPackageIsNotBrokenSinceT0(t *testing.T) {
-	root := withT0(t)
+func TestRemovalsUnbuiltPackageIsNotBrokenSinceSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: map[[2]string]bool{{".", ""}: false}, Deletion: true, RanDeleted: map[[2]string]bool{}}
 
-	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, removal); ok {
+	if v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
@@ -256,56 +256,56 @@ func TestFailingAtT0IsNotBrokenSinceT0(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails); ok {
+	if v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
 
 // A step that ended at its dirty run writes T0 when there is none, and
 // keeps its verdict (#606).
-func TestSkippedStepWritesT0(t *testing.T) {
+func TestSkippedStepWritesSkipBase(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": subtracts["calc.toy"]})
 	amber := judge.Allowed("amber", judge.State{Result: lang.Amber, Cause: "compile-error"})
 
-	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, judge.State{}, true, amber)
+	got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, judge.State{}, true, amber)
 
-	if _, ok := base.T0(root); got != amber || !ok {
+	if _, ok := base.SkipBase(root); got != amber || !ok {
 		t.Errorf("got %+v, T0 %v; want the step's allow and a T0", got, ok)
 	}
 }
 
 // A step that ended at its dirty run and cannot write T0 is a todd-error
 // (#606): a later step would miss a test it broke.
-func TestSkippedStepThatCannotWriteT0IsAToddError(t *testing.T) {
+func TestSkippedStepThatCannotWriteSkipBaseIsAToddError(t *testing.T) {
 	cache := filepath.Join(t.TempDir(), "cache")
 	fixture.WriteFile(t, cache, "a file, not a dir")
 	t.Setenv("XDG_CACHE_HOME", cache)
 	root := fixture.Committed(t, map[string]string{"calc.toy": subtracts["calc.toy"]})
 	amber := judge.Allowed("amber", judge.State{Result: lang.Amber, Cause: "compile-error"})
 
-	if got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, judge.State{}, true, amber); got.Cause != "todd-error" {
+	if got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, judge.State{}, true, amber); got.Cause != "todd-error" {
 		t.Errorf("got %+v; want a todd-error", got)
 	}
 }
 
 // A step that ended at its dirty run judges nothing since T0 (#606): its
 // tests did not run.
-func TestSkippedStepJudgesNothingSinceT0(t *testing.T) {
-	root := withT0(t)
+func TestSkippedStepJudgesNothingSinceSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	amber := judge.Allowed("amber", addFails)
 
-	if got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails, true, amber); got != amber {
+	if got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, true, amber); got != amber {
 		t.Errorf("got %+v; want the step's allow", got)
 	}
 }
 
 // An allowed step that ran its tests is denied for a test broken since T0
 // (#606).
-func TestAllowedStepDeniedForATestBrokenSinceT0(t *testing.T) {
-	root := withT0(t)
+func TestAllowedStepDeniedForATestBrokenSinceSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 
-	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails, false, judge.Allowed("red", addFails))
+	got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, false, judge.Allowed("red", addFails))
 
 	if got.Cause != "breaks-passing-test" {
 		t.Errorf("got %+v; want breaks-passing-test", got)
@@ -313,25 +313,25 @@ func TestAllowedStepDeniedForATestBrokenSinceT0(t *testing.T) {
 }
 
 // A step that is denied keeps its verdict and T0 (#606).
-func TestDeniedStepKeepsT0(t *testing.T) {
-	root := withT0(t)
+func TestDeniedStepKeepsSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	denied := judge.Denied("weakened", "a test lost a mutant")
 
-	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addFails, false, denied)
+	got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, false, denied)
 
-	if _, ok := base.T0(root); got != denied || !ok {
+	if _, ok := base.SkipBase(root); got != denied || !ok {
 		t.Errorf("got %+v, T0 %v; want the step's deny and T0 kept", got, ok)
 	}
 }
 
 // An allowed step that ran its tests and broke none drops T0 (#606).
-func TestCheckedStepDropsT0(t *testing.T) {
-	root := withT0(t)
+func TestCheckedStepDropsSkipBase(t *testing.T) {
+	root := withSkipBase(t)
 	allowed := judge.Allowed("green", addPasses)
 
-	got := sinceT0(toy.Toy{}, t0Config(), root, subtracts, addPasses, false, allowed)
+	got := sinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addPasses, false, allowed)
 
-	if _, ok := base.T0(root); got != allowed || ok {
+	if _, ok := base.SkipBase(root); got != allowed || ok {
 		t.Errorf("got %+v, T0 %v; want the step's allow and no T0", got, ok)
 	}
 }

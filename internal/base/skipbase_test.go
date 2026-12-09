@@ -11,10 +11,10 @@ import (
 // The first step since the last full check that ends at its dirty run
 // writes its tree as T0, with each code file's content; a later such step
 // keeps it, and a full check drops it (#606).
-func TestT0(t *testing.T) {
+func TestSkipBase(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
-	if _, ok := T0(root); ok {
+	if _, ok := SkipBase(root); ok {
 		t.Fatal("a T0 before any step that skipped its affected run")
 	}
 
@@ -22,13 +22,13 @@ func TestT0(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 	Skipped(toy.Toy{}, root)
 
-	r, ok := T0(root)
+	r, ok := SkipBase(root)
 	got, err := r.File(root, "calc.toy")
 	if !ok || err != nil || string(got) != add {
 		t.Errorf("T0's calc.toy: %q, %v, %v; want the first skip's", got, ok, err)
 	}
 	Checked(root)
-	if _, ok := T0(root); ok {
+	if _, ok := SkipBase(root); ok {
 		t.Error("a T0 after a full check")
 	}
 }

@@ -206,10 +206,10 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 		return broke
 	}
 	if skipped { // the rerun of the tree before waits for T0 (Q119)
-		return sinceT0(l, c, root, files, after, true, judge.Allowed("amber", after))
+		return sinceSkipBase(l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
 	after = removalSoFar(l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceT0(l, c, root, files, after, false, judgeAfter(before, after, l, c, root, file, content, green))
+	return sinceSkipBase(l, c, root, files, after, false, judgeAfter(before, after, l, c, root, file, content, green))
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

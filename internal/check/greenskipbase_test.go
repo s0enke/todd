@@ -20,9 +20,9 @@ func greenProject(t *testing.T) string {
 	})
 }
 
-// t0Calc is calc.toy in root's T0; ok is false without a T0.
-func t0Calc(t *testing.T, root string) (string, bool) {
-	r, ok := base.T0(root)
+// skipBaseCalc is calc.toy in root's T0; ok is false without a T0.
+func skipBaseCalc(t *testing.T, root string) (string, bool) {
+	r, ok := base.SkipBase(root)
 	if !ok {
 		return "", false
 	}
@@ -35,30 +35,30 @@ func t0Calc(t *testing.T, root string) (string, bool) {
 
 // A production edit on a green tree that does not build is allowed amber
 // and writes T0, the green tree (#606, Q119).
-func TestGreenEditThatDoesNotBuildWritesT0(t *testing.T) {
+func TestGreenEditThatDoesNotBuildWritesSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(toy.Toy{}, t0Config(), root, "calc.toy", "add() {\n")
+	v := checkEdit(toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
-	if got, ok := t0Calc(t, root); v.Cause != "amber" || !ok || got != greenAdd {
+	if got, ok := skipBaseCalc(t, root); v.Cause != "amber" || !ok || got != greenAdd {
 		t.Errorf("got %+v, T0's calc.toy %q, %v; want amber and the green calc.toy", v, got, ok)
 	}
 }
 
 // A production edit on a green tree that builds writes no T0 (#606).
-func TestGreenEditThatBuildsWritesNoT0(t *testing.T) {
+func TestGreenEditThatBuildsWritesNoSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(toy.Toy{}, t0Config(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	v := checkEdit(toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
-	if _, ok := base.T0(root); v.Verdict != "allow" || ok {
+	if _, ok := base.SkipBase(root); v.Verdict != "allow" || ok {
 		t.Errorf("got %+v, a T0 %v; want allowed and none", v, ok)
 	}
 }
 
 // A green tree ends an older T0 (#606): T0 is the green tree before the
 // edit that does not build.
-func TestGreenTreeEndsAnOlderT0(t *testing.T) {
+func TestGreenTreeEndsAnOlderSkipBase(t *testing.T) {
 	root := greenProject(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 	if err := base.Skipped(toy.Toy{}, root); err != nil {
@@ -66,9 +66,9 @@ func TestGreenTreeEndsAnOlderT0(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), greenAdd)
 
-	checkEdit(toy.Toy{}, t0Config(), root, "calc.toy", "add() {\n")
+	checkEdit(toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
-	if got, _ := t0Calc(t, root); got != greenAdd {
+	if got, _ := skipBaseCalc(t, root); got != greenAdd {
 		t.Errorf("T0's calc.toy %q; want the green tree's", got)
 	}
 }
