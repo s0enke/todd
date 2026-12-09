@@ -2,6 +2,8 @@ package main
 
 import (
 	"go/ast"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -154,7 +156,11 @@ func TestTypeCheckRemovesWhatBreaksAlone(t *testing.T) {
 // a package gc rejects.
 func TestBrokenOwnBaseline(t *testing.T) {
 	src := "package calc\n\nvar bad = undefined\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
-	pl := &pkgList{importPath: "calc", dir: t.TempDir(), goFiles: []string{"calc.go"}, exports: map[string]string{}}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "calc.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl := &pkgList{importPath: "calc", dir: dir, goFiles: []string{"calc.go"}, exports: map[string]string{}}
 
 	broken := brokenOwn(pl, map[int]map[string]string{1: {"calc.go": strings.Replace(src, "c++", "c--", 1)}})
 
