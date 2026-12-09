@@ -64,7 +64,9 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		// the lines the edit deletes. A new file has none to delete.
 		m, _ := base.Map(root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		return judgeAfter(before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		v := judgeAfter(before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		base.Checked(root) // a green tree ends T0 (#606)
+		return sinceT0(l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
 	}
 	return checkRed(l, c, root, file, content, before)
 }
