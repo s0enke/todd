@@ -3,13 +3,12 @@ package lang
 import "time"
 
 // PassOneRun is what todd decides for a pass-one run of a package through the
-// embedded helper (#1090, #1118): the mutants its Listing lists, each timed
-// against T0 (Q84's limit), with the production in Files (or read from Root for
-// a file Files omits) to mutate, and Checked set when todd's preamble already
-// built the package, ran its tests and self-checked the wrapper. Tests and
-// Limit carry a test selection (#1102, #497): each mutant runs against only
-// Tests, each stopped after Limit; a zero Limit means no selection, so the
-// helper runs all the package's tests at T0's limit. Mutants, set with Listing
+// embedded helper (#1090, #1118): the mutants its Listing lists, with the
+// production in Files (or read from Root for a file Files omits) to mutate, and
+// Checked set when todd's preamble already built the package, ran its tests and
+// self-checked the wrapper. Each mutant runs against Tests (nil: all the
+// package's tests), stopped after Limit, which core always sets: Q84's limit
+// for the preamble's T0, or a selection's (#1102, #497, #1135). Mutants, set with Listing
 // left nil, are the run's mutants, each against its own tests at Limit (#1148):
 // mutant i's verdict is entry i's.
 type PassOneRun struct {

@@ -11,11 +11,11 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// PassOneFor builds the pass-one helper from a lang.PassOneRun (#1118): a run
-// that carries a selection (a non-zero limit) gives every plan entry the run's
-// tests and limit, with the -run patterns todd's units run of those tests
-// takes (#1148); a run without one keeps all the package's tests at Q84's
-// limit for T0, with no patterns.
+// PassOneFor builds the pass-one helper from a lang.PassOneRun (#1118): every
+// plan entry gets the run's tests and limit, with the -run patterns todd's
+// units run of those tests takes (#1148); a run without tests keeps all the
+// package's tests, with no patterns. The limit is the run's alone, never one
+// derived from T0 (#1135).
 func TestPassOneFor(t *testing.T) {
 	listing := []byte(`{"killed":[` +
 		`{"ID":"m1","Diff":"d1","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":3,"MutatorName":"arithmetic/base"}},` +
@@ -33,7 +33,8 @@ func TestPassOneFor(t *testing.T) {
 		wantRuns  []string
 	}{
 		{"a selection", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true, Tests: []string{"TestX"}, Limit: 5 * time.Second}, [][]string{{"TestX"}, {"TestX"}}, 5 * time.Second, []string{"^(TestX)$"}},
-		{"no selection", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true}, [][]string{nil, nil}, runner.Limit(2 * time.Second), nil},
+		{"no selection", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true, Limit: runner.Limit(9 * time.Second)}, [][]string{nil, nil}, runner.Limit(9 * time.Second), nil},
+		{"no limit", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true}, [][]string{nil, nil}, 0, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fm := Go{}.PassOneFor(c.run).(filesMutator).MutationFiles("calc", nil)

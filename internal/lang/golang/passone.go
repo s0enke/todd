@@ -14,7 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // passOneHelper is the embedded source of todd's pass-one helper (#1090),
@@ -85,27 +84,22 @@ type passOne struct {
 	checked bool
 	tests   []string      // the selected tests, nil for all the package's
 	testsOf [][]string    // each mutant's own tests (#1148), in place of tests
-	limit   time.Duration // the per-mutant limit: Q84's for t0, or the selection's
+	limit   time.Duration // the per-mutant limit core sends (#1135)
 }
 
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
-// run.Listing, each timed against Q84's limit for run.T0, with the production
-// in run.Files (or read from run.Root for a file run.Files omits) to mutate,
-// and run.Checked set when todd's preamble already built the package, ran its
-// tests and self-checked the wrapper (#1090). A run that carries a selection
-// (a non-zero run.Limit) runs each mutant against only run.Tests, each stopped
-// after run.Limit (#1102, #497), in place of all the package's tests at Q84's
-// limit for run.T0. A run that carries run.Mutants, with run.Listing left nil,
-// lists those mutants in the order given, each planned against its own Tests
-// at run.Limit (#1148).
+// run.Listing, with the production in run.Files (or read from run.Root for a
+// file run.Files omits) to mutate, and run.Checked set when todd's preamble
+// already built the package, ran its tests and self-checked the wrapper
+// (#1090). Each mutant runs against run.Tests (nil: all the package's tests),
+// stopped after run.Limit, the limit core sends (#1102, #497, #1135). A run
+// that carries run.Mutants, with run.Listing left nil, lists those mutants in
+// the order given, each planned against its own Tests at run.Limit (#1148).
 func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	mutants, _ := g.ParseMutation(run.Listing)
 	var r struct{ Killed []json.RawMessage }
 	_ = json.Unmarshal(run.Listing, &r)
-	p := passOne{Language: g, mutants: mutants, entries: r.Killed, limit: runner.Limit(run.T0), root: run.Root, files: run.Files, checked: run.Checked}
-	if run.Limit != 0 {
-		p.tests, p.limit = run.Tests, run.Limit
-	}
+	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, root: run.Root, files: run.Files, checked: run.Checked}
 	for _, pm := range run.Mutants {
 		var e entry
 		e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
