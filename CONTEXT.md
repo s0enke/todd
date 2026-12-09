@@ -43,7 +43,6 @@ _Avoid_: HEAD, last commit, baseline, cycle start
 **Skip base**:
 The tree before the first production edit since the last full check that was allowed at its dirty run, its tests not building (Q119). The next production edit that runs the tests judges, against it, every failing test unchanged since. That edit's allow, or a green tree, drops it. In code: `base.SkipBase`.
 _Avoid_: T0 (that is **Last green**'s stand-in), baseline, amber start
-_Avoid_: baseline, amber start
 
 **Refactor step**:
 A step that keeps the tests green before and after and changes only test code or only production code.
