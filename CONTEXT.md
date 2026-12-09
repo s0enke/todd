@@ -40,6 +40,10 @@ _Avoid_: gate run, commit check
 The last tree a verdict found green after judging every change since the last green before it. A commit is not a last green, nor is a green no verdict saw. Before there is one, T0 stands in: the tree before the first transition todd judged. Everything changed since the last green is what the next green verdict judges, including changes no transition made. Code from before T0 is never judged.
 _Avoid_: HEAD, last commit, baseline, cycle start
 
+**Skip base**:
+The tree before the first production edit since the last full check that was allowed at its dirty run, its tests not building (Q119). The next production edit that runs the tests judges, against it, every failing test unchanged since. That edit's allow, or a green tree, drops it. In code: `base.SkipBase`.
+_Avoid_: T0 (that is **Last green**'s stand-in), baseline, amber start
+
 **Refactor step**:
 A step that keeps the tests green before and after and changes only test code or only production code.
 _Avoid_: cleanup, refactoring phase (todd never declares phases)

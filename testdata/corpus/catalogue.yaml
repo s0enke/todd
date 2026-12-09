@@ -68,10 +68,26 @@ amber/clean-panic-unseen:
     - {kind: edit, does: implement it, expect: allow, cause: red, after: amber/panic}
 
 amber/breaks-passing-test:
-  intent: a production edit on an amber tree that breaks a passing test in another package is denied (#222)
+  intent: a production edit on an amber tree that breaks a passing test in another package is denied at the first step that builds (#222, #606)
   steps:
     - {kind: edit, does: use a package without importing it while a committed test fails, expect: allow, cause: red, after: amber/compile-error}
-    - {kind: edit, does: production edit in another package that breaks its passing test, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+    - {kind: edit, does: production edit in another package that breaks its passing test while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+
+amber/breaks-passing-test-stored:
+  intent: the same deferred deny when the step before the skip base already ran the broken test, so its result at the skip base is stored (#606, Q88)
+  steps:
+    - {kind: edit, does: production edit in another package that keeps its test passing while a committed test fails, expect: allow, cause: red, after: red}
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: break the other package's passing test while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+
+amber/breaks-passing-test-from-green:
+  intent: a green tree is the skip base for the steps after an edit that does not build, and a later such step keeps it (#606)
+  steps:
+    - {kind: edit, does: break a passing test and the build of its package on a green tree, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: another edit to that package that still does not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: make the package build, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
 
 amber/fix-step-by-step:
   intent: tests whose package did not build have no passed-before, so the broken package is fixed in steps (#222)

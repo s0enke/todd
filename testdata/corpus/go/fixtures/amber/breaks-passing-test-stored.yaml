@@ -1,0 +1,39 @@
+base: calc
+files:
+  calc_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+  geo/geo.go: |
+    package geo
+
+    func Area(w, h int) int { return w * h }
+  geo/geo_test.go: |
+    package geo
+
+    import "testing"
+
+    func TestArea(t *testing.T) {
+    	if Area(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+steps:
+  - file: geo/geo.go
+    old: "return w * h"
+    new: "return h * w"
+  - file: calc.go
+    old: "func Add(a, b int) int { return a + b }\n"
+    new: "func Add(a, b int) int { return a + b }\n\nvar _ time.Duration\n"
+  - file: geo/geo.go
+    old: "return h * w"
+    new: "return h + w"
+  - file: calc.go
+    old: "package calc\n"
+    new: "package calc\n\nimport \"time\"\n"

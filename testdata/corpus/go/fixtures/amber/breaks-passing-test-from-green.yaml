@@ -1,0 +1,26 @@
+base: calc
+files:
+  geo/geo.go: |
+    package geo
+
+    func Area(w, h int) int { return w * h }
+  geo/geo_test.go: |
+    package geo
+
+    import "testing"
+
+    func TestArea(t *testing.T) {
+    	if Area(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+steps:
+  - file: geo/geo.go
+    old: "func Area(w, h int) int { return w * h }\n"
+    new: "func Area(w, h int) int { return w + h }\n\nvar _ time.Duration\n"
+  - file: geo/geo.go
+    old: "var _ time.Duration\n"
+    new: "var _ time.Duration\nvar _ = strings.ToUpper\n"
+  - file: geo/geo.go
+    old: "package geo\n"
+    new: "package geo\n\nimport (\n\t\"strings\"\n\t\"time\"\n)\n"
