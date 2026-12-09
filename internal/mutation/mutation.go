@@ -63,11 +63,12 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 			}
 		}
 	}
-	c.TestTimeout = confirmLimit(l, c, root, files, all, timed, mu)
+	var green bool
+	c.TestTimeout, green = confirmLimit(l, c, root, files, all, timed, mu)
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
 	done := make([]bool, len(mutants))
 	if po, ok := l.(lang.PassOner); ok && c.PassOne && packages != nil {
-		passOneCaught(l, po, c, packages, root, files, mutants, units, out, done)
+		passOneCaught(l, po, c, packages, root, files, mutants, units, green, out, done)
 	}
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
@@ -104,8 +105,9 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
 // A run that reads logs the helper's stats as Set does (#1169), and a mutant
-// its type check removed does not compile, so it is caught and done.
-func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
+// its type check removed does not compile, so it is caught and done. checked
+// is the timing run's green (#1205): the helper then skips its baseline.
+func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, checked bool, out, done []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
 	for i, m := range mutants {
@@ -117,7 +119,7 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 		}
 	}
 	for dir, is := range groups {
-		run := lang.PassOneRun{Limit: c.TestTimeout, Mutated: map[string]string{}}
+		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: checked, Mutated: map[string]string{}}
 		for _, i := range is {
 			run.Mutated[mutants[i].ID] = srcs[i]
 			var tests []string
@@ -154,10 +156,11 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 }
 
 // confirmLimit times the unmutated run of all and returns twice it plus 10 s
-// (#335), the limit a mutant's run stops at. With a cache it times a unit set
-// once and reuses that limit (#549); the mutex guards the map, which several
-// callers may reach.
-func confirmLimit(l lang.Language, c runner.Config, root string, files map[string]string, all []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) time.Duration {
+// (#335), the limit a mutant's run stops at, and whether that run was green
+// (#1205). With a cache it times a unit set once and reuses that limit (#549);
+// the mutex guards the map, which several callers may reach. A cached limit
+// reports not green.
+func confirmLimit(l lang.Language, c runner.Config, root string, files map[string]string, all []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) (time.Duration, bool) {
 	var key string
 	if mu != nil {
 		key = fmt.Sprintf("%v", all)
@@ -165,18 +168,18 @@ func confirmLimit(l lang.Language, c runner.Config, root string, files map[strin
 		d, ok := timed[key]
 		mu.Unlock()
 		if ok {
-			return d
+			return d, false
 		}
 	}
 	start := time.Now()
-	_, _, _ = runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
+	r, _, _ := runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
 	d := runner.Limit(time.Since(start))
 	if mu != nil {
 		mu.Lock()
 		timed[key] = d
 		mu.Unlock()
 	}
-	return d
+	return d, r == lang.Green
 }
 
 // Confirming is Caught as a confirmation run (Q89, #549), for
