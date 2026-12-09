@@ -113,13 +113,6 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 	return out, ""
 }
 
-// removedByTypeCheck is the pre-problem caller shape of typeCheck, dropping the
-// problem; its callers move to typeCheck before it is removed (#1119).
-func removedByTypeCheck(root, pkg string, plan []mutant) map[int]bool {
-	removed, _ := typeCheck(root, pkg, plan)
-	return removed
-}
-
 // typeCheckPrune switches byFile's mutants into originals, type-checks the
 // package, and takes out the mutant whose branch holds the first error, then
 // re-switches and re-checks until the package is clean or an error falls
