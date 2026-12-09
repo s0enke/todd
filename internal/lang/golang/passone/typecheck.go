@@ -56,7 +56,34 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 // The second result is the check's problem: empty when it ran, and the error
 // when the package will not list, which removes none, so run logs it rather
 // than removing none in silence (#1119).
+//
+// Each mutant is checked in its own package (Pkg), the tested package pkg when
+// the plan names none (#1148).
 func typeCheck(root, pkg string, plan []mutant) (map[int]bool, string) {
+	byPkg := map[string][]mutant{}
+	for _, m := range plan {
+		p := m.Pkg
+		if p == "" {
+			p = pkg
+		}
+		byPkg[p] = append(byPkg[p], m)
+	}
+	out := map[int]bool{}
+	var problem string
+	for p, ms := range byPkg {
+		removed, pr := typeCheckPkg(root, p, ms)
+		for n := range removed {
+			out[n] = true
+		}
+		if problem == "" {
+			problem = pr
+		}
+	}
+	return out, problem
+}
+
+// typeCheckPkg is typeCheck for mutants of the one package pkg.
+func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 	pl, err := listPkg(root, pkg)
 	if err != nil {
 		return nil, "todd: cannot type-check " + pkg + ": " + err.Error()

@@ -6,7 +6,34 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
+
+// typeCheck checks each mutant in its own package (#1148): with the tested
+// package use and the mutants in calc, the broken one is removed and the clean
+// one stays, as when calc were the tested package.
+func TestTypeCheckCrossPackage(t *testing.T) {
+	orig := "package calc\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
+	broken := "package calc\n\nfunc F() int {\n\tc := 0\n\tnope()\n\treturn c\n}\n"
+	clean := "package calc\n\nfunc F() int {\n\tc := 0\n\tc--\n\treturn c\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":                        "module example.com/m\n\ngo 1.25\n",
+		"calc/calc.go":                  orig,
+		"use/use_test.go":               "package use\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/calc\"\n)\n\nfunc TestF(t *testing.T) {\n\tif calc.F() != 1 {\n\t\tt.Fatal(calc.F())\n\t}\n}\n",
+		".todd-passone/overlays/1.go":   broken,
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.go":   clean,
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+	})
+	t.Chdir(root)
+
+	removed, problem := typeCheck(root, "use", []mutant{{N: 1, ID: "a", Pkg: "calc"}, {N: 2, ID: "b", Pkg: "calc"}})
+
+	if !removed[1] || removed[2] || problem != "" {
+		t.Errorf("removed = %v, problem %q; want the broken mutant 1 only", removed, problem)
+	}
+}
 
 // A mutant's test can sit in another package than the mutant (#1148): the
 // plan names the test package (config Pkg "use") and each entry the mutant's
