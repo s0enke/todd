@@ -125,10 +125,10 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 			}
 		}
 	}
-	// The other files changed since then too, as they are on disk (#1192).
+	// The other test files changed since then too, as they are on disk (#1192).
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
 	for _, f := range since.Changed(root) {
-		if _, ok := edits[f]; !ok {
+		if _, ok := edits[f]; !ok && l.Classify(f) == lang.Test {
 			edits[f], _ = os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		}
 	}
