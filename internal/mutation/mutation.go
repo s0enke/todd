@@ -103,6 +103,7 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 // left to its own run, as is a mutant whose units span test packages. Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
+// A run that reads logs the helper's stats as Set does (#1169).
 func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
@@ -124,7 +125,11 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 			}
 			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests})
 		}
+		start := time.Now()
 		b, problem := Report(l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
+		if problem == "" {
+			logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds())
+		}
 		killed, _ := l.ParseMutation(b)
 		survived, _ := l.ParseSurvivors(b)
 		named := map[bool]int{} // by killed
