@@ -72,6 +72,9 @@ func stateThen(l lang.Language, c runner.Config, root string, files map[string]s
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	since := base.Since(root, c.Base) // the last green (Q86, #559)
+	if c.T0 {
+		since = base.Of(l, root) // else T0 (#560)
+	}
 	var stdout []byte
 	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, DirtyTests(l, root, since, files))
 	runner.LogFailures(l, c.Exec, stdout)
