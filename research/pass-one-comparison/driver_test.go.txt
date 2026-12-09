@@ -24,14 +24,20 @@ import (
 )
 
 func TestPassOneComparison(t *testing.T) {
-	root, out := os.Getenv("CMP_ROOT"), os.Getenv("CMP_OUT")
+	root, out, pkgs := os.Getenv("CMP_ROOT"), os.Getenv("CMP_OUT"), os.Getenv("CMP_PKGS")
+	// A mutant of internal/mutation runs this package's tests, this one
+	// included; without the CMP_* env it skips instead of running the
+	// comparison again and overwriting CMP_OUT.
+	for _, k := range []string{"CMP_ROOT", "CMP_OUT", "CMP_PKGS"} {
+		os.Unsetenv(k)
+	}
 	if root == "" {
 		t.Skip("comparison only")
 	}
 	c := runner.LoadConfig()
 	c.MutationTimeout = 3 * time.Hour
 	g := golang.Go{}
-	for _, pkg := range strings.Fields(os.Getenv("CMP_PKGS")) {
+	for _, pkg := range strings.Fields(pkgs) {
 		name := strings.ReplaceAll(pkg, "/", "_")
 		if pkg == "." {
 			name = "root"

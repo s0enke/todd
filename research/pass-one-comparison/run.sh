@@ -18,6 +18,17 @@
 # 1560 s, passone 430 s, the rest 430 s). Here every package runs with all
 # its tests and a cold build cache, so plan for 2-4 h on the old side and
 # the helper side on top: start it when the host is idle for half a day.
+#
+# Two bugs broke the first run (#1093):
+# - go test was PID 1 in the container and reaped no orphans. Each tool run
+#   orphans its watchdog subshell, so zombies piled up until, after about
+#   2.5 h, the container held 127,731 tasks against the VM's threads-max of
+#   128,559, and every fork on the host's Docker VM failed. init.yml gives
+#   the php service an init that reaps them.
+# - When the old side mutated internal/mutation, that package's tests ran
+#   with the inherited CMP_* env and started the driver again; the nested
+#   run overwrote old/*.json with fork failures. The driver now unsets
+#   CMP_ROOT, CMP_OUT and CMP_PKGS once it has read them.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 wt=${1:-$here/../../../todd-1093}
@@ -33,7 +44,9 @@ out=.pass-one-comparison
 mkdir -p $out/old $out/helper
 : > $out/times.txt
 docker volume create todd-go >/dev/null
-run() { docker compose -p todd-1093 run --build --quiet-build --rm -T -e GOFLAGS=-tags=php "$@"; }
+# compose.yaml first: it stays the project's base file and sets the project
+# directory; init.yml only adds the init.
+run() { docker compose -p todd-1093 -f compose.yaml -f "$here/init.yml" run --build --quiet-build --rm -T -e GOFLAGS=-tags=php "$@"; }
 pkgs=$(run php go list -f '{{if .GoFiles}}{{.ImportPath}}{{end}}' ./... | sed '/^$/d; s|^github.com/s0enke/todd$|.|; s|^github.com/s0enke/todd/||' | tr '\n' ' ')
 echo "packages: $pkgs"
 for side in old helper; do
