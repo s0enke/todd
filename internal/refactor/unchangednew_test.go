@@ -17,14 +17,17 @@ import (
 // A test file that was not at the last green leaves the edit to the gate
 // (#1187): nothing in it was green, so nothing in it can be weakened against
 // the last green. Its edit is not read against an empty file either, which
-// for Go means all of its package's tests.
+// for Go means all of its package's tests: here test_round, weakened in
+// amber on keep.toy, unchanged since the last green, which this edit
+// leaves alone.
 func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
-	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n"
+	const keep = "keep() {\n\techo kept\n}\n"
+	const test = ". ./round.toy\n. ./keep.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ] && [ \"$(keep)\" = kept ]\n}\n"
 	const added = ". ./round.toy\ntest_new() {\n\t[ \"$(round 15)\" = 20 ]\n}\n"
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-	files := map[string]string{"round.toy": round, "round_test.toy": test}
+	files := map[string]string{"round.toy": round, "keep.toy": keep, "round_test.toy": test}
 	root := fixture.Committed(t, files)
 	record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
 	for f, s := range files {
@@ -34,16 +37,16 @@ func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(round), "round_test.toy": hash(test)}},
+		Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
-			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
+			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "keep.toy", From: 2, To: 2}}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n")                       // production changed since the last green
-	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), strings.Replace(test, "[ \"$(round 14)\" = 10 ]", "round 14", 1)) // weakened in amber, not this edit's
-	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), strings.Replace(added, "= 20 ]", "= 99 ]", 1))                       // a red tree before the edit
+	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n")                    // production changed since the last green
+	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), strings.Replace(test, " && [ \"$(keep)\" = kept ]", "", 1)) // weakened in amber, not this edit's
+	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), strings.Replace(added, "= 20 ]", "= 99 ]", 1))                // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
 	got := OfGated(newFileEdit{}, headConfig(), root, "new_test.toy", added, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
