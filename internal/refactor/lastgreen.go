@@ -88,9 +88,10 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 
 // atLastGreen says for each mutant of missed, of sources as they are after
 // a removal, whether the tests that ran its line at the last green detect
-// it there (#1028): moved back by its changed lines, it runs alone in the
-// last green's own copy of the tree, built only when one is missed, with
-// no file new since (#1033).
+// it there (#1028): moved back by its changed lines, it runs in the last
+// green's own copy of the tree, built only when one is missed, with no
+// file new since (#1033), through pass one by the last green map's
+// packages (#1148).
 func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 	since := base.Since(root, c.Base)
 	m, _ := base.Map(root) // lastGreenMap had it
@@ -115,7 +116,7 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 		tree, problem = base.Tree(root, since)
 		defer func() { _ = os.RemoveAll(tree) }()
 		if problem == "" {
-			caught, problem = mutation.Confirming(l, c, tree, nil)(moved, func(m lang.Mutant) []lang.Unit { return units[m] })
+			caught, problem = mutation.ConfirmingIn(l, c, m.Map.Packages, tree, nil)(moved, func(m lang.Mutant) []lang.Unit { return units[m] })
 		}
 	}
 	was := map[lang.Mutant]bool{}

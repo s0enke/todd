@@ -170,11 +170,17 @@ func confirmLimit(l lang.Language, c runner.Config, root string, files map[strin
 // lost.FirstConfirmed: alone, past the outcome store, timing each unit set
 // once across the one-at-a-time runs.
 func Confirming(l lang.Language, c runner.Config, root string, files map[string]string) func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	return ConfirmingIn(l, c, nil, root, files)
+}
+
+// ConfirmingIn is Confirming through pass one by packages, as Caught takes
+// them (#1148); a nil map runs every mutant alone.
+func ConfirmingIn(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string) func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	c.Confirm = true
 	timed := map[string]time.Duration{}
 	var mu sync.Mutex
 	return func(ms []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return caughtIn(l, c, nil, root, files, ms, units, timed, &mu)
+		return caughtIn(l, c, packages, root, files, ms, units, timed, &mu)
 	}
 }
 
