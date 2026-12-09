@@ -23,10 +23,11 @@ type PassOneRun struct {
 }
 
 // PassOneMutant is a mutant of a pass-one run with the tests it runs against
-// (#1148).
+// (#1148) and the limit its run stops at (#1094); zero: the run's Limit.
 type PassOneMutant struct {
 	Mutant Mutant
 	Tests  []string
+	Limit  time.Duration
 }
 
 // PassOneStats are the per-package counts todd logs from a pass-one helper

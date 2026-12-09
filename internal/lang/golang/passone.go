@@ -79,9 +79,10 @@ type passOne struct {
 	entries []json.RawMessage
 	mutated map[string]string // each mutant's mutated file by ID, applied by core (#1137)
 	checked bool
-	tests   []string      // the selected tests, nil for all the package's
-	testsOf [][]string    // each mutant's own tests (#1148), in place of tests
-	limit   time.Duration // the per-mutant limit core sends (#1135)
+	tests   []string        // the selected tests, nil for all the package's
+	testsOf [][]string      // each mutant's own tests (#1148), in place of tests
+	limit   time.Duration   // the per-mutant limit core sends (#1135)
+	limitOf []time.Duration // each mutant's own limit (#1094), zero: limit
 }
 
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
@@ -104,6 +105,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 		e.Diff, e.ID = pm.Mutant.Diff, pm.Mutant.ID
 		b, _ := json.Marshal(e)
 		p.mutants, p.entries, p.testsOf = append(p.mutants, pm.Mutant), append(p.entries, b), append(p.testsOf, pm.Tests)
+		p.limitOf = append(p.limitOf, pm.Limit)
 	}
 	return p
 }
@@ -145,13 +147,13 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 // MutationFiles are the helper and its inputs, written into the shadow before
 // the run (#1090): the embedded helper, config for the package, the run plan at
 // the per-mutant limit against the selected tests (#1102) or each mutant against
-// its own tests, both carried as the -run patterns UnitsCommand runs them by
-// (#1148); a run with no selection carries no patterns and runs all the
-// package's tests. Then the listing's entries carried verbatim into the
-// report, and each mutant's overlay — the mutated file core sent for it (#1137),
-// numbered in listing order, with the overlay JSON go's build reads to use it. A
-// mutant core sent none for gets no overlay: the helper errors it and todd
-// reruns it alone.
+// its own tests at its own limit when it carries one (#1094), both carried as
+// the -run patterns UnitsCommand runs them by (#1148); a run with no selection
+// carries no patterns and runs all the package's tests. Then the listing's
+// entries carried verbatim into the report, and each mutant's overlay — the
+// mutated file core sent for it (#1137), numbered in listing order, with the
+// overlay JSON go's build reads to use it. A mutant core sent none for gets no
+// overlay: the helper errors it and todd reruns it alone.
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	procs := runtime.GOMAXPROCS(0)
 	cfg, _ := json.Marshal(struct {
@@ -166,6 +168,11 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		}
 	}
 	planned := passoneplan.Plan(p.mutants, tests, p.limit)
+	for i, d := range p.limitOf {
+		if d != 0 {
+			planned[i].LimitMs = d.Milliseconds()
+		}
+	}
 	for i, ts := range tests {
 		planned[i].Runs = runPatterns(ts)
 	}
