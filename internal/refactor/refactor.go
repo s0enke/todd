@@ -118,7 +118,9 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	r, _ := base.Load(root) // TestsBackToLastGreen had it
 	for _, u := range m.Map.Units {
 		for _, b := range u.Ran {
-			if l.Classify(b.File) == lang.Production && m.Tree.Files[b.File] != r.Files[b.File] { // a green test edit moves the record, not the map (base.TestEdited)
+			// A green test edit moves the record, not the map (base.TestEdited);
+			// a file git does not list (gitignored) is in the map only.
+			if h, listed := r.Files[b.File]; listed && l.Classify(b.File) == lang.Production && m.Tree.Files[b.File] != h {
 				return judge.Denied("todd-error", "the last green's map is of another version of "+b.File+" (#1187)")
 			}
 		}
