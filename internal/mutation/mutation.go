@@ -103,7 +103,8 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 // left to its own run, as is a mutant whose units span test packages. Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
-// A run that reads logs the helper's stats as Set does (#1169).
+// A run that reads logs the helper's stats as Set does (#1169), and a mutant
+// its type check removed does not compile, so it is caught and done.
 func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
@@ -127,13 +128,20 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 		}
 		start := time.Now()
 		b, problem := Report(l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
+		var removed []lang.PassOneRemoved
 		if problem == "" {
-			logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds())
+			removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
 		}
 		killed, _ := l.ParseMutation(b)
 		survived, _ := l.ParseSurvivors(b)
 		named := map[bool]int{} // by killed
+		nRemoved := 0
 		for _, i := range is {
+			if slices.ContainsFunc(removed, func(r lang.PassOneRemoved) bool { return r.ID == mutants[i].ID }) {
+				out[i], done[i] = true, true
+				nRemoved++
+				continue
+			}
 			isM := func(x lang.Mutant) bool { return x.ID == mutants[i].ID }
 			k := slices.ContainsFunc(killed, isM)
 			out[i], done[i] = k, k || slices.ContainsFunc(survived, isM)
@@ -141,7 +149,7 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 				named[k]++
 			}
 		}
-		c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", named[true], "survived", named[false], "fallback", len(is)-named[true]-named[false], "problem", problem)
+		c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", named[true], "survived", named[false], "removed", nRemoved, "fallback", len(is)-named[true]-named[false]-nRemoved, "problem", problem)
 	}
 }
 
@@ -364,13 +372,14 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 
 // logPassOneStats logs a pass-one helper report b's per-package counts and
 // each mutant its type check removed (#1092, #1118, #1119); ms is the run's
-// wall time.
-func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) {
+// wall time. It returns the stats it logged.
+func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) lang.PassOneStats {
 	s := po.PassOneStats(b)
 	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem)
 	for _, m := range s.TypeCheckRemovedMutants {
 		c.LogLine("pass 1 type-check removed", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID)
 	}
+	return s
 }
 
 // preambled runs the preamble of mutator's run of the first shard to run,
