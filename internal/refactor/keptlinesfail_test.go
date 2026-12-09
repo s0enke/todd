@@ -20,7 +20,10 @@ import (
 // a file whose lines no test ran there (Q101, #1194). It swaps keptLines:
 // not parallel.
 func TestOfGatedDeniesWhenKeptLinesFail(t *testing.T) {
-	keptLines = func(file string, _, _ []byte) (map[int]int, string) {
+	keptLines = func(file string, was, now []byte) (map[int]int, string) {
+		if file != "round.toy" {
+			return cycle.KeptLines(file, was, now)
+		}
 		return nil, "todd could not compare " + file + " with HEAD (no space left on device)"
 	}
 	t.Cleanup(func() { keptLines = cycle.KeptLines })
@@ -53,7 +56,7 @@ func TestOfGatedDeniesWhenKeptLinesFail(t *testing.T) {
 
 	got := OfGated(toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "todd could not compare") {
+	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "todd could not compare round.toy") {
 		t.Errorf("got %+v, want the diff's problem", got)
 	}
 }
