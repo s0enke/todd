@@ -68,10 +68,11 @@ amber/clean-panic-unseen:
     - {kind: edit, does: implement it, expect: allow, cause: red, after: amber/panic}
 
 amber/breaks-passing-test:
-  intent: a production edit on an amber tree that breaks a passing test in another package is denied (#222)
+  intent: a production edit on an amber tree that breaks a passing test in another package is denied at the first step that builds (#222, #606)
   steps:
     - {kind: edit, does: use a package without importing it while a committed test fails, expect: allow, cause: red, after: amber/compile-error}
-    - {kind: edit, does: production edit in another package that breaks its passing test, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+    - {kind: edit, does: production edit in another package that breaks its passing test while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: deny, cause: breaks-passing-test, after: red}
 
 amber/fix-step-by-step:
   intent: tests whose package did not build have no passed-before, so the broken package is fixed in steps (#222)

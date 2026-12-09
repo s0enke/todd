@@ -31,3 +31,6 @@ steps:
   - file: geo/geo.go
     old: "return w * h"
     new: "return w + h"
+  - file: calc.go
+    old: "package calc\n"
+    new: "package calc\n\nimport \"time\"\n"

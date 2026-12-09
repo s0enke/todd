@@ -187,6 +187,11 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 			broke = o.Verdict
 			return broke.Cause == "breaks-passing-test"
 		})
+	} else if before.Result == lang.Amber {
+		// Dirty tests that still do not build end the check at the dirty
+		// run (#606): a test broken meanwhile is found at the next step
+		// that builds.
+		after, problem = result.StateUnless(l, c, root, files, func(judge.State) bool { return true })
 	} else {
 		after, problem = result.State(l, c, root, files, !green)
 	}
