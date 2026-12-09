@@ -109,6 +109,9 @@ _Avoid_: repo, workspace, cwd
 Everything todd knows about one language: test vs production files, project manifest, test command, result parsing (later mutation, coverage, linter). Built into todd.
 _Avoid_: plugin, driver, runner
 
+**Port**:
+`internal/lang`: the interfaces and boundary data that core and a language adapter share. Data only. An adapter imports nothing else of todd's, and core reaches an adapter only through it.
+
 **Harness adapter**:
 Everything todd knows about one harness (Claude Code today; later other agents, git hooks, CI): when todd is called, what the change is, how a verdict is shown, and catching changes made around todd (e.g. shell writes).
 _Avoid_: plugin (that is how the Claude harness adapter ships), integration

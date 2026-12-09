@@ -4,9 +4,38 @@ version: "2"
 # already has are debt, listed in the issue.
 linters:
   enable:
+    - depguard
     - dupl
     - gocognit
     - gocyclo
+  # Ports & adapters (CONTEXT.md: Port, Language adapter; #1134): every
+  # package under the Port's dir is a Language adapter. Its production code
+  # imports nothing of todd's but the Port and packages under it, and only
+  # cmd/todd wires an adapter in. Tests are exempt.
+  settings:
+    depguard:
+      rules:
+        adapters:
+          list-mode: lax
+          files:
+            - "**/internal/lang/*/**"
+            # langtest: the Port's contract-test kit, not an adapter
+            - "!**/internal/lang/langtest/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/
+              desc: an adapter imports only the Port (internal/lang) and its own packages
+          allow:
+            - github.com/s0enke/todd/internal/lang
+        wiring:
+          files:
+            - $all
+            - "!**/cmd/todd/**"
+            - "!**/internal/lang/*/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/lang/
+              desc: only cmd/todd wires an adapter
 issues:
   new-from-merge-base: origin/main
 formatters:
