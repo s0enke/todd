@@ -381,11 +381,11 @@ func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, file
 		return nil, nil, problem
 	}
 	ms := time.Since(start).Milliseconds()
-	_, tests, err := p.Times(b)
+	timed, own, err := p.Times(b)
 	if err != nil {
 		return nil, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return b, []any{"preamble ms", ms, "preamble test ms", tests.Milliseconds()}, ""
+	return b, []any{"preamble ms", ms, "preamble test ms", own.Milliseconds(), "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
 }
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner
