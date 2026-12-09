@@ -187,7 +187,7 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 		if whole {
 			return pkg, nil
 		}
-		tests = more
+		tests = append([]string{}, more...) // none changed: no test, not all of pkg's (#1158)
 		named, _ := l.Tests(old)
 		is, _ := l.Tests([]byte(content))
 		for name, src := range named {
