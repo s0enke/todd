@@ -77,8 +77,6 @@ type passOne struct {
 	lang.Language
 	mutants []lang.Mutant
 	entries []json.RawMessage
-	root    string
-	files   map[string]string
 	mutated map[string]string // each mutant's mutated file by ID, applied by core (#1137)
 	checked bool
 	tests   []string      // the selected tests, nil for all the package's
@@ -87,18 +85,18 @@ type passOne struct {
 }
 
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
-// run.Listing, with the production in run.Files (or read from run.Root for a
-// file run.Files omits) to mutate, and run.Checked set when todd's preamble
-// already built the package, ran its tests and self-checked the wrapper
-// (#1090). Each mutant runs against run.Tests (nil: all the package's tests),
-// stopped after run.Limit, the limit core sends (#1102, #497, #1135). A run
-// that carries run.Mutants, with run.Listing left nil, lists those mutants in
-// the order given, each planned against its own Tests at run.Limit (#1148).
+// run.Listing, each mutant's mutated file from run.Mutated, which core applies
+// (#1137), and run.Checked set when todd's preamble already built the package,
+// ran its tests and self-checked the wrapper (#1090). Each mutant runs against
+// run.Tests (nil: all the package's tests), stopped after run.Limit, the limit
+// core sends (#1102, #497, #1135). A run that carries run.Mutants, with
+// run.Listing left nil, lists those mutants in the order given, each planned
+// against its own Tests at run.Limit (#1148).
 func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	mutants, _ := g.ParseMutation(run.Listing)
 	var r struct{ Killed []json.RawMessage }
 	_ = json.Unmarshal(run.Listing, &r)
-	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, root: run.Root, files: run.Files, mutated: run.Mutated, checked: run.Checked}
+	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, mutated: run.Mutated, checked: run.Checked}
 	for _, pm := range run.Mutants {
 		var e entry
 		e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
@@ -149,8 +147,10 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 // its own tests, both carried as the -run patterns UnitsCommand runs them by
 // (#1148); a run with no selection carries no patterns and runs all the
 // package's tests. Then the listing's entries carried verbatim into the
-// report, and each mutant's overlay — its source with the mutant's diff applied,
-// numbered in listing order, with the overlay JSON go's build reads to use it.
+// report, and each mutant's overlay — the mutated file core sent for it (#1137),
+// numbered in listing order, with the overlay JSON go's build reads to use it. A
+// mutant core sent none for gets no overlay: the helper errors it and todd
+// reruns it alone.
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	procs := runtime.GOMAXPROCS(0)
 	cfg, _ := json.Marshal(struct {
