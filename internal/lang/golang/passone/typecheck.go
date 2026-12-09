@@ -63,6 +63,7 @@ func typeCheck(root, pkg string, plan []mutant) (map[int]bool, string) {
 	}
 	byFile := map[string][]mutantOverlay{}
 	originals := map[string][]byte{}
+	var pkgName string // the package clause: a directory is no package name
 	for _, m := range plan {
 		var ov struct{ Replace map[string]string }
 		_ = load(filepath.Join(".todd-passone", "overlays", strconv.Itoa(m.N)+".json"), &ov)
@@ -73,10 +74,11 @@ func typeCheck(root, pkg string, plan []mutant) (map[int]bool, string) {
 			if _, ok := originals[base]; !ok {
 				orig, _ := os.ReadFile(file)
 				originals[base] = orig
+				pkgName = packageName(orig)
 			}
 		}
 	}
-	removed, _ := typeCheckPrune(pl, pkg, originals, byFile)
+	removed, _ := typeCheckPrune(pl, pkgName, originals, byFile)
 	out := map[int]bool{}
 	for _, n := range removed {
 		out[n] = true
