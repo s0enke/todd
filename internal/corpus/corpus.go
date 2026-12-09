@@ -19,6 +19,7 @@ import (
 type Scenario struct {
 	Intent    string
 	Languages []string // empty: every language with an adapter
+	Start     string   // no-repository: the base is not a git repository (#560); empty: committed as HEAD
 	Steps     []Step
 }
 
