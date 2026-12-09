@@ -313,11 +313,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		b, problem := Report(l, h, c, root, pkg, files, funcs)
 		ms := time.Since(start).Milliseconds()
 		if problem == "" {
-			s := po.PassOneStats(b)
-			c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem)
-			for _, m := range s.TypeCheckRemovedMutants {
-				c.LogLine("pass 1 type-check removed", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID)
-			}
+			logPassOneStats(po, b, c, pkg, ms)
 			b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
 		}
 		if problem != "" {
@@ -359,6 +355,17 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		maps.Copy(set, more)
 	}
 	return set, ""
+}
+
+// logPassOneStats logs a pass-one helper report b's per-package counts and
+// each mutant its type check removed (#1092, #1118, #1119); ms is the run's
+// wall time.
+func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) {
+	s := po.PassOneStats(b)
+	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem)
+	for _, m := range s.TypeCheckRemovedMutants {
+		c.LogLine("pass 1 type-check removed", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID)
+	}
 }
 
 // preambled runs the preamble of mutator's run of the first shard to run,
