@@ -216,8 +216,9 @@ type MutationRun struct {
 
 // Planner is an adapter that plans a mutation run's argv in one place
 // (#400): Planned turns a base mutation run argv into the run MutationRun
-// describes — a rerun alone (Rerun) and, after a preamble, prepared
-// (Prepare) — so mutation composes neither across the package boundary.
+// describes — a rerun alone (Rerun) and, after a preamble, with the limit
+// core gives in Limit — so mutation composes neither across the package
+// boundary.
 type Planner interface {
 	Planned(argv []string, run MutationRun) []string
 }
