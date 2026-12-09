@@ -57,7 +57,7 @@ func TestPassOneMatchesTheWrapper(t *testing.T) {
 		}
 		return out
 	}
-	off := []string{"GOFLAGS="}
+	off := []string{"TODD_PASS_ONE=wrapper", "GOFLAGS="}
 	on := []string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="}
 
 	killedOff, killedOn := set(off, l.ParseMutation), set(on, l.ParseMutation)

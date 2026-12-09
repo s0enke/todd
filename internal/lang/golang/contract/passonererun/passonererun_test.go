@@ -72,7 +72,7 @@ func TestRerunMatchesTheWrapper(t *testing.T) {
 		}
 		return set(l.ParseMutation), set(l.ParseSurvivors)
 	}
-	killedOff, survOff := run([]string{"GOFLAGS="})
+	killedOff, survOff := run([]string{"TODD_PASS_ONE=wrapper", "GOFLAGS="})
 	killedOn, survOn := run([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
 
 	if !maps.Equal(killedOff, killedOn) {

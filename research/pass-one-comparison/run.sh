@@ -6,7 +6,7 @@
 #
 # The worktree is made at origin/main if missing. driver_test.go.txt goes
 # into its internal/mutation (untracked), then each side runs mutation.Set on
-# every package in the php image: first TODD_PASS_ONE= (the wrapper), then
+# every package in the php image: first TODD_PASS_ONE=wrapper, then
 # TODD_PASS_ONE=helper. Results land in <worktree>/.pass-one-comparison/:
 # old/ and helper/ hold <pkg>.json and <pkg>.metrics.jsonl, times.txt the
 # wall time per side, compare.txt the comparison (compare.sh). A side that
@@ -37,7 +37,7 @@ run() { docker compose -p todd-1093 run --build --quiet-build --rm -T -e GOFLAGS
 pkgs=$(run php go list -f '{{if .GoFiles}}{{.ImportPath}}{{end}}' ./... | sed '/^$/d; s|^github.com/s0enke/todd$|.|; s|^github.com/s0enke/todd/||' | tr '\n' ' ')
 echo "packages: $pkgs"
 for side in old helper; do
-	mode=; [ $side = helper ] && mode=helper
+	mode=wrapper; [ $side = helper ] && mode=helper
 	start=$(date +%s)
 	# GOCACHE in the container's /tmp: each side builds from a cold cache,
 	# so the helper does not reuse the old side's builds.
