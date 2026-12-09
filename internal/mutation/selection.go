@@ -87,7 +87,12 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 	if !ran || limit == 0 {
 		return l
 	}
-	return Running(l, slices.Sorted(maps.Keys(tests)), limit)
+	r := Running(l, slices.Sorted(maps.Keys(tests)), limit)
+	if rr, ok := r.(running); ok {
+		rr.cov = cov
+		return rr
+	}
+	return r
 }
 
 // runsIn says whether a mutation run of package dir pkg can run the tests
