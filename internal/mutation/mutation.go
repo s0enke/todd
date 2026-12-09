@@ -297,6 +297,17 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		if selected {
 			por.Tests, por.Limit = selTests, selLimit
 		}
+		// Core applies the listed mutants' diffs (#1137); Parts read the listing
+		// already, so it parses.
+		listed, _ := l.ParseMutation(listingBytes)
+		por.Mutated = map[string]string{}
+		for _, m := range listed {
+			src, problem := applied(root, files, m)
+			if problem != "" {
+				return nil, problem
+			}
+			por.Mutated[m.ID] = src
+		}
 		h := po.PassOneFor(por)
 		b, problem := Report(l, h, c, root, pkg, files, funcs)
 		if problem == "" {
