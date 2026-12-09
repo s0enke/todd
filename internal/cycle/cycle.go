@@ -134,6 +134,12 @@ func diffLines(file string, diff string) (map[int]bool, string) {
 	return changed, ""
 }
 
+// KeptLines is each line of old that git's diff to new keeps, with its line
+// in new (#1194).
+func KeptLines(file string, old, new []byte) (map[int]int, string) {
+	return nil, ""
+}
+
 // diffKept is each line of the oldLines old lines that diff, a --unified=0
 // diff, keeps, with its line in the new file (#1194): the lines outside its
 // hunks, moved by the lines the hunks before them add and remove.
