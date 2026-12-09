@@ -5,13 +5,11 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"time"
 
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
 )
@@ -189,16 +187,6 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	}
 	for i, m := range p.mutants {
 		mutated, ok := p.mutated[m.ID]
-		if p.mutated == nil {
-			src, read := p.files[m.File]
-			if !read {
-				b, _ := os.ReadFile(filepath.Join(p.root, m.File))
-				src = string(b)
-			}
-			var err error
-			mutated, err = judge.ApplyDiff(src, m.Diff)
-			ok = err == nil
-		}
 		if !ok {
 			continue
 		}
