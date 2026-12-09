@@ -124,17 +124,17 @@ func TestPassOneFiles(t *testing.T) {
 	}
 }
 
-// MutationFiles writes each mutant's overlay (#1090): its source with the
-// mutant's diff applied, numbered in listing order, and the overlay JSON that
+// MutationFiles writes each mutant's overlay (#1090): the mutated file core
+// sends for it (#1137), numbered in listing order, and the overlay JSON that
 // points go's build at it by the package-relative source path.
 func TestPassOneOverlays(t *testing.T) {
 	listing := []byte(`{"killed":[` +
 		`{"ID":"m1","Diff":"@@ -1 +1 @@\n-a\n+A\n","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":1,"MutatorName":"x"}},` +
 		`{"ID":"m2","Diff":"@@ -2 +2 @@\n-b\n+B\n","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":2,"MutatorName":"y"}}` +
 		`]}`)
-	files := map[string]string{"calc/calc.go": "a\nb\nc\n"}
+	mutated := map[string]string{"m1": "A\nb\nc\n", "m2": "a\nB\nc\n"}
 
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Files: files, Checked: true}).(filesMutator).MutationFiles("calc", nil)
+	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Mutated: mutated, Checked: true}).(filesMutator).MutationFiles("calc", nil)
 
 	if got := string(fm[".todd-passone/overlays/1.go"]); got != "A\nb\nc\n" {
 		t.Errorf("overlays/1.go = %q; want the first line mutated", got)
