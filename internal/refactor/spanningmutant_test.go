@@ -74,7 +74,7 @@ func TestOfGatedDeniesMutantFromKeptLineSpanningChangedLine(t *testing.T) {
 
 	got := OfGated(spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "sign.toy:4") {
-		t.Errorf("got %+v, want a todd-error naming sign.toy:4", got)
+	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "sign.toy:4") || !strings.Contains(got.Reason, "a line changed since the last green") {
+		t.Errorf("got %+v, want a todd-error naming sign.toy:4 and the changed line it spans", got)
 	}
 }
