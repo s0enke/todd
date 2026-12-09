@@ -117,8 +117,8 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	m, ok := base.Map(root)
 	named, _ := l.Tests(old)
 	is, _ := l.Tests([]byte(content))
-	for name, src := range named {
-		if !ok && is[name] != src { // a test of the last green changed or removed; one added has nothing there
+	for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
+		if !ok && is[name] != named[name] { // a test of the last green changed or removed; one added has nothing there
 			return judge.Denied("todd-error", "todd has no map of the last green to judge "+name+", changed since then, against it (#1187)")
 		}
 	}
