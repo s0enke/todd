@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -85,7 +86,7 @@ func meets(l lang.Language, e runner.Exec, dir string, m lang.Mutant) (bool, err
 	limit := runner.LoadConfig().TestTimeout // as todd's (TODD_TEST_TIMEOUT)
 	out, _, _, err := e.Run(dir, limit, l.TestCommand(limit))
 	r, cause := l.Parse(out)
-	return lang.Detected(r, cause), errors.Join(werr, err)
+	return mutation.Detected(r, cause), errors.Join(werr, err)
 }
 
 // tree writes files into dir, then applies changes.

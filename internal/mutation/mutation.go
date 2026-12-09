@@ -766,12 +766,12 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 			return o.Result == lang.Green, covcache.FirstFailed(full.Among, o.Units), ""
 		}
 		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
-		if lang.Detected(o.Result, o.Cause) { // a problem leaves no result
+		if Detected(o.Result, o.Cause) { // a problem leaves no result
 			return false, covcache.FirstFailed(p.Alone, o.Units), problem
 		}
 	}
 	o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
-	return !lang.Detected(o.Result, o.Cause), covcache.FirstFailed(p.Among, o.Units), problem
+	return !Detected(o.Result, o.Cause), covcache.FirstFailed(p.Among, o.Units), problem
 }
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a
@@ -791,7 +791,7 @@ func MutantResult(problems []string, i int, l lang.Language, c runner.Config, ro
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
 	oc.Put(set, command, o)
 	problems[i] = problem
-	if !lang.Detected(o.Result, o.Cause) {
+	if !Detected(o.Result, o.Cause) {
 		return lang.Green
 	}
 	return r
@@ -903,4 +903,11 @@ func passOneSetup(l, mutator lang.Language, pkg string, funcs []string) (listing
 		selected = true
 	}
 	return listingMut, tests, limit, selected
+}
+
+// Detected says whether a run with a mutant in place, of result r and
+// cause, detected it (CONTEXT.md): it is not green, unless no test ran in
+// it (#707), as when the tests chosen for it are gone after a cut.
+func Detected(r lang.Result, cause string) bool {
+	return r != lang.Green && cause != "zero-tests"
 }
