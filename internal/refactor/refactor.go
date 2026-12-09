@@ -159,25 +159,23 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 		cov = covcache.Kept(cov, f, kept[f])
 	}
-	back := func(mu lang.Mutant) (lang.Mutant, bool) {
-		f := filepath.ToSlash(filepath.Clean(mu.File))
-		k, changed := kept[f]
-		if !changed {
-			return mu, true
-		}
-		old, _ := since.File(root, f)
-		return mutation.MovedBack(mu, string(old), k)
-	}
 	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
-		// A mutant spanning a changed line sits on a statement this cycle
-		// changed: it is left to the gate's changed-line mutants.
+		// A mutant on a changed line is left to the gate's changed-line
+		// mutants; one that only spans one can't move back, a todd-error.
 		var unchanged []lang.Mutant
 		for _, mu := range missed {
-			if _, ok := back(mu); ok {
+			k, changed := kept[filepath.ToSlash(filepath.Clean(mu.File))]
+			if !changed || slices.Contains(slices.Collect(maps.Values(k)), mu.Line) {
 				unchanged = append(unchanged, mu)
 			}
 		}
-		return atLastGreenBy(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back(mu) })
+		return atLastGreenBy(l, c, root, sources, unchanged, func(mu lang.Mutant, old, _ []byte) (lang.Mutant, bool) {
+			k, changed := kept[filepath.ToSlash(filepath.Clean(mu.File))]
+			if !changed {
+				return mu, true
+			}
+			return mutation.MovedBack(mu, string(old), k)
+		})
 	}
 	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
 }
