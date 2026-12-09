@@ -152,10 +152,10 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 
 // MutationFiles are the helper and its inputs, written into the shadow before
 // the run (#1090): the embedded helper, config for the package, the run plan at
-// the per-mutant limit against the selected tests (all the package's tests when
-// none are selected, #1102) or each mutant against its own tests, either with
-// the -run patterns UnitsCommand runs them by (#1148), the
-// listing's entries carried verbatim into the
+// the per-mutant limit against the selected tests (#1102) or each mutant against
+// its own tests, both carried as the -run patterns UnitsCommand runs them by
+// (#1148); a run with no selection carries no patterns and runs all the
+// package's tests. Then the listing's entries carried verbatim into the
 // report, and each mutant's overlay — its source with the mutant's diff applied,
 // numbered in listing order, with the overlay JSON go's build reads to use it.
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
