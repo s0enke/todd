@@ -104,6 +104,18 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 	return production, tested, err
 }
 
+// unchangedSince judges the tests of file changed since the last green,
+// also in steps todd did not judge (amber), against it (#1187): on the
+// production unchanged since then, whose lines are the last green's, so a
+// mutant there needs no move.
+func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	old, _ := base.Since(root, c.Base).File(root, file)
+	m, _ := base.Map(root)
+	return lostSince(l, l, c, root, file, old, content, m.Map, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true })
+	})
+}
+
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
 	if after.RemovalTests {
 		return removalStep(l, c, root, file, content, after)
@@ -123,7 +135,11 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		return lastGreen(l, c, root, file, content)
 	case judge.OverImplementedGate:
 		// The tests the edit touches are the last green's again: the cycle's
-		// production faces the cycle-end gates (#1147).
+		// production faces the cycle-end gates (#1147), after the tests
+		// changed since the last green face it (#1187).
+		if v := unchangedSince(l, c, root, file, content); v.Verdict != "allow" {
+			return v
+		}
 		return gate()
 	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
