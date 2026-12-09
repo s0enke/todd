@@ -109,9 +109,14 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // production unchanged since then, whose lines are the last green's, so a
 // mutant there needs no move.
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	old, _ := base.Since(root, c.Base).File(root, file)
+	since := base.Since(root, c.Base)
+	old, _ := since.File(root, file)
 	m, _ := base.Map(root)
-	return lostSince(l, l, c, root, file, old, content, m.Map, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	cov := m.Map
+	for _, f := range since.Changed(root) { // changed production is the gate's
+		cov = covcache.Kept(cov, f, nil)
+	}
+	return lostSince(l, l, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true })
 	})
 }
