@@ -17,6 +17,7 @@ func ForEdit(c Config, l lang.Language, root string) Config {
 	c.CheckID = time.Now().Format(time.RFC3339Nano) // its lines join to its own (#802)
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	c.Base = "HEAD"
+	c.T0 = true // without a record (#560)
 	c = WithRoot(c, root)
 	return c
 }

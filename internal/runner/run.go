@@ -33,6 +33,10 @@ type Config struct {
 	// Base is the git tree-ish the check finds its changes against (#557):
 	// HEAD for the hook and, until #280, for checkpoints.
 	Base string
+	// T0: without a record, the check finds its changes against T0, the
+	// tree of todd's first check (Q86, #560), not Base. An edit's check;
+	// checkpoints keep Base (#562).
+	T0 bool
 	// UnitTimeout is the test runner's own timeout for a run of units; 0
 	// = TestTimeout (#396).
 	UnitTimeout time.Duration
