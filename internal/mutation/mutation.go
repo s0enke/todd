@@ -257,6 +257,10 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 				argv, _ := mutator.Mutation(pkg, funcs)
 				suffix := "pass-one helper"
 				suffix += " " + po.PassOneFingerprint()
+				// A planned run's report is apart from a listing run's (#1094).
+				if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok && cr.CoverageMap().Units != nil {
+					suffix += " planned"
+				}
 				return append(argv, suffix)
 			}
 			argv, _ := mutator.Mutation(pkg, shards[i])
