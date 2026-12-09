@@ -64,8 +64,12 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 		if err != nil { // new since: nothing in it was green; a test moved into it is judged through the file it left
 			continue
 		}
-		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		pkg, tests := testedit.EditedTestsFrom(cov, f, root, l, old, string(now))
+		if err != nil { // deleted: exactly its tests, not all of pkg's as an edit todd can't read
+			named, _ := l.Tests(old)
+			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
+		}
 		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was); w.Verdict != "allow" {
 			return w
 		}
