@@ -114,20 +114,22 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	if err != nil { // not at the last green: nothing in it can be weakened against it
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	m, ok := base.Map(root)
-	named, _ := l.Tests(old)
-	is, _ := l.Tests([]byte(content))
-	for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
-		if !ok && is[name] != named[name] { // a test of the last green changed or removed; one added has nothing there
-			return judge.Denied("todd-error", "todd has no map of the last green to judge "+name+", changed since then, against it (#1187)")
-		}
-	}
+	m, _ := base.Map(root)
 	r, _ := base.Load(root) // TestsBackToLastGreen had it
 	for _, u := range m.Map.Units {
 		for _, b := range u.Ran {
 			if l.Classify(b.File) == lang.Production && m.Tree.Files[b.File] != r.Files[b.File] { // a green test edit moves the record, not the map (base.TestEdited)
 				return judge.Denied("todd-error", "the last green's map is of another version of "+b.File+" (#1187)")
 			}
+		}
+	}
+	named, _ := l.Tests(old)
+	is, _ := l.Tests([]byte(content))
+	for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
+		// A test of the last green changed or removed is judged on the map's
+		// coverage of it: none (no map) or an older one's is not the last green's.
+		if is[name] != named[name] && m.Tree.Tests[filepath.ToSlash(file)].Tests[name] != named[name] {
+			return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)")
 		}
 	}
 	cov := m.Map
