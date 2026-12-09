@@ -86,8 +86,8 @@ func preambleRunLines(t *testing.T, path string) []map[string]any {
 // in the store, the adapter's preamble of a shard's run runs once, before
 // them; then each shard and each rerun alone runs prepared (the rerun
 // after Rerun). The store keeps the runs unprepared, so the next check
-// runs neither. The pass 1 run line names the preamble's time and its
-// tests' time. A listing runs no preamble; one that fails or does not read
+// runs neither. The pass 1 run line names the preamble's wall time and its
+// own time. A listing runs no preamble; one that fails or does not read
 // is the problem.
 func TestSetRunsOnePreamble(t *testing.T) {
 	t.Parallel()
@@ -143,7 +143,7 @@ func TestSetRunsOnePreamble(t *testing.T) {
 	}
 	lines := preambleRunLines(t, c.Metrics)
 	if len(lines) < 2 || lines[0]["preamble own ms"] != 7.0 || lines[0]["preamble ms"] == nil || lines[1]["preamble ms"] != nil || lines[1]["preamble own ms"] != nil {
-		t.Errorf("pass 1 run lines %v; want the preamble's ms and tests' 7 ms in the first, neither when all were stored", lines)
+		t.Errorf("pass 1 run lines %v; want the preamble's ms and own 7 ms in the first, neither when all were stored", lines)
 	}
 
 	for _, c2 := range []struct{ script, want string }{
