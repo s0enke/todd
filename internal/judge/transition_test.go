@@ -121,6 +121,21 @@ func TestBuildBreakReason(t *testing.T) {
 	}
 }
 
+// A build break names the packages whose tests no longer build, from the
+// structured units, in name order (#1132).
+func TestBuildBreakNamesUnbuiltPackages(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[[2]string]bool{{"example.com/b", "TestAdd"}: true, {"example.com/a", "TestSub"}: true}}
+	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"example.com/b", ""}: false, {"example.com/a", ""}: false}}
+
+	for range 20 {
+		got := Transition(lang.Production, before, after).Verdict.Reason
+
+		if !strings.Contains(got, "the tests of example.com/a, example.com/b from building") {
+			t.Fatalf("reason %q should name the unbuilt packages in name order", got)
+		}
+	}
+}
+
 // A deny names the broken tests in name order, whatever the map order.
 func TestBreaksPassingNamesInOrder(t *testing.T) {
 	before := State{Result: lang.Red, Units: map[[2]string]bool{}}
