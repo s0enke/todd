@@ -1,0 +1,56 @@
+package refactor
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
+)
+
+// An edit that only adds an import to a Go test file that was not at the
+// last green names no test (#1193): read against the file on disk (#1186),
+// not against an empty one, which Go cannot read and so would name all of
+// its package's tests, so no mutant needs a passing test to detect it.
+func TestLastGreenNewGoFileImportOnly(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const mod = "module calc\n\ngo 1.22\n"
+	const calc = "package calc\n\nfunc Double(n int) int {\n\treturn n * 2\n}\n"
+	const test = "package calc\n\nimport \"testing\"\n\nfunc TestDouble(t *testing.T) {\n\tif Double(2) != 4 {\n\t\tt.Fatal(\"double\")\n\t}\n}\n"
+	const body = "\nfunc TestErr(t *testing.T) {\n\tif errors.New(\"e\") == nil {\n\t\tt.Fatal(\"nil\")\n\t}\n}\n"
+	const before = "package calc\n\nimport (\n\t\"testing\"\n)\n" + body
+	const after = "package calc\n\nimport (\n\t\"errors\"\n\t\"testing\"\n)\n" + body
+	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
+	files := map[string]string{"go.mod": mod, "calc.go": calc, "calc_test.go": test}
+	root := fixture.Committed(t, files)
+	record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
+	for f, s := range files {
+		record.Files[f], record.Contents[hash(s)] = hash(s), s
+	}
+	if err := base.Save(root, record); err != nil {
+		t.Fatal(err)
+	}
+	if err := covcache.SaveHead(root, covcache.Cache{
+		Tree: covcache.Tree{Files: map[string]string{"calc.go": hash(calc), "calc_test.go": hash(test)}},
+		Map: lang.CoverageMap{Packages: map[string]string{"calc": "."}, Units: []lang.Unit{
+			{Package: "calc", Test: "TestDouble", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "new_test.go"), []byte(before), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	got := lastGreenOf(golang.Go{}, nil, headConfig(), root, "new_test.go", after)
+
+	if got.Cause != "refactor" {
+		t.Errorf("got %+v, want refactor", got)
+	}
+}
