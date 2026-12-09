@@ -78,18 +78,12 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 		m := mutants[i]
 		set := map[string]string{}
 		maps.Copy(set, files)
-		file := filepath.Clean(m.File)
-		src, ok := set[file]
-		if !ok {
-			b, _ := os.ReadFile(filepath.Join(root, file)) // unreadable: the diff does not apply
-			src = string(b)
-		}
-		mutated, err := judge.ApplyDiff(src, m.Diff)
-		if err != nil {
-			problems[i] = fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+		mutated, problem := applied(root, files, m)
+		if problem != "" {
+			problems[i] = problem
 			return
 		}
-		set[file] = mutated
+		set[filepath.Clean(m.File)] = mutated
 		r := MutantResult(problems, i, l, c, root, set, units, m)
 		out[i] = r != lang.Green
 	})
@@ -717,18 +711,29 @@ func detectedPlanned(l lang.Language, c runner.Config, root string, files map[st
 	return left, by, fulls, ""
 }
 
-// runMutant runs mutant m on files as plan p says; full is p without the
-// hint. It says whether m survived and the unit that detected it, where
-// one can be told.
-func runMutant(l lang.Language, c runner.Config, root string, files map[string]string, m lang.Mutant, p, full covcache.Plan) (survived bool, detector [2]string, problem string) {
+// applied is m's file with m's diff applied: the file from files, or read
+// under root when the edit did not change it (#429). A diff that does not
+// apply is the problem.
+func applied(root string, files map[string]string, m lang.Mutant) (string, string) {
 	src, ok := files[filepath.Clean(m.File)]
-	if !ok { // a file the edit did not change (#429)
+	if !ok {
 		b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: the diff does not apply
 		src = string(b)
 	}
 	mutated, err := judge.ApplyDiff(src, m.Diff)
 	if err != nil {
-		return false, [2]string{}, fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+		return "", fmt.Sprintf("todd could not apply the mutant %s:%d %s (%s)", m.File, m.Line, m.Mutator, err)
+	}
+	return mutated, ""
+}
+
+// runMutant runs mutant m on files as plan p says; full is p without the
+// hint. It says whether m survived and the unit that detected it, where
+// one can be told.
+func runMutant(l lang.Language, c runner.Config, root string, files map[string]string, m lang.Mutant, p, full covcache.Plan) (survived bool, detector [2]string, problem string) {
+	mutated, problem := applied(root, files, m)
+	if problem != "" {
+		return false, [2]string{}, problem
 	}
 	set := maps.Clone(files)
 	set[filepath.Clean(m.File)] = mutated
