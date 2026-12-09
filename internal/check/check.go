@@ -209,7 +209,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 		return sinceT0(l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
 	after = removalSoFar(l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceT0(l, c, root, files, after, skipped, judgeAfter(before, after, l, c, root, file, content, green))
+	return sinceT0(l, c, root, files, after, false, judgeAfter(before, after, l, c, root, file, content, green))
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

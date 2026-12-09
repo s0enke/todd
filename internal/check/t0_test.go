@@ -201,6 +201,39 @@ func TestT0ResultsAreStoredUnderT0(t *testing.T) {
 	}
 }
 
+// A unit that a removal broke, having run the lines it deleted, is the
+// removal's (#1000), no test broken since T0 (#606).
+func TestRemovalsUnitIsNotBrokenSinceT0(t *testing.T) {
+	root := withT0(t)
+	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
+
+	if v, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, removal); ok {
+		t.Errorf("got %+v; want none broken", v)
+	}
+}
+
+// A unit that ran lines an edit changed, which is no removal, is judged
+// since T0 (#606).
+func TestRanChangedLinesWithoutRemovalIsJudgedSinceT0(t *testing.T) {
+	root := withT0(t)
+	edit := judge.State{Result: lang.Red, Units: addFails.Units, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
+
+	if _, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, edit); !ok {
+		t.Error("test_add not broken since T0")
+	}
+}
+
+// A unit that a removal broke without running the lines it deleted is
+// judged since T0 (#606).
+func TestRemovalBreakingAnotherUnitIsJudgedSinceT0(t *testing.T) {
+	root := withT0(t)
+	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{}}
+
+	if _, ok := brokenSinceT0(toy.Toy{}, t0Config(), root, subtracts, removal); !ok {
+		t.Error("test_add not broken since T0")
+	}
+}
+
 // A unit that failed at T0 too is no test broken since T0 (#606).
 func TestFailingAtT0IsNotBrokenSinceT0(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
