@@ -13,13 +13,13 @@ func T0(root string) (Record, bool) {
 }
 
 // Skipped writes root's tree as its T0, unless it has one: a step ended at
-// its dirty run.
-func Skipped(l Classifier, root string) {
+// its dirty run. An error says T0 could not be written.
+func Skipped(l Classifier, root string) error {
 	if _, ok := T0(root); ok {
-		return
+		return nil
 	}
 	r, _ := Next(l, Record{}, onDisk(root), Step{})
-	_ = covcache.Write(root, t0File, r) // not saved: the next step that builds finds no T0
+	return covcache.Write(root, t0File, r)
 }
 
 // Checked drops the T0 of the project at root: a step ran its affected
