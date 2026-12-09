@@ -50,9 +50,39 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	if err != nil {
 		old, _ = os.ReadFile(filepath.Join(root, file))
 	}
-	return lostSince(l, mutator, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 		return atLastGreen(l, c, root, sources, missed)
-	})
+	}
+	return otherTestsSince(l, mutator, c, root, file, content, since, cov, was, lostSince(l, mutator, c, root, file, old, content, cov, was))
+}
+
+// otherTestsSince is v, the verdict on the edit of file to content, unless
+// it allows and a test file other than file changed since the last green,
+// judged as an edit from it to disk on the tree with the edit, is denied:
+// amber steps were not judged (#1192).
+func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string), v judge.Verdict) judge.Verdict {
+	if v.Verdict != "allow" {
+		return v
+	}
+	for _, f := range since.Changed(root) {
+		if f == filepath.ToSlash(file) || l.Classify(f) != lang.Test {
+			continue
+		}
+		old, err := since.File(root, f)
+		if err != nil { // new since: nothing in it was green; a test moved into it is judged through the file it left
+			continue
+		}
+		now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		pkg, tests := testedit.EditedTestsFrom(cov, f, root, l, old, string(now))
+		if _, unread := testedit.Changes(l, old, now); os.IsNotExist(err) && unread != nil { // deleted, an edit the language can't read: exactly its tests, not all of pkg's (gap #1196)
+			named, _ := l.Tests(old)
+			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
+		}
+		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was); w.Verdict != "allow" {
+			return w
+		}
+	}
+	return v
 }
 
 // lostSince judges the edit of file from old to content by cov, a map of
@@ -60,14 +90,20 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 // tests after it miss, in its package and then in all (pass two), is lost
 // if was says the tests that ran it at the last green detect it there.
 func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
-	targets, sources := testedit.RanTargetsFrom(l, root, cov, file, old, content)
+	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
+	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was)
+}
+
+// lostSinceOf is lostSince of the tests of pkg (nil: all of pkg's; empty:
+// none, #1158), on the tree with edited set.
+func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
+	targets, sources := testedit.RanTargetsOf(l, root, cov, pkg, tests)
 	if mutator == nil && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
 	}
-	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
 	ran := covcache.RanBy(cov.Units, pkg, tests)
 	after := maps.Clone(sources)
-	after[file] = content
+	maps.Copy(after, edited)
 	missed, problem := mutation.PassOneMapped(targets, l, mutator, c, root, after, func(m lang.Mutant) bool {
 		f := filepath.Clean(m.File)
 		return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]

@@ -14,12 +14,12 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// A test file that was not at the last green leaves the edit to the gate
-// (#1187): nothing in it was green, so nothing in it can be weakened against
-// the last green. Its edit is not read against an empty file either, which
-// for Go means all of its package's tests: here test_round, weakened in
-// amber on keep.toy, unchanged since the last green, which this edit
-// leaves alone.
+// A test file that was not at the last green holds nothing that can be
+// weakened against the last green (#1187), but the other test files
+// changed since the last green are still judged (#1192): here test_round,
+// weakened in amber on keep.toy, which this edit leaves alone. Its edit is
+// read against an empty file, for Go all of its package's tests: more runs,
+// the same verdicts (roborev 322).
 func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
@@ -36,8 +36,15 @@ func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
+	tests, err := newFileEdit{}.Tests([]byte(test))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test)}},
+		Tree: covcache.Tree{
+			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test)},
+			Tests: map[string]covcache.TestFile{"round_test.toy": {Tests: tests}},
+		},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "keep.toy", From: 2, To: 2}}},
 		}},
@@ -51,7 +58,7 @@ func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 
 	got := OfGated(newFileEdit{}, headConfig(), root, "new_test.toy", added, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if got.Cause != "over-implemented" {
-		t.Errorf("got %+v, want the gate's over-implemented", got)
+	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
+		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)
 	}
 }

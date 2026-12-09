@@ -110,10 +110,7 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // mutant there needs no move.
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.Since(root, c.Base)
-	old, err := since.File(root, file)
-	if err != nil { // not at the last green: nothing in it can be weakened against it
-		return judge.Allowed("refactor", judge.State{Result: lang.Green})
-	}
+	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
 	m, _ := base.Map(root)
 	r, _ := base.Load(root) // TestsBackToLastGreen had it
 	for _, u := range m.Map.Units {
@@ -125,22 +122,33 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 			}
 		}
 	}
-	named, _ := l.Tests(old)
-	is, _ := l.Tests([]byte(content))
-	for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
-		// A test of the last green changed or removed is judged on the map's
-		// coverage of it: none (no map) or an older one's is not the last green's.
-		if is[name] != named[name] && m.Tree.Tests[filepath.ToSlash(file)].Tests[name] != named[name] {
-			return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)")
+	// The other test files changed since then too, as they are on disk (#1192).
+	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
+	for _, f := range since.Changed(root) {
+		if _, ok := edits[f]; !ok && l.Classify(f) == lang.Test {
+			edits[f], _ = os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		}
+	}
+	for _, f := range slices.Sorted(maps.Keys(edits)) {
+		was, _ := since.File(root, f)
+		named, _ := l.Tests(was)
+		is, _ := l.Tests(edits[f])
+		for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
+			// A test of the last green changed or removed is judged on the map's
+			// coverage of it: none (no map) or an older one's is not the last green's.
+			if is[name] != named[name] && m.Tree.Tests[f].Tests[name] != named[name] {
+				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)")
+			}
 		}
 	}
 	cov := m.Map
 	for _, f := range since.Changed(root) { // changed production is the gate's
 		cov = covcache.Kept(cov, f, nil)
 	}
-	return lostSince(l, l, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true })
-	})
+	}
+	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
 }
 
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
