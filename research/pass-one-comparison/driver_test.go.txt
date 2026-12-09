@@ -1,0 +1,57 @@
+package mutation_test
+
+// Comparison driver for #1093 (not for the repo's tests): run.sh copies it
+// into a worktree's internal/mutation. It runs today's pass one, mutation.Set
+// with the real Go adapter on each whole package of CMP_PKGS (space
+// separated, relative to CMP_ROOT), on the path TODD_PASS_ONE picks, and
+// writes two files per package to CMP_OUT: <pkg>.json with the problem, the
+// wall time and the survivors, and <pkg>.metrics.jsonl with its pass-one
+// lines.
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+func TestPassOneComparison(t *testing.T) {
+	root, out := os.Getenv("CMP_ROOT"), os.Getenv("CMP_OUT")
+	if root == "" {
+		t.Skip("comparison only")
+	}
+	c := runner.LoadConfig()
+	c.MutationTimeout = 3 * time.Hour
+	g := golang.Go{}
+	for _, pkg := range strings.Fields(os.Getenv("CMP_PKGS")) {
+		name := strings.ReplaceAll(pkg, "/", "_")
+		if pkg == "." {
+			name = "root"
+		}
+		c.Metrics = filepath.Join(out, name+".metrics.jsonl")
+		start := time.Now()
+		set, problem := mutation.Set(g, g, c, g.ParseSurvivors, root, pkg, nil, nil)
+		wall := time.Since(start)
+		var survivors []string
+		for m := range set {
+			survivors = append(survivors, m.ID+" "+m.File+":"+strconv.Itoa(m.Line)+" "+m.Mutator)
+		}
+		slices.Sort(survivors)
+		b, _ := json.MarshalIndent(map[string]any{
+			"package": pkg, "pass_one": c.PassOne, "problem": problem,
+			"wall_s": wall.Seconds(), "survivors": survivors,
+		}, "", " ")
+		if err := os.WriteFile(filepath.Join(out, name+".json"), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s: %d survivors in %.0fs, problem %q", pkg, len(survivors), wall.Seconds(), problem)
+	}
+}
