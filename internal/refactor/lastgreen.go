@@ -50,6 +50,16 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	if err != nil {
 		old, _ = os.ReadFile(filepath.Join(root, file))
 	}
+	return lostSince(l, mutator, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+		return atLastGreen(l, c, root, sources, missed)
+	})
+}
+
+// lostSince judges the edit of file from old to content by cov, a map of
+// the last green: a mutant of a line the edited tests ran there that the
+// tests after it miss, in its package and then in all (pass two), is lost
+// if was says the tests that ran it at the last green detect it there.
+func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
 	targets, sources := testedit.RanTargetsFrom(l, root, cov, file, old, content)
 	if mutator == nil && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
@@ -65,9 +75,9 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	if problem == "" {
 		missed, problem = passTwo(l, c, root, after, missed)
 	}
-	var was map[lang.Mutant]bool
+	var at map[lang.Mutant]bool
 	if problem == "" {
-		was, problem = atLastGreen(l, c, root, sources, missed)
+		at, problem = was(sources, missed)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -76,7 +86,7 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	for _, m := range missed {
 		gone[m] = true
 	}
-	return judge.RefactorTests(gone, was)
+	return judge.RefactorTests(gone, at)
 }
 
 // passTwo keeps the mutants of missed that no test passing on the tree
