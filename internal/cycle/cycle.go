@@ -134,6 +134,12 @@ func diffLines(file string, diff string) (map[int]bool, string) {
 	return changed, ""
 }
 
+// diffKept is each line of the oldLines old lines that diff, a --unified=0
+// diff, keeps, with its line in the new file (#1194).
+func diffKept(file string, diff string, oldLines int) (map[int]int, string) {
+	return nil, ""
+}
+
 // hunkLines is the new lines of hunk header: n from from, read from its
 // +new[,n] span; not ok if it does not read.
 func hunkLines(header string) (from, n int, ok bool) {
