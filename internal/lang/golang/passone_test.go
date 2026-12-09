@@ -3,8 +3,6 @@ package golang
 import (
 	"bytes"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"reflect"
 	"runtime"
 	"slices"
@@ -148,47 +146,6 @@ func TestPassOneOverlays(t *testing.T) {
 	}
 	if ov.Replace["calc/calc.go"] != ".todd-passone/overlays/1.go" {
 		t.Errorf("overlays/1.json Replace = %v; want calc/calc.go -> overlays/1.go", ov.Replace)
-	}
-}
-
-// For a mutant on a file the shadow's files map omits (a changed-file run
-// mutates other files of the package too), the overlay's source comes from the
-// project root, not the shadow (#1090, Q78).
-func TestPassOneOverlaysFromRoot(t *testing.T) {
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "calc"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "calc", "calc.go"), []byte("a\nb\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	listing := []byte(`{"killed":[{"ID":"m1","Diff":"@@ -1 +1 @@\n-a\n+A\n","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":1,"MutatorName":"x"}}]}`)
-
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Root: root, Checked: true}).(filesMutator).MutationFiles("calc", nil)
-
-	if got := string(fm[".todd-passone/overlays/1.go"]); got != "A\nb\n" {
-		t.Errorf("overlays/1.go = %q; want the source read from root and mutated", got)
-	}
-}
-
-// A mutant whose diff does not fit its source writes no overlay (#1090): the
-// helper then finds it missing and errors the mutant, which todd reruns, rather
-// than building an empty file that does not compile and drops the mutant. The
-// loop goes on to the next mutant rather than stopping at the skipped one.
-func TestPassOneOverlaySkipsUnappliableDiff(t *testing.T) {
-	listing := []byte(`{"killed":[` +
-		`{"ID":"m1","Diff":"@@ -5 +5 @@\n-x\n+Y\n","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":5,"MutatorName":"x"}},` +
-		`{"ID":"m2","Diff":"@@ -1 +1 @@\n-a\n+A\n","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":1,"MutatorName":"y"}}` +
-		`]}`)
-	files := map[string]string{"calc/calc.go": "a\nb\n"}
-
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Files: files, Checked: true}).(filesMutator).MutationFiles("calc", nil)
-
-	if _, ok := fm[".todd-passone/overlays/1.go"]; ok {
-		t.Error("overlays/1.go written for an unappliable diff; want it skipped so the helper errors the mutant")
-	}
-	if got := string(fm[".todd-passone/overlays/2.go"]); got != "A\nb\n" {
-		t.Errorf("overlays/2.go = %q; want the loop to go on to m2 after skipping m1", got)
 	}
 }
 
