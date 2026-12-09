@@ -12,6 +12,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
@@ -106,8 +107,8 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 
 // unchangedSince judges the tests of file changed since the last green,
 // also in steps todd did not judge (amber), against it (#1187): on the
-// production unchanged since then, whose lines are the last green's, so a
-// mutant there needs no move.
+// lines of production unchanged since then, moved back there by git's diff
+// (#1194).
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.Since(root, c.Base)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
@@ -141,12 +142,25 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 			}
 		}
 	}
+	// A changed file keeps the lines git's diff leaves, moved to disk; its
+	// changed lines are the gate's (#1194). A new file has none in the map, a
+	// deleted one keeps none, and one git cannot diff keeps none either.
 	cov := m.Map
-	for _, f := range since.Changed(root) { // changed production is the gate's
-		cov = covcache.Kept(cov, f, nil)
+	kept := map[string]map[int]int{}
+	for _, f := range since.Changed(root) {
+		was, _ := since.File(root, f)
+		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		kept[f], _ = cycle.KeptLines(f, was, now)
+		cov = covcache.Kept(cov, f, kept[f])
 	}
 	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
-		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true })
+		return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, old, _ []byte) (lang.Mutant, bool) {
+			k, changed := kept[filepath.ToSlash(filepath.Clean(mu.File))]
+			if !changed {
+				return mu, true
+			}
+			return mutation.MovedBack(mu, string(old), k)
+		})
 	}
 	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
 }
