@@ -102,16 +102,24 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 // file new since (#1033), through pass one by the last green map's
 // packages (#1148), and a kill counts once a run alone repeats it (Q89).
 func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	k := l.(lang.Keeper) // lastGreenMap had it
+	return atLastGreenBy(l, c, root, sources, missed, func(old, now []byte) map[int]int {
+		kept, _ := k.Kept(old, now) // lastGreenMap moved the map through it
+		return kept
+	})
+}
+
+// atLastGreenBy is atLastGreen with kept, which maps the lines of a file at
+// the last green (old) to those of it now that it kept.
+func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, kept func(old, now []byte) map[int]int) (map[lang.Mutant]bool, string) {
 	since := base.Since(root, c.Base)
 	m, _ := base.Map(root) // lastGreenMap had it
-	k := l.(lang.Keeper)   // lastGreenMap had it
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved []lang.Mutant
 	for _, mu := range missed {
 		f := filepath.Clean(mu.File)
 		old, _ := since.File(root, f)
-		kept, _ := k.Kept(old, []byte(sources[f])) // lastGreenMap moved the map through it
-		back, ok := mutation.MovedBack(mu, string(old), kept)
+		back, ok := mutation.MovedBack(mu, string(old), kept(old, []byte(sources[f])))
 		if !ok {
 			return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green, to confirm it there (#1028)"
 		}
