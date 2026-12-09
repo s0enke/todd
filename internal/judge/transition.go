@@ -219,8 +219,7 @@ func failedNames(s State) string {
 // unit that failed after the edit and passed before it denies, one with no
 // result before asks for RunBeforeFailed; ok is false when none broke.
 func breaksPassing(before, after State) (o Outcome, ok bool) {
-	var broken []string
-	unbuilt := false
+	var broken, unbuilt []string
 	for u, passed := range after.Units {
 		was, ok := before.Units[u]
 		switch {
@@ -228,7 +227,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 		case !ok:
 			return Outcome{Next: RunBeforeFailed}, true
 		case u[1] == "": // the package's tests do not build after (#221)
-			unbuilt = true
+			unbuilt = append(unbuilt, u[0])
 			for b, was := range before.Units {
 				if b[0] == u[0] && was {
 					broken = append(broken, b[1])
@@ -243,8 +242,9 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 	}
 	slices.Sort(broken)
 	names := strings.Join(broken, ", ")
-	if unbuilt {
-		return final(Denied("breaks-passing-test", "this edit stops tests from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
+	if unbuilt != nil {
+		slices.Sort(unbuilt)
+		return final(Denied("breaks-passing-test", "this edit stops the tests of "+strings.Join(unbuilt, ", ")+" from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
 	}
 	return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour")), true
 }
