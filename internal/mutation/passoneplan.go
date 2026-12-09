@@ -45,3 +45,15 @@ func passOnePlan(l lang.Language, c runner.Config, root string, files map[string
 	}
 	return run, left, problem
 }
+
+// passOneMutants are listed as the helper runs them with cov (#1094): each
+// passOnePlan plans against its own covering tests, and each it leaves
+// against tests at the run's limit, as without a map, so the stored report
+// holds its verdict too.
+func passOneMutants(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, listed []lang.Mutant, cov lang.CoverageMap, tests []string) ([]lang.PassOneMutant, string) {
+	run, left, problem := passOnePlan(l, c, root, files, pkg, listed, cov)
+	for _, m := range left {
+		run = append(run, lang.PassOneMutant{Mutant: m, Tests: tests})
+	}
+	return run, problem
+}
