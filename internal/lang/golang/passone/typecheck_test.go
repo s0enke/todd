@@ -2,6 +2,8 @@ package main
 
 import (
 	"go/ast"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -122,6 +124,48 @@ func TestTypeCheckRemovesTheBroken(t *testing.T) {
 		return removed
 	}(); len(r) != 0 {
 		t.Errorf("a package that will not list removed %v; want none", r)
+	}
+}
+
+// typeCheck removes a mutant that compiles only in the switched build (#1188):
+// removing `!ran` leaves ran declared and not used, which the switched source
+// hides, as its original branch still reads ran. The mutant's own source does
+// not compile, so it is removed; a clean sibling stays.
+func TestTypeCheckRemovesWhatBreaksAlone(t *testing.T) {
+	orig := "package calc\n\nfunc F(limit int) bool {\n\tran := limit > 1\n\tif !ran || limit == 0 {\n\t\treturn true\n\t}\n\treturn false\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":                        "module example.com/calc\n\ngo 1.25\n",
+		"calc/calc.go":                  orig,
+		".todd-passone/overlays/1.go":   strings.Replace(orig, "!ran || ", "false || ", 1),
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
+		".todd-passone/overlays/2.go":   strings.Replace(orig, "limit > 1", "limit >= 1", 1),
+		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
+	})
+	t.Chdir(root)
+
+	removed, problem := typeCheck(root, "calc", []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}})
+
+	if problem != "" || !removed[1] || removed[2] {
+		t.Errorf("removed = %v, problem %q; want mutant 1 only, which does not compile alone", removed, problem)
+	}
+}
+
+// brokenOwn blames no mutant when go/types rejects the unswitched package
+// (#1188), as brokenAlone does (#1119): every mutant would look broken there
+// (the real case is cgo). pl is built directly, since go list would not export
+// a package gc rejects.
+func TestBrokenOwnBaseline(t *testing.T) {
+	src := "package calc\n\nvar bad = undefined\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "calc.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pl := &pkgList{importPath: "calc", dir: dir, goFiles: []string{"calc.go"}, exports: map[string]string{}}
+
+	broken := brokenOwn(pl, map[int]map[string]string{1: {"calc.go": strings.Replace(src, "c++", "c--", 1)}})
+
+	if len(broken) != 0 {
+		t.Errorf("broken %v; want none over a baseline go/types rejects", broken)
 	}
 }
 

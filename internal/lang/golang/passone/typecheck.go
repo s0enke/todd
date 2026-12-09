@@ -89,15 +89,18 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 		return nil, "todd: cannot type-check " + pkg + ": " + err.Error()
 	}
 	byFile := map[string][]mutantOverlay{}
+	own := map[int]map[string]string{} // each mutant's files, as it alone builds them
 	originals := map[string][]byte{}
 	var pkgName string // the package clause: a directory is no package name
 	for _, m := range plan {
 		var ov struct{ Replace map[string]string }
 		_ = load(filepath.Join(".todd-passone", "overlays", strconv.Itoa(m.N)+".json"), &ov)
+		own[m.N] = map[string]string{}
 		for file, path := range ov.Replace {
 			base := filepath.Base(file)
 			src, _ := os.ReadFile(path)
 			byFile[base] = append(byFile[base], mutantOverlay{m.N, src})
+			own[m.N][base] = string(src)
 			if _, ok := originals[base]; !ok {
 				orig, _ := os.ReadFile(file)
 				originals[base] = orig
@@ -105,7 +108,15 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 			}
 		}
 	}
+	// A mutant that falls back is built on its own, which sees its errors.
+	for f, ms := range byFile {
+		_, fbs := switchFile(originals[f], ms)
+		for _, fb := range fbs {
+			delete(own, fb.n)
+		}
+	}
 	removed, _ := typeCheckPrune(pl, pkgName, originals, byFile)
+	removed = append(removed, brokenOwn(pl, own)...)
 	out := map[int]bool{}
 	for _, n := range removed {
 		out[n] = true
@@ -191,6 +202,24 @@ func brokenAlone(pl *pkgList, sourcesWith func(keep func(int) bool) map[string]s
 		}
 	}
 	return failedAlone
+}
+
+// brokenOwn type-checks each mutant in its own files, unswitched, and returns
+// the ones that do not compile (#1188). The switched source hides an error
+// that only the mutant's own file shows: a removal that leaves a variable or
+// import unused still has the original branch using it. As in brokenAlone, a
+// baseline go/types rejects (cgo) blames none.
+func brokenOwn(pl *pkgList, own map[int]map[string]string) []int {
+	if _, _, bad := checkSwitched(pl, nil); bad {
+		return nil
+	}
+	var broken []int
+	for n, sources := range own {
+		if _, _, bad := checkSwitched(pl, sources); bad {
+			broken = append(broken, n)
+		}
+	}
+	return broken
 }
 
 // checkSwitched type-checks the switched package pl with the file sources in
