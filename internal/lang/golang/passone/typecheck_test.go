@@ -148,6 +148,21 @@ func TestTypeCheckRemovesWhatBreaksAlone(t *testing.T) {
 	}
 }
 
+// brokenOwn blames no mutant when go/types rejects the unswitched package
+// (#1188), as brokenAlone does (#1119): every mutant would look broken there
+// (the real case is cgo). pl is built directly, since go list would not export
+// a package gc rejects.
+func TestBrokenOwnBaseline(t *testing.T) {
+	src := "package calc\n\nvar bad = undefined\n\nfunc F() int {\n\tc := 0\n\tc++\n\treturn c\n}\n"
+	pl := &pkgList{importPath: "calc", dir: t.TempDir(), goFiles: []string{"calc.go"}, exports: map[string]string{}}
+
+	broken := brokenOwn(pl, map[int]map[string]string{1: {"calc.go": strings.Replace(src, "c++", "c--", 1)}})
+
+	if len(broken) != 0 {
+		t.Errorf("broken %v; want none over a baseline go/types rejects", broken)
+	}
+}
+
 // typeCheck surfaces a problem when the check cannot run (#1119): a package that
 // will not list removes none and returns a non-empty problem naming it, so run
 // logs the error rather than removing none in silence.
