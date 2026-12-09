@@ -331,7 +331,10 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 		// A run that carries its map plans each mutant against its own
 		// covering tests (#1094), in place of the listing.
 		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok && cr.CoverageMap().Units != nil {
-			por.Mutants, _ = passOneMutants(l, c, root, files, pkg, listed, cr.CoverageMap(), por.Tests)
+			por.Mutants, problem = passOneMutants(l, c, root, files, pkg, listed, cr.CoverageMap(), por.Tests)
+			if problem != "" {
+				return nil, problem
+			}
 			por.Listing = nil
 		}
 		h := po.PassOneFor(por)
