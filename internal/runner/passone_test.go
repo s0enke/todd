@@ -2,23 +2,26 @@ package runner
 
 import "testing"
 
-// TODD_PASS_ONE=helper turns on the pass-one helper (#1090); any other
-// value, or none, leaves it off.
+// Pass one runs through the helper by default (#1093); only
+// TODD_PASS_ONE=wrapper selects the mutation tool's own run.
 func TestConfigFromPassOne(t *testing.T) {
-	if !ConfigFrom([]string{"TODD_PASS_ONE=helper"}).PassOne {
-		t.Error("TODD_PASS_ONE=helper: PassOne off, want on")
-	}
-	for _, v := range []string{"", "wrapper", "yes"} {
-		if ConfigFrom([]string{"TODD_PASS_ONE=" + v}).PassOne {
-			t.Errorf("TODD_PASS_ONE=%q: PassOne on, want off", v)
+	for _, v := range []string{"helper", "", "yes"} {
+		if !ConfigFrom([]string{"TODD_PASS_ONE=" + v}).PassOne {
+			t.Errorf("TODD_PASS_ONE=%q: PassOne off, want on", v)
 		}
+	}
+	if !ConfigFrom(nil).PassOne {
+		t.Error("no TODD_PASS_ONE: PassOne off, want on")
+	}
+	if ConfigFrom([]string{"TODD_PASS_ONE=wrapper"}).PassOne {
+		t.Error("TODD_PASS_ONE=wrapper: PassOne on, want off")
 	}
 }
 
 // LoadConfig reads TODD_PASS_ONE from the process env (#1090).
 func TestLoadConfigReadsPassOne(t *testing.T) {
-	t.Setenv("TODD_PASS_ONE", "helper")
-	if !LoadConfig().PassOne {
-		t.Error("TODD_PASS_ONE=helper: LoadConfig PassOne off, want on")
+	t.Setenv("TODD_PASS_ONE", "wrapper")
+	if LoadConfig().PassOne {
+		t.Error("TODD_PASS_ONE=wrapper: LoadConfig PassOne on, want off")
 	}
 }
