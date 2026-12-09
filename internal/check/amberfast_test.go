@@ -14,9 +14,9 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// A production edit on an amber tree whose dirty tests still do not build is
-// allowed amber at the dirty run (#606): no affected run follows.
-func TestAmberEditThatStillDoesNotBuildIsAllowedAtTheDirtyRun(t *testing.T) {
+// A production edit on an amber tree whose dirty run ends in a compile error
+// is allowed amber at the dirty run (#606): no affected run follows.
+func TestAmberEditWithCompileErrorIsAllowedAtTheDirtyRun(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
