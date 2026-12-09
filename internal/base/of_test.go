@@ -58,13 +58,14 @@ func TestOfWithoutRecordIsT0(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := start(t)
 
-			b := Of(toy.Toy{}, root)
+			Of(toy.Toy{}, root)
 
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
+			b := Of(toy.Toy{}, root) // the next check: T0 is kept
 			was, err := b.File(root, "calc.toy")
-			_, saved := Load(root)
-			if got := b.Changed(root); !slices.Equal(got, []string{"calc.toy"}) || string(was) != add || err != nil || !saved {
-				t.Errorf("changed %v, calc.toy was %q (%v), saved %v; want calc.toy changed from add, T0 saved", got, was, err, saved)
+			_, green := Load(root)
+			if got := b.Changed(root); !slices.Equal(got, []string{"calc.toy"}) || string(was) != add || err != nil || green {
+				t.Errorf("changed %v, calc.toy was %q (%v), a last green %v; want calc.toy changed from add, T0 kept, no last green", got, was, err, green)
 			}
 		})
 	}

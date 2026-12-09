@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -25,15 +26,18 @@ func Since(root, rev string) cycle.Base {
 }
 
 // Of is the base a check of the project at root finds its changes against:
-// its record or, without one, T0, the tree of this first check, saved as
-// the record (Q86, #560).
+// its record or, without one, T0, the tree of the first check, saved beside
+// it (Q86, #560).
 func Of(l Classifier, root string) cycle.Base {
 	if r, ok := Load(root); ok {
 		return r
 	}
-	r, _ := Next(l, Record{}, onDisk(root), Step{})
-	_ = Save(root, r) // not saved: the next check is a first run again
-	return r
+	if t0, ok := covcache.Read[Record](root, t0File); ok {
+		return t0
+	}
+	t0, _ := Next(l, Record{}, onDisk(root), Step{})
+	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
+	return t0
 }
 
 // File is file's content at the last green; an error if it was no
