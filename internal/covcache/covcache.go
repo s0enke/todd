@@ -134,6 +134,12 @@ func Drop(root string) {
 	_ = os.RemoveAll(dir)
 }
 
+// Remove deletes the file name of the cache of the project at root.
+func Remove(root, name string) {
+	path, _ := file(root, name) // no cache dir: "", which Remove leaves alone
+	_ = os.Remove(path)
+}
+
 // LoadHead reads the map of git HEAD (#194), kept apart from the latest map
 // so checks of a dirty tree compare with HEAD.
 func LoadHead(root string) (c Cache, ok bool) {
