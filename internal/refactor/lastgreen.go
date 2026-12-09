@@ -57,10 +57,13 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	// The other test files changed since the last green, as edits from it to
 	// disk on the tree with the edit: amber steps were not judged (#1192).
 	for _, f := range since.Changed(root) {
-		if f == filepath.ToSlash(file) {
+		if f == filepath.ToSlash(file) || l.Classify(f) != lang.Test {
 			continue
 		}
-		old, _ := since.File(root, f)
+		old, err := since.File(root, f)
+		if err != nil { // new since: nothing in it was green; a test moved into it is judged through the file it left
+			continue
+		}
 		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		pkg, tests := testedit.EditedTestsFrom(cov, f, root, l, old, string(now))
 		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was); w.Verdict != "allow" {
