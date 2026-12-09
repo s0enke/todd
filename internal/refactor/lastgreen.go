@@ -43,8 +43,13 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 		return judge.Denied("todd-error", problem)
 	}
 	// The edit's tests are those changed since the last green, also in steps
-	// todd did not judge (amber), not only since the file on disk (#1186).
-	old, _ := since.File(root, file)
+	// todd did not judge (amber), not only since the file on disk (#1186). A
+	// file not there: nothing in it was green, so its steps, judged one by
+	// one, leave the one on disk to compare.
+	old, err := since.File(root, file)
+	if err != nil {
+		old, _ = os.ReadFile(filepath.Join(root, file))
+	}
 	targets, sources := testedit.RanTargetsFrom(l, root, cov, file, old, content)
 	if mutator == nil && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
