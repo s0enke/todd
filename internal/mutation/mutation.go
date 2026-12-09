@@ -307,6 +307,9 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	if passOne {
 		path = "helper"
 	}
+	if _, listed := mutator.(listing); listed {
+		path = "listing"
+	}
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
 	if passOne {
 		t0, _, _ := l.(lang.Preparer).Times(pre) // the tests' timed run, as planned's base (#1075)
