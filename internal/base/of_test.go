@@ -9,6 +9,20 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
+// With a record, the base is the record, whatever the tree holds now.
+func TestOfRecord(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{"calc.toy": add + sub})
+	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": add}, Step{Allowed: true, Green: true, Judged: true})
+	if err := Save(root, r); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := Of(toy.Toy{}, root).Changed(root); !slices.Equal(got, []string{"calc.toy"}) {
+		t.Errorf("changed %v; want calc.toy, changed since the record", got)
+	}
+}
+
 // Without a record, the base is T0, the tree of the first check, never HEAD
 // (Q86, #560): code from before T0 is not judged, whether committed or not,
 // and T0 is saved as the record.

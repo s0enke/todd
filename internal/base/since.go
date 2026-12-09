@@ -28,6 +28,9 @@ func Since(root, rev string) cycle.Base {
 // its record or, without one, T0, the tree of this first check, saved as
 // the record (Q86, #560).
 func Of(l Classifier, root string) cycle.Base {
+	if r, ok := Load(root); ok {
+		return r
+	}
 	r, _ := Next(l, Record{}, onDisk(root), Step{})
 	_ = Save(root, r) // not saved: the next check is a first run again
 	return r
