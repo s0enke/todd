@@ -79,13 +79,22 @@ func gate(l lang.Language, c runner.Config, root string, file string, content st
 // RunBeforeFailed names rerun on the tree before (Q67); a problem there is
 // a final todd-error.
 func transition(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
+	o, _ := transitionReran(l, c, root, kind, before, after)
+	return o
+}
+
+// transitionReran is transition, with before as it judged it: with the
+// results of the rerun on the tree before, so a later transition need not
+// run them again (#1132).
+func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
 	o := judge.Transition(kind, before, after)
 	if o.Next == judge.RunBeforeFailed {
 		_, results, problem := runner.UnitsResult(l, c, root, nil, judge.RerunBefore(before, after))
 		if problem != "" {
-			return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}
+			return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}, before
 		}
-		o = judge.Transition(kind, judge.Reran(before, after, results), after)
+		before = judge.Reran(before, after, results)
+		o = judge.Transition(kind, before, after)
 	}
-	return o
+	return o, before
 }

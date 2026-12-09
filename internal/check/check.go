@@ -182,7 +182,9 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 		// before (Q67) is denied at the dirty run: no affected run can undo
 		// it (#1132).
 		after, problem = result.StateUnless(l, c, root, files, func(s judge.State) bool {
-			broke = transition(l, c, root, lang.Production, before, removalSoFar(l, c, root, file, content, s)).Verdict
+			var o judge.Outcome
+			o, before = transitionReran(l, c, root, lang.Production, before, removalSoFar(l, c, root, file, content, s))
+			broke = o.Verdict
 			return broke.Cause == "breaks-passing-test"
 		})
 	} else {
