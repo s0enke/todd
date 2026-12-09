@@ -1,0 +1,44 @@
+package mutation
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// passOnePlan plans each of listed for the pass-one helper run of package dir
+// pkg (#1094): against the covering tests of its statement's line, through
+// the lines standing for it (Q102), that a mutation run of pkg runs, at the
+// limit of their times (Q84); zero when one is untimed: the run's limit. A
+// mutant no such test covers is left: it survives pass one without a run.
+// One whose line nothing uses is in neither (#852).
+func passOnePlan(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, listed []lang.Mutant, cov lang.CoverageMap) (run []lang.PassOneMutant, left []lang.Mutant, problem string) {
+	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
+	_, fulls, dropped, problem := plansOf(l, c, root, files, listed, func(int) lang.CoverageMap { return cov }, nil)
+	c.UnitTimeout = 0
+	for i, m := range listed {
+		if dropped[i] {
+			continue
+		}
+		var units []lang.Unit
+		var tests []string
+		for _, u := range fulls[i].Among {
+			if !runs(u.Package) {
+				continue
+			}
+			units = append(units, u)
+			if top, _, _ := strings.Cut(u.Test, "/"); !slices.Contains(tests, top) {
+				tests = append(tests, top)
+			}
+		}
+		if len(units) == 0 {
+			left = append(left, m)
+			continue
+		}
+		run = append(run, lang.PassOneMutant{Mutant: m, Tests: tests, Limit: runner.UnitsLimit(c, units).UnitTimeout})
+	}
+	return run, left, problem
+}
