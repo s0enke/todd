@@ -50,9 +50,24 @@ func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content 
 	if err != nil {
 		old, _ = os.ReadFile(filepath.Join(root, file))
 	}
-	return lostSince(l, mutator, c, root, file, old, content, cov, func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 		return atLastGreen(l, c, root, sources, missed)
-	})
+	}
+	v := lostSince(l, mutator, c, root, file, old, content, cov, was)
+	// The other test files changed since the last green, as edits from it to
+	// disk on the tree with the edit: amber steps were not judged (#1192).
+	for _, f := range since.Changed(root) {
+		if f == filepath.ToSlash(file) {
+			continue
+		}
+		old, _ := since.File(root, f)
+		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		pkg, tests := testedit.EditedTestsFrom(cov, f, root, l, old, string(now))
+		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was); w.Verdict != "allow" {
+			return w
+		}
+	}
+	return v
 }
 
 // lostSince judges the edit of file from old to content by cov, a map of
