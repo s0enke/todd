@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/s0enke/todd/internal/base"
@@ -161,21 +162,27 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	}
 	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
 		// A mutant on a changed line is left to the gate's changed-line
-		// mutants; one that only spans one can't move back, a todd-error.
+		// mutants; one from a kept line moves back, or spans a changed line.
+		back := map[lang.Mutant]lang.Mutant{}
 		var unchanged []lang.Mutant
 		for _, mu := range missed {
-			k, changed := kept[filepath.ToSlash(filepath.Clean(mu.File))]
-			if !changed || slices.Contains(slices.Collect(maps.Values(k)), mu.Line) {
-				unchanged = append(unchanged, mu)
+			f := filepath.ToSlash(filepath.Clean(mu.File))
+			k, changed := kept[f]
+			switch {
+			case !changed:
+				back[mu] = mu
+			case !slices.Contains(slices.Collect(maps.Values(k)), mu.Line):
+				continue
+			default:
+				old, _ := since.File(root, f)
+				var ok bool
+				if back[mu], ok = mutation.MovedBack(mu, string(old), k); !ok {
+					return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green: it spans a line changed since the last green (#1194)"
+				}
 			}
+			unchanged = append(unchanged, mu)
 		}
-		return atLastGreenBy(l, c, root, sources, unchanged, func(mu lang.Mutant, old, _ []byte) (lang.Mutant, bool) {
-			k, changed := kept[filepath.ToSlash(filepath.Clean(mu.File))]
-			if !changed {
-				return mu, true
-			}
-			return mutation.MovedBack(mu, string(old), k)
-		})
+		return atLastGreenBy(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true })
 	}
 	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
 }
