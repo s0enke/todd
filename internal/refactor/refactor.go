@@ -146,14 +146,17 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 	}
 	// A changed file keeps the lines git's diff leaves, moved to disk; its
-	// changed lines are the gate's (#1194). A new file has none in the map, a
-	// deleted one keeps none, and one git cannot diff keeps none either.
+	// changed lines are the gate's (#1194). A new file has none in the map,
+	// and a deleted one keeps none.
 	cov := m.Map
 	kept := map[string]map[int]int{}
 	for _, f := range since.Changed(root) {
 		was, _ := since.File(root, f)
 		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-		kept[f], _ = keptLines(f, was, now)
+		var problem string
+		if kept[f], problem = keptLines(f, was, now); problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
 		cov = covcache.Kept(cov, f, kept[f])
 	}
 	back := func(mu lang.Mutant) (lang.Mutant, bool) {
