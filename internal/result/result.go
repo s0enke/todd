@@ -58,9 +58,9 @@ func StateThen(l lang.Language, c runner.Config, root string, files map[string]s
 	return stateThen(l, c, root, files, affected, then, nil)
 }
 
-// StateUnless is State of a production edit on a red tree, affected tests
-// included, that ends at a dirty run whose build failed when stop, given
-// that state, says so (#1132).
+// StateUnless is State of a production edit on a red or amber tree,
+// affected tests included, that ends at a dirty run whose build failed when
+// stop, given that state, says so (#1132, #606).
 func StateUnless(l lang.Language, c runner.Config, root string, files map[string]string, stop func(judge.State) bool) (judge.State, string) {
 	return stateThen(l, c, root, files, true, nil, stop)
 }
