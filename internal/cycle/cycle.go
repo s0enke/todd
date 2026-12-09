@@ -135,9 +135,46 @@ func diffLines(file string, diff string) (map[int]bool, string) {
 }
 
 // diffKept is each line of the oldLines old lines that diff, a --unified=0
-// diff, keeps, with its line in the new file (#1194).
+// diff, keeps, with its line in the new file (#1194): the lines outside its
+// hunks, moved by the lines the hunks before them add and remove.
 func diffKept(file string, diff string, oldLines int) (map[int]int, string) {
-	return nil, ""
+	kept := map[int]int{}
+	at, moved := 1, 0 // at: the next old line outside a hunk
+	for _, line := range strings.Split(diff, "\n") {
+		if !strings.HasPrefix(line, "@@ ") {
+			continue
+		}
+		from, n, ok := hunkOld(line)
+		_, added, okNew := hunkLines(line)
+		if !ok || !okNew {
+			return nil, "todd could not read the diff of " + file + " (" + line + ")"
+		}
+		end := from // the hunk's first old line
+		if n == 0 {
+			end = from + 1 // it adds after old line from
+		}
+		for ; at < end; at++ {
+			kept[at] = at + moved
+		}
+		at, moved = end+n, moved+added-n
+	}
+	for ; at <= oldLines; at++ {
+		kept[at] = at + moved
+	}
+	return kept, ""
+}
+
+// hunkOld is the old lines of hunk header: n from from, read from its
+// -old[,n] span; not ok if it does not read.
+func hunkOld(header string) (from, n int, ok bool) {
+	span := strings.TrimPrefix(strings.Fields(header)[1], "-")
+	if _, err := fmt.Sscanf(span, "%d,%d", &from, &n); err == nil {
+		return from, n, true
+	}
+	if _, err := fmt.Sscanf(span, "%d", &from); err == nil {
+		return from, 1, true
+	}
+	return
 }
 
 // hunkLines is the new lines of hunk header: n from from, read from its
