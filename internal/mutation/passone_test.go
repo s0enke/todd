@@ -29,7 +29,7 @@ func (p preparingPassOne) PassOne([]byte, time.Duration, string, map[string]stri
 }
 
 func (p preparingPassOne) PassOneFor(run lang.PassOneRun) lang.Language {
-	if run.Limit != 0 {
+	if run.Tests != nil {
 		return p.helper.(interface {
 			WithSelection([]string, time.Duration) lang.Language
 		}).WithSelection(run.Tests, run.Limit)
@@ -205,7 +205,7 @@ func (p preparingPassOneResolver) PassOne([]byte, time.Duration, string, map[str
 }
 
 func (p preparingPassOneResolver) PassOneFor(run lang.PassOneRun) lang.Language {
-	if run.Limit != 0 {
+	if run.Tests != nil {
 		return p.helper.(interface {
 			WithSelection([]string, time.Duration) lang.Language
 		}).WithSelection(run.Tests, run.Limit)
