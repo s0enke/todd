@@ -68,3 +68,27 @@ func TestRedEditThatStopsTheBuildDeniesAtTheDirtyRun(t *testing.T) {
 		t.Errorf("got %+v, runs %v; want breaks-passing-test after the dirty run and the rerun before", got, runs)
 	}
 }
+
+// A production edit on a red tree that stops tests building, none of which
+// passed before, goes on to the affected run (#222), and the tests of the
+// unbuilt package run again on the tree before once (#1132).
+func TestRedEditThatStopsTheBuildOfFailingTestsRunsOn(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      "add() {\n\techo $(($1 - $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+	})
+	log := filepath.Join(t.TempDir(), "runs")
+	c := runner.LoadConfig()
+	c.TestTimeout = 10 * time.Second
+	c.Base = "HEAD"
+	before := judge.State{Result: lang.Red, Units: map[[2]string]bool{}}
+
+	got := checkRed(runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+
+	b, _ := os.ReadFile(log)
+	runs := strings.Fields(string(b))
+	if got.Cause == "breaks-passing-test" || !slices.Equal(runs, []string{"dirty", "units", "all"}) {
+		t.Errorf("got %+v, runs %v; want the dirty run, one rerun before and the affected run", got, runs)
+	}
+}
