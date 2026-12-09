@@ -3,9 +3,8 @@ package lang
 import "time"
 
 // PassOneRun is what todd decides for a pass-one run of a package through the
-// embedded helper (#1090, #1118): the mutants its Listing lists, with the
-// production in Files (or read from Root for a file Files omits), which no
-// adapter reads since core applies the diffs (#1137), and Checked set when todd's preamble already built the package, ran its tests and
+// embedded helper (#1090, #1118): the mutants its Listing lists, and Checked
+// set when todd's preamble already built the package, ran its tests and
 // self-checked the wrapper. Each mutant runs against Tests (nil: all the
 // package's tests), stopped after Limit, which core always sets: Q84's limit
 // for the preamble's timed run, or a selection's (#1102, #497, #1135).
@@ -15,8 +14,6 @@ import "time"
 // (#1137), the adapter writes them as overlays.
 type PassOneRun struct {
 	Listing []byte
-	Root    string
-	Files   map[string]string
 	Checked bool
 	Tests   []string
 	Limit   time.Duration
