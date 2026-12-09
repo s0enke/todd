@@ -111,7 +111,14 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.Since(root, c.Base)
 	old, _ := since.File(root, file)
-	m, _ := base.Map(root)
+	m, ok := base.Map(root)
+	named, _ := l.Tests(old)
+	is, _ := l.Tests([]byte(content))
+	for name, src := range named {
+		if !ok && is[name] != src { // a test of the last green changed or removed; one added has nothing there
+			return judge.Denied("todd-error", "todd has no map of the last green to judge "+name+", changed since then, against it (#1187)")
+		}
+	}
 	cov := m.Map
 	for _, f := range since.Changed(root) { // changed production is the gate's
 		cov = covcache.Kept(cov, f, nil)
