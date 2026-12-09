@@ -13,8 +13,9 @@ import (
 
 // PassOneFor builds the pass-one helper from a lang.PassOneRun (#1118): a run
 // that carries a selection (a non-zero limit) gives every plan entry the run's
-// tests and limit, as PassOne followed by the helper's selection did; a run
-// without one keeps all the package's tests at Q84's limit for T0.
+// tests and limit, with the -run patterns todd's units run of those tests
+// takes (#1148); a run without one keeps all the package's tests at Q84's
+// limit for T0, with no patterns.
 func TestPassOneFor(t *testing.T) {
 	listing := []byte(`{"killed":[` +
 		`{"ID":"m1","Diff":"d1","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":3,"MutatorName":"arithmetic/base"}},` +
@@ -29,13 +30,18 @@ func TestPassOneFor(t *testing.T) {
 		run       lang.PassOneRun
 		wantTests [][]string
 		wantLimit time.Duration
+		wantRuns  []string
 	}{
-		{"a selection", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true, Tests: []string{"TestX"}, Limit: 5 * time.Second}, [][]string{{"TestX"}, {"TestX"}}, 5 * time.Second},
-		{"no selection", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true}, [][]string{nil, nil}, runner.Limit(2 * time.Second)},
+		{"a selection", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true, Tests: []string{"TestX"}, Limit: 5 * time.Second}, [][]string{{"TestX"}, {"TestX"}}, 5 * time.Second, []string{"^(TestX)$"}},
+		{"no selection", lang.PassOneRun{Listing: listing, T0: 2 * time.Second, Checked: true}, [][]string{nil, nil}, runner.Limit(2 * time.Second), nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fm := Go{}.PassOneFor(c.run).(filesMutator).MutationFiles("calc", nil)
-			wantPlan, _ := json.Marshal(passoneplan.Plan(mutants, c.wantTests, c.wantLimit))
+			planned := passoneplan.Plan(mutants, c.wantTests, c.wantLimit)
+			for i := range planned {
+				planned[i].Runs = c.wantRuns
+			}
+			wantPlan, _ := json.Marshal(planned)
 			if !bytes.Equal(fm[".todd-passone/plan.json"], wantPlan) {
 				t.Errorf("plan.json = %s; want %s", fm[".todd-passone/plan.json"], wantPlan)
 			}
