@@ -20,12 +20,14 @@ import (
 // one, has nothing to judge there and goes to the gate.
 func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
-	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n"
+	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\ntest_other() {\n\t[ \"$(round 25)\" = 30 ]\n}\n"
+	weakened := strings.Replace(test, "[ \"$(round 14)\" = 10 ]", "round 14", 1) // in amber, and left alone by the edit
+	added := test + "test_up() {\n\t[ \"$(round 15)\" = 20 ]\n}\n"
 	for _, row := range []struct {
-		name, content, want string
+		name, disk, content, want string
 	}{
-		{"changed", strings.Replace(test, "[ \"$(round 14)\" = 10 ]", "round 14", 1), "todd-error"},
-		{"added", test + "test_up() {\n\t[ \"$(round 15)\" = 20 ]\n}\n", "over-implemented"},
+		{"changed", strings.Replace(weakened, "= 30 ]", "= 99 ]", 1), weakened, "todd-error"},
+		{"added", strings.Replace(added, "test_round() {\n", "test_round() {\n\treturn 1\n", 1), added, "over-implemented"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -40,7 +42,7 @@ func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 				t.Fatal(err)
 			}
 			fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n")                                // production changed since the last green
-			fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), strings.Replace(row.content, "test_round() {\n", "test_round() {\n\treturn 1\n", 1)) // a red tree before the edit
+			fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), row.disk) // a red tree before the edit
 			gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
 			got := OfGated(toy.Toy{}, headConfig(), root, "round_test.toy", row.content, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
