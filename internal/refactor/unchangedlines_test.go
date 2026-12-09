@@ -52,10 +52,10 @@ func TestOfGatedJudgesUnchangedLinesOfChangedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Amber: half() added above round(), a_test.toy broken, and test_round
-	// weakened on round()'s line, now line 5.
+	// weakened to only call round(), whose line is now line 5.
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), "half() {\n\techo $(($1 / 2))\n}\n"+round)
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= kept ]", "= lost ]", 1))
-	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "\"$(round 14)\" = 10", "-n \"$(round 14)\"", 1))
+	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(round 14)\" = 10 ]", "round 14 >/dev/null", 1))
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
 	got := OfGated(toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
