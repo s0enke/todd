@@ -18,6 +18,9 @@ import (
 func passOnePlan(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, listed []lang.Mutant, cov lang.CoverageMap) (run []lang.PassOneMutant, left []lang.Mutant, problem string) {
 	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
 	_, fulls, dropped, problem := plansOf(l, c, root, files, listed, func(int) lang.CoverageMap { return cov }, nil)
+	if problem != "" {
+		return nil, nil, problem
+	}
 	c.UnitTimeout = 0
 	for i, m := range listed {
 		if dropped[i] {

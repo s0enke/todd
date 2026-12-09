@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"errors"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -65,5 +66,30 @@ func TestPassOnePlanned(t *testing.T) {
 	}
 	if problem != "" || !reflect.DeepEqual(run, want) || !slices.Equal(left, []lang.Mutant{far}) {
 		t.Errorf("run %+v, left %v, problem %q; want run %+v, left %v", run, left, problem, want, []lang.Mutant{far})
+	}
+}
+
+// unanswered is standsFor whose answer does not parse.
+type unanswered struct{ standsFor }
+
+func (unanswered) ParseStanding([]byte) (map[lang.Line]lang.Stand, error) {
+	return nil, errors.New("no answer")
+}
+
+// A plan whose standing lines todd cannot tell is the problem, with no
+// mutant planned.
+func TestPassOnePlannedProblem(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+	})
+	k := unanswered{standsFor{log: filepath.Join(t.TempDir(), "asked.log")}}
+	m := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove"}
+
+	run, left, problem := passOnePlan(k, runner.LoadConfig(), root, map[string]string{}, ".", []lang.Mutant{m}, lang.CoverageMap{Packages: map[string]string{".": "."}})
+
+	if problem == "" || run != nil || left != nil {
+		t.Errorf("run %+v, left %v, problem %q; want only a problem", run, left, problem)
 	}
 }
