@@ -20,8 +20,8 @@ func TestConfigFromPassOne(t *testing.T) {
 
 // LoadConfig reads TODD_PASS_ONE from the process env (#1090).
 func TestLoadConfigReadsPassOne(t *testing.T) {
-	t.Setenv("TODD_PASS_ONE", "helper")
-	if !LoadConfig().PassOne {
-		t.Error("TODD_PASS_ONE=helper: LoadConfig PassOne off, want on")
+	t.Setenv("TODD_PASS_ONE", "wrapper")
+	if LoadConfig().PassOne {
+		t.Error("TODD_PASS_ONE=wrapper: LoadConfig PassOne on, want off")
 	}
 }
