@@ -116,10 +116,22 @@ func ProdSame(l Classifier, b cycle.Base, root string) bool {
 }
 
 // listed are the files of root that git tracks or does not ignore,
-// .toddignore's left out (Q78, #1082), slash-separated; without git: none.
+// .toddignore's left out (Q78, #1082), slash-separated; outside a repository
+// (git fails): every file on disk (#560).
 func listed(root string) []string {
 	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	ls.Dir = root
-	out, _ := ls.Output()
+	out, err := ls.Output()
+	if err != nil {
+		var all []string
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.Type().IsRegular() {
+				rel, _ := filepath.Rel(root, p)
+				all = append(all, filepath.ToSlash(rel))
+			}
+			return nil
+		})
+		return cycle.NotIgnored(root, all)
+	}
 	return cycle.NotIgnored(root, strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }))
 }

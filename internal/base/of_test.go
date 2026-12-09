@@ -23,6 +23,23 @@ func TestOfRecord(t *testing.T) {
 	}
 }
 
+// Without a repository, T0 is the tree on disk, and a file written after it
+// is a change (#560).
+func TestOfWithoutRepository(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := t.TempDir()
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
+
+	b := Of(toy.Toy{}, root)
+
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
+	fixture.WriteFile(t, filepath.Join(root, "lib", "new.toy"), mul)
+	was, err := b.File(root, "calc.toy")
+	if got := b.Changed(root); !slices.Equal(got, []string{"calc.toy", "lib/new.toy"}) || string(was) != add || err != nil {
+		t.Errorf("changed %v, calc.toy was %q (%v); want calc.toy and lib/new.toy changed, calc.toy from add", got, was, err)
+	}
+}
+
 // Without a record, the base is T0, the tree of the first check, never HEAD
 // (Q86, #560): code from before T0 is not judged, whether committed or not,
 // and T0 is saved as the record.
