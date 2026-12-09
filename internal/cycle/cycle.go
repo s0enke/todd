@@ -82,24 +82,25 @@ func ChangedLines(root string, b Base, file string, content string) (map[int]boo
 	if err != nil {
 		return nil, ""
 	}
-	out, result, s, shouldReturn := diffOf(file, head, content)
-	if shouldReturn {
-		return result, s
+	diff, problem := diffOf(file, head, []byte(content))
+	if problem != "" {
+		return nil, problem
 	}
-	return diffLines(file, string(out))
+	return diffLines(file, diff)
 }
 
-func diffOf(file string, head []byte, content string) ([]byte, map[int]bool, string, bool) {
+// diffOf is git's --unified=0 diff of file from head to content.
+func diffOf(file string, head, content []byte) (string, string) {
 	dir, err := os.MkdirTemp("", "todd-diff-")
 	if err != nil {
-		return nil, nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")", true
+		return "", "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	a, n := filepath.Join(dir, "head"), filepath.Join(dir, "new")
 	// A write into todd's own 0700 temp dir fails only on a full disk. Any
 	// mode: the dir is 0700, and a new file writes whatever its mode.
-	if err := errors.Join(writeFile(a, head, os.ModePerm), writeFile(n, []byte(content), os.ModePerm)); err != nil {
-		return nil, nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")", true
+	if err := errors.Join(writeFile(a, head, os.ModePerm), writeFile(n, content, os.ModePerm)); err != nil {
+		return "", "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
 	// Exit 1 means the files differ. In the temp dir: git discovers no
 	// repository there, a working dir's may not open (#489).
@@ -108,9 +109,9 @@ func diffOf(file string, head []byte, content string) ([]byte, map[int]bool, str
 	out, err := diff.Output()
 	var exit *exec.ExitError
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
-		return nil, nil, "todd could not compare " + file + " with HEAD (" + err.Error() + ")", true
+		return "", "todd could not compare " + file + " with HEAD (" + err.Error() + ")"
 	}
-	return out, nil, "", false
+	return string(out), ""
 }
 
 // diffLines is the changed lines in diff, a --unified=0 diff of file: its
