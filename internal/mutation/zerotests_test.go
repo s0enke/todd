@@ -106,7 +106,7 @@ func TestZeroTestsMutantRunNotCaught(t *testing.T) {
 		t.Run(c.test, func(t *testing.T) {
 			cfg := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 
-			got, problem := CaughtIn(byName{}, cfg, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+			got, problem := Caught(byName{}, cfg, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 				return []lang.Unit{{Package: "example.com/calc", Test: c.test}}
 			})
 
