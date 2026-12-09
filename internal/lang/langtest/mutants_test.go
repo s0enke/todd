@@ -34,7 +34,7 @@ func (noReport) DiffMutation(string) ([]string, string) { return []string{"true"
 // A row's mutants fact holds in the tree after its step, a denied one's
 // too (#922): the adapter's diff mode mutates the lines the step changed,
 // and each survivor meets the whole project, detected as pass 2 tells
-// (lang.Detected). survived: at least one survives; detected: each is
+// (mutation.Detected). survived: at least one survives; detected: each is
 // detected; no mutant fails both. A failure names the row, the value and
 // each mutant with its line. A row without the field runs no mutation.
 func TestCheckMutants(t *testing.T) {
