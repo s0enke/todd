@@ -16,6 +16,8 @@ type PlanEntry struct {
 	Tests   []string `json:"tests,omitempty"`
 	Runs    []string `json:"runs,omitempty"`
 	LimitMs int64    `json:"limit_ms"`
+	// Pkg is the mutant's own package, when it is not the tested one (#1148).
+	Pkg string `json:"pkg,omitempty"`
 }
 
 // Plan is the pass-one run plan for mutants (#1090): each mutant by its

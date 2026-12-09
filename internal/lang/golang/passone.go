@@ -175,6 +175,11 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	for i, ts := range p.testsOf {
 		planned[i].Runs = runPatterns(ts)
 	}
+	for i, m := range p.mutants {
+		if dir := filepath.ToSlash(filepath.Dir(m.File)); dir != pkg {
+			planned[i].Pkg = dir // the helper type-checks it there (#1148)
+		}
+	}
 	plan, _ := json.Marshal(planned)
 	listing, _ := json.Marshal(p.entries)
 	out := map[string][]byte{
