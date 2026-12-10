@@ -78,8 +78,14 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 // with flags for each -run pattern, its packages and its timeout, then
 // after each call, and the last failed call's exit status.
 func runLoop(flags, then string) string {
-	return `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1` + flags + ` -timeout "$3"` +
-		` -run "$1" $2 ` + then + `; shift 3; done; exit $st`
+	return `st=0; ` + loop(`[ $# -gt 0 ]`, flags, then) + `; exit $st`
+}
+
+// loop is a while loop of runLoop's go test calls: one per pattern,
+// packages and timeout while cond holds, then after each.
+func loop(cond, flags, then string) string {
+	return `while ` + cond + `; do go test -json -trimpath -count=1` + flags + ` -timeout "$3"` +
+		` -run "$1" $2 ` + then + `; shift 3; done`
 }
 
 // runGroups are UnitsCommand's go test calls for units: each -run pattern
