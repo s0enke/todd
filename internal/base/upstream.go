@@ -18,8 +18,8 @@ func upstreamBase(root string) string {
 func (r Record) UpstreamMoved(root string) (string, []string) {
 	now := upstreamBase(root)
 	var files []string
-	for _, name := range strings.FieldsFunc(gitOut(root, "diff", "--name-only", "-z", r.Base, now), func(c rune) bool { return c == 0 }) {
-		if gitOut(root, "rev-parse", now+":"+name) == gitOut(root, "hash-object", "--", name) {
+	for _, name := range strings.FieldsFunc(gitOut(root, "diff", "--no-renames", "--name-only", "-z", r.Base, now), func(c rune) bool { return c == 0 }) {
+		if gitOut(root, "rev-parse", "-q", "--verify", now+":"+name) == gitOut(root, "hash-object", "--", name) {
 			files = append(files, name)
 		}
 	}
