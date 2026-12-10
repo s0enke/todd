@@ -48,7 +48,7 @@ func TestAfterGreenRerunsPreexistingPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	for lines := bufio.NewScanner(f); lines.Scan(); {
 		var line struct {
 			Msg   string
