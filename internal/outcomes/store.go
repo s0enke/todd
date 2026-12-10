@@ -13,7 +13,7 @@ import (
 // Outcome is a test run's result.
 type Outcome struct {
 	Result lang.Result
-	Cause  string             // why amber, as the adapter's code
+	Cause  string             // why amber, or red from no unit, as the adapter's code
 	Units  map[[2]string]bool // whether each unit (package, test) passed
 }
 

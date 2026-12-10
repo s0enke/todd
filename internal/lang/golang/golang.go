@@ -71,7 +71,8 @@ func trimpath(argv ...string) []string {
 // Parse reads `go test -json` events. Only framed events count, so a test
 // cannot forge a failure by printing one.
 func (Go) Parse(stdout []byte) (lang.Result, string) {
-	failed, ran, failedBuild := false, false, false
+	failed, ran, failedBuild, outside := false, false, false, false
+	failedTest := map[string]bool{} // packages with a failed test
 	for ev := range events(stdout) {
 		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: test timed out") {
 			return lang.Amber, "timeout"
@@ -87,6 +88,12 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 		}
 		if ev.Action == "fail" {
 			failed = true
+			if ev.Test != "" {
+				failedTest[ev.Package] = true
+			}
+			// A package's fail follows its tests': without a failed test, it
+			// failed outside them (TestMain after m.Run, #1214).
+			outside = outside || !failedTest[ev.Package]
 		}
 	}
 	switch {
@@ -94,6 +101,8 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 		return lang.Amber, "compile-error"
 	case !ran:
 		return lang.Amber, "zero-tests"
+	case outside:
+		return lang.Red, "package-failed"
 	case failed:
 		return lang.Red, ""
 	}
