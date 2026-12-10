@@ -37,7 +37,7 @@ func TestCountedUnits(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := Counted(m, tc.dirty, tc.touched, now); !maps.Equal(got, tc.want) {
-				t.Errorf("CountedUnits = %v, want %v", got, tc.want)
+				t.Errorf("Counted = %v, want %v", got, tc.want)
 			}
 		})
 	}
