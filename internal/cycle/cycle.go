@@ -140,15 +140,20 @@ func diffLines(file string, diff string) (map[int]bool, string) {
 // KeptLines is each line of old that git's diff to new keeps, with its line
 // in new (#1194).
 func KeptLines(file string, old, new []byte) (map[int]int, string) {
-	diff, problem := diffOf(file, old, new)
-	if problem != "" {
-		return nil, problem
+	removed, added := lineDiff(string(old), string(new))
+	kept := map[int]int{}
+	n := 0 // lines of new so far
+	for i, r := range removed {
+		if r {
+			continue
+		}
+		for added[n] { // each kept line of old has one in new
+			n++
+		}
+		n++
+		kept[i+1] = n
 	}
-	lines := strings.SplitAfter(string(old), "\n")
-	if lines[len(lines)-1] == "" { // after a last newline, or an empty file
-		lines = lines[:len(lines)-1]
-	}
-	return diffKept(file, diff, len(lines))
+	return kept, ""
 }
 
 // diffKept is each line of the oldLines old lines that diff, a --unified=0
