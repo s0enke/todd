@@ -41,10 +41,13 @@ type PassOneMutant struct {
 // wall time. TypeCheckProblem is set when the type check could not run, so todd
 // logs the error rather than the check removing none in silence. mutago's own
 // report omits the fields, so the wrapper path reads them as zero.
+// WholeFallbackOutput is the head of the failed one build's output, the
+// compiler's lines verbatim (#1266).
 type PassOneStats struct {
 	Reruns                  int
 	OwnBuilds               int
 	WholeFallback           bool
+	WholeFallbackOutput     []string
 	TypeCheckRemoved        int
 	TypeCheckRemovedMutants []PassOneRemoved
 	TypeCheckMs             int64
