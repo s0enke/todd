@@ -51,13 +51,17 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	changed := result.DirtyTests(l, root, sb, files)
+	m, _ := base.Map(root) // none: a changed test's package is unknown
+	changed := result.DirtyUnits(l, root, sb, files, m.Map)
+	own := func(u lang.UnitID) bool { // a changed test's own unit; any package's when its package is unknown (#1207)
+		return slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })
+	}
 	removalOwn := func(u lang.UnitID) bool { // a removal's are its own, unbuilt packages too (#1000)
 		return after.Deletion && (u[1] == "" || after.RanDeleted[u])
 	}
 	var failing []lang.Unit
 	for u, passed := range after.Units {
-		if !passed && !slices.Contains(changed, u[1]) && !removalOwn(u) {
+		if !passed && !own(u) && !removalOwn(u) {
 			failing = append(failing, lang.Unit{Package: u[0], Test: u[1]})
 		}
 	}
