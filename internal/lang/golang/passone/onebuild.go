@@ -108,6 +108,17 @@ func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out strin
 	return fell, build(ovPath, out) != ""
 }
 
+// oneBuildOut is oneBuildFell with the build's own output in place of the
+// failed flag (#1266): empty when the one build compiled.
+func oneBuildOut(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]fallbackKind, string) {
+	var output string
+	fell, _ := oneBuildFell(root, pkg, plan, func(overlay, out string) string {
+		output = build(overlay, out)
+		return output
+	})
+	return fell, output
+}
+
 // firstLines is at most the first n lines of out, without its final newline:
 // the head of a failed one build's output (#1266).
 func firstLines(out string, n int) []string {
