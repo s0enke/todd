@@ -40,6 +40,9 @@ type State struct {
 	// record, by this cycle or by git (a merge, a checkout), so a deny that
 	// reads the last green can name them (#1246, #1247).
 	ChangedSinceLastGreen []string
+	// UpstreamMoved: those of them upstream delivered when its base under
+	// the last green moved (#1254).
+	UpstreamMoved []string
 }
 
 // Next is what Transition asks for after it.
@@ -117,7 +120,11 @@ func changedHint(after State) string {
 	if len(after.ChangedSinceLastGreen) == 0 {
 		return ""
 	}
-	return ". Changed since the last green (also by git: merge, checkout): " + strings.Join(after.ChangedSinceLastGreen, ", ")
+	hint := ". Changed since the last green (also by git: merge, checkout): " + strings.Join(after.ChangedSinceLastGreen, ", ")
+	if len(after.UpstreamMoved) > 0 {
+		hint += "; delivered by upstream: " + strings.Join(after.UpstreamMoved, ", ")
+	}
+	return hint
 }
 
 // removalHint is the way out of a removal that a refactor-breaks-tests

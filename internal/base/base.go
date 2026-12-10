@@ -12,10 +12,12 @@ import (
 
 // Record is a last green: every file's content hash by path (slash-separated,
 // relative to the project root), and each production and test file's content
-// by hash (#559).
+// by hash (#559), and the upstream base it was written on (#1254): "" with
+// none.
 type Record struct {
 	Files    map[string]string
 	Contents map[string]string
+	Base     string `json:",omitempty"`
 }
 
 // Step is what a check found about the tree after its edit.
