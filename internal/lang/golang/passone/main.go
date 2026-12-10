@@ -56,6 +56,9 @@ type report struct {
 	// to its own build. todd logs both per package; mutago omits them.
 	OwnBuilds     int  `json:"ownBuilds,omitempty"`
 	WholeFallback bool `json:"wholeFallback,omitempty"`
+	// OwnBuildMutants are those mutants, each with its listing entry and the
+	// kind of its fallback (#1165); todd logs each. mutago omits it.
+	OwnBuildMutants []ownBuild `json:"ownBuildMutants,omitempty"`
 	// TypeCheckRemoved is how many mutants the type check took out of the switch,
 	// left out of the report without a build (#1119); todd logs it per package.
 	TypeCheckRemoved int `json:"typeCheckRemoved,omitempty"`
@@ -95,12 +98,24 @@ type outcome struct {
 // and whether the build failed (every mutant then falls back). A nil oneBuild
 // is the pre-#1118 path: no switch, every mutant built on its own. switched
 // runs one switched mutant against the one build, selected by TODD_MUTANT.
+//
+// oneBuildKinds is oneBuild with the kind of each mutant that fell back
+// (#1165) in place of the switched set: a mutant of the plan it names no kind
+// for was switched.
 type runner struct {
-	baseline  func(pkg string) string
-	mutant    func(m mutant, e entry, pkg string) string
-	typeCheck func(plan []mutant, pkg string) (map[int]bool, string)
-	oneBuild  func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
-	switched  func(m mutant, pkg string) string
+	baseline      func(pkg string) string
+	mutant        func(m mutant, e entry, pkg string) string
+	typeCheck     func(plan []mutant, pkg string) (map[int]bool, string)
+	oneBuild      func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
+	oneBuildKinds func(plan []mutant, pkg string) (fell map[int]fallbackKind, failed bool)
+	switched      func(m mutant, pkg string) string
+}
+
+// ownBuild is a mutant that fell back to its own build, by its listing entry
+// and the kind of its fallback (#1165).
+type ownBuild struct {
+	Entry entry        `json:"entry"`
+	Kind  fallbackKind `json:"kind"`
 }
 
 // verdict is mutago's category for a mutant run's outcome: a test binary that
@@ -172,8 +187,17 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// mutant the build did not fold in, and every mutant if the build failed,
 	// falls back to its own overlay build.
 	var switched map[int]bool
+	var fell map[int]fallbackKind
 	var buildFailed bool
-	if rr.oneBuild != nil {
+	if rr.oneBuildKinds != nil {
+		fell, buildFailed = rr.oneBuildKinds(buildPlan, pkg)
+		switched = map[int]bool{}
+		for _, m := range buildPlan {
+			if _, ok := fell[m.N]; !ok {
+				switched[m.N] = true
+			}
+		}
+	} else if rr.oneBuild != nil {
 		switched, buildFailed = rr.oneBuild(buildPlan, pkg)
 	}
 	runMutant := func(m mutant) string {
@@ -224,10 +248,13 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// both stay zero.
 	if buildFailed {
 		rep.WholeFallback = true
-	} else if rr.oneBuild != nil {
+	} else if rr.oneBuild != nil || rr.oneBuildKinds != nil {
 		for _, m := range plan {
 			if !removed[m.N] && !switched[m.N] {
 				rep.OwnBuilds++
+				if fell != nil {
+					rep.OwnBuildMutants = append(rep.OwnBuildMutants, ownBuild{byID[m.ID], fell[m.N]})
+				}
 			}
 		}
 	}
