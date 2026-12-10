@@ -211,18 +211,11 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 
 // DirtyTests names the tests in every test file that differs from b
 // or is new (Q59), with files (relative path -> content) set; only test
-// files, as l classifies them, name tests (#966).
+// files, as l classifies them, name tests (#966): DirtyUnits' names.
 func DirtyTests(l lang.Language, root string, b cycle.Base, files map[string]string) []string {
-	changed := cycle.ChangedSince(l, root, b, lang.Test)
-	for f, content := range files {
-		if l.Classify(f) == lang.Test {
-			changed[f] = content
-		}
-	}
 	var names []string
-	for _, content := range changed {
-		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
-		names = slices.AppendSeq(names, maps.Keys(tests))
+	for _, u := range DirtyUnits(l, root, b, files, lang.CoverageMap{}) {
+		names = append(names, u[1])
 	}
 	return names
 }
