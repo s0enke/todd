@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"os"
 	"path/filepath"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -18,12 +19,19 @@ func FullPlans(l lang.Language, c runner.Config, root string, files map[string]s
 
 // plansOf plans each of mutants against the covering tests of its
 // statement's line (Q102, #852), with killers' hint and without (fulls);
-// dropped: nothing uses its line, so it neither runs nor survives.
+// dropped: nothing uses its line, so it neither runs nor survives. A
+// mutant's file is read from files, or under root when the edit did not
+// change it, as applied reads it (#1094).
 func plansOf(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap, killers map[string]lang.UnitID) (plans, fulls []covcache.Plan, dropped []bool, problem string) {
 	ats := make([]lang.Mutant, len(mutants))
 	lines := make([]lang.Line, len(mutants))
 	for i, m := range mutants {
-		ats[i] = AtStatement(l, []byte(files[filepath.Clean(m.File)]), m)
+		src, ok := files[filepath.Clean(m.File)]
+		if !ok {
+			b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: no statement lines, as an unparsed file
+			src = string(b)
+		}
+		ats[i] = AtStatement(l, []byte(src), m)
 		lines[i] = lang.Line{File: ats[i].File, Line: ats[i].Line}
 	}
 	standing := askedOnce(runner.Standing(l, c, root, files), lines)
