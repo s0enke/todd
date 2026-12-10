@@ -68,6 +68,20 @@ func lastGreenBy(l lang.Language, c runner.Config, root, file, content string, m
 // judged as an edit from it to disk on the tree with the edit, is denied:
 // amber steps were not judged (#1192).
 func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string), v judge.Verdict) judge.Verdict {
+	return otherTestsSinceFor(l, mutator, c, root, file, content, since, cov, keepless(was), v)
+}
+
+// keepless is was, which runs every unit at the last green, with keep
+// ignored (Q125, #1267).
+func keepless(was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
+	return func(sources map[string]string, missed []lang.Mutant, _ func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
+		return was(sources, missed)
+	}
+}
+
+// otherTestsSinceFor is otherTestsSince with a was that runs only the units
+// keep keeps at the last green (Q125, #1267).
+func otherTestsSinceFor(l, mutator lang.Language, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), v judge.Verdict) judge.Verdict {
 	if v.Verdict != "allow" {
 		return v
 	}
@@ -85,9 +99,7 @@ func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, cont
 			named, _ := l.Tests(old)
 			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
 		}
-		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, func(sources map[string]string, missed []lang.Mutant, _ func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-			return was(sources, missed)
-		}); w.Verdict != "allow" {
+		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was); w.Verdict != "allow" {
 			return w
 		}
 	}
@@ -99,10 +111,14 @@ func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, cont
 // tests after it miss, in its package and then in all (pass two), is lost
 // if was says the tests that ran it at the last green detect it there.
 func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
+	return lostSinceFor(l, mutator, c, root, file, old, content, cov, keepless(was))
+}
+
+// lostSinceFor is lostSince with a was that runs only the units keep keeps
+// at the last green (Q125, #1267).
+func lostSinceFor(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string)) judge.Verdict {
 	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
-	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, func(sources map[string]string, missed []lang.Mutant, _ func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-		return was(sources, missed)
-	})
+	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was)
 }
 
 // lostSinceOf is lostSince of the tests of pkg (nil: all of pkg's; empty:
