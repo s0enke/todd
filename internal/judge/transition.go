@@ -216,16 +216,18 @@ func failedNames(s State) string {
 }
 
 // breaksPassing compares unit by unit on a tree that isn't green (Q67): a
-// unit that failed after the edit and passed before it denies, one with no
-// result before asks for RunBeforeFailed; ok is false when none broke.
+// unit that failed after the edit and passed before it denies; with none
+// such, one with no result before asks for RunBeforeFailed (#418); ok is
+// false when none broke.
 func breaksPassing(before, after State) (o Outcome, ok bool) {
 	var broken, unbuilt []string
+	unknown := false
 	for u, passed := range after.Units {
 		was, ok := before.Units[u]
 		switch {
 		case passed:
 		case !ok:
-			return Outcome{Next: RunBeforeFailed}, true
+			unknown = true
 		case u[1] == "": // the package's tests do not build after (#221)
 			unbuilt = append(unbuilt, u[0])
 			for b, was := range before.Units {
@@ -238,7 +240,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 		}
 	}
 	if len(broken) == 0 {
-		return Outcome{}, false
+		return Outcome{Next: RunBeforeFailed}, unknown
 	}
 	slices.Sort(broken)
 	names := strings.Join(broken, ", ")
