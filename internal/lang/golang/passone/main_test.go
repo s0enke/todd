@@ -559,6 +559,11 @@ func TestPassOne(t *testing.T) {
 		// does not re-parse — so the one build switches nothing and each mutant
 		// builds on its own.
 		OwnBuilds: 3,
+		OwnBuildMutants: []ownBuild{
+			{Entry: raw(`{"ID":"m1","Diff":"d1"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m3","Diff":"d3"}`), Kind: "overlay does not parse"},
+		},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
@@ -613,8 +618,9 @@ func TestPassOneSwitched(t *testing.T) {
 		t.Fatalf("report %q: %v", b, err)
 	}
 	want := report{
-		Killed:    []entry{raw(`{"ID":"m1","Diff":"d1"}`), raw(`{"ID":"m2","Diff":"d2"}`)},
-		OwnBuilds: 1,
+		Killed:          []entry{raw(`{"ID":"m1","Diff":"d1"}`), raw(`{"ID":"m2","Diff":"d2"}`)},
+		OwnBuilds:       1,
+		OwnBuildMutants: []ownBuild{{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "constant context"}},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
@@ -670,6 +676,11 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
 		// The same three fall-backs as TestPassOne: each mutant builds on its own.
 		OwnBuilds: 3,
+		OwnBuildMutants: []ownBuild{
+			{Entry: raw(`{"ID":"m1","Diff":"d1"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m3","Diff":"d3"}`), Kind: "overlay does not parse"},
+		},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
@@ -735,6 +746,10 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 		// planner leaves for its own build, so the one build compiles and each
 		// mutant falls back to its own build.
 		OwnBuilds: 2,
+		OwnBuildMutants: []ownBuild{
+			{Entry: raw(`{"ID":"loop","Diff":"d1"}`), Kind: "statement in a header slot"},
+			{Entry: raw(`{"ID":"slow","Diff":"d2"}`), Kind: "unsupported node"},
+		},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
