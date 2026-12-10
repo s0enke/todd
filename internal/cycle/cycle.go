@@ -39,8 +39,14 @@ func (r Rev) File(root, file string) ([]byte, error) {
 // ones it does not ignore, .toddignore's left out (#1082); without git:
 // none; without r: only the new ones.
 func (r Rev) Changed(root string) []string {
-	names, _ := changedNames(root, string(r), "--relative")
-	return NotIgnored(root, names)
+	names, _ := r.Listed(root)
+	return names
+}
+
+// Listed is Changed and whether git could list them all.
+func (r Rev) Listed(root string) (names []string, ok bool) {
+	names, ok = changedNames(root, string(r), "--relative")
+	return NotIgnored(root, names), ok
 }
 
 // NotIgnored drops from names the files root's .toddignore lists (Q78), so a
