@@ -36,9 +36,16 @@ func Of(l Classifier, root string) cycle.Base {
 	if t0, ok := covcache.Read[Record](root, t0File); ok {
 		return t0
 	}
-	t0, _ := Next(l, Record{}, onDisk(root), Step{})
+	t0, _ := Next(l, Record{}, onDisk(root, vendorOf(l)...), Step{})
 	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
 	return t0
+}
+
+// vendorOf is l's vendor folder as the shadow copy leaves it out
+// (runner.VendorOf); none if l is no language adapter.
+func vendorOf(l Classifier) []string {
+	a, _ := l.(lang.Language)
+	return runner.VendorOf(a)
 }
 
 // For is the base of a check with c: Of for an edit's check (c.T0, #560),

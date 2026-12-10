@@ -57,9 +57,9 @@ func moved(l Classifier, root, file, content string, v judge.Verdict, judged boo
 }
 
 // onDisk are root's listed files with their content (path -> content).
-func onDisk(root string) map[string]string {
+func onDisk(root string, vendor ...string) map[string]string {
 	files := map[string]string{}
-	for _, name := range listed(root) {
+	for _, name := range listed(root, vendor...) {
 		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))); err == nil { // a tracked file that is gone is not in the tree
 			files[name] = string(b)
 		}
