@@ -45,7 +45,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	if r, ok := base.Load(root); ok {                           // production is the tree's: a test edit does not touch it (#1104)
 		after.ProdAtLastGreen = r.ProdSame(l, root)
 		after.ChangedSinceLastGreen = r.Changed(root) // named on a deny that reads the last green (#1246)
-		last, _ := r.File(root, file) // not there at the last green: none
+		last, _ := r.File(root, file)                 // not there at the last green: none
 		old, _ := os.ReadFile(filepath.Join(root, file))
 		after.TestsBackToLastGreen = cycle.BackTo(l, last, old, []byte(content)) // the cycle's own tests taken back (#1147)
 	}
