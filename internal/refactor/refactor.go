@@ -66,18 +66,6 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 	return ofWith(l, c, root, file, content, after, nil)
 }
 
-// passedTests are the names of the units that pass: a test unknown or
-// broken after the edit detects nothing, it fails on every mutant.
-func passedTests(units map[lang.UnitID]bool) []string {
-	var passed []string
-	for u, ok := range units {
-		if ok {
-			passed = append(passed, u[1])
-		}
-	}
-	return passed
-}
-
 // removalStep judges a removal's test deletions, at each step, against the
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
