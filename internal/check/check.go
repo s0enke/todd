@@ -100,11 +100,15 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 // as git shows it at rev, and without the new ones (#562): the base, with
 // no git worktree. done removes it and its caches.
 func baseCopy(l lang.Language, root, rev string) (dir string, done func(), problem string) {
+	changed, ok := cycle.Rev(rev).Listed(root)
+	if !ok {
+		return "", nil, "git could not list the changes since " + rev
+	}
 	dir, err := runner.ShadowCopy(root, runner.VendorOf(l)...)
 	if err != nil {
 		return "", nil, "todd could not copy the project (" + err.Error() + ")"
 	}
-	for _, name := range cycle.Rev(rev).Changed(root) {
+	for _, name := range changed {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		content, err := cycle.Rev(rev).File(root, name)
 		if err != nil { // new since rev
