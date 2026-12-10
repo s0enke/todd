@@ -35,7 +35,6 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
 	units := affectedUnits(l, c, root, shadow)
 	_, ran, timedOut, failed := runner.CoverageRun(l, c, root, files, units, units == nil)
-	s.Units = map[lang.UnitID]bool{}
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
