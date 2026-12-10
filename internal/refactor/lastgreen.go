@@ -37,7 +37,7 @@ func lastGreen(l lang.Language, c runner.Config, root, file, content string) jud
 // after the edit, so none detects a mutant of the code the deleted tests
 // ran.
 func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	since := base.Since(root, c.Base)
+	since := base.For(l, root, c)
 	cov, problem := lastGreenMap(l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -158,7 +158,7 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 // atLastGreenBy is atLastGreen with move, which moves a mutant of a file now
 // back to the file at the last green (old).
 func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool)) (map[lang.Mutant]bool, string) {
-	since := base.Since(root, c.Base)
+	since := base.For(l, root, c)
 	m, _ := base.Map(root) // lastGreenMap had it
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved []lang.Mutant
