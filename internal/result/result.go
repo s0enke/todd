@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
 )
 
 // BeforeOf is the test result of root before an edit that sets files. A
@@ -225,8 +226,8 @@ func DirtyTests(l lang.Language, root string, b cycle.Base, files map[string]str
 	return names
 }
 
-// DirtyUnits are DirtyTests with each test's package (#1207), packageOf
-// the test's file.
+// DirtyUnits are DirtyTests with each test's package (#1207),
+// testedit.PackageOf the test's file.
 func DirtyUnits(l lang.Language, root string, b cycle.Base, files map[string]string, m lang.CoverageMap) []lang.UnitID {
 	changed := cycle.ChangedSince(l, root, b, lang.Test)
 	for f, content := range files {
@@ -238,7 +239,7 @@ func DirtyUnits(l lang.Language, root string, b cycle.Base, files map[string]str
 	for f, content := range changed {
 		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
 		for name := range tests {
-			units = append(units, lang.UnitID{packageOf(m, f), name})
+			units = append(units, lang.UnitID{testedit.PackageOf(m, f), name})
 		}
 	}
 	return units
