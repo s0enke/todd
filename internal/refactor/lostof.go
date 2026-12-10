@@ -10,7 +10,10 @@ import (
 // the last green, and only those run pass two, as no other can be lost by
 // the edit. One that pass two misses too is lost.
 func lostOf(missed []lang.Mutant, was func(missed []lang.Mutant) (map[lang.Mutant]bool, string), passTwo func(missed []lang.Mutant) ([]lang.Mutant, string)) judge.Verdict {
-	at, _ := was(missed)
+	at, problem := was(missed)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
 	var held []lang.Mutant
 	for _, m := range missed {
 		if at[m] {
@@ -19,7 +22,10 @@ func lostOf(missed []lang.Mutant, was func(missed []lang.Mutant) (map[lang.Mutan
 	}
 	gone := map[lang.Mutant]bool{}
 	if len(held) > 0 {
-		left, _ := passTwo(held)
+		left, problem := passTwo(held)
+		if problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
 		for _, m := range left {
 			gone[m] = true
 		}
