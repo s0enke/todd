@@ -91,6 +91,17 @@ func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Ki
 	if o.Next == judge.RunBeforeFailed {
 		m, _ := base.Map(root) // no map: no test of a package known, it runs
 		results, rest := runner.PackagesPassed(c, nil, judge.RerunBefore(before, after), m.Map)
+		if plain, first := runner.FirstPassOrder(rest, m.Map); first != nil {
+			var reached judge.State
+			var problem string
+			o, reached, rest, problem = firstPass(l, c, root, kind, before, after, results, plain, first)
+			if problem != "" {
+				return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}, before
+			}
+			if o.Next != judge.RunBeforeFailed {
+				return o, reached
+			}
+		}
 		if len(rest) > 0 { // none: an empty units run would still run
 			_, ran, problem := runner.UnitsResult(l, c, root, nil, rest)
 			if problem != "" {
@@ -102,4 +113,28 @@ func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Ki
 		o = judge.Transition(kind, before, after)
 	}
 	return o, before
+}
+
+// firstPass reruns plain on the tree before, then the packages of first
+// one at a time until one passes (#418), into results, and transitions on
+// what it reached. unreached are the packages of first it never reached;
+// if the transition still needs them, they rerun plainly (the fallback). A
+// metrics line says how many it reached and whether the transition still
+// asks for a rerun; with none unreached, no fallback runs.
+func firstPass(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State, results map[lang.UnitID]bool, plain, first []lang.Unit) (o judge.Outcome, reached judge.State, unreached []lang.Unit, problem string) {
+	c.FirstPass = first
+	_, ran, problem := runner.UnitsResult(l, c, root, nil, plain)
+	if problem != "" {
+		return o, before, nil, problem
+	}
+	maps.Copy(results, ran)
+	reached = judge.ReranReached(before, after, results)
+	o = judge.Transition(kind, reached, after)
+	for _, u := range first {
+		if _, ok := reached.Units[lang.UnitID{u.Package, u.Test}]; !ok {
+			unreached = append(unreached, u)
+		}
+	}
+	c.LogLine("first pass", "packages", len(first), "reached", len(first)-len(unreached), "fallback", o.Next == judge.RunBeforeFailed)
+	return o, reached, unreached, ""
 }

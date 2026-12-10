@@ -63,7 +63,7 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 		runs = append(runs, r)
 	}
 	slices.Sort(runs)
-	argv := []string{"sh", "-c", runLoop("", "st=$?"), "sh"}
+	argv := []string{"sh", "-c", runLoop("", "|| st=$?"), "sh"}
 	for _, r := range runs {
 		var pkgs []string
 		for _, u := range of[r] {
@@ -75,11 +75,17 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 }
 
 // runLoop is the script of the go test calls of a units command: go test
-// with flags for each -run pattern, its packages and its timeout, onFail
-// after a failed call, and the last failed call's exit status.
-func runLoop(flags, onFail string) string {
-	return `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1` + flags + ` -timeout "$3"` +
-		` -run "$1" $2 || ` + onFail + `; shift 3; done; exit $st`
+// with flags for each -run pattern, its packages and its timeout, then
+// after each call, and the last failed call's exit status.
+func runLoop(flags, then string) string {
+	return `st=0; ` + loop(`[ $# -gt 0 ]`, flags, then) + `; exit $st`
+}
+
+// loop is a while loop of runLoop's go test calls: one per pattern,
+// packages and timeout while cond holds, then after each.
+func loop(cond, flags, then string) string {
+	return `while ` + cond + `; do go test -json -trimpath -count=1` + flags + ` -timeout "$3"` +
+		` -run "$1" $2 ` + then + `; shift 3; done`
 }
 
 // runGroups are UnitsCommand's go test calls for units: each -run pattern
@@ -121,7 +127,20 @@ func runPatterns(tests []string) []string {
 // (Q80): go test -failfast, and no go test after a failed one.
 func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	argv := g.UnitsCommand(limit, units)
-	argv[2] = runLoop(" -failfast", "{ st=$?; break; }")
+	argv[2] = runLoop(" -failfast", "|| { st=$?; break; }")
+	return argv
+}
+
+// FirstPassCommand is UnitsCommand for units, then for each whole-package
+// unit of first alone, in the given order, until one passes (#418).
+func (g Go) FirstPassCommand(limit func([]lang.Unit) time.Duration, units, first []lang.Unit) []string {
+	argv := g.UnitsCommand(limit, units)
+	argv[2] = `st=0; ` + loop(`[ "$1" != -- ]`, "", "|| st=$?") + `; shift; ` +
+		loop(`[ $# -gt 0 ]`, "", "&& break || st=$?") + `; exit $st` // "--": no pattern is it
+	argv = append(argv, "--")
+	for _, u := range first {
+		argv = append(argv, "", u.Package, limit([]lang.Unit{u}).String())
+	}
 	return argv
 }
 

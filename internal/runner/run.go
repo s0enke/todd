@@ -44,6 +44,11 @@ type Config struct {
 	// language can (lang.FailFast, Q80), for runs that only ask whether any
 	// test fails. Off: every test runs, as before and after an edit.
 	FirstFailure bool
+	// FirstPass: whole-package units a run of units runs after its units,
+	// one at a time in order, until one passes, if the language can
+	// (lang.FirstPass, #418); without it, or with FirstFailure, they run
+	// with the units.
+	FirstPass []lang.Unit
 	// Confirm: a confirmation run of a lost mutant (Q89, #549). It takes no
 	// stored run and runs alone; its result replaces the stored one.
 	Confirm bool
@@ -71,6 +76,10 @@ func (c Config) unitsLimit() func([]lang.Unit) time.Duration {
 // stops at the first failing test if c asks for it and l has one (Q80).
 // limit gives each go test call its limit (Q84).
 func UnitsCommand(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
+	if f, ok := l.(lang.FirstPass); ok && c.FirstPass != nil && !c.FirstFailure {
+		return f.FirstPassCommand(limit, units, c.FirstPass)
+	}
+	units = append(units[:len(units):len(units)], c.FirstPass...) // a copy: the caller's units stay
 	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
 		return f.FirstFailureCommand(limit, units)
 	}
@@ -309,7 +318,8 @@ func UnitsIn(l lang.Language, c Config, root string, files map[string]string, sh
 	known, rest := storedResults(c, files, units)
 	if len(known) > 0 {
 		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
-		if len(rest) == 0 {
+		// FirstPass packages have no stored result (#418): they still run.
+		if len(rest) == 0 && c.FirstPass == nil {
 			return settled(known), "", known, nil, ""
 		}
 	}
@@ -342,7 +352,8 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 	}
 	for pkg, p := range t.PackageTimes(stdout) {
 		var expected any
-		if !untimed[pkg] {
+		// A package with no unit in units has no time either (roborev 545).
+		if _, ok := sum[pkg]; ok && !untimed[pkg] {
 			expected = sum[pkg].Milliseconds()
 		}
 		result := "fail"

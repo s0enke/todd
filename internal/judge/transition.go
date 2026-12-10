@@ -158,15 +158,21 @@ func removalAllow(names []string, after State) Verdict {
 // unless the edit goes on a removal (#1003): it only deletes since the
 // last green, and each unit that passed before it and fails after it ran
 // a line the removal deleted, or its package's tests stop building, which
-// shows they named what it deleted. Then the tests it broke are named.
+// shows they named what it deleted. Then the tests it broke are named. A
+// failed unit with no result before is rerun on the tree before ahead of
+// the allow, after the known units had their say.
 func removalOnRed(o Outcome, before, after State) Outcome {
 	if o.Next != Final || !after.Deletion {
 		return o
 	}
 	var names []string
+	unknown := false
 	for _, u := range slices.SortedFunc(maps.Keys(after.Units), unitOrder) {
+		_, known := before.Units[u]
 		switch {
 		case after.Units[u]:
+		case !known:
+			unknown = true
 		case u[1] == "": // its package's tests do not build after
 			for _, b := range slices.SortedFunc(maps.Keys(before.Units), unitOrder) {
 				if b[0] == u[0] && before.Units[b] {
@@ -179,6 +185,9 @@ func removalOnRed(o Outcome, before, after State) Outcome {
 		default:
 			names = append(names, u[0]+" "+u[1])
 		}
+	}
+	if unknown {
+		return Outcome{Next: RunBeforeFailed}
 	}
 	return final(removalAllow(names, after))
 }
@@ -216,16 +225,18 @@ func failedNames(s State) string {
 }
 
 // breaksPassing compares unit by unit on a tree that isn't green (Q67): a
-// unit that failed after the edit and passed before it denies, one with no
-// result before asks for RunBeforeFailed; ok is false when none broke.
+// unit that failed after the edit and passed before it denies; with none
+// such, one with no result before asks for RunBeforeFailed (#418); ok is
+// false when none broke.
 func breaksPassing(before, after State) (o Outcome, ok bool) {
 	var broken, unbuilt []string
+	unknown := false
 	for u, passed := range after.Units {
 		was, ok := before.Units[u]
 		switch {
 		case passed:
 		case !ok:
-			return Outcome{Next: RunBeforeFailed}, true
+			unknown = true
 		case u[1] == "": // the package's tests do not build after (#221)
 			unbuilt = append(unbuilt, u[0])
 			for b, was := range before.Units {
@@ -238,7 +249,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 		}
 	}
 	if len(broken) == 0 {
-		return Outcome{}, false
+		return Outcome{Next: RunBeforeFailed}, unknown
 	}
 	slices.Sort(broken)
 	names := strings.Join(broken, ", ")
@@ -336,6 +347,26 @@ func Reran(before, after State, results map[lang.UnitID]bool) State {
 	maps.Copy(units, results)
 	for _, u := range RerunBefore(before, after) {
 		units[lang.UnitID{u.Package, u.Test}] = results[lang.UnitID{u.Package, u.Test}]
+	}
+	before.Units = units
+	return before
+}
+
+// ReranReached is Reran for a rerun that stopped at the first passing
+// package (#418): a rerun package it never reached, one with no result
+// there, keeps no result before.
+func ReranReached(before, after State, results map[lang.UnitID]bool) State {
+	reached := map[string]bool{}
+	for u := range results {
+		reached[u[0]] = true
+	}
+	units := map[lang.UnitID]bool{}
+	maps.Copy(units, before.Units)
+	maps.Copy(units, results)
+	for _, u := range RerunBefore(before, after) {
+		if u.Test != "" || reached[u.Package] {
+			units[lang.UnitID{u.Package, u.Test}] = results[lang.UnitID{u.Package, u.Test}]
+		}
 	}
 	before.Units = units
 	return before
