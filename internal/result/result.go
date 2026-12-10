@@ -100,7 +100,9 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 		then()
 	}
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, since, files) {
-		return helpersRun(l, c, root, since, files, shadow, s)
+		s, problem = helpersRun(l, c, root, since, files, shadow, s)
+		s.Result, s.Cause = count(s.Result, s.Cause, s.Units) // the dirty run's units are dirty: they count
+		return s, problem
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.

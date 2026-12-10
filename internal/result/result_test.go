@@ -221,7 +221,7 @@ func TestBefore(t *testing.T) {
 	}{
 		{"clean, map green", false, false, toyCovMap, lang.Green, []string{"map", "deps"}, "with deps"},
 		{"clean, package list fails", false, true, toyCovMap, lang.Green, []string{"map", "deps"}, "without deps"},
-		{"clean, a unit failed", false, false, failed, lang.Red, []string{"map", "deps", "dirty"}, "with deps"},
+		{"clean, a unit failed", false, false, failed, lang.Green, []string{"map", "deps", "dirty"}, "with deps"}, // untouched: pre-existing (#561)
 		{"clean, no map", false, false, toyNoMap, lang.Red, []string{"map", "dirty"}, "none"},
 		{"dirty", true, false, toyCovMap, lang.Red, []string{"dirty"}, "none"},
 	} {

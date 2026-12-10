@@ -75,6 +75,21 @@ func TestStateAffectedPreexistingFailure(t *testing.T) {
 	}
 }
 
+// A test edit that changes a helper runs its whole package: a pre-existing
+// failure there that the edit does not touch counts toward no result (#561).
+func TestStateHelpersPreexistingFailure(t *testing.T) {
+	root := preexisting(t)
+	c := config()
+	c.T0 = true
+	helper := ". ./zero.toy\nhelp() {\n\ttrue\n}\ntest_zero() {\n\thelp\n\t[ \"$(zero)\" = 0 ]\n}\n"
+
+	s, problem := State(toy.Toy{}, c, root, map[string]string{"zero_test.toy": helper}, false)
+
+	if problem != "" || s.Result != lang.Green {
+		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero_test.toy", s.Result, problem, s.Units)
+	}
+}
+
 // After a green before-state, a pre-existing failure the edit does not
 // touch still counts toward no result (#561).
 func TestAfterGreenPreexistingFailure(t *testing.T) {
