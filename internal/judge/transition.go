@@ -354,7 +354,7 @@ func Reran(before, after State, results map[lang.UnitID]bool) State {
 
 // ReranStopped is Reran for a rerun that stopped at the first passing
 // package (#418): a unit it never reached keeps no result before.
-func ReranStopped(before, after State, results map[lang.UnitID]bool) State {
+func ReranStopped(before State, results map[lang.UnitID]bool) State {
 	units := map[lang.UnitID]bool{}
 	maps.Copy(units, before.Units)
 	maps.Copy(units, results)

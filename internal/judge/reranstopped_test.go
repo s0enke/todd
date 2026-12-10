@@ -15,7 +15,8 @@ func TestReranStoppedLeavesUnreachedAbsent(t *testing.T) {
 
 	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"r", "TestC"}: false}}
 
-	got := ReranStopped(before, after, map[lang.UnitID]bool{{"p", "TestA"}: true})
+	_ = after
+	got := ReranStopped(before, map[lang.UnitID]bool{{"p", "TestA"}: true})
 
 	if want := map[lang.UnitID]bool{{"r", "TestC"}: false, {"p", "TestA"}: true}; !maps.Equal(got.Units, want) {
 		t.Errorf("got %v, want %v", got.Units, want)
