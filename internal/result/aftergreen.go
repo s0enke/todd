@@ -71,11 +71,8 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		s.Units = results
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
-	// The dirty run's units are dirty: only the coverage run has pre-existing
-	// failures (#561).
-	m, _ := base.Map(root) // none: every failure counts
 	last := &runs[len(runs)-1]
-	last.Result, last.Cause = settledRun(last.Result, last.Cause, s.Units, base.CountedUnits(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, files), s.Units), rerunIn(l, c, shadow))
+	last.Result, last.Cause = count(last.Result, last.Cause, s.Units)
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
 }
