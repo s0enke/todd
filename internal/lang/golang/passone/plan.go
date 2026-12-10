@@ -271,17 +271,16 @@ func switchFileTyped(orig []byte, mutants []mutantOverlay, typer exprTyper) (str
 	for _, d := range dropped {
 		fbs = append(fbs, fallback{d.n, "overlapping site"})
 	}
-	return render(orig, 0, len(orig), groupsOf(kept)), fbs
+	return render(orig, 0, len(orig), nest(groupsOf(kept))), fbs
 }
 
 // keep partitions sites into those the planner switches and those that fall
-// back. Sites are taken smallest span first; each is kept when it overlaps no
-// site kept so far, and falls back otherwise. Sites at the same place share one
-// switch and are all kept. Smallest first means a site contained in another is
-// kept and the one around it falls back, so a block or clause switches only
-// when no smaller site inside it is switched. The kept sites are returned in
-// source order, the earliest (start, end) first, for render; the input is left
-// in its original order.
+// back. Sites are taken smallest span first; each is kept when it partly
+// overlaps no site kept so far, and falls back otherwise. A site that holds
+// kept sites is kept too, and nest puts their switches in its original
+// (#1251); sites at the same place share one switch. The kept sites are
+// returned in source order, the earliest (start, end) first, for render; the
+// input is left in its original order.
 func keep(sites []*site) (kept, dropped []*site) {
 	bySpan := slices.Clone(sites)
 	slices.SortStableFunc(bySpan, func(a, b *site) int {
@@ -289,8 +288,8 @@ func keep(sites []*site) (kept, dropped []*site) {
 	})
 	for _, s := range bySpan {
 		overlaps := slices.ContainsFunc(kept, func(k *site) bool {
-			samePlace := k.start == s.start && k.end == s.end
-			return !samePlace && s.start < k.end && k.start < s.end
+			holds := s.start <= k.start && k.end <= s.end
+			return !holds && s.start < k.end && k.start < s.end
 		})
 		if overlaps {
 			dropped = append(dropped, s)

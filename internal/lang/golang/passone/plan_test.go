@@ -497,9 +497,9 @@ func TestMutantVar(t *testing.T) {
 
 // keep partitions sites into those the planner switches and those that fall
 // back. Sites are taken in source order, the earliest (start, end) first.
-// Sites at the same place share one switch and are all kept; a site that
-// overlaps a kept site at a different place cannot share the simple scheme, so
-// it falls back. The input is left in its original order.
+// Sites at the same place share one switch and are all kept, and so are sites
+// that hold others (#1251); a site that partly overlaps a kept site cannot
+// nest, so it falls back. The input is left in its original order.
 func TestKeep(t *testing.T) {
 	s := func(n, start, end int) *site { return &site{n: n, start: start, end: end, kind: "expr"} }
 	ns := func(ss []*site) []int {
@@ -518,10 +518,10 @@ func TestKeep(t *testing.T) {
 		{"same place grouped", []*site{s(1, 0, 3), s(2, 0, 3)}, []int{1, 2}, []int{}},
 		{"adjacent touching", []*site{s(1, 0, 3), s(2, 3, 6)}, []int{1, 2}, []int{}},
 		{"ends where a smaller keep starts", []*site{s(1, 0, 3), s(2, 3, 5)}, []int{1, 2}, []int{}},
-		{"nested keeps the inner", []*site{s(1, 0, 10), s(2, 2, 5)}, []int{2}, []int{1}},
-		{"same start keeps the inner", []*site{s(1, 0, 5), s(2, 0, 3)}, []int{2}, []int{1}},
-		{"same end keeps the smaller span", []*site{s(1, 0, 5), s(2, 3, 5)}, []int{2}, []int{1}},
-		{"inner wins, a disjoint one stays", []*site{s(1, 0, 3), s(2, 1, 2), s(3, 5, 8)}, []int{2, 3}, []int{1}},
+		{"nested keeps both (#1251)", []*site{s(1, 0, 10), s(2, 2, 5)}, []int{1, 2}, []int{}},
+		{"same start keeps both (#1251)", []*site{s(1, 0, 5), s(2, 0, 3)}, []int{2, 1}, []int{}},
+		{"same end keeps both (#1251)", []*site{s(1, 0, 5), s(2, 3, 5)}, []int{1, 2}, []int{}},
+		{"a nest and a disjoint one stay (#1251)", []*site{s(1, 0, 3), s(2, 1, 2), s(3, 5, 8)}, []int{1, 2, 3}, []int{}},
 		{"overlaps an earlier keep, not the last", []*site{s(1, 0, 5), s(2, 20, 25), s(3, 3, 18)}, []int{1, 2}, []int{3}},
 		{"sorted into source order", []*site{s(1, 5, 8), s(2, 0, 3)}, []int{2, 1}, []int{}},
 	} {
@@ -577,14 +577,14 @@ func TestSwitchFile(t *testing.T) {
 			[]fallback{{1, "non-boolean expression"}},
 		},
 		{
-			"falls back an overlapping site",
+			"switches a site around a switched one (#1251)",
 			"package c\n\nfunc f(a, b, c, d int) bool { return a > b && c > d }\n",
 			[]mutantOverlay{
 				mo(1, "package c\n\nfunc f(a, b, c, d int) bool { return a >= b && c > d }\n"),
 				mo(2, "package c\n\nfunc f(a, b, c, d int) bool { return a > b || c > d }\n"),
 			},
-			"package c\n\nfunc f(a, b, c, d int) bool { return func() bool {\nswitch toddMutant {\ncase 1:\nreturn a >= b\n}\nreturn a > b\n}() && c > d }\n",
-			[]fallback{{2, "overlapping site"}},
+			"package c\n\nfunc f(a, b, c, d int) bool { return func() bool {\nswitch toddMutant {\ncase 2:\nreturn a > b || c > d\n}\nreturn func() bool {\nswitch toddMutant {\ncase 1:\nreturn a >= b\n}\nreturn a > b\n}() && c > d\n}() }\n",
+			nil,
 		},
 		{
 			"falls back every mutant of an unparseable file",
@@ -601,14 +601,14 @@ func TestSwitchFile(t *testing.T) {
 			nil,
 		},
 		{
-			"an expression inside a block wins the overlap",
+			"an expression inside a block switches in the block's original (#1251)",
 			"package c\n\nfunc f(a, b int) { c := a < b; g(c) }\n",
 			[]mutantOverlay{
 				mo(1, "package c\n\nfunc f(a, b int) { c := a < b }\n"),
 				mo(2, "package c\n\nfunc f(a, b int) { c := a <= b; g(c) }\n"),
 			},
-			"package c\n\nfunc f(a, b int) { c := func() bool {\nswitch toddMutant {\ncase 2:\nreturn a <= b\n}\nreturn a < b\n}(); g(c) }\n",
-			[]fallback{{1, "overlapping site"}},
+			"package c\n\nfunc f(a, b int) {\nif toddMutant == 1 {\n c := a < b \n} else {\n c := func() bool {\nswitch toddMutant {\ncase 2:\nreturn a <= b\n}\nreturn a < b\n}(); g(c) \n}\n}\n",
+			nil,
 		},
 		{
 			"falls back a block that changed kind",
