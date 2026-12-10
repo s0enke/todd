@@ -60,3 +60,17 @@ func TestStateTouchedPreexistingFailure(t *testing.T) {
 		t.Errorf("got %v %q, units %v; want red: the edit changes calc.toy, which test_add ran", s.Result, problem, s.Units)
 	}
 }
+
+// The before-state of an edit touches what the edit touches: a pre-existing
+// failure the edit touches counts before it too (#561).
+func TestBeforeOfTouchedPreexistingFailure(t *testing.T) {
+	root := preexisting(t)
+	c := config()
+	c.T0 = true
+
+	s, problem := BeforeOf(toy.Toy{}, c, root, map[string]string{"calc.toy": "add() {\n\techo $(($2 + $1))\n}\n"})
+
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: the edit changes calc.toy, which test_add ran", s.Result, problem, s.Units)
+	}
+}
