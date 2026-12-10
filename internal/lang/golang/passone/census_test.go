@@ -15,9 +15,13 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -87,6 +91,8 @@ func TestCensus(t *testing.T) {
 	cfg := runnerpkg.ConfigFrom([]string{"GOFLAGS="})
 
 	reasons := map[string]int{}
+	shapes := map[string]int{}         // #1251: an overlapping site's shape, by the kept sites it overlaps
+	examples := map[string][]string{} // #1251: the first few of each shape
 	var total, switched, applyErr, readErr int
 	type pc struct{ sw, fb, n int }
 	perPkg := map[string]pc{}
@@ -131,6 +137,13 @@ func TestCensus(t *testing.T) {
 			for _, fb := range fbs {
 				reasons[string(fb.reason)]++
 			}
+			for _, d := range overlapping(orig, ovs, typer) {
+				shape := d.shape
+				shapes[shape]++
+				if len(examples[shape]) < 3 {
+					examples[shape] = append(examples[shape], fmt.Sprintf("%s:%d %q", file, d.line, d.text))
+				}
+			}
 		}
 		perPkg[pkg] = pc{psw, pfb, pn}
 	}
@@ -144,17 +157,11 @@ func TestCensus(t *testing.T) {
 		fmt.Printf("excluded (diff did not apply / file unread): %d / %d\n", applyErr, readErr)
 	}
 	fmt.Println("\n-- fallback reasons (desc) --")
-	type kv struct {
-		k string
-		v int
-	}
-	var rs []kv
-	for k, v := range reasons {
-		rs = append(rs, kv{k, v})
-	}
-	sort.Slice(rs, func(i, j int) bool { return rs[i].v > rs[j].v })
-	for _, r := range rs {
-		fmt.Printf("%6d  %s\n", r.v, r.k)
+	printDesc(reasons)
+	fmt.Println("\n-- overlapping site shapes (desc, #1251) --")
+	printDesc(shapes)
+	for shape, ex := range examples {
+		fmt.Printf("\n%s:\n  %s\n", shape, strings.Join(ex, "\n  "))
 	}
 	fmt.Println("\n-- per package (switched/fallback/total) --")
 	var names []string
@@ -165,6 +172,70 @@ func TestCensus(t *testing.T) {
 	for _, n := range names {
 		p := perPkg[n]
 		fmt.Printf("%-48s %4d / %4d / %4d\n", n, p.sw, p.fb, p.n)
+	}
+}
+
+// overlap is a site the planner dropped as overlapping, with its shape, line
+// and original text.
+type overlap struct {
+	shape string
+	line  int
+	text  string
+}
+
+// overlapping are the sites keep drops in a file, each shaped by the kept
+// sites it overlaps: "<kind> around <kinds>" when it holds them all, or
+// "<kind> partly over a kept site" (#1251). The sites and the drop come from
+// the planner's own siteOfTyped and keep.
+func overlapping(orig []byte, ovs []mutantOverlay, typer exprTyper) []overlap {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "x.go", orig, 0)
+	if err != nil {
+		return nil
+	}
+	var sites []*site
+	for _, o := range ovs {
+		if s, reason := siteOfTyped(o.n, orig, o.overlay, file, fset, typer); reason == "" {
+			sites = append(sites, s)
+		}
+	}
+	kept, dropped := keep(sites)
+	var out []overlap
+	for _, d := range dropped {
+		var in []string
+		partial := false
+		for _, k := range kept {
+			if k.end <= d.start || d.end <= k.start {
+				continue
+			}
+			if d.start <= k.start && k.end <= d.end {
+				in = append(in, k.kind)
+			} else {
+				partial = true
+			}
+		}
+		slices.Sort(in)
+		shape := d.kind + " around " + strings.Join(slices.Compact(in), "+")
+		if partial {
+			shape = d.kind + " partly over a kept site"
+		}
+		out = append(out, overlap{shape, bytes.Count(orig[:d.start], []byte("\n")) + 1, firstLine(string(orig[d.start:d.end]))})
+	}
+	return out
+}
+
+func printDesc(m map[string]int) {
+	type kv struct {
+		k string
+		v int
+	}
+	var rs []kv
+	for k, v := range m {
+		rs = append(rs, kv{k, v})
+	}
+	sort.Slice(rs, func(i, j int) bool { return rs[i].v > rs[j].v })
+	for _, r := range rs {
+		fmt.Printf("%6d  %s\n", r.v, r.k)
 	}
 }
 
