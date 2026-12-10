@@ -158,6 +158,12 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 // atLastGreenBy is atLastGreen with move, which moves a mutant of a file now
 // back to the file at the last green (old).
 func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool)) (map[lang.Mutant]bool, string) {
+	return atLastGreenOf(l, c, root, sources, missed, move, func(lang.Unit) bool { return true })
+}
+
+// atLastGreenOf is atLastGreenBy with only the last green's units keep keeps,
+// e.g. the edited tests' (Q125, #1267).
+func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 	since := base.For(l, root, c)
 	m, _ := base.Map(root) // lastGreenMap had it
 	units := map[lang.Mutant][]lang.Unit{}
