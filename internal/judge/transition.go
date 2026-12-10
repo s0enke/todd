@@ -362,6 +362,26 @@ func ReranStopped(before State, results map[lang.UnitID]bool) State {
 	return before
 }
 
+// ReranReached is Reran for a rerun that stopped at the first passing
+// package (#418): a rerun package it never reached, one with no result
+// there, keeps no result before.
+func ReranReached(before, after State, results map[lang.UnitID]bool) State {
+	reached := map[string]bool{}
+	for u := range results {
+		reached[u[0]] = true
+	}
+	units := map[lang.UnitID]bool{}
+	maps.Copy(units, before.Units)
+	maps.Copy(units, results)
+	for _, u := range RerunBefore(before, after) {
+		if u.Test != "" || reached[u.Package] {
+			units[lang.UnitID{u.Package, u.Test}] = results[lang.UnitID{u.Package, u.Test}]
+		}
+	}
+	before.Units = units
+	return before
+}
+
 // Run is one test run of a check, in the order they ran. Final: no later
 // run changes the result (the dirty tests red, Q59; a failed build, #197).
 type Run struct {
