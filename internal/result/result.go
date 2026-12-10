@@ -81,12 +81,12 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	defer func() { _ = os.RemoveAll(shadow) }()
 	since := base.For(l, root, c) // the last green (Q86, #559), else T0 (#560)
 	dirty := DirtyTests(l, root, since, files)
-	m, _ := base.Map(root) // none: every failure counts
 	edit := map[string]string{}
 	maps.Copy(edit, files)
 	maps.Copy(edit, touch)
 	// count is a run's result without the pre-existing failures (#561).
 	count := func(r lang.Result, cause string, units map[[2]string]bool) (lang.Result, string) {
+		m, _ := base.Map(root) // none: every failure counts
 		return base.Settled(r, cause, units, base.Counted(m.Map, dirty, base.Touched(root, since, m, edit), units))
 	}
 	var stdout []byte
