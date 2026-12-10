@@ -83,19 +83,14 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 }
 
 // ShadowWith copies root to a new shadow copy, with each of files (relative
-// path -> content) set, and vendor (VendorOf) left out. The caller removes it.
+// path -> content) set or, for Removed, removed, and vendor (VendorOf) left out. The caller removes it.
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
 	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
 	for file, content := range files {
-		path := filepath.Join(shadow, file)
-		err := os.MkdirAll(filepath.Dir(path), 0o755)
-		if err == nil {
-			err = os.WriteFile(path, []byte(content), 0o644)
-		}
-		if err != nil {
+		if err := WriteContent(filepath.Join(shadow, file), content); err != nil {
 			_ = os.RemoveAll(shadow)
 			return "", "todd could not write the shadow copy (" + err.Error() + ")"
 		}
@@ -103,10 +98,32 @@ func ShadowWith(root string, files map[string]string, vendor ...string) (shadow,
 	return shadow, ""
 }
 
-// WriteFiles writes files (relative path -> content) into dir.
+// Removed, as a file's content in a files map, means the file is removed
+// (#1224): no source file holds a NUL. Only WriteContent writes it, as a
+// removal.
+const Removed = "\x00todd:removed"
+
+// WriteContent writes content, a files-map value, to path, or removes the
+// file for Removed.
+func WriteContent(path, content string) error {
+	if content == Removed {
+		if err := os.Remove(path); !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o755) // a failure fails WriteFile right after (#453)
+	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+// WriteFiles writes files (relative path -> content) into dir. It cannot
+// remove a file: Removed is an error, so the marker is never written.
 func WriteFiles(dir string, files map[string][]byte) error {
 	for name, content := range files {
 		path := filepath.Join(dir, name)
+		if string(content) == Removed {
+			return &fs.PathError{Op: "write", Path: path, Err: fs.ErrInvalid}
+		}
 		_ = os.MkdirAll(filepath.Dir(path), 0o755) // a failure fails WriteFile right after (#453)
 		if err := os.WriteFile(path, content, 0o644); err != nil {
 			return err
