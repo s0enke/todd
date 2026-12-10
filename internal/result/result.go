@@ -26,22 +26,32 @@ func BeforeOf(l lang.Language, c runner.Config, root string, files map[string]st
 	// HEAD, not c.Base: the map a clean tree saves is HEAD's (#557), until
 	// the last green's record replaces it (#554).
 	if cycle.CodeClean(l, root, "HEAD") {
-		m, timedOut, problem := runner.CoverageMap(l, c, root, nil)
+		m, timedOut := HeadMap(l, c, root)
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
-		}
-		if cached, ok := covcache.Load(root); ok && problem == "" {
-			if shadow, err := runner.ShadowCopy(root, runner.VendorOf(l)...); err == nil {
-				cached.Deps, cached.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
-				_ = os.RemoveAll(shadow)
-			}
-			_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
 		}
 		if covcache.Green(m) { // a problem comes with an empty map: not green
 			return judge.State{Result: lang.Green}, ""
 		}
 	}
 	return stateTouching(l, c, root, nil, files, false, nil, nil)
+}
+
+// HeadMap builds the coverage map of root's tree and saves it as the map of
+// HEAD, the tree root holds. A problem comes with an empty map, none saved.
+func HeadMap(l lang.Language, c runner.Config, root string) (m lang.CoverageMap, timedOut bool) {
+	m, timedOut, problem := runner.CoverageMap(l, c, root, nil)
+	if timedOut {
+		return m, true
+	}
+	if cached, ok := covcache.Load(root); ok && problem == "" {
+		if shadow, err := runner.ShadowCopy(root, runner.VendorOf(l)...); err == nil {
+			cached.Deps, cached.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
+			_ = os.RemoveAll(shadow)
+		}
+		_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
+	}
+	return m, false
 }
 
 // State is Of with whether each unit that ran passed. With

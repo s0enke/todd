@@ -141,23 +141,21 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
 // dirty tree never builds one, and without it every test runs. It is built
-// in a git worktree of HEAD, as on a clean tree. A problem leaves it out:
+// in a copy of HEAD with no git (#562), as on a clean tree. A problem leaves it out:
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
 func headMap(l lang.Language, c runner.Config, root string) {
 	if _, ok := covcache.LoadHead(root); ok {
 		return
 	}
-	base, done, problem := worktree(root, "HEAD")
+	// The copy holds the files git ignores (.env, caches), as the tree a
+	// checkpoint judges does: without them each would be a change.
+	base, done, problem := baseCopy(l, root, "HEAD")
 	if problem != "" {
 		return
 	}
 	defer done()
-	// The files git ignores (.env, caches) are in the tree a checkpoint
-	// judges too: without them each would be a change. ponytail: a copy
-	// that fails leaves that change in, its tests run.
-	copyIgnored(l, root, base)
-	_, _ = result.BeforeOf(l, c, base, nil)
+	_, _ = result.HeadMap(l, c, base)
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)
 	}
