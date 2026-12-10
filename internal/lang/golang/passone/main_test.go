@@ -129,15 +129,11 @@ func TestRunOneBuild(t *testing.T) {
 	built := false
 	rr := runner{
 		baseline: func(string) string { return "" },
-		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
+		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 			mu.Lock()
 			defer mu.Unlock()
 			built = true
-			sw := map[int]bool{}
-			for _, m := range p {
-				sw[m.N] = true
-			}
-			return sw, false
+			return nil, false // none fell back: every mutant switched
 		},
 		switched: func(m mutant, _ string) string {
 			mu.Lock()
@@ -186,12 +182,8 @@ func TestRunOneBuildFailsBack(t *testing.T) {
 	verdicts := map[string]string{"a": "killed", "b": "escaped"}
 	rr := runner{
 		baseline: func(string) string { return "" },
-		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
-			sw := map[int]bool{}
-			for _, m := range p {
-				sw[m.N] = true
-			}
-			return sw, true // every mutant switched, but the build failed
+		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
+			return nil, true // every mutant switched, but the build failed
 		},
 		switched: func(m mutant, _ string) string {
 			t.Errorf("mutant %d ran against a failed one build; want its own build", m.N)
@@ -218,8 +210,8 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 	viaSwitched, viaOwn := map[int]bool{}, map[int]bool{}
 	rr := runner{
 		baseline: func(string) string { return "" },
-		oneBuild: func([]mutant, string) (map[int]bool, bool) {
-			return map[int]bool{1: true}, false // only mutant 1 switched
+		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
+			return map[int]fallbackKind{2: "non-boolean expression"}, false // only mutant 1 switched
 		},
 		switched: func(m mutant, _ string) string {
 			mu.Lock()
@@ -237,7 +229,12 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 
 	rep, problem := run(plan, listing, "calc", 2, rr)
 
-	want := report{Killed: []entry{raw(`{"ID":"sw","Diff":"ds"}`)}, Escaped: []entry{raw(`{"ID":"own","Diff":"do"}`)}, OwnBuilds: 1}
+	want := report{
+		Killed:          []entry{raw(`{"ID":"sw","Diff":"ds"}`)},
+		Escaped:         []entry{raw(`{"ID":"own","Diff":"do"}`)},
+		OwnBuilds:       1,
+		OwnBuildMutants: []ownBuild{{Entry: raw(`{"ID":"own","Diff":"do"}`), Kind: "non-boolean expression"}},
+	}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
 	}
@@ -559,6 +556,11 @@ func TestPassOne(t *testing.T) {
 		// does not re-parse — so the one build switches nothing and each mutant
 		// builds on its own.
 		OwnBuilds: 3,
+		OwnBuildMutants: []ownBuild{
+			{Entry: raw(`{"ID":"m1","Diff":"d1"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m3","Diff":"d3"}`), Kind: "overlay does not parse"},
+		},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
@@ -613,8 +615,9 @@ func TestPassOneSwitched(t *testing.T) {
 		t.Fatalf("report %q: %v", b, err)
 	}
 	want := report{
-		Killed:    []entry{raw(`{"ID":"m1","Diff":"d1"}`), raw(`{"ID":"m2","Diff":"d2"}`)},
-		OwnBuilds: 1,
+		Killed:          []entry{raw(`{"ID":"m1","Diff":"d1"}`), raw(`{"ID":"m2","Diff":"d2"}`)},
+		OwnBuilds:       1,
+		OwnBuildMutants: []ownBuild{{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "constant context"}},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
@@ -670,6 +673,11 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
 		// The same three fall-backs as TestPassOne: each mutant builds on its own.
 		OwnBuilds: 3,
+		OwnBuildMutants: []ownBuild{
+			{Entry: raw(`{"ID":"m1","Diff":"d1"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "non-boolean expression"},
+			{Entry: raw(`{"ID":"m3","Diff":"d3"}`), Kind: "overlay does not parse"},
+		},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
@@ -735,6 +743,10 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 		// planner leaves for its own build, so the one build compiles and each
 		// mutant falls back to its own build.
 		OwnBuilds: 2,
+		OwnBuildMutants: []ownBuild{
+			{Entry: raw(`{"ID":"loop","Diff":"d1"}`), Kind: "statement in a header slot"},
+			{Entry: raw(`{"ID":"slow","Diff":"d2"}`), Kind: "unsupported node"},
+		},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {

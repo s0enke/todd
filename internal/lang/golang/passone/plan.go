@@ -193,11 +193,14 @@ type mutantOverlay struct {
 	overlay []byte
 }
 
+// fallbackKind is why a mutant falls back to a build of its own (#1165).
+type fallbackKind string
+
 // fallback is a mutant the planner did not switch into the file, by its number
 // and the reason; the helper builds it from its own overlay instead.
 type fallback struct {
 	n      int
-	reason string
+	reason fallbackKind
 }
 
 // switchFile is the schemata source of one production file and the mutants of
@@ -220,7 +223,7 @@ func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
 	for _, m := range mutants {
 		s, reason := siteOf(m.n, orig, m.overlay, file, fset)
 		if reason != "" {
-			fbs = append(fbs, fallback{m.n, reason})
+			fbs = append(fbs, fallback{m.n, fallbackKind(reason)})
 			continue
 		}
 		sites = append(sites, s)

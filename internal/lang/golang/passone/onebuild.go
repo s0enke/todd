@@ -50,28 +50,40 @@ func patternRun(dir, bin string, env []string, m mutant, run func(dir string, li
 // build, so every mutant falls back to its own build. The returned set is the
 // mutants the build folded in; build is injected so a test fakes it.
 func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]bool, bool) {
+	fell, failed := oneBuildFell(root, pkg, plan, build)
+	switched := map[int]bool{}
+	for _, m := range plan {
+		if _, ok := fell[m.N]; !ok {
+			switched[m.N] = true
+		}
+	}
+	return switched, failed
+}
+
+// oneBuildFell is oneBuild with the kind of each mutant that fell back
+// (#1165) in place of the switched set: the planner's reason, or "no overlay
+// replace" for a mutant whose overlay replaces no file, so the planner never
+// saw it.
+func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]fallbackKind, bool) {
+	fell := map[int]fallbackKind{}
 	byFile := map[string][]mutantOverlay{}
 	for _, m := range plan {
 		var ov struct{ Replace map[string]string }
 		_ = load(filepath.Join(".todd-passone", "overlays", strconv.Itoa(m.N)+".json"), &ov)
+		if len(ov.Replace) == 0 {
+			fell[m.N] = "no overlay replace"
+		}
 		for file, path := range ov.Replace {
 			src, _ := os.ReadFile(path)
 			byFile[file] = append(byFile[file], mutantOverlay{m.N, src})
 		}
 	}
-	switched := map[int]bool{}
 	replace := map[string]string{}
 	for file, muts := range byFile {
 		orig, _ := os.ReadFile(file)
 		src, fbs := switchFile(orig, muts)
-		fell := map[int]bool{}
 		for _, fb := range fbs {
-			fell[fb.n] = true
-		}
-		for _, mo := range muts {
-			if !fell[mo.n] {
-				switched[mo.n] = true
-			}
+			fell[fb.n] = fb.reason
 		}
 		tmp := filepath.Join(".todd-passone", "sw_"+strings.ReplaceAll(file, "/", "_"))
 		writeFile(tmp, []byte(src))
@@ -87,7 +99,7 @@ func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) s
 	b, _ := json.Marshal(struct{ Replace map[string]string }{replace})
 	writeFile(ovPath, b)
 	out := filepath.Join(root, ".todd-passone", "bin", "onebuild")
-	return switched, build(ovPath, out) != ""
+	return fell, build(ovPath, out) != ""
 }
 
 // writeFile writes data to path, creating or truncating it, like main's report

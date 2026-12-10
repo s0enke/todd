@@ -123,7 +123,7 @@ func TestCensus(t *testing.T) {
 			psw += len(ovs) - len(fbs)
 			switched += len(ovs) - len(fbs)
 			for _, fb := range fbs {
-				reasons[fb.reason]++
+				reasons[string(fb.reason)]++
 			}
 		}
 		perPkg[pkg] = pc{psw, pfb, pn}
