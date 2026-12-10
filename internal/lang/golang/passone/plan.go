@@ -77,13 +77,14 @@ func groupsOf(sites []*site) []*group {
 }
 
 // render is src[a:b] with each group's place switched, the groups in source
-// order and not overlapping.
+// order and not overlapping; a group's original has its children switched
+// (#1251).
 func render(src []byte, a, b int, groups []*group) string {
 	var out strings.Builder
 	pos := a
 	for _, g := range groups {
 		out.Write(src[pos:g.start])
-		out.WriteString(wrap(g, string(src[g.start:g.end])))
+		out.WriteString(wrap(g, render(src, g.start, g.end, g.children)))
 		pos = g.end
 	}
 	out.Write(src[pos:b])
