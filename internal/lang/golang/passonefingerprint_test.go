@@ -15,6 +15,7 @@ func TestPassOneFingerprint(t *testing.T) {
 		"typecheck.go": passOneTypeCheck,
 		"astdiff.go":   passOneAstDiff,
 		"types.go":     passOneTypes,
+		"vetarm.go":    passOneVetArm,
 	})
 	if got := (Go{}).PassOneFingerprint(); got != want {
 		t.Errorf("PassOneFingerprint = %q, want the fingerprint of every shipped file %q", got, want)

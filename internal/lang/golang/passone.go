@@ -62,8 +62,8 @@ var passOneTypes []byte
 var passOneVetArm []byte
 
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118, #1119, #1128, #1105): main.go and the plan.go, onebuild.go,
-// typecheck.go, astdiff.go and types.go that ship beside it. The outcome store folds it into the helper report's key, so a
+// #1118, #1119, #1128, #1105, #1272): main.go and the plan.go, onebuild.go,
+// typecheck.go, astdiff.go, types.go and vetarm.go that ship beside it. The outcome store folds it into the helper report's key, so a
 // report an older helper wrote — which the Go toolchain fingerprint does not
 // tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
@@ -74,6 +74,7 @@ func (Go) PassOneFingerprint() string {
 		"typecheck.go": passOneTypeCheck,
 		"astdiff.go":   passOneAstDiff,
 		"types.go":     passOneTypes,
+		"vetarm.go":    passOneVetArm,
 	})
 }
 
