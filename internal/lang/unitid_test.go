@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// A unit's identity is a type of its own (#1230): a bare [2]string or a
-// pair of strings does not stand in for a unit unconverted. It holds the
+// A unit's identity is a type of its own (#1230): a map or slice of
+// [2]string does not stand in for one of units unconverted. It holds the
 // unit's package and test, no more.
 func TestUnitIDIsANamedPair(t *testing.T) {
 	typ := reflect.TypeFor[UnitID]()
