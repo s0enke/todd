@@ -158,7 +158,7 @@ func TestScopeOfUnparseable(t *testing.T) {
 
 // The scope needs no temp file for its diff (#555): with no temp dir, the
 // added line still counts.
-func TestScopeOfProblem(t *testing.T) {
+func TestScopeOfNeedsNoTempDir(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
@@ -246,7 +246,7 @@ func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
 
 // The changed lines need no git diff (#555): with a git whose diff fails,
 // the added line still counts as changed.
-func TestChangedLinesGitDiffFails(t *testing.T) {
+func TestChangedLinesNeedNoGitDiff(t *testing.T) {
 	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)

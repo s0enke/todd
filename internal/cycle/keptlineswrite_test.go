@@ -8,7 +8,7 @@ import (
 
 // The kept lines need no temp file (#555, #1194): with no temp dir, the
 // kept line still maps to its new line. It sets TMPDIR: not parallel.
-func TestKeptLinesWriteFails(t *testing.T) {
+func TestKeptLinesNeedNoTempDir(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 
 	kept, problem := KeptLines("calc/calc.go", []byte("a\nb\n"), []byte("x\na\nc\n"))
