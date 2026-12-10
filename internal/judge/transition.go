@@ -315,7 +315,7 @@ func testEdit(before, after State) Outcome {
 	if after.TestsBackToLastGreen { // the tests are the last green's again: the cycle's production faces the cycle-end gates (#1147)
 		return Outcome{Next: OverImplementedGate}
 	}
-	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)))
+	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)+changedHint(after)))
 }
 
 // failedBefore names, for a reason, the units that failed before an edit
