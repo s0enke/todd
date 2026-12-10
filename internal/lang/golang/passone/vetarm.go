@@ -19,6 +19,9 @@ func armAt(src []byte, line int) (int, bool) {
 		if !ok {
 			return true
 		}
+		if tag, isIdent := sw.Tag.(*ast.Ident); !isIdent || tag.Name != "toddMutant" {
+			return true
+		}
 		for _, s := range sw.Body.List {
 			c := s.(*ast.CaseClause)
 			if fset.Position(c.Pos()).Line <= line && line <= fset.Position(c.End()).Line {
