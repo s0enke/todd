@@ -95,6 +95,11 @@ func TestLineDiff(t *testing.T) {
 		{"slid in both files", "}\nc\n\n\n\n", "c\nb\na\n\n\n", []int{1, 3}, []int{2, 3}},
 		{"added copies slid up", "c\n", "\nc\nc\n", nil, []int{1, 2}},
 		{"slid down to the end", "\n}\n", "\n\n", []int{2}, []int{2}},
+		{"a line added before, one removed after", "\na\n", "b\n\n", []int{2}, []int{1}},
+		{"a line removed before, one added after", "a\n\n", "\n}\n", []int{1}, []int{2}},
+		{"a change in the first line", "b\n\nb\nb\na\n", "\n}\n}\nb\n\na\n", []int{1, 4}, []int{2, 3, 5}},
+		{"slid back up to the change it passed", "\nc\n\n\n}\n", "\n\n}\n}\n\n\n\n}\n", []int{2}, []int{2, 3, 4, 5}},
+		{"kept facing the change", "\n}\n", "}\n}\n", []int{1}, []int{1}},
 	} {
 		removed, added := lineDiff(c.old, c.new)
 
@@ -104,8 +109,8 @@ func TestLineDiff(t *testing.T) {
 	}
 }
 
-// Up to maxEdits a diff finds the line old and new share; past it, every
-// line counts as removed and added (#555).
+// Up to 1000 edits, maxEdits, a diff finds the line old and new share;
+// past it, every line counts as removed and added (#555).
 func TestLineDiffPastMaxEdits(t *testing.T) {
 	t.Parallel()
 	file := func(prefix string, n int) string {
@@ -116,19 +121,25 @@ func TestLineDiffPastMaxEdits(t *testing.T) {
 		}
 		return b.String()
 	}
-	half := maxEdits / 2
+	from := func(first, last int) []int {
+		var lines []int
+		for n := first; n <= last; n++ {
+			lines = append(lines, n)
+		}
+		return lines
+	}
 	for _, c := range []struct {
 		name           string
 		oldN, newN     int
-		removed, added int // marked lines
+		removed, added []int
 	}{
-		{"maxEdits", half, maxEdits - half, half, maxEdits - half},
-		{"one past", half, maxEdits - half + 1, half + 1, maxEdits - half + 2},
+		{"1000 edits", 500, 500, from(2, 501), from(2, 501)},
+		{"1001 edits", 500, 501, from(1, 501), from(1, 502)},
 	} {
 		removed, added := lineDiff(file("old", c.oldN), file("new", c.newN))
 
-		if r, a := len(marked(removed)), len(marked(added)); r != c.removed || a != c.added {
-			t.Errorf("%s: %d removed, %d added; want %d, %d", c.name, r, a, c.removed, c.added)
+		if r, a := marked(removed), marked(added); !slices.Equal(r, c.removed) || !slices.Equal(a, c.added) {
+			t.Errorf("%s: removed %d..., added %d...; want %d..., %d...", c.name, r[:min(len(r), 3)], a[:min(len(a), 3)], c.removed[:3], c.added[:3])
 		}
 	}
 }
