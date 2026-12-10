@@ -64,7 +64,7 @@ type Unit struct {
 }
 
 // UnitID is a unit's identity: its package and test (#1230).
-type UnitID = [2]string
+type UnitID [2]string
 
 // Block is lines From..To of File (relative to the project root).
 type Block struct {
