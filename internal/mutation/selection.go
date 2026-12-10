@@ -91,7 +91,8 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 }
 
 // runsIn says whether a mutation run of package dir pkg can run the tests
-// of package p of cov: only its own, or any with lang.CrossTester (#477).
+// of package p of cov: only its own, or with lang.CrossTester those its
+// MutationRuns names (#477).
 func runsIn(cov lang.CoverageMap, pkg string, l lang.Language) func(p string) bool {
 	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
 	if x, ok := l.(lang.CrossTester); ok {
