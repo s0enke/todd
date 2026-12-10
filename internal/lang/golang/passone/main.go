@@ -410,8 +410,10 @@ func realRunner(root string) runner {
 			return typeCheck(root, pkg, plan)
 		},
 		oneBuildOutput: func(plan []mutant, pkg string) (map[int]fallbackKind, string) {
-			return oneBuildOut(root, pkg, plan, func(overlay, out string) string {
+			return oneBuildVetted(root, pkg, plan, func(overlay, out string) string {
 				return build(pkg, overlay, out)
+			}, func(overlay string) map[string][]int {
+				return vetLines(pkg, overlay)
 			})
 		},
 		switched: func(m mutant, pkg string) string {
