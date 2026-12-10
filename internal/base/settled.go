@@ -9,9 +9,10 @@ import (
 
 // Settled is a run's result r with cause, given its units and those of them
 // Counted keeps: a red run whose failures were all pre-existing is green
-// (#561). Amber stays: a panic or a build failure is no test's result.
+// (#561). A result with a cause stays: an amber's panic or build failure is
+// no test's result, nor is a red package's failure outside its tests (#1214).
 func Settled(r lang.Result, cause string, units, counted map[[2]string]bool) (lang.Result, string) {
-	if r == lang.Red && slices.Contains(slices.Collect(maps.Values(units)), false) && !slices.Contains(slices.Collect(maps.Values(counted)), false) {
+	if cause == "" && slices.Contains(slices.Collect(maps.Values(units)), false) && !slices.Contains(slices.Collect(maps.Values(counted)), false) {
 		return lang.Green, ""
 	}
 	return r, cause
