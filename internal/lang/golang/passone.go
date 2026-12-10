@@ -136,7 +136,8 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		Reruns                  int     `json:"reruns"`
 		OwnBuilds               int     `json:"ownBuilds"`
 		WholeFallback           bool    `json:"wholeFallback"`
-		TypeCheckRemoved        int     `json:"typeCheckRemoved"`
+		WholeFallbackOutput     []string `json:"wholeFallbackOutput"`
+		TypeCheckRemoved       int     `json:"typeCheckRemoved"`
 		TypeCheckRemovedMutants []entry `json:"typeCheckRemovedMutants"`
 		TypeCheckMs             int64   `json:"typeCheckMs"`
 		TypeCheckProblem        string  `json:"typeCheckProblem"`
@@ -158,7 +159,7 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	return lang.PassOneStats{
 		Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback,
 		TypeCheckRemoved: r.TypeCheckRemoved, TypeCheckRemovedMutants: removed, TypeCheckMs: r.TypeCheckMs,
-		TypeCheckProblem: r.TypeCheckProblem, OwnBuildMutants: own,
+		TypeCheckProblem: r.TypeCheckProblem, OwnBuildMutants: own, WholeFallbackOutput: r.WholeFallbackOutput,
 	}
 }
 
