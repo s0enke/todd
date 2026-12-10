@@ -71,11 +71,11 @@ func vetLines(pkg, overlay string) map[string][]int {
 				var diags []struct{ Posn string }
 				_ = json.Unmarshal(raw, &diags) // an analyzer's {"error": …} has no findings
 				for _, d := range diags {
-					fileLine := d.Posn[:strings.LastIndex(d.Posn, ":")]
-					i := strings.LastIndex(fileLine, ":")
-					if filepath.Base(filepath.Dir(fileLine[:i])) == filepath.Base(filepath.Dir(overlay)) { // only a switched file holds an arm
-						n, _ := strconv.Atoi(fileLine[i+1:])
-						file := filepath.Join(filepath.Dir(overlay), filepath.Base(fileLine[:i]))
+					posn, rest, _ := strings.Cut(d.Posn, ":")
+					line, _, _ := strings.Cut(rest, ":")
+					if filepath.Base(filepath.Dir(posn)) == filepath.Base(filepath.Dir(overlay)) { // only a switched file holds an arm
+						n, _ := strconv.Atoi(line)
+						file := filepath.Join(filepath.Dir(overlay), filepath.Base(posn))
 						lines[file] = append(lines[file], n)
 					}
 				}
