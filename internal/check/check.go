@@ -67,8 +67,8 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
-// changed test file, as an edit to a git worktree of the base. ponytail: a
-// deleted test file and dirty files of other kinds are not in that worktree.
+// changed test file, as an edit to a copy of the base (#562) that holds the
+// files judged before it. ponytail: a deleted test file is not judged.
 func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(l, root, c.Base, lang.Test)
 	if len(tests) == 0 {
@@ -89,7 +89,7 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 		if verdict = checkTest(l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
-		// ponytail: the worktree is ours; a failed write leaves the base's
+		// ponytail: the copy is ours; a failed write leaves the base's
 		// version of f for the next file's check.
 		_ = os.WriteFile(filepath.Join(base, f), []byte(tests[f]), os.ModePerm)
 	}

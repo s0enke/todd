@@ -12,11 +12,11 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// A checkpoint of a change to tests only judges it in a git worktree of the
-// base (Q75), which goes after it with its cache (#383): checkpoint after
+// A checkpoint of a change to tests only judges it in a copy of the base
+// (Q75, #562), which goes after it with its cache (#383): checkpoint after
 // checkpoint, git lists only the project's own worktree and the cache
-// holds no more projects. A worktree git cannot add is todd's error; with
-// no test changed, no worktree is needed.
+// holds no more projects. A project where git cannot add a worktree is
+// judged all the same; with no test changed, no copy is needed.
 func TestCheckTreeTestOnlyChange(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "2m")
 	t.Setenv("TODD_EXEC", "")
