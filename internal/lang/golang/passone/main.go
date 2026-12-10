@@ -56,6 +56,9 @@ type report struct {
 	// to its own build. todd logs both per package; mutago omits them.
 	OwnBuilds     int  `json:"ownBuilds,omitempty"`
 	WholeFallback bool `json:"wholeFallback,omitempty"`
+	// WholeFallbackOutput is the first lines of that failed build's output, the
+	// compiler's diagnostics as it printed them (#1266); todd logs them.
+	WholeFallbackOutput []string `json:"wholeFallbackOutput,omitempty"`
 	// OwnBuildMutants are those mutants, each with its listing entry and the
 	// kind of its fallback (#1165); todd logs each. mutago omits it.
 	OwnBuildMutants []ownBuild `json:"ownBuildMutants,omitempty"`
@@ -108,6 +111,9 @@ type runner struct {
 	typeCheck     func(plan []mutant, pkg string) (map[int]bool, string)
 	oneBuild      func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
 	oneBuildKinds func(plan []mutant, pkg string) (fell map[int]fallbackKind, failed bool)
+	// oneBuildOutput is oneBuildKinds with the build's output, empty when it
+	// built (#1266).
+	oneBuildOutput func(plan []mutant, pkg string) (fell map[int]fallbackKind, output string)
 	switched      func(m mutant, pkg string) string
 }
 
@@ -189,8 +195,17 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	var switched map[int]bool
 	var fell map[int]fallbackKind
 	var buildFailed bool
-	if rr.oneBuildKinds != nil {
-		fell, buildFailed = rr.oneBuildKinds(buildPlan, pkg)
+	var buildOutput string
+	kinds := rr.oneBuildKinds
+	if rr.oneBuildOutput != nil {
+		kinds = func(plan []mutant, pkg string) (map[int]fallbackKind, bool) {
+			f, out := rr.oneBuildOutput(plan, pkg)
+			buildOutput = out
+			return f, out != ""
+		}
+	}
+	if kinds != nil {
+		fell, buildFailed = kinds(buildPlan, pkg)
 		switched = map[int]bool{}
 		for _, m := range buildPlan {
 			if _, ok := fell[m.N]; !ok {
@@ -248,6 +263,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// both stay zero.
 	if buildFailed {
 		rep.WholeFallback = true
+		if buildOutput != "" {
+			rep.WholeFallbackOutput = firstLines(buildOutput, 10)
+		}
 	} else if switched != nil {
 		for _, m := range plan {
 			if !removed[m.N] && !switched[m.N] {

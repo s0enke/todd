@@ -108,6 +108,13 @@ func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out strin
 	return fell, build(ovPath, out) != ""
 }
 
+// firstLines is at most the first n lines of out, without its final newline:
+// the head of a failed one build's output (#1266).
+func firstLines(out string, n int) []string {
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	return lines[:min(len(lines), n)]
+}
+
 // writeFile writes data to path, creating or truncating it, like main's report
 // write and so without an explicit mode (os.Create's default, as the shadow is
 // todd's own).
