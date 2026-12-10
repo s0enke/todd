@@ -95,7 +95,7 @@ func TestCensus(t *testing.T) {
 	reasons := map[string]int{}
 	shapes := map[string]int{}        // #1251: an overlapping site's shape, by the kept sites it overlaps
 	examples := map[string][]string{} // #1251: the first few of each shape
-	var total, switched, applyErr, readErr int
+	var total, switched, applyErr, readErr, same int
 	type pc struct{ sw, fb, n int }
 	perPkg := map[string]pc{}
 
@@ -139,6 +139,7 @@ func TestCensus(t *testing.T) {
 			for _, fb := range fbs {
 				reasons[string(fb.reason)]++
 			}
+			same += samePlace(orig, ovs, typer)
 			for _, d := range overlapping(orig, ovs, typer) {
 				shape := d.shape
 				shapes[shape]++
@@ -160,6 +161,7 @@ func TestCensus(t *testing.T) {
 	}
 	fmt.Println("\n-- fallback reasons (desc) --")
 	printDesc(reasons)
+	fmt.Printf("groups sharing their place with another kind (#1251): %d\n", same)
 	fmt.Println("\n-- overlapping site shapes (desc, #1251) --")
 	printDesc(shapes)
 	for _, shape := range slices.Sorted(maps.Keys(examples)) {
@@ -224,6 +226,31 @@ func overlapping(orig []byte, ovs []mutantOverlay, typer exprTyper) []overlap {
 		out = append(out, overlap{shape, bytes.Count(orig[:d.start], []byte("\n")) + 1, firstLine(string(orig[d.start:d.end]))})
 	}
 	return out
+}
+
+// samePlace counts the switched groups in a file that share their place with
+// another group of a different kind, which nest orders by kind (#1251).
+func samePlace(orig []byte, ovs []mutantOverlay, typer exprTyper) int {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "x.go", orig, 0)
+	if err != nil {
+		return 0
+	}
+	var sites []*site
+	for _, o := range ovs {
+		if s, reason := siteOfTyped(o.n, orig, o.overlay, file, fset, typer); reason == "" {
+			sites = append(sites, s)
+		}
+	}
+	kept, _ := keep(sites)
+	groups := groupsOf(kept)
+	n := 0
+	for i, g := range groups {
+		if slices.ContainsFunc(groups, func(o *group) bool { return o != groups[i] && o.start == g.start && o.end == g.end }) {
+			n++
+		}
+	}
+	return n
 }
 
 func printDesc(m map[string]int) {
