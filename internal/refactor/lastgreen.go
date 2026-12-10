@@ -37,11 +37,18 @@ func lastGreen(l lang.Language, c runner.Config, root, file, content string) jud
 // after the edit, so none detects a mutant of the code the deleted tests
 // ran.
 func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	return lastGreenBy(l, c, root, file, content, func(lang.CoverageMap) lang.Language { return mutator })
+}
+
+// lastGreenBy is lastGreenOf with the mutator mutatorOf gives for the last
+// green's map, which knows each package's dir (#1207).
+func lastGreenBy(l lang.Language, c runner.Config, root, file, content string, mutatorOf func(lang.CoverageMap) lang.Language) judge.Verdict {
 	since := base.For(l, root, c)
 	cov, problem := lastGreenMap(l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
+	mutator := mutatorOf(cov)
 	// The edit's tests are those changed since the last green, also in steps
 	// todd did not judge (amber), not only since the file on disk (#1186). A
 	// file not there: nothing in it was green, so its steps, judged one by
