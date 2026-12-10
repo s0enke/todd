@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Changes: what the edit from old to new of a test file changes next
@@ -93,6 +94,9 @@ func newOnlyAdds(l lang.Language, root, file, content string) bool {
 // shared state a new test changes is left to todd ci (#102). A new file
 // keeps them when it only adds what no old test can use (newOnlyAdds).
 func OldTestsKept(l lang.Language, root, file, content string) (kept bool, problem string) {
+	if content == runner.Removed { // a deleted file keeps none (#1222)
+		return false, ""
+	}
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) {
 		return newOnlyAdds(l, root, file, content), ""
