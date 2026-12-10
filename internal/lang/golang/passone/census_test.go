@@ -91,7 +91,7 @@ func TestCensus(t *testing.T) {
 	cfg := runnerpkg.ConfigFrom([]string{"GOFLAGS="})
 
 	reasons := map[string]int{}
-	shapes := map[string]int{}         // #1251: an overlapping site's shape, by the kept sites it overlaps
+	shapes := map[string]int{}        // #1251: an overlapping site's shape, by the kept sites it overlaps
 	examples := map[string][]string{} // #1251: the first few of each shape
 	var total, switched, applyErr, readErr int
 	type pc struct{ sw, fb, n int }
