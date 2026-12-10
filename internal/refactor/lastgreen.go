@@ -166,6 +166,7 @@ func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[st
 func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 	since := base.For(l, root, c)
 	m, _ := base.Map(root) // lastGreenMap had it
+	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved []lang.Mutant
 	for _, mu := range missed {
