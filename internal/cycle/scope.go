@@ -34,27 +34,15 @@ func (s Scope) Changed(m lang.Mutant) bool {
 	return ok && (changed == nil || changed[m.Line])
 }
 
-// ScopeOf is ScopeOfChanges, with a problem that is always empty since the
-// line diff runs in process (#555, c116469).
-func ScopeOf(l lang.Language, root string, b Base, file string, content string) (Scope, string) {
-	return ScopeOfChanges(l, root, b, file, content), ""
+// ScopeOf is the scope of the cycle's production changes since b, with
+// file set to content. Files count in path order.
+func ScopeOf(l lang.Language, root string, b Base, file string, content string) Scope {
+	return ScopeOfFiles(l, root, b, ChangedProduction(l, root, b, file, content))
 }
 
-// ScopeOfChanges is the scope of the cycle's production changes since b,
-// with file set to content. Files count in path order.
-func ScopeOfChanges(l lang.Language, root string, b Base, file string, content string) Scope {
-	return ScopeOfChangedFiles(l, root, b, ChangedProduction(l, root, b, file, content))
-}
-
-// ScopeOfFiles is ScopeOfChangedFiles, with a problem that is always empty
-// since the line diff runs in process (#555, c116469).
-func ScopeOfFiles(l lang.Language, root string, b Base, files map[string]string) (Scope, string) {
-	return ScopeOfChangedFiles(l, root, b, files), ""
-}
-
-// ScopeOfChangedFiles is the scope of files (path -> content), the cycle's
+// ScopeOfFiles is the scope of files (path -> content), the cycle's
 // changed production files, against b. Files count in path order.
-func ScopeOfChangedFiles(l lang.Language, root string, b Base, files map[string]string) Scope {
+func ScopeOfFiles(l lang.Language, root string, b Base, files map[string]string) Scope {
 	s := Scope{Packages: map[string]Target{}, Lines: map[string]map[int]bool{}}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		changed := Changed(root, b, f, files[f])

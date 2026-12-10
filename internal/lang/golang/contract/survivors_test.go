@@ -82,7 +82,7 @@ func TestOverImplementedSurvivors(t *testing.T) {
 // builds, never for the tools (#166).
 func survivorsOnChangedLines(t *testing.T, l golang.Go, root, file, content string) int {
 	t.Helper()
-	scope, problem := cycle.ScopeOf(l, root, cycle.Rev("HEAD"), file, content)
+	scope, problem := cycle.ScopeOf(l, root, cycle.Rev("HEAD"), file, content), ""
 	if problem != "" {
 		t.Fatal(problem)
 	}

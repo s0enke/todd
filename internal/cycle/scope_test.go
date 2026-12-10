@@ -90,7 +90,7 @@ func TestScopeOf(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := committed(t, map[string]string{"calc/calc.toy": calc})
 
-			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), c.file, c.content)
+			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), c.file, c.content), ""
 
 			if problem != "" {
 				t.Fatal(problem)
@@ -129,7 +129,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc)
+			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc), ""
 
 			if problem != "" {
 				t.Fatal(problem)
@@ -146,7 +146,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 func TestScopeOfUnparseable(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"})
 
-	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n")
+	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n"), ""
 
 	if problem != "" {
 		t.Fatal(problem)
@@ -162,7 +162,7 @@ func TestScopeOfNeedsNoTempDir(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
-	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n")
+	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n"), ""
 
 	if problem != "" || !maps.Equal(got.Lines["calc/calc.toy"], map[int]bool{2: true}) {
 		t.Errorf("got %v, %q; want line 2 changed", got.Lines, problem)
@@ -202,7 +202,7 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 	calc := "mul() {\n\techo $(($1 * $2))\n}\n"
 	dir := committed(t, map[string]string{"calc/calc.toy": calc})
 
-	got, problem := ScopeOf(toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1))
+	got, problem := ScopeOf(toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1)), ""
 
 	if problem != "" {
 		t.Fatal(problem)
