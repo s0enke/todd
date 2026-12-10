@@ -209,6 +209,16 @@ type fallback struct {
 // into the original, the rest fall back with their reason. A file that does not
 // parse switches nothing, and every mutant of it falls back.
 func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
+	return switchFileTyped(orig, mutants, nil)
+}
+
+// exprTyper gives the closure type of the expression site at the byte range
+// [start, end) of the file, or the reason it has none (#1105).
+type exprTyper func(start, end int) (typ, reason string)
+
+// switchFileTyped is switchFile with typer giving each non-boolean expression
+// site its closure type (#1105); a nil typer falls them back, as the first cut.
+func switchFileTyped(orig []byte, mutants []mutantOverlay, typer exprTyper) (string, []fallback) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "x.go", orig, 0)
 	if err != nil {
@@ -221,7 +231,7 @@ func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
 	var sites []*site
 	var fbs []fallback
 	for _, m := range mutants {
-		s, reason := siteOf(m.n, orig, m.overlay, file, fset)
+		s, reason := siteOfTyped(m.n, orig, m.overlay, file, fset, typer)
 		if reason != "" {
 			fbs = append(fbs, fallback{m.n, fallbackKind(reason)})
 			continue
@@ -286,6 +296,11 @@ func inner(n ast.Node) (lo, hi token.Pos, ok bool) {
 // there. A block or clause pair switches its inner statement list. The second
 // return is the reason the mutant is not switchable, for the fallback metrics.
 func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site, string) {
+	return siteOfTyped(n, orig, mut, file, fset, nil)
+}
+
+// siteOfTyped is siteOf with typer for a non-boolean expression site (#1105).
+func siteOfTyped(n int, orig, mut []byte, file *ast.File, fset *token.FileSet, typer exprTyper) (*site, string) {
 	fsetMut := token.NewFileSet()
 	fileMut, err := parser.ParseFile(fsetMut, "x.go", mut, 0)
 	if err != nil {
@@ -307,7 +322,11 @@ func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site
 	}
 	start, end := off(lo), off(hi)
 	mutated := string(mut[offMut(loMut):offMut(hiMut)])
-	kind, typ, reason := classify(file, last.a, mutated)
+	var typeOf func() (string, string)
+	if typer != nil {
+		typeOf = func() (string, string) { return typer(start, end) }
+	}
+	kind, typ, reason := classifyTyped(file, last.a, mutated, typeOf)
 	if reason != "" {
 		return nil, reason
 	}
@@ -320,6 +339,12 @@ func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site
 // statement switches when its text re-parses; everything else falls back, which
 // the reason records for the fallback metrics.
 func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason string) {
+	return classifyTyped(file, node, mutated, nil)
+}
+
+// classifyTyped is classify with typeOf giving a non-boolean expression site its
+// closure type or the reason it has none (#1105); nil falls it back.
+func classifyTyped(file *ast.File, node ast.Node, mutated string, typeOf func() (string, string)) (kind, typ, reason string) {
 	switch node := node.(type) {
 	case ast.Expr:
 		repl, err := parser.ParseExpr(mutated)
@@ -330,7 +355,14 @@ func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason 
 			return "", "", reason
 		}
 		if !boolExpr(file, node, repl) {
-			return "", "", "non-boolean expression"
+			if typeOf == nil {
+				return "", "", "non-boolean expression"
+			}
+			typ, reason := typeOf()
+			if reason != "" {
+				return "", "", reason
+			}
+			return "expr", typ, ""
 		}
 		return "expr", "bool", ""
 	case *ast.BlockStmt:
