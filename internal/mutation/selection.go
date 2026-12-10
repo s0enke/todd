@@ -35,10 +35,7 @@ func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content str
 // tree after a production edit (#496): a test the cycle added may run only
 // there.
 func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
-	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
-	if x, ok := l.(lang.CrossTester); ok {
-		runs = func(p string) bool { return x.MutationRuns(pkg, cov.Packages[p]) }
-	}
+	runs := runsIn(cov, pkg, l)
 	of, edited := testedit.EditedTests(cov, file, root, l, content)
 	tests := map[string]bool{}
 	if runs(of) { // tests the run of pkg cannot run never run here
@@ -91,6 +88,16 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 		return l
 	}
 	return Running(l, slices.Sorted(maps.Keys(tests)), limit)
+}
+
+// runsIn says whether a mutation run of package dir pkg can run the tests
+// of package p of cov: only its own, or any with lang.CrossTester (#477).
+func runsIn(cov lang.CoverageMap, pkg string, l lang.Language) func(p string) bool {
+	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
+	if x, ok := l.(lang.CrossTester); ok {
+		runs = func(p string) bool { return x.MutationRuns(pkg, cov.Packages[p]) }
+	}
+	return runs
 }
 
 // Selecting is selecting with l and pick if l can run only some tests;
