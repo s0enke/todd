@@ -63,8 +63,7 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 		runs = append(runs, r)
 	}
 	slices.Sort(runs)
-	argv := []string{"sh", "-c", `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -timeout "$3"` +
-		` -run "$1" $2 || st=$?; shift 3; done; exit $st`, "sh"}
+	argv := []string{"sh", "-c", runLoop("", "st=$?"), "sh"}
 	for _, r := range runs {
 		var pkgs []string
 		for _, u := range of[r] {
@@ -73,6 +72,14 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 		argv = append(argv, r, strings.Join(slices.Compact(slices.Sorted(slices.Values(pkgs))), " "), limit(of[r]).String())
 	}
 	return argv
+}
+
+// runLoop is the script of the go test calls of a units command: go test
+// with flags for each -run pattern, its packages and its timeout, onFail
+// after a failed call, and the last failed call's exit status.
+func runLoop(flags, onFail string) string {
+	return `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1` + flags + ` -timeout "$3"` +
+		` -run "$1" $2 || ` + onFail + `; shift 3; done; exit $st`
 }
 
 // runGroups are UnitsCommand's go test calls for units: each -run pattern
@@ -114,8 +121,7 @@ func runPatterns(tests []string) []string {
 // (Q80): go test -failfast, and no go test after a failed one.
 func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	argv := g.UnitsCommand(limit, units)
-	argv[2] = `st=0; while [ $# -gt 0 ]; do go test -json -trimpath -count=1 -failfast -timeout "$3"` +
-		` -run "$1" $2 || { st=$?; break; }; shift 3; done; exit $st`
+	argv[2] = runLoop(" -failfast", "{ st=$?; break; }")
 	return argv
 }
 
