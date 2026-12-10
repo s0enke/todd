@@ -303,7 +303,7 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 // the package dirs changed outside function bodies, the changed bodies
 // (in the cached tree's lines), and the changed tests by package and name;
 // all: rebuild the map.
-func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[[2]string]bool, all bool) {
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -311,7 +311,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[[2]string]bool{}
+	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -329,27 +329,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, true
 			}
-			// its tests alone changed (#227), or it lost only removable
-			// other code (deleted, all of it): a gone test re-runs nothing,
-			// Moved forgets it (Q90); or it is new or gained only addable
-			// code (Q95) and kept its tests: no old test runs that. A dir
-			// the map has no package of may be a new one: its package runs
-			// whole
-			wt, ok := c.Tree.Tests[p]
-			nt, parsed := now.Tests[p]
-			wd, nd := wt.Decls, nt.Decls
-			if maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports link nothing new (#731)
-				wd, nd = withoutImports(wd), withoutImports(nd)
-			}
-			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
-				for name, src := range nt.Tests {
-					if wt.Tests[name] != src {
-						tests[[2]string{pkg, name}] = true
-					}
-				}
-			} else {
-				whole[pkg] = true
-			}
+			testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
@@ -363,35 +343,66 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		case !ok2: // a production file gone
 			dirs[path.Dir(p)] = true
 		default:
-			adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
-			if was.Skeleton != is.Skeleton && !adds {
-				dirs[path.Dir(p)] = true
-				for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
-					for q, tf := range now.Tests {
-						if pkg, found := packageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
-							whole[pkg] = true
-						}
-					}
-					for g, s := range now.Shapes { // its code may read the constant
-						if slices.Contains(s.Names, class) {
-							dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
-						}
-					}
+			changed = shapeChanges(c, p, now, was, is, dirs, whole, changed)
+		}
+	}
+	return whole, dirs, changed, tests, false
+}
+
+// testFileChanges adds to tests or whole what the change of the test file
+// p of pkg changes. Its tests alone changed (#227), or it lost only
+// removable other code (deleted, all of it): a gone test re-runs nothing,
+// Moved forgets it (Q90); or it is new or gained only addable code (Q95)
+// and kept its tests: no old test runs that. A dir the map has no package
+// of may be a new one: its package runs whole
+func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld bool, tests map[lang.UnitID]bool, whole map[string]bool) {
+	wt, ok := c.Tree.Tests[p]
+	nt, parsed := now.Tests[p]
+	wd, nd := wt.Decls, nt.Decls
+	if maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports link nothing new (#731)
+		wd, nd = withoutImports(wd), withoutImports(nd)
+	}
+	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
+		for name, src := range nt.Tests {
+			if wt.Tests[name] != src {
+				tests[lang.UnitID{pkg, name}] = true
+			}
+		}
+	} else {
+		whole[pkg] = true
+	}
+}
+
+// shapeChanges adds to dirs, whole and changed what the change of the
+// production file p from was to is changes.
+func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, changed []lang.Block) []lang.Block {
+	adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
+	if was.Skeleton != is.Skeleton && !adds {
+		dirs[path.Dir(p)] = true
+		for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
+			for q, tf := range now.Tests {
+				if pkg, found := packageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
+					whole[pkg] = true
 				}
 			}
-			for k, f := range was.Funcs {
-				if g, ok := is.Funcs[k]; !ok || g.Body != f.Body {
-					changed = append(changed, lang.Block{File: p, From: f.From, To: f.To})
-				}
-			}
-			for k, g := range is.Funcs {
-				if _, ok := was.Funcs[k]; !ok && g.Implicit && !adds {
-					dirs[path.Dir(p)] = true
+			for g, s := range now.Shapes { // its code may read the constant
+				if slices.Contains(s.Names, class) {
+					dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
 				}
 			}
 		}
 	}
-	return whole, dirs, changed, tests, false
+	for k, f := range was.Funcs {
+		if g, ok := is.Funcs[k]; !ok || g.Body != f.Body {
+			changed = append(changed, lang.Block{File: p, From: f.From, To: f.To})
+		}
+	}
+	for k, g := range is.Funcs {
+		if _, ok := was.Funcs[k]; !ok && g.Implicit && !adds {
+			dirs[path.Dir(p)] = true
+		}
+	}
+	return changed
 }
 
 // linked are the paths the files of dir import in t, tests and production
