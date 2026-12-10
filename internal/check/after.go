@@ -119,7 +119,8 @@ func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Ki
 // one at a time until one passes (#418), into results, and transitions on
 // what it reached. unreached are the packages of first it never reached;
 // if the transition still needs them, they rerun plainly (the fallback). A
-// metrics line says how many it reached and whether the fallback runs.
+// metrics line says how many it reached and whether the transition still
+// asks for a rerun; with none unreached, no fallback runs.
 func firstPass(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State, results map[lang.UnitID]bool, plain, first []lang.Unit) (o judge.Outcome, reached judge.State, unreached []lang.Unit, problem string) {
 	c.FirstPass = first
 	_, ran, problem := runner.UnitsResult(l, c, root, nil, plain)
