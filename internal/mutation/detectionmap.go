@@ -92,6 +92,7 @@ func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check
 		var ds []detection
 		b, _ := oc.Report(production, command(f))
 		if json.Unmarshal(b, &ds) != nil { // a miss has no bytes
+			c.LogLine("store miss", "store", "map pass one", "argv", command(f)(nil)) // the hit rate's other half
 			miss = append(miss, f)
 			continue
 		}
