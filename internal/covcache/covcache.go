@@ -303,7 +303,7 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 // the package dirs changed outside function bodies, the changed bodies
 // (in the cached tree's lines), and the changed tests by package and name;
 // all: rebuild the map.
-func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[[2]string]bool, all bool) {
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -311,7 +311,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[[2]string]bool{}
+	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -329,12 +329,6 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, true
 			}
-			// its tests alone changed (#227), or it lost only removable
-			// other code (deleted, all of it): a gone test re-runs nothing,
-			// Moved forgets it (Q90); or it is new or gained only addable
-			// code (Q95) and kept its tests: no old test runs that. A dir
-			// the map has no package of may be a new one: its package runs
-			// whole
 			testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
@@ -355,7 +349,13 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	return whole, dirs, changed, tests, false
 }
 
-func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld bool, tests map[[2]string]bool, whole map[string]bool) {
+// testFileChanges adds to tests or whole what the change of the test file
+// p of pkg changes. Its tests alone changed (#227), or it lost only
+// removable other code (deleted, all of it): a gone test re-runs nothing,
+// Moved forgets it (Q90); or it is new or gained only addable code (Q95)
+// and kept its tests: no old test runs that. A dir the map has no package
+// of may be a new one: its package runs whole
+func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld bool, tests map[lang.UnitID]bool, whole map[string]bool) {
 	wt, ok := c.Tree.Tests[p]
 	nt, parsed := now.Tests[p]
 	wd, nd := wt.Decls, nt.Decls
@@ -365,7 +365,7 @@ func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld 
 	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
 		for name, src := range nt.Tests {
 			if wt.Tests[name] != src {
-				tests[[2]string{pkg, name}] = true
+				tests[lang.UnitID{pkg, name}] = true
 			}
 		}
 	} else {
