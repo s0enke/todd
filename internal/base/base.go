@@ -13,11 +13,13 @@ import (
 // Record is a last green: every file's content hash by path (slash-separated,
 // relative to the project root), and each production and test file's content
 // by hash (#559), and the upstream base it was written on (#1254): "" with
-// none.
+// none. Vendor is the adapter's vendor folder, which a listing outside git
+// leaves out (#1213).
 type Record struct {
 	Files    map[string]string
 	Contents map[string]string
-	Base     string `json:",omitempty"`
+	Base     string   `json:",omitempty"`
+	Vendor   []string `json:",omitempty"`
 }
 
 // Step is what a check found about the tree after its edit.
@@ -37,7 +39,7 @@ type Classifier interface {
 // every change since r moves it. A deleted file (runner.Removed) is not in
 // it (#1222).
 func Next(l Classifier, r Record, files map[string]string, s Step) (Record, bool) {
-	next := Record{Files: map[string]string{}, Contents: map[string]string{}}
+	next := Record{Files: map[string]string{}, Contents: map[string]string{}, Vendor: vendorOf(l)}
 	for f, content := range files {
 		if content != runner.Removed {
 			sum := sha256.Sum256([]byte(content))

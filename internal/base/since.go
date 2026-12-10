@@ -72,7 +72,7 @@ func (r Record) File(_, file string) ([]byte, error) {
 // record's that are gone (read as empty: an empty file holds no code).
 func (r Record) Changed(root string) []string {
 	names := maps.Clone(r.Files) // without git: only these
-	for _, name := range listed(root) {
+	for _, name := range listed(root, r.Vendor...) {
 		names[name] = ""
 	}
 	var changed []string
