@@ -61,6 +61,20 @@ func TestStateTouchedPreexistingFailure(t *testing.T) {
 	}
 }
 
+// After a green before-state, a pre-existing failure the edit does not
+// touch still counts toward no result (#561).
+func TestAfterGreenPreexistingFailure(t *testing.T) {
+	root := preexisting(t)
+	c := config()
+	c.T0 = true
+
+	s, problem := AfterGreen(toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"})
+
+	if problem != "" || s.Result != lang.Green {
+		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
+	}
+}
+
 // The before-state of an edit touches what the edit touches: a pre-existing
 // failure the edit touches counts before it too (#561).
 func TestBeforeOfTouchedPreexistingFailure(t *testing.T) {
