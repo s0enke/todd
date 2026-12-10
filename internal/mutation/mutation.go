@@ -853,6 +853,25 @@ func Running(l lang.Language, tests []string, limit time.Duration) lang.Language
 	return running{l, t, tests, limit}
 }
 
+// RunningUnits is Running with, in each package dir's mutation run, only
+// the tests of the units a run of that dir runs (runsIn, by cov's
+// packages, #1207): a test named alike that fails in another package
+// detects no mutant there. A unit whose package cov does not know (new
+// since cov's tree) runs by name in every dir, as before #1207: there a
+// same-named test that fails makes a mutant look detected (a known gap).
+func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
+	return Selecting(l, func(pkg string, _ []string) lang.Language {
+		runs := runsIn(cov, pkg, l)
+		var tests []string
+		for _, u := range units {
+			if _, known := cov.Packages[u[0]]; !known || runs(u[0]) {
+				tests = append(tests, u[1])
+			}
+		}
+		return Running(l, tests, limit)
+	})
+}
+
 // running is a language adapter whose mutation run runs only its tests.
 type running struct {
 	lang.Language
