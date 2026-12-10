@@ -13,14 +13,21 @@ import (
 // mutant whose arm holds one falls back to its own build, as "vet finding";
 // the one build runs again without it.
 func oneBuildVetted(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int) (map[int]fallbackKind, string) {
-	_, _ = oneBuildOut(root, pkg, plan, build)
+	fell, out := oneBuildOut(root, pkg, plan, build)
+	if out == "" {
+		return fell, out
+	}
 	vetted := map[int]bool{}
 	for file, lines := range vet(filepath.Join(".todd-passone", "sw_overlay.json")) {
 		src, _ := os.ReadFile(file)
 		for _, line := range lines {
-			n, _ := armAt(src, line)
-			vetted[n] = true
+			if n, ok := armAt(src, line); ok {
+				vetted[n] = true
+			}
 		}
+	}
+	if len(vetted) == 0 {
+		return fell, out
 	}
 	var rest []mutant
 	for _, m := range plan {
@@ -28,7 +35,7 @@ func oneBuildVetted(root, pkg string, plan []mutant, build func(overlay, out str
 			rest = append(rest, m)
 		}
 	}
-	fell, out := oneBuildOut(root, pkg, rest, build)
+	fell, out = oneBuildOut(root, pkg, rest, build)
 	for n := range vetted {
 		fell[n] = "vet finding"
 	}
