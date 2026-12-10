@@ -31,7 +31,7 @@ func TestLastGreenMapOfAnotherVersionThanT0(t *testing.T) {
 
 	_, problem := lastGreenMap(toy.Toy{}, root, base.Of(toy.Toy{}, root))
 
-	if problem == "" {
-		t.Error("no problem; want the map of another version of calc.toy")
+	if want := "the last green's map is of another version of calc.toy"; problem != want {
+		t.Errorf("problem = %q, want %q", problem, want)
 	}
 }

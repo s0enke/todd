@@ -214,13 +214,17 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 	cov := m.Map
 	// Before the first last green the map is HEAD's and since is T0 (#560):
 	// each file the map ran must be the version since has.
+	ran := map[string]bool{}
 	for _, u := range m.Map.Units {
 		for _, b := range u.Ran {
-			was, err := since.File(root, b.File)
-			sum := sha256.Sum256(was)
-			if err == nil && m.Tree.Files[filepath.ToSlash(b.File)] != hex.EncodeToString(sum[:]) {
-				return lang.CoverageMap{}, "the last green's map is of another version of " + b.File
-			}
+			ran[b.File] = true
+		}
+	}
+	for _, f := range slices.Sorted(maps.Keys(ran)) {
+		was, err := since.File(root, f)
+		sum := sha256.Sum256(was)
+		if err == nil && m.Tree.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
+			return lang.CoverageMap{}, "the last green's map is of another version of " + f
 		}
 	}
 	for f, now := range cycle.ChangedSince(l, root, since, lang.Production) {
