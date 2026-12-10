@@ -80,9 +80,9 @@ func TestScopeSinceTheRecord(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), first["calc.toy"])
 	r, _ := Next(toy.Toy{}, Record{}, first, Step{Allowed: true, Green: true, Judged: true})
 
-	got, problem := cycle.ScopeOf(toy.Toy{}, root, r, "calc.toy", add+sub+mul), ""
+	got := cycle.ScopeOf(toy.Toy{}, root, r, "calc.toy", add+sub+mul)
 
-	if want := map[string]map[int]bool{"calc.toy": {7: true, 8: true, 9: true}}; problem != "" || !reflect.DeepEqual(got.Lines, want) {
-		t.Errorf("got %v, %q; want only mul's lines %v", got.Lines, problem, want)
+	if want := map[string]map[int]bool{"calc.toy": {7: true, 8: true, 9: true}}; !reflect.DeepEqual(got.Lines, want) {
+		t.Errorf("got %v; want only mul's lines %v", got.Lines, want)
 	}
 }
