@@ -81,6 +81,9 @@ func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string
 	if kv, ok := parent.(*ast.KeyValueExpr); ok && kv.Key == node && tv.Value != nil {
 		return "", "constant context"
 	}
+	if _, ok := parent.(*ast.CaseClause); ok && tv.Value != nil {
+		return "", "constant context"
+	}
 	s, ok := typeString(tv.Type, t.pkg, file, node)
 	if !ok {
 		return "", "unnameable type"
