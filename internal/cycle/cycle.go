@@ -45,7 +45,7 @@ func (r Rev) Changed(root string) []string {
 
 // Listed is Changed and whether git could list them all.
 func (r Rev) Listed(root string) (names []string, ok bool) {
-	names, ok = changedNames(root, string(r), "--relative")
+	names, ok = changedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
 	return NotIgnored(root, names), ok
 }
 
