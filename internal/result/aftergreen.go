@@ -68,7 +68,7 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	// failures (#561).
 	m, _ := base.Map(root) // none: every failure counts
 	last := &runs[len(runs)-1]
-	last.Result, last.Cause = base.Settled(last.Result, last.Cause, s.Units, base.Counted(m.Map, dirty, base.Touched(root, since, m, files), s.Units))
+	last.Result, last.Cause = settledRun(last.Result, last.Cause, s.Units, base.Counted(m.Map, dirty, base.Touched(root, since, m, files), s.Units), rerunIn(l, c, shadow))
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
 }
