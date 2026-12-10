@@ -225,6 +225,25 @@ func DirtyTests(l lang.Language, root string, b cycle.Base, files map[string]str
 	return names
 }
 
+// DirtyUnits are DirtyTests with each test's package (#1207), packageOf
+// the test's file.
+func DirtyUnits(l lang.Language, root string, b cycle.Base, files map[string]string, m lang.CoverageMap) []lang.UnitID {
+	changed := cycle.ChangedSince(l, root, b, lang.Test)
+	for f, content := range files {
+		if l.Classify(f) == lang.Test {
+			changed[f] = content
+		}
+	}
+	var units []lang.UnitID
+	for f, content := range changed {
+		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
+		for name := range tests {
+			units = append(units, lang.UnitID{packageOf(m, f), name})
+		}
+	}
+	return units
+}
+
 // TestOnly: no production file differs from b, with files set. Then
 // the dirty tests are the affected tests (ADR 0007, #187).
 func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]string) bool {
