@@ -219,7 +219,7 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 func TestChangedLinesUnchanged(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 
-	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n")
+	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n"), ""
 
 	if problem != "" || changed == nil || len(changed) != 0 {
 		t.Errorf("got %v, %q; want no changed line", changed, problem)
@@ -237,7 +237,7 @@ func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
 	}
 	t.Chdir(cwd)
 
-	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
+	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n"), ""
 
 	if problem != "" || !changed[3] {
 		t.Errorf("got %v, %q; want line 3 changed", changed, problem)
@@ -258,7 +258,7 @@ func TestChangedLinesNeedNoGitDiff(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
+	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n"), ""
 
 	if problem != "" || !maps.Equal(changed, map[int]bool{2: true, 3: true}) {
 		t.Errorf("got %v, %q; want lines 2 and 3 changed", changed, problem)
