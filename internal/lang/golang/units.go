@@ -131,6 +131,19 @@ func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []l
 	return argv
 }
 
+// FirstPassCommand is UnitsCommand for units, then for each whole-package
+// unit of first alone, in the given order, until one passes (#418).
+func (g Go) FirstPassCommand(limit func([]lang.Unit) time.Duration, units, first []lang.Unit) []string {
+	argv := g.UnitsCommand(limit, units)
+	argv[2] = `st=0; ` + loop(`[ "$1" != -- ]`, "", "|| st=$?") + `; shift; ` +
+		loop(`[ $# -gt 0 ]`, "", "&& break || st=$?") + `; exit $st` // "--": no pattern is it
+	argv = append(argv, "--")
+	for _, u := range first {
+		argv = append(argv, "", u.Package, limit([]lang.Unit{u}).String())
+	}
+	return argv
+}
+
 // levelPattern is a -run pattern for these test names (split at "/"): each
 // level allows the names any of them has there, down to the shallowest.
 func levelPattern(levels [][]string) string {
