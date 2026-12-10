@@ -43,7 +43,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	}
 	after.RemovalTests = endsRemoval(l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
 	if r, ok := base.Load(root); ok {                           // production is the tree's: a test edit does not touch it (#1104)
-		after.ChangedSinceLastGreen = r.Changed(root) // named on a deny that reads the last green (#1246)
+		after.ChangedSinceLastGreen = r.Changed(root)   // named on a deny that reads the last green (#1246)
 		after.UpstreamMoved = upstreamMoved(c, root, r) // named beside them (#1254)
 		after.ProdAtLastGreen = base.ProdSame(l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 		last, _ := r.File(root, file) // not there at the last green: none
