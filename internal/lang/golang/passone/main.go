@@ -409,8 +409,8 @@ func realRunner(root string) runner {
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
 			return typeCheck(root, pkg, plan)
 		},
-		oneBuildKinds: func(plan []mutant, pkg string) (map[int]fallbackKind, bool) {
-			return oneBuildFell(root, pkg, plan, func(overlay, out string) string {
+		oneBuildOutput: func(plan []mutant, pkg string) (map[int]fallbackKind, string) {
+			return oneBuildOut(root, pkg, plan, func(overlay, out string) string {
 				return build(pkg, overlay, out)
 			})
 		},
