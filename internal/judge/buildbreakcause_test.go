@@ -18,6 +18,7 @@ func TestBreakCauseByBuild(t *testing.T) {
 		{"unbuilt", map[lang.UnitID]bool{{"p", ""}: false, {"p", "TestAdd"}: true}, map[lang.UnitID]bool{{"p", ""}: false}, "breaks-build"},
 		{"assertion", map[lang.UnitID]bool{{"p", "TestAdd"}: true}, map[lang.UnitID]bool{{"p", "TestAdd"}: false}, "breaks-passing-test"},
 		{"mixed", map[lang.UnitID]bool{{"p", ""}: false, {"p", "TestAdd"}: true, {"q", "TestSub"}: true}, map[lang.UnitID]bool{{"p", ""}: false, {"q", "TestSub"}: false}, "breaks-build"},
+		{"unbuilt before too", map[lang.UnitID]bool{{"p", ""}: false, {"q", "TestSub"}: true}, map[lang.UnitID]bool{{"p", ""}: false, {"q", "TestSub"}: false}, "breaks-passing-test"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := State{Result: lang.Red, Units: tc.before}

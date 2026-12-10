@@ -259,10 +259,10 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 		case !ok:
 			unknown = true
 		case u[1] == "": // the package's tests do not build after (#221)
-			unbuilt = append(unbuilt, u[0])
 			for b, was := range before.Units {
 				if b[0] == u[0] && was {
 					broken = append(broken, b[1])
+					unbuilt = append(unbuilt, u[0])
 				}
 			}
 		case was:
@@ -276,6 +276,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 	names := strings.Join(broken, ", ")
 	if unbuilt != nil {
 		slices.Sort(unbuilt)
+		unbuilt = slices.Compact(unbuilt)
 		return final(Denied("breaks-build", "this edit stops the tests of "+strings.Join(unbuilt, ", ")+" from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
 	}
 	return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour")), true

@@ -69,7 +69,7 @@ func TestTransition(t *testing.T) {
 		{lang.Production, amber("compile-error"), amber("panic"), allow("amber", "amber/panic")},
 		// Amber compares per unit too (#222); a package that did not build before protects nothing.
 		{lang.Production, tree(amber("compile-error"), pBroken), tree(amber("compile-error"), areaFails), next(RunBeforeFailed)},
-		{lang.Production, tree(amber("compile-error"), areaPassed), tree(amber("compile-error"), areaFails), deny("breaks-build")},
+		{lang.Production, tree(amber("compile-error"), areaPassed), tree(amber("compile-error"), areaFails), deny("breaks-passing-test")},
 		{lang.Production, tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"p", "TestAdd"}: false}), tree(red, map[lang.UnitID]bool{{"p", "TestAdd"}: false}), allow("amber", "red")},
 		{lang.Production, tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-build")},
 		{lang.Production, green, notRun, next(RunAfter)},
