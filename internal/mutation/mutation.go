@@ -377,14 +377,18 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	return set, ""
 }
 
-// logPassOneStats logs a pass-one helper report b's per-package counts and
-// each mutant its type check removed (#1092, #1118, #1119); ms is the run's
-// wall time. It returns the stats it logged.
+// logPassOneStats logs a pass-one helper report b's per-package counts, each
+// mutant its type check removed and each mutant that fell back to a build of
+// its own with the fallback's kind (#1092, #1118, #1119, #1165); ms is the
+// run's wall time. It returns the stats it logged.
 func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) lang.PassOneStats {
 	s := po.PassOneStats(b)
 	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem)
 	for _, m := range s.TypeCheckRemovedMutants {
 		c.LogLine("pass 1 type-check removed", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID)
+	}
+	for _, m := range s.OwnBuildMutants {
+		c.LogLine("pass 1 own build", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "kind", m.Kind)
 	}
 	return s
 }
