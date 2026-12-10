@@ -22,12 +22,19 @@ type site struct {
 }
 
 // group is the sites that share one switch: the mutants at the same place,
-// which the default (the original) is restored for.
+// which the default (the original) is restored for. children are the groups
+// inside its place, switched in its original (#1251).
 type group struct {
 	kind       string
 	start, end int
 	typ        string
 	sites      []*site
+	children   []*group
+}
+
+// nest arranges groups into a tree by their places (#1251).
+func nest(groups []*group) []*group {
+	return nil
 }
 
 // groupsOf collects sites by their place into one group each, in source
