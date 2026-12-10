@@ -36,9 +36,16 @@ func Of(l Classifier, root string) cycle.Base {
 	if t0, ok := covcache.Read[Record](root, t0File); ok {
 		return t0
 	}
-	t0, _ := Next(l, Record{}, onDisk(root), Step{})
+	t0, _ := Next(l, Record{}, onDisk(root, vendorOf(l)...), Step{})
 	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
 	return t0
+}
+
+// vendorOf is l's vendor folder as the shadow copy leaves it out
+// (runner.VendorOf); none if l is no language adapter.
+func vendorOf(l Classifier) []string {
+	a, _ := l.(lang.Language)
+	return runner.VendorOf(a)
 }
 
 // For is the base of a check with c: Of for an edit's check (c.T0, #560),
@@ -65,7 +72,7 @@ func (r Record) File(_, file string) ([]byte, error) {
 // record's that are gone (read as empty: an empty file holds no code).
 func (r Record) Changed(root string) []string {
 	names := maps.Clone(r.Files) // without git: only these
-	for _, name := range listed(root) {
+	for _, name := range listed(root, r.Vendor...) {
 		names[name] = ""
 	}
 	var changed []string
@@ -131,8 +138,10 @@ func ProdSame(l Classifier, b cycle.Base, root string) bool {
 
 // listed are the files of root that git tracks or does not ignore,
 // .toddignore's left out (Q78, #1082), slash-separated; outside a repository
-// (git fails): every file on disk (#560).
-func listed(root string) []string {
+// (git fails): every file on disk (#560) but the adapter's vendor folder, as
+// the shadow copy leaves it out (runner.VendorOf, #1213). Other trees that are
+// not the project's go in .toddignore.
+func listed(root string, vendor ...string) []string {
 	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	ls.Dir = root
 	out, err := ls.Output()
@@ -142,6 +151,8 @@ func listed(root string) []string {
 			switch {
 			case err != nil:
 			case d.Name() == ".git" && d.IsDir():
+				return filepath.SkipDir
+			case d.IsDir() && len(vendor) > 0 && p == filepath.Join(root, vendor[0]):
 				return filepath.SkipDir
 			case d.Name() != ".git" && d.Type().IsRegular(): // a linked worktree's .git file: not the project's
 				rel, _ := filepath.Rel(root, p)

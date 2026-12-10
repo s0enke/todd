@@ -45,7 +45,7 @@ func TestEdited(l Classifier, root, file, content string, v judge.Verdict) judge
 // step of v (judged: its gate judged every production change since the
 // record) moves it, and says whether it did.
 func moved(l Classifier, root, file, content string, v judge.Verdict, judged bool) bool {
-	files := onDisk(root)
+	files := onDisk(root, vendorOf(l)...)
 	files[filepath.ToSlash(filepath.Clean(file))] = content
 	r, _ := Load(root)
 	next, moves := Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
@@ -57,9 +57,9 @@ func moved(l Classifier, root, file, content string, v judge.Verdict, judged boo
 }
 
 // onDisk are root's listed files with their content (path -> content).
-func onDisk(root string) map[string]string {
+func onDisk(root string, vendor ...string) map[string]string {
 	files := map[string]string{}
-	for _, name := range listed(root) {
+	for _, name := range listed(root, vendor...) {
 		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))); err == nil { // a tracked file that is gone is not in the tree
 			files[name] = string(b)
 		}
