@@ -116,7 +116,8 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 		s.Result, s.Cause = count(s.Result, s.Cause, s.Units) // the dirty run's units are dirty: they count
 		return s, problem
 	}
-	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
+	r, cause := count(s.Result, s.Cause, s.Units) // the dirty run by name runs a failing test named alike elsewhere (#1207)
+	runs := []judge.Run{{Result: r, Cause: cause, Final: r == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
 	// With affected the affected tests still run, so a test the edit breaks
 	// in another package is seen (#222).
