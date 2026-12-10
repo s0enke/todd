@@ -57,8 +57,8 @@ func typedOf(pl *pkgList) *typed {
 // addressable expression whose address a closure would not preserve, a constant
 // operand of a constant expression that must keep folding, a constant key of a
 // composite literal or a constant case value (an index must be constant, a
-// duplicate map key or case must stay a compile error), and a type with no name
-// in scope. parent is node's parent in the file, for the constant check.
+// duplicate map key or case must stay a compile error), a constant operand Go
+// checks at compile time (checkedOperand), and a type with no name in scope. parent is node's parent in the file, for the constant check.
 func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string, string) {
 	tv, ok := t.info.Types[node]
 	if !ok {
@@ -85,11 +85,40 @@ func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string
 	if _, ok := parent.(*ast.CaseClause); ok && tv.Value != nil {
 		return "", "constant context"
 	}
+	if tv.Value != nil && checkedOperand(parent, node) {
+		return "", "constant context"
+	}
 	s, ok := typeString(tv.Type, t.pkg, file, node)
 	if !ok {
 		return "", "unnameable type"
 	}
 	return s, ""
+}
+
+// checkedOperand reports whether node, a child of parent, is an operand Go
+// checks at compile time when it is constant (#1105): an index or slice bound
+// (out of range or negative), or the right operand of a division, remainder or
+// shift (zero, or a negative count), plain or in an assignment.
+func checkedOperand(parent ast.Node, node ast.Expr) bool {
+	var op token.Token
+	switch p := parent.(type) {
+	case *ast.IndexExpr:
+		return node != p.X
+	case *ast.SliceExpr:
+		return node != p.X
+	case *ast.BinaryExpr:
+		if node != p.Y {
+			return false
+		}
+		op = p.Op
+	case *ast.AssignStmt:
+		op = p.Tok
+	}
+	switch op {
+	case token.QUO, token.REM, token.SHL, token.SHR, token.QUO_ASSIGN, token.REM_ASSIGN, token.SHL_ASSIGN, token.SHR_ASSIGN:
+		return true
+	}
+	return false
 }
 
 // typeAt is exprType's verdict for the site in the file named base whose byte
