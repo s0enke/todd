@@ -48,17 +48,17 @@ func TestOf(t *testing.T) {
 	addRan := toyUnit("test_add", false, toyLines(1, 3))
 	subRan := toyUnit("test_sub", false, toyLines(4, 6), lang.Block{File: "calc_test.toy", From: 9, To: 9})
 	catches := map[string]string{"test_add": toyAddLine, "test_sub": toySubLine}
-	passes := func(tests ...string) map[[2]string]bool {
-		m := map[[2]string]bool{}
+	passes := func(tests ...string) map[lang.UnitID]bool {
+		m := map[lang.UnitID]bool{}
 		for _, t := range tests {
-			m[[2]string{toyPkg, t}] = true
+			m[lang.UnitID{toyPkg, t}] = true
 		}
 		return m
 	}
 	for _, c := range []struct {
 		name          string
 		content       string
-		after         map[[2]string]bool
+		after         map[lang.UnitID]bool
 		k             toyCanned
 		touched, lost []string
 		cands         []string // the lost candidates before confirmation; nil means same as lost
@@ -67,7 +67,7 @@ func TestOf(t *testing.T) {
 		runs          []string // these runs, unless nil
 	}{
 		{name: "no test changed", content: toyCommentary, after: passes("test_add", "test_sub"), quiet: true},
-		{name: "changed test fails after", content: toyWeakAdd, after: map[[2]string]bool{{toyPkg, "test_add"}: false}, quiet: true},
+		{name: "changed test fails after", content: toyWeakAdd, after: map[lang.UnitID]bool{{toyPkg, "test_add"}: false}, quiet: true},
 		{name: "weakened", content: toyWeakAdd, after: passes("test_add"),
 			k:       toyCanned{after: "ran", catchAfter: map[string]string{"test_sub": toySubLine}},
 			touched: []string{"test_add"}, lost: []string{toyAdd.ID}},

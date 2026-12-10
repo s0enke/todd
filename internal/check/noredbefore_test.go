@@ -42,7 +42,7 @@ func (z zeroTests) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []
 	return z.run()
 }
 
-func (zeroTests) UnitResults([]byte) map[[2]string]bool { return nil }
+func (zeroTests) UnitResults([]byte) map[lang.UnitID]bool { return nil }
 
 func (zeroTests) Shape(src []byte) (lang.Shape, error) { return lang.Shape{Skeleton: string(src)}, nil }
 

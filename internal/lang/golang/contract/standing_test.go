@@ -44,7 +44,7 @@ func TestConstMutantMeetsItsUsesTest(t *testing.T) {
 		t.Fatalf("left %v (%s), want each detected", left, problem)
 	}
 	for _, m := range mutants {
-		if by[m] != [2]string{"example.com/s/app", "TestListCaps"} {
+		if by[m] != (lang.UnitID{"example.com/s/app", "TestListCaps"}) {
 			t.Errorf("%s detected by %q, want app's TestListCaps", m.Mutator, by[m])
 		}
 	}

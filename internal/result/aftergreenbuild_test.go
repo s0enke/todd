@@ -16,10 +16,10 @@ func TestAfterGreenCoverageBuildFails(t *testing.T) {
 		name, units string
 		result      lang.Result
 		cause       string
-		want        map[[2]string]bool
+		want        map[lang.UnitID]bool
 		problem     bool
 	}{
-		{"a test no longer builds", "build-failed calc_test.toy\n", lang.Amber, "compile-error", map[[2]string]bool{{".", ""}: false}, false},
+		{"a test no longer builds", "build-failed calc_test.toy\n", lang.Amber, "compile-error", map[lang.UnitID]bool{{".", ""}: false}, false},
 		{"the plain run builds", toyGreen, 0, "", nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {

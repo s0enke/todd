@@ -11,7 +11,7 @@ import (
 func TestCountedFailedWithoutRanUntouched(t *testing.T) {
 	m := lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_panics", Failed: true}}}
 
-	if got := Counted(m, nil, map[string]bool{}, map[[2]string]bool{{".", "test_panics"}: false}); len(got) != 0 {
+	if got := Counted(m, nil, map[string]bool{}, map[lang.UnitID]bool{{".", "test_panics"}: false}); len(got) != 0 {
 		t.Errorf("Counted = %v, want none", got)
 	}
 }

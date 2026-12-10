@@ -135,11 +135,11 @@ func (k toyScripted) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 
 // UnitResults is toy's, with a unit's package after its test, as in
 // ParseUnits.
-func (k toyScripted) UnitResults(stdout []byte) map[[2]string]bool {
-	out := map[[2]string]bool{}
+func (k toyScripted) UnitResults(stdout []byte) map[lang.UnitID]bool {
+	out := map[lang.UnitID]bool{}
 	for key, pass := range k.Toy.UnitResults(stdout) {
 		if name, in, ok := strings.Cut(key[1], " "); ok {
-			key = [2]string{in, name}
+			key = lang.UnitID{in, name}
 		}
 		out[key] = pass
 	}

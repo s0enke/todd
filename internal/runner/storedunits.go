@@ -11,11 +11,11 @@ import (
 // storedResults are the stored results of units with files set (Q88), and
 // the units without one: all of them outside a check, in a confirmation
 // run (Q89), or for a whole package.
-func storedResults(c Config, files map[string]string, units []lang.Unit) (known map[[2]string]bool, rest []lang.Unit) {
+func storedResults(c Config, files map[string]string, units []lang.Unit) (known map[lang.UnitID]bool, rest []lang.Unit) {
 	store := c.Outcomes.Start(c)
-	known = map[[2]string]bool{}
+	known = map[lang.UnitID]bool{}
 	rest = slices.DeleteFunc(slices.Clone(units), func(u lang.Unit) bool { // nil stays nil: all
-		key := [2]string{u.Package, u.Test}
+		key := lang.UnitID{u.Package, u.Test}
 		o, _ := store.Get(files, unitCommand(key))
 		passed, ok := o.Units[key]
 		take := ok && !c.Confirm && u.Test != ""
@@ -29,12 +29,12 @@ func storedResults(c Config, files map[string]string, units []lang.Unit) (known 
 
 // unitCommand is a unit's key in the store: any run of the tree, the
 // coverage run's too (Q98), gives the same result for it.
-func unitCommand(u [2]string) outcomes.Command {
+func unitCommand(u lang.UnitID) outcomes.Command {
 	return func(func([]lang.Unit) time.Duration) []string { return append([]string{"tests"}, u[:]...) }
 }
 
 // settled is red if a unit failed, else green.
-func settled(results map[[2]string]bool) lang.Result {
+func settled(results map[lang.UnitID]bool) lang.Result {
 	for _, passed := range results {
 		if !passed {
 			return lang.Red
@@ -45,12 +45,12 @@ func settled(results map[[2]string]bool) lang.Result {
 
 // putResults stores each of results, a run's with its cause, for the tree
 // with files set (Q88), none of an amber run.
-func putResults(c Config, files map[string]string, results map[[2]string]bool, cause string) {
+func putResults(c Config, files map[string]string, results map[lang.UnitID]bool, cause string) {
 	if cause != "" { // an amber run's failures are no test's own: a panic, a build failure, a timeout
 		return
 	}
 	store := c.Outcomes.Start(c)
 	for u, passed := range results {
-		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[[2]string]bool{u: passed}), Cause: cause, Units: map[[2]string]bool{u: passed}})
+		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[lang.UnitID]bool{u: passed}), Cause: cause, Units: map[lang.UnitID]bool{u: passed}})
 	}
 }

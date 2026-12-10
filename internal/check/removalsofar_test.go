@@ -51,9 +51,9 @@ func TestRemovalSoFar(t *testing.T) {
 	for name, tc := range map[string]struct {
 		content  string
 		deletion bool
-		ran      map[[2]string]bool
+		ran      map[lang.UnitID]bool
 	}{
-		"a second deletion": {"b() {\n\techo 3\n}\n", true, map[[2]string]bool{{".", "test_a"}: true, {".", "test_b"}: true}},
+		"a second deletion": {"b() {\n\techo 3\n}\n", true, map[lang.UnitID]bool{{".", "test_a"}: true, {".", "test_b"}: true}},
 		"a changed token":   {"b() {\n\techo 5\n\techo 4\n}\n", false, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

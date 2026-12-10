@@ -41,7 +41,7 @@ func TestRemovalFacts(t *testing.T) {
 		m    covcache.Cache
 		want judge.State
 	}{
-		"a deletion":               {deletes, m, judge.State{Result: lang.Red, Deletion: true, RanDeleted: map[[2]string]bool{{"p", "TestA"}: true}}},
+		"a deletion":               {deletes, m, judge.State{Result: lang.Red, Deletion: true, RanDeleted: map[lang.UnitID]bool{{"p", "TestA"}: true}}},
 		"an adapter without it":    {struct{ lang.Language }{}, m, judge.State{Result: lang.Red}},
 		"an edit that does more":   {cannedDeleter{ok: false}, m, judge.State{Result: lang.Red}},
 		"a map of another version": {deletes, other, judge.State{Result: lang.Red}},

@@ -70,7 +70,7 @@ func TestDetectedBy(t *testing.T) {
 
 	left, by, problem := DetectedBy(toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{add, sub})
 
-	if problem != "" || !slices.Equal(left, []lang.Mutant{sub}) || len(by) != 1 || by[add] != [2]string{".", "test_add"} {
+	if problem != "" || !slices.Equal(left, []lang.Mutant{sub}) || len(by) != 1 || by[add] != (lang.UnitID{".", "test_add"}) {
 		t.Errorf("survivors %v, detected by %v, problem %q; want sub, and add by test_add", left, by, problem)
 	}
 }
@@ -121,7 +121,7 @@ type unitsRan struct {
 	runs *[][]string
 }
 
-func (u unitsRan) UnitResults(stdout []byte) map[[2]string]bool {
+func (u unitsRan) UnitResults(stdout []byte) map[lang.UnitID]bool {
 	results := u.Toy.UnitResults(stdout)
 	var tests []string
 	for unit := range results {
@@ -274,7 +274,7 @@ func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 	if want := [][]string{{"test_b"}, {"test_a"}}; !slices.EqualFunc(wrongHint, want, slices.Equal) {
 		t.Errorf("check with a wrong hint ran %v, want %v: the hint, then the others", wrongHint, want)
 	}
-	if got, want := covcache.LoadKillers(root)[m.ID], [2]string{".", "test_a"}; got != want {
+	if got, want := covcache.LoadKillers(root)[m.ID], (lang.UnitID{".", "test_a"}); got != want {
 		t.Errorf("killer %v, want %v, the new detector", got, want)
 	}
 }

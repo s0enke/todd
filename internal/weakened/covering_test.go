@@ -198,7 +198,7 @@ func TestOfCoveringRunFails(t *testing.T) {
 	both := toyCoverage(toyUnit("test_add", false, toyLines(1, 3)), toyUnit("test_sub", false, toyLines(1, 6)))
 	k := subFails{toyCanned{before: both, after: both, list: toyListed(toyAdd, toySub), catch: map[string]string{"test_add": toyAddLine}, log: log}}
 
-	_, lost, problem := Of(k, config(), root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_add"}: true}})
+	_, lost, problem := Of(k, config(), root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
 
 	if len(lost) != 0 || problem == "" {
 		t.Errorf("lost %v, problem %q; want none lost and a problem", ids(lost), problem)
@@ -228,7 +228,7 @@ func TestOfChangedOneLineHelper(t *testing.T) {
 	ran := toyCoverage(toyUnit("test_add", false, toyLines(1, 3)), toyUnit("test_sub", false, toyLines(4, 6), lang.Block{File: "calc_test.toy", From: 8, To: 8}))
 	k := oneLineHelper{toyCanned{before: ran, after: ran, list: toyListed(toyAdd, toySub), catch: map[string]string{"test_add": toyAddLine, "test_sub": toySubLine}, catchAfter: map[string]string{"test_add": toyAddLine}, log: log}}
 
-	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyHelper, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_add"}: true, {toyPkg, "test_sub"}: true}})
+	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyHelper, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true, {toyPkg, "test_sub"}: true}})
 
 	if !slices.Equal(touched, []string{"test_sub"}) || !slices.Equal(ids(lost), []string{toySub.ID}) || problem != "" {
 		t.Errorf("got %v %v %q; want test_sub touched, sub lost", touched, ids(lost), problem)

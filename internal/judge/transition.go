@@ -12,9 +12,9 @@ import (
 // State is a test result as Transition reads it; the zero State is not run.
 type State struct {
 	Result lang.Result
-	Cause  string             // why the result is amber
-	Units  map[[2]string]bool // whether each unit (package, test) passed; one not run is absent
-	Dirty  map[[2]string]bool // the units of the dirty tests' run (Q59): a test edit's red step, not a break (#755)
+	Cause  string               // why the result is amber
+	Units  map[lang.UnitID]bool // whether each unit (package, test) passed; one not run is absent
+	Dirty  map[lang.UnitID]bool // the units of the dirty tests' run (Q59): a test edit's red step, not a break (#755)
 	// TestsAtLastGreen: every test file is the last green's (#643).
 	TestsAtLastGreen bool
 	// ProdAtLastGreen: every production file is the last green's, so a test
@@ -28,7 +28,7 @@ type State struct {
 	Deletion bool
 	// RanDeleted: the units that ran a line the edit deleted, at the last
 	// green (#1000).
-	RanDeleted map[[2]string]bool
+	RanDeleted map[lang.UnitID]bool
 	// RemovalTests: the test edit only deletes inside the tests a removal
 	// broke (#1001).
 	RemovalTests bool
@@ -118,7 +118,7 @@ func removalHint(after State) string {
 		return ""
 	}
 	var never []string
-	for _, u := range slices.SortedFunc(maps.Keys(after.Units), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
+	for _, u := range slices.SortedFunc(maps.Keys(after.Units), func(a, b lang.UnitID) int { return slices.Compare(a[:], b[:]) }) {
 		if !after.Units[u] && !after.RanDeleted[u] {
 			never = append(never, u[0]+" "+u[1])
 		}
@@ -184,7 +184,7 @@ func removalOnRed(o Outcome, before, after State) Outcome {
 }
 
 // unitOrder orders units by package, then test.
-func unitOrder(a, b [2]string) int { return slices.Compare(a[:], b[:]) }
+func unitOrder(a, b lang.UnitID) int { return slices.Compare(a[:], b[:]) }
 
 // failedNames says which units of s failed (#601): sorted, MaxListed of
 // them and how many more, a package whose tests do not build as such, then
@@ -263,7 +263,7 @@ func testEdit(before, after State) Outcome {
 		// the dirty run's units, no test is known to be another's.
 		if after.Dirty != nil {
 			others := State{Units: maps.Clone(after.Units)}
-			maps.DeleteFunc(others.Units, func(u [2]string, _ bool) bool { return after.Dirty[u] })
+			maps.DeleteFunc(others.Units, func(u lang.UnitID, _ bool) bool { return after.Dirty[u] })
 			if o, ok := breaksPassing(before, others); ok {
 				return o
 			}
@@ -319,7 +319,7 @@ func failedBefore(before State) string {
 // tree before (Q67).
 func RerunBefore(before, after State) []lang.Unit {
 	var runs []lang.Unit
-	for _, u := range slices.SortedFunc(maps.Keys(after.Units), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
+	for _, u := range slices.SortedFunc(maps.Keys(after.Units), func(a, b lang.UnitID) int { return slices.Compare(a[:], b[:]) }) {
 		if _, ok := before.Units[u]; !ok && !after.Units[u] {
 			runs = append(runs, lang.Unit{Package: u[0], Test: u[1]})
 		}
@@ -330,12 +330,12 @@ func RerunBefore(before, after State) []lang.Unit {
 // Reran is before with every result of the rerun of the units RerunBefore
 // names (a package reruns whole, #246); one of them without a result there
 // did not pass.
-func Reran(before, after State, results map[[2]string]bool) State {
-	units := map[[2]string]bool{}
+func Reran(before, after State, results map[lang.UnitID]bool) State {
+	units := map[lang.UnitID]bool{}
 	maps.Copy(units, before.Units)
 	maps.Copy(units, results)
 	for _, u := range RerunBefore(before, after) {
-		units[[2]string{u.Package, u.Test}] = results[[2]string{u.Package, u.Test}]
+		units[lang.UnitID{u.Package, u.Test}] = results[lang.UnitID{u.Package, u.Test}]
 	}
 	before.Units = units
 	return before

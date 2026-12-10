@@ -31,9 +31,9 @@ func key(s string) [32]byte {
 func TestStoreReadsBack(t *testing.T) {
 	s, _ := open(t)
 	written := map[string]outcomes.Outcome{
-		"green": {Result: lang.Green, Units: map[[2]string]bool{{"example.com/calc", "TestAdd"}: true}},
-		"red":   {Result: lang.Red, Units: map[[2]string]bool{{"example.com/calc", "TestAdd"}: false, {"example.com/calc", "TestSub"}: true}},
-		"amber": {Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"example.com/calc", ""}: false}},
+		"green": {Result: lang.Green, Units: map[lang.UnitID]bool{{"example.com/calc", "TestAdd"}: true}},
+		"red":   {Result: lang.Red, Units: map[lang.UnitID]bool{{"example.com/calc", "TestAdd"}: false, {"example.com/calc", "TestSub"}: true}},
+		"amber": {Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"example.com/calc", ""}: false}},
 	}
 	for name, o := range written {
 		s.Put(key(name), o)

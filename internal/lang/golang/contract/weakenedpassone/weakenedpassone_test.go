@@ -34,7 +34,7 @@ func TestWeakenedTakesPassOne(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 	c.Base = "HEAD"
 	weak := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n"
-	after := judge.State{Result: lang.Red, Units: map[[2]string]bool{{"example.com/calc/calc", "TestAdd"}: true}}
+	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{"example.com/calc/calc", "TestAdd"}: true}}
 
 	_, _, lost, problem := weakened.OfLost(golang.Go{}, c, root, "calc/calc_test.go", weak, after)
 

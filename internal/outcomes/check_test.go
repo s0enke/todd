@@ -29,7 +29,7 @@ var edited = map[string]string{"calc_test.go": "package calc // edited\n"}
 func TestStartKeepsRunsForTheNextCheck(t *testing.T) {
 	root, dir := project(t), filepath.Join(t.TempDir(), "outcomes")
 	base := outcomes.Run{Root: root, ExecPrefix: "docker compose run --rm -T go", Env: []string{"A=1"}}
-	red := outcomes.Outcome{Result: lang.Red, Units: map[[2]string]bool{{"example.com/calc", "TestAdd"}: false}}
+	red := outcomes.Outcome{Result: lang.Red, Units: map[lang.UnitID]bool{{"example.com/calc", "TestAdd"}: false}}
 	outcomes.Start(dir, adapter{}, base, toolchain("go1.26.6")).Put(edited, goTest, red)
 
 	if got, ok := outcomes.Start(dir, adapter{}, base, toolchain("go1.26.6")).Get(edited, goTest); !ok || got.Result != lang.Red {

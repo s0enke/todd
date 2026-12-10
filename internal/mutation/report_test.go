@@ -48,7 +48,7 @@ func TestDetectedByForgetsKillerOfSurvivor(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_sub() {\n\tsub 5 3\n}\ntest_sub_again() {\n\tsub 4 1\n}\n",
 	})
 	sub := lang.Mutant{ID: "sub", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 - $2))\n+:\n"}
-	if err := covcache.SaveKillers(root, map[string][2]string{"sub": {".", "test_sub"}}); err != nil {
+	if err := covcache.SaveKillers(root, map[string]lang.UnitID{"sub": {".", "test_sub"}}); err != nil {
 		t.Fatal(err)
 	}
 

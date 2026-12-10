@@ -167,8 +167,8 @@ func TestStateUnits(t *testing.T) {
 
 	s, _ := State(l, config(), root, map[string]string{"calc.toy": toySub}, true)
 
-	want := map[[2]string]bool{{".", "test_add"}: false, {".", "test_zero"}: true}
-	if len(s.Units) != len(want) || s.Units[[2]string{".", "test_add"}] || !s.Units[[2]string{".", "test_zero"}] {
+	want := map[lang.UnitID]bool{{".", "test_add"}: false, {".", "test_zero"}: true}
+	if len(s.Units) != len(want) || s.Units[lang.UnitID{".", "test_add"}] || !s.Units[lang.UnitID{".", "test_zero"}] {
 		t.Errorf("units %v, want %v", s.Units, want)
 	}
 }

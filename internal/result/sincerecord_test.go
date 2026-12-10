@@ -84,8 +84,8 @@ func TestStateSinceTheRecord(t *testing.T) {
 
 		s, problem := State(toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersFile}, false)
 
-		units := map[[2]string]bool{{".", "test_two"}: true, {".", "test_four"}: false}
-		dirty := map[[2]string]bool{{".", "test_two"}: true}
+		units := map[lang.UnitID]bool{{".", "test_two"}: true, {".", "test_four"}: false}
+		dirty := map[lang.UnitID]bool{{".", "test_two"}: true}
 		if problem != "" || s.Result != lang.Red || !maps.Equal(s.Units, units) || !maps.Equal(s.Dirty, dirty) {
 			t.Errorf("got %v %v, dirty %v, %q; want red %v, dirty %v", s.Result, s.Units, s.Dirty, problem, units, dirty)
 		}

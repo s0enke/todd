@@ -7,13 +7,13 @@ import (
 )
 
 func TestSettled(t *testing.T) {
-	old := map[[2]string]bool{{".", "test_old"}: false, {".", "test_new"}: true}
-	passing := map[[2]string]bool{{".", "test_new"}: true}
+	old := map[lang.UnitID]bool{{".", "test_old"}: false, {".", "test_new"}: true}
+	passing := map[lang.UnitID]bool{{".", "test_new"}: true}
 	for _, tc := range []struct {
 		name           string
 		r              lang.Result
 		in             string
-		units, counted map[[2]string]bool
+		units, counted map[lang.UnitID]bool
 		want           lang.Result
 		cause          string
 	}{

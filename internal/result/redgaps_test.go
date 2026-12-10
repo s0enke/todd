@@ -29,7 +29,7 @@ func TestRedEditGreenInOneRun(t *testing.T) {
 
 	s, problem := State(toyCanned{dirty: toyNone, all: toyRed, units: toyRed, cov: toyCovMap, log: log}, config(), root, map[string]string{"calc.toy": toySwap}, true)
 
-	if got := runs(t, log); problem != "" || s.Result != lang.Green || !s.Units[[2]string{".", "test_add"}] || !slices.Equal(got, []string{"dirty", "map"}) {
+	if got := runs(t, log); problem != "" || s.Result != lang.Green || !s.Units[lang.UnitID{".", "test_add"}] || !slices.Equal(got, []string{"dirty", "map"}) {
 		t.Errorf("got %v %q, units %v, runs %v; want green, test_add passed, runs [dirty map]", s.Result, problem, s.Units, got)
 	}
 }

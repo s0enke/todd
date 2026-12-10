@@ -96,7 +96,7 @@ func TestUnitsResult(t *testing.T) {
 
 	r, results, problem := UnitsResult(toy.Toy{}, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}})
 
-	if r != lang.Green || !results[[2]string{".", "test_add"}] || problem != "" {
+	if r != lang.Green || !results[lang.UnitID{".", "test_add"}] || problem != "" {
 		t.Errorf("got %v, units %v, problem %q; want green, test_add passed", r, results, problem)
 	}
 }

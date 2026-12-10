@@ -224,29 +224,29 @@ func modulePackages(all map[string]listedPackage) map[string]listedPackage {
 // passed, by package and name (#229). One without a pass or fail event (the
 // run stopped first, or its build failed) is absent. A package whose tests
 // do not build is (package, "") false (#221).
-func unitResults(stdout []byte) map[[2]string]bool {
-	out := map[[2]string]bool{}
+func unitResults(stdout []byte) map[lang.UnitID]bool {
+	out := map[lang.UnitID]bool{}
 	for ev := range events(stdout) {
 		if ev.Test != "" && (ev.Action == "pass" || ev.Action == "fail") {
-			out[[2]string{ev.Package, ev.Test}] = ev.Action == "pass"
+			out[lang.UnitID{ev.Package, ev.Test}] = ev.Action == "pass"
 		}
 		if ev.FailedBuild != "" {
-			out[[2]string{ev.Package, ""}] = false
+			out[lang.UnitID{ev.Package, ""}] = false
 		}
 	}
 	return out
 }
 
-func (Go) UnitResults(stdout []byte) map[[2]string]bool { return unitResults(stdout) }
+func (Go) UnitResults(stdout []byte) map[lang.UnitID]bool { return unitResults(stdout) }
 
 // FailedOutput reads `go test -json` events: the output lines of each failed
 // test, data set or package, keyed like UnitResults (#802).
 func (Go) FailedOutput(stdout []byte) []lang.Failure {
-	lines := map[[2]string][]string{}
+	lines := map[lang.UnitID][]string{}
 	built := map[string][]string{} // the compiler's output by build (#827)
 	var out []lang.Failure
 	for ev := range events(stdout) {
-		k := [2]string{ev.Package, ev.Test}
+		k := lang.UnitID{ev.Package, ev.Test}
 		switch ev.Action {
 		case "build-output":
 			built[ev.ImportPath] = append(built[ev.ImportPath], strings.TrimSuffix(ev.Output, "\n"))

@@ -77,7 +77,7 @@ func TestUnitsRunTakesStoredResults(t *testing.T) {
 			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
 			missing := 0 // a unit of the second run without a result, but a gone one
 			for _, u := range tc.second {
-				if _, ok := results[[2]string{u.Package, u.Test}]; !ok && !strings.HasPrefix(u.Test, "gone_") {
+				if _, ok := results[lang.UnitID{u.Package, u.Test}]; !ok && !strings.HasPrefix(u.Test, "gone_") {
 					missing++
 				}
 			}

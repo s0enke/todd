@@ -18,7 +18,7 @@ import (
 // run nor the coverage map's run, the paths a checkpoint and the next one
 // take. With no Suites, every suite runs.
 func TestSuitesRunOnlyTheirTests(t *testing.T) {
-	adds, fails := [2]string{`Tests\Unit\CalcTest`, "testAdds"}, [2]string{`Tests\horst\FailTest`, "testFails"}
+	adds, fails := lang.UnitID{`Tests\Unit\CalcTest`, "testAdds"}, lang.UnitID{`Tests\horst\FailTest`, "testFails"}
 	files := map[string]string{
 		"tests/Unit/CalcTest.php":  "<?php\nnamespace Tests\\Unit;\n\nfinal class CalcTest extends \\Codeception\\Test\\Unit\n{\n    public function testAdds(): void\n    {\n        $this->assertSame(5, 2 + 3);\n    }\n}\n",
 		"tests/horst.suite.yml":    "actor: UnitTester\nmodules:\n  enabled: [Asserts]\n",
@@ -28,11 +28,11 @@ func TestSuitesRunOnlyTheirTests(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		argv []string
-		want [][2]string
+		want []lang.UnitID
 	}{
-		{"test command", unit.TestCommand(0), [][2]string{adds}},
-		{"units", unit.UnitsCommand(nil, []lang.Unit{{Package: adds[0], Test: adds[1]}, {Package: fails[0]}}), [][2]string{adds}},
-		{"every suite", php.PHP{}.TestCommand(0), [][2]string{adds, fails}},
+		{"test command", unit.TestCommand(0), []lang.UnitID{adds}},
+		{"units", unit.UnitsCommand(nil, []lang.Unit{{Package: adds[0], Test: adds[1]}, {Package: fails[0]}}), []lang.UnitID{adds}},
+		{"every suite", php.PHP{}.TestCommand(0), []lang.UnitID{adds, fails}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := vendored(t, files)
@@ -42,7 +42,7 @@ func TestSuitesRunOnlyTheirTests(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := slices.SortedFunc(maps.Keys(unit.UnitResults(stdout)), func(a, b [2]string) int {
+			got := slices.SortedFunc(maps.Keys(unit.UnitResults(stdout)), func(a, b lang.UnitID) int {
 				return cmp.Compare(a[0]+":"+a[1], b[0]+":"+b[1])
 			})
 			if !slices.Equal(got, c.want) {
@@ -59,11 +59,11 @@ func TestSuitesRunOnlyTheirTests(t *testing.T) {
 
 		m, err := unit.ParseUnits(stdout)
 
-		var got [][2]string
+		var got []lang.UnitID
 		for _, u := range m.Units {
-			got = append(got, [2]string{u.Package, u.Test})
+			got = append(got, lang.UnitID{u.Package, u.Test})
 		}
-		if err != nil || !slices.Equal(got, [][2]string{adds}) {
+		if err != nil || !slices.Equal(got, []lang.UnitID{adds}) {
 			t.Errorf("mapped %v (%v), want only %v", got, err, adds)
 		}
 	})

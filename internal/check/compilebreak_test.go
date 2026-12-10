@@ -58,7 +58,7 @@ func TestRedEditThatStopsTheBuildDeniesAtTheDirtyRun(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = 10 * time.Second
 	c.Base = "HEAD"
-	before := judge.State{Result: lang.Red, Units: map[[2]string]bool{}}
+	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
 	got := checkRed(runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 
@@ -82,7 +82,7 @@ func TestRedEditThatStopsTheBuildOfFailingTestsRunsOn(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = 10 * time.Second
 	c.Base = "HEAD"
-	before := judge.State{Result: lang.Red, Units: map[[2]string]bool{}}
+	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
 	got := checkRed(runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 

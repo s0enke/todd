@@ -52,7 +52,7 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
 	changed := result.DirtyTests(l, root, sb, files)
-	removalOwn := func(u [2]string) bool { // a removal's are its own, unbuilt packages too (#1000)
+	removalOwn := func(u lang.UnitID) bool { // a removal's are its own, unbuilt packages too (#1000)
 		return after.Deletion && (u[1] == "" || after.RanDeleted[u])
 	}
 	var failing []lang.Unit

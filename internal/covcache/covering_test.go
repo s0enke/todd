@@ -81,19 +81,19 @@ func TestPlanFor(t *testing.T) {
 	for _, c := range []struct {
 		name               string
 		m                  lang.Mutant
-		killer             [2]string
+		killer             lang.UnitID
 		skip               bool
 		alone, rest, among string
 	}{
-		{"no unit ran the line", lang.Mutant{File: "calc.go", Line: 9}, [2]string{}, true, "nil", "nil", "nil"},
-		{"the units that ran it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
-		{"its killer first", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestSub"}, false, "[TestSub]", "[TestAdd]", "[TestAdd]"},
-		{"its killer first, the first that ran it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestAdd"}, false, "[TestAdd]", "[TestSub]", "[TestSub]"},
-		{"its killer alone ran it: no other to run after it (#637)", lang.Mutant{File: "calc.go", Line: 3}, [2]string{"calc", "TestAdd"}, false, "nil", "[TestAdd]", "[TestAdd]"},
-		{"killer did not run it", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"calc", "TestMul"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
-		{"killer in another package", lang.Mutant{File: "calc.go", Line: 4}, [2]string{"other", "TestSub"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
-		{"unseen file: the units that ran its line", lang.Mutant{File: "./web/page.html", Line: 2}, [2]string{}, false, "nil", "[TestPage]", "[TestPage]"},
-		{"unseen file, no unit ran its line: skip, killer or not", lang.Mutant{File: "web/page.html", Line: 5}, [2]string{"calc", "TestMul"}, true, "nil", "nil", "nil"},
+		{"no unit ran the line", lang.Mutant{File: "calc.go", Line: 9}, lang.UnitID{}, true, "nil", "nil", "nil"},
+		{"the units that ran it", lang.Mutant{File: "calc.go", Line: 4}, lang.UnitID{}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
+		{"its killer first", lang.Mutant{File: "calc.go", Line: 4}, lang.UnitID{"calc", "TestSub"}, false, "[TestSub]", "[TestAdd]", "[TestAdd]"},
+		{"its killer first, the first that ran it", lang.Mutant{File: "calc.go", Line: 4}, lang.UnitID{"calc", "TestAdd"}, false, "[TestAdd]", "[TestSub]", "[TestSub]"},
+		{"its killer alone ran it: no other to run after it (#637)", lang.Mutant{File: "calc.go", Line: 3}, lang.UnitID{"calc", "TestAdd"}, false, "nil", "[TestAdd]", "[TestAdd]"},
+		{"killer did not run it", lang.Mutant{File: "calc.go", Line: 4}, lang.UnitID{"calc", "TestMul"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
+		{"killer in another package", lang.Mutant{File: "calc.go", Line: 4}, lang.UnitID{"other", "TestSub"}, false, "nil", "[TestAdd TestSub]", "[TestAdd TestSub]"},
+		{"unseen file: the units that ran its line", lang.Mutant{File: "./web/page.html", Line: 2}, lang.UnitID{}, false, "nil", "[TestPage]", "[TestPage]"},
+		{"unseen file, no unit ran its line: skip, killer or not", lang.Mutant{File: "web/page.html", Line: 5}, lang.UnitID{"calc", "TestMul"}, true, "nil", "nil", "nil"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := PlanAgainst(Covering(cov.Units, c.m), c.killer)
@@ -109,7 +109,7 @@ func TestPlanFor(t *testing.T) {
 func TestPlanForEmbeddedLoneKiller(t *testing.T) {
 	killer := lang.Unit{Package: "calc", Test: "TestAdd"}
 
-	p := PlanAgainst(Covering(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}.Units, lang.Mutant{File: "page.html", Line: 1}), [2]string{"calc", "TestAdd"})
+	p := PlanAgainst(Covering(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}.Units, lang.Mutant{File: "page.html", Line: 1}), lang.UnitID{"calc", "TestAdd"})
 
 	if !p.Skip || p.Alone != nil || p.Rest != nil || p.Among != nil {
 		t.Errorf("skip %v, alone %v, rest %v, among %v; want it skipped", p.Skip, p.Alone, p.Rest, p.Among)
@@ -189,13 +189,13 @@ func TestFirstFailed(t *testing.T) {
 	units := []lang.Unit{{Package: "calc", Test: "TestA"}, {Package: "calc", Test: "TestB"}, {Package: "calc", Test: "TestC"}}
 	for _, c := range []struct {
 		name    string
-		results map[[2]string]bool
-		want    [2]string
+		results map[lang.UnitID]bool
+		want    lang.UnitID
 	}{
-		{"none ran", nil, [2]string{}},
-		{"all passed", map[[2]string]bool{{"calc", "TestA"}: true, {"calc", "TestB"}: true, {"calc", "TestC"}: true}, [2]string{}},
-		{"the first of two failed", map[[2]string]bool{{"calc", "TestA"}: true, {"calc", "TestB"}: false, {"calc", "TestC"}: false}, [2]string{"calc", "TestB"}},
-		{"a failed unit not among units", map[[2]string]bool{{"other", "TestA"}: false, {"calc", "TestC"}: false}, [2]string{"calc", "TestC"}},
+		{"none ran", nil, lang.UnitID{}},
+		{"all passed", map[lang.UnitID]bool{{"calc", "TestA"}: true, {"calc", "TestB"}: true, {"calc", "TestC"}: true}, lang.UnitID{}},
+		{"the first of two failed", map[lang.UnitID]bool{{"calc", "TestA"}: true, {"calc", "TestB"}: false, {"calc", "TestC"}: false}, lang.UnitID{"calc", "TestB"}},
+		{"a failed unit not among units", map[lang.UnitID]bool{{"other", "TestA"}: false, {"calc", "TestC"}: false}, lang.UnitID{"calc", "TestC"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := FirstFailed(units, c.results); got != c.want {

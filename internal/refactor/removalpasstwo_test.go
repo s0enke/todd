@@ -42,7 +42,7 @@ func TestOfWithRemovalPassTwo(t *testing.T) {
 		t.Fatal(err)
 	}
 	content := strings.Replace(toyTests, "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", "", 1)
-	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[[2]string]bool{{".", "test_sub"}: true, {"e2e", "test_e2e"}: true}}
+	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_sub"}: true, {"e2e", "test_e2e"}: true}}
 
 	got := OfWith(toy.Toy{}, headConfig(), root, "calc_test.toy", content, after)
 

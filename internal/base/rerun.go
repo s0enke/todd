@@ -6,7 +6,7 @@ import "github.com/s0enke/todd/internal/lang"
 // toward no result (#1218): go test gives a package that fails outside its
 // tests the same events when one of its tests fails, so only a run without
 // the pre-existing failures tells whether the package still fails.
-func Rerun(units, counted map[[2]string]bool) []lang.Unit {
+func Rerun(units, counted map[lang.UnitID]bool) []lang.Unit {
 	dropped := map[string]bool{}
 	for u := range units {
 		if _, ok := counted[u]; !ok {

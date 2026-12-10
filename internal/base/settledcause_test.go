@@ -10,8 +10,8 @@ import (
 // package that fails outside its tests): a pre-existing failure beside it
 // does not settle it green (#1214).
 func TestSettledKeepsACausedRed(t *testing.T) {
-	units := map[[2]string]bool{{".", "test_old"}: false, {".", "test_new"}: true}
-	counted := map[[2]string]bool{{".", "test_new"}: true}
+	units := map[lang.UnitID]bool{{".", "test_old"}: false, {".", "test_new"}: true}
+	counted := map[lang.UnitID]bool{{".", "test_new"}: true}
 
 	r, cause := Settled(lang.Red, "package-failed", units, counted)
 

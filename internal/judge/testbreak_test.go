@@ -12,11 +12,11 @@ import (
 // changed helper fails after the edit and passed before it. The dirty
 // tests' own red is the red step.
 func TestTestEditBreaksPassing(t *testing.T) {
-	dirty := map[[2]string]bool{{"p", "TestNew"}: true}
+	dirty := map[lang.UnitID]bool{{"p", "TestNew"}: true}
 	after := func(other bool) State {
-		return State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestNew"}: false, {"p", "TestOther"}: other}, Dirty: dirty}
+		return State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestNew"}: false, {"p", "TestOther"}: other}, Dirty: dirty}
 	}
-	before := func(other bool) State { return State{Units: map[[2]string]bool{{"p", "TestOther"}: other}} }
+	before := func(other bool) State { return State{Units: map[lang.UnitID]bool{{"p", "TestOther"}: other}} }
 	for _, tc := range []struct {
 		name          string
 		before, after State
@@ -27,7 +27,7 @@ func TestTestEditBreaksPassing(t *testing.T) {
 		{"the other fails, no result before", State{}, after(false), RunBeforeFailed, ""},
 		{"the other fails, passed before", before(true), after(false), Final, "breaks-passing-test"},
 		{"the other fails, failed before too", before(false), after(false), Final, "red"},
-		{"no dirty run told: the red stands", State{}, State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestOther"}: false}}, Final, "red"},
+		{"no dirty run told: the red stands", State{}, State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestOther"}: false}}, Final, "red"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			o := Transition(lang.Test, tc.before, tc.after)

@@ -31,9 +31,9 @@ func TestOfWithProdAtLastGreen(t *testing.T) {
 		cause  string
 	}{
 		{"the deleted test caught nothing at the last green", lang.Block{File: "calc.toy", From: 3, To: 3},
-			judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[[2]string]bool{{".", "test_add"}: true}}, "refactor"},
+			judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, "refactor"},
 		{"the deleted test alone caught a mutant", lang.Block{File: "calc.toy", From: 6, To: 6},
-			judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[[2]string]bool{{".", "test_add"}: true}}, "test-weakened"},
+			judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, "test-weakened"},
 		{"production is not the last green's", lang.Block{File: "calc.toy", From: 6, To: 6},
 			judge.State{Result: lang.Green}, "test-passes"},
 	} {

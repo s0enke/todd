@@ -34,7 +34,7 @@ func TestSettleRerunsFailedPlainly(t *testing.T) {
 
 			r, _, results, problem := settle(l, config(), root, files, shadow, c.ran)
 
-			key := [2]string{c.ran[0].Package, c.ran[0].Test}
+			key := lang.UnitID{c.ran[0].Package, c.ran[0].Test}
 			if problem != "" || r != c.result || results[key] != c.passed {
 				t.Errorf("got %v %q, results[%v]=%v; want %v, passed %v", r, problem, key, results[key], c.result, c.passed)
 			}

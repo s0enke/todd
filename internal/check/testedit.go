@@ -79,7 +79,7 @@ func endsRemoval(l lang.Language, c runner.Config, root, file, content string) b
 // removedSince is ranRemoved for the production files now (path ->
 // content) changed since the last green since: the units that ran a line
 // the removal since then deleted, if all of it deletes (#1003).
-func removedSince(l lang.Language, root string, since cycle.Base, now map[string]string) (map[[2]string]bool, bool) {
+func removedSince(l lang.Language, root string, since cycle.Base, now map[string]string) (map[lang.UnitID]bool, bool) {
 	was := map[string]string{}
 	for f := range now {
 		b, _ := since.File(root, f) // a new file: none
