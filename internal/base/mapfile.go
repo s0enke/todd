@@ -50,6 +50,7 @@ func moved(l Classifier, root, file, content string, v judge.Verdict, judged boo
 	r, _ := Load(root)
 	next, moves := Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
 	if moves {
+		next.Base = upstreamBase(root)
 		_ = Save(root, next) // not saved: the next check is a first run
 	}
 	return moves
