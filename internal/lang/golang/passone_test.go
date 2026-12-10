@@ -58,7 +58,7 @@ func TestFingerprintCoversEveryShippedFile(t *testing.T) {
 func TestPassOneMutation(t *testing.T) {
 	argv, report := Go{}.PassOneFor(lang.PassOneRun{}).Mutation("calc", nil)
 
-	wantArgv := []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go"}
+	wantArgv := []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go"}
 	if !slices.Equal(argv, wantArgv) || report != ".todd-passone/report.json" {
 		t.Errorf("Mutation = %v, %q; want %v, %q", argv, report, wantArgv, ".todd-passone/report.json")
 	}
