@@ -352,7 +352,8 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 	}
 	for pkg, p := range t.PackageTimes(stdout) {
 		var expected any
-		if !untimed[pkg] {
+		// A package with no unit in units has no time either (roborev 545).
+		if _, ok := sum[pkg]; ok && !untimed[pkg] {
 			expected = sum[pkg].Milliseconds()
 		}
 		result := "fail"
