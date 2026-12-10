@@ -683,7 +683,7 @@ func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	}
 	m := lang.CoverageMap{Unseen: rerun.Unseen, Packages: map[string]string{}}
 	for _, u := range old.Units {
-		if !fresh[lang.UnitID{u.Package, u.Test}] &&!slices.Contains(whole, u.Package) {
+		if !fresh[lang.UnitID{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)
 			m.Packages[u.Package] = old.Packages[u.Package] // a package with units stays (#821)
 		}
