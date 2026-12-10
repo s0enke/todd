@@ -57,10 +57,10 @@ func lastGreenBy(l lang.Language, c runner.Config, root, file, content string, m
 	if err != nil {
 		old, _ = os.ReadFile(filepath.Join(root, file))
 	}
-	was := func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
-		return atLastGreen(l, c, root, sources, missed)
+	was := func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
+		return atLastGreenKeeping(l, c, root, sources, missed, keep)
 	}
-	return otherTestsSince(l, mutator, c, root, file, content, since, cov, was, lostSince(l, mutator, c, root, file, old, content, cov, was))
+	return otherTestsSinceFor(l, mutator, c, root, file, content, since, cov, was, lostSinceFor(l, mutator, c, root, file, old, content, cov, was))
 }
 
 // otherTestsSince is v, the verdict on the edit of file to content, unless
@@ -162,18 +162,19 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 	return left, problem
 }
 
-// atLastGreen says for each mutant of missed, of sources as they are after
-// a removal, whether the tests that ran its line at the last green detect
-// it there (#1028): moved back by its changed lines, it runs in the last
-// green's own copy of the tree, built only when one is missed, with no
-// file new since (#1033), through pass one by the last green map's
-// packages (#1148), and a kill counts once a run alone repeats it (Q89).
-func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+// atLastGreenKeeping says for each mutant of missed, of sources as they are
+// after a removal, whether the tests that ran its line at the last green,
+// of the units keep keeps (Q125, #1267), detect it there (#1028): moved
+// back by its changed lines, it runs in the last green's own copy of the
+// tree, built only when one is missed, with no file new since (#1033),
+// through pass one by the last green map's packages (#1148), and a kill
+// counts once a run alone repeats it (Q89).
+func atLastGreenKeeping(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 	k := l.(lang.Keeper) // lastGreenMap had it
-	return atLastGreenBy(l, c, root, sources, missed, func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool) {
+	return atLastGreenOf(l, c, root, sources, missed, func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool) {
 		kept, _ := k.Kept(old, now) // lastGreenMap moved the map through it
 		return mutation.MovedBack(mu, string(old), kept)
-	})
+	}, keep)
 }
 
 // atLastGreenBy is atLastGreen with move, which moves a mutant of a file now
