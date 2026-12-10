@@ -48,7 +48,7 @@ func TestDetectedInPlansThroughStandingLines(t *testing.T) {
 
 	left, by, problem := DetectedIn(k, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{used, unused}, cov)
 
-	if problem != "" || len(left) != 0 || by[used] != [2]string{".", "test_add"} {
+	if problem != "" || len(left) != 0 || by[used] != (lang.UnitID{".", "test_add"}) {
 		t.Errorf("survivors %v, detected by %v, problem %q; want %s detected by test_add, %s dropped", left, by, problem, used.ID, unused.ID)
 	}
 	if b, _ := os.ReadFile(k.log); strings.Count(string(b), "asked") != 1 {

@@ -27,8 +27,8 @@ func TestOfWithRemovalPassingTests(t *testing.T) {
 		cause  string
 		reason string
 	}{
-		{"test_add passes after", judge.State{Result: lang.Green, RemovalTests: true, Units: map[[2]string]bool{{".", "test_add"}: true}}, "refactor", ""},
-		{"test_add is broken after", judge.State{Result: lang.Red, RemovalTests: true, Units: map[[2]string]bool{{".", "test_add"}: false}}, "todd-error", "calc.toy"},
+		{"test_add passes after", judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, "refactor", ""},
+		{"test_add is broken after", judge.State{Result: lang.Red, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: false}}, "todd-error", "calc.toy"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())

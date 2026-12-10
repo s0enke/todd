@@ -132,7 +132,7 @@ func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, ch
 	for _, name := range changed {
 		_, kept := now[name]
 		passed := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Test == name && !u.Failed })
-		if after.Units[[2]string{pkg, name}] || !kept && passed {
+		if after.Units[lang.UnitID{pkg, name}] || !kept && passed {
 			touched = append(touched, name)
 			units = append(units, lang.Unit{Package: pkg, Test: name})
 		}
@@ -216,7 +216,7 @@ func coveringRuns(file string, content string, problem string, l lang.Language, 
 	// meet it first, its other covering tests only if they miss it (#334).
 	var alive []lang.Unit
 	for _, u := range units {
-		if after.Units[[2]string{u.Package, u.Test}] {
+		if after.Units[lang.UnitID{u.Package, u.Test}] {
 			alive = append(alive, u)
 		}
 	}

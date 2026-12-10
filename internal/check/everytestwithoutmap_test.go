@@ -26,7 +26,7 @@ func TestCheckRedRunsEveryTestWithoutAMapWhenNotGreenBefore(t *testing.T) {
 	mark := filepath.Join(t.TempDir(), "other-ran")
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark})
 
-	checkRed(toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n", judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{}})
+	checkRed(toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n", judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{}})
 
 	if _, err := os.Stat(mark); err != nil {
 		t.Errorf("test_other did not run (%v), want every test without a map of HEAD", err)

@@ -83,7 +83,7 @@ func TestConfirming(t *testing.T) {
 // stands (lost.FirstConfirmed).
 func TestUnitOf(t *testing.T) {
 	m, n := lang.Mutant{ID: "m"}, lang.Mutant{ID: "n"}
-	units := UnitOf(map[lang.Mutant][2]string{m: {"example.com/calc", "TestAdd"}})
+	units := UnitOf(map[lang.Mutant]lang.UnitID{m: {"example.com/calc", "TestAdd"}})
 
 	if got := units(m); len(got) != 1 || got[0].Package != "example.com/calc" || got[0].Test != "TestAdd" {
 		t.Errorf("m: got %v, want TestAdd of example.com/calc", got)

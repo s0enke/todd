@@ -71,13 +71,13 @@ func Green(m lang.CoverageMap) bool {
 }
 
 // FirstFailed is the first of units that failed in results, or zero.
-func FirstFailed(units []lang.Unit, results map[[2]string]bool) [2]string {
+func FirstFailed(units []lang.Unit, results map[lang.UnitID]bool) lang.UnitID {
 	for _, u := range units {
-		if passed, ok := results[[2]string{u.Package, u.Test}]; ok && !passed {
-			return [2]string{u.Package, u.Test}
+		if passed, ok := results[lang.UnitID{u.Package, u.Test}]; ok && !passed {
+			return lang.UnitID{u.Package, u.Test}
 		}
 	}
-	return [2]string{}
+	return lang.UnitID{}
 }
 
 // Unrun are the start lines, in order, of the statements on changed lines
@@ -110,12 +110,12 @@ type Plan struct {
 // PlanAgainst plans a mutant against covering, the units covering its line
 // (#852): its own, and those of the lines standing for it when it has none
 // or a copy may run it unseen (Q105, #920); killer last detected it.
-func PlanAgainst(covering []lang.Unit, killer [2]string) Plan {
+func PlanAgainst(covering []lang.Unit, killer lang.UnitID) Plan {
 	if len(covering) == 0 {
 		return Plan{Skip: true}
 	}
 	p := Plan{Rest: covering, Among: covering}
-	if k := slices.IndexFunc(p.Among, func(u lang.Unit) bool { return [2]string{u.Package, u.Test} == killer }); k >= 0 && len(p.Among) > 1 { // others to run after it (#637)
+	if k := slices.IndexFunc(p.Among, func(u lang.Unit) bool { return lang.UnitID{u.Package, u.Test} == killer }); k >= 0 && len(p.Among) > 1 { // others to run after it (#637)
 		p.Alone = p.Among[k : k+1]
 		p.Among = slices.Delete(slices.Clone(p.Among), k, k+1)
 		p.Rest = p.Among

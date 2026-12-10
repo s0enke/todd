@@ -22,17 +22,17 @@ func TestTransition(t *testing.T) {
 	deny := func(cause string) Outcome { return Outcome{Verdict: Verdict{Verdict: "deny", Cause: cause}} }
 	// units is s with these results of package p (test name, passed, ...).
 	units := func(s State, results ...any) State {
-		s.Units = map[[2]string]bool{}
+		s.Units = map[lang.UnitID]bool{}
 		for i := 0; i < len(results); i += 2 {
-			s.Units[[2]string{"p", results[i].(string)}] = results[i+1].(bool)
+			s.Units[lang.UnitID{"p", results[i].(string)}] = results[i+1].(bool)
 		}
 		return s
 	}
 	// tree is s with these unit results; ("p", "") is a package p whose tests do not build.
-	tree := func(s State, u map[[2]string]bool) State { s.Units = u; return s }
-	pBroken := map[[2]string]bool{{"p", ""}: false}
-	areaFails := map[[2]string]bool{{"p", ""}: false, {"q", "TestArea"}: false}
-	areaPassed := map[[2]string]bool{{"p", ""}: false, {"q", "TestArea"}: true}
+	tree := func(s State, u map[lang.UnitID]bool) State { s.Units = u; return s }
+	pBroken := map[lang.UnitID]bool{{"p", ""}: false}
+	areaFails := map[lang.UnitID]bool{{"p", ""}: false, {"q", "TestArea"}: false}
+	areaPassed := map[lang.UnitID]bool{{"p", ""}: false, {"q", "TestArea"}: true}
 
 	for _, tc := range []struct {
 		kind          lang.Kind
@@ -53,7 +53,7 @@ func TestTransition(t *testing.T) {
 		// A package whose tests do not build after counts as failing (#221): "" is the package.
 		{lang.Production, units(red, "", false, "TestSub", false, "TestAdd", true), units(red, "", false), deny("breaks-passing-test")},
 		{lang.Production, units(red, "", false, "TestAdd", false), units(red, "", false), allow("red", "red")},
-		{lang.Production, State{Result: lang.Red, Units: map[[2]string]bool{{"p", ""}: false, {"q", "TestMul"}: true}}, units(red, "", false), allow("red", "red")},
+		{lang.Production, State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", ""}: false, {"q", "TestMul"}: true}}, units(red, "", false), allow("red", "red")},
 		// Amber from broken code allows every edit that does not end green (ADR 0009).
 		{lang.Production, amber("compile-error"), notRun, next(RunAfter)},
 		{lang.Production, amber("compile-error"), red, allow("amber", "red")},
@@ -70,8 +70,8 @@ func TestTransition(t *testing.T) {
 		// Amber compares per unit too (#222); a package that did not build before protects nothing.
 		{lang.Production, tree(amber("compile-error"), pBroken), tree(amber("compile-error"), areaFails), next(RunBeforeFailed)},
 		{lang.Production, tree(amber("compile-error"), areaPassed), tree(amber("compile-error"), areaFails), deny("breaks-passing-test")},
-		{lang.Production, tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"p", "TestAdd"}: false}), tree(red, map[[2]string]bool{{"p", "TestAdd"}: false}), allow("amber", "red")},
-		{lang.Production, tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[[2]string]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-passing-test")},
+		{lang.Production, tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"p", "TestAdd"}: false}), tree(red, map[lang.UnitID]bool{{"p", "TestAdd"}: false}), allow("amber", "red")},
+		{lang.Production, tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-passing-test")},
 		{lang.Production, green, notRun, next(RunAfter)},
 		{lang.Production, green, red, deny("refactor-breaks-tests")},
 		{lang.Production, green, amber("panic"), deny("refactor-breaks-tests")},
@@ -109,8 +109,8 @@ func TestTransition(t *testing.T) {
 // A build break names the package and the tests that passed, and the way
 // out: edits in compiling order or a refactoring tool (#221).
 func TestBuildBreakReason(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", ""}: false, {"p", "TestAdd"}: true}}
-	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"p", ""}: false}}
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", ""}: false, {"p", "TestAdd"}: true}}
+	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"p", ""}: false}}
 
 	got := Transition(lang.Production, before, after).Verdict.Reason
 
@@ -124,10 +124,10 @@ func TestBuildBreakReason(t *testing.T) {
 // A build break names the packages whose tests no longer build, from the
 // structured units, in name order (#1132).
 func TestBuildBreakNamesUnbuiltPackages(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{
 		{"example.com/b", ""}: false, {"example.com/b", "TestAdd"}: true, {"example.com/a", ""}: false, {"example.com/a", "TestSub"}: true,
 	}}
-	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"example.com/b", ""}: false, {"example.com/a", ""}: false}}
+	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"example.com/b", ""}: false, {"example.com/a", ""}: false}}
 
 	for range 20 {
 		got := Transition(lang.Production, before, after).Verdict.Reason
@@ -140,11 +140,11 @@ func TestBuildBreakNamesUnbuiltPackages(t *testing.T) {
 
 // A deny names the broken tests in name order, whatever the map order.
 func TestBreaksPassingNamesInOrder(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{}}
-	after := State{Result: lang.Red, Units: map[[2]string]bool{}}
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
+	after := State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 	for _, name := range []string{"TestA", "TestB", "TestC", "TestD", "TestE", "TestF", "TestG", "TestH", "TestI"} {
-		before.Units[[2]string{"p", name}] = true
-		after.Units[[2]string{"p", name}] = false
+		before.Units[lang.UnitID{"p", name}] = true
+		after.Units[lang.UnitID{"p", name}] = false
 	}
 
 	for range 20 {
@@ -159,8 +159,8 @@ func TestBreaksPassingNamesInOrder(t *testing.T) {
 // The units that failed after with no result before rerun on the tree
 // before (Q67), in package and test order.
 func TestRerunBefore(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false, {"p", "TestMul"}: true}}
-	after := State{Result: lang.Red, Units: map[[2]string]bool{
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestSub"}: false, {"p", "TestMul"}: true}}
+	after := State{Result: lang.Red, Units: map[lang.UnitID]bool{
 		{"q", "TestAdd"}: false, {"p", "TestAdd"}: false, {"p", "TestSub"}: false, {"p", "TestMul"}: false, {"p", "TestDiv"}: true,
 	}}
 
@@ -206,12 +206,12 @@ func TestSettle(t *testing.T) {
 // After the rerun, before holds its results; a rerun unit without one did
 // not pass (Q67: tests whose package did not build before are unprotected).
 func TestReran(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false}}
-	after := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false, {"p", "TestAdd"}: false, {"p", "TestMul"}: false}}
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestSub"}: false}}
+	after := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestSub"}: false, {"p", "TestAdd"}: false, {"p", "TestMul"}: false}}
 
-	got := Reran(before, after, map[[2]string]bool{{"p", "TestAdd"}: true})
+	got := Reran(before, after, map[lang.UnitID]bool{{"p", "TestAdd"}: true})
 
-	want := map[[2]string]bool{{"p", "TestSub"}: false, {"p", "TestAdd"}: true, {"p", "TestMul"}: false}
+	want := map[lang.UnitID]bool{{"p", "TestSub"}: false, {"p", "TestAdd"}: true, {"p", "TestMul"}: false}
 	if got.Result != lang.Red || !reflect.DeepEqual(got.Units, want) {
 		t.Errorf("got %v %v, want red %v", got.Result, got.Units, want)
 	}
@@ -220,12 +220,12 @@ func TestReran(t *testing.T) {
 // A package whose tests do not build after reruns whole; before keeps each
 // test's result, so the tests that passed there are known (#246).
 func TestReranKeepsEveryResult(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false}}
-	after := State{Result: lang.Red, Units: map[[2]string]bool{{"p", "TestSub"}: false, {"q", ""}: false}}
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestSub"}: false}}
+	after := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestSub"}: false, {"q", ""}: false}}
 
-	got := Reran(before, after, map[[2]string]bool{{"q", "TestArea"}: true})
+	got := Reran(before, after, map[lang.UnitID]bool{{"q", "TestArea"}: true})
 
-	want := map[[2]string]bool{{"p", "TestSub"}: false, {"q", ""}: false, {"q", "TestArea"}: true}
+	want := map[lang.UnitID]bool{{"p", "TestSub"}: false, {"q", ""}: false, {"q", "TestArea"}: true}
 	if !reflect.DeepEqual(got.Units, want) {
 		t.Errorf("got %v, want %v", got.Units, want)
 	}

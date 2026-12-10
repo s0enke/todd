@@ -15,10 +15,10 @@ import (
 // that no test ran, amber/compile-error, is allowed (#643): a refactor may
 // pass through it.
 func TestRefactorBreaksTestsNamesThem(t *testing.T) {
-	failing := func(n int) map[[2]string]bool {
-		units := map[[2]string]bool{{"calc", "TestOk"}: true}
+	failing := func(n int) map[lang.UnitID]bool {
+		units := map[lang.UnitID]bool{{"calc", "TestOk"}: true}
 		for i := range n {
-			units[[2]string{"calc", fmt.Sprintf("Test%02d", i)}] = false
+			units[lang.UnitID{"calc", fmt.Sprintf("Test%02d", i)}] = false
 		}
 		return units
 	}
@@ -35,7 +35,7 @@ func TestRefactorBreaksTestsNamesThem(t *testing.T) {
 		reason string
 		cause  string // refactor-breaks-tests if empty
 	}{
-		{"two fail", State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestB"}: false, {"calc", "TestA"}: false, {"calc", "TestOk"}: true}},
+		{"two fail", State{Result: lang.Red, Units: map[lang.UnitID]bool{{"calc", "TestB"}: false, {"calc", "TestA"}: false, {"calc", "TestOk"}: true}},
 			"after this edit calc TestA, calc TestB fail: a refactor must keep them passing", ""},
 		{"as many as listed", State{Result: lang.Red, Units: failing(MaxListed)},
 			"after this edit " + tests(MaxListed) + " fail: a refactor must keep them passing", ""},
@@ -43,7 +43,7 @@ func TestRefactorBreaksTestsNamesThem(t *testing.T) {
 			"after this edit " + tests(MaxListed) + " and 1 more fail: a refactor must keep them passing", ""},
 		{"timeout, no unit", State{Result: lang.Amber, Cause: "timeout"},
 			"after this edit the tests are not green (amber/timeout): a refactor must keep them passing", ""},
-		{"a package does not build", State{Result: lang.Amber, Cause: "compile-error", Units: map[[2]string]bool{{"calc", ""}: false}},
+		{"a package does not build", State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"calc", ""}: false}},
 			"", "amber"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

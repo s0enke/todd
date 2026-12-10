@@ -133,7 +133,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 		{"hangs", lang.Amber, lang.Amber, "timeout", "timeout"},
 	} {
 		calls := 0
-		r, cause, _, _ := RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+		r, cause, _, _ := RerunTimeout(func() (lang.Result, string, map[lang.UnitID]bool, string) {
 			calls++
 			if calls == 1 {
 				return lang.Amber, "timeout", nil, ""
@@ -146,7 +146,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 	}
 
 	calls := 0
-	if r, _, _, _ := RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+	if r, _, _, _ := RerunTimeout(func() (lang.Result, string, map[lang.UnitID]bool, string) {
 		calls++
 		return lang.Red, "", nil, ""
 	}); r != lang.Red || calls != 1 {
@@ -160,7 +160,7 @@ func TestTimeoutRunsAgainAlone(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			first := true
-			RerunTimeout(func() (lang.Result, string, map[[2]string]bool, string) {
+			RerunTimeout(func() (lang.Result, string, map[lang.UnitID]bool, string) {
 				n := running.Add(1)
 				defer running.Add(-1)
 				if !first && n > most.Load() {

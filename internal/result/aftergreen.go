@@ -35,7 +35,7 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
 	units := affectedUnits(l, c, root, shadow)
 	_, ran, timedOut, failed := runner.CoverageRun(l, c, root, files, units, units == nil)
-	s.Units = map[[2]string]bool{}
+	s.Units = map[lang.UnitID]bool{}
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
@@ -59,7 +59,7 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		// re-runs the failed units plainly, as coverageResult does.
 		var r lang.Result
 		var cause string
-		var results map[[2]string]bool
+		var results map[lang.UnitID]bool
 		r, cause, results, problem = settle(l, c, root, files, shadow, ran)
 		s.Units = results
 		runs = append(runs, judge.Run{Result: r, Cause: cause})

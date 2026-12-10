@@ -12,22 +12,22 @@ import (
 // tests stop building (they named what it deleted). Anything else that
 // breaks a passing test is denied as before.
 func TestRemovalOnRed(t *testing.T) {
-	before := State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestRed"}: false, {"calc", "TestB"}: true, {"calc", "TestA"}: true, {"calc", "TestOk"}: true, {"geo", "TestG"}: true}}
-	broken := map[[2]string]bool{{"calc", "TestRed"}: false, {"calc", "TestB"}: false, {"calc", "TestA"}: false, {"calc", "TestOk"}: true}
-	ran := map[[2]string]bool{{"calc", "TestA"}: true, {"calc", "TestB"}: true}
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"calc", "TestRed"}: false, {"calc", "TestB"}: true, {"calc", "TestA"}: true, {"calc", "TestOk"}: true, {"geo", "TestG"}: true}}
+	broken := map[lang.UnitID]bool{{"calc", "TestRed"}: false, {"calc", "TestB"}: false, {"calc", "TestA"}: false, {"calc", "TestOk"}: true}
+	ran := map[lang.UnitID]bool{{"calc", "TestA"}: true, {"calc", "TestB"}: true}
 	breaks := final(Denied("breaks-passing-test", "this edit breaks TestA, TestB, which passed before it: if intended, change TestA, TestB first so it expects the new behaviour"))
-	unbuilt := map[[2]string]bool{{"calc", "TestRed"}: false, {"geo", ""}: false}
+	unbuilt := map[lang.UnitID]bool{{"calc", "TestRed"}: false, {"geo", ""}: false}
 	for name, tc := range map[string]struct {
 		before, after State
 		want          Outcome
 	}{
 		"broken tests that ran it": {before, State{Result: lang.Red, Units: broken, Deletion: true, RanDeleted: ran},
 			final(Verdict{Verdict: "allow", Cause: "removal", After: "red", Reason: "Removal: calc TestA, calc TestB went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."})},
-		"a broken test that ran none": {before, State{Result: lang.Red, Units: broken, Deletion: true, RanDeleted: map[[2]string]bool{{"calc", "TestA"}: true}}, breaks},
+		"a broken test that ran none": {before, State{Result: lang.Red, Units: broken, Deletion: true, RanDeleted: map[lang.UnitID]bool{{"calc", "TestA"}: true}}, breaks},
 		"more than a deletion":        {before, State{Result: lang.Red, Units: broken, RanDeleted: ran}, breaks},
-		"tests that stop building": {State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestRed"}: false, {"calc", "TestOk"}: true, {"geo", ""}: false, {"geo", "TestG"}: true}}, State{Result: lang.Amber, Cause: "compile-error", Units: unbuilt, Deletion: true},
+		"tests that stop building": {State{Result: lang.Red, Units: map[lang.UnitID]bool{{"calc", "TestRed"}: false, {"calc", "TestOk"}: true, {"geo", ""}: false, {"geo", "TestG"}: true}}, State{Result: lang.Amber, Cause: "compile-error", Units: unbuilt, Deletion: true},
 			final(Verdict{Verdict: "allow", Cause: "removal", After: "amber/compile-error", Reason: "Removal: geo TestG went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."})},
-		"a broken test with no result before": {before, State{Result: lang.Red, Units: map[[2]string]bool{{"calc", "TestNew"}: false}, Deletion: true, RanDeleted: map[[2]string]bool{{"calc", "TestNew"}: true}},
+		"a broken test with no result before": {before, State{Result: lang.Red, Units: map[lang.UnitID]bool{{"calc", "TestNew"}: false}, Deletion: true, RanDeleted: map[lang.UnitID]bool{{"calc", "TestNew"}: true}},
 			Outcome{Next: RunBeforeFailed}},
 	} {
 		t.Run(name, func(t *testing.T) {

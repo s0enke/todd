@@ -54,10 +54,10 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 		return out, ""
 	}
 	var all []lang.Unit
-	seen := map[[2]string]bool{}
+	seen := map[lang.UnitID]bool{}
 	for _, m := range mutants {
 		for _, u := range units(m) {
-			if k := [2]string{u.Package, u.Test}; !seen[k] {
+			if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 				seen[k] = true
 				all = append(all, u)
 			}
@@ -198,7 +198,7 @@ func Confirming(l lang.Language, c runner.Config, root string, files map[string]
 // UnitOf is the unit that detected each mutant in by (DetectedBy's), as
 // a run takes it; none if it can't be told, so lost.FirstConfirmed keeps the
 // catch.
-func UnitOf(by map[lang.Mutant][2]string) func(lang.Mutant) []lang.Unit {
+func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 	return func(m lang.Mutant) []lang.Unit {
 		u, ok := by[m]
 		if !ok {
@@ -632,7 +632,7 @@ func SurvivingAllTests(l lang.Language, c runner.Config, root string, files map[
 
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
-func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	cov, problem := runner.UnitsMap(l, c, root, files)
 	if problem != "" {
 		return nil, nil, problem
@@ -646,7 +646,7 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 // code and test id. A mutant that survives a run records every unit that
 // ran it; a run that detects it or times out records nothing. A
 // confirmation run (Q89) reads nothing.
-func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(c).Production(test)
@@ -711,14 +711,14 @@ func unitIDs(l lang.Language, ider testIDer, root string, cov lang.CoverageMap, 
 
 // detectedIn is DetectedIn with each mutant's own coverage map, covOf(i)
 // for mutants[i] (#658).
-func detectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, string) {
+func detectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	left, by, _, problem := detectedPlanned(l, c, root, files, mutants, covOf)
 	return left, by, problem
 }
 
 // detectedPlanned is detectedIn with each mutant's full plan: the units
 // that met it, the killer's hint aside (#920).
-func detectedPlanned(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant][2]string, []covcache.Plan, string) {
+func detectedPlanned(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, []covcache.Plan, string) {
 	c.FirstFailure = true                 // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
 	// before the runs: parses are not safe for parallel use; fulls without
@@ -729,7 +729,7 @@ func detectedPlanned(l lang.Language, c runner.Config, root string, files map[st
 	}
 	survives := make([]bool, len(mutants))
 	problems := make([]string, len(mutants))
-	detected := make([][2]string, len(mutants)) // by its first failing unit; zero if none can be told
+	detected := make([]lang.UnitID, len(mutants)) // by its first failing unit; zero if none can be told
 	took := make([]time.Duration, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
 	runner.Parallel(len(mutants), limit, func(i int) {
@@ -743,7 +743,7 @@ func detectedPlanned(l lang.Language, c runner.Config, root string, files map[st
 		survives[i], detected[i], problems[i] = runMutant(l, c, root, files, mutants[i], p, fulls[i])
 	})
 	var left []lang.Mutant
-	by := map[lang.Mutant][2]string{}
+	by := map[lang.Mutant]lang.UnitID{}
 	for i, m := range mutants {
 		if problems[i] != "" {
 			return nil, nil, nil, problems[i]
@@ -754,7 +754,7 @@ func detectedPlanned(l lang.Language, c runner.Config, root string, files map[st
 		if survives[i] {
 			left = append(left, m)
 		}
-		if detected[i] == ([2]string{}) {
+		if detected[i] == (lang.UnitID{}) {
 			delete(killers, m.ID)
 		} else {
 			killers[m.ID], by[m] = detected[i], detected[i]
@@ -783,10 +783,10 @@ func applied(root string, files map[string]string, m lang.Mutant) (string, strin
 // runMutant runs mutant m on files as plan p says; full is p without the
 // hint. It says whether m survived and the unit that detected it, where
 // one can be told.
-func runMutant(l lang.Language, c runner.Config, root string, files map[string]string, m lang.Mutant, p, full covcache.Plan) (survived bool, detector [2]string, problem string) {
+func runMutant(l lang.Language, c runner.Config, root string, files map[string]string, m lang.Mutant, p, full covcache.Plan) (survived bool, detector lang.UnitID, problem string) {
 	mutated, problem := applied(root, files, m)
 	if problem != "" {
-		return false, [2]string{}, problem
+		return false, lang.UnitID{}, problem
 	}
 	set := maps.Clone(files)
 	set[filepath.Clean(m.File)] = mutated
@@ -814,7 +814,7 @@ func MutantResult(problems []string, i int, l lang.Language, c runner.Config, ro
 		c.LogLine("store hit", "store", "mutant", "file", m.File, "mutant", m.ID)
 		return o.Result
 	}
-	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[[2]string]bool, string) {
+	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
 		return runner.UnitsRun(l, c, root, set, units(m))
 	})
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}

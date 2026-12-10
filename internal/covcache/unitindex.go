@@ -14,17 +14,17 @@ type unitIndex struct {
 	units  []lang.Unit
 	failed []int                    // the units that failed: they cover every line
 	ran    map[string]map[int][]int // clean file -> line -> the units that ran it
-	named  map[[2]string][]int      // package, test -> the units of that name
+	named  map[lang.UnitID][]int    // package, test -> the units of that name
 }
 
 // indexOf indexes units.
 func indexOf(units []lang.Unit) unitIndex {
-	x := unitIndex{units: units, ran: map[string]map[int][]int{}, named: map[[2]string][]int{}}
+	x := unitIndex{units: units, ran: map[string]map[int][]int{}, named: map[lang.UnitID][]int{}}
 	for i, u := range units {
 		if u.Failed {
 			x.failed = append(x.failed, i)
 		}
-		k := [2]string{u.Package, u.Test}
+		k := lang.UnitID{u.Package, u.Test}
 		x.named[k] = append(x.named[k], i)
 		for _, b := range u.Ran {
 			f := filepath.Clean(b.File)
@@ -48,7 +48,7 @@ func (x unitIndex) covering(file string, n int) []lang.Unit {
 func (x unitIndex) called(tests []lang.Unit) []lang.Unit {
 	var at [][]int
 	for _, t := range tests {
-		at = append(at, x.named[[2]string{t.Package, t.Test}])
+		at = append(at, x.named[lang.UnitID{t.Package, t.Test}])
 	}
 	return x.of(at...)
 }

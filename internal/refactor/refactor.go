@@ -68,7 +68,7 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 
 // passedTests are the names of the units that pass: a test unknown or
 // broken after the edit detects nothing, it fails on every mutant.
-func passedTests(units map[[2]string]bool) []string {
+func passedTests(units map[lang.UnitID]bool) []string {
 	var passed []string
 	for u, ok := range units {
 		if ok {
@@ -313,7 +313,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 			missed, problem = mutation.PassTwo(missed, l, c, root, after)
 		}
 	}
-	var by map[lang.Mutant][2]string
+	var by map[lang.Mutant]lang.UnitID
 	var before lang.CoverageMap
 	if problem == "" {
 		before, problem = runner.UnitsMap(l, c, root, sources)

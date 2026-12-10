@@ -13,16 +13,16 @@ import (
 // Outcome is a test run's result.
 type Outcome struct {
 	Result lang.Result
-	Cause  string             // why amber, or red from no unit, as the adapter's code
-	Units  map[[2]string]bool // whether each unit (package, test) passed
+	Cause  string               // why amber, or red from no unit, as the adapter's code
+	Units  map[lang.UnitID]bool // whether each unit (package, test) passed
 }
 
 // entry is an Outcome as stored: JSON has no array map keys.
 type entry struct {
 	Result lang.Result
 	Cause  string
-	Passed [][2]string
-	Failed [][2]string
+	Passed []lang.UnitID
+	Failed []lang.UnitID
 }
 
 // Store keeps outcomes by run key in Go's build cache format: safe across
@@ -62,7 +62,7 @@ func (s *Store) Get(key [32]byte) (Outcome, bool) {
 	if err != nil || json.Unmarshal(b, &e) != nil {
 		return Outcome{}, false
 	}
-	o := Outcome{Result: e.Result, Cause: e.Cause, Units: map[[2]string]bool{}}
+	o := Outcome{Result: e.Result, Cause: e.Cause, Units: map[lang.UnitID]bool{}}
 	for _, u := range e.Passed {
 		o.Units[u] = true
 	}

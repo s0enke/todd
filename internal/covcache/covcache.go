@@ -154,16 +154,16 @@ func SaveHead(root string, c Cache) error {
 // LoadKillers reads the unit (package, test) that last detected each
 // mutant, by the mutant's ID (#230, #231, Q68); none if there is no store
 // or it cannot be read.
-func LoadKillers(root string) map[string][2]string {
-	m, ok := Read[map[string][2]string](root, "killers.json")
+func LoadKillers(root string) map[string]lang.UnitID {
+	m, ok := Read[map[string]lang.UnitID](root, "killers.json")
 	if !ok {
-		return map[string][2]string{}
+		return map[string]lang.UnitID{}
 	}
 	return m
 }
 
 // SaveKillers writes m as the units that last detected each mutant.
-func SaveKillers(root string, m map[string][2]string) error {
+func SaveKillers(root string, m map[string]lang.UnitID) error {
 	return Write(root, "killers.json", m)
 }
 
@@ -237,18 +237,18 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		return nil, nil, true
 	}
 	by = map[string]int{}
-	seen := map[[2]string]bool{}
+	seen := map[lang.UnitID]bool{}
 	add := func(u lang.Unit, cause string) {
-		if k := [2]string{u.Package, u.Test}; !seen[k] {
+		if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 			seen[k] = true
 			by[cause]++
 		}
 		stale = append(stale, u)
 	}
-	known := map[[2]string]bool{}
+	known := map[lang.UnitID]bool{}
 	for _, u := range c.Map.Units {
-		known[[2]string{u.Package, u.Test}] = true
-		if test, _, _ := strings.Cut(u.Test, "/"); test != u.Test && tests[[2]string{u.Package, test}] {
+		known[lang.UnitID{u.Package, u.Test}] = true
+		if test, _, _ := strings.Cut(u.Test, "/"); test != u.Test && tests[lang.UnitID{u.Package, test}] {
 			continue // a data set: its changed test re-runs it (#156)
 		}
 		switch {
@@ -257,7 +257,7 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			add(u, "by_func")
 		case ranIn(u.Ran, dirs):
 			add(u, "by_dir")
-		case tests[[2]string{u.Package, u.Test}]:
+		case tests[lang.UnitID{u.Package, u.Test}]:
 			add(u, "by_test")
 		}
 	}
@@ -303,7 +303,7 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 // the package dirs changed outside function bodies, the changed bodies
 // (in the cached tree's lines), and the changed tests by package and name;
 // all: rebuild the map.
-func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[[2]string]bool, all bool) {
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -311,7 +311,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[[2]string]bool{}
+	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -344,7 +344,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
 				for name, src := range nt.Tests {
 					if wt.Tests[name] != src {
-						tests[[2]string{pkg, name}] = true
+						tests[lang.UnitID{pkg, name}] = true
 					}
 				}
 			} else {
@@ -442,18 +442,18 @@ func imported(files map[string]TestFile, p string) map[string]bool {
 // (Q90): a test moved to another file of its package is not gone.
 // ponytail: a file in no package names package "": StaleThrough rebuilds the map.
 func Gone(c Cache, now Tree) []lang.Unit {
-	has := map[[2]string]bool{}
+	has := map[lang.UnitID]bool{}
 	for p, f := range now.Tests {
 		pkg, _ := packageOf(c.Map.Packages, p)
 		for name := range f.Tests {
-			has[[2]string{pkg, name}] = true
+			has[lang.UnitID{pkg, name}] = true
 		}
 	}
 	var gone []lang.Unit
 	for p, f := range c.Tree.Tests {
 		pkg, _ := packageOf(c.Map.Packages, p)
 		for name := range f.Tests {
-			if !has[[2]string{pkg, name}] {
+			if !has[lang.UnitID{pkg, name}] {
 				gone = append(gone, lang.Unit{Package: pkg, Test: name})
 			}
 		}
@@ -666,13 +666,13 @@ func Moved(m lang.CoverageMap, was, is Tree) lang.CoverageMap {
 // and in place of all units of the packages re-run whole. The embedded
 // files are rerun's: a re-run lists those of every package (#863).
 func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
-	fresh := map[[2]string]bool{}
+	fresh := map[lang.UnitID]bool{}
 	for _, u := range rerun.Units {
-		fresh[[2]string{u.Package, u.Test}] = true
+		fresh[lang.UnitID{u.Package, u.Test}] = true
 	}
 	m := lang.CoverageMap{Unseen: rerun.Unseen, Packages: map[string]string{}}
 	for _, u := range old.Units {
-		if !fresh[[2]string{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
+		if !fresh[lang.UnitID{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)
 			m.Packages[u.Package] = old.Packages[u.Package] // a package with units stays (#821)
 		}

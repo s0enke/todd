@@ -95,14 +95,14 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	maps.Copy(edit, files)
 	maps.Copy(edit, touch)
 	// count is a run's result without the pre-existing failures (#561).
-	count := func(r lang.Result, cause string, units map[[2]string]bool) (lang.Result, string) {
+	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string) {
 		m, _ := base.Map(root) // none: every failure counts
 		return settledRun(r, cause, units, base.Counted(m.Map, dirty, base.Touched(root, since, m, edit), units), rerunIn(l, c, shadow))
 	}
 	var stdout []byte
 	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, dirty)
 	runner.LogFailures(l, c.Exec, stdout)
-	s.Dirty = map[[2]string]bool{}
+	s.Dirty = map[lang.UnitID]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true
 	}
@@ -131,7 +131,7 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	case affected:
 		var r lang.Result
 		var cause string
-		var results map[[2]string]bool
+		var results map[lang.UnitID]bool
 		r, cause, results, problem = coverageResult(l, c, root, files, shadow, units)
 		r, cause = count(r, cause, results)
 		maps.Copy(s.Units, results)
@@ -139,7 +139,7 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	default:
 		var r lang.Result
 		var cause string
-		var results map[[2]string]bool
+		var results map[lang.UnitID]bool
 		r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, units)
 		if units != nil && cause == "zero-tests" {
 			// None of them is left, e.g. a package's last test deleted (#277):
@@ -163,7 +163,7 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 // failed units run again plainly for the result, as a panic (amber) reads
 // as a failure; if none of units ran (or none at all), every test runs
 // (#277).
-func coverageResult(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
+func coverageResult(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	_, ran, timedOut, problem := runner.CoverageRun(l, c, root, files, units, units == nil)
 	switch {
 	case timedOut:
@@ -181,11 +181,11 @@ func coverageResult(l lang.Language, c runner.Config, root string, files map[str
 // settle is a coverage run's result from the units it ran: the result of
 // each, green if none failed, else the failed units re-run plainly, since a
 // unit can fail under coverage yet pass plainly (#118).
-func settle(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, ran []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
-	results = map[[2]string]bool{}
+func settle(l lang.Language, c runner.Config, root string, files map[string]string, shadow string, ran []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
+	results = map[lang.UnitID]bool{}
 	var failed []lang.Unit
 	for _, u := range ran {
-		results[[2]string{u.Package, u.Test}] = !u.Failed
+		results[lang.UnitID{u.Package, u.Test}] = !u.Failed
 		if u.Failed {
 			failed = append(failed, u)
 		}
@@ -193,7 +193,7 @@ func settle(l lang.Language, c runner.Config, root string, files map[string]stri
 	if len(failed) == 0 {
 		return lang.Green, "", results, ""
 	}
-	var rerun map[[2]string]bool
+	var rerun map[lang.UnitID]bool
 	r, cause, rerun, _, problem = runner.UnitsIn(l, c, root, files, shadow, failed)
 	maps.Copy(results, rerun) // the plain result is a unit's truth (#118)
 	return r, cause, results, problem
@@ -307,7 +307,7 @@ func helpersRun(l lang.Language, c runner.Config, root string, b cycle.Base, fil
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := base.Map(root)          // none: StaleThrough says all
+	head, _ := base.Map(root)             // none: StaleThrough says all
 	now, _ := mapTree(l, c, root, shadow) // ShadowWith just read each file of it
 	// an unseen file through standing lines (#920)
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(l, c, root, files))

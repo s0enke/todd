@@ -46,8 +46,8 @@ func TestRedEditOneCoverageRun(t *testing.T) {
 			if got := runs(t, log); problem != "" || s.Result != c.result || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q, runs %v; want %v, runs %v", s.Result, problem, got, c.result, c.runs)
 			}
-			add := [2]string{".", "test_add"}
-			before := judge.State{Result: lang.Red, Units: map[[2]string]bool{add: true}}
+			add := lang.UnitID{".", "test_add"}
+			before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{add: true}}
 			if o := judge.Transition(lang.Production, before, s); c.breaksIt && (s.Units[add] || o.Verdict.Cause != "breaks-passing-test") {
 				t.Errorf("units %v, verdict %q; want test_add failed, breaks-passing-test", s.Units, o.Verdict.Cause)
 			}

@@ -46,8 +46,8 @@ func skipBaseConfig() runner.Config {
 
 var (
 	subtracts  = map[string]string{"calc.toy": "add() {\n\techo $(($1 - $2))\n}\n"}
-	addFails   = judge.State{Result: lang.Red, Units: map[[2]string]bool{{".", "test_add"}: false}}
-	addPasses  = judge.State{Result: lang.Green, Units: map[[2]string]bool{{".", "test_add"}: true}}
+	addFails   = judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_add"}: false}}
+	addPasses  = judge.State{Result: lang.Green, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 	wantBroken = "test_add passed before the edits to calc.toy, more.toy: if intended, change test_add first so it expects the new behaviour"
 )
 
@@ -199,7 +199,7 @@ func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 
 	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
 	_, _, now, _, problem := runner.UnitsIn(storedToy{}, c, root, nil, root, []lang.Unit{{Package: ".", Test: "test_add"}})
-	if problem != "" || now[[2]string{".", "test_add"}] {
+	if problem != "" || now[lang.UnitID{".", "test_add"}] {
 		t.Errorf("test_add now: %v, %q; want it run and failing", now, problem)
 	}
 }
@@ -208,7 +208,7 @@ func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 // removal's (#1000), no test broken since the skip base (#606).
 func TestRemovalsUnitIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
-	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
+	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
 	if v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
 		t.Errorf("got %+v; want none broken", v)
@@ -219,7 +219,7 @@ func TestRemovalsUnitIsNotBrokenSinceSkipBase(t *testing.T) {
 // since the skip base (#606).
 func TestRanChangedLinesWithoutRemovalIsJudgedSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
-	edit := judge.State{Result: lang.Red, Units: addFails.Units, RanDeleted: map[[2]string]bool{{".", "test_add"}: true}}
+	edit := judge.State{Result: lang.Red, Units: addFails.Units, RanDeleted: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
 	if _, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, edit); !ok {
 		t.Error("test_add not broken since the skip base")
@@ -230,7 +230,7 @@ func TestRanChangedLinesWithoutRemovalIsJudgedSinceSkipBase(t *testing.T) {
 // judged since the skip base (#606).
 func TestRemovalBreakingAnotherUnitIsJudgedSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
-	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[[2]string]bool{}}
+	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[lang.UnitID]bool{}}
 
 	if _, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, removal); !ok {
 		t.Error("test_add not broken since the skip base")
@@ -241,7 +241,7 @@ func TestRemovalBreakingAnotherUnitIsJudgedSinceSkipBase(t *testing.T) {
 // (#1000), no test broken since the skip base (#606).
 func TestRemovalsUnbuiltPackageIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
-	removal := judge.State{Result: lang.Red, Units: map[[2]string]bool{{".", ""}: false}, Deletion: true, RanDeleted: map[[2]string]bool{}}
+	removal := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", ""}: false}, Deletion: true, RanDeleted: map[lang.UnitID]bool{}}
 
 	if v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
 		t.Errorf("got %+v; want none broken", v)

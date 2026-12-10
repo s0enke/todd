@@ -10,8 +10,8 @@ import (
 // package's counted units pass again without them; when they do not, the
 // package fails outside its tests: red package-failed (#1218).
 func TestSettledRun(t *testing.T) {
-	units := map[[2]string]bool{{"a", "TestOld"}: false, {"a", "TestNew"}: true}
-	counted := map[[2]string]bool{{"a", "TestNew"}: true}
+	units := map[lang.UnitID]bool{{"a", "TestOld"}: false, {"a", "TestNew"}: true}
+	counted := map[lang.UnitID]bool{{"a", "TestNew"}: true}
 	for _, c := range []struct {
 		name  string
 		again lang.Result
@@ -43,11 +43,11 @@ func TestSettledRun(t *testing.T) {
 func TestSettledRunNoRerun(t *testing.T) {
 	for _, c := range []struct {
 		name           string
-		units, counted map[[2]string]bool
+		units, counted map[lang.UnitID]bool
 		want           lang.Result
 	}{
-		{"red stays", map[[2]string]bool{{"a", "TestOld"}: false, {"a", "TestNew"}: false}, map[[2]string]bool{{"a", "TestNew"}: false}, lang.Red},
-		{"no counted unit", map[[2]string]bool{{"a", "TestOld"}: false}, map[[2]string]bool{}, lang.Green},
+		{"red stays", map[lang.UnitID]bool{{"a", "TestOld"}: false, {"a", "TestNew"}: false}, map[lang.UnitID]bool{{"a", "TestNew"}: false}, lang.Red},
+		{"no counted unit", map[lang.UnitID]bool{{"a", "TestOld"}: false}, map[lang.UnitID]bool{}, lang.Green},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r, _ := settledRun(lang.Red, "", c.units, c.counted, func([]lang.Unit) lang.Result {

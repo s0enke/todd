@@ -6,6 +6,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // A cache file that cannot be created is an error: here the cache dir is
@@ -20,7 +22,7 @@ func TestSaveCannotCreate(t *testing.T) {
 	}
 	t.Setenv("XDG_CACHE_HOME", cache)
 
-	err := SaveKillers(t.TempDir(), map[string][2]string{})
+	err := SaveKillers(t.TempDir(), map[string]lang.UnitID{})
 
 	if !errors.Is(err, syscall.ENAMETOOLONG) {
 		t.Errorf("got %v, want the path too long", err)

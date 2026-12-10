@@ -17,8 +17,8 @@ import (
 func TestTransitionRerunsBefore(t *testing.T) {
 	after := judge.State{
 		Result: lang.Red,
-		Units:  map[[2]string]bool{{".", "test_new"}: false, {".", "test_other"}: false},
-		Dirty:  map[[2]string]bool{{".", "test_new"}: true},
+		Units:  map[lang.UnitID]bool{{".", "test_new"}: false, {".", "test_other"}: false},
+		Dirty:  map[lang.UnitID]bool{{".", "test_new"}: true},
 	}
 	for _, tc := range []struct {
 		name  string

@@ -45,7 +45,7 @@ func TestRunAloneTimesOutOnce(t *testing.T) {
 		{"confirmation", true, "timeout", 1},
 	} {
 		calls := 0
-		r, _, _, _ := Config{Confirm: tc.confirm}.RunAlone(func() (lang.Result, string, map[[2]string]bool, string) {
+		r, _, _, _ := Config{Confirm: tc.confirm}.RunAlone(func() (lang.Result, string, map[lang.UnitID]bool, string) {
 			calls++
 			if calls == 1 {
 				return lang.Amber, tc.first, nil, ""

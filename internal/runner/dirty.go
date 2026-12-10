@@ -15,8 +15,8 @@ import (
 // run of all of them would. A green or red run stores each name's units,
 // none for a name that matched nothing, and each test's result, as a
 // units run does. stdout is the run's: none if nothing ran.
-func Dirty(l lang.Language, c Config, files map[string]string, shadow string, names []string) (r lang.Result, cause string, units map[[2]string]bool, stdout []byte) {
-	r, cause, units = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[[2]string]bool) {
+func Dirty(l lang.Language, c Config, files map[string]string, shadow string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, stdout []byte) {
+	r, cause, units = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
 		stdout, _, _, _ = c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
 		res, cse := l.Parse(stdout)
 		return res, cse, l.UnitResults(stdout)
@@ -28,9 +28,9 @@ func Dirty(l lang.Language, c Config, files map[string]string, shadow string, na
 // through run, which must run them so every package builds, and stores each
 // name's units and each test's result (Q88, #595, #1040). run is not called
 // when each name has a stored result.
-func runNamed(c Config, files map[string]string, names []string, run func(rest []string) (lang.Result, string, map[[2]string]bool)) (lang.Result, string, map[[2]string]bool) {
+func runNamed(c Config, files map[string]string, names []string, run func(rest []string) (lang.Result, string, map[lang.UnitID]bool)) (lang.Result, string, map[lang.UnitID]bool) {
 	store := c.Outcomes.Start(c)
-	known := map[[2]string]bool{}
+	known := map[lang.UnitID]bool{}
 	var rest []string
 	for _, n := range names {
 		o, ok := store.Get(files, namedCommand(n))
@@ -71,8 +71,8 @@ func namedCommand(name string) outcomes.Command {
 }
 
 // ofName are the units of results that a run of the test name gave.
-func ofName(results map[[2]string]bool, name string) map[[2]string]bool {
-	own := map[[2]string]bool{}
+func ofName(results map[lang.UnitID]bool, name string) map[lang.UnitID]bool {
+	own := map[lang.UnitID]bool{}
 	for u, passed := range results {
 		if u[1] == name || strings.HasPrefix(u[1], name+"/") {
 			own[u] = passed

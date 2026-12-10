@@ -133,7 +133,7 @@ func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	}
 	_ = xml.Unmarshal(files["cov/index.xml"], &index)
 	root := strings.TrimSpace(string(files["root"]))
-	ran := map[[2]string][]lang.Block{}
+	ran := map[lang.UnitID][]lang.Block{}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		var cov struct {
 			File struct {
@@ -152,7 +152,7 @@ func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 		for _, l := range cov.File.Lines {
 			for _, c := range l.Covered {
 				class, test, _ := strings.Cut(c.By, ":")
-				ran[[2]string{class, test}] = append(ran[[2]string{class, test}], lang.Block{File: file, From: l.Nr, To: l.Nr})
+				ran[lang.UnitID{class, test}] = append(ran[lang.UnitID{class, test}], lang.Block{File: file, From: l.Nr, To: l.Nr})
 			}
 		}
 	}
@@ -167,13 +167,13 @@ func (p PHP) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	}
 	_ = xml.Unmarshal(files["junit.xml"], &report) // no report: no packages
 	m := lang.CoverageMap{Packages: map[string]string{}}
-	took := map[[2]string]time.Duration{}
+	took := map[lang.UnitID]time.Duration{}
 	for _, c := range report.Cases {
 		m.Packages[c.Class] = strings.TrimPrefix(c.File, root+"/")
 		method, _, _ := strings.Cut(c.Name, " with data set ")
-		took[[2]string{c.Class, method}] += time.Duration(c.Time * float64(time.Second))
+		took[lang.UnitID{c.Class, method}] += time.Duration(c.Time * float64(time.Second))
 	}
-	for _, k := range slices.SortedFunc(maps.Keys(results), func(a, b [2]string) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
+	for _, k := range slices.SortedFunc(maps.Keys(results), func(a, b lang.UnitID) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) }) {
 		m.Units = append(m.Units, lang.Unit{Package: k[0], Test: k[1], Ran: ran[k], Failed: !results[k], Elapsed: took[k]})
 	}
 	return m, nil
@@ -184,7 +184,7 @@ func (PHP) Parse(stdout []byte) (lang.Result, string) { return parse(stdout) }
 // UnitResults: a unit is a test method by its class, as Xdebug's coverage
 // names it; a failure or an error fails it. Each data set is a test case of
 // its own, named after the method; a failing one fails the method (Q79).
-func (PHP) UnitResults(junit []byte) map[[2]string]bool {
+func (PHP) UnitResults(junit []byte) map[lang.UnitID]bool {
 	var report struct {
 		Cases []struct {
 			Name   string    `xml:"name,attr"`
@@ -194,10 +194,10 @@ func (PHP) UnitResults(junit []byte) map[[2]string]bool {
 		} `xml:"testsuite>testcase"`
 	}
 	_ = xml.Unmarshal(junit, &report) // no report: no units
-	units := map[[2]string]bool{}
+	units := map[lang.UnitID]bool{}
 	for _, c := range report.Cases {
 		method, _, _ := strings.Cut(c.Name, " with data set ")
-		k := [2]string{c.Class, method}
+		k := lang.UnitID{c.Class, method}
 		passed, seen := units[k]
 		units[k] = (passed || !seen) && c.Failed == nil && c.Error == nil
 	}

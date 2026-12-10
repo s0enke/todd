@@ -19,7 +19,7 @@ func FullPlans(l lang.Language, c runner.Config, root string, files map[string]s
 // plansOf plans each of mutants against the covering tests of its
 // statement's line (Q102, #852), with killers' hint and without (fulls);
 // dropped: nothing uses its line, so it neither runs nor survives.
-func plansOf(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap, killers map[string][2]string) (plans, fulls []covcache.Plan, dropped []bool, problem string) {
+func plansOf(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap, killers map[string]lang.UnitID) (plans, fulls []covcache.Plan, dropped []bool, problem string) {
 	ats := make([]lang.Mutant, len(mutants))
 	lines := make([]lang.Line, len(mutants))
 	for i, m := range mutants {
@@ -34,7 +34,7 @@ func plansOf(l lang.Language, c runner.Config, root string, files map[string]str
 			return nil, nil, nil, "todd could not tell which lines stand for " + m.File + " (" + err.Error() + ")"
 		}
 		dropped[i] = ignored[lines[i]]
-		plans[i], fulls[i] = covcache.PlanAgainst(covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covering[lines[i]], [2]string{})
+		plans[i], fulls[i] = covcache.PlanAgainst(covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covering[lines[i]], lang.UnitID{})
 	}
 	return plans, fulls, dropped, ""
 }

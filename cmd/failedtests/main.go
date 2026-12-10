@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
 func main() {
@@ -23,11 +25,11 @@ type event struct {
 // failed prints to w the output of each test (or package, with no test)
 // of stream r whose Action is fail; a line that does not decode ends it.
 func failed(r io.Reader, w io.Writer) {
-	outputs := map[[2]string][]string{}
+	outputs := map[lang.UnitID][]string{}
 	d := json.NewDecoder(r)
 	var e event
 	for d.Decode(&e) == nil {
-		k := [2]string{e.Package, e.Test}
+		k := lang.UnitID{e.Package, e.Test}
 		switch e.Action {
 		case "output":
 			outputs[k] = append(outputs[k], e.Output)

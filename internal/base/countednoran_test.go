@@ -11,7 +11,7 @@ import (
 // running everything, as covcache's rule has it: any touched file touches it.
 func TestCountedFailedWithoutRan(t *testing.T) {
 	m := lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_panics", Failed: true}}}
-	now := map[[2]string]bool{{".", "test_panics"}: false}
+	now := map[lang.UnitID]bool{{".", "test_panics"}: false}
 
 	if got := Counted(m, nil, map[string]bool{"calc.toy": true}, now); !maps.Equal(got, now) {
 		t.Errorf("Counted = %v, want %v", got, now)

@@ -12,7 +12,7 @@ import (
 // that never ran a deleted line names that test. Where no deletion could
 // be judged, the deny is as before.
 func TestRemovalHint(t *testing.T) {
-	broken := map[[2]string]bool{{"calc", "TestB"}: false, {"calc", "TestA"}: false, {"calc", "TestOk"}: true}
+	broken := map[lang.UnitID]bool{{"calc", "TestB"}: false, {"calc", "TestA"}: false, {"calc", "TestOk"}: true}
 	for name, tc := range map[string]struct {
 		after  State
 		reason string
@@ -21,7 +21,7 @@ func TestRemovalHint(t *testing.T) {
 			"after this edit calc TestA, calc TestB fail: a refactor must keep them passing. Removing a feature? Make this edit only delete, then delete the tests that go red."},
 		"not judged": {State{Result: lang.Red, Units: broken},
 			"after this edit calc TestA, calc TestB fail: a refactor must keep them passing"},
-		"tests that never ran a deleted line": {State{Result: lang.Red, Units: broken, RemovalJudged: true, Deletion: true, RanDeleted: map[[2]string]bool{}},
+		"tests that never ran a deleted line": {State{Result: lang.Red, Units: broken, RemovalJudged: true, Deletion: true, RanDeleted: map[lang.UnitID]bool{}},
 			"after this edit calc TestA, calc TestB fail: a refactor must keep them passing. calc TestA, calc TestB broke but never ran the deleted lines: this edit does more than remove."},
 	} {
 		t.Run(name, func(t *testing.T) {

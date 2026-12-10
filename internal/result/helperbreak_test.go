@@ -34,13 +34,13 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 		edit   string
 		mapped bool
 		result lang.Result
-		units  map[[2]string]bool
+		units  map[lang.UnitID]bool
 	}{
-		{"a helper changed", helpersThree, true, lang.Red, map[[2]string]bool{{".", "test_two"}: true, {".", "test_four"}: false}},
-		{"a helper changed next to a red step", redStep, true, lang.Red, map[[2]string]bool{{".", "test_two"}: false, {".", "test_four"}: false}},
-		{"only a test changed", testOnly, true, lang.Green, map[[2]string]bool{{".", "test_two"}: true}},
-		{"a helper changed, no map", helpersThree, false, lang.Red, map[[2]string]bool{{".", "test_two"}: true, {".", "test_four"}: false}},
-		{"only a test changed, no map", testOnly, false, lang.Green, map[[2]string]bool{{".", "test_two"}: true}},
+		{"a helper changed", helpersThree, true, lang.Red, map[lang.UnitID]bool{{".", "test_two"}: true, {".", "test_four"}: false}},
+		{"a helper changed next to a red step", redStep, true, lang.Red, map[lang.UnitID]bool{{".", "test_two"}: false, {".", "test_four"}: false}},
+		{"only a test changed", testOnly, true, lang.Green, map[lang.UnitID]bool{{".", "test_two"}: true}},
+		{"a helper changed, no map", helpersThree, false, lang.Red, map[lang.UnitID]bool{{".", "test_two"}: true, {".", "test_four"}: false}},
+		{"only a test changed, no map", testOnly, false, lang.Green, map[lang.UnitID]bool{{".", "test_two"}: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -65,7 +65,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 
 			s, problem := State(toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
 
-			dirty := map[[2]string]bool{{".", "test_two"}: true}
+			dirty := map[lang.UnitID]bool{{".", "test_two"}: true}
 			if problem != "" || s.Result != tc.result || !maps.Equal(s.Units, tc.units) || !maps.Equal(s.Dirty, dirty) {
 				t.Errorf("got %v %v, dirty %v, %q; want %v %v, dirty %v", s.Result, s.Units, s.Dirty, problem, tc.result, tc.units, dirty)
 			}

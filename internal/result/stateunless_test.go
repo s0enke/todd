@@ -13,7 +13,7 @@ import (
 // follows. Otherwise, and on a build that doesn't fail, the affected tests
 // run as with State.
 func TestStateUnless(t *testing.T) {
-	unbuilt := [2]string{".", ""}
+	unbuilt := lang.UnitID{".", ""}
 	for _, c := range []struct {
 		name        string
 		dirty, edit string
