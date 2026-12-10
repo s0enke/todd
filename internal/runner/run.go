@@ -318,7 +318,7 @@ func UnitsIn(l lang.Language, c Config, root string, files map[string]string, sh
 	known, rest := storedResults(c, files, units)
 	if len(known) > 0 {
 		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
-		if len(rest) == 0 {
+		if len(rest) == 0 && c.FirstPass == nil { // FirstPass packages have no stored result (#418)
 			return settled(known), "", known, nil, ""
 		}
 	}
