@@ -11,4 +11,4 @@ The over-implemented gate judges every production line the cycle changed since H
 ## Consequences
 
 - One mutation run per changed package instead of one in total.
-- Both ways read git's diff text (todd's `changedLines` reads hunk headers, as before): no gain on the deterministic-sources rule either way.
+- Both ways read git's diff text (todd's `changedLines` reads hunk headers, as before): no gain on the deterministic-sources rule either way. Since #555 (2026-12-10, Q121) todd diffs in process and reads no diff text.

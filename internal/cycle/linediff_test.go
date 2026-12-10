@@ -65,7 +65,7 @@ func TestLineDiff(t *testing.T) {
 	}
 	goSub := goCalc + "\nfunc Sub(a, b int) int { return 7 }\n"
 	for _, c := range []struct {
-		name, old, new  string
+		name, old, new string
 		removed, added []int
 	}{
 		{"duplicate return", goCalc, edit(goCalc, "\treturn x\n}", "\tif x == 0 {\n\t\treturn x\n\t}\n\treturn x\n}"), nil, []int{7, 8, 9}},
