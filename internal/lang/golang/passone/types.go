@@ -104,7 +104,13 @@ func (t *typed) checkedOperand(parent ast.Node, node ast.Expr) bool {
 	var op token.Token
 	switch p := parent.(type) {
 	case *ast.IndexExpr:
-		_, isMap := t.info.Types[p.X].Type.Underlying().(*types.Map)
+		// an operand go/types did not type (one a cgo file declares) is
+		// not known to be a map, so its constant index counts as checked
+		tx := t.info.Types[p.X].Type
+		isMap := false
+		if tx != nil {
+			_, isMap = tx.Underlying().(*types.Map)
+		}
 		return node != p.X && !isMap
 	case *ast.SliceExpr:
 		return node != p.X
