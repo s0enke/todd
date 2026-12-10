@@ -24,7 +24,7 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
-	return gate(l, c, root, file, content, cycle.ChangedProduction(l, root, base.Since(root, c.Base), file, content), green)
+	return gate(l, c, root, file, content, cycle.ChangedProduction(l, root, base.For(l, root, c), file, content), green)
 }
 
 // gate is the cycle-end gate (Q57) on files, the production changed since
@@ -32,7 +32,7 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
 func gate(l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	since := base.Since(root, c.Base)
+	since := base.For(l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
 	scope, problem := cycle.ScopeOfFiles(l, root, since, files)
