@@ -63,7 +63,7 @@ func TestTransitionTakesAStoredPackagePass(t *testing.T) {
 	o := transition(passing{ran: ran}, c, root, lang.Production, before, after)
 
 	b, _ := os.ReadFile(ran)
-	if runs := strings.Count(string(b), "run"); o.Next != judge.Final || o.Verdict.Cause != "breaks-passing-test" || runs != 1 {
-		t.Errorf("got %v after %d runs, want a final breaks-passing-test after the first", o, runs)
+	if runs := strings.Count(string(b), "run"); o.Next != judge.Final || o.Verdict.Cause != "breaks-build" || runs != 1 {
+		t.Errorf("got %v after %d runs, want a final breaks-build after the first", o, runs)
 	}
 }

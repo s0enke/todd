@@ -226,14 +226,14 @@ red/breaks-passing-build:
   languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
-    - {kind: edit, does: add a method to an interface before its implementations, expect: deny, cause: breaks-passing-test, after: red}
+    - {kind: edit, does: add a method to an interface before its implementations, expect: deny, cause: breaks-build, after: red}
 
 red/breaks-passing-build-elsewhere:
   intent: a production edit on a red tree that stops another package with a passing test from building is denied, though none of its tests is dirty (#246)
   languages: [go, toy]
   steps:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
-    - {kind: edit, does: change a signature in another package so its passing test no longer builds, expect: deny, cause: breaks-passing-test, after: red}
+    - {kind: edit, does: change a signature in another package so its passing test no longer builds, expect: deny, cause: breaks-build, after: red}
 
 red/break-build-in-untested-package:
   intent: a failed build is final (#197), also when the affected tests are elsewhere and still red

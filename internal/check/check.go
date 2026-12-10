@@ -219,7 +219,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 			var o judge.Outcome
 			o, before = transitionReran(l, c, root, lang.Production, before, removalSoFar(l, c, root, file, content, s))
 			broke = o.Verdict
-			return broke.Cause == "breaks-passing-test"
+			return broke.Cause == "breaks-build"
 		})
 	} else if before.Result == lang.Amber {
 		// On an amber tree, whatever made it amber, a dirty run that does
@@ -235,7 +235,7 @@ func checkRed(l lang.Language, c runner.Config, root, file, content string, befo
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	if broke.Cause == "breaks-passing-test" {
+	if broke.Cause == "breaks-build" {
 		return broke
 	}
 	if skipped { // the rerun of the tree before waits for the skip base (Q119)

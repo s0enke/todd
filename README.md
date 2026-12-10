@@ -35,7 +35,7 @@ todd guards its own development: every change to its production code in this rep
 Every edit is one **transition** from the tree as it is to the tree with the edit. todd runs the tests on both and gives one verdict.
 
 - **Red before green.** A production edit needs a failing test first: one that fails on an **assertion**. A compile error, a panic, a timeout or zero tests is **amber**, not red, and doesn't count.
-- **No edit breaks a passing test.** On a red tree, an edit that makes a test fail that passed before is denied (`breaks-passing-test`).
+- **No edit breaks a passing test.** On a red tree, an edit that makes a test fail that passed before is denied (`breaks-passing-test`, or `breaks-build` when that test no longer builds).
 - **Nothing more than the tests demand.** When the tests go green, every changed line must have a mutant some test detects. Otherwise the edit is `over-implemented`, or `untested-change` when no test runs the line.
 - **Refactors keep behaviour.** A green→green edit to production code or to test code alone is a refactor. todd checks that no mutant a test detected before goes undetected after it (`refactor-breaks-tests`), and that a test edit doesn't weaken what the tests pin (`test-weakened`, `test-redundant`).
 - **Only the affected tests run.** A per-test coverage map picks the tests that ran the changed code. Where the map can't answer (code outside a function, a new method), every test of the importing packages runs. CI still runs everything.

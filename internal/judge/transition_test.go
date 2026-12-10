@@ -51,7 +51,7 @@ func TestTransition(t *testing.T) {
 		{lang.Production, units(red, "TestAdd", false), units(red, "TestAdd", false), allow("red", "red")},
 		{lang.Production, units(red, "TestSub", false), units(red, "TestSub", false, "TestAdd", true), allow("red", "red")},
 		// A package whose tests do not build after counts as failing (#221): "" is the package.
-		{lang.Production, units(red, "", false, "TestSub", false, "TestAdd", true), units(red, "", false), deny("breaks-passing-test")},
+		{lang.Production, units(red, "", false, "TestSub", false, "TestAdd", true), units(red, "", false), deny("breaks-build")},
 		{lang.Production, units(red, "", false, "TestAdd", false), units(red, "", false), allow("red", "red")},
 		{lang.Production, State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", ""}: false, {"q", "TestMul"}: true}}, units(red, "", false), allow("red", "red")},
 		// Amber from broken code allows every edit that does not end green (ADR 0009).
@@ -69,9 +69,9 @@ func TestTransition(t *testing.T) {
 		{lang.Production, amber("compile-error"), amber("panic"), allow("amber", "amber/panic")},
 		// Amber compares per unit too (#222); a package that did not build before protects nothing.
 		{lang.Production, tree(amber("compile-error"), pBroken), tree(amber("compile-error"), areaFails), next(RunBeforeFailed)},
-		{lang.Production, tree(amber("compile-error"), areaPassed), tree(amber("compile-error"), areaFails), deny("breaks-passing-test")},
+		{lang.Production, tree(amber("compile-error"), areaPassed), tree(amber("compile-error"), areaFails), deny("breaks-build")},
 		{lang.Production, tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"p", "TestAdd"}: false}), tree(red, map[lang.UnitID]bool{{"p", "TestAdd"}: false}), allow("amber", "red")},
-		{lang.Production, tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-passing-test")},
+		{lang.Production, tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false, {"q", "TestArea"}: true}), tree(amber("compile-error"), map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}), deny("breaks-build")},
 		{lang.Production, green, notRun, next(RunAfter)},
 		{lang.Production, green, red, deny("refactor-breaks-tests")},
 		{lang.Production, green, amber("panic"), deny("refactor-breaks-tests")},
