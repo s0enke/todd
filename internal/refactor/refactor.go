@@ -111,8 +111,8 @@ var keptLines = cycle.KeptLines
 
 // unchangedSince judges the tests of file changed since the last green,
 // also in steps todd did not judge (amber), against it (#1187): on the
-// lines of production unchanged since then, moved back there by git's diff
-// (#1194).
+// lines of production unchanged since then, moved back there by todd's line
+// diff (#1194, #555).
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(l, root, c)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
@@ -146,7 +146,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 			}
 		}
 	}
-	// A changed file keeps the lines git's diff leaves, moved to disk; its
+	// A changed file keeps the lines the line diff leaves, moved to disk; its
 	// changed lines are the gate's (#1194). A new file has none in the map,
 	// and a deleted one keeps none.
 	cov := m.Map

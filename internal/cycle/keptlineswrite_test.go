@@ -1,21 +1,19 @@
 package cycle
 
 import (
-	"errors"
-	"os"
-	"strings"
+	"maps"
+	"path/filepath"
 	"testing"
 )
 
-// A file to diff for the kept lines that does not write is a problem that
-// says so (#1194). It swaps writeFile: not parallel.
-func TestKeptLinesWriteFails(t *testing.T) {
-	writeFile = func(string, []byte, os.FileMode) error { return errors.New("no space left on device") }
-	t.Cleanup(func() { writeFile = os.WriteFile })
+// The kept lines need no temp file (#555, #1194): with no temp dir, the
+// kept line still maps to its new line. It sets TMPDIR: not parallel.
+func TestKeptLinesNeedNoTempDir(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 
-	kept, problem := KeptLines("calc/calc.go", []byte("a\n"), []byte("b\n"))
+	kept, problem := KeptLines("calc/calc.go", []byte("a\nb\n"), []byte("x\na\nc\n"))
 
-	if kept != nil || !strings.HasPrefix(problem, "todd could not compare calc/calc.go with HEAD (no space left on device") {
-		t.Errorf("got %v, %q; want the write's problem", kept, problem)
+	if problem != "" || !maps.Equal(kept, map[int]int{1: 2}) {
+		t.Errorf("got %v, %q; want line 1 kept as line 2", kept, problem)
 	}
 }
