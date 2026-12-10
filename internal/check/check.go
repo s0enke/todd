@@ -133,7 +133,7 @@ func headMap(l lang.Language, c runner.Config, root string) {
 	// judges too: without them each would be a change. ponytail: a copy
 	// that fails leaves that change in, its tests run.
 	copyIgnored(l, root, base)
-	_, _ = result.Before(l, c, base)
+	_, _ = result.BeforeOf(l, c, base, nil)
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)
 	}

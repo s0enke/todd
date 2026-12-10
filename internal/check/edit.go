@@ -48,7 +48,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		}
 		return checkTest(l, c, root, file, content)
 	}
-	before, problem := result.Before(l, c, root)
+	before, problem := result.BeforeOf(l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
