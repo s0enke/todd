@@ -78,11 +78,13 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 // run of other tests is another answer. The key is per function, not per
 // run, so a run of another set of functions takes each one's answer (#657).
 func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
+	for _, f := range funcs {
+		argv, _ := mutator.Mutation(pkg, []string{f})
+		keys[f] = append([]string{"detection map, pass one", pkg, f, ids}, argv...)
+	}
 	command := func(f string) outcomes.Command {
-		return func(func([]lang.Unit) time.Duration) []string {
-			argv, _ := mutator.Mutation(pkg, []string{f})
-			return append([]string{"detection map, pass one", pkg, f, ids}, argv...)
-		}
+		return func(func([]lang.Unit) time.Duration) []string { return keys[f] }
 	}
 	var all []lang.Mutant
 	var miss []string
