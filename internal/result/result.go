@@ -80,8 +80,17 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	since := base.For(l, root, c) // the last green (Q86, #559), else T0 (#560)
+	dirty := DirtyTests(l, root, since, files)
+	m, _ := base.Map(root) // none: every failure counts
+	edit := map[string]string{}
+	maps.Copy(edit, files)
+	maps.Copy(edit, touch)
+	// count is a run's result without the pre-existing failures (#561).
+	count := func(r lang.Result, cause string, units map[[2]string]bool) (lang.Result, string) {
+		return base.Settled(r, cause, units, base.Counted(m.Map, dirty, base.Touched(root, since, m, edit), units))
+	}
 	var stdout []byte
-	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, DirtyTests(l, root, since, files))
+	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, dirty)
 	runner.LogFailures(l, c.Exec, stdout)
 	s.Dirty = map[[2]string]bool{}
 	for u := range s.Units {
@@ -124,6 +133,7 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 			// all tests say whether the project has any.
 			r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
 		}
+		r, cause = count(r, cause, results)
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
