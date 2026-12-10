@@ -49,6 +49,18 @@ type PassOneStats struct {
 	TypeCheckRemovedMutants []PassOneRemoved
 	TypeCheckMs             int64
 	TypeCheckProblem        string
+	OwnBuildMutants         []PassOneOwnBuild
+}
+
+// PassOneOwnBuild names a mutant that fell back to a build of its own
+// (#1165), so todd logs it by file, line, mutator and id with the kind of
+// fallback the helper recorded.
+type PassOneOwnBuild struct {
+	File    string
+	Line    int
+	Mutator string
+	ID      string
+	Kind    string
 }
 
 // PassOneRemoved names a mutant the type check took out of the switch (#1119),
