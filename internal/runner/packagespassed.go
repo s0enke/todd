@@ -6,29 +6,37 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// PackagesPassed are the whole-package units of units that take a pass from
-// the store for the tree with files set (#415), and the units left to run.
-// A stored pass of any test cov has for the package means it built on that
-// tree and a test of it passed there; stored fails of all of them are no
-// pass. A named unit, a package cov has no stored pass for and every unit
-// of a confirmation run (Q89) are left to run.
+// PackagesPassed are the stored passes, for the tree with files set, of the
+// tests cov has for the whole-package units of units (#415), and the units
+// left to run. A stored pass means the package built on that tree and that
+// test passed there; it says nothing of the package's other tests, so the
+// package's own unit gets no result. A package with no stored pass, a named
+// unit and every unit of a confirmation run (Q89) are left to run.
 func PackagesPassed(c Config, files map[string]string, units []lang.Unit, cov lang.CoverageMap) (passed map[lang.UnitID]bool, rest []lang.Unit) {
 	store := c.Outcomes.Start(c)
-	stored := func(u lang.Unit) bool {
-		key := lang.UnitID{u.Package, u.Test}
-		o, _ := store.Get(files, unitCommand(key))
-		return o.Units[key]
-	}
 	passed = map[lang.UnitID]bool{}
+	hits := 0
 	rest = slices.DeleteFunc(slices.Clone(units), func(u lang.Unit) bool {
-		take := !c.Confirm && u.Test == "" && slices.ContainsFunc(cov.Units, func(t lang.Unit) bool { return t.Package == u.Package && stored(t) })
-		if take {
-			passed[lang.UnitID{u.Package, ""}] = true
+		if c.Confirm || u.Test != "" {
+			return false
 		}
-		return take
+		found := false
+		for _, t := range cov.Units {
+			if t.Package != u.Package {
+				continue
+			}
+			key := lang.UnitID{t.Package, t.Test}
+			if o, _ := store.Get(files, unitCommand(key)); o.Units[key] {
+				passed[key], found = true, true
+			}
+		}
+		if found {
+			hits++
+		}
+		return found
 	})
-	if len(passed) > 0 {
-		c.LogLine("store hit", "store", "package pass", "hits", len(passed), "runs", len(rest)) // the hit rate (#698)
+	if hits > 0 {
+		c.LogLine("store hit", "store", "package pass", "hits", hits, "runs", len(rest)) // the hit rate (#698)
 	}
 	return passed, rest
 }

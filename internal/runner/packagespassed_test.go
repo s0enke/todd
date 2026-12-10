@@ -10,20 +10,21 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// A whole package's unit takes a pass from the store if a test of it the
-// map has passed on the same tree (#415): the package built there and a
-// test of it passed. Stored fails of all its tests are no pass, and a
-// confirmation run (Q89) takes nothing. A named unit is left to run. A
-// hit writes a "store hit" line.
+// A whole package's unit is answered by the stored passes of the tests the
+// map has for it on the same tree (#415): the package built there and these
+// tests passed; its stored fails say nothing of the package and are left
+// out. Stored fails of all its tests are no answer, and a confirmation run
+// (Q89) takes nothing. A named unit is left to run. A hit writes a "store
+// hit" line.
 func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
-	cov := lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "a"}, {Package: "p", Test: "a/sub"}, {Package: "q", Test: "b"}}}
+	cov := lang.CoverageMap{Units: []lang.Unit{{Package: "q", Test: "b"}, {Package: "p", Test: "a"}, {Package: "p", Test: "a/sub"}}}
 	whole := lang.Unit{Package: "p"}
 	named := lang.Unit{Package: "q", Test: "b"}
 	for _, tc := range []struct {
 		name    string
 		stored  map[lang.UnitID]bool
 		confirm bool
-		passed  bool // p's whole unit takes a pass
+		passed  bool // p's whole unit is answered by its stored pass of a/sub
 	}{
 		{"a subtest passed", map[lang.UnitID]bool{{"p", "a"}: false, {"p", "a/sub"}: true}, false, true},
 		{"none stored", nil, false, false},
@@ -45,7 +46,7 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 
 			wantPassed, want := map[lang.UnitID]bool{}, []lang.Unit{whole, named}
 			if tc.passed {
-				wantPassed, want = map[lang.UnitID]bool{{"p", ""}: true}, []lang.Unit{named}
+				wantPassed, want = map[lang.UnitID]bool{{"p", "a/sub"}: true}, []lang.Unit{named}
 			}
 			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "package pass" })
 			if !maps.Equal(passed, wantPassed) || !slices.EqualFunc(rest, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) || hit != tc.passed {
