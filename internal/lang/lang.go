@@ -371,6 +371,16 @@ type FailFast interface {
 	FirstFailureCommand(limit func([]Unit) time.Duration, units []Unit) []string
 }
 
+// FirstPass is an adapter whose units run can stop at the first passing
+// package (#418): for a rerun that only asks whether a package passed
+// before.
+type FirstPass interface {
+	// FirstPassCommand is UnitsCommand for units, then for each
+	// whole-package unit of first alone, in order, until one passes; the
+	// packages after it have no result.
+	FirstPassCommand(limit func([]Unit) time.Duration, units, first []Unit) []string
+}
+
 // Unbuilt is an adapter whose toolchain leaves some code files out of every
 // build (Go: under testdata): data a test may read, comments included, so
 // an edit to one is never code-unchanged (Q85).
