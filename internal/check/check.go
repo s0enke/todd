@@ -74,7 +74,7 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 	if len(tests) == 0 {
 		return judge.Allow("green")
 	}
-	base, done, problem := worktree(root, c.Base)
+	base, done, problem := baseCopy(l, root, c.Base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -94,6 +94,30 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 		_ = os.WriteFile(filepath.Join(base, f), []byte(tests[f]), os.ModePerm)
 	}
 	return verdict
+}
+
+// baseCopy is a shadow copy of root with each file that differs from rev
+// as git shows it at rev, and without the new ones (#562): the base, with
+// no git worktree. done removes it and its caches.
+func baseCopy(l lang.Language, root, rev string) (dir string, done func(), problem string) {
+	dir, err := runner.ShadowCopy(root, runner.VendorOf(l)...)
+	if err != nil {
+		return "", nil, "todd could not copy the project (" + err.Error() + ")"
+	}
+	for _, name := range cycle.Rev(rev).Changed(root) {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		content, err := cycle.Rev(rev).File(root, name)
+		if err != nil { // new since rev
+			_ = os.Remove(path)
+			continue
+		}
+		_ = os.MkdirAll(filepath.Dir(path), os.ModePerm)
+		_ = os.WriteFile(path, content, os.ModePerm)
+	}
+	return dir, func() {
+		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		_ = os.RemoveAll(dir)
+	}, ""
 }
 
 // worktree checks treeish out into a new git worktree of the repo at root:

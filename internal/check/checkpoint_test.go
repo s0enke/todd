@@ -58,7 +58,7 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 		changed        bool
 		verdict, cause string
 	}{
-		{"no worktree", true, "deny", "todd-error"},
+		{"no worktree", true, "allow", "refactor"}, // the base is a copy, not a worktree (#562)
 		{"no worktree, no test changed", false, "allow", "green"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
