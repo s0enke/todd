@@ -173,7 +173,7 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 	m, _ := base.Map(root) // lastGreenMap had it
 	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
-	var moved []lang.Mutant
+	var moved, from []lang.Mutant
 	for _, mu := range missed {
 		f := filepath.Clean(mu.File)
 		old, _ := since.File(root, f)
@@ -182,7 +182,11 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 			return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green, to confirm it there (#1028)"
 		}
 		units[back] = covcache.Covering(m.Map.Units, mutation.AtStatement(l, old, back))
+		if len(units[back]) == 0 { // no kept unit ran it: not detected; no units would run all (roborev 651)
+			continue
+		}
 		moved = append(moved, back)
+		from = append(from, mu)
 	}
 	var caught []bool
 	var problem string
@@ -210,7 +214,7 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 	}
 	was := map[lang.Mutant]bool{}
 	for i, ok := range caught { // none on a problem, which the caller denies
-		was[missed[i]] = ok
+		was[from[i]] = ok
 	}
 	return was, problem
 }
