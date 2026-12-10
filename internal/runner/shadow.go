@@ -116,10 +116,14 @@ func WriteContent(path, content string) error {
 	return os.WriteFile(path, []byte(content), 0o644)
 }
 
-// WriteFiles writes files (relative path -> content) into dir.
+// WriteFiles writes files (relative path -> content) into dir. It cannot
+// remove a file: Removed is an error, so the marker is never written.
 func WriteFiles(dir string, files map[string][]byte) error {
 	for name, content := range files {
 		path := filepath.Join(dir, name)
+		if string(content) == Removed {
+			return &fs.PathError{Op: "write", Path: path, Err: fs.ErrInvalid}
+		}
 		_ = os.MkdirAll(filepath.Dir(path), 0o755) // a failure fails WriteFile right after (#453)
 		if err := os.WriteFile(path, content, 0o644); err != nil {
 			return err
