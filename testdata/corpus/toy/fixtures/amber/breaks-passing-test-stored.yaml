@@ -2,7 +2,9 @@ base: calc
 files:
   calc_test.toy: |
     . ./calc.toy
+    . ./geo/geo.toy
     test_add() {
+    	: "$(area 2 3)"
     	[ "$(add 2 3)" = 6 ]
     }
   geo/geo.toy: |
