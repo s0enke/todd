@@ -194,7 +194,8 @@ func TestUnitsCommandStable(t *testing.T) {
 }
 
 // Parse reads the run's verdict from `go test -json` events: a failed test
-// or package (TestMain exits 1) is red; a timeout, a panic, a failed build and a run without tests are
+// is red; a package that fails with no failed test of its own (TestMain
+// exits 1) is red with cause package-failed (#1214); a timeout, a panic, a failed build and a run without tests are
 // amber, each with its cause. Test output is no verdict of its own.
 func TestParseGoTestJSON(t *testing.T) {
 	for _, c := range []struct {
@@ -253,7 +254,21 @@ func TestParseGoTestJSON(t *testing.T) {
 {"Action":"output","Package":"example.com/calc","Output":"PASS\n"}
 {"Action":"output","Package":"example.com/calc","Output":"FAIL\texample.com/calc\t0.01s\n"}
 {"Action":"fail","Package":"example.com/calc"}
-`, lang.Red, ""},
+`, lang.Red, "package-failed"},
+		{"one package's test fails, another package fails outside its tests", `{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"fail","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"fail","Package":"example.com/calc"}
+{"Action":"run","Package":"example.com/geo","Test":"TestArea"}
+{"Action":"pass","Package":"example.com/geo","Test":"TestArea"}
+{"Action":"fail","Package":"example.com/geo"}
+`, lang.Red, "package-failed"},
+		{"one package fails outside its tests, then another package's test fails", `{"Action":"run","Package":"example.com/geo","Test":"TestArea"}
+{"Action":"pass","Package":"example.com/geo","Test":"TestArea"}
+{"Action":"fail","Package":"example.com/geo"}
+{"Action":"run","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"fail","Package":"example.com/calc","Test":"TestAdd"}
+{"Action":"fail","Package":"example.com/calc"}
+`, lang.Red, "package-failed"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if r, cause := (Go{}).Parse([]byte(c.stdout)); r != c.result || cause != c.cause {
