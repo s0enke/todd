@@ -347,6 +347,16 @@ func Reran(before, after State, results map[lang.UnitID]bool) State {
 	return before
 }
 
+// ReranStopped is Reran for a rerun that stopped at the first passing
+// package (#418): a unit it never reached keeps no result before.
+func ReranStopped(before, after State, results map[lang.UnitID]bool) State {
+	units := map[lang.UnitID]bool{}
+	maps.Copy(units, before.Units)
+	maps.Copy(units, results)
+	before.Units = units
+	return before
+}
+
 // Run is one test run of a check, in the order they ran. Final: no later
 // run changes the result (the dirty tests red, Q59; a failed build, #197).
 type Run struct {
