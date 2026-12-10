@@ -78,13 +78,19 @@ func Heads(root string, b Base, files map[string]string) (map[string]string, []s
 	return heads, added
 }
 
-// ChangedLines are the lines of file that content changes against the file
-// at b (the hook's base, the last green, Q86), or nil for all lines when b
-// has no such file.
+// ChangedLines is Changed, with a problem that is always empty since the
+// line diff runs in process (#555, c116469).
 func ChangedLines(root string, b Base, file string, content string) (map[int]bool, string) {
+	return Changed(root, b, file, content), ""
+}
+
+// Changed are the lines of file that content changes against the file at b
+// (the hook's base, the last green, Q86), or nil for all lines when b has
+// no such file.
+func Changed(root string, b Base, file string, content string) map[int]bool {
 	head, err := b.File(root, file)
 	if err != nil {
-		return nil, ""
+		return nil
 	}
 	_, added := lineDiff(string(head), content)
 	changed := map[int]bool{}
@@ -93,7 +99,7 @@ func ChangedLines(root string, b Base, file string, content string) (map[int]boo
 			changed[i+1] = true
 		}
 	}
-	return changed, ""
+	return changed
 }
 
 // KeptLines is Kept, with a problem that is always empty since the line
