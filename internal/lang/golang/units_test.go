@@ -36,7 +36,7 @@ func TestUnitResults(t *testing.T) {
 `
 	got := unitResults([]byte(stdout))
 
-	want := map[[2]string]bool{
+	want := map[lang.UnitID]bool{
 		{"example.com/calc", "TestAdd"}:     true,
 		{"example.com/calc", "TestSub"}:     false,
 		{"example.com/calc", "TestSub/neg"}: false,
@@ -423,7 +423,7 @@ func TestFirstFailureCommandStops(t *testing.T) {
 	stdout, _ := cmd.Output() // exits non-zero: a test failed
 
 	got := unitResults(stdout)
-	if len(got) != 1 || got[[2]string{"example.com/m", "TestFail"}] {
+	if len(got) != 1 || got[lang.UnitID{"example.com/m", "TestFail"}] {
 		t.Errorf("got %v, want only TestFail failed", got)
 	}
 }

@@ -42,7 +42,7 @@ func TestCommandsFilterTheirTests(t *testing.T) {
 func TestParseUnitsReadsTheTar(t *testing.T) {
 	calc, other := `Tests\Unit\CalcTest`, `Tests\Unit\OtherTest`
 	var lines, cases string
-	for i, u := range [][2]string{{calc, "testC"}, {calc, "testA"}, {other, "testA"}, {calc, "testF"}, {calc, "testB"}, {calc, "testE"}, {calc, "testD"}} {
+	for i, u := range []lang.UnitID{{calc, "testC"}, {calc, "testA"}, {other, "testA"}, {calc, "testF"}, {calc, "testB"}, {calc, "testE"}, {calc, "testD"}} {
 		lines += fmt.Sprintf(`<line nr="%d"><covered by="%s:%s"/></line>`, i+1, u[0], u[1])
 		cases += fmt.Sprintf(`<testcase name="%s" class="%s" file="/p/tests/Unit/%s.php" time="0.5"/>`, u[1], u[0], strings.TrimPrefix(u[0], `Tests\Unit\`))
 	}

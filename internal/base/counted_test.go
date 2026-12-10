@@ -12,13 +12,13 @@ func TestCounted(t *testing.T) {
 		{Package: ".", Test: "test_old", Failed: true, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 2}}},
 		{Package: ".", Test: "test_passed", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 2}}},
 	}}
-	now := map[[2]string]bool{{".", "test_old"}: false, {".", "test_passed"}: false, {".", "test_new"}: true}
-	without := map[[2]string]bool{{".", "test_passed"}: false, {".", "test_new"}: true}
+	now := map[lang.UnitID]bool{{".", "test_old"}: false, {".", "test_passed"}: false, {".", "test_new"}: true}
+	without := map[lang.UnitID]bool{{".", "test_passed"}: false, {".", "test_new"}: true}
 	for _, tc := range []struct {
 		name    string
 		dirty   []string
 		touched map[string]bool
-		want    map[[2]string]bool
+		want    map[lang.UnitID]bool
 	}{
 		{"untouched: a pre-existing failure, the broken test counts", nil, nil, without},
 		{"its test file changed", []string{"test_old"}, nil, now},

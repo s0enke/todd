@@ -13,7 +13,7 @@ import (
 // green only when again, a run of base.Rerun's units, is green: else the
 // package fails outside its tests (#1218). ponytail: a package with no
 // counted unit beside its pre-existing failures runs nothing again.
-func settledRun(r lang.Result, cause string, units, counted map[[2]string]bool, again func([]lang.Unit) lang.Result) (lang.Result, string) {
+func settledRun(r lang.Result, cause string, units, counted map[lang.UnitID]bool, again func([]lang.Unit) lang.Result) (lang.Result, string) {
 	settled, cause := base.Settled(r, cause, units, counted)
 	if settled == r {
 		return r, cause

@@ -79,9 +79,9 @@ func TestStaleByCause(t *testing.T) {
 					t.Errorf("by %v; want %v", by, c.want)
 				}
 			}
-			distinct, sum := map[[2]string]bool{}, 0
+			distinct, sum := map[lang.UnitID]bool{}, 0
 			for _, u := range stale {
-				distinct[[2]string{u.Package, u.Test}] = true
+				distinct[lang.UnitID{u.Package, u.Test}] = true
 			}
 			for _, n := range by {
 				sum += n

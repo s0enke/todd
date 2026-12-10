@@ -22,7 +22,7 @@ func TestOfNotCaughtBeforeRunsNoConfirmation(t *testing.T) {
 		log:    log,
 	}
 
-	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_add"}: true}})
+	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
 
 	want := []string{"map", "list", "units+test_add", "units+test_add", "map"}
 	if ran := runs(t, log); problem != "" || !slices.Equal(touched, []string{"test_add"}) || len(lost) != 0 || !slices.Equal(ran, want) {

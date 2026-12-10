@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // The named tests command runs only the test_ functions it names, in any
@@ -48,7 +50,7 @@ func TestNamedTestsCommand(t *testing.T) {
 func TestUnitResults(t *testing.T) {
 	got := Toy{}.UnitResults([]byte("pass test_add\nfail test_wrong\n"))
 
-	want := map[[2]string]bool{{".", "test_add"}: true, {".", "test_wrong"}: false}
+	want := map[lang.UnitID]bool{{".", "test_add"}: true, {".", "test_wrong"}: false}
 	if !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

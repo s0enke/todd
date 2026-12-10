@@ -44,7 +44,7 @@ func TestOfFirstRunTakesPassOne(t *testing.T) {
 	c := config()
 	c.PassOne = true
 
-	_, lost, problem := Of(k, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_add"}: true}})
+	_, lost, problem := Of(k, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
 
 	want := [][]string{{"test_add"}, {"test_add"}}
 	if len(lost) != 0 || problem != "" || !slices.EqualFunc(*k.tests, want, slices.Equal) {
@@ -64,7 +64,7 @@ func TestOfCoveringRunTakesPassOne(t *testing.T) {
 	c := config()
 	c.PassOne = true
 
-	_, lost, problem := Of(k, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_add"}: true}})
+	_, lost, problem := Of(k, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
 
 	want := [][]string{{"test_add"}, {"test_add"}, {"test_sub"}}
 	if len(lost) != 0 || problem != "" || !slices.EqualFunc(*k.tests, want, slices.Equal) {

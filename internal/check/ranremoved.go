@@ -13,11 +13,11 @@ import (
 // production files changed since then, at the last green and now. It is
 // derived, not stored, so it clears at the next green. ok is false unless
 // each of them only deletes, as removal tells.
-func ranRemoved(l lang.Language, m covcache.Cache, was, now map[string]string) (map[[2]string]bool, bool) {
+func ranRemoved(l lang.Language, m covcache.Cache, was, now map[string]string) (map[lang.UnitID]bool, bool) {
 	if len(now) == 0 {
 		return nil, false
 	}
-	ran := map[[2]string]bool{}
+	ran := map[lang.UnitID]bool{}
 	for f, content := range now {
 		s := removal(l, m, f, []byte(was[f]), []byte(content), judge.State{})
 		if !s.Deletion {

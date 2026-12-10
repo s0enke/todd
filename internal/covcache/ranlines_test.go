@@ -20,7 +20,7 @@ func TestRanLines(t *testing.T) {
 
 	got := RanLines(units, "calc.go", map[int]bool{5: true, 6: true})
 
-	if want := map[[2]string]bool{{"p", "TestA"}: true, {"p", "TestB"}: true}; !maps.Equal(got, want) {
+	if want := map[lang.UnitID]bool{{"p", "TestA"}: true, {"p", "TestB"}: true}; !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

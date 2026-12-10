@@ -66,7 +66,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 
 		s, problem := State(toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
 
-		want := map[[2]string]bool{{".", "test_two"}: true}
+		want := map[lang.UnitID]bool{{".", "test_two"}: true}
 		if problem != "" || s.Result != lang.Green || !maps.Equal(s.Units, want) {
 			t.Errorf("got %v %v, %q; want green %v: the helper is as at the record's map", s.Result, s.Units, problem, want)
 		}

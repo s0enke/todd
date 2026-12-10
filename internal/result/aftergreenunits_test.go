@@ -22,7 +22,7 @@ func TestAfterGreenUnits(t *testing.T) {
 
 	s, problem := AfterGreen(toyCanned{dirty: toyNone, all: toyGreen, cov: "fail test_add\npass test_other\n", units: "fail test_add\n", log: log}, config(), root, map[string]string{"calc.toy": toySub})
 
-	if want := map[[2]string]bool{{".", "test_add"}: false, {".", "test_other"}: true}; problem != "" || s.Result != lang.Red || !maps.Equal(s.Units, want) {
+	if want := map[lang.UnitID]bool{{".", "test_add"}: false, {".", "test_other"}: true}; problem != "" || s.Result != lang.Red || !maps.Equal(s.Units, want) {
 		t.Errorf("got %v %v %q, want red with units %v", s.Result, s.Units, problem, want)
 	}
 }

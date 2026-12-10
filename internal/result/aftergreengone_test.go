@@ -24,7 +24,7 @@ func TestAfterGreenGoneNamesFailedTests(t *testing.T) {
 	l := toyCanned{dirty: toyNone, all: "fail test_broken\n", cov: "pass test_add other\n", log: log}
 	s, problem := AfterGreen(l, config(), root, map[string]string{"calc.toy": toySub})
 
-	key := [2]string{".", "test_broken"}
+	key := lang.UnitID{".", "test_broken"}
 	if v, ok := s.Units[key]; problem != "" || s.Result != lang.Red || !ok || v {
 		t.Errorf("got %v %q, s.Units[%v]=(%v,%v); want red naming the failed test", s.Result, problem, key, v, ok)
 	}

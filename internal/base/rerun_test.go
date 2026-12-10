@@ -12,11 +12,11 @@ import (
 // counted units only: a package that also fails outside its tests gives the
 // same events (#1218). A package with no failure left out runs nothing again.
 func TestRerun(t *testing.T) {
-	units := map[[2]string]bool{
+	units := map[lang.UnitID]bool{
 		{"a", "TestOld"}: false, {"a", "TestB"}: true, {"a", "TestA"}: true,
 		{"b", "TestNew"}: false, {"c", "TestC"}: true,
 	}
-	counted := map[[2]string]bool{
+	counted := map[lang.UnitID]bool{
 		{"a", "TestB"}: true, {"a", "TestA"}: true,
 		{"b", "TestNew"}: false, {"c", "TestC"}: true,
 	}

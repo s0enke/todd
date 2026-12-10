@@ -56,7 +56,7 @@ func (byName) Parse(stdout []byte) (lang.Result, string) {
 	return lang.Green, ""
 }
 
-func (byName) UnitResults([]byte) map[[2]string]bool { return nil }
+func (byName) UnitResults([]byte) map[lang.UnitID]bool { return nil }
 
 // A pass-2 run in which no test ran does not catch the mutant (#707): its
 // planned tests are gone from the edited tree, as after a cut. That holds

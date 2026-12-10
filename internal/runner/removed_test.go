@@ -37,7 +37,7 @@ func TestUnitsResultRemoved(t *testing.T) {
 
 	r, results, problem := UnitsResult(toy.Toy{}, c, root, map[string]string{"wrong_test.toy": Removed}, nil)
 
-	if _, ran := results[[2]string{".", "test_wrong"}]; r != lang.Green || ran || !results[[2]string{".", "test_gone"}] || problem != "" {
+	if _, ran := results[lang.UnitID{".", "test_wrong"}]; r != lang.Green || ran || !results[lang.UnitID{".", "test_gone"}] || problem != "" {
 		t.Errorf("got %v, units %v, problem %q; want green, test_gone passed, no test_wrong", r, results, problem)
 	}
 }

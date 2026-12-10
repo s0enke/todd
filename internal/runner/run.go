@@ -202,7 +202,7 @@ var Alone sync.RWMutex
 // RerunTimeout is run's result. A run that timed out may only have been
 // slow under load, so it runs once more, alone, and that result stands
 // (#397); a mutant that hangs times out again.
-func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) (lang.Result, string, map[[2]string]bool, string) {
+func RerunTimeout(run func() (lang.Result, string, map[lang.UnitID]bool, string)) (lang.Result, string, map[lang.UnitID]bool, string) {
 	Alone.RLock()
 	r, cause, results, problem := run()
 	Alone.RUnlock()
@@ -217,7 +217,7 @@ func RerunTimeout(run func() (lang.Result, string, map[[2]string]bool, string)) 
 // Rerun is run's result through RerunTimeout or, for a confirmation run
 // (Q89), one run alone: it waits for the runs in flight, and none starts
 // beside it.
-func (c Config) Rerun(run func() (lang.Result, string, map[[2]string]bool, string)) (lang.Result, string, map[[2]string]bool, string) {
+func (c Config) Rerun(run func() (lang.Result, string, map[lang.UnitID]bool, string)) (lang.Result, string, map[lang.UnitID]bool, string) {
 	if !c.Confirm {
 		return RerunTimeout(run)
 	}
@@ -229,7 +229,7 @@ func (c Config) Rerun(run func() (lang.Result, string, map[[2]string]bool, strin
 // RunAlone is Rerun for a run of all tests (#865): one already uses every
 // core, so it holds the lock by itself from the start. A timeout runs once
 // more, still alone (Q77); a confirmation run (Q89) runs once.
-func (c Config) RunAlone(run func() (lang.Result, string, map[[2]string]bool, string)) (lang.Result, string, map[[2]string]bool, string) {
+func (c Config) RunAlone(run func() (lang.Result, string, map[lang.UnitID]bool, string)) (lang.Result, string, map[lang.UnitID]bool, string) {
 	Alone.Lock()
 	defer Alone.Unlock()
 	r, cause, results, problem := run()
@@ -269,7 +269,7 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 	if units == nil { // all tests (#865)
 		rerun = c.RunAlone
 	}
-	r, cause, results, problem := rerun(func() (lang.Result, string, map[[2]string]bool, string) {
+	r, cause, results, problem := rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
 		return UnitsRun(l, c, root, set, units)
 	})
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
@@ -279,13 +279,13 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 
 // UnitsResult is result.Of for only these test units, or all if nil,
 // and whether each unit passed (#230).
-func UnitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[[2]string]bool, problem string) {
+func UnitsResult(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[lang.UnitID]bool, problem string) {
 	r, _, results, problem = UnitsRun(l, c, root, files, units)
 	return r, results, problem
 }
 
 // UnitsRun is UnitsResult with why a result is amber.
-func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, problem string) {
+func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"
 	}
@@ -305,7 +305,7 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 // goes through it (#593). It takes each named unit's stored result for the
 // tree (Q88, #594) and runs only the rest; it stores each result its run
 // reports. A rest that gives zero tests is gone: the stored results decide.
-func UnitsIn(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[[2]string]bool, stdout []byte, problem string) {
+func UnitsIn(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
 	known, rest := storedResults(c, files, units)
 	if len(known) > 0 {
 		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
@@ -424,10 +424,10 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 		return lang.CoverageMap{}, nil, timedOut, problem
 	}
 	ran = cov.Units
-	passed := map[[2]string]bool{}
+	passed := map[lang.UnitID]bool{}
 	for _, u := range ran {
 		if !u.Failed {
-			passed[[2]string{u.Package, u.Test}] = true
+			passed[lang.UnitID{u.Package, u.Test}] = true
 		}
 	}
 	putResults(c, files, passed, "") // a pass is the tree's too (Q98); a failure may be a panic, which a units run tells
@@ -450,9 +450,9 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 // package listed whole (test "") runs every unit of it.
 func once(units []lang.Unit) []lang.Unit {
 	var out []lang.Unit
-	seen := map[[2]string]bool{}
+	seen := map[lang.UnitID]bool{}
 	for _, u := range units {
-		k := [2]string{u.Package, u.Test}
+		k := lang.UnitID{u.Package, u.Test}
 		under := false
 		for _, a := range units {
 			under = under || a.Package == u.Package && (strings.HasPrefix(u.Test, a.Test+"/") || a.Test == "" && u.Test != "")

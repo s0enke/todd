@@ -39,10 +39,10 @@ func TestRanRemoved(t *testing.T) {
 	l := fileDeleter{lines: map[string]map[int]bool{"a new": {3: true}, "b new": {5: true}}}
 	for name, tc := range map[string]struct {
 		now  map[string]string
-		want map[[2]string]bool
+		want map[lang.UnitID]bool
 		ok   bool
 	}{
-		"two files that only delete": {map[string]string{"a.go": "a new", "b.go": "b new"}, map[[2]string]bool{{"p", "TestA"}: true, {"p", "TestB"}: true}, true},
+		"two files that only delete": {map[string]string{"a.go": "a new", "b.go": "b new"}, map[lang.UnitID]bool{{"p", "TestA"}: true, {"p", "TestB"}: true}, true},
 		"a file that does more":      {map[string]string{"a.go": "a new", "b.go": "b more"}, nil, false},
 		"no production change":       {map[string]string{}, nil, false},
 	} {

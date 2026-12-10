@@ -30,7 +30,7 @@ func TestOfDeletedTestOthersMiss(t *testing.T) {
 		log:    log,
 	}}
 
-	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyNoAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_sub"}: true}})
+	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyNoAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_sub"}: true}})
 
 	if ran := runs(t, log); !slices.Equal(touched, []string{"test_add"}) || !slices.Equal(ids(lost), []string{toyAdd.ID}) || problem != "" || slices.Contains(ran, "all") {
 		t.Errorf("got %v %v %q, runs %v; want test_add touched, add lost, no run of all tests", touched, ids(lost), problem, ran)
@@ -44,7 +44,7 @@ func TestOfDeletedTestFailedBeforeHere(t *testing.T) {
 	elsewhere := lang.Unit{Package: "other", Test: "test_add", Ran: []lang.Block{toyLines(1, 3)}}
 	k := toyCanned{before: toyCoverage(toyUnit("test_add", true, toyLines(1, 3)), elsewhere), list: toyListed(toyAdd, toySub), log: log}
 
-	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyNoAdd, judge.State{Result: lang.Red, Units: map[[2]string]bool{{toyPkg, "test_sub"}: true}})
+	touched, lost, problem := Of(k, config(), root, "calc_test.toy", toyNoAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_sub"}: true}})
 
 	if len(touched) != 0 || len(lost) != 0 || problem != "" {
 		t.Errorf("got %v %v %q; want nothing touched or lost", touched, ids(lost), problem)

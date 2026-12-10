@@ -22,15 +22,15 @@ func TestRunsOnly(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		argv []string
-		want [][2]string
+		want []lang.UnitID
 	}{
 		{"unit", php.PHP{}.UnitsCommand(nil, []lang.Unit{{Package: calc, Test: "testAdds"}}),
-			[][2]string{{calc, "testAdds"}}},
+			[]lang.UnitID{{calc, "testAdds"}}},
 		{"unit and class", php.PHP{}.UnitsCommand(nil, []lang.Unit{{Package: calc, Test: "testAdds"}, {Package: other}}),
-			[][2]string{{calc, "testAdds"}, {other, "testAdds"}, {other, "testZero"}}},
+			[]lang.UnitID{{calc, "testAdds"}, {other, "testAdds"}, {other, "testZero"}}},
 		{"units none", php.PHP{}.UnitsCommand(nil, []lang.Unit{}), nil},
 		{"named", php.PHP{}.NamedTestsCommand(0, []string{"testAdds"}),
-			[][2]string{{calc, "testAdds"}, {other, "testAdds"}}},
+			[]lang.UnitID{{calc, "testAdds"}, {other, "testAdds"}}},
 		{"named none", php.PHP{}.NamedTestsCommand(0, nil), nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -41,7 +41,7 @@ func TestRunsOnly(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := slices.SortedFunc(maps.Keys((php.PHP{}).UnitResults(stdout)), func(a, b [2]string) int {
+			got := slices.SortedFunc(maps.Keys((php.PHP{}).UnitResults(stdout)), func(a, b lang.UnitID) int {
 				return cmp.Compare(a[0]+":"+a[1], b[0]+":"+b[1])
 			})
 			if !slices.Equal(got, c.want) {
