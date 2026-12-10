@@ -45,7 +45,7 @@ func TestEdited(l Classifier, root, file, content string, v judge.Verdict) judge
 // step of v (judged: its gate judged every production change since the
 // record) moves it, and says whether it did.
 func moved(l Classifier, root, file, content string, v judge.Verdict, judged bool) bool {
-	files := onDisk(root)
+	files := onDisk(root, vendorOf(l)...)
 	files[filepath.ToSlash(filepath.Clean(file))] = content
 	r, _ := Load(root)
 	next, moves := Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
