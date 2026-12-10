@@ -32,6 +32,12 @@ func typeInfo(root, pkg string) (*typed, error) {
 	if err != nil {
 		return nil, err
 	}
+	return typedOf(pl), nil
+}
+
+// typedOf type-checks the listed package pl from its dependencies' export data,
+// as typeInfo does, for a caller that has listed it already (#1105).
+func typedOf(pl *pkgList) *typed {
 	fset := token.NewFileSet()
 	var files []*ast.File
 	for _, name := range pl.goFiles {
@@ -41,7 +47,7 @@ func typeInfo(root, pkg string) (*typed, error) {
 	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
 	conf := types.Config{Importer: exportImporter(fset, pl.exports), Error: func(error) {}}
 	tpkg, _ := conf.Check(pl.importPath, fset, files, info)
-	return &typed{info: info, fset: fset, files: files, pkg: tpkg}, nil
+	return &typed{info: info, fset: fset, files: files, pkg: tpkg}
 }
 
 // exprType classifies the mutation site node into the type a typed closure must
@@ -49,8 +55,10 @@ func typeInfo(root, pkg string) (*typed, error) {
 // from go/types: an expression with no recorded type (a package qualifier), a
 // type expression, an untyped expression, a multi-value expression, an
 // addressable expression whose address a closure would not preserve, a constant
-// operand of a constant expression that must keep folding, and a type with no
-// name in scope. parent is node's parent in the file, for the constant check.
+// operand of a constant expression that must keep folding, a constant key of a
+// composite literal or a constant case value (an index must be constant, a
+// duplicate map key or case must stay a compile error), a constant operand Go
+// checks at compile time (checkedOperand), and a type with no name in scope. parent is node's parent in the file, for the constant check.
 func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string, string) {
 	tv, ok := t.info.Types[node]
 	if !ok {
@@ -71,11 +79,86 @@ func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string
 	if pe, _ := parent.(ast.Expr); t.info.Types[pe].Value != nil {
 		return "", "constant operand of a constant expression"
 	}
+	if kv, ok := parent.(*ast.KeyValueExpr); ok && kv.Key == node && tv.Value != nil {
+		return "", "constant context"
+	}
+	if _, ok := parent.(*ast.CaseClause); ok && tv.Value != nil {
+		return "", "constant context"
+	}
+	if tv.Value != nil && t.checkedOperand(parent, node) {
+		return "", "constant context"
+	}
 	s, ok := typeString(tv.Type, t.pkg, file, node)
 	if !ok {
 		return "", "unnameable type"
 	}
 	return s, ""
+}
+
+// checkedOperand reports whether node, a child of parent, is an operand Go
+// checks at compile time when it is constant (#1105): an index or slice bound
+// (out of range or negative), or the right operand of a division, remainder or
+// shift (zero, or a negative count), plain or in an assignment. A map key has
+// no bound to check (roborev 591).
+func (t *typed) checkedOperand(parent ast.Node, node ast.Expr) bool {
+	var op token.Token
+	switch p := parent.(type) {
+	case *ast.IndexExpr:
+		// an operand go/types did not type (one a cgo file declares) is
+		// not known to be a map, so its constant index counts as checked
+		tx := t.info.Types[p.X].Type
+		isMap := false
+		if tx != nil {
+			_, isMap = tx.Underlying().(*types.Map)
+		}
+		return node != p.X && !isMap
+	case *ast.SliceExpr:
+		return node != p.X
+	case *ast.BinaryExpr:
+		if node != p.Y {
+			return false
+		}
+		op = p.Op
+	case *ast.AssignStmt:
+		op = p.Tok
+	}
+	switch op {
+	case token.QUO, token.REM, token.SHL, token.SHR, token.QUO_ASSIGN, token.REM_ASSIGN, token.SHL_ASSIGN, token.SHR_ASSIGN:
+		return true
+	}
+	return false
+}
+
+// typeAt is exprType's verdict for the site in the file named base whose byte
+// range is [start, end) (#1105). The planner parses the same bytes on its own,
+// so the site is found here by its range: the deepest expression that spans
+// exactly it, with its parent for the constant check.
+func (t *typed) typeAt(base string, start, end int) (string, string) {
+	for _, f := range t.files {
+		if filepath.Base(t.fset.File(f.Pos()).Name()) != base {
+			continue
+		}
+		off := func(p token.Pos) int { return t.fset.Position(p).Offset }
+		var node ast.Expr
+		var parent ast.Node
+		var stack []ast.Node
+		ast.Inspect(f, func(n ast.Node) bool {
+			if n == nil {
+				stack = stack[:len(stack)-1]
+				return true
+			}
+			if e, ok := n.(ast.Expr); ok && off(n.Pos()) == start && off(n.End()) == end {
+				node, parent = e, stack[len(stack)-1]
+			}
+			stack = append(stack, n)
+			return true
+		})
+		if node == nil {
+			return "", "no expression at the site"
+		}
+		return t.exprType(f, node, parent)
+	}
+	return "", "no type info for the file"
 }
 
 // typeString renders t as it must be written at site and reports whether t can

@@ -2,12 +2,13 @@
 
 // Package census tool (#1128): the planner census.
 //
-// It reads the real planner (switchFile) over real mutago listings of todd's
-// own packages and tallies the switched count and the fallback reasons, so the
-// before/after acceptance for the planner work uses one tool both times.
+// It reads the real planner (switchFileTyped, typed as the helper types it)
+// over real mutago listings of todd's own packages and tallies the switched
+// count and the fallback reasons, so the before/after acceptance for the
+// planner work uses one tool both times.
 //
 // It lives in the passone package, not under research/, because it calls the
-// unexported switchFile and mutantOverlay: the owning tool answers, no
+// unexported switchFileTyped and mutantOverlay: the owning tool answers, no
 // hand-copy of the planner's rules (repo rule). The //go:build census tag keeps
 // it out of `go test ./...` and out of the self-guard's build; it compiles only
 // under -tags census. See research/passone-planner-census/README.md to run it.
@@ -101,6 +102,7 @@ func TestCensus(t *testing.T) {
 			byFile[m.File] = append(byFile[m.File], m)
 		}
 		var psw, pfb, pn int
+		ti, _ := typeInfo(root, pkg) // #1105: what go/types says of each non-boolean expression site
 		for file, ms := range byFile {
 			orig, err := os.ReadFile(filepath.Join(root, file))
 			if err != nil {
@@ -116,7 +118,11 @@ func TestCensus(t *testing.T) {
 				}
 				ovs = append(ovs, mutantOverlay{n: i + 1, overlay: []byte(out)})
 			}
-			_, fbs := switchFile(orig, ovs)
+			var typer exprTyper // #1105: the planner types non-boolean sites as the helper does
+			if ti != nil {
+				typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
+			}
+			_, fbs := switchFileTyped(orig, ovs, typer)
 			total += len(ovs)
 			pn += len(ovs)
 			pfb += len(fbs)

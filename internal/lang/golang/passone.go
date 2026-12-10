@@ -46,9 +46,16 @@ var passOneTypeCheck []byte
 //go:embed passone/astdiff.go
 var passOneAstDiff []byte
 
+// passOneTypes is the helper's go/types source (#1105): it types a non-boolean
+// expression site so the planner switches it in a typed closure. It ships
+// beside the others and compiles with them as one program.
+//
+//go:embed passone/types.go
+var passOneTypes []byte
+
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118, #1119, #1128): main.go and the plan.go, onebuild.go, typecheck.go and
-// astdiff.go that ship beside it. The outcome store folds it into the helper report's key, so a
+// #1118, #1119, #1128, #1105): main.go and the plan.go, onebuild.go,
+// typecheck.go, astdiff.go and types.go that ship beside it. The outcome store folds it into the helper report's key, so a
 // report an older helper wrote — which the Go toolchain fingerprint does not
 // tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
@@ -58,6 +65,7 @@ func (Go) PassOneFingerprint() string {
 		"onebuild.go":  passOneOneBuild,
 		"typecheck.go": passOneTypeCheck,
 		"astdiff.go":   passOneAstDiff,
+		"types.go":     passOneTypes,
 	})
 }
 
@@ -113,7 +121,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go"}, ".todd-passone/report.json"
 }
 
 // PassOneStats reads the helper report's per-package counts (#1092, #1118,
@@ -199,6 +207,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/onebuild.go":  passOneOneBuild,
 		".todd-passone/typecheck.go": passOneTypeCheck,
 		".todd-passone/astdiff.go":   passOneAstDiff,
+		".todd-passone/types.go":     passOneTypes,
 		".todd-passone/config.json":  cfg,
 		".todd-passone/plan.json":    plan,
 		".todd-passone/listing.json": listing,
