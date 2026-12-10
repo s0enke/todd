@@ -103,6 +103,24 @@ func ShadowWith(root string, files map[string]string, vendor ...string) (shadow,
 	return shadow, ""
 }
 
+// Removed, as a file's content in a files map, means the file is removed
+// (#1224): no source file holds a NUL. Only WriteContent writes it, as a
+// removal.
+const Removed = "\x00todd:removed"
+
+// WriteContent writes content, a files-map value, to path, or removes the
+// file for Removed.
+func WriteContent(path, content string) error {
+	if content == Removed {
+		if err := os.Remove(path); !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o755) // a failure fails WriteFile right after (#453)
+	return os.WriteFile(path, []byte(content), 0o644)
+}
+
 // WriteFiles writes files (relative path -> content) into dir.
 func WriteFiles(dir string, files map[string][]byte) error {
 	for name, content := range files {
