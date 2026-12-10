@@ -82,11 +82,14 @@ func ChangedLines(root string, b Base, file string, content string) (map[int]boo
 	if err != nil {
 		return nil, ""
 	}
-	diff, problem := diffOf(file, head, []byte(content))
-	if problem != "" {
-		return nil, problem
+	_, added := lineDiff(string(head), content)
+	changed := map[int]bool{}
+	for i, a := range added {
+		if a {
+			changed[i+1] = true
+		}
 	}
-	return diffLines(file, diff)
+	return changed, ""
 }
 
 // diffOf is git's --unified=0 diff of file from head to content.

@@ -156,13 +156,16 @@ func TestScopeOfUnparseable(t *testing.T) {
 	}
 }
 
-// A diff todd cannot make is a problem, not an empty scope.
+// The scope needs no temp file for its diff (#555): with no temp dir, the
+// added line still counts.
 func TestScopeOfProblem(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
-	if _, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n"); problem == "" {
-		t.Error("want a problem when the diff cannot be made")
+	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n")
+
+	if problem != "" || !maps.Equal(got.Lines["calc/calc.toy"], map[int]bool{2: true}) {
+		t.Errorf("got %v, %q; want line 2 changed", got.Lines, problem)
 	}
 }
 
@@ -241,7 +244,8 @@ func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
 	}
 }
 
-// A diff git cannot make is a problem, not an empty set of changed lines.
+// The changed lines need no git diff (#555): with a git whose diff fails,
+// the added line still counts as changed.
 func TestChangedLinesGitDiffFails(t *testing.T) {
 	git, err := exec.LookPath("git")
 	if err != nil {
@@ -254,8 +258,10 @@ func TestChangedLinesGitDiffFails(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	if _, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n"); problem == "" {
-		t.Error("want a problem")
+	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
+
+	if problem != "" || !maps.Equal(changed, map[int]bool{2: true, 3: true}) {
+		t.Errorf("got %v, %q; want lines 2 and 3 changed", changed, problem)
 	}
 }
 
