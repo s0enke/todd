@@ -73,9 +73,11 @@ func vetLines(pkg, overlay string) map[string][]int {
 				for _, d := range diags {
 					fileLine := d.Posn[:strings.LastIndex(d.Posn, ":")]
 					i := strings.LastIndex(fileLine, ":")
-					n, _ := strconv.Atoi(fileLine[i+1:])
-					file := filepath.Join(filepath.Dir(overlay), filepath.Base(fileLine[:i]))
-					lines[file] = append(lines[file], n)
+					if filepath.Base(filepath.Dir(fileLine[:i])) == filepath.Base(filepath.Dir(overlay)) { // only a switched file holds an arm
+						n, _ := strconv.Atoi(fileLine[i+1:])
+						file := filepath.Join(filepath.Dir(overlay), filepath.Base(fileLine[:i]))
+						lines[file] = append(lines[file], n)
+					}
 				}
 			}
 		}
