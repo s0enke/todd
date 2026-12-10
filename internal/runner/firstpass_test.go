@@ -37,11 +37,11 @@ func TestUnitsCommandFirstPass(t *testing.T) {
 }
 
 // firstPasser is toy with a run of units that stops at the first passing
-// package (lang.FirstPass): here toy's run of both, marked.
+// package (lang.FirstPass): here toy's run of each, marked and apart.
 type firstPasser struct{ toy.Toy }
 
 func (k firstPasser) FirstPassCommand(limit func([]lang.Unit) time.Duration, units, first []lang.Unit) []string {
-	return append([]string{"first-pass"}, k.UnitsCommand(limit, slices.Concat(units, first))...)
+	return slices.Concat([]string{"first-pass"}, k.UnitsCommand(limit, units), []string{"--"}, k.UnitsCommand(limit, first))
 }
 
 // firstPassFailFast is firstPasser that can also stop at the first failure.
