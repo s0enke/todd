@@ -81,7 +81,14 @@ func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out strin
 	replace := map[string]string{}
 	for file, muts := range byFile {
 		orig, _ := os.ReadFile(file)
-		src, fbs := switchFile(orig, muts)
+		dir := filepath.Dir(file)
+		// A non-boolean expression site switches with its go/types type, from
+		// the file's own package (#1105); one go list will not list has none.
+		var typer exprTyper
+		if ti, err := typeInfo(root, dir); err == nil {
+			typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
+		}
+		src, fbs := switchFileTyped(orig, muts, typer)
 		for _, fb := range fbs {
 			fell[fb.n] = fb.reason
 		}
@@ -90,7 +97,6 @@ func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out strin
 		replace[file] = tmp
 		// The toddMutant variable goes into the mutated file's own package,
 		// which need not be the tested one (#1148).
-		dir := filepath.Dir(file)
 		mv := filepath.Join(".todd-passone", "sw_toddmutant_"+strings.ReplaceAll(dir, "/", "_")+".go")
 		writeFile(mv, []byte(mutantVar(packageName(orig))))
 		replace[filepath.Join(dir, "toddmutant.go")] = mv

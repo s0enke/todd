@@ -671,11 +671,10 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 	want := report{
 		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
-		// The same three fall-backs as TestPassOne: each mutant builds on its own.
-		OwnBuilds: 3,
+		// m1 and m2 switch with their go/types type (#1105); only the overlay
+		// that does not parse builds on its own.
+		OwnBuilds: 1,
 		OwnBuildMutants: []ownBuild{
-			{Entry: raw(`{"ID":"m1","Diff":"d1"}`), Kind: "non-boolean expression"},
-			{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "non-boolean expression"},
 			{Entry: raw(`{"ID":"m3","Diff":"d3"}`), Kind: "overlay does not parse"},
 		},
 	}
