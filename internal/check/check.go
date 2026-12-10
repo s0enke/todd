@@ -68,9 +68,16 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
 // changed test file, as an edit to a copy of the base (#562) that holds the
-// files judged before it. ponytail: a deleted test file is not judged.
+// files judged before it. A deleted test file is judged as its removal
+// (runner.Removed, #1222).
 func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(l, root, c.Base, lang.Test)
+	names, _ := cycle.Rev(c.Base).Listed(root) // unlisted: baseCopy says so
+	for _, f := range names {
+		if _, err := os.Stat(filepath.Join(root, f)); err != nil && l.Classify(f) == lang.Test {
+			tests[f] = runner.Removed
+		}
+	}
 	if len(tests) == 0 {
 		return judge.Allow("green")
 	}

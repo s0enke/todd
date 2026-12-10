@@ -15,10 +15,10 @@ import (
 // edit changed or removed (as before it) run (#81, #298), none if they ran
 // only other packages' code (#484), or nil for the whole package: a new
 // file, an edit to more than its tests (helpers other tests may use), or no
-// tests in it.
+// tests in it, or a deleted file (#1222).
 func Covered(l lang.Language, c runner.Config, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) || content == runner.Removed {
 		return nil, ""
 	}
 	if err != nil {
