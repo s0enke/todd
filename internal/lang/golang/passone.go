@@ -133,14 +133,14 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 // report omits the fields, so a wrapper-path report reads as the zero stats.
 func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	var r struct {
-		Reruns                  int     `json:"reruns"`
-		OwnBuilds               int     `json:"ownBuilds"`
-		WholeFallback           bool    `json:"wholeFallback"`
+		Reruns                  int      `json:"reruns"`
+		OwnBuilds               int      `json:"ownBuilds"`
+		WholeFallback           bool     `json:"wholeFallback"`
 		WholeFallbackOutput     []string `json:"wholeFallbackOutput"`
-		TypeCheckRemoved       int     `json:"typeCheckRemoved"`
-		TypeCheckRemovedMutants []entry `json:"typeCheckRemovedMutants"`
-		TypeCheckMs             int64   `json:"typeCheckMs"`
-		TypeCheckProblem        string  `json:"typeCheckProblem"`
+		TypeCheckRemoved        int      `json:"typeCheckRemoved"`
+		TypeCheckRemovedMutants []entry  `json:"typeCheckRemovedMutants"`
+		TypeCheckMs             int64    `json:"typeCheckMs"`
+		TypeCheckProblem        string   `json:"typeCheckProblem"`
 		OwnBuildMutants         []struct {
 			Entry entry  `json:"entry"`
 			Kind  string `json:"kind"`

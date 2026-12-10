@@ -114,7 +114,7 @@ type runner struct {
 	// oneBuildOutput is oneBuildKinds with the build's output, empty when it
 	// built (#1266).
 	oneBuildOutput func(plan []mutant, pkg string) (fell map[int]fallbackKind, output string)
-	switched      func(m mutant, pkg string) string
+	switched       func(m mutant, pkg string) string
 }
 
 // ownBuild is a mutant that fell back to its own build, by its listing entry
