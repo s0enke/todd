@@ -142,20 +142,23 @@ func TestMainCheck(t *testing.T) {
 func TestMainCheckTree(t *testing.T) {
 	for _, c := range []struct {
 		name, want, prefix string
-		staged             bool
+		staged, edited     bool
 		args               []string
 		verdict, cause     string
 		code               int
 	}{
-		{"green", "5", "", false, []string{"HEAD"}, "allow", "green", -1},
-		{"red", "6", "", false, []string{"HEAD"}, "deny", "red", 1},
-		{"tests cannot run", "5", "false", false, []string{"HEAD"}, "deny", "todd-error", 2},
-		{"a staged red tree", "5", "", true, []string{"HEAD"}, "deny", "red", 1},
+		{"green", "5", "", false, false, []string{"HEAD"}, "allow", "green", -1},
+		{"red", "5", "", false, true, []string{"HEAD"}, "deny", "red", 1},
+		{"tests cannot run", "5", "false", false, false, []string{"HEAD"}, "deny", "todd-error", 2},
+		{"a staged red tree", "5", "", true, false, []string{"HEAD"}, "deny", "red", 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := dispatchProject(t, c.want)
 			t.Setenv("TODD_EXEC", c.prefix)
 			args := append([]string{"check-tree"}, c.args...)
+			if c.edited { // red in the working tree: a committed failure is pre-existing (#561)
+				fixture.WriteFile(t, filepath.Join(dir, "calc_test.go"), dispatchTest("6"))
+			}
 			if c.staged {
 				fixture.WriteFile(t, filepath.Join(dir, "calc_test.go"), dispatchTest("6"))
 				if out, err := exec.Command("git", "-C", dir, "add", "calc_test.go").CombinedOutput(); err != nil {
