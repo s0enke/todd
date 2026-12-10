@@ -30,7 +30,7 @@ func (r Record) UpstreamMoved(root string) (string, []string) {
 		if strings.Trim(id, "0") != "" {
 			blob[name] = id
 		}
-		if _, err := os.Stat(filepath.Join(root, name)); err == nil {
+		if info, err := os.Stat(filepath.Join(root, name)); err == nil && info.Mode().IsRegular() { // git hashes no directory (a submodule), and fails on all
 			on = append(on, name)
 		}
 	}
