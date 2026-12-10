@@ -85,7 +85,7 @@ func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string
 	if _, ok := parent.(*ast.CaseClause); ok && tv.Value != nil {
 		return "", "constant context"
 	}
-	if tv.Value != nil && checkedOperand(parent, node) {
+	if tv.Value != nil && t.checkedOperand(parent, node) {
 		return "", "constant context"
 	}
 	s, ok := typeString(tv.Type, t.pkg, file, node)
@@ -98,12 +98,14 @@ func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string
 // checkedOperand reports whether node, a child of parent, is an operand Go
 // checks at compile time when it is constant (#1105): an index or slice bound
 // (out of range or negative), or the right operand of a division, remainder or
-// shift (zero, or a negative count), plain or in an assignment.
-func checkedOperand(parent ast.Node, node ast.Expr) bool {
+// shift (zero, or a negative count), plain or in an assignment. A map key has
+// no bound to check (roborev 591).
+func (t *typed) checkedOperand(parent ast.Node, node ast.Expr) bool {
 	var op token.Token
 	switch p := parent.(type) {
 	case *ast.IndexExpr:
-		return node != p.X
+		_, isMap := t.info.Types[p.X].Type.Underlying().(*types.Map)
+		return node != p.X && !isMap
 	case *ast.SliceExpr:
 		return node != p.X
 	case *ast.BinaryExpr:

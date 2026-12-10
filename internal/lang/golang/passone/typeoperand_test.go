@@ -15,9 +15,9 @@ import (
 func TestTypeAtCheckedOperand(t *testing.T) {
 	src := `package calc
 
-func f(a [3]int, s []int, x, y int) int {
+func f(a [3]int, s []int, m map[int]int, x, y int) int {
 	x /= 3
-	return a[1] + s[:2][0] + x%4 + x<<uint(5) + x/6 + s[y+1] + x/(y+2) + 7/x
+	return a[1] + s[:2][0] + x%4 + x<<uint(5) + x/6 + s[y+1] + x/(y+2) + 7/x + m[8] + int(string("abc")[x])
 }
 `
 	root := fixture.Committed(t, map[string]string{
@@ -47,6 +47,8 @@ func f(a [3]int, s []int, x, y int) int {
 		{"s[y+1", "y+1", "int", ""},
 		{"x/(y+2", "y+2", "int", ""},
 		{"+ 7", "7", "int", ""},
+		{"m[8", "8", "int", ""},
+		{`string("abc")`, `string("abc")`, "string", ""},
 	} {
 		start, end := at(r.in, r.site)
 		gotType, gotReason := ti.typeAt("calc.go", start, end)
