@@ -276,7 +276,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 	names := strings.Join(broken, ", ")
 	if unbuilt != nil {
 		slices.Sort(unbuilt)
-		return final(Denied("breaks-passing-test", "this edit stops the tests of "+strings.Join(unbuilt, ", ")+" from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
+		return final(Denied("breaks-build", "this edit stops the tests of "+strings.Join(unbuilt, ", ")+" from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
 	}
 	return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour")), true
 }

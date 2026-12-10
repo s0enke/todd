@@ -65,8 +65,8 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 		reached  float64
 		fallback bool
 	}{
-		{"a package passes", true, false, []string{"first q p"}, "breaks-passing-test", 1, false},
-		{"none passes", false, false, []string{"first q p", "units q p"}, "breaks-passing-test", 0, true},
+		{"a package passes", true, false, []string{"first q p"}, "breaks-build", 1, false},
+		{"none passes", false, false, []string{"first q p", "units q p"}, "breaks-build", 0, true},
 		{"past the deadline", true, true, nil, "todd-error", -1, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

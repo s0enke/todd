@@ -64,8 +64,8 @@ func TestRedEditThatStopsTheBuildDeniesAtTheDirtyRun(t *testing.T) {
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))
-	if got.Cause != "breaks-passing-test" || !slices.Equal(runs, []string{"dirty", "units"}) {
-		t.Errorf("got %+v, runs %v; want breaks-passing-test after the dirty run and the rerun before", got, runs)
+	if got.Cause != "breaks-build" || !slices.Equal(runs, []string{"dirty", "units"}) {
+		t.Errorf("got %+v, runs %v; want breaks-build after the dirty run and the rerun before", got, runs)
 	}
 }
 
