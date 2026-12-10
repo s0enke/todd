@@ -32,9 +32,30 @@ type group struct {
 	children   []*group
 }
 
-// nest arranges groups into a tree by their places (#1251).
+// nest arranges groups into a tree by their places (#1251): each goes under
+// the smallest group whose place holds it, in source order, and the rest
+// are the top. Of two groups at the same place, the wider kind holds the
+// other (outer first in kinds). The groups must not partly overlap.
 func nest(groups []*group) []*group {
-	return nil
+	kinds := []string{"block", "clause", "stmt", "expr"}
+	sorted := slices.Clone(groups)
+	slices.SortStableFunc(sorted, func(a, b *group) int {
+		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(b.end, a.end), cmp.Compare(slices.Index(kinds, a.kind), slices.Index(kinds, b.kind)))
+	})
+	var top, open []*group // open: the groups holding the next one, outermost first
+	for _, g := range sorted {
+		for len(open) > 0 && g.end > open[len(open)-1].end {
+			open = open[:len(open)-1]
+		}
+		if len(open) == 0 {
+			top = append(top, g)
+		} else {
+			parent := open[len(open)-1]
+			parent.children = append(parent.children, g)
+		}
+		open = append(open, g)
+	}
+	return top
 }
 
 // groupsOf collects sites by their place into one group each, in source
