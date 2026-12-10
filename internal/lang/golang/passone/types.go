@@ -55,8 +55,9 @@ func typedOf(pl *pkgList) *typed {
 // from go/types: an expression with no recorded type (a package qualifier), a
 // type expression, an untyped expression, a multi-value expression, an
 // addressable expression whose address a closure would not preserve, a constant
-// operand of a constant expression that must keep folding, and a type with no
-// name in scope. parent is node's parent in the file, for the constant check.
+// operand of a constant expression that must keep folding, a constant key of a
+// composite literal (an index must be constant, a duplicate map key must stay a
+// compile error), and a type with no name in scope. parent is node's parent in the file, for the constant check.
 func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string, string) {
 	tv, ok := t.info.Types[node]
 	if !ok {
@@ -76,6 +77,9 @@ func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string
 	}
 	if pe, _ := parent.(ast.Expr); t.info.Types[pe].Value != nil {
 		return "", "constant operand of a constant expression"
+	}
+	if kv, ok := parent.(*ast.KeyValueExpr); ok && kv.Key == node && tv.Value != nil {
+		return "", "constant context"
 	}
 	s, ok := typeString(tv.Type, t.pkg, file, node)
 	if !ok {
