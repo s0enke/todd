@@ -16,16 +16,11 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// Before is the test result of root before an edit. A clean tree has
-// the last commit's code (docs may differ, #294), and committed counts as
-// green (Q57): once its coverage map is built with no failed unit, it is
-// green without a run (#193).
-func Before(l lang.Language, c runner.Config, root string) (judge.State, string) {
-	return BeforeOf(l, c, root, nil)
-}
-
-// BeforeOf is Before of an edit that sets files: the before-state touches
-// them as the after-state does, so a pre-existing failure the edit touches
+// BeforeOf is the test result of root before an edit that sets files. A
+// clean tree has the last commit's code (docs may differ, #294), and
+// committed counts as green (Q57): once its coverage map is built with no
+// failed unit, it is green without a run (#193). The before-state touches
+// files as the after-state does, so a pre-existing failure the edit touches
 // counts on both sides of its transition (#561).
 func BeforeOf(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
 	// HEAD, not c.Base: the map a clean tree saves is HEAD's (#557), until

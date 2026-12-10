@@ -40,7 +40,7 @@ func TestBeforeHeadMapTestPackages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root, log := toyProject(t)
 
-			if _, problem := Before(toyTestPackaged{toyCanned{dirty: toyGreen, cov: toyCovMap, depsFail: tc.depsFail, log: log}}, config(), root); problem != "" {
+			if _, problem := BeforeOf(toyTestPackaged{toyCanned{dirty: toyGreen, cov: toyCovMap, depsFail: tc.depsFail, log: log}}, config(), root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 

@@ -34,7 +34,7 @@ func TestTestPackageEditIsATestEditUntilProductionImportsIt(t *testing.T) {
 				"calc_test.go":       "package calc\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc/fixture\"\n)\n\nfunc TestAdd(t *testing.T) {\n\tif Add(fixture.Two(t), 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 				"fixture/fixture.go": two,
 			})
-			if _, problem := result.Before(golang.Go{}, c, dir); problem != "" { // HEAD's map, with its test packages
+			if _, problem := result.BeforeOf(golang.Go{}, c, dir, nil); problem != "" { // HEAD's map, with its test packages
 				t.Fatal(problem)
 			}
 			fixture.WriteFile(t, filepath.Join(dir, "calc.go"), tc.calc)

@@ -63,7 +63,7 @@ func TestCheckEditNoRedBeforeRunsNothingMore(t *testing.T) {
 		_ = os.Remove(l.log)
 		return strings.Count(string(b), "\n")
 	}
-	state, _ := result.Before(l, c, root)
+	state, _ := result.BeforeOf(l, c, root, nil)
 	before := runs()
 
 	got := checkEdit(l, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n")
