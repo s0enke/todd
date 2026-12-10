@@ -78,6 +78,38 @@ func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string
 	return s, ""
 }
 
+// typeAt is exprType's verdict for the site in the file named base whose byte
+// range is [start, end) (#1105). The planner parses the same bytes on its own,
+// so the site is found here by its range: the deepest expression that spans
+// exactly it, with its parent for the constant check.
+func (t *typed) typeAt(base string, start, end int) (string, string) {
+	for _, f := range t.files {
+		if filepath.Base(t.fset.File(f.Pos()).Name()) != base {
+			continue
+		}
+		off := func(p token.Pos) int { return t.fset.Position(p).Offset }
+		var node ast.Expr
+		var parent ast.Node
+		var stack []ast.Node
+		ast.Inspect(f, func(n ast.Node) bool {
+			if n == nil {
+				stack = stack[:len(stack)-1]
+				return true
+			}
+			if e, ok := n.(ast.Expr); ok && off(n.Pos()) == start && off(n.End()) == end {
+				node, parent = e, stack[len(stack)-1]
+			}
+			stack = append(stack, n)
+			return true
+		})
+		if node == nil {
+			return "", "no expression at the site"
+		}
+		return t.exprType(f, node, parent)
+	}
+	return "", "no type info for the file"
+}
+
 // typeString renders t as it must be written at site and reports whether t can
 // be named there (#1105). A wrong name would make the generated schemata fail
 // to compile, so when a name is not plainly usable at the site the type falls
