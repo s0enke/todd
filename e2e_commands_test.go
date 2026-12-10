@@ -205,7 +205,8 @@ func TestCheckTreeJudgesTheWorkingTree(t *testing.T) {
 		{"tree red", toyAddTest(`[ "$(add 2 3)" = 6 ]`), "HEAD", "deny", "red", 1, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := toyFixture(t, map[string]string{"toy.mod": "", "calc.toy": toyAdd, "calc_test.toy": c.testFile})
+			dir := toyFixture(t, map[string]string{"toy.mod": "", "calc.toy": toyAdd, "calc_test.toy": toyAddTest(`[ "$(add 2 3)" = 5 ]`)})
+			write(t, filepath.Join(dir, "calc_test.toy"), c.testFile) // red in the working tree: a committed failure is pre-existing (#561)
 
 			stdout, code := toddExec(t, dir, "", c.env, "check-tree", c.base)
 
