@@ -7,7 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// CountedUnits are units, a run's results by (package, test), without the
+// Counted are units, a run's results by (package, test), without the
 // pre-existing failures (#561): the units that failed in m, the map of the
 // last green or T0, that no change touches, neither as a dirty test (dirty)
 // nor through a file they ran in m (touched). A unit that passed in m and
@@ -15,7 +15,7 @@ import (
 // panic writes no coverage) ran everything, as covcache has it. A dirty test
 // keeps only its own unit's failure counting, or, with its package unknown
 // (""), the failures of the units of its name (#1207).
-func CountedUnits(m lang.CoverageMap, dirty []lang.UnitID, touched map[string]bool, units map[lang.UnitID]bool) map[lang.UnitID]bool {
+func Counted(m lang.CoverageMap, dirty []lang.UnitID, touched map[string]bool, units map[lang.UnitID]bool) map[lang.UnitID]bool {
 	counted := maps.Clone(units)
 	for _, u := range m.Units {
 		ranTouched := len(u.Ran) == 0 && len(touched) > 0 || slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return touched[b.File] })

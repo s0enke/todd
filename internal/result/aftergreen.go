@@ -31,7 +31,7 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	// dirty run by name runs a failing test named alike elsewhere (#1207).
 	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string) {
 		m, _ := base.Map(root) // none: every failure counts
-		return settledRun(r, cause, units, base.CountedUnits(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, files), units), rerunIn(l, c, shadow))
+		return settledRun(r, cause, units, base.Counted(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, files), units), rerunIn(l, c, shadow))
 	}
 	var dirtyRan map[lang.UnitID]bool
 	s.Result, s.Cause, dirtyRan, stdout = runner.Dirty(l, c, files, shadow, dirty)

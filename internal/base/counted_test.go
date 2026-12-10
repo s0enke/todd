@@ -26,7 +26,7 @@ func TestCounted(t *testing.T) {
 		{"another file changed", nil, map[string]bool{"other.toy": true}, without},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := CountedUnits(m, tc.dirty, tc.touched, now); !maps.Equal(got, tc.want) {
+			if got := Counted(m, tc.dirty, tc.touched, now); !maps.Equal(got, tc.want) {
 				t.Errorf("Counted = %v, want %v", got, tc.want)
 			}
 		})
