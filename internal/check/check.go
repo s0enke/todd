@@ -67,14 +67,14 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
-// changed test file, as an edit to a git worktree of the base. ponytail: a
-// deleted test file and dirty files of other kinds are not in that worktree.
+// changed test file, as an edit to a copy of the base (#562) that holds the
+// files judged before it. ponytail: a deleted test file is not judged.
 func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(l, root, c.Base, lang.Test)
 	if len(tests) == 0 {
 		return judge.Allow("green")
 	}
-	base, done, problem := worktree(root, c.Base)
+	base, done, problem := baseCopy(l, root, c.Base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -89,11 +89,39 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 		if verdict = checkTest(l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
-		// ponytail: the worktree is ours; a failed write leaves the base's
+		// ponytail: the copy is ours; a failed write leaves the base's
 		// version of f for the next file's check.
 		_ = os.WriteFile(filepath.Join(base, f), []byte(tests[f]), os.ModePerm)
 	}
 	return verdict
+}
+
+// baseCopy is a shadow copy of root with each file that differs from rev
+// as git shows it at rev, and without the new ones (#562): the base, with
+// no git worktree. done removes it and its caches.
+func baseCopy(l lang.Language, root, rev string) (dir string, done func(), problem string) {
+	changed, ok := cycle.Rev(rev).Listed(root)
+	if !ok {
+		return "", nil, "git could not list the changes since " + rev
+	}
+	dir, err := runner.ShadowCopy(root, runner.VendorOf(l)...)
+	if err != nil {
+		return "", nil, "todd could not copy the project (" + err.Error() + ")"
+	}
+	for _, name := range changed {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		content, err := cycle.Rev(rev).File(root, name)
+		if err != nil { // new since rev
+			_ = os.Remove(path)
+			continue
+		}
+		_ = os.MkdirAll(filepath.Dir(path), os.ModePerm)
+		_ = os.WriteFile(path, content, os.ModePerm)
+	}
+	return dir, func() {
+		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		_ = os.RemoveAll(dir)
+	}, ""
 }
 
 // worktree checks treeish out into a new git worktree of the repo at root:
@@ -117,23 +145,21 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
 // dirty tree never builds one, and without it every test runs. It is built
-// in a git worktree of HEAD, as on a clean tree. A problem leaves it out:
+// in a copy of HEAD with no git (#562), as on a clean tree. A problem leaves it out:
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
 func headMap(l lang.Language, c runner.Config, root string) {
 	if _, ok := covcache.LoadHead(root); ok {
 		return
 	}
-	base, done, problem := worktree(root, "HEAD")
+	// The copy holds the files git ignores (.env, caches), as the tree a
+	// checkpoint judges does: without them each would be a change.
+	base, done, problem := baseCopy(l, root, "HEAD")
 	if problem != "" {
 		return
 	}
 	defer done()
-	// The files git ignores (.env, caches) are in the tree a checkpoint
-	// judges too: without them each would be a change. ponytail: a copy
-	// that fails leaves that change in, its tests run.
-	copyIgnored(l, root, base)
-	_, _ = result.BeforeOf(l, c, base, nil)
+	_, _ = result.HeadMap(l, c, base)
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)
 	}
