@@ -20,3 +20,17 @@ func TestRemovalOnRedReranUnknown(t *testing.T) {
 		t.Errorf("got next %v, verdict %+v; want RunBeforeFailed", o.Next, o.Verdict)
 	}
 }
+
+// A known unit that broke without running a deleted line denies a removal
+// on red before any rerun, whatever the order of the units (#418).
+func TestRemovalOnRedDeniesKnownBeforeUnknown(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"calc", "TestB"}: true}}
+	after := State{Result: lang.Red, Deletion: true,
+		Units: map[lang.UnitID]bool{{"calc", "TestA"}: false, {"calc", "TestB"}: false}}
+
+	o := Transition(lang.Production, before, after)
+
+	if o.Next != Final || o.Verdict.Cause != "breaks-passing-test" {
+		t.Errorf("got next %v, cause %q; want a breaks-passing-test deny", o.Next, o.Verdict.Cause)
+	}
+}
