@@ -859,8 +859,10 @@ func Running(l lang.Language, tests []string, limit time.Duration) lang.Language
 // detects no mutant there. A unit whose package cov does not know (new
 // since cov's tree) runs by name in every dir, as before #1207: there a
 // same-named test that fails makes a mutant look detected (a known gap).
-// So does a dir with no unit of its own, which runs every unit's test:
-// with none, toy and PHP would run all its tests, failing ones too.
+// So does a dir with no unit of its own, which runs every unit's test,
+// for Go too, where none would run no test: with none, toy and PHP would
+// run all its tests, failing ones too. That reopens #1207's case for such
+// a dir (a known gap, #1236).
 func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
 	return Selecting(l, func(pkg string, _ []string) lang.Language {
 		runs := runsIn(cov, pkg, l)
