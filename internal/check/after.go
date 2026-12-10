@@ -11,10 +11,19 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
+// listedOnce is a record whose Changed was listed once, so the facts a check
+// reads off it share one git listing and one hash pass.
+type listedOnce struct {
+	base.Record
+	changed []string
+}
+
+func (r listedOnce) Changed(string) []string { return r.changed }
+
 func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
-		after.TestsAtLastGreen = r.TestsSame(l, root)
 		after.ChangedSinceLastGreen = r.Changed(root) // named on a deny that reads the last green (#1247)
+		after.TestsAtLastGreen = base.TestsSame(l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 	}
 	o := transition(l, c, root, lang.Production, before, after)
 	if o.Next == judge.Final {
