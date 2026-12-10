@@ -11,8 +11,13 @@ import (
 // the edit. One that pass two misses too is lost.
 func lostOf(missed []lang.Mutant, was func(missed []lang.Mutant) (map[lang.Mutant]bool, string), passTwo func(missed []lang.Mutant) ([]lang.Mutant, string)) judge.Verdict {
 	at, problem := was(missed)
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
+	if problem != "" { // e.g. one was can't move back: pass two first, as before Q125 (roborev 646)
+		left, _ := passTwo(missed)
+		at, problem := was(left)
+		if problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
+		return judge.RefactorTests(map[lang.Mutant]bool{}, at)
 	}
 	var held []lang.Mutant
 	for _, m := range missed {
