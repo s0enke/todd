@@ -2,12 +2,13 @@
 
 // Package census tool (#1128): the planner census.
 //
-// It reads the real planner (switchFile) over real mutago listings of todd's
-// own packages and tallies the switched count and the fallback reasons, so the
-// before/after acceptance for the planner work uses one tool both times.
+// It reads the real planner (switchFileTyped, typed as the helper types it)
+// over real mutago listings of todd's own packages and tallies the switched
+// count and the fallback reasons, so the before/after acceptance for the
+// planner work uses one tool both times.
 //
 // It lives in the passone package, not under research/, because it calls the
-// unexported switchFile and mutantOverlay: the owning tool answers, no
+// unexported switchFileTyped and mutantOverlay: the owning tool answers, no
 // hand-copy of the planner's rules (repo rule). The //go:build census tag keeps
 // it out of `go test ./...` and out of the self-guard's build; it compiles only
 // under -tags census. See research/passone-planner-census/README.md to run it.
@@ -15,9 +16,6 @@ package main
 
 import (
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"sort"
@@ -89,7 +87,6 @@ func TestCensus(t *testing.T) {
 	cfg := runnerpkg.ConfigFrom([]string{"GOFLAGS="})
 
 	reasons := map[string]int{}
-	typedReasons := map[string]int{}
 	var total, switched, applyErr, readErr int
 	type pc struct{ sw, fb, n int }
 	perPkg := map[string]pc{}
@@ -113,7 +110,6 @@ func TestCensus(t *testing.T) {
 				continue
 			}
 			var ovs []mutantOverlay
-			overlays := map[int][]byte{}
 			for i, m := range ms {
 				out, err := judge.ApplyDiff(string(orig), m.Diff)
 				if err != nil {
@@ -121,7 +117,6 @@ func TestCensus(t *testing.T) {
 					continue
 				}
 				ovs = append(ovs, mutantOverlay{n: i + 1, overlay: []byte(out)})
-				overlays[i+1] = []byte(out)
 			}
 			var typer exprTyper // #1105: the planner types non-boolean sites as the helper does
 			if ti != nil {
@@ -135,9 +130,6 @@ func TestCensus(t *testing.T) {
 			switched += len(ovs) - len(fbs)
 			for _, fb := range fbs {
 				reasons[string(fb.reason)]++
-				if fb.reason == "non-boolean expression" {
-					typedReasons[censusExprType(ti, filepath.Base(file), orig, overlays[fb.n])]++
-				}
 			}
 		}
 		perPkg[pkg] = pc{psw, pfb, pn}
@@ -164,15 +156,6 @@ func TestCensus(t *testing.T) {
 	for _, r := range rs {
 		fmt.Printf("%6d  %s\n", r.v, r.k)
 	}
-	fmt.Println("\n-- non-boolean expression sites by exprType (#1105, desc) --")
-	rs = nil
-	for k, v := range typedReasons {
-		rs = append(rs, kv{k, v})
-	}
-	sort.Slice(rs, func(i, j int) bool { return rs[i].v > rs[j].v })
-	for _, r := range rs {
-		fmt.Printf("%6d  %s\n", r.v, r.k)
-	}
 	fmt.Println("\n-- per package (switched/fallback/total) --")
 	var names []string
 	for k := range perPkg {
@@ -183,55 +166,6 @@ func TestCensus(t *testing.T) {
 		p := perPkg[n]
 		fmt.Printf("%-48s %4d / %4d / %4d\n", n, p.sw, p.fb, p.n)
 	}
-}
-
-// censusExprType is exprType's verdict for the site of the mutant whose overlay
-// is mut (#1105): "switchable", or the reason it falls back. The site is the
-// original node sitePath ends at, the one siteOf classifies; the same node is
-// found in ti's parse of the file by its byte range, the deepest expression
-// that spans exactly it.
-func censusExprType(ti *typed, base string, orig, mut []byte) string {
-	if ti == nil {
-		return "no type info"
-	}
-	fset := token.NewFileSet()
-	file, _ := parser.ParseFile(fset, "x.go", orig, 0)
-	fileMut, _ := parser.ParseFile(token.NewFileSet(), "x.go", mut, 0)
-	path := sitePath(file, fileMut)
-	a := path[len(path)-1].a
-	lo, hi := fset.Position(a.Pos()).Offset, fset.Position(a.End()).Offset
-	for _, tf := range ti.files {
-		if filepath.Base(ti.fset.File(tf.Pos()).Name()) != base {
-			continue
-		}
-		off := func(p token.Pos) int { return ti.fset.Position(p).Offset }
-		var node ast.Expr
-		var parent ast.Node
-		var stack []ast.Node
-		ast.Inspect(tf, func(n ast.Node) bool {
-			if n == nil {
-				stack = stack[:len(stack)-1]
-				return true
-			}
-			if e, ok := n.(ast.Expr); ok && off(n.Pos()) == lo && off(n.End()) == hi {
-				node = e
-				parent = nil
-				if len(stack) > 0 {
-					parent = stack[len(stack)-1]
-				}
-			}
-			stack = append(stack, n)
-			return true
-		})
-		if node == nil {
-			return "no node at the site"
-		}
-		if _, reason := ti.exprType(tf, node, parent); reason != "" {
-			return reason
-		}
-		return "switchable"
-	}
-	return "file not in type info"
 }
 
 func pct(a, b int) float64 {
