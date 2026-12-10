@@ -21,13 +21,17 @@ func Touched(root string, b cycle.Base, m covcache.Cache, files map[string]strin
 	for f := range files {
 		touched[filepath.ToSlash(f)] = true
 	}
+	ran := map[string]bool{}
 	for _, u := range m.Map.Units {
 		for _, bl := range u.Ran {
-			now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(bl.File))) // gone: changed since b
-			sum := sha256.Sum256(now)
-			if m.Tree.Files[bl.File] != hex.EncodeToString(sum[:]) {
-				touched[bl.File] = true
-			}
+			ran[bl.File] = true
+		}
+	}
+	for f := range ran {
+		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))) // gone: changed since b
+		sum := sha256.Sum256(now)
+		if m.Tree.Files[f] != hex.EncodeToString(sum[:]) {
+			touched[f] = true
 		}
 	}
 	return touched
