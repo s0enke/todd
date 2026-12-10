@@ -27,15 +27,22 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	var stdout []byte
 	since := base.Of(l, root)
 	dirty := DirtyTests(l, root, since, files)
-	s.Result, s.Cause, _, stdout = runner.Dirty(l, c, files, shadow, dirty)
+	// count is a run's result without the pre-existing failures (#561); the
+	// dirty run by name runs a failing test named alike elsewhere (#1207).
+	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string) {
+		m, _ := base.Map(root) // none: every failure counts
+		return settledRun(r, cause, units, base.Counted(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, files), units), rerunIn(l, c, shadow))
+	}
+	var dirtyRan map[lang.UnitID]bool
+	s.Result, s.Cause, dirtyRan, stdout = runner.Dirty(l, c, files, shadow, dirty)
 	runner.LogFailures(l, c.Exec, stdout)
+	s.Result, s.Cause = count(s.Result, s.Cause, dirtyRan)
 	if s.Result == lang.Red || s.Cause == "compile-error" {
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
 	units := affectedUnits(l, c, root, shadow)
 	_, ran, timedOut, failed := runner.CoverageRun(l, c, root, files, units, units == nil)
-	s.Units = map[lang.UnitID]bool{}
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
@@ -64,11 +71,8 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		s.Units = results
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
-	// The dirty run's units are dirty: only the coverage run has pre-existing
-	// failures (#561).
-	m, _ := base.Map(root) // none: every failure counts
 	last := &runs[len(runs)-1]
-	last.Result, last.Cause = settledRun(last.Result, last.Cause, s.Units, base.Counted(m.Map, dirty, base.Touched(root, since, m, files), s.Units), rerunIn(l, c, shadow))
+	last.Result, last.Cause = count(last.Result, last.Cause, s.Units)
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
 }

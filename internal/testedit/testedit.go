@@ -169,6 +169,18 @@ func UnusedAddition(l lang.Language, root, file, content string) bool {
 	return err == nil && len(tests) == 0 && len(helpers) == 0 && !whole
 }
 
+// PackageOf is the package cov.Packages maps the test file's dir to, or ""
+// for a dir cov does not know.
+func PackageOf(cov lang.CoverageMap, file string) string {
+	var pkg string
+	for p, dir := range cov.Packages {
+		if dir == filepath.ToSlash(filepath.Dir(file)) || dir == filepath.ToSlash(file) { // a PHP class maps to its file
+			pkg = p
+		}
+	}
+	return pkg
+}
+
 func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language, content string) (string, []string) {
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
 	return EditedTestsFrom(cov, file, root, l, old, content)
@@ -177,12 +189,7 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 // EditedTestsFrom is EditedTests against old, the file before the edit as
 // the caller sees it, e.g. at the last green (#1186), instead of on disk.
 func EditedTestsFrom(cov lang.CoverageMap, file string, root string, l lang.Language, old []byte, content string) (string, []string) {
-	var pkg string
-	for p, dir := range cov.Packages {
-		if dir == filepath.ToSlash(filepath.Dir(file)) || dir == filepath.ToSlash(file) { // a PHP class maps to its file
-			pkg = p
-		}
-	}
+	pkg := PackageOf(cov, file)
 	var tests []string
 	e, err := Changes(l, old, []byte(content))
 	if err != nil {

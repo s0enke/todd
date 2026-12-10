@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
 )
 
 // BeforeOf is the test result of root before an edit that sets files. A
@@ -94,10 +95,11 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	edit := map[string]string{}
 	maps.Copy(edit, files)
 	maps.Copy(edit, touch)
-	// count is a run's result without the pre-existing failures (#561).
+	// count is a run's result without the pre-existing failures (#561), by
+	// the map then leaves.
 	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string) {
 		m, _ := base.Map(root) // none: every failure counts
-		return settledRun(r, cause, units, base.Counted(m.Map, dirty, base.Touched(root, since, m, edit), units), rerunIn(l, c, shadow))
+		return settledRun(r, cause, units, base.Counted(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, edit), units), rerunIn(l, c, shadow))
 	}
 	var stdout []byte
 	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, dirty)
@@ -114,7 +116,8 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 		s.Result, s.Cause = count(s.Result, s.Cause, s.Units) // the dirty run's units are dirty: they count
 		return s, problem
 	}
-	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
+	r, cause := count(s.Result, s.Cause, s.Units) // the dirty run by name runs a failing test named alike elsewhere (#1207)
+	runs := []judge.Run{{Result: r, Cause: cause, Final: r == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
 	// With affected the affected tests still run, so a test the edit breaks
 	// in another package is seen (#222).
@@ -209,20 +212,32 @@ func Of(l lang.Language, c runner.Config, root string, files map[string]string) 
 
 // DirtyTests names the tests in every test file that differs from b
 // or is new (Q59), with files (relative path -> content) set; only test
-// files, as l classifies them, name tests (#966).
+// files, as l classifies them, name tests (#966): DirtyUnits' names.
 func DirtyTests(l lang.Language, root string, b cycle.Base, files map[string]string) []string {
+	var names []string
+	for _, u := range DirtyUnits(l, root, b, files, lang.CoverageMap{}) {
+		names = append(names, u[1])
+	}
+	return names
+}
+
+// DirtyUnits are DirtyTests with each test's package (#1207),
+// testedit.PackageOf the test's file.
+func DirtyUnits(l lang.Language, root string, b cycle.Base, files map[string]string, m lang.CoverageMap) []lang.UnitID {
 	changed := cycle.ChangedSince(l, root, b, lang.Test)
 	for f, content := range files {
 		if l.Classify(f) == lang.Test {
 			changed[f] = content
 		}
 	}
-	var names []string
-	for _, content := range changed {
+	var units []lang.UnitID
+	for f, content := range changed {
 		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
-		names = slices.AppendSeq(names, maps.Keys(tests))
+		for name := range tests {
+			units = append(units, lang.UnitID{testedit.PackageOf(m, f), name})
+		}
 	}
-	return names
+	return units
 }
 
 // TestOnly: no production file differs from b, with files set. Then
