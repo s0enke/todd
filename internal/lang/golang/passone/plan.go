@@ -234,8 +234,9 @@ type fallback struct {
 
 // switchFile is the schemata source of one production file and the mutants of
 // it that fell back: each mutant's overlay is a switch site where siteOf can
-// place it and it does not overlap a kept site; the kept sites are rendered
-// into the original, the rest fall back with their reason. A file that does not
+// place it and it does not partly overlap a kept site; the kept sites are
+// rendered into the original, a site's switch holding those inside it in its
+// original (#1251), the rest fall back with their reason. A file that does not
 // parse switches nothing, and every mutant of it falls back.
 func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
 	return switchFileTyped(orig, mutants, nil)
