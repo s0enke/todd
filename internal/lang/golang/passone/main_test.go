@@ -210,8 +210,8 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 	viaSwitched, viaOwn := map[int]bool{}, map[int]bool{}
 	rr := runner{
 		baseline: func(string) string { return "" },
-		oneBuild: func([]mutant, string) (map[int]bool, bool) {
-			return map[int]bool{1: true}, false // only mutant 1 switched
+		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
+			return map[int]fallbackKind{2: "non-boolean expression"}, false // only mutant 1 switched
 		},
 		switched: func(m mutant, _ string) string {
 			mu.Lock()
@@ -229,7 +229,12 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 
 	rep, problem := run(plan, listing, "calc", 2, rr)
 
-	want := report{Killed: []entry{raw(`{"ID":"sw","Diff":"ds"}`)}, Escaped: []entry{raw(`{"ID":"own","Diff":"do"}`)}, OwnBuilds: 1}
+	want := report{
+		Killed:          []entry{raw(`{"ID":"sw","Diff":"ds"}`)},
+		Escaped:         []entry{raw(`{"ID":"own","Diff":"do"}`)},
+		OwnBuilds:       1,
+		OwnBuildMutants: []ownBuild{{Entry: raw(`{"ID":"own","Diff":"do"}`), Kind: "non-boolean expression"}},
+	}
 	if problem != "" || !reflect.DeepEqual(rep, want) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
 	}
