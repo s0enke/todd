@@ -36,6 +36,10 @@ type State struct {
 	// adapter can, and the last green's map holds the file before it
 	// (#1002).
 	RemovalJudged bool
+	// ChangedSinceLastGreen: the files that differ from the last green's
+	// record, by this cycle or by git (a merge, a checkout), so a deny that
+	// reads the last green can name them (#1246, #1247).
+	ChangedSinceLastGreen []string
 }
 
 // Next is what Transition asks for after it.
@@ -88,7 +92,7 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		case after.Result == lang.Green && after.TestsAtLastGreen: // back from broken code: a refactor (#643)
 			return Outcome{Next: RefactorCheck}
 		case after.Result == lang.Green:
-			return final(Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"))
+			return final(Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"+changedHint(after)))
 		case noRed(after.Cause):
 			return final(Denied("amber/"+after.Cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion"))
 		}
@@ -104,6 +108,16 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Denied("refactor-breaks-tests", "after this edit "+failedNames(after)+": a refactor must keep them passing"+removalHint(after)))
 	}
 	return Outcome{Next: RefactorCheck}
+}
+
+// changedHint names the files changed since the last green on a deny that
+// reads it (#1246, #1247): git may have changed some of them (a merge, a
+// checkout) without a check moving the record (Q86). "" with none.
+func changedHint(after State) string {
+	if len(after.ChangedSinceLastGreen) == 0 {
+		return ""
+	}
+	return ". Changed since the last green (also by git: merge, checkout): " + strings.Join(after.ChangedSinceLastGreen, ", ")
 }
 
 // removalHint is the way out of a removal that a refactor-breaks-tests
@@ -301,7 +315,7 @@ func testEdit(before, after State) Outcome {
 	if after.TestsBackToLastGreen { // the tests are the last green's again: the cycle's production faces the cycle-end gates (#1147)
 		return Outcome{Next: OverImplementedGate}
 	}
-	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)))
+	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)+changedHint(after)))
 }
 
 // failedBefore names, for a reason, the units that failed before an edit
