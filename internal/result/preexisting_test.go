@@ -61,6 +61,20 @@ func TestStateTouchedPreexistingFailure(t *testing.T) {
 	}
 }
 
+// The affected run of a production edit on a red tree counts no pre-existing
+// failure the edit does not touch either (#561).
+func TestStateAffectedPreexistingFailure(t *testing.T) {
+	root := preexisting(t)
+	c := config()
+	c.T0 = true
+
+	s, problem := State(toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, true)
+
+	if problem != "" || s.Result != lang.Green {
+		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
+	}
+}
+
 // After a green before-state, a pre-existing failure the edit does not
 // touch still counts toward no result (#561).
 func TestAfterGreenPreexistingFailure(t *testing.T) {

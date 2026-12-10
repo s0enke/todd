@@ -121,6 +121,7 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 		var cause string
 		var results map[[2]string]bool
 		r, cause, results, problem = coverageResult(l, c, root, files, shadow, units)
+		r, cause = count(r, cause, results)
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	default:
