@@ -131,8 +131,10 @@ func ProdSame(l Classifier, b cycle.Base, root string) bool {
 
 // listed are the files of root that git tracks or does not ignore,
 // .toddignore's left out (Q78, #1082), slash-separated; outside a repository
-// (git fails): every file on disk (#560).
-func listed(root string) []string {
+// (git fails): every file on disk (#560) but the adapter's vendor folder, as
+// the shadow copy leaves it out (runner.VendorOf, #1213). Other trees that are
+// not the project's go in .toddignore.
+func listed(root string, vendor ...string) []string {
 	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	ls.Dir = root
 	out, err := ls.Output()
@@ -142,6 +144,8 @@ func listed(root string) []string {
 			switch {
 			case err != nil:
 			case d.Name() == ".git" && d.IsDir():
+				return filepath.SkipDir
+			case len(vendor) > 0 && p == filepath.Join(root, vendor[0]):
 				return filepath.SkipDir
 			case d.Name() != ".git" && d.Type().IsRegular(): // a linked worktree's .git file: not the project's
 				rel, _ := filepath.Rel(root, p)
