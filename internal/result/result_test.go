@@ -190,7 +190,7 @@ func TestStateAffected(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			l := toyCanned{dirty: c.dirty, all: toyGreen, units: c.units, cov: toyCovMap, log: log}
-			if s, problem := Before(l, config(), root); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(l, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %v %q", s.Result, problem)
 			}
 			if err := os.Remove(log); err != nil {
@@ -221,7 +221,7 @@ func TestBefore(t *testing.T) {
 	}{
 		{"clean, map green", false, false, toyCovMap, lang.Green, []string{"map", "deps"}, "with deps"},
 		{"clean, package list fails", false, true, toyCovMap, lang.Green, []string{"map", "deps"}, "without deps"},
-		{"clean, a unit failed", false, false, failed, lang.Red, []string{"map", "deps", "dirty"}, "with deps"},
+		{"clean, a unit failed", false, false, failed, lang.Green, []string{"map", "deps", "dirty"}, "with deps"}, // untouched: pre-existing (#561)
 		{"clean, no map", false, false, toyNoMap, lang.Red, []string{"map", "dirty"}, "none"},
 		{"dirty", true, false, toyCovMap, lang.Red, []string{"dirty"}, "none"},
 	} {
@@ -232,7 +232,7 @@ func TestBefore(t *testing.T) {
 			}
 			l := toyCanned{dirty: toyRed, all: toyGreen, cov: c.cov, depsFail: c.depsFail, log: log}
 
-			s, problem := Before(l, config(), root)
+			s, problem := BeforeOf(l, config(), root, nil)
 
 			if got := runs(t, log); problem != "" || s.Result != c.result || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q, runs %v; want %v, runs %v", s.Result, problem, got, c.result, c.runs)
@@ -247,7 +247,7 @@ func TestBefore(t *testing.T) {
 // A map that fails is not HEAD's, even with an older one cached.
 func TestBeforeMapFailsOverOlderMap(t *testing.T) {
 	root, log := toyProject(t)
-	if _, problem := Before(toyCanned{dirty: toyRed, cov: toyCovMap, log: log}, config(), root); problem != "" {
+	if _, problem := BeforeOf(toyCanned{dirty: toyRed, cov: toyCovMap, log: log}, config(), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 	heads, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_CACHE_HOME"), "todd", "*", "head-map.json"))
@@ -264,7 +264,7 @@ func TestBeforeMapFailsOverOlderMap(t *testing.T) {
 		t.Fatalf("git commit: %v\n%s", err, out)
 	}
 
-	s, _ := Before(toyCanned{dirty: toyRed, cov: toyNoMap, log: log}, config(), root)
+	s, _ := BeforeOf(toyCanned{dirty: toyRed, cov: toyNoMap, log: log}, config(), root, nil)
 
 	if got := headOf(root); s.Result != lang.Red || got != "none" {
 		t.Errorf("got %v, map of HEAD %s; want red, none", s.Result, got)
@@ -292,7 +292,7 @@ func TestBeforeMapTimesOut(t *testing.T) {
 	c.Until = time.Now().Add(300 * time.Millisecond)
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	s, problem := Before(toySlow{toyCanned{log: log}}, c, root)
+	s, problem := BeforeOf(toySlow{toyCanned{log: log}}, c, root, nil)
 
 	if n := toolRuns(t, c.Metrics); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || n != 1 {
 		t.Errorf("got %v %q %q, %d tool runs; want amber timeout, only the map's", s.Result, s.Cause, problem, n)
@@ -355,7 +355,7 @@ func TestDirtyTests(t *testing.T) {
 func TestStateAffectedReadsHeadMap(t *testing.T) {
 	root, log := toyProject(t)
 	l := toyCanned{dirty: toyGreen, all: toyGreen, units: toyRed, cov: toyCovMap, log: log}
-	if s, problem := Before(l, config(), root); problem != "" || s.Result != lang.Green {
+	if s, problem := BeforeOf(l, config(), root, nil); problem != "" || s.Result != lang.Green {
 		t.Fatalf("before: %v %q", s.Result, problem)
 	}
 	files := map[string]string{"calc.toy": toySwap}

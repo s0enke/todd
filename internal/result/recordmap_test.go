@@ -19,7 +19,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 	t.Run("affected tests", func(t *testing.T) {
 		root, log := toyProject(t)
 		l := toyCanned{dirty: toyGreen, all: toyGreen, units: toyRed, cov: toyCovMap, log: log}
-		if s, problem := Before(l, config(), root); problem != "" || s.Result != lang.Green {
+		if s, problem := BeforeOf(l, config(), root, nil); problem != "" || s.Result != lang.Green {
 			t.Fatalf("before: %v %q", s.Result, problem)
 		}
 		if err := os.Remove(log); err != nil {

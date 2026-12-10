@@ -10,6 +10,7 @@ files:
     import "testing"
 
     func TestAdd(t *testing.T) {
+    	_ = Sub(2, 3)
     	if Add(2, 3) != 6 {
     		t.Fatal("want 6")
     	}

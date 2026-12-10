@@ -26,7 +26,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	}
 	refresh := func() {
 		if cycle.CodeClean(l, root, c.Base) {
-			_, _ = result.Before(l, c, root) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
+			_, _ = result.BeforeOf(l, c, root, nil) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
 		}
 	}
 	after, problem := result.StateThen(l, c, root, map[string]string{file: content}, false, refresh)

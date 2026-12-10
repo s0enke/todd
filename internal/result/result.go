@@ -16,11 +16,13 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// Before is the test result of root before an edit. A clean tree has
-// the last commit's code (docs may differ, #294), and committed counts as
-// green (Q57): once its coverage map is built with no failed unit, it is
-// green without a run (#193).
-func Before(l lang.Language, c runner.Config, root string) (judge.State, string) {
+// BeforeOf is the test result of root before an edit that sets files. A
+// clean tree has the last commit's code (docs may differ, #294), and
+// committed counts as green (Q57): once its coverage map is built with no
+// failed unit, it is green without a run (#193). The before-state touches
+// files as the after-state does, so a pre-existing failure the edit touches
+// counts on both sides of its transition (#561).
+func BeforeOf(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
 	// HEAD, not c.Base: the map a clean tree saves is HEAD's (#557), until
 	// the last green's record replaces it (#554).
 	if cycle.CodeClean(l, root, "HEAD") {
@@ -39,7 +41,7 @@ func Before(l lang.Language, c runner.Config, root string) (judge.State, string)
 			return judge.State{Result: lang.Green}, ""
 		}
 	}
-	return State(l, c, root, nil, false)
+	return stateTouching(l, c, root, nil, files, false, nil, nil)
 }
 
 // State is Of with whether each unit that ran passed. With
@@ -66,14 +68,29 @@ func StateUnless(l lang.Language, c runner.Config, root string, files map[string
 }
 
 func stateThen(l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
+	return stateTouching(l, c, root, files, nil, affected, then, stop)
+}
+
+// stateTouching is stateThen whose check touches the files of touch too,
+// without them in the tree it runs: the edit a before-state is of (#561).
+func stateTouching(l lang.Language, c runner.Config, root string, files, touch map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	since := base.For(l, root, c) // the last green (Q86, #559), else T0 (#560)
+	dirty := DirtyTests(l, root, since, files)
+	edit := map[string]string{}
+	maps.Copy(edit, files)
+	maps.Copy(edit, touch)
+	// count is a run's result without the pre-existing failures (#561).
+	count := func(r lang.Result, cause string, units map[[2]string]bool) (lang.Result, string) {
+		m, _ := base.Map(root) // none: every failure counts
+		return base.Settled(r, cause, units, base.Counted(m.Map, dirty, base.Touched(root, since, m, edit), units))
+	}
 	var stdout []byte
-	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, DirtyTests(l, root, since, files))
+	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, dirty)
 	runner.LogFailures(l, c.Exec, stdout)
 	s.Dirty = map[[2]string]bool{}
 	for u := range s.Units {
@@ -83,7 +100,9 @@ func stateThen(l lang.Language, c runner.Config, root string, files map[string]s
 		then()
 	}
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, since, files) {
-		return helpersRun(l, c, root, since, files, shadow, s)
+		s, problem = helpersRun(l, c, root, since, files, shadow, s)
+		s.Result, s.Cause = count(s.Result, s.Cause, s.Units) // the dirty run's units are dirty: they count
+		return s, problem
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
@@ -104,6 +123,7 @@ func stateThen(l lang.Language, c runner.Config, root string, files map[string]s
 		var cause string
 		var results map[[2]string]bool
 		r, cause, results, problem = coverageResult(l, c, root, files, shadow, units)
+		r, cause = count(r, cause, results)
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	default:
@@ -116,6 +136,7 @@ func stateThen(l lang.Language, c runner.Config, root string, files map[string]s
 			// all tests say whether the project has any.
 			r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
 		}
+		r, cause = count(r, cause, results)
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}

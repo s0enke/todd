@@ -33,7 +33,7 @@ func TestRedEditOneCoverageRun(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			if c.withMap {
-				if s, problem := Before(toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root); problem != "" || s.Result != lang.Green {
+				if s, problem := BeforeOf(toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 					t.Fatalf("before: %v %q", s.Result, problem)
 				}
 				if err := os.Remove(log); err != nil {

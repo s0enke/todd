@@ -8,6 +8,7 @@ files:
     . ./calc.toy
     . ./sub.toy
     test_add() {
+    	: "$(sub)"
     	[ "$(add 2 3)" = 6 ]
     }
 steps:

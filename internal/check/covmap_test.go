@@ -33,7 +33,7 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	if _, problem := result.Before(l, c, root); problem != "" {
+	if _, problem := result.BeforeOf(l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 

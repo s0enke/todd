@@ -252,7 +252,7 @@ red/compiling-order:
     - {kind: edit, does: add the method to the interface, expect: allow, cause: red, after: red}
 
 red/committed-red-stays-red:
-  intent: a test that is red at HEAD stays ordinary red, fail -> fail is allowed
+  intent: a test that is red at HEAD and runs the code the edit changes stays ordinary red, fail -> fail is allowed; one the edit does not touch is a pre-existing failure (#561)
   steps:
     - {kind: edit, does: production edit while a committed test fails, expect: allow, cause: red, after: red}
     - {kind: edit, does: another production edit while it still fails, expect: allow, cause: red, after: red}

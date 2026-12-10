@@ -35,7 +35,7 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 		return strings.Count(string(b), "\n")
 	}
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	_, problem := result.Before(toy.Toy{}, c, root)
+	_, problem := result.BeforeOf(toy.Toy{}, c, root, nil)
 	before := runs()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 
