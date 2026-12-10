@@ -52,7 +52,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 		return o.Verdict
 	}
 	v := refactor.OfGated(l, c, root, file, content, after, func() judge.Verdict {
-		return gate(l, c, root, file, content, cycle.ChangedSince(l, root, base.Since(root, c.Base), lang.Production), false)
+		return gate(l, c, root, file, content, cycle.ChangedSince(l, root, base.For(l, root, c), lang.Production), false)
 	})
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
 		return base.TestEdited(l, root, file, content, v)
@@ -66,7 +66,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 // production files changed since then and the last green's map tell
 // which.
 func endsRemoval(l lang.Language, c runner.Config, root, file, content string) bool {
-	since := base.Since(root, c.Base) // the last green (Q86)
+	since := base.For(l, root, c) // the last green (Q86), else T0 (#560)
 	ran, _ := removedSince(l, root, since, cycle.ChangedSince(l, root, since, lang.Production))
 	broken := map[string]bool{}
 	for u := range ran {
