@@ -115,21 +115,14 @@ func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited 
 		f := filepath.Clean(m.File)
 		return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 	})
-	if problem == "" {
-		missed, problem = passTwo(l, c, root, after, missed)
-	}
-	var at map[lang.Mutant]bool
-	if problem == "" {
-		at, problem = was(sources, missed)
-	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	gone := map[lang.Mutant]bool{}
-	for _, m := range missed {
-		gone[m] = true
-	}
-	return judge.RefactorTests(gone, at)
+	return lostOf(missed, func(missed []lang.Mutant) (map[lang.Mutant]bool, string) {
+		return was(sources, missed)
+	}, func(missed []lang.Mutant) ([]lang.Mutant, string) {
+		return passTwo(l, c, root, after, missed)
+	})
 }
 
 // passTwo keeps the mutants of missed that no test passing on the tree
