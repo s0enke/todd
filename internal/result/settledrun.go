@@ -29,8 +29,8 @@ func settledRun(r lang.Result, cause string, units, counted map[[2]string]bool, 
 func rerunIn(l lang.Language, c runner.Config, shadow string) func([]lang.Unit) lang.Result {
 	return func(units []lang.Unit) lang.Result {
 		start := time.Now()
-		r, _, _, _ := runner.Tests(l, c, shadow, units)
-		c.LogLine("rerun", "units", len(units), "result", r.String(), "ms", time.Since(start).Milliseconds())
+		r, _, _, problem := runner.Tests(l, c, shadow, units)
+		c.LogLine("rerun", "units", len(units), "result", r.String(), "ms", time.Since(start).Milliseconds(), "problem", problem)
 		return r
 	}
 }
