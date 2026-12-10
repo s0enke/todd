@@ -16,9 +16,11 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -160,8 +162,8 @@ func TestCensus(t *testing.T) {
 	printDesc(reasons)
 	fmt.Println("\n-- overlapping site shapes (desc, #1251) --")
 	printDesc(shapes)
-	for shape, ex := range examples {
-		fmt.Printf("\n%s:\n  %s\n", shape, strings.Join(ex, "\n  "))
+	for _, shape := range slices.Sorted(maps.Keys(examples)) {
+		fmt.Printf("\n%s:\n  %s\n", shape, strings.Join(examples[shape], "\n  "))
 	}
 	fmt.Println("\n-- per package (switched/fallback/total) --")
 	var names []string
@@ -233,7 +235,7 @@ func printDesc(m map[string]int) {
 	for k, v := range m {
 		rs = append(rs, kv{k, v})
 	}
-	sort.Slice(rs, func(i, j int) bool { return rs[i].v > rs[j].v })
+	slices.SortFunc(rs, func(a, b kv) int { return cmp.Or(cmp.Compare(b.v, a.v), cmp.Compare(a.k, b.k)) })
 	for _, r := range rs {
 		fmt.Printf("%6d  %s\n", r.v, r.k)
 	}
