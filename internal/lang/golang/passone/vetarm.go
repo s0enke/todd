@@ -1,11 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 )
 
 // oneBuildVetted is oneBuildOut with a failed one build's vet findings
@@ -40,6 +44,42 @@ func oneBuildVetted(root, pkg string, plan []mutant, build func(overlay, out str
 		fell[n] = "vet finding"
 	}
 	return fell, out
+}
+
+// vetLines runs go vet over pkg with overlay (#1272) and gives, for each
+// switched file it rejects, the lines of its findings: the posn fields of
+// vet's JSON, file:line:col, after the "# pkg" lines vet writes before each
+// package. vet may replay a cached run's output, whose posn names that run's
+// folder, so a file is the overlay's folder joined with posn's base name.
+func vetLines(pkg, overlay string) map[string][]int {
+	b, _ := exec.Command("go", "vet", "-json", "-overlay="+overlay, "./"+pkg).CombinedOutput()
+	var body strings.Builder
+	for _, l := range strings.SplitAfter(string(b), "\n") {
+		if !strings.HasPrefix(l, "#") {
+			body.WriteString(l)
+		}
+	}
+	lines := map[string][]int{}
+	dec := json.NewDecoder(strings.NewReader(body.String()))
+	for {
+		var pkgs map[string]map[string]json.RawMessage
+		if dec.Decode(&pkgs) != nil {
+			return lines
+		}
+		for _, analyzers := range pkgs {
+			for _, raw := range analyzers {
+				var diags []struct{ Posn string }
+				_ = json.Unmarshal(raw, &diags) // an analyzer's {"error": …} has no findings
+				for _, d := range diags {
+					fileLine := d.Posn[:strings.LastIndex(d.Posn, ":")]
+					i := strings.LastIndex(fileLine, ":")
+					n, _ := strconv.Atoi(fileLine[i+1:])
+					file := filepath.Join(filepath.Dir(overlay), filepath.Base(fileLine[:i]))
+					lines[file] = append(lines[file], n)
+				}
+			}
+		}
+	}
 }
 
 // armAt is the mutant whose arm of the switched file src holds line
