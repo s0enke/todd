@@ -129,15 +129,11 @@ func TestRunOneBuild(t *testing.T) {
 	built := false
 	rr := runner{
 		baseline: func(string) string { return "" },
-		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
+		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 			mu.Lock()
 			defer mu.Unlock()
 			built = true
-			sw := map[int]bool{}
-			for _, m := range p {
-				sw[m.N] = true
-			}
-			return sw, false
+			return nil, false // none fell back: every mutant switched
 		},
 		switched: func(m mutant, _ string) string {
 			mu.Lock()
@@ -186,12 +182,8 @@ func TestRunOneBuildFailsBack(t *testing.T) {
 	verdicts := map[string]string{"a": "killed", "b": "escaped"}
 	rr := runner{
 		baseline: func(string) string { return "" },
-		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
-			sw := map[int]bool{}
-			for _, m := range p {
-				sw[m.N] = true
-			}
-			return sw, true // every mutant switched, but the build failed
+		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
+			return nil, true // every mutant switched, but the build failed
 		},
 		switched: func(m mutant, _ string) string {
 			t.Errorf("mutant %d ran against a failed one build; want its own build", m.N)

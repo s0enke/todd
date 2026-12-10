@@ -248,7 +248,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// both stay zero.
 	if buildFailed {
 		rep.WholeFallback = true
-	} else if rr.oneBuild != nil || rr.oneBuildKinds != nil {
+	} else if switched != nil {
 		for _, m := range plan {
 			if !removed[m.N] && !switched[m.N] {
 				rep.OwnBuilds++
