@@ -303,7 +303,7 @@ over-implemented/tests-in-other-package:
     - {kind: edit, does: implementation without the guard, expect: allow, cause: red, after: green}
 
 over-implemented/logic-in-another-file:
-  intent: the extra logic goes into one file while the tests stay red, a one-line edit in another turns them green; the gate judges every production file changed since HEAD, not only the last edited one (#134)
+  intent: the extra logic goes into one file while the tests stay red, a one-line edit in another turns them green; the gate judges every production file changed since the last green (T0 before the first, #560), not only the last edited one (#134)
   steps:
     - {kind: edit, does: test wants a doubling function that calls a helper, expect: allow, cause: red, after: red}
     - {kind: edit, does: helper with a guard no test demands while the tests stay red, expect: allow, cause: red, after: red}

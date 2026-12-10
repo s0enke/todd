@@ -11,8 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Since is the base a check of the project at root finds its changes
@@ -22,6 +24,30 @@ func Since(root, rev string) cycle.Base {
 		return r
 	}
 	return cycle.Rev(rev)
+}
+
+// Of is the base a check of the project at root finds its changes against:
+// its record or, without one, T0, the tree of the first check, saved beside
+// it (Q86, #560).
+func Of(l Classifier, root string) cycle.Base {
+	if r, ok := Load(root); ok {
+		return r
+	}
+	if t0, ok := covcache.Read[Record](root, t0File); ok {
+		return t0
+	}
+	t0, _ := Next(l, Record{}, onDisk(root), Step{})
+	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
+	return t0
+}
+
+// For is the base of a check with c: Of for an edit's check (c.T0, #560),
+// else Since c.Base, a checkpoint's (#562).
+func For(l Classifier, root string, c runner.Config) cycle.Base {
+	if c.T0 {
+		return Of(l, root)
+	}
+	return Since(root, c.Base)
 }
 
 // File is file's content at the last green; an error if it was no
@@ -104,10 +130,26 @@ func ProdSame(l Classifier, b cycle.Base, root string) bool {
 }
 
 // listed are the files of root that git tracks or does not ignore,
-// .toddignore's left out (Q78, #1082), slash-separated; without git: none.
+// .toddignore's left out (Q78, #1082), slash-separated; outside a repository
+// (git fails): every file on disk (#560).
 func listed(root string) []string {
 	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	ls.Dir = root
-	out, _ := ls.Output()
+	out, err := ls.Output()
+	if err != nil {
+		var all []string
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			switch {
+			case err != nil:
+			case d.Name() == ".git" && d.IsDir():
+				return filepath.SkipDir
+			case d.Name() != ".git" && d.Type().IsRegular(): // a linked worktree's .git file: not the project's
+				rel, _ := filepath.Rel(root, p)
+				all = append(all, filepath.ToSlash(rel))
+			}
+			return nil
+		})
+		return cycle.NotIgnored(root, all)
+	}
 	return cycle.NotIgnored(root, strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }))
 }

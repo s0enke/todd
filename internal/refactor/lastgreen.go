@@ -37,7 +37,7 @@ func lastGreen(l lang.Language, c runner.Config, root, file, content string) jud
 // after the edit, so none detects a mutant of the code the deleted tests
 // ran.
 func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	since := base.Since(root, c.Base)
+	since := base.For(l, root, c)
 	cov, problem := lastGreenMap(l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -158,7 +158,7 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 // atLastGreenBy is atLastGreen with move, which moves a mutant of a file now
 // back to the file at the last green (old).
 func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool)) (map[lang.Mutant]bool, string) {
-	since := base.Since(root, c.Base)
+	since := base.For(l, root, c)
 	m, _ := base.Map(root) // lastGreenMap had it
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved []lang.Mutant
@@ -212,6 +212,21 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 		return lang.CoverageMap{}, "todd has no map of the last green that it can move through this removal"
 	}
 	cov := m.Map
+	// Before the first last green the map is HEAD's and since is T0 (#560):
+	// each file the map ran must be the version since has.
+	ran := map[string]bool{}
+	for _, u := range m.Map.Units {
+		for _, b := range u.Ran {
+			ran[b.File] = true
+		}
+	}
+	for _, f := range slices.Sorted(maps.Keys(ran)) {
+		was, err := since.File(root, f)
+		sum := sha256.Sum256(was)
+		if err == nil && m.Tree.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
+			return lang.CoverageMap{}, "the last green's map is of another version of " + f
+		}
+	}
 	for f, now := range cycle.ChangedSince(l, root, since, lang.Production) {
 		was, _ := since.File(root, f) // a new file: none, of no hash the map has
 		sum := sha256.Sum256(was)

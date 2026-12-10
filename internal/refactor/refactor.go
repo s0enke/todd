@@ -35,7 +35,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 func beforeResult(l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
 	before := lang.Green
 	var cause, problem string
-	since := base.Since(root, c.Base) // the last green (Q86, #559)
+	since := base.For(l, root, c) // the last green (Q86, #559), else T0 (#560)
 	if result.TestOnly(l, root, since, nil) {
 		// The package's tests, old version: they include the dirty tests and
 		// are what the mutants run, so they also time the per-mutant timeout.
@@ -114,7 +114,7 @@ var keptLines = cycle.KeptLines
 // lines of production unchanged since then, moved back there by git's diff
 // (#1194).
 func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	since := base.Since(root, c.Base)
+	since := base.For(l, root, c)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
 	m, _ := base.Map(root)
 	r, _ := base.Load(root) // TestsBackToLastGreen had it

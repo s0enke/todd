@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
@@ -109,6 +110,7 @@ func toyProject(t *testing.T) (root, log string) {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root = fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest})
+	base.Of(toy.Toy{}, root) // todd's first check saw the commit: T0 (#560)
 	return root, filepath.Join(t.TempDir(), "runs")
 }
 
