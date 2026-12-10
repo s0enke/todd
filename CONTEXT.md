@@ -5,7 +5,7 @@ todd enforces strict TDD deterministically: every verdict follows from the proje
 ## Test results
 
 **Red**:
-At least one test ran and failed on an assertion. Unlocks production edits that break no passing test (ADR 0008). A test that expects an error, exception or panic and does not get it fails on its own check: red. An error or panic the test did not expect is amber. A Go package that fails outside its tests (TestMain after m.Run) is red with cause `package-failed`: no test carries that failure, so it never counts as pre-existing (#1214).
+At least one test ran and failed on an assertion. Unlocks production edits that break no passing test (ADR 0008). A test that expects an error, exception or panic and does not get it fails on its own check: red. An error or panic the test did not expect is amber. A Go package that fails with no failed test of its own (TestMain after m.Run) is red with cause `package-failed`: no test carries that failure, so it never counts as pre-existing (#1214). With a failed test of its own it gets no cause (gap, Q120).
 _Avoid_: failing (too broad)
 
 **Amber**:
