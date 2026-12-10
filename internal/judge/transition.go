@@ -158,15 +158,19 @@ func removalAllow(names []string, after State) Verdict {
 // unless the edit goes on a removal (#1003): it only deletes since the
 // last green, and each unit that passed before it and fails after it ran
 // a line the removal deleted, or its package's tests stop building, which
-// shows they named what it deleted. Then the tests it broke are named.
+// shows they named what it deleted. Then the tests it broke are named. A
+// failed unit with no result before is rerun on the tree before first.
 func removalOnRed(o Outcome, before, after State) Outcome {
 	if o.Next != Final || !after.Deletion {
 		return o
 	}
 	var names []string
 	for _, u := range slices.SortedFunc(maps.Keys(after.Units), unitOrder) {
+		_, known := before.Units[u]
 		switch {
 		case after.Units[u]:
+		case !known:
+			return Outcome{Next: RunBeforeFailed}
 		case u[1] == "": // its package's tests do not build after
 			for _, b := range slices.SortedFunc(maps.Keys(before.Units), unitOrder) {
 				if b[0] == u[0] && before.Units[b] {
