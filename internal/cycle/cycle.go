@@ -81,10 +81,10 @@ func Heads(root string, b Base, files map[string]string) (map[string]string, []s
 // ChangedLines are the lines of file that content changes against the file
 // at b (the hook's base, the last green, Q86), or nil for all lines when b
 // has no such file.
-func ChangedLines(root string, b Base, file string, content string) (map[int]bool, string) {
+func ChangedLines(root string, b Base, file string, content string) map[int]bool {
 	head, err := b.File(root, file)
 	if err != nil {
-		return nil, ""
+		return nil
 	}
 	_, added := lineDiff(string(head), content)
 	changed := map[int]bool{}
@@ -93,12 +93,18 @@ func ChangedLines(root string, b Base, file string, content string) (map[int]boo
 			changed[i+1] = true
 		}
 	}
-	return changed, ""
+	return changed
 }
 
-// KeptLines is each line of old that the line diff to new keeps, with its
-// line in new (#1194).
+// KeptLines is Kept, with a problem that is always empty since the line
+// diff runs in process (#555, c116469).
 func KeptLines(file string, old, new []byte) (map[int]int, string) {
+	return Kept(old, new), ""
+}
+
+// Kept is each line of old that the line diff to new keeps, with its line
+// in new (#1194).
+func Kept(old, new []byte) map[int]int {
 	removed, added := lineDiff(string(old), string(new))
 	kept := map[int]int{}
 	n := 0 // lines of new so far
@@ -112,7 +118,7 @@ func KeptLines(file string, old, new []byte) (map[int]int, string) {
 		n++
 		kept[i+1] = n
 	}
-	return kept, ""
+	return kept
 }
 
 // changedNames are the files git's diff against rev names (with diffOpts),

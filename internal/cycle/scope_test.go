@@ -90,11 +90,8 @@ func TestScopeOf(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := committed(t, map[string]string{"calc/calc.toy": calc})
 
-			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), c.file, c.content)
+			got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), c.file, c.content)
 
-			if problem != "" {
-				t.Fatal(problem)
-			}
 			if !maps.EqualFunc(got.Packages, c.want, func(a, b Target) bool {
 				return a.Whole == b.Whole && strings.Join(a.Funcs, ",") == strings.Join(b.Funcs, ",")
 			}) {
@@ -129,11 +126,8 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc)
+			got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc)
 
-			if problem != "" {
-				t.Fatal(problem)
-			}
 			if g := got.Packages["calc"]; g.Whole != c.want.Whole || strings.Join(g.Funcs, ",") != strings.Join(c.want.Funcs, ",") {
 				t.Errorf("got %+v, want %+v", g, c.want)
 			}
@@ -146,11 +140,8 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 func TestScopeOfUnparseable(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"})
 
-	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n")
+	got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n")
 
-	if problem != "" {
-		t.Fatal(problem)
-	}
 	if lines := got.Lines["calc/calc.toy"]; !maps.Equal(lines, map[int]bool{2: true}) {
 		t.Errorf("lines: got %v, want map[2:true]", lines)
 	}
@@ -162,10 +153,10 @@ func TestScopeOfNeedsNoTempDir(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
-	got, problem := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n")
+	got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n")
 
-	if problem != "" || !maps.Equal(got.Lines["calc/calc.toy"], map[int]bool{2: true}) {
-		t.Errorf("got %v, %q; want line 2 changed", got.Lines, problem)
+	if !maps.Equal(got.Lines["calc/calc.toy"], map[int]bool{2: true}) {
+		t.Errorf("got %v; want line 2 changed", got.Lines)
 	}
 }
 
@@ -202,11 +193,8 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 	calc := "mul() {\n\techo $(($1 * $2))\n}\n"
 	dir := committed(t, map[string]string{"calc/calc.toy": calc})
 
-	got, problem := ScopeOf(toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1))
+	got := ScopeOf(toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1))
 
-	if problem != "" {
-		t.Fatal(problem)
-	}
 	if lines := got.Lines["calc/calc.toy"]; !maps.Equal(lines, map[int]bool{2: true}) {
 		t.Errorf("lines: got %v, want map[2:true]", lines)
 	}
@@ -219,10 +207,10 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 func TestChangedLinesUnchanged(t *testing.T) {
 	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 
-	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n")
+	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n")
 
-	if problem != "" || changed == nil || len(changed) != 0 {
-		t.Errorf("got %v, %q; want no changed line", changed, problem)
+	if changed == nil || len(changed) != 0 {
+		t.Errorf("got %v; want no changed line", changed)
 	}
 }
 
@@ -237,10 +225,10 @@ func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
 	}
 	t.Chdir(cwd)
 
-	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
+	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
 
-	if problem != "" || !changed[3] {
-		t.Errorf("got %v, %q; want line 3 changed", changed, problem)
+	if !changed[3] {
+		t.Errorf("got %v; want line 3 changed", changed)
 	}
 }
 
@@ -258,10 +246,10 @@ func TestChangedLinesNeedNoGitDiff(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	changed, problem := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
+	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
 
-	if problem != "" || !maps.Equal(changed, map[int]bool{2: true, 3: true}) {
-		t.Errorf("got %v, %q; want lines 2 and 3 changed", changed, problem)
+	if !maps.Equal(changed, map[int]bool{2: true, 3: true}) {
+		t.Errorf("got %v; want lines 2 and 3 changed", changed)
 	}
 }
 

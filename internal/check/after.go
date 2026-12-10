@@ -35,10 +35,7 @@ func gate(l lang.Language, c runner.Config, root string, file string, content st
 	since := base.For(l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
-	scope, problem := cycle.ScopeOfFiles(l, root, since, files)
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
-	}
+	scope := cycle.ScopeOfFiles(l, root, since, files)
 	// The tests run with file set to content: a test edit's file is no
 	// production file (#1147).
 	tree := maps.Clone(files)

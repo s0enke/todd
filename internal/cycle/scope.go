@@ -36,19 +36,16 @@ func (s Scope) Changed(m lang.Mutant) bool {
 
 // ScopeOf is the scope of the cycle's production changes since b, with
 // file set to content. Files count in path order.
-func ScopeOf(l lang.Language, root string, b Base, file string, content string) (Scope, string) {
+func ScopeOf(l lang.Language, root string, b Base, file string, content string) Scope {
 	return ScopeOfFiles(l, root, b, ChangedProduction(l, root, b, file, content))
 }
 
 // ScopeOfFiles is the scope of files (path -> content), the cycle's
 // changed production files, against b. Files count in path order.
-func ScopeOfFiles(l lang.Language, root string, b Base, files map[string]string) (Scope, string) {
+func ScopeOfFiles(l lang.Language, root string, b Base, files map[string]string) Scope {
 	s := Scope{Packages: map[string]Target{}, Lines: map[string]map[int]bool{}}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		changed, problem := ChangedLines(root, b, f, files[f])
-		if problem != "" {
-			return Scope{}, problem
-		}
+		changed := ChangedLines(root, b, f, files[f])
 		if head, err := b.File(root, f); err == nil {
 			changed = codeLines(l, head, []byte(files[f]), changed)
 		}
@@ -66,7 +63,7 @@ func ScopeOfFiles(l lang.Language, root string, b Base, files map[string]string)
 			s.Packages[pkg] = t
 		}
 	}
-	return s, ""
+	return s
 }
 
 // codeLines are the changed lines that change code as the adapter's shape
