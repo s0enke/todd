@@ -73,11 +73,14 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 // mappedPackage is pass one of the functions funcs of package pkg through
 // the detection map oc: production are mutated's production files, ids the
 // package's test ids. It gives the mutants on lines keep accepts that no
-// test of pkg detects.
+// test of pkg detects. A function's answer is keyed on what the run's own
+// mutator runs for it alone, with its test selection and limit (#1237): a
+// run of other tests is another answer. The key is per function, not per
+// run, so a run of another set of functions takes each one's answer (#657).
 func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	command := func(f string) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
-			argv, _ := l.Mutation(pkg, []string{f}) // no test selection, no limit: the package's tests are in ids
+			argv, _ := mutator.Mutation(pkg, []string{f})
 			return append([]string{"detection map, pass one", pkg, f, ids}, argv...)
 		}
 	}
