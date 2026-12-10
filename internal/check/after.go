@@ -89,9 +89,14 @@ func transition(l lang.Language, c runner.Config, root string, kind lang.Kind, b
 func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
 	o := judge.Transition(kind, before, after)
 	if o.Next == judge.RunBeforeFailed {
-		_, results, problem := runner.UnitsResult(l, c, root, nil, judge.RerunBefore(before, after))
-		if problem != "" {
-			return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}, before
+		m, _ := base.Map(root) // no map: no test of a package known, it runs
+		results, rest := runner.PackagesPassed(c, nil, judge.RerunBefore(before, after), m.Map)
+		if len(rest) > 0 { // none: an empty units run would still run
+			_, ran, problem := runner.UnitsResult(l, c, root, nil, rest)
+			if problem != "" {
+				return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}, before
+			}
+			maps.Copy(results, ran)
 		}
 		before = judge.Reran(before, after, results)
 		o = judge.Transition(kind, before, after)
