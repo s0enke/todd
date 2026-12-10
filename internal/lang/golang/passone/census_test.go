@@ -123,7 +123,11 @@ func TestCensus(t *testing.T) {
 				ovs = append(ovs, mutantOverlay{n: i + 1, overlay: []byte(out)})
 				overlays[i+1] = []byte(out)
 			}
-			_, fbs := switchFile(orig, ovs)
+			var typer exprTyper // #1105: the planner types non-boolean sites as the helper does
+			if ti != nil {
+				typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
+			}
+			_, fbs := switchFileTyped(orig, ovs, typer)
 			total += len(ovs)
 			pn += len(ovs)
 			pfb += len(fbs)
