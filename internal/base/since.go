@@ -145,7 +145,7 @@ func listed(root string, vendor ...string) []string {
 			case err != nil:
 			case d.Name() == ".git" && d.IsDir():
 				return filepath.SkipDir
-			case len(vendor) > 0 && p == filepath.Join(root, vendor[0]):
+			case d.IsDir() && len(vendor) > 0 && p == filepath.Join(root, vendor[0]):
 				return filepath.SkipDir
 			case d.Name() != ".git" && d.Type().IsRegular(): // a linked worktree's .git file: not the project's
 				rel, _ := filepath.Rel(root, p)
