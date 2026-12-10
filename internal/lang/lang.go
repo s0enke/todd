@@ -63,6 +63,9 @@ type Unit struct {
 	Elapsed       time.Duration // how long it ran while mapped (#396)
 }
 
+// UnitID is a unit's identity: its package and test (#1230).
+type UnitID = [2]string
+
 // Block is lines From..To of File (relative to the project root).
 type Block struct {
 	File     string
@@ -436,7 +439,7 @@ type Language interface {
 	// package and test) passed; one without a result (the run stopped
 	// first) is absent (#229). A package whose tests do not build is
 	// (package, "") false (#221).
-	UnitResults(stdout []byte) map[[2]string]bool
+	UnitResults(stdout []byte) map[UnitID]bool
 	// UnitsCommand runs only these units, like TestCommand; a unit with Test
 	// "" runs its whole package. It asks limit once per go test call (or the
 	// language's own split), with that call's units: todd owns the rule, the
