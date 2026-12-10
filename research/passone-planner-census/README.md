@@ -137,3 +137,39 @@ or clause. No mutant fell back with `block or clause changed kind`, the reason
 another kind: the case is real but does not arise in todd's own source. The
 mutant set grew by 22 (5826 to 5848) because plan.go, widened by this change, is
 itself a measured package's source.
+
+## Results: after nesting overlapping sites (2026-12-10, #1251)
+
+Before this change (main 8e893205), 1392 of 6331 mutants fell back as
+`overlapping site`. Every one was a site holding kept sites; none overlapped a
+kept site partly. The largest shapes were an expression around an expression
+(906), a block around a statement (135) and a statement around an expression
+(123). Now a site that holds kept sites switches too: its mutant arm is its
+mutated text, and its original arm holds the switches of the sites inside it.
+Only one mutant is active per test run, so the inner switches take their
+original there. A site that partly overlaps a kept site still falls back with
+`overlapping site`.
+
+6407 mutants over 30 packages:
+
+| outcome | count | share |
+|---------|------:|------:|
+| switched in place | 6123 | 95.6% |
+| fell back | 284 | 4.4% |
+
+Fallback reasons (share of the 284 fallbacks):
+
+| count | share | reason |
+|------:|------:|--------|
+|  255 | 89.8% | constant context |
+|   16 |  5.6% | unnameable type |
+|    9 |  3.2% | constant operand of a constant expression |
+|    2 |  0.7% | statement in a header slot |
+|    2 |  0.7% | untyped expression |
+
+The switched share rose from 73.6% to 95.6%. No site fell back as
+`overlapping site`, so no partial overlap arises in todd's own source. No two
+switched groups share a place with different kinds, so the kind order nest uses
+for that case is pinned only by its unit test. internal/check went from 78 to
+16 fallbacks (352 to 360 mutants), internal/cycle from 98 to 3. The mutant set
+grew by 76 (6331 to 6407) because main moved on and the planner itself grew.

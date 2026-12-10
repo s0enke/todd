@@ -22,12 +22,40 @@ type site struct {
 }
 
 // group is the sites that share one switch: the mutants at the same place,
-// which the default (the original) is restored for.
+// which the default (the original) is restored for. children are the groups
+// inside its place, switched in its original (#1251).
 type group struct {
 	kind       string
 	start, end int
 	typ        string
 	sites      []*site
+	children   []*group
+}
+
+// nest arranges groups into a tree by their places (#1251): each goes under
+// the smallest group whose place holds it, in source order, and the rest
+// are the top. Of two groups at the same place, the wider kind holds the
+// other (outer first in kinds). The groups must not partly overlap.
+func nest(groups []*group) []*group {
+	kinds := []string{"block", "clause", "stmt", "expr"}
+	sorted := slices.Clone(groups)
+	slices.SortStableFunc(sorted, func(a, b *group) int {
+		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(b.end, a.end), cmp.Compare(slices.Index(kinds, a.kind), slices.Index(kinds, b.kind)))
+	})
+	var top, open []*group // open: the groups holding the next one, outermost first
+	for _, g := range sorted {
+		for len(open) > 0 && g.end > open[len(open)-1].end {
+			open = open[:len(open)-1]
+		}
+		if len(open) == 0 {
+			top = append(top, g)
+		} else {
+			parent := open[len(open)-1]
+			parent.children = append(parent.children, g)
+		}
+		open = append(open, g)
+	}
+	return top
 }
 
 // groupsOf collects sites by their place into one group each, in source
@@ -49,13 +77,14 @@ func groupsOf(sites []*site) []*group {
 }
 
 // render is src[a:b] with each group's place switched, the groups in source
-// order and not overlapping.
+// order and not overlapping; a group's original has its children switched
+// (#1251).
 func render(src []byte, a, b int, groups []*group) string {
 	var out strings.Builder
 	pos := a
 	for _, g := range groups {
 		out.Write(src[pos:g.start])
-		out.WriteString(wrap(g, string(src[g.start:g.end])))
+		out.WriteString(wrap(g, render(src, g.start, g.end, g.children)))
 		pos = g.end
 	}
 	out.Write(src[pos:b])
@@ -205,8 +234,9 @@ type fallback struct {
 
 // switchFile is the schemata source of one production file and the mutants of
 // it that fell back: each mutant's overlay is a switch site where siteOf can
-// place it and it does not overlap a kept site; the kept sites are rendered
-// into the original, the rest fall back with their reason. A file that does not
+// place it and it does not partly overlap a kept site; the kept sites are
+// rendered into the original, a site's switch holding those inside it in its
+// original (#1251), the rest fall back with their reason. A file that does not
 // parse switches nothing, and every mutant of it falls back.
 func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
 	return switchFileTyped(orig, mutants, nil)
@@ -242,17 +272,16 @@ func switchFileTyped(orig []byte, mutants []mutantOverlay, typer exprTyper) (str
 	for _, d := range dropped {
 		fbs = append(fbs, fallback{d.n, "overlapping site"})
 	}
-	return render(orig, 0, len(orig), groupsOf(kept)), fbs
+	return render(orig, 0, len(orig), nest(groupsOf(kept))), fbs
 }
 
 // keep partitions sites into those the planner switches and those that fall
-// back. Sites are taken smallest span first; each is kept when it overlaps no
-// site kept so far, and falls back otherwise. Sites at the same place share one
-// switch and are all kept. Smallest first means a site contained in another is
-// kept and the one around it falls back, so a block or clause switches only
-// when no smaller site inside it is switched. The kept sites are returned in
-// source order, the earliest (start, end) first, for render; the input is left
-// in its original order.
+// back. Sites are taken smallest span first; each is kept when it partly
+// overlaps no site kept so far, and falls back otherwise. A site that holds
+// kept sites is kept too, and nest puts their switches in its original
+// (#1251); sites at the same place share one switch. The kept sites are
+// returned in source order, the earliest (start, end) first, for render; the
+// input is left in its original order.
 func keep(sites []*site) (kept, dropped []*site) {
 	bySpan := slices.Clone(sites)
 	slices.SortStableFunc(bySpan, func(a, b *site) int {
@@ -260,8 +289,8 @@ func keep(sites []*site) (kept, dropped []*site) {
 	})
 	for _, s := range bySpan {
 		overlaps := slices.ContainsFunc(kept, func(k *site) bool {
-			samePlace := k.start == s.start && k.end == s.end
-			return !samePlace && s.start < k.end && k.start < s.end
+			holds := s.start <= k.start && k.end <= s.end
+			return !holds && s.start < k.end && k.start < s.end
 		})
 		if overlaps {
 			dropped = append(dropped, s)
