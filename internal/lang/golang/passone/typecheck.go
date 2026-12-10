@@ -108,14 +108,20 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 			}
 		}
 	}
+	// A non-boolean expression site switches with its go/types type (#1105).
+	ti := typedOf(pl)
+	typers := map[string]exprTyper{}
+	for f := range byFile {
+		typers[f] = func(s, e int) (string, string) { return ti.typeAt(f, s, e) }
+	}
 	// A mutant that falls back is built on its own, which sees its errors.
 	for f, ms := range byFile {
-		_, fbs := switchFile(originals[f], ms)
+		_, fbs := switchFileTyped(originals[f], ms, typers[f])
 		for _, fb := range fbs {
 			delete(own, fb.n)
 		}
 	}
-	removed, _ := typeCheckPrune(pl, pkgName, originals, byFile)
+	removed, _ := typeCheckPruneTyped(pl, pkgName, originals, byFile, typers)
 	removed = append(removed, brokenOwn(pl, own)...)
 	out := map[int]bool{}
 	for _, n := range removed {
@@ -143,6 +149,13 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 // alone. So the unswitched package is checked first; if it is not clean, or no
 // mutant breaks alone, the whole package goes to the fallback.
 func typeCheckPrune(pl *pkgList, pkgName string, originals map[string][]byte, byFile map[string][]mutantOverlay) ([]int, bool) {
+	return typeCheckPruneTyped(pl, pkgName, originals, byFile, nil)
+}
+
+// typeCheckPruneTyped is typeCheckPrune with each file's non-boolean expression
+// sites switched by the typer typers holds for it (#1105); a file with none
+// falls them back.
+func typeCheckPruneTyped(pl *pkgList, pkgName string, originals map[string][]byte, byFile map[string][]mutantOverlay, typers map[string]exprTyper) ([]int, bool) {
 	toddVar := "package " + pkgName + "\n\nvar toddMutant int\n"
 	sourcesWith := func(keep func(int) bool) map[string]string {
 		sources := map[string]string{"toddmutant.go": toddVar}
@@ -153,7 +166,7 @@ func typeCheckPrune(pl *pkgList, pkgName string, originals map[string][]byte, by
 					kept = append(kept, m)
 				}
 			}
-			src, _ := switchFile(originals[f], kept)
+			src, _ := switchFileTyped(originals[f], kept, typers[f])
 			sources[f] = src
 		}
 		return sources

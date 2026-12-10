@@ -32,6 +32,12 @@ func typeInfo(root, pkg string) (*typed, error) {
 	if err != nil {
 		return nil, err
 	}
+	return typedOf(pl), nil
+}
+
+// typedOf type-checks the listed package pl from its dependencies' export data,
+// as typeInfo does, for a caller that has listed it already (#1105).
+func typedOf(pl *pkgList) *typed {
 	fset := token.NewFileSet()
 	var files []*ast.File
 	for _, name := range pl.goFiles {
@@ -41,7 +47,7 @@ func typeInfo(root, pkg string) (*typed, error) {
 	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
 	conf := types.Config{Importer: exportImporter(fset, pl.exports), Error: func(error) {}}
 	tpkg, _ := conf.Check(pl.importPath, fset, files, info)
-	return &typed{info: info, fset: fset, files: files, pkg: tpkg}, nil
+	return &typed{info: info, fset: fset, files: files, pkg: tpkg}
 }
 
 // exprType classifies the mutation site node into the type a typed closure must
