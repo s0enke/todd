@@ -385,7 +385,9 @@ type Language interface {
 	TestCommand(limit time.Duration) []string
 	// Parse reads the test command's stdout. cause says why a result is amber,
 	// as a code from the fixed list (e.g. "compile-error"; deny reasons show it
-	// as "amber/compile-error").
+	// as "amber/compile-error"). A red has a cause when no unit carries its
+	// failure: "package-failed", a Go package failing outside its tests
+	// (#1214).
 	Parse(stdout []byte) (r Result, cause string)
 	// Tests maps the tests a test file with this content declares to their
 	// source in a fixed form, so two versions of a test compare equal if
