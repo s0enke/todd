@@ -53,6 +53,14 @@ var passOneAstDiff []byte
 //go:embed passone/types.go
 var passOneTypes []byte
 
+// passOneVetArm is the helper's vet source (#1272): after a failed one
+// build it maps go vet's findings to the mutants whose arms hold them, which
+// fall back to their own builds. It ships beside the others and compiles
+// with them as one program.
+//
+//go:embed passone/vetarm.go
+var passOneVetArm []byte
+
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
 // #1118, #1119, #1128, #1105): main.go and the plan.go, onebuild.go,
 // typecheck.go, astdiff.go and types.go that ship beside it. The outcome store folds it into the helper report's key, so a
@@ -209,6 +217,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/typecheck.go": passOneTypeCheck,
 		".todd-passone/astdiff.go":   passOneAstDiff,
 		".todd-passone/types.go":     passOneTypes,
+		".todd-passone/vetarm.go":    passOneVetArm,
 		".todd-passone/config.json":  cfg,
 		".todd-passone/plan.json":    plan,
 		".todd-passone/listing.json": listing,
