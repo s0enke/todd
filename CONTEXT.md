@@ -21,7 +21,7 @@ A test that passed before an edit and, after it, fails, does not build, or has n
 _Avoid_: failing test (that includes tests red before the edit), regression
 
 **Pre-existing failure**:
-A test that was failing at the last green, or at T0, and that no change since touches: neither its file nor the code it ran then. It counts toward no test result: not red, not amber, and it does not stop green. Once a change touches it, it counts again.
+A test that was failing at the last green, or at T0, and that no change since touches: neither its file nor the code it ran then. It counts toward no test result: not red, and it does not stop green. A run amber from a panic stays amber, since a panic is no test's result (Q120). Once a change touches it, it counts again; an edit's before-state is touched by the edit too.
 _Avoid_: known failure, failing before, flaky test (that one fails by chance), broken test (that one passed before)
 
 **Affected test**:
