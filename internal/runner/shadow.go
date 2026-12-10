@@ -83,19 +83,14 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 }
 
 // ShadowWith copies root to a new shadow copy, with each of files (relative
-// path -> content) set, and vendor (VendorOf) left out. The caller removes it.
+// path -> content) set or, for Removed, removed, and vendor (VendorOf) left out. The caller removes it.
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
 	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
 	for file, content := range files {
-		path := filepath.Join(shadow, file)
-		err := os.MkdirAll(filepath.Dir(path), 0o755)
-		if err == nil {
-			err = os.WriteFile(path, []byte(content), 0o644)
-		}
-		if err != nil {
+		if err := WriteContent(filepath.Join(shadow, file), content); err != nil {
 			_ = os.RemoveAll(shadow)
 			return "", "todd could not write the shadow copy (" + err.Error() + ")"
 		}
