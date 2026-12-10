@@ -85,7 +85,9 @@ func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, cont
 			named, _ := l.Tests(old)
 			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
 		}
-		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was); w.Verdict != "allow" {
+		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, func(sources map[string]string, missed []lang.Mutant, _ func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
+			return was(sources, missed)
+		}); w.Verdict != "allow" {
 			return w
 		}
 	}
@@ -98,12 +100,15 @@ func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, cont
 // if was says the tests that ran it at the last green detect it there.
 func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
 	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
-	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was)
+	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, func(sources map[string]string, missed []lang.Mutant, _ func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
+		return was(sources, missed)
+	})
 }
 
 // lostSinceOf is lostSince of the tests of pkg (nil: all of pkg's; empty:
-// none, #1158), on the tree with edited set.
-func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant) (map[lang.Mutant]bool, string)) judge.Verdict {
+// none, #1158), on the tree with edited set. was runs only the units of
+// those tests at the last green, which keep keeps (Q125, #1267).
+func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string)) judge.Verdict {
 	targets, sources := testedit.RanTargetsOf(l, root, cov, pkg, tests)
 	if mutator == nil && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
@@ -119,7 +124,7 @@ func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited 
 		return judge.Denied("todd-error", problem)
 	}
 	return lostOf(missed, func(missed []lang.Mutant) (map[lang.Mutant]bool, string) {
-		return was(sources, missed)
+		return was(sources, missed, editedBy(pkg, tests))
 	}, func(missed []lang.Mutant) ([]lang.Mutant, string) {
 		return passTwo(l, c, root, after, missed)
 	})
