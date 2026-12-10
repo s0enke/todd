@@ -21,6 +21,13 @@ import (
 // green (Q57): once its coverage map is built with no failed unit, it is
 // green without a run (#193).
 func Before(l lang.Language, c runner.Config, root string) (judge.State, string) {
+	return BeforeOf(l, c, root, nil)
+}
+
+// BeforeOf is Before of an edit that sets files: the before-state touches
+// them as the after-state does, so a pre-existing failure the edit touches
+// counts on both sides of its transition (#561).
+func BeforeOf(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
 	// HEAD, not c.Base: the map a clean tree saves is HEAD's (#557), until
 	// the last green's record replaces it (#554).
 	if cycle.CodeClean(l, root, "HEAD") {
@@ -39,7 +46,7 @@ func Before(l lang.Language, c runner.Config, root string) (judge.State, string)
 			return judge.State{Result: lang.Green}, ""
 		}
 	}
-	return State(l, c, root, nil, false)
+	return stateTouching(l, c, root, nil, files, false, nil, nil)
 }
 
 // State is Of with whether each unit that ran passed. With
@@ -66,6 +73,12 @@ func StateUnless(l lang.Language, c runner.Config, root string, files map[string
 }
 
 func stateThen(l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
+	return stateTouching(l, c, root, files, nil, affected, then, stop)
+}
+
+// stateTouching is stateThen whose check touches the files of touch too,
+// without them in the tree it runs: the edit a before-state is of (#561).
+func stateTouching(l lang.Language, c runner.Config, root string, files, touch map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
