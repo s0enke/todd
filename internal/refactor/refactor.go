@@ -82,12 +82,21 @@ func passedTests(units map[lang.UnitID]bool) []string {
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
 func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	passed := passedTests(after.Units)
-	var mutator lang.Language // none: no test passes after it (Running with none would run every test)
-	if len(passed) > 0 {
-		mutator = mutation.Running(l, passed, c.TestTimeout)
+	var passed []lang.UnitID // a test unknown or broken after the edit detects nothing, it fails on every mutant
+	for u, ok := range after.Units {
+		if ok {
+			passed = append(passed, u)
+		}
 	}
-	v := lastGreenOf(l, mutator, c, root, file, content)
+	mutatorOf := func(lang.CoverageMap) lang.Language { return nil } // none: no test passes after it (Running with none would run every test)
+	if len(passed) > 0 {
+		// Each dir's run runs only its own passing units' tests (#1207): a
+		// test named alike that fails there would detect every mutant.
+		mutatorOf = func(cov lang.CoverageMap) lang.Language {
+			return mutation.RunningUnits(l, passed, cov, c.TestTimeout)
+		}
+	}
+	v := lastGreenBy(l, c, root, file, content, mutatorOf)
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
