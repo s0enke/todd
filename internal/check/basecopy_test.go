@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -45,7 +46,8 @@ func TestBaseCopy(t *testing.T) {
 		t.Errorf("the copy stays after done (%v)", err)
 	}
 
-	if _, _, problem := baseCopy(toy.Toy{}, filepath.Join(t.TempDir(), "gone"), "HEAD"); problem == "" {
-		t.Error("a project that cannot be copied: want a problem")
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) // git lists the changes, the copy fails
+	if _, _, problem := baseCopy(toy.Toy{}, root, "HEAD"); !strings.HasPrefix(problem, "todd could not copy the project (") {
+		t.Errorf("a project that cannot be copied: problem %q, want the copy's", problem)
 	}
 }

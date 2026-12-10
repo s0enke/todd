@@ -28,8 +28,10 @@ func TestBaseCopyWithoutGitDiff(t *testing.T) {
 
 	dir, done, problem := baseCopy(toy.Toy{}, root, "HEAD")
 
-	if problem == "" {
-		done()
-		t.Errorf("got a copy at %s, want a problem", dir)
+	if want := "git could not list the changes since HEAD"; problem != want {
+		if done != nil {
+			done()
+		}
+		t.Errorf("got a copy at %q, problem %q; want %q", dir, problem, want)
 	}
 }
