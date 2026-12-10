@@ -12,12 +12,19 @@ import (
 func lostOf(missed []lang.Mutant, was func(missed []lang.Mutant) (map[lang.Mutant]bool, string), passTwo func(missed []lang.Mutant) ([]lang.Mutant, string)) judge.Verdict {
 	at, problem := was(missed)
 	if problem != "" { // e.g. one was can't move back: pass two first, as before Q125 (roborev 646)
-		left, _ := passTwo(missed)
+		left, problem := passTwo(missed)
+		if problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
 		at, problem := was(left)
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
-		return judge.RefactorTests(map[lang.Mutant]bool{}, at)
+		gone := map[lang.Mutant]bool{}
+		for _, m := range left {
+			gone[m] = true
+		}
+		return judge.RefactorTests(gone, at)
 	}
 	var held []lang.Mutant
 	for _, m := range missed {
