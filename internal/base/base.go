@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Record is a last green: every file's content hash by path (slash-separated,
@@ -31,15 +32,18 @@ type Classifier interface {
 
 // Next is the record of files (path -> content, the tree after the edit),
 // and whether it replaces r: only a step that found green after judging
-// every change since r moves it.
+// every change since r moves it. A deleted file (runner.Removed) is not in
+// it (#1222).
 func Next(l Classifier, r Record, files map[string]string, s Step) (Record, bool) {
 	next := Record{Files: map[string]string{}, Contents: map[string]string{}}
 	for f, content := range files {
-		sum := sha256.Sum256([]byte(content))
-		h := hex.EncodeToString(sum[:])
-		next.Files[f] = h
-		if k := l.Classify(f); k == lang.Production || k == lang.Test {
-			next.Contents[h] = content
+		if content != runner.Removed {
+			sum := sha256.Sum256([]byte(content))
+			h := hex.EncodeToString(sum[:])
+			next.Files[f] = h
+			if k := l.Classify(f); k == lang.Production || k == lang.Test {
+				next.Contents[h] = content
+			}
 		}
 	}
 	return next, s.Allowed && s.Green && (s.Judged || sameProduction(l, r, next))
