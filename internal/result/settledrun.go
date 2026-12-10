@@ -1,8 +1,11 @@
 package result
 
 import (
+	"time"
+
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // settledRun is base.Settled of a run's result r with cause, given its units
@@ -19,4 +22,15 @@ func settledRun(r lang.Result, cause string, units, counted map[[2]string]bool, 
 		return lang.Red, "package-failed"
 	}
 	return settled, cause
+}
+
+// rerunIn is settledRun's again for a run in shadow, with a metrics line, so
+// the log shows how often it runs (#1218).
+func rerunIn(l lang.Language, c runner.Config, shadow string) func([]lang.Unit) lang.Result {
+	return func(units []lang.Unit) lang.Result {
+		start := time.Now()
+		r, _, _, _ := runner.Tests(l, c, shadow, units)
+		c.LogLine("rerun", "units", len(units), "result", r.String(), "ms", time.Since(start).Milliseconds())
+		return r
+	}
 }
