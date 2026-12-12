@@ -243,9 +243,13 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	var selTests []string
 	var selLimit time.Duration
 	var selected bool
+	var cov lang.CoverageMap // the map the picked run carries, if any (#1094)
 	if eligible {
 		shards = [][]string{funcs} // the helper is one run of the whole package, so one store key (#1099)
 		listingMut, selTests, selLimit, selected = passOneSetup(l, mutator, pkg, funcs)
+		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok {
+			cov = cr.CoverageMap()
+		}
 	}
 	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
@@ -257,6 +261,10 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 				argv, _ := mutator.Mutation(pkg, funcs)
 				suffix := "pass-one helper"
 				suffix += " " + po.PassOneFingerprint()
+				// A planned run's report is apart from a listing run's (#1094).
+				if cov.Units != nil {
+					suffix += " planned"
+				}
 				return append(argv, suffix)
 			}
 			argv, _ := mutator.Mutation(pkg, shards[i])
@@ -327,6 +335,15 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 				return nil, problem
 			}
 			por.Mutated[m.ID] = src
+		}
+		// A run that carries its map plans each mutant against its own
+		// covering tests (#1094), in place of the listing.
+		if cov.Units != nil {
+			por.Mutants, problem = passOneMutants(l, c, root, files, pkg, listed, cov, por.Tests)
+			if problem != "" {
+				return nil, problem
+			}
+			por.Listing = nil
 		}
 		h := po.PassOneFor(por)
 		start := time.Now()
@@ -857,7 +874,7 @@ func Running(l lang.Language, tests []string, limit time.Duration) lang.Language
 	if !ok {
 		return l
 	}
-	return running{l, t, tests, limit}
+	return running{Language: l, t: t, tests: tests, limit: limit}
 }
 
 // RunningUnits is Running with, in each package dir's mutation run, only
@@ -893,6 +910,7 @@ type running struct {
 	t     lang.TestsMutator
 	tests []string
 	limit time.Duration
+	cov   lang.CoverageMap // the map tests were chosen from (#1094), if any
 }
 
 func (l running) Mutation(dir string, funcs []string) ([]string, string) {
@@ -933,6 +951,17 @@ func (l running) SelectedRun() ([]string, time.Duration) {
 	return l.tests, l.limit
 }
 
+// coveredRun is a mutator that carries the coverage map it chose its tests
+// from (#1094): pass one plans each mutant against its own covering tests.
+type coveredRun interface {
+	CoverageMap() lang.CoverageMap
+}
+
+// CoverageMap is the map the running wrapper's tests were chosen from (#1094).
+func (l running) CoverageMap() lang.CoverageMap {
+	return l.cov
+}
+
 // Listing lists through the mutator running wraps: its diff listing when it
 // lists one (#1102), else l's whole package.
 func (l running) Listing() lang.Language {
@@ -953,10 +982,7 @@ func (s selecting) resolve(pkg string, funcs []string) lang.Language {
 // tests, the tests and the limit to run each mutant under (selected true). A
 // selecting mutator is resolved to the mutator it picks for pkg's funcs first.
 func passOneSetup(l, mutator lang.Language, pkg string, funcs []string) (listingMut lang.Language, tests []string, limit time.Duration, selected bool) {
-	picked := mutator
-	if pk, ok := mutator.(picking); ok {
-		picked = pk.resolve(pkg, funcs)
-	}
+	picked := pickedFor(mutator, pkg, funcs)
 	listingMut = listing{l}
 	if lm, ok := picked.(listingMutator); ok {
 		listingMut = lm.Listing()
@@ -966,6 +992,15 @@ func passOneSetup(l, mutator lang.Language, pkg string, funcs []string) (listing
 		selected = true
 	}
 	return listingMut, tests, limit, selected
+}
+
+// pickedFor is the mutator that runs pkg's funcs: a selecting mutator's pick,
+// else mutator itself.
+func pickedFor(mutator lang.Language, pkg string, funcs []string) lang.Language {
+	if pk, ok := mutator.(picking); ok {
+		return pk.resolve(pkg, funcs)
+	}
+	return mutator
 }
 
 // Detected says whether a run with a mutant in place, of result r and
