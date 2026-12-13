@@ -49,6 +49,9 @@ func TestPassOneVetMatchesTheWrapper(t *testing.T) {
 	if !maps.Equal(survOff, survOn) {
 		t.Errorf("survivors differ by mutator: helper %v, wrapper %v", byMutator(survOn), byMutator(survOff))
 	}
+	if len(killedOn) == 0 || len(survOn) == 0 {
+		t.Fatalf("want both a killed and a surviving mutant; killed %d, survived %d", len(killedOn), len(survOn))
+	}
 
 	stats := metricsNamed(t, metrics, "pass 1 stats")
 	if len(stats) == 0 {
