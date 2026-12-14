@@ -76,13 +76,23 @@ func removalStep(l lang.Language, c runner.Config, root, file, content string, a
 			passed = append(passed, u)
 		}
 	}
-	mutatorOf := func(lang.CoverageMap) lang.Language { return nil } // none: no test passes after it (Running with none would run every test)
-	if len(passed) > 0 {
-		// Each dir's run runs only its own passing units' tests (#1207): a
-		// test named alike that fails there would detect every mutant.
-		mutatorOf = func(cov lang.CoverageMap) lang.Language {
-			return mutation.RunningUnits(l, passed, cov, c.TestTimeout)
+	// Each dir's run runs only its own passing units' tests (#1207): a test
+	// named alike that fails there would detect every mutant.
+	mutatorOf := func(cov lang.CoverageMap) lang.Language {
+		units := passed
+		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270)
+			for _, u := range cov.Units {
+				if id := (lang.UnitID{u.Package, u.Test}); !slices.Contains(units, id) {
+					if _, ran := after.Units[id]; !ran {
+						units = append(units, id)
+					}
+				}
+			}
 		}
+		if len(units) == 0 {
+			return nil // none: no test passes after it (Running with none would run every test)
+		}
+		return mutation.RunningUnits(l, units, cov, c.TestTimeout)
 	}
 	v := lastGreenBy(l, c, root, file, content, mutatorOf)
 	if v.Verdict == "allow" && after.Result == lang.Red {
