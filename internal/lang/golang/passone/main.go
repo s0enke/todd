@@ -415,6 +415,7 @@ func realBaseline(pkg string) string {
 func realRunner(root string) runner {
 	var views int
 	var vetMs int64
+	analyzers := map[string]int{}
 	return runner{
 		baseline: func(pkg string) string { return realBaseline(pkg) },
 		mutant: func(m mutant, _ entry, pkg string) string {
@@ -435,13 +436,14 @@ func realRunner(root string) runner {
 		oneBuildOutput: func(plan []mutant, pkg string) (map[int]fallbackKind, string) {
 			fell, out, k := oneBuildViewed(root, pkg, plan, func(overlay, out string) string {
 				return build(pkg, overlay, out)
-			}, timedVet(func(overlay string) map[string][]int {
-				return vetLines(pkg, overlay)
-			}, &vetMs))
+			}, timedVet(countedVet(func(overlay string) map[string][]vetFinding {
+				return vetFindings(pkg, overlay)
+			}, analyzers), &vetMs))
 			views = k
 			return fell, out
 		},
-		vetStats: func() (int, int64) { return views, vetMs },
+		vetStats:    func() (int, int64) { return views, vetMs },
+		vetFindings: func() map[string]int { return analyzers },
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
 			return switchedRun(filepath.Join(root, pkg), bin, m, runBin)
