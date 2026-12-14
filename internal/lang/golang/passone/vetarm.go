@@ -107,7 +107,13 @@ func oneBuildViewed(root, pkg string, plan []mutant, build func(overlay, out str
 	var k int
 	for file, muts := range byFile {
 		orig, _ := os.ReadFile(file)
-		views[file] = viewsOf(orig, muts, nil)
+		// The typer oneBuildFell switched the file's expression sites with
+		// (#1105), so the same sites get a view.
+		var typer exprTyper
+		if ti, err := typeInfo(root, filepath.Dir(file)); err == nil {
+			typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
+		}
+		views[file] = viewsOf(orig, muts, typer)
 		k = max(k, len(views[file]))
 	}
 	for i := range k {
