@@ -104,6 +104,21 @@ func vetFindings(pkg, overlay string) map[string][]vetFinding {
 	}
 }
 
+// countedVet is vet's lines, with each run's findings counted by analyzer
+// into by (#1276).
+func countedVet(vet func(overlay string) map[string][]vetFinding, by map[string]int) func(overlay string) map[string][]int {
+	return func(overlay string) map[string][]int {
+		lines := map[string][]int{}
+		for file, found := range vet(overlay) {
+			for _, f := range found {
+				lines[file] = append(lines[file], f.line)
+				by[f.analyzer]++
+			}
+		}
+		return lines
+	}
+}
+
 // timedVet is vet that adds each run's wall time to ms (#1276).
 func timedVet(vet func(overlay string) map[string][]int, ms *int64) func(overlay string) map[string][]int {
 	return func(overlay string) map[string][]int {
