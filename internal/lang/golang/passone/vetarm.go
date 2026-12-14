@@ -96,8 +96,8 @@ type view struct {
 // viewsOf is the vet views of orig (#1276): the one build hides an
 // expression site's mutant in a closure, where go test's vet misses what
 // the mutant's own build reports, so each view puts the mutant itself in
-// place. A mutant goes into the first view that has none at its site, so
-// view i holds the i-th mutant of each site.
+// place. View i holds the i-th mutant of each site; a statement site is
+// left out, as its if/else shows vet the mutant already.
 func viewsOf(orig []byte, mutants []mutantOverlay, typer exprTyper) []view {
 	fset := token.NewFileSet()
 	file, _ := parser.ParseFile(fset, "x.go", orig, 0)
@@ -109,16 +109,19 @@ func viewsOf(orig []byte, mutants []mutantOverlay, typer exprTyper) []view {
 	}
 	kept, _ := keep(sites)
 	var placed [][]*site
-	for _, s := range kept {
-		i := slices.IndexFunc(placed, func(in []*site) bool {
-			return !slices.ContainsFunc(in, func(k *site) bool { return k.start == s.start })
-		})
-		if i < 0 {
-			placed = append(placed, nil)
-			i = len(placed) - 1
+	var walk func(groups []*group, off int)
+	walk = func(groups []*group, off int) {
+		for _, g := range groups {
+			for i, s := range g.sites {
+				for len(placed) <= off+i {
+					placed = append(placed, nil)
+				}
+				placed[off+i] = append(placed[off+i], s)
+			}
+			walk(g.children, off+len(g.sites)) // a site inside g's place goes into views after g's
 		}
-		placed[i] = append(placed[i], s)
 	}
+	walk(nest(groupsOf(slices.DeleteFunc(kept, func(s *site) bool { return s.kind != "expr" }))), 0)
 	var views []view
 	for _, in := range placed {
 		var out strings.Builder
