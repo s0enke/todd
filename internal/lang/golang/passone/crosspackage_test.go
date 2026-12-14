@@ -82,8 +82,8 @@ func TestPassOneCrossPackage(t *testing.T) {
 		t.Fatalf("report %q: %v", b, err)
 	}
 	want := report{
-		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
-		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
+		Killed:   []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
+		Escaped:  []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
 		VetViews: 1, // calc's two comparisons in place together (#1276)
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest

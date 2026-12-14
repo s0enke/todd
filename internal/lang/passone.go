@@ -45,10 +45,11 @@ type PassOneMutant struct {
 // compiler's lines verbatim (#1266). VetViews is how many vet views of a one
 // build that compiled the helper vetted, and VetMs the wall time of all its
 // vet runs: the views' and, when the one build failed, the failed build's
-// (#1276, #1272).
+// (#1276, #1272). VetFindings counts those runs' findings by analyzer.
 type PassOneStats struct {
 	VetViews                int
 	VetMs                   int64
+	VetFindings             map[string]int
 	Reruns                  int
 	OwnBuilds               int
 	WholeFallback           bool
