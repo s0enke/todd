@@ -65,6 +65,12 @@ func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) s
 // replace" for a mutant whose overlay replaces no file, so the planner never
 // saw it.
 func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]fallbackKind, bool) {
+	return oneBuildTyped(root, pkg, plan, build, typeInfo)
+}
+
+// oneBuildTyped is oneBuildFell with typeOf, which type-checks a package dir
+// under root, in place of typeInfo.
+func oneBuildTyped(root, pkg string, plan []mutant, build func(overlay, out string) string, typeOf func(root, pkg string) (*typed, error)) (map[int]fallbackKind, bool) {
 	fell := map[int]fallbackKind{}
 	byFile := map[string][]mutantOverlay{}
 	for _, m := range plan {
@@ -85,7 +91,7 @@ func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out strin
 		// A non-boolean expression site switches with its go/types type, from
 		// the file's own package (#1105); one go list will not list has none.
 		var typer exprTyper
-		if ti, err := typeInfo(root, dir); err == nil {
+		if ti, err := typeOf(root, dir); err == nil {
 			typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
 		}
 		src, fbs := switchFileTyped(orig, muts, typer)
