@@ -82,10 +82,9 @@ func removalStep(l lang.Language, c runner.Config, root, file, content string, a
 		units := passed
 		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270)
 			for _, u := range cov.Units {
-				if id := (lang.UnitID{u.Package, u.Test}); !slices.Contains(units, id) {
-					if _, ran := after.Units[id]; !ran {
-						units = append(units, id)
-					}
+				id := lang.UnitID{u.Package, u.Test}
+				if _, ran := after.Units[id]; !ran && !u.Failed { // a failure the last green kept fails on every mutant (roborev 704)
+					units = append(units, id)
 				}
 			}
 		}
