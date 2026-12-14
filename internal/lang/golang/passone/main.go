@@ -75,7 +75,8 @@ type report struct {
 	// check silently removing none (#1119). mutago omits it.
 	TypeCheckProblem string `json:"typeCheckProblem,omitempty"`
 	// VetViews is how many vet views of a one build that compiled the helper
-	// vetted (#1276), and VetMs the wall time of those vet runs; todd logs
+	// vetted (#1276), and VetMs the wall time of all its vet runs: the views'
+	// and, when the one build failed, the failed build's (#1272). todd logs
 	// both. mutago omits them.
 	VetViews int   `json:"vetViews,omitempty"`
 	VetMs    int64 `json:"vetMs,omitempty"`
@@ -119,8 +120,8 @@ type runner struct {
 	// oneBuildOutput is oneBuildKinds with the build's output, empty when it
 	// built (#1266).
 	oneBuildOutput func(plan []mutant, pkg string) (fell map[int]fallbackKind, output string)
-	// vetStats is how many vet views the one build's vet ran on and their
-	// wall time (#1276); nil vetted none.
+	// vetStats is how many vet views the one build's vet ran on and the wall
+	// time of all its vet runs (#1276); nil vetted none.
 	vetStats func() (views int, ms int64)
 	switched func(m mutant, pkg string) string
 }
