@@ -109,16 +109,20 @@ func oneBuildViewed(root, pkg string, plan []mutant, build func(overlay, out str
 	}
 	for i := range k {
 		replace := map[string]string{}
+		in := map[string]view{} // by the path vet names it by
 		for file, vs := range views {
-			replace[file] = filepath.Join(".todd-passone", "vw"+strconv.Itoa(i)+"_"+strings.ReplaceAll(file, "/", "_"))
-			writeFile(replace[file], []byte(vs[i].src))
+			if i < len(vs) { // a file with fewer views sits this one out
+				replace[file] = filepath.Join(".todd-passone", "vw"+strconv.Itoa(i)+"_"+strings.ReplaceAll(file, "/", "_"))
+				writeFile(replace[file], []byte(vs[i].src))
+				in[replace[file]] = vs[i]
+			}
 		}
 		ovPath := filepath.Join(".todd-passone", "vw"+strconv.Itoa(i)+"_overlay.json")
 		b, _ := json.Marshal(struct{ Replace map[string]string }{replace})
 		writeFile(ovPath, b)
 		found := vet(ovPath)
-		for file, vs := range views {
-			for n := range viewFell(vs[i], found[replace[file]]) {
+		for path, v := range in {
+			for n := range viewFell(v, found[path]) {
 				fell[n] = "vet finding"
 			}
 		}
