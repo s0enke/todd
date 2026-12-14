@@ -85,6 +85,47 @@ func vetLines(pkg, overlay string) map[string][]int {
 	}
 }
 
+// oneBuildViewed is oneBuildVetted with the vet views of a one build that
+// compiled (#1276), and how many views it vetted: view i of every switched
+// file goes into one overlay, vet runs once on it, and the mutants its
+// findings fall back go to their own build as "vet finding".
+func oneBuildViewed(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int) (map[int]fallbackKind, string, int) {
+	fell, out := oneBuildVetted(root, pkg, plan, build, vet)
+	byFile := map[string][]mutantOverlay{}
+	for _, m := range plan {
+		var ov struct{ Replace map[string]string }
+		_ = load(filepath.Join(".todd-passone", "overlays", strconv.Itoa(m.N)+".json"), &ov)
+		for file, path := range ov.Replace {
+			src, _ := os.ReadFile(path)
+			byFile[file] = append(byFile[file], mutantOverlay{m.N, src})
+		}
+	}
+	views := map[string][]view{}
+	var k int
+	for file, muts := range byFile {
+		orig, _ := os.ReadFile(file)
+		views[file] = viewsOf(orig, muts, nil)
+		k = max(k, len(views[file]))
+	}
+	for i := range k {
+		replace := map[string]string{}
+		for file, vs := range views {
+			replace[file] = filepath.Join(".todd-passone", "vw"+strconv.Itoa(i)+"_"+strings.ReplaceAll(file, "/", "_"))
+			writeFile(replace[file], []byte(vs[i].src))
+		}
+		ovPath := filepath.Join(".todd-passone", "vw"+strconv.Itoa(i)+"_overlay.json")
+		b, _ := json.Marshal(struct{ Replace map[string]string }{replace})
+		writeFile(ovPath, b)
+		found := vet(ovPath)
+		for file, vs := range views {
+			for n := range viewFell(vs[i], found[replace[file]]) {
+				fell[n] = "vet finding"
+			}
+		}
+	}
+	return fell, out, k
+}
+
 // view is a mutated file with some of its closure-switched mutants in
 // place and no closures (#1276), and the first and last line of each
 // mutant's text in it.
