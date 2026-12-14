@@ -84,8 +84,10 @@ func TestPassOneCrossPackage(t *testing.T) {
 	want := report{
 		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`)},
 		Escaped: []entry{raw(`{"ID":"m2","Diff":"d2"}`)},
+		VetViews: 1, // calc's two comparisons in place together (#1276)
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
+	got.VetMs = 0
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}

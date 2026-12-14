@@ -56,8 +56,11 @@ func TestPassOneNested(t *testing.T) {
 	want := report{
 		Killed:  []entry{raw(`{"ID":"m1","Diff":"d1"}`), raw(`{"ID":"m2","Diff":"d2"}`)},
 		Escaped: []entry{raw(`{"ID":"m3","Diff":"d3"}`)},
+		// The outer's view, then the inner sites' view (#1276).
+		VetViews: 2,
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
+	got.VetMs = 0
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
