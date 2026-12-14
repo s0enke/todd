@@ -82,7 +82,7 @@ func endsRemoval(l lang.Language, c runner.Config, root, file, content string) b
 	ran, _ := removedSince(l, root, since, cycle.ChangedSince(l, root, since, lang.Production))
 	broken := map[string]bool{}
 	for u := range ran {
-		broken[u[1]] = true
+		broken[lang.TopTest(u[1])] = true // a subtest breaks its top-level test (#1279)
 	}
 	old, _ := os.ReadFile(filepath.Join(root, file))
 	return removalTests(l, broken, old, []byte(content))
