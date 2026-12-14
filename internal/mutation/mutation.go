@@ -752,8 +752,11 @@ func detectedPlanned(l lang.Language, c runner.Config, root string, files map[st
 	var left []lang.Mutant
 	by := map[lang.Mutant]lang.UnitID{}
 	for i, m := range mutants {
-		if problems[i] != "" {
-			return nil, nil, nil, problems[i]
+		if problems[i] != "" { // the others' results stay: logged, their killers saved (#1271)
+			if problem == "" {
+				problem = problems[i]
+			}
+			continue
 		}
 		if !plans[i].Skip {
 			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "units", len(fulls[i].Among), "survived", survives[i], "package", detected[i][0], "test", detected[i][1], "ms", took[i].Milliseconds())
@@ -768,6 +771,9 @@ func detectedPlanned(l lang.Language, c runner.Config, root string, files map[st
 		}
 	}
 	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
+	if problem != "" {
+		return nil, nil, nil, problem
+	}
 	return left, by, fulls, ""
 }
 
