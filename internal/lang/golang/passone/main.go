@@ -80,6 +80,9 @@ type report struct {
 	// both. mutago omits them.
 	VetViews int   `json:"vetViews,omitempty"`
 	VetMs    int64 `json:"vetMs,omitempty"`
+	// VetFindings counts those vet runs' findings in switched files by
+	// analyzer (#1276); todd logs it. mutago omits it.
+	VetFindings map[string]int `json:"vetFindings,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -123,7 +126,10 @@ type runner struct {
 	// vetStats is how many vet views the one build's vet ran on and the wall
 	// time of all its vet runs (#1276); nil vetted none.
 	vetStats func() (views int, ms int64)
-	switched func(m mutant, pkg string) string
+	// vetFindings is those vet runs' findings by analyzer (#1276); nil
+	// counted none.
+	vetFindings func() map[string]int
+	switched    func(m mutant, pkg string) string
 }
 
 // ownBuild is a mutant that fell back to its own build, by its listing entry
@@ -260,6 +266,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	rep.TypeCheckProblem = typeCheckProblem
 	if rr.vetStats != nil {
 		rep.VetViews, rep.VetMs = rr.vetStats()
+	}
+	if rr.vetFindings != nil {
+		rep.VetFindings = rr.vetFindings()
 	}
 	// The removed mutants' listing entries, in plan order, so todd logs each by
 	// its file, line and mutator (#1119).
