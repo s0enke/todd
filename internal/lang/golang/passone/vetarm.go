@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // oneBuildVetted is oneBuildOut with a failed one build's vet findings
@@ -82,6 +83,15 @@ func vetLines(pkg, overlay string) map[string][]int {
 				}
 			}
 		}
+	}
+}
+
+// timedVet is vet that adds each run's wall time to ms (#1276).
+func timedVet(vet func(overlay string) map[string][]int, ms *int64) func(overlay string) map[string][]int {
+	return func(overlay string) map[string][]int {
+		start := time.Now()
+		defer func() { *ms += time.Since(start).Milliseconds() }()
+		return vet(overlay)
 	}
 }
 
