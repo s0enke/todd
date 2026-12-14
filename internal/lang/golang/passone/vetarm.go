@@ -91,6 +91,9 @@ func vetLines(pkg, overlay string) map[string][]int {
 // findings fall back go to their own build as "vet finding".
 func oneBuildViewed(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int) (map[int]fallbackKind, string, int) {
 	fell, out := oneBuildVetted(root, pkg, plan, build, vet)
+	if out != "" { // every mutant builds on its own anyway
+		return fell, out, 0
+	}
 	byFile := map[string][]mutantOverlay{}
 	for _, m := range plan {
 		var ov struct{ Replace map[string]string }
