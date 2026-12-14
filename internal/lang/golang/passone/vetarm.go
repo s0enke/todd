@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -82,6 +83,58 @@ func vetLines(pkg, overlay string) map[string][]int {
 			}
 		}
 	}
+}
+
+// view is a mutated file with some of its closure-switched mutants in
+// place and no closures (#1276), and the first and last line of each
+// mutant's text in it.
+type view struct {
+	src  string
+	arms map[int][2]int
+}
+
+// viewsOf is the vet views of orig (#1276): the one build hides an
+// expression site's mutant in a closure, where go test's vet misses what
+// the mutant's own build reports, so each view puts the mutant itself in
+// place. A mutant goes into the first view that has none at its site, so
+// view i holds the i-th mutant of each site.
+func viewsOf(orig []byte, mutants []mutantOverlay, typer exprTyper) []view {
+	fset := token.NewFileSet()
+	file, _ := parser.ParseFile(fset, "x.go", orig, 0)
+	var sites []*site
+	for _, m := range mutants {
+		if s, reason := siteOfTyped(m.n, orig, m.overlay, file, fset, typer); reason == "" {
+			sites = append(sites, s)
+		}
+	}
+	kept, _ := keep(sites)
+	var placed [][]*site
+	for _, s := range kept {
+		i := slices.IndexFunc(placed, func(in []*site) bool {
+			return !slices.ContainsFunc(in, func(k *site) bool { return k.start == s.start })
+		})
+		if i < 0 {
+			placed = append(placed, nil)
+			i = len(placed) - 1
+		}
+		placed[i] = append(placed[i], s)
+	}
+	var views []view
+	for _, in := range placed {
+		var out strings.Builder
+		arms := map[int][2]int{}
+		pos := 0
+		for _, s := range in {
+			out.Write(orig[pos:s.start])
+			first := strings.Count(out.String(), "\n") + 1
+			out.WriteString(s.mutated)
+			arms[s.n] = [2]int{first, strings.Count(out.String(), "\n") + 1}
+			pos = s.end
+		}
+		out.Write(orig[pos:])
+		views = append(views, view{out.String(), arms})
+	}
+	return views
 }
 
 // armAt is the mutant whose arm of the switched file src holds line
