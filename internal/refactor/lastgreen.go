@@ -120,7 +120,15 @@ func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited 
 		return judge.Denied("todd-error", problem)
 	}
 	return lostOf(missed, func(missed []lang.Mutant) (map[lang.Mutant]bool, string) {
-		return was(sources, missed, editedBy(pkg, tests))
+		at, problem := was(sources, missed, editedBy(pkg, tests))
+		held := 0
+		for _, m := range missed {
+			if at[m] {
+				held++
+			}
+		}
+		c.LogLine("lost since held", "missed", len(missed), "held", held) // the ones pass two runs on (#1277)
+		return at, problem
 	}, func(missed []lang.Mutant) ([]lang.Mutant, string) {
 		return passTwo(l, c, root, after, missed)
 	})
