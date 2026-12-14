@@ -140,6 +140,28 @@ func viewsOf(orig []byte, mutants []mutantOverlay, typer exprTyper) []view {
 	return views
 }
 
+// viewFell is the mutants of v that vet's findings at lines fall back to
+// their own build (#1276): the mutant whose arm holds a line, and every
+// mutant of v for a line in no arm, as two mutants in place together can
+// give a finding neither gives alone.
+func viewFell(v view, lines []int) map[int]bool {
+	fell := map[int]bool{}
+	for _, l := range lines {
+		hit := false
+		for n, arm := range v.arms {
+			if arm[0] <= l && l <= arm[1] {
+				fell[n], hit = true, true
+			}
+		}
+		if !hit {
+			for n := range v.arms {
+				fell[n] = true
+			}
+		}
+	}
+	return fell
+}
+
 // armAt is the mutant whose arm of the switched file src holds line
 // (#1272), and false when no arm does: mutantAt's, for the line's start, as
 // render sets each arm on lines of its own.
