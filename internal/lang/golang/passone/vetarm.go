@@ -54,6 +54,24 @@ func oneBuildVetted(root, pkg string, plan []mutant, build func(overlay, out str
 // package. vet may replay a cached run's output, whose posn names that run's
 // folder, so a file is the overlay's folder joined with posn's base name.
 func vetLines(pkg, overlay string) map[string][]int {
+	lines := map[string][]int{}
+	for file, found := range vetFindings(pkg, overlay) {
+		for _, f := range found {
+			lines[file] = append(lines[file], f.line)
+		}
+	}
+	return lines
+}
+
+// vetFinding is a vet finding's line and the analyzer that reported it.
+type vetFinding struct {
+	line     int
+	analyzer string
+}
+
+// vetFindings is vetLines with each finding's analyzer, the key vet's JSON
+// gives it under its package (#1276).
+func vetFindings(pkg, overlay string) map[string][]vetFinding {
 	b, _ := exec.Command("go", "vet", "-json", "-overlay="+overlay, "./"+pkg).CombinedOutput()
 	var body strings.Builder
 	for _, l := range strings.SplitAfter(string(b), "\n") {
@@ -61,15 +79,15 @@ func vetLines(pkg, overlay string) map[string][]int {
 			body.WriteString(l)
 		}
 	}
-	lines := map[string][]int{}
+	found := map[string][]vetFinding{}
 	dec := json.NewDecoder(strings.NewReader(body.String()))
 	for {
 		var pkgs map[string]map[string]json.RawMessage
 		if dec.Decode(&pkgs) != nil {
-			return lines
+			return found
 		}
 		for _, analyzers := range pkgs {
-			for _, raw := range analyzers {
+			for analyzer, raw := range analyzers {
 				var diags []struct{ Posn string }
 				_ = json.Unmarshal(raw, &diags) // an analyzer's {"error": …} has no findings
 				for _, d := range diags {
@@ -78,7 +96,7 @@ func vetLines(pkg, overlay string) map[string][]int {
 					if filepath.Base(filepath.Dir(posn)) == filepath.Base(filepath.Dir(overlay)) { // only a switched file holds an arm
 						n, _ := strconv.Atoi(line)
 						file := filepath.Join(filepath.Dir(overlay), filepath.Base(posn))
-						lines[file] = append(lines[file], n)
+						found[file] = append(found[file], vetFinding{n, analyzer})
 					}
 				}
 			}
