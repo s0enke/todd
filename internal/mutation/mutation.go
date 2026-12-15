@@ -604,7 +604,9 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 
 // PassOne are the mutants of targets (package dir -> functions) on lines
 // keep accepts that each package's own tests do not detect, in mutator's
-// mutation run for l with mutated set (files and what the run needs).
+// mutation run for l with mutated set (files and what the run needs). A
+// package whose run selects no test runs none: its mutants are listed, and
+// all survive (#1236).
 func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
@@ -612,7 +614,11 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 		if t.Whole {
 			names = nil
 		}
-		set, problem := Set(l, mutator, c, mutator.ParseSurvivors, root, pkg, mutated, names)
+		run, parse := mutator, mutator.ParseSurvivors
+		if listing, tests, _, selected := passOneSetup(l, mutator, pkg, names); selected && len(tests) == 0 {
+			run, parse = listing, l.ParseMutation // no test runs, so none detects one: the listed mutants survive (#1236)
+		}
+		set, problem := Set(l, run, c, parse, root, pkg, mutated, names)
 		if problem != "" {
 			return nil, problem
 		}
