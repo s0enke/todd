@@ -69,6 +69,16 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
 func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	v := lastGreenBy(l, c, root, file, content, passingMutatorOf(l, c, root, after))
+	if v.Verdict == "allow" && after.Result == lang.Red {
+		return judge.Allowed("red", after)
+	}
+	return v
+}
+
+// passingMutatorOf gives, for the last green's map, the mutator whose runs
+// run only the units that pass after the edit, as after says (#1028).
+func passingMutatorOf(l lang.Language, c runner.Config, root string, after judge.State) func(lang.CoverageMap) lang.Language {
 	var passed []lang.UnitID // a test unknown or broken after the edit detects nothing, it fails on every mutant
 	for u, ok := range after.Units {
 		if ok {
@@ -77,7 +87,7 @@ func removalStep(l lang.Language, c runner.Config, root, file, content string, a
 	}
 	// Each dir's run runs only its own passing units' tests (#1207): a test
 	// named alike that fails there would detect every mutant.
-	mutatorOf := func(cov lang.CoverageMap) lang.Language {
+	return func(cov lang.CoverageMap) lang.Language {
 		units := passed
 		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270)
 			for _, u := range cov.Units {
@@ -92,11 +102,6 @@ func removalStep(l lang.Language, c runner.Config, root, file, content string, a
 		}
 		return mutation.RunningFuncUnits(l, root, units, cov, c.TestTimeout) // a function's run: the units that ran it (#1319)
 	}
-	v := lastGreenBy(l, c, root, file, content, mutatorOf)
-	if v.Verdict == "allow" && after.Result == lang.Red {
-		return judge.Allowed("red", after)
-	}
-	return v
 }
 
 // packageKinds says whether the package pkg holds production code and
