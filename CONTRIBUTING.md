@@ -29,7 +29,7 @@ a test fails on an assertion. Docs, config and test files are not gated.
 ## Changes across files
 
 todd judges one edit at a time, so every step must keep the tree green or move
-it from red to green. Two shapes need care:
+it from red to green. Three shapes need care:
 
 - Changing a signature used in other files (no tool adds a parameter: gopls
   only removes or moves them): widen, use, tighten. First add the parameter
