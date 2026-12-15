@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
@@ -327,8 +326,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 		// survivor after it already (#630). Without their names, all run.
 		if tests != nil {
 			before.Units = slices.DeleteFunc(slices.Clone(before.Units), func(u lang.Unit) bool {
-				top, _, _ := strings.Cut(u.Test, "/")
-				return u.Package != pkg || !slices.Contains(tests, top)
+				return u.Package != pkg || !slices.Contains(tests, lang.TopTest(u.Test))
 			})
 		}
 		left, by, problem = mutation.DetectedIn(l, c, root, sources, missed, before)
