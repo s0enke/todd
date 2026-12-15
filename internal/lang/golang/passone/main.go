@@ -437,6 +437,14 @@ func realRunner(root string) runner {
 	var views int
 	var vetMs int64
 	analyzers := map[string]int{}
+	// The build and test ms of the mutants' runs so far (#1344).
+	var mu sync.Mutex
+	var buildMs, testMs int64
+	timed := func(ms *int64, start time.Time) {
+		mu.Lock()
+		defer mu.Unlock()
+		*ms += time.Since(start).Milliseconds()
+	}
 	return runner{
 		baseline: func(pkg string) string { return realBaseline(pkg) },
 		mutant: func(m mutant, _ entry, pkg string) string {
@@ -446,10 +454,27 @@ func realRunner(root string) runner {
 				return "errored"
 			}
 			out := filepath.Join(root, ".todd-passone", "bin", n)
-			if problem := build(pkg, overlay, out); problem != "" {
+			start := time.Now()
+			problem := build(pkg, overlay, out)
+			timed(&buildMs, start)
+			if problem != "" {
 				return "skipped"
 			}
-			return patternRun(filepath.Join(root, pkg), out, nil, m, runBin)
+			start = time.Now()
+			v := patternRun(filepath.Join(root, pkg), out, nil, m, runBin)
+			timed(&testMs, start)
+			return v
+		},
+		split: func() (int64, int64) {
+			mu.Lock()
+			defer mu.Unlock()
+			return buildMs, testMs
+		},
+		progress: func(line map[string]any) {
+			b, _ := json.Marshal(line)
+			f, _ := os.OpenFile(filepath.Join(root, ".todd-passone", "progress.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			_, _ = f.Write(append(b, '\n'))
+			_ = f.Close()
 		},
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
 			return typeCheck(root, pkg, plan)
@@ -467,7 +492,10 @@ func realRunner(root string) runner {
 		vetFindings: func() map[string]int { return analyzers },
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
-			return switchedRun(filepath.Join(root, pkg), bin, m, runBin)
+			start := time.Now()
+			v := switchedRun(filepath.Join(root, pkg), bin, m, runBin)
+			timed(&testMs, start)
+			return v
 		},
 	}
 }
