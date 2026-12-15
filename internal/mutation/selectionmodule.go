@@ -20,6 +20,7 @@ type SelectionFacts struct {
 	Map           lang.CoverageMap
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
+	MapProblem    string        // why Map failed to load, if it did (#1326)
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
@@ -142,6 +143,9 @@ func (s Selection) whole(pkg string, runs func(string) bool) Choice {
 	}
 	// Never shorter than the run of only them (#1287) or of the whole package.
 	c := Choice{Tests: tests, Limit: max(runner.UnitsLimit(s.c, passing).UnitTimeout, s.c.TestTimeout), Whole: "no unit ran funcs"}
+	if s.f.MapProblem != "" { // an empty map, not one where no unit ran funcs
+		c.Whole = "no map: " + s.f.MapProblem
+	}
 	s.c.LogLine("selection", "package", pkg, "whole", c.Whole)
 	return c
 }
