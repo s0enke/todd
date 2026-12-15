@@ -161,13 +161,26 @@ func matching(argv, funcs []string) []string {
 }
 
 // testsFlags are mutagoRun's flags to run only tests against each mutant,
-// each run stopped after limit: one -run pattern per go test call of
-// runGroups (#1292), so a data set runs without its parent's other data
-// sets, failing ones too (roborev 713). None select no test.
+// each run stopped after limit: the top-level tests in one -run pattern and
+// each data set in its own, every level whole (#1292, roborev 767), so a
+// data set runs without its parent's other data sets, failing ones too
+// (roborev 713). None select no test.
 func testsFlags(tests []string, limit time.Duration) []string {
+	var top [][]string
+	var patterns []string
+	for _, t := range tests {
+		if l := strings.Split(t, "/"); len(l) > 1 {
+			patterns = append(patterns, levelPattern([][]string{l}))
+		} else {
+			top = append(top, l)
+		}
+	}
+	if len(top) > 0 {
+		patterns = append([]string{levelPattern(top)}, patterns...)
+	}
 	run := "^()$"
-	if len(tests) > 0 {
-		run = strings.Join(runPatterns(tests), " ")
+	if len(patterns) > 0 {
+		run = strings.Join(patterns, " ")
 	}
 	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=" + run}
 }
