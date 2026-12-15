@@ -973,7 +973,7 @@ func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lan
 		for _, id := range units {
 			known, runs := false, funcs == nil // the whole package: every unit
 			for _, u := range cov.Units {
-				if u.Test != id[1] {
+				if u.Test != id[1] && !strings.HasPrefix(u.Test, id[1]+"/") { // or its subtests'
 					continue
 				}
 				known = true
