@@ -53,7 +53,7 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 			names = nil
 		}
 		ids, mapped := "", ok && len(names) > 0
-		if _, tests, _, selected := passOneSetup(l, mutator, pkg, names); selected && len(tests) == 0 {
+		if _, none := selectsNone(mutator, pkg, names); none {
 			mapped = false // no test runs, so nothing to store: PassOne lists the mutants (#1236)
 		}
 		if mapped {
