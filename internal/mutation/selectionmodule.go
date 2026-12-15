@@ -105,7 +105,14 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 				whole = append(whole, id[1])
 			}
 		}
-		c := Choice{Tests: whole, Whole: "no unit ran funcs"}
+		var passing []lang.Unit
+		for _, u := range s.f.Map.Units {
+			if runs(u.Package) && passes(u) {
+				passing = append(passing, u)
+			}
+		}
+		// Never shorter than the run of only them (#1287) or of the whole package.
+		c := Choice{Tests: whole, Limit: max(runner.UnitsLimit(s.c, passing).UnitTimeout, s.c.TestTimeout), Whole: "no unit ran funcs"}
 		s.c.LogLine("selection", "package", pkg, "whole", c.Whole) // no fallback to the whole package is silent
 		return c
 	}
