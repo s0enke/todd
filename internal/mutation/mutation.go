@@ -812,8 +812,34 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 			return false, covcache.FirstFailed(p.Alone, o.Units), problem
 		}
 	}
+	// The units of packages under 30 s run first; a slower package's run
+	// only for a mutant they leave alive (#1291).
+	if fast, slow := tiers(p.Rest); len(fast) > 0 && len(slow) > 0 {
+		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, fast), root, set, fast)
+		if Detected(o.Result, o.Cause) {
+			return false, covcache.FirstFailed(p.Among, o.Units), problem
+		}
+		p.Rest = slow
+	}
 	o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
 	return !Detected(o.Result, o.Cause), covcache.FirstFailed(p.Among, o.Units), problem
+}
+
+// tiers splits units into those of packages whose units take under 30 s by
+// the map and the rest (#1291).
+func tiers(units []lang.Unit) (fast, slow []lang.Unit) {
+	took := map[string]time.Duration{}
+	for _, u := range units {
+		took[u.Package] += u.Elapsed
+	}
+	for _, u := range units {
+		if took[u.Package] < 30*time.Second {
+			fast = append(fast, u)
+		} else {
+			slow = append(slow, u)
+		}
+	}
+	return fast, slow
 }
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a
