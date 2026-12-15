@@ -38,7 +38,7 @@ func TestTypeCheckPrune(t *testing.T) {
 			overlay(1, "c++", "nope()"),
 			overlay(2, "d--", "d++"),
 		}}
-		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		removed, whole := typeCheckPruneTyped(pl, "calc", originals, byFile, nil)
 		if whole || !slices.Equal(removed, []int{1}) {
 			t.Errorf("removed %v, whole %v; want [1], false", removed, whole)
 		}
@@ -48,7 +48,7 @@ func TestTypeCheckPrune(t *testing.T) {
 			overlay(1, "c++", "nope1()"),
 			overlay(2, "d--", "nope2()"),
 		}}
-		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		removed, whole := typeCheckPruneTyped(pl, "calc", originals, byFile, nil)
 		slices.Sort(removed)
 		if whole || !slices.Equal(removed, []int{1, 2}) {
 			t.Errorf("removed %v, whole %v; want [1 2], false", removed, whole)
@@ -58,7 +58,7 @@ func TestTypeCheckPrune(t *testing.T) {
 		byFile := map[string][]mutantOverlay{"calc.go": {
 			overlay(1, "return c + d", "_ = c"),
 		}}
-		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		removed, whole := typeCheckPruneTyped(pl, "calc", originals, byFile, nil)
 		if whole || !slices.Equal(removed, []int{1}) {
 			t.Errorf("removed %v, whole %v; want [1], false", removed, whole)
 		}
@@ -68,7 +68,7 @@ func TestTypeCheckPrune(t *testing.T) {
 			overlay(1, "return c + d", "_ = c"),
 			overlay(2, "d--", "d++"),
 		}}
-		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		removed, whole := typeCheckPruneTyped(pl, "calc", originals, byFile, nil)
 		if whole || !slices.Equal(removed, []int{1}) {
 			t.Errorf("removed %v, whole %v; want [1], false", removed, whole)
 		}
@@ -85,7 +85,7 @@ func TestTypeCheckPrune(t *testing.T) {
 		byFile := map[string][]mutantOverlay{"calc.go": {
 			{1, []byte(strings.Replace(src, "return c", "_ = c", 1))},
 		}}
-		removed, whole := typeCheckPrune(pl, "calc", originals, byFile)
+		removed, whole := typeCheckPruneTyped(pl, "calc", originals, byFile, nil)
 		if !whole || len(removed) != 0 {
 			t.Errorf("removed %v, whole %v; want [], true", removed, whole)
 		}
