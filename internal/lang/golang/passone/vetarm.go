@@ -128,7 +128,12 @@ func timedVet(vet func(overlay string) map[string][]int, ms *int64) func(overlay
 // file goes into one overlay, vet runs once on it, and the mutants its
 // findings fall back go to their own build as "vet finding".
 func oneBuildViewed(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int) (map[int]fallbackKind, string, int) {
-	fell, out := oneBuildVetted(root, pkg, plan, build, vet)
+	return oneBuildViewedTyped(root, pkg, plan, build, vet, typeInfo)
+}
+
+// oneBuildViewedTyped is oneBuildViewed with typeOf in place of typeInfo.
+func oneBuildViewedTyped(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int, typeOf func(root, pkg string) (*typed, error)) (map[int]fallbackKind, string, int) {
+	fell, out := oneBuildVettedTyped(root, pkg, plan, build, vet, typeOf)
 	if out != "" { // every mutant builds on its own anyway
 		return fell, out, 0
 	}
@@ -148,7 +153,7 @@ func oneBuildViewed(root, pkg string, plan []mutant, build func(overlay, out str
 		// The typer oneBuildFell switched the file's expression sites with
 		// (#1105), so the same sites get a view.
 		var typer exprTyper
-		if ti, err := typeInfo(root, filepath.Dir(file)); err == nil {
+		if ti, err := typeOf(root, filepath.Dir(file)); err == nil {
 			typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
 		}
 		views[file] = viewsOf(orig, muts, typer)
