@@ -711,8 +711,7 @@ func unitIDs(l lang.Language, ider testIDer, root string, cov lang.CoverageMap, 
 			ids, _ = packageTestIDs(l, ider, root, dir, files)
 			byDir[dir] = ids
 		}
-		name, _, _ := strings.Cut(u.Test, "/")
-		return ids[name]
+		return ids[lang.TopTest(u.Test)]
 	}
 }
 
