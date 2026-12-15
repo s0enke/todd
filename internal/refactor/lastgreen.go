@@ -228,11 +228,15 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 	}
 	cov := m.Map
 	// Before the first last green the map is HEAD's and since is T0 (#560):
-	// each file the map ran must be the version since has.
+	// each production file the map ran must be the version since has. A test
+	// file may differ, as a green test edit moves the record and not the map
+	// (#1315).
 	ran := map[string]bool{}
 	for _, u := range m.Map.Units {
 		for _, b := range u.Ran {
-			ran[b.File] = true
+			if l.Classify(b.File) == lang.Production {
+				ran[b.File] = true
+			}
 		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(ran)) {
@@ -240,6 +244,20 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 		sum := sha256.Sum256(was)
 		if err == nil && m.Tree.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
 			return lang.CoverageMap{}, "the last green's map is of another version of " + f
+		}
+	}
+	// A test file may be of another version, but none of its tests (#1315).
+	for _, f := range slices.Sorted(maps.Keys(m.Tree.Files)) {
+		was, _ := since.File(root, f)
+		sum := sha256.Sum256(was)
+		if m.Tree.Files[f] == hex.EncodeToString(sum[:]) {
+			continue
+		}
+		named, _ := l.Tests(was)
+		for _, name := range slices.Sorted(maps.Keys(named)) {
+			if named[name] != m.Tree.Tests[f].Tests[name] {
+				return lang.CoverageMap{}, "todd has no map of the last green's " + name + " to judge it against (#1315)"
+			}
 		}
 	}
 	for f, now := range cycle.ChangedSince(l, root, since, lang.Production) {
