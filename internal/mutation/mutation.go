@@ -816,7 +816,9 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 	// only for a mutant they leave alive (#1291).
 	if fast, slow := tiers(p.Rest); len(fast) > 0 && len(slow) > 0 {
 		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, fast), root, set, fast)
-		if Detected(o.Result, o.Cause) {
+		detected := Detected(o.Result, o.Cause)
+		c.LogLine("pass 2 tiers", "file", m.File, "line", m.Line, "id", m.ID, "fast", len(fast), "slow", len(slow), "slow ran", !detected)
+		if detected {
 			return false, covcache.FirstFailed(p.Among, o.Units), problem
 		}
 		p.Rest = slow
