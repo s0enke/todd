@@ -68,9 +68,7 @@ func gate(l lang.Language, c runner.Config, root string, file string, content st
 	// not the functions holding them (#361, ADR 0010).
 	dl, mutated := cycle.Diffing(l, root, since, files)
 	mutated[file] = content
-	run := mutation.Selecting(dl, func(pkg string, funcs []string) lang.Language {
-		return mutation.TestsRunningIn(dl, c, cov, root, pkg, file, content, funcs)
-	})
+	run := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content}).Mutator()
 	left, problem := mutation.SurvivorsWith(l, run, c, root, tree, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
