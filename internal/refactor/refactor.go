@@ -303,7 +303,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	ran := covcache.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
 	after := maps.Clone(sources)
 	after[file] = content
-	var missed, left []lang.Mutant
+	var missed []lang.Mutant
 	if problem == "" {
 		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
 			return mutation.TestsRunningIn(l, c, cov, root, pkg, file, content, funcs) // the map above, not one per function (#1325)
@@ -314,15 +314,13 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 			f := filepath.Clean(m.File)
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
-		if problem == "" {
-			missed, problem = mutation.PassTwo(missed, l, c, root, after)
-		}
 	}
 	var by map[lang.Mutant]lang.UnitID
 	var before lang.CoverageMap
 	if problem == "" {
 		before, problem = runner.UnitsMap(l, c, root, sources)
 	}
+	var detected, kept []lang.Mutant
 	if problem == "" {
 		// Before the edit only the tests it changed or deleted, and those
 		// that reach a helper it changed, differ: the others missed each
@@ -332,13 +330,21 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 				return u.Package != pkg || !slices.Contains(tests, lang.TopTest(u.Test))
 			})
 		}
-		left, by, problem = mutation.DetectedIn(l, c, root, sources, missed, before)
-	}
-	var detected, kept []lang.Mutant
-	for _, m := range missed {
-		if !slices.Contains(left, m) {
-			detected = append(detected, m)
-		}
+		// The tests before the edit first, then pass two on what they
+		// detected only (Q125, #1273).
+		detected, problem = detectedFirst(missed, func(missed []lang.Mutant) ([]lang.Mutant, string) {
+			left, at, problem := mutation.DetectedIn(l, c, root, sources, missed, before)
+			by = at
+			var held []lang.Mutant
+			for _, m := range missed {
+				if !slices.Contains(left, m) {
+					held = append(held, m)
+				}
+			}
+			return held, problem
+		}, func(held []lang.Mutant) ([]lang.Mutant, string) {
+			return mutation.PassTwo(held, l, c, root, after)
+		})
 	}
 	// A catch before the edit counts only once the unit that caught it,
 	// run alone, catches it again (#549, Q89).
