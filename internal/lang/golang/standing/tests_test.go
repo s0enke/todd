@@ -9,7 +9,7 @@ import (
 
 // A test that names a declaration stands for it (#854): the answer holds
 // the lines in test files that use it, in a test's body, a data set's
-// closure, a test helper, or an external test package. A signature is
+// closure, a test helper, or an external test package. A receiver is
 // still no use.
 func TestStandingInTests(t *testing.T) {
 	dir := t.TempDir()
@@ -25,7 +25,7 @@ func TestStandingInTests(t *testing.T) {
 			"func check(t *testing.T, n int) {\n" + // 12
 			"\tif n != Limit {\n" + // 13
 			"\t\tt.Fatal(n)\n\t}\n}\n\n" +
-			"func box(Box) {}\n", // 18: a signature
+			"func (Box) box() {}\n", // 18: a receiver
 		"calc/x_test.go": "package calc_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/s/calc\"\n)\n\n" +
 			"func TestX(t *testing.T) { _ = calc.Limit }\n", // 9
 	} {
