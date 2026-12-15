@@ -619,7 +619,7 @@ func TestSwitchFile(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			switched, fbs := switchFileTyped([]byte(tc.orig), tc.mutants, nil)
+			switched, fbs := switchFile([]byte(tc.orig), tc.mutants, nil)
 			if switched != tc.switched {
 				t.Errorf("switched =\n%q\nwant\n%q", switched, tc.switched)
 			}

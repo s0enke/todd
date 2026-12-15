@@ -118,7 +118,7 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 	}
 	// A mutant that falls back is built on its own, which sees its errors.
 	for f, ms := range byFile {
-		_, fbs := switchFileTyped(originals[f], ms, typers[f])
+		_, fbs := switchFile(originals[f], ms, typers[f])
 		for _, fb := range fbs {
 			delete(own, fb.n)
 		}
@@ -175,7 +175,7 @@ func typeCheckPruneTyped(pl *pkgList, pkgName string, originals map[string][]byt
 					kept = append(kept, m)
 				}
 			}
-			src, _ := switchFileTyped(originals[f], kept, typers[f])
+			src, _ := switchFile(originals[f], kept, typers[f])
 			sources[f] = src
 		}
 		return sources

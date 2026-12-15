@@ -2,13 +2,13 @@
 
 // Package census tool (#1128): the planner census.
 //
-// It reads the real planner (switchFileTyped, typed as the helper types it)
+// It reads the real planner (switchFile, typed as the helper types it)
 // over real mutago listings of todd's own packages and tallies the switched
 // count and the fallback reasons, so the before/after acceptance for the
 // planner work uses one tool both times.
 //
 // It lives in the passone package, not under research/, because it calls the
-// unexported switchFileTyped and mutantOverlay: the owning tool answers, no
+// unexported switchFile and mutantOverlay: the owning tool answers, no
 // hand-copy of the planner's rules (repo rule). The //go:build census tag keeps
 // it out of `go test ./...` and out of the self-guard's build; it compiles only
 // under -tags census. See research/passone-planner-census/README.md to run it.
@@ -130,7 +130,7 @@ func TestCensus(t *testing.T) {
 			if ti != nil {
 				typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
 			}
-			_, fbs := switchFileTyped(orig, ovs, typer)
+			_, fbs := switchFile(orig, ovs, typer)
 			total += len(ovs)
 			pn += len(ovs)
 			pfb += len(fbs)
