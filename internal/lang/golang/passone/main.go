@@ -286,9 +286,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		for _, m := range plan {
 			if !removed[m.N] && !switched[m.N] {
 				rep.OwnBuilds++
-				if fell != nil {
-					rep.OwnBuildMutants = append(rep.OwnBuildMutants, ownBuild{byID[m.ID], fell[m.N]})
-				}
+				rep.OwnBuildMutants = append(rep.OwnBuildMutants, ownBuild{byID[m.ID], fell[m.N]})
 			}
 		}
 	}

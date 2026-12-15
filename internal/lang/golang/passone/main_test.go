@@ -114,7 +114,7 @@ func TestRun(t *testing.T) {
 
 // On the one-build path (#1118), a clean one build runs each switched mutant
 // against that binary with its own tests and limit, not its own build: run
-// consults oneBuild, dispatches each switched mutant to switched with its full
+// consults oneBuildKinds, dispatches each switched mutant to switched with its full
 // plan entry, and assembles the report from those verdicts.
 func TestRunOneBuild(t *testing.T) {
 	plan := []mutant{
@@ -158,7 +158,7 @@ func TestRunOneBuild(t *testing.T) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
 	}
 	if !built {
-		t.Error("oneBuild was not called; want the package built once")
+		t.Error("oneBuildKinds was not called; want the package built once")
 	}
 	for _, m := range plan {
 		got, ok := ran[m.N]
@@ -173,7 +173,7 @@ func TestRunOneBuild(t *testing.T) {
 }
 
 // A failed one build (#1118) falls back to a per-mutant build for every
-// mutant, with the same verdicts: oneBuild reports the build failed, so run
+// mutant, with the same verdicts: oneBuildKinds reports the build failed, so run
 // runs each mutant through its own build (mutant), never against the one
 // binary, even though every mutant was switchable.
 func TestRunOneBuildFailsBack(t *testing.T) {
@@ -202,7 +202,7 @@ func TestRunOneBuildFailsBack(t *testing.T) {
 
 // An unswitchable mutant (#1118) the one build did not fold in runs through its
 // own build, while the switched mutants run against the one binary: run
-// dispatches each mutant by whether oneBuild switched it.
+// dispatches each mutant by whether oneBuildKinds switched it.
 func TestRunOneBuildUnswitchable(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "sw"}, {N: 2, ID: "own"}}
 	listing := []entry{raw(`{"ID":"sw","Diff":"ds"}`), raw(`{"ID":"own","Diff":"do"}`)}
