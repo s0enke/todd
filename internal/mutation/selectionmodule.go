@@ -53,71 +53,104 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 func (s Selection) For(pkg string, funcs []string) Choice {
 	runs := runsIn(s.f.Map, pkg, s.l)
 	of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
-	passes := func(u lang.Unit) bool {
-		return s.f.Passing == nil || slices.Contains(s.f.Passing, lang.UnitID{u.Package, lang.TopTest(u.Test)})
-	}
 	tests := map[string]bool{}
 	if runs(of) {
 		for _, name := range edited {
-			if passes(lang.Unit{Package: of, Test: name}) {
+			if s.passes(lang.Unit{Package: of, Test: name}) {
 				tests[name] = true
 			}
 		}
 	}
 	ran := false
 	for _, u := range s.f.Map.Units {
-		if !runs(u.Package) || !passes(u) {
-			continue
-		}
-		for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
-			if filepath.Dir(f) != pkg || s.l.Classify(f) != lang.Production {
-				continue
-			}
-			src, _ := os.ReadFile(filepath.Join(s.root, f)) // unreadable: it names no function, so the unit is chosen
-			// The map is of root's tree with file's edit (#620): file's lines are content's, not the disk's.
-			if f == filepath.Clean(s.f.File) {
-				src = []byte(s.f.Content)
-			}
-			names, _ := s.l.ChangedFuncs(src, lines)
-			if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: lines outside every function, which funcs may read
-				tests[lang.TopTest(u.Test)], ran = true, true
-			}
+		if runs(u.Package) && s.passes(u) && s.ranFuncs(u, pkg, funcs) {
+			tests[lang.TopTest(u.Test)], ran = true, true
 		}
 	}
-	// A passing unit the map does not know may run funcs (#1319); one of a
-	// package the map does not know runs by name in every dir (#1207).
+	for _, name := range s.unknownPassing(runs) {
+		tests[name] = true
+	}
+	if !ran {
+		return s.whole(pkg, runs)
+	}
+	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: s.limit(tests, runs)}
+}
+
+// passes says whether u's test may run: every one, or only those of
+// Passing (#1028).
+func (s Selection) passes(u lang.Unit) bool {
+	return s.f.Passing == nil || slices.Contains(s.f.Passing, lang.UnitID{u.Package, lang.TopTest(u.Test)})
+}
+
+// ranFuncs says whether the map's unit u ran one of funcs in pkg's
+// production files, or a line outside every function there, which funcs
+// may read.
+func (s Selection) ranFuncs(u lang.Unit, pkg string, funcs []string) bool {
+	for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+		if filepath.Dir(f) != pkg || s.l.Classify(f) != lang.Production {
+			continue
+		}
+		src, _ := os.ReadFile(filepath.Join(s.root, f)) // unreadable: it names no function, so the unit is chosen
+		// The map is of root's tree with file's edit (#620): file's lines are content's, not the disk's.
+		if f == filepath.Clean(s.f.File) {
+			src = []byte(s.f.Content)
+		}
+		names, _ := s.l.ChangedFuncs(src, lines)
+		if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: lines outside every function
+			return true
+		}
+	}
+	return false
+}
+
+// unknownPassing are the passing units the map does not know, which may
+// run funcs (#1319): those of a package the run can run, and those of a
+// package the map does not know, which run by name in every dir (#1207).
+func (s Selection) unknownPassing(runs func(string) bool) []string {
 	known := map[lang.UnitID]bool{}
 	for _, u := range s.f.Map.Units {
 		known[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
+	var names []string
 	for _, id := range s.f.Passing {
 		if _, mapped := s.f.Map.Packages[id[0]]; !known[id] && (!mapped || runs(id[0])) {
-			tests[id[1]] = true
+			names = append(names, id[1])
 		}
 	}
-	if !ran { // with the passing units given, the whole package is only its passing ones: a failing test detects every mutant
-		var whole []string
-		if s.f.Passing != nil {
-			whole = []string{} // none passes: no test, not every test
-		}
-		for _, id := range s.f.Passing {
-			if _, mapped := s.f.Map.Packages[id[0]]; !mapped || runs(id[0]) {
-				whole = append(whole, id[1])
-			}
-		}
-		var passing []lang.Unit
-		for _, u := range s.f.Map.Units {
-			if runs(u.Package) && passes(u) {
-				passing = append(passing, u)
-			}
-		}
-		// Never shorter than the run of only them (#1287) or of the whole package.
-		c := Choice{Tests: whole, Limit: max(runner.UnitsLimit(s.c, passing).UnitTimeout, s.c.TestTimeout), Whole: "no unit ran funcs"}
-		s.c.LogLine("selection", "package", pkg, "whole", c.Whole) // no fallback to the whole package is silent
-		return c
+	return names
+}
+
+// whole is the choice of the whole package when no unit ran funcs, logged
+// as a selection line: no fallback to the whole package is silent. With
+// the passing units given, it is only the package's passing ones: a failing
+// test detects every mutant.
+func (s Selection) whole(pkg string, runs func(string) bool) Choice {
+	var tests []string
+	if s.f.Passing != nil {
+		tests = []string{} // none passes: no test, not every test
 	}
-	// The mutant's limit is the chosen tests' (#1066): a slow test that
-	// does not run funcs never runs the mutant.
+	for _, id := range s.f.Passing {
+		if _, mapped := s.f.Map.Packages[id[0]]; !mapped || runs(id[0]) {
+			tests = append(tests, id[1])
+		}
+	}
+	var passing []lang.Unit
+	for _, u := range s.f.Map.Units {
+		if runs(u.Package) && s.passes(u) {
+			passing = append(passing, u)
+		}
+	}
+	// Never shorter than the run of only them (#1287) or of the whole package.
+	c := Choice{Tests: tests, Limit: max(runner.UnitsLimit(s.c, passing).UnitTimeout, s.c.TestTimeout), Whole: "no unit ran funcs"}
+	s.c.LogLine("selection", "package", pkg, "whole", c.Whole)
+	return c
+}
+
+// limit is the mutant's limit for the chosen tests: theirs by the map
+// (#1066), as a slow test that does not run funcs never runs the mutant.
+// If one has no time in the map, it is never shorter than the package's
+// limit or the timeout: a cut-short mutant counts as detected.
+func (s Selection) limit(tests map[string]bool, runs func(string) bool) time.Duration {
 	var chosen, units []lang.Unit
 	timed := map[string]bool{}
 	for _, u := range s.f.Map.Units {
@@ -135,10 +168,10 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			limit = 0
 		}
 	}
-	if limit == 0 { // never shorter than the package's limit or the timeout: a cut-short mutant counts as detected
+	if limit == 0 {
 		limit = max(runner.UnitsLimit(s.c, units).UnitTimeout, s.c.TestTimeout)
 	}
-	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: limit}
+	return limit
 }
 
 // Mutator is s's language for Set's mutation runs (#1330): each package's
