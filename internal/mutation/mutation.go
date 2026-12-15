@@ -793,6 +793,20 @@ func applied(root string, files map[string]string, m lang.Mutant) (string, strin
 	return mutated, ""
 }
 
+// storedTiers is the stored run of units as runMutant stores it without a
+// hint (#1291): the fast tier's, then the slow tier's when the fast one
+// passed.
+func storedTiers(l lang.Language, c runner.Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
+	fast, slow := tiers(units)
+	if len(fast) == 0 || len(slow) == 0 {
+		return runner.StoredUnits(l, c, set, units)
+	}
+	if o, ok := runner.StoredUnits(l, c, set, fast); o.Result != lang.Green { // a miss has no result
+		return o, ok
+	}
+	return runner.StoredUnits(l, c, set, slow)
+}
+
 // runMutant runs mutant m on files as plan p says; full is p without the
 // hint. It says whether m survived and the unit that detected it, where
 // one can be told.
@@ -804,7 +818,7 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 	set := maps.Clone(files)
 	set[filepath.Clean(m.File)] = mutated
 	if p.Alone != nil {
-		if o, ok := runner.StoredUnits(l, c, set, full.Rest); ok { // all its units at once, stored before the hint
+		if o, ok := storedTiers(l, c, set, full.Rest); ok { // all its units, stored before the hint
 			return o.Result == lang.Green, covcache.FirstFailed(full.Among, o.Units), ""
 		}
 		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
