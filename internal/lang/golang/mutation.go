@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -164,7 +165,8 @@ func matching(argv, funcs []string) []string {
 // each run stopped after limit: the top-level tests in one -run pattern and
 // each data set in its own, every level whole (#1292, roborev 767), so a
 // data set runs without its parent's other data sets, failing ones too
-// (roborev 713). None select no test.
+// (roborev 713). The data sets' patterns are sorted and each once (roborev
+// 770): the wrapper stops at the first failing one. None select no test.
 func testsFlags(tests []string, limit time.Duration) []string {
 	var top [][]string
 	var patterns []string
@@ -175,6 +177,8 @@ func testsFlags(tests []string, limit time.Duration) []string {
 			top = append(top, l)
 		}
 	}
+	slices.Sort(patterns)
+	patterns = slices.Compact(patterns)
 	if len(top) > 0 {
 		patterns = append([]string{levelPattern(top)}, patterns...)
 	}
