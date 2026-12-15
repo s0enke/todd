@@ -20,6 +20,8 @@ func TestEmptyIfCondition(t *testing.T) {
 		{"an operand", "if h(n+1) != \"\" {\n\t}", "+", "-", false},
 		{"a logical operator", "if h(n) != \"\" && x != \"\" {\n\t}", "&&", "||", false},
 		{"an init statement", "if n++; n > 1 {\n\t}", "n++", "n--", false},
+		{"unchanged", "if x != \"\" {\n\t}", "!=", "!=", false},
+		{"unreadable", "if x != \"\" {\n\t}", "package calc", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			orig := "package calc\n\nfunc F(x string, n int) {\n\t" + tc.code + "\n}\n"

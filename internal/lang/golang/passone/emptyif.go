@@ -14,6 +14,9 @@ func emptyIfCondition(orig, mut []byte) bool {
 	a, _ := parser.ParseFile(token.NewFileSet(), "", orig, 0)
 	b, _ := parser.ParseFile(token.NewFileSet(), "", mut, 0)
 	path := sitePath(a, b)
+	if len(path) < 2 {
+		return false // the file itself differs, or nothing does
+	}
 	cond, _ := path[len(path)-1].a.(*ast.BinaryExpr)
 	stmt, ok := path[len(path)-2].a.(*ast.IfStmt)
 	return ok && stmt.Cond == cond && comparison(cond.Op) && len(stmt.Body.List) == 0 && stmt.Else == nil
