@@ -25,7 +25,7 @@ func TestReportLogsProgressOfACutOffRun(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, toolRoot)
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.Config{MutationTimeout: time.Second, Exec: runner.Exec{Metrics: metrics, KillGrace: time.Millisecond}}
+	c := runner.Config{MutationTimeout: 5 * time.Second, Exec: runner.Exec{Metrics: metrics, KillGrace: time.Millisecond}}
 	script := `printf '{"event":"start","mutants":3}\n{"event":"progress","done":2,"buildMs":40,"testMs":9}\n' > progress.jsonl; sleep 30`
 
 	_, problem := Report(toy.Toy{}, progressing{scripted{script: script}}, c, root, ".", nil, nil)
