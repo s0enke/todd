@@ -227,8 +227,6 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 				switched[m.N] = true
 			}
 		}
-	} else if rr.oneBuild != nil {
-		switched, buildFailed = rr.oneBuild(buildPlan, pkg)
 	}
 	runMutant := func(m mutant) string {
 		if removed[m.N] {
