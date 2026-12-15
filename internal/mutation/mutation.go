@@ -43,15 +43,27 @@ func Caught(l lang.Language, c runner.Config, packages map[string]string, root s
 	return caughtIn(l, c, packages, root, files, mutants, units, nil, nil)
 }
 
+// CaughtSettled is Caught with how many mutants pass one settled, so no run
+// of their own followed (#1350).
+func CaughtSettled(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, int, string) {
+	return caughtSettledIn(l, c, packages, root, files, mutants, units, nil, nil)
+}
+
 // caughtIn is Caught with an optional per-unit-set limit cache. A
 // confirmation (Confirming) runs the lost one at a time (lost.FirstConfirmed),
 // so a cache lets it time each unit set once and reuse that limit instead of
 // timing the same set for every mutant (#549). A nil cache times every call,
 // as a plain Caught does.
 func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, string) {
+	out, _, problem := caughtSettledIn(l, c, packages, root, files, mutants, units, timed, mu)
+	return out, problem
+}
+
+// caughtSettledIn is caughtIn with how many mutants pass one settled.
+func caughtSettledIn(l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, int, string) {
 	out := make([]bool, len(mutants))
 	if len(mutants) == 0 {
-		return out, ""
+		return out, 0, ""
 	}
 	var all []lang.Unit
 	seen := map[lang.UnitID]bool{}
@@ -69,6 +81,12 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 	done := make([]bool, len(mutants))
 	if po, ok := l.(lang.PassOner); ok && c.PassOne && packages != nil && green { // a timing run that is not green leaves each mutant to its own run (#1205)
 		passOneCaught(l, po, c, packages, root, files, mutants, units, out, done)
+	}
+	settled := 0
+	for _, d := range done {
+		if d {
+			settled++
+		}
 	}
 	problems := make([]string, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
@@ -90,10 +108,10 @@ func caughtIn(l lang.Language, c runner.Config, packages map[string]string, root
 	})
 	for _, problem := range problems {
 		if problem != "" {
-			return nil, problem
+			return nil, settled, problem
 		}
 	}
-	return out, ""
+	return out, settled, ""
 }
 
 // passOneCaught decides through pass one each mutant that has units, all of

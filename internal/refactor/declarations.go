@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -17,7 +18,8 @@ import (
 // declarationsIn judges the declarations of dirs that a green test edit's
 // tests reach only through the lines standing for them (#855, Q102), with
 // todd's own runs: missed are those no passing test detects after the edit
-// (none covers it: missed without a run, as in weakened), was those the
+// (none covers it: missed without a run, as in weakened; pass one first, by
+// the map's packages, #1350), was those the
 // edited tests detect before it, run alone (Q89). A step that fails leaves
 // the rest with nothing to judge, and its problem.
 func declarationsIn(l lang.Language, c runner.Config, root, file, content string, dirs []string) (missed, was map[lang.Mutant]bool, problem string) {
@@ -44,9 +46,11 @@ func declarationsIn(l lang.Language, c runner.Config, root, file, content string
 		answer = "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"
 	}
 	missed, was = map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
-	hit, caughtAfter := mutation.Caught(l, c, nil, root, files, decls, func(m lang.Mutant) []lang.Unit {
+	start := time.Now()
+	hit, settled, caughtAfter := mutation.CaughtSettled(l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
 		return covering[lines[slices.Index(decls, m)]] // none: no run, missed
 	})
+	c.LogLine("declarations", "mutants", len(decls), "settled", settled, "runs", len(decls)-settled, "ms", time.Since(start).Milliseconds())
 	for i, m := range decls[:len(hit)] { // none on a problem
 		if !hit[i] {
 			missed[m] = true
