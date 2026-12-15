@@ -36,7 +36,8 @@ type detection struct {
 // and their answers are kept. A package's tests are what mutator's run of
 // it runs, so a test edit elsewhere keeps them. The whole package, an
 // adapter without test ids or a test file of the package that does not
-// parse runs as PassOne. The packages run one at a time, in package order
+// parse runs as PassOne, as does a package whose run selects no test
+// (#1236): nothing runs to store. The packages run one at a time, in package order
 // (Q106: at once, mutago's baselines failed and a survivor flipped).
 func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
@@ -52,6 +53,9 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 			names = nil
 		}
 		ids, mapped := "", ok && len(names) > 0
+		if _, tests, _, selected := passOneSetup(l, mutator, pkg, names); selected && len(tests) == 0 {
+			mapped = false // no test runs, so nothing to store: PassOne lists the mutants (#1236)
+		}
 		if mapped {
 			ids, mapped = testIDs(l, ider, root, pkg, mutated)
 		}
