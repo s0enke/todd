@@ -186,7 +186,8 @@ func check(root string, pkgs []listed, d decls) {
 // record walks file f of dir, whose package embeds embedded: each
 // top-level const, var or type spec's lines go to the objects it declares
 // (a field's or interface method's lines to its own; a var's directive and
-// files too); a use in a function body is a use line, one elsewhere in a
+// files too); a use in a function body is a use line, a param or result
+// type is used at the line the body starts (#1345), one elsewhere in a
 // spec passes the spec's objects on.
 func (d decls) record(fset *token.FileSet, root, dir string, embedded []string, f *ast.File, info *types.Info) {
 	at := func(pos token.Pos) line {
@@ -205,6 +206,14 @@ func (d decls) record(fset *token.FileSet, root, dir string, embedded []string, 
 				used(n)
 				return n != fd.Type && n != fd.Recv // a signature is no body
 			})
+			if fd.Body != nil { // a param or result type is used where the body starts (#1345)
+				ast.Inspect(fd.Type, func(n ast.Node) bool {
+					if id, ok := n.(*ast.Ident); ok {
+						d.uses[info.Uses[id]] = append(d.uses[info.Uses[id]], at(fd.Body.Lbrace))
+					}
+					return true
+				})
+			}
 			continue
 		}
 		g := decl.(*ast.GenDecl)

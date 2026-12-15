@@ -9,7 +9,8 @@ import (
 
 // A line of a declaration stands for the body lines that use what it
 // declares (#852, Q102): in any package, through other declarations, a
-// field or interface method by its own lines, a signature not counted.
+// field or interface method by its own lines, a param or result type at
+// the line its function's body starts (#1345), a receiver not counted.
 // Nothing uses it (or a blank var, which nothing can): none. A line a
 // test can run: left out.
 func TestStanding(t *testing.T) {
@@ -68,12 +69,12 @@ func TestStanding(t *testing.T) {
 		{"calc/calc.go", 3, []line{app(9), at(9), at(28), at(29)}}, // the const, through Next too
 		{"calc/calc.go", 5, []line{at(29)}},
 		{"calc/calc.go", 7, []line{at(30)}},  // a var with a call
-		{"calc/calc.go", 11, []line{}},       // an interface used only in a signature
+		{"calc/calc.go", 11, []line{at(31)}}, // an interface used only in a signature, at its body
 		{"calc/calc.go", 12, []line{at(31)}}, // its method
-		{"calc/calc.go", 13, []line{}},
-		{"calc/calc.go", 15, []line{at(33)}},                  // a type, its signatures not counted
+		{"calc/calc.go", 13, []line{at(31)}},
+		{"calc/calc.go", 15, []line{app(11), at(32), at(33)}}, // a type, its receiver not counted
 		{"calc/calc.go", 16, []line{app(11), at(32), at(34)}}, // a field
-		{"calc/calc.go", 17, []line{at(33)}},
+		{"calc/calc.go", 17, []line{app(11), at(32), at(33)}},
 		{"calc/calc.go", 19, []line{at(35)}}, // a type that uses itself, through its field
 		{"calc/calc.go", 20, []line{at(35)}},
 		{"calc/calc.go", 23, []line{}},       // a blank var
