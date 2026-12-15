@@ -960,38 +960,43 @@ func Running(l lang.Language, tests []string, limit time.Duration) lang.Language
 // and its mutants survive (#1236).
 func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
 	return Selecting(l, func(pkg string, _ []string) lang.Language {
-		runs := runsIn(cov, pkg, l)
-		var tests []string
-		for _, u := range units {
-			if _, known := cov.Packages[u[0]]; !known || runs(u[0]) {
-				tests = append(tests, u[1])
-			}
-		}
-		// The dir's mutant stops at its units' limit by their map times, as
-		// pass two's (#1287), not at the whole test timeout; a test the map
-		// has no time for keeps that. A test the map knows by its subtests'
-		// units is timed by them (#1320).
-		var timed []lang.Unit
-		inMap := map[string]bool{}
-		for _, u := range cov.Units {
-			for _, name := range tests {
-				if u.Test == name || strings.HasPrefix(u.Test, name+"/") {
-					timed = append(timed, u)
-					inMap[name] = true
-				}
-			}
-		}
-		stop := runner.UnitsLimit(runner.Config{}, timed).UnitTimeout
-		for _, name := range tests {
-			if !inMap[name] {
-				stop = 0
-			}
-		}
-		if stop == 0 {
-			stop = limit
-		}
-		return Running(l, tests, stop)
+		return runningUnitsIn(l, units, cov, limit, pkg)
 	})
+}
+
+// runningUnitsIn is RunningUnits' mutation run of package dir pkg.
+func runningUnitsIn(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration, pkg string) lang.Language {
+	runs := runsIn(cov, pkg, l)
+	var tests []string
+	for _, u := range units {
+		if _, known := cov.Packages[u[0]]; !known || runs(u[0]) {
+			tests = append(tests, u[1])
+		}
+	}
+	// The dir's mutant stops at its units' limit by their map times, as
+	// pass two's (#1287), not at the whole test timeout; a test the map
+	// has no time for keeps that. A test the map knows by its subtests'
+	// units is timed by them (#1320).
+	var timed []lang.Unit
+	inMap := map[string]bool{}
+	for _, u := range cov.Units {
+		for _, name := range tests {
+			if u.Test == name || strings.HasPrefix(u.Test, name+"/") {
+				timed = append(timed, u)
+				inMap[name] = true
+			}
+		}
+	}
+	stop := runner.UnitsLimit(runner.Config{}, timed).UnitTimeout
+	for _, name := range tests {
+		if !inMap[name] {
+			stop = 0
+		}
+	}
+	if stop == 0 {
+		stop = limit
+	}
+	return Running(l, tests, stop)
 }
 
 // running is a language adapter whose mutation run runs only its tests.
