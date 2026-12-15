@@ -52,15 +52,15 @@ func TestRunMutantRunsSlowPackagesLast(t *testing.T) {
 		runs     []string
 		survived bool
 	}{
-		{"a fast unit detects it", []lang.Unit{unit("slow", "test_slow", 40 * time.Second), unit("fast", "fail_fast", time.Second)}, []string{"units+fail_fast"}, false},
-		{"the slow units detect it next", []lang.Unit{unit("slow", "fail_slow", 40 * time.Second), unit("fast", "test_fast", time.Second)}, []string{"units+test_fast", "units+fail_slow"}, false},
-		{"it survives both", []lang.Unit{unit("slow", "test_slow", 40 * time.Second), unit("fast", "test_fast", time.Second)}, []string{"units+test_fast", "units+test_slow"}, true},
-		{"30 s is slow", []lang.Unit{unit("edge", "fail_edge", 30 * time.Second), unit("fast", "test_fast", time.Second)}, []string{"units+test_fast", "units+fail_edge"}, false},
-		{"just under 30 s is fast", []lang.Unit{unit("slow", "fail_slow", 40 * time.Second), unit("edge", "test_edge", 29500 * time.Millisecond)}, []string{"units+test_edge", "units+fail_slow"}, false},
-		{"a package's units add up", []lang.Unit{unit("slow", "test_a", 20 * time.Second), unit("fast", "test_fast", time.Second), unit("slow", "test_b", 20 * time.Second)}, []string{"units+test_fast", "units+test_a+test_b"}, true},
+		{"a fast unit detects it", []lang.Unit{unit("slow", "test_slow", 40*time.Second), unit("fast", "fail_fast", time.Second)}, []string{"units+fail_fast"}, false},
+		{"the slow units detect it next", []lang.Unit{unit("slow", "fail_slow", 40*time.Second), unit("fast", "test_fast", time.Second)}, []string{"units+test_fast", "units+fail_slow"}, false},
+		{"it survives both", []lang.Unit{unit("slow", "test_slow", 40*time.Second), unit("fast", "test_fast", time.Second)}, []string{"units+test_fast", "units+test_slow"}, true},
+		{"30 s is slow", []lang.Unit{unit("edge", "fail_edge", 30*time.Second), unit("fast", "test_fast", time.Second)}, []string{"units+test_fast", "units+fail_edge"}, false},
+		{"just under 30 s is fast", []lang.Unit{unit("slow", "fail_slow", 40*time.Second), unit("edge", "test_edge", 29500*time.Millisecond)}, []string{"units+test_edge", "units+fail_slow"}, false},
+		{"a package's units add up", []lang.Unit{unit("slow", "test_a", 20*time.Second), unit("fast", "test_fast", time.Second), unit("slow", "test_b", 20*time.Second)}, []string{"units+test_fast", "units+test_a+test_b"}, true},
 		{"all fast: one run", []lang.Unit{unit("a", "test_a", time.Second), unit("b", "fail_b", time.Second)}, []string{"units+test_a+fail_b"}, false},
 		{"all fast, it survives: one run", []lang.Unit{unit("a", "test_a", time.Second)}, []string{"units+test_a"}, true},
-		{"all slow: one run", []lang.Unit{unit("slow", "test_slow", 40 * time.Second)}, []string{"units+test_slow"}, true},
+		{"all slow: one run", []lang.Unit{unit("slow", "test_slow", 40*time.Second)}, []string{"units+test_slow"}, true},
 	} {
 		k := tiered{log: filepath.Join(t.TempDir(), "runs.log")}
 		p := covcache.PlanAgainst(c.units, lang.UnitID{})
