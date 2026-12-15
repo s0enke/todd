@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// oneBuildFell is oneBuild with the kind of each mutant that fell back
-// (#1165): the planner's reason for one it could not switch (here a
+// oneBuildFell reports the kind of each mutant that fell back (#1165):
+// the planner's reason for one it could not switch (here a
 // package-level const), and "no overlay replace" for one whose overlay
 // replaces no file, so it never reached the planner.
 func TestOneBuildFell(t *testing.T) {
