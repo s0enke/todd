@@ -232,22 +232,18 @@ type fallback struct {
 	reason fallbackKind
 }
 
-// switchFile is the schemata source of one production file and the mutants of
-// it that fell back: each mutant's overlay is a switch site where siteOf can
-// place it and it does not partly overlap a kept site; the kept sites are
-// rendered into the original, a site's switch holding those inside it in its
-// original (#1251), the rest fall back with their reason. A file that does not
-// parse switches nothing, and every mutant of it falls back.
-func switchFile(orig []byte, mutants []mutantOverlay) (string, []fallback) {
-	return switchFileTyped(orig, mutants, nil)
-}
-
 // exprTyper gives the closure type of the expression site at the byte range
 // [start, end) of the file, or the reason it has none (#1105).
 type exprTyper func(start, end int) (typ, reason string)
 
-// switchFileTyped is switchFile with typer giving each non-boolean expression
-// site its closure type (#1105); a nil typer falls them back, as the first cut.
+// switchFileTyped is the schemata source of one production file and the
+// mutants of it that fell back: each mutant's overlay is a switch site where
+// siteOf can place it and it does not partly overlap a kept site; the kept
+// sites are rendered into the original, a site's switch holding those inside
+// it in its original (#1251), the rest fall back with their reason. A file that
+// does not parse switches nothing, and every mutant of it falls back. typer
+// gives each non-boolean expression site its closure type (#1105); a nil typer
+// falls them back, as the first cut.
 func switchFileTyped(orig []byte, mutants []mutantOverlay, typer exprTyper) (string, []fallback) {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "x.go", orig, 0)
