@@ -46,8 +46,8 @@ func typedOf(pl *pkgList) *typed {
 	}
 	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
 	conf := types.Config{Importer: exportImporter(fset, pl.exports), Error: func(error) {}}
-	tpkg, _ := conf.Check(pl.importPath, fset, files, info)
-	return &typed{info: info, fset: fset, files: files, pkg: tpkg}
+	checked, _ := conf.Check(pl.importPath, fset, files, info)
+	return &typed{info: info, fset: fset, files: files, pkg: checked}
 }
 
 // exprType classifies the mutation site node into the type a typed closure must
