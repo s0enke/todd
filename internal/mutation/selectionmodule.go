@@ -147,6 +147,9 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 func (s Selection) Mutator() lang.Language {
 	return Selecting(s.l, func(pkg string, funcs []string) lang.Language {
 		c := s.For(pkg, funcs)
+		if c.Tests == nil { // the whole package, every test: For logged why
+			return s.l
+		}
 		return running{Language: s.l, t: s.l.(lang.TestsMutator), tests: c.Tests, limit: c.Limit, cov: s.f.Map}
 	})
 }
