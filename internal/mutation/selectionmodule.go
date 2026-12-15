@@ -43,9 +43,11 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 	return Selection{l, c, root, f}
 }
 
-// For is the choice for funcs of package dir pkg: the tests a mutation run
-// of pkg can run that ran one of funcs, and the tests the edit changes or
-// adds.
+// For is the choice for funcs of package dir pkg: of the tests a mutation
+// run of pkg can run (and that pass, if Passing is given), those that ran
+// one of funcs or a line outside every function, those the edit changes or
+// adds, and the passing units the map does not know (#1319). If no unit ran
+// funcs, it is the whole package: with Passing given, its passing units.
 func (s Selection) For(pkg string, funcs []string) Choice {
 	runs := runsIn(s.f.Map, pkg, s.l)
 	of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
