@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// vetLines runs go vet over a package with the one build's overlay (#1272)
-// and names the lines it rejects in each file, here the switched file's
+// vetFindings runs go vet over a package with the one build's overlay
+// (#1272); its lines are those vet rejects in each file, here the switched file's
 // || -> && arm vet's bools check flags.
 func TestVetLines(t *testing.T) {
 	dir := t.TempDir()
@@ -31,7 +31,15 @@ func TestVetLines(t *testing.T) {
 	}
 	t.Chdir(dir)
 
-	got := vetLines("calc", overlay)
+	got := func() map[string][]int {
+		lines := map[string][]int{}
+		for file, found := range vetFindings("calc", overlay) {
+			for _, f := range found {
+				lines[file] = append(lines[file], f.line)
+			}
+		}
+		return lines
+	}()
 
 	want := map[string][]int{sw: {4}}
 	if !reflect.DeepEqual(got, want) {

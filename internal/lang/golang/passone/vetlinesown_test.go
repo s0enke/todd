@@ -8,10 +8,10 @@ import (
 )
 
 // Full go vet runs analyzers go test's vet leaves out, like copylocks, so
-// it can flag a file no mutant switched (#1272); vetLines names only the
+// it can flag a file no mutant switched (#1272); vetFindings names only the
 // switched files, as no arm is in the others. A //line directive without a
 // column, as goyacc writes, gives such a finding a posn without one
-// (roborev 668), which vetLines skips the same way.
+// (roborev 668), which vetFindings skips the same way.
 func TestVetLinesOwnFile(t *testing.T) {
 	for _, c := range []struct{ name, own string }{
 		{"copylocks", "package calc\n\nimport \"sync\"\n\nfunc Hold(m sync.Mutex) {}\n"},
@@ -38,9 +38,9 @@ func TestVetLinesOwnFile(t *testing.T) {
 			}
 			t.Chdir(dir)
 
-			got := vetLines("calc", overlay)
+			got := vetFindings("calc", overlay)
 
-			want := map[string][]int{sw: {4}}
+			want := map[string][]vetFinding{sw: {{line: 4, analyzer: "bools"}}}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("got %v, want %v", got, want)
 			}
