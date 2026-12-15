@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,8 +27,9 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // Led by --todd-limit=<s> --todd-run=<regex>, mutago runs each mutant
 // through todd's wrapper, .todd-exec.sh (#754): mutago's own run folds a
 // timeout into killed (#410). The wrapper builds the mutant with an
-// overlay, runs the tests -test.run selects in the package dir (the last
-// argument) up to the limit, stopping at the first failing test (Q80,
+// overlay, runs the tests in the package dir (the last argument) up to the
+// limit, once per -test.run pattern (separated by spaces, which no test name
+// holds, #1292), stopping at the first failing test (Q80,
 // #995: only whether a test detects the mutant counts), and tells mutago
 // by exit code alone: 0 a test failed (killed), 1 none did (escaped), 2 it
 // does not build (skipped), 4 timed out (errored: todd reruns it alone).
@@ -61,15 +62,26 @@ printf '{"Replace":{"%s":"%s"}}' "$(realpath "$MUTATE_ORIGINAL")" "$(realpath "$
 go test -c -overlay="$t/o.json" -o "$t/b" "$2" >&2 || exit 2
 [ -e "$t/b" ] || exit 1
 cd "$2" || exit 3
-timeout -k 5 "$1" "$t/b" -test.run="$3" -test.failfast -test.paniconexit0 >&2
-s=$?; if [ "$s" = 0 ]; then exit 1; elif [ "$s" = 124 ] || [ "$s" -ge 128 ]; then exit 4; else exit 0; fi
+l=$1; shift 2
+[ $# = 0 ] && set -- ''
+for p; do
+	timeout -k 5 "$l" "$t/b" -test.run="$p" -test.failfast -test.paniconexit0 >&2
+	s=$?; if [ "$s" = 124 ] || [ "$s" -ge 128 ]; then exit 4; elif [ "$s" != 0 ]; then exit 0; fi
+done
+exit 1
 EOF
 	if [ "$limit" = 0 ] || [ "$limit" = alone ]; then
 		t=$(mktemp -d) || exit 3
 		go test -c -o "$t/b" "$dir" >&2 || { echo "todd: the tests of $dir do not build unmutated" >&2; exit 3; }
 		s=$(date +%s%N)
 		if [ -e "$t/b" ]; then
-			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
+			(
+				cd "$dir" || exit 1
+				set -f
+				set -- $run
+				[ $# = 0 ] && set -- ''
+				for p; do "$t/b" -test.run="$p" -test.paniconexit0 >&2 || exit 1; done
+			) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
 		fi
 		testns=$(( $(date +%s%N) - s ))
 		# no-preamble path only: a copy of Q84's rule, 2x + 10 s (#754);
@@ -81,7 +93,8 @@ EOF
 		for f in "$dir"/*.go; do
 			case $f in *_test.go) continue ;; esac
 			[ -e "$f" ] || break
-			MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
+			set -f # $run's patterns split at spaces, but are not globbed
+			MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" $run >&2
 			[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
 			break
 		done
@@ -149,16 +162,31 @@ func matching(argv, funcs []string) []string {
 }
 
 // testsFlags are mutagoRun's flags to run only tests against each mutant,
-// each run stopped after limit. Each name is quoted whole in the one group
-// (#1289): a data set's name there matches no top-level test, so it runs
-// nothing, as before; cut to its parent it would run the parent's other
-// data sets, failing ones too (roborev 713). None select no test.
+// each run stopped after limit: the top-level tests in one -run pattern and
+// each data set in its own, every level whole (#1292, roborev 767), so a
+// data set runs without its parent's other data sets, failing ones too
+// (roborev 713). The data sets' patterns are sorted and each once (roborev
+// 770): the wrapper stops at the first failing one. None select no test.
 func testsFlags(tests []string, limit time.Duration) []string {
-	var quoted []string
+	var top [][]string
+	var patterns []string
 	for _, t := range tests {
-		quoted = append(quoted, regexp.QuoteMeta(t))
+		if l := strings.Split(t, "/"); len(l) > 1 {
+			patterns = append(patterns, levelPattern([][]string{l}))
+		} else {
+			top = append(top, l)
+		}
 	}
-	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=^(" + strings.Join(quoted, "|") + ")$"}
+	slices.Sort(patterns)
+	patterns = slices.Compact(patterns)
+	if len(top) > 0 {
+		patterns = append([]string{levelPattern(top)}, patterns...)
+	}
+	run := "^()$"
+	if len(patterns) > 0 {
+		run = strings.Join(patterns, " ")
+	}
+	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=" + run}
 }
 
 // MutantList lists the mutants Mutation would run, without running tests:
