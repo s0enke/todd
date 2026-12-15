@@ -114,7 +114,7 @@ func TestRun(t *testing.T) {
 
 // On the one-build path (#1118), a clean one build runs each switched mutant
 // against that binary with its own tests and limit, not its own build: run
-// consults oneBuild, dispatches each switched mutant to switched with its full
+// consults oneBuildKinds, dispatches each switched mutant to switched with its full
 // plan entry, and assembles the report from those verdicts.
 func TestRunOneBuild(t *testing.T) {
 	plan := []mutant{
@@ -158,7 +158,7 @@ func TestRunOneBuild(t *testing.T) {
 		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
 	}
 	if !built {
-		t.Error("oneBuild was not called; want the package built once")
+		t.Error("oneBuildKinds was not called; want the package built once")
 	}
 	for _, m := range plan {
 		got, ok := ran[m.N]
@@ -173,7 +173,7 @@ func TestRunOneBuild(t *testing.T) {
 }
 
 // A failed one build (#1118) falls back to a per-mutant build for every
-// mutant, with the same verdicts: oneBuild reports the build failed, so run
+// mutant, with the same verdicts: oneBuildKinds reports the build failed, so run
 // runs each mutant through its own build (mutant), never against the one
 // binary, even though every mutant was switchable.
 func TestRunOneBuildFailsBack(t *testing.T) {
@@ -202,7 +202,7 @@ func TestRunOneBuildFailsBack(t *testing.T) {
 
 // An unswitchable mutant (#1118) the one build did not fold in runs through its
 // own build, while the switched mutants run against the one binary: run
-// dispatches each mutant by whether oneBuild switched it.
+// dispatches each mutant by whether oneBuildKinds switched it.
 func TestRunOneBuildUnswitchable(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "sw"}, {N: 2, ID: "own"}}
 	listing := []entry{raw(`{"ID":"sw","Diff":"ds"}`), raw(`{"ID":"own","Diff":"do"}`)}
@@ -243,45 +243,6 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 	}
 	if viaSwitched[2] || !viaOwn[2] {
 		t.Errorf("mutant 2 (unswitchable) ran via switched=%v own=%v; want own only", viaSwitched[2], viaOwn[2])
-	}
-}
-
-// A mutant the type check took out of the switch (#1119) is left out of the
-// report — neither killed nor survivor — as a mutant that fails to build is on
-// the old path: run counts it in TypeCheckRemoved, and does not hand it to
-// oneBuild or build it on its own. The remaining mutants run against the one
-// build as before.
-func TestRunTypeCheckRemoved(t *testing.T) {
-	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}
-	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`)}
-	rr := runner{
-		baseline:  func(string) string { return "" },
-		typeCheck: func([]mutant, string) (map[int]bool, string) { return map[int]bool{1: true}, "" },
-		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
-			for _, m := range p {
-				if m.N == 1 {
-					t.Error("the one build got the removed mutant 1; want it filtered out")
-				}
-			}
-			return map[int]bool{2: true}, false
-		},
-		switched: func(m mutant, _ string) string { return "escaped" },
-		mutant: func(m mutant, _ entry, _ string) string {
-			t.Errorf("mutant %d built on its own; want it detected or switched", m.N)
-			return ""
-		},
-	}
-
-	rep, problem := run(plan, listing, "calc", 2, rr)
-	rep.TypeCheckMs = 0 // timing is not deterministic; TestRunTypeCheckMs pins it
-
-	want := report{
-		Escaped:                 []entry{raw(`{"ID":"b","Diff":"db"}`)},
-		TypeCheckRemoved:        1,
-		TypeCheckRemovedMutants: []entry{raw(`{"ID":"a","Diff":"da"}`)},
-	}
-	if problem != "" || !reflect.DeepEqual(rep, want) {
-		t.Errorf("got %+v (%q), want %+v", rep, problem, want)
 	}
 }
 

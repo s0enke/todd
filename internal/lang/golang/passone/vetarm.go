@@ -62,7 +62,7 @@ type vetFinding struct {
 // uncovered is goflags without -cover (#1312): todd's units run adds it,
 // and the one build fails under it, so vet never sees the views.
 func uncovered(goflags string) string {
-	return strings.Join(slices.DeleteFunc(strings.Fields(goflags), func(f string) bool { return f == "-cover" }), " ")
+	return strings.Join(slices.DeleteFunc(strings.Fields(goflags), func(flag string) bool { return flag == "-cover" }), " ")
 }
 
 // vetFindings runs go vet over pkg with overlay (#1272) and gives, for each
