@@ -100,7 +100,7 @@ func oneBuildTyped(root, pkg string, plan []mutant, build func(overlay, out stri
 		if ti != nil {
 			typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
 		}
-		src, fbs := switchFileTyped(orig, muts, typer)
+		src, fbs := switchFile(orig, muts, typer)
 		for _, fb := range fbs {
 			fell[fb.n] = fb.reason
 		}

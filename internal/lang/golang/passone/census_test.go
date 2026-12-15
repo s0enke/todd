@@ -2,13 +2,13 @@
 
 // Package census tool (#1128): the planner census.
 //
-// It reads the real planner (switchFileTyped, typed as the helper types it)
+// It reads the real planner (switchFile, typed as the helper types it)
 // over real mutago listings of todd's own packages and tallies the switched
 // count and the fallback reasons, so the before/after acceptance for the
 // planner work uses one tool both times.
 //
 // It lives in the passone package, not under research/, because it calls the
-// unexported switchFileTyped and mutantOverlay: the owning tool answers, no
+// unexported switchFile and mutantOverlay: the owning tool answers, no
 // hand-copy of the planner's rules (repo rule). The //go:build census tag keeps
 // it out of `go test ./...` and out of the self-guard's build; it compiles only
 // under -tags census. See research/passone-planner-census/README.md to run it.
@@ -130,7 +130,7 @@ func TestCensus(t *testing.T) {
 			if ti != nil {
 				typer = func(s, e int) (string, string) { return ti.typeAt(filepath.Base(file), s, e) }
 			}
-			_, fbs := switchFileTyped(orig, ovs, typer)
+			_, fbs := switchFile(orig, ovs, typer)
 			total += len(ovs)
 			pn += len(ovs)
 			pfb += len(fbs)
@@ -190,7 +190,7 @@ type overlap struct {
 // overlapping are the sites keep drops in a file, each shaped by the kept
 // sites it overlaps: "<kind> around <kinds>" when it holds them all, or
 // "<kind> partly over a kept site" (#1251). The sites and the drop come from
-// the planner's own siteOfTyped and keep.
+// the planner's own siteOf and keep.
 func overlapping(orig []byte, ovs []mutantOverlay, typer exprTyper) []overlap {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "x.go", orig, 0)
@@ -199,7 +199,7 @@ func overlapping(orig []byte, ovs []mutantOverlay, typer exprTyper) []overlap {
 	}
 	var sites []*site
 	for _, o := range ovs {
-		if s, reason := siteOfTyped(o.n, orig, o.overlay, file, fset, typer); reason == "" {
+		if s, reason := siteOf(o.n, orig, o.overlay, file, fset, typer); reason == "" {
 			sites = append(sites, s)
 		}
 	}
@@ -238,7 +238,7 @@ func samePlace(orig []byte, ovs []mutantOverlay, typer exprTyper) int {
 	}
 	var sites []*site
 	for _, o := range ovs {
-		if s, reason := siteOfTyped(o.n, orig, o.overlay, file, fset, typer); reason == "" {
+		if s, reason := siteOf(o.n, orig, o.overlay, file, fset, typer); reason == "" {
 			sites = append(sites, s)
 		}
 	}

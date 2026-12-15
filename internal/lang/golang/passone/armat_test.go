@@ -11,7 +11,7 @@ import (
 // original, which the default restores, are no mutant's.
 func TestArmAt(t *testing.T) {
 	orig := "package calc\n\nfunc Either(a int) bool { return a == 1 || a == 2 }\n"
-	src, fbs := switchFile([]byte(orig), []mutantOverlay{{1, []byte(strings.Replace(orig, "||", "&&", 1))}})
+	src, fbs := switchFile([]byte(orig), []mutantOverlay{{1, []byte(strings.Replace(orig, "||", "&&", 1))}}, nil)
 	if len(fbs) != 0 {
 		t.Fatalf("fell back %v", fbs)
 	}
