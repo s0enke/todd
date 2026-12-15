@@ -26,21 +26,21 @@ func (s selectionSeen) TestsMutation(dir string, funcs, tests []string, limit ti
 	return s.Toy.TestsMutation(dir, funcs, tests, limit)
 }
 
-// Of's mutation runs are the selection's choice (#1330): test_add ran add
-// and a line outside every function, so it ran add, and only it and the
-// added test run the mutants, not the whole package.
+// Of's mutation runs are the selection's choice (#1330): the added test
+// ran add, and test_add ran add and a line outside every function, so it
+// ran add; only they run add's mutants, not test_sub.
 func TestOfRunsTheSelectionsTests(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	old := "test_add() {\n\t. ./calc.toy\n\tadd 2 3\n}\n"
+	old := ". ./calc.toy\ntest_add() {\n\t. ./calc.toy\n\tadd 2 3\n}\ntest_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{
-		"calc.toy":      "base=0\nadd() {\n\techo $(($1 + $2 + base))\n}\n",
+		"calc.toy":      "base=0\nadd() {\n\techo $(($1 + $2 + base))\n}\nsub() {\n\techo $(($1 - $2))\n}\n",
 		"calc_test.toy": old,
 	})
 	var runs [][]string
 	l := selectionSeen{mu: &sync.Mutex{}, tests: &runs}
 
-	_, problem := Of(l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t. ./calc.toy\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	_, problem := Of(l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	if problem != "" || !slices.ContainsFunc(runs, func(ts []string) bool { return slices.Equal(ts, []string{"test_add", "test_add_again"}) }) {
 		t.Errorf("runs %v, problem %q; want a mutation run of only test_add and test_add_again", runs, problem)
