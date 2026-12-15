@@ -315,6 +315,9 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 // tree (Q88, #594) and runs only the rest; it stores each result its run
 // reports. A rest that gives zero tests is gone: the stored results decide.
 func UnitsIn(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
+	if c.Outcomes != nil && c.Outcomes.Root != root {
+		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
+	}
 	known, rest := storedResults(c, files, units)
 	if len(known) > 0 {
 		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)

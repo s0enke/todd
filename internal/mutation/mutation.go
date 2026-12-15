@@ -821,6 +821,9 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 // ends (Q74). A confirmation run (Q89) takes none and runs alone. A run in
 // which no test ran caught nothing: Green (#707).
 func MutantResult(problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
+	if c.Outcomes != nil && c.Outcomes.Root != root {
+		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
+	}
 	oc := c.Outcomes.Start(c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
 	if o, ok := oc.Get(set, command); ok && !c.Confirm {
