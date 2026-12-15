@@ -29,7 +29,7 @@ func TestRunningUnitsTimesATestByItsSubtests(t *testing.T) {
 		{Package: ".", Test: "test_ab", Elapsed: time.Minute},
 	}}
 	var limit time.Duration
-	l := RunningUnits(subtestsSeen{limit: &limit}, []lang.UnitID{{".", "test_a"}}, cov, 15*time.Minute)
+	l := RunningFuncUnits(subtestsSeen{limit: &limit}, "", []lang.UnitID{{".", "test_a"}}, cov, 15*time.Minute)
 
 	l.Mutation(".", nil)
 
