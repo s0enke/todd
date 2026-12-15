@@ -111,9 +111,6 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 	return production, tested, err
 }
 
-// keptLines is cycle.KeptLines, swapped by tests for a diff that fails.
-var keptLines = cycle.KeptLines
-
 // unchangedSince judges the tests of file changed since the last green,
 // also in steps todd did not judge (amber), against it (#1187): on the
 // lines of production unchanged since then, moved back there by todd's line
