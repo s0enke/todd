@@ -464,6 +464,32 @@ type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
 }
 
+// A mutator that writes progress lines as it runs, one JSON object each,
+// names their file in the shadow (#1344); Report logs them after the run,
+// whether it ended or was cut off.
+type progressMutation interface {
+	ProgressFile() string
+}
+
+// logProgress logs each JSON line of the file at path as a "pass 1 progress"
+// line of pkg, with the line's fields, up to the end of the file or a line
+// cut off midway; a missing file logs none.
+func logProgress(c runner.Config, pkg, path string) {
+	b, _ := os.ReadFile(path)
+	d := json.NewDecoder(strings.NewReader(string(b)))
+	for {
+		var rec map[string]any
+		if d.Decode(&rec) != nil {
+			return
+		}
+		args := []any{"package", pkg}
+		for _, k := range slices.Sorted(maps.Keys(rec)) {
+			args = append(args, k, rec[k])
+		}
+		c.LogLine("pass 1 progress", args...)
+	}
+}
+
 // Report is the report of Set's tool run: mutator's mutation run in a
 // shadow copy without l's vendor folder (a wrapper hides it). A mutator that
 // carries files of its own (filesMutation) has them written into the shadow
@@ -484,6 +510,9 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
 	_, stderr, exit, timedOut, err := c.RunWithinStderr(shadow, c.MutationTimeout, argv)
+	if pm, ok := mutator.(progressMutation); ok {
+		logProgress(c, pkg, filepath.Join(shadow, pm.ProgressFile()))
+	}
 	var failed runner.ErrTestCommand
 	switch {
 	case timedOut:

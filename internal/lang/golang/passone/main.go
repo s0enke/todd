@@ -127,6 +127,11 @@ type runner struct {
 	// counted none.
 	vetFindings func() map[string]int
 	switched    func(m mutant, pkg string) string
+	// progress takes each progress line of the run as it goes (#1344), so
+	// a run cut off midway still shows where its time went; nil takes none.
+	// split is the build and test ms of the mutants' runs so far.
+	progress func(line map[string]any)
+	split    func() (buildMs, testMs int64)
 }
 
 // ownBuild is a mutant that fell back to its own build, by its listing entry
@@ -178,6 +183,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	if problem := rr.baseline(pkg); problem != "" {
 		return report{}, problem
 	}
+	if rr.progress != nil {
+		rr.progress(map[string]any{"event": "start", "mutants": len(plan)})
+	}
 	byID := map[string]entry{}
 	for _, e := range listing {
 		var id struct{ ID string }
@@ -217,12 +225,17 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		}
 	}
 	if kinds != nil {
+		buildStart := time.Now()
 		fell, buildFailed = kinds(buildPlan, pkg)
+		buildMs := time.Since(buildStart).Milliseconds()
 		switched = map[int]bool{}
 		for _, m := range buildPlan {
 			if _, ok := fell[m.N]; !ok {
 				switched[m.N] = true
 			}
+		}
+		if rr.progress != nil {
+			rr.progress(map[string]any{"event": "build", "switched": len(switched), "own": len(buildPlan) - len(switched), "failed": buildFailed, "ms": buildMs})
 		}
 	}
 	runMutant := func(m mutant) string {
@@ -235,8 +248,18 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		return rr.mutant(m, byID[m.ID], pkg)
 	}
 	verdicts := make([]string, len(plan))
+	var mu sync.Mutex
+	done := 0
 	parallel(len(plan), workers, func(i int) {
 		verdicts[i] = runMutant(plan[i])
+		if rr.progress == nil {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		done++
+		buildMs, testMs := rr.split()
+		rr.progress(map[string]any{"event": "progress", "done": done, "buildMs": buildMs, "testMs": testMs})
 	})
 	// A mutant that timed out in the queue reruns alone, in sequence, after the
 	// queue drains (#1092): one slow only under load passes now, one that hangs
@@ -252,6 +275,10 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 			verdicts[i] = "killed"
 		} else {
 			verdicts[i] = v
+		}
+		if rr.progress != nil {
+			buildMs, testMs := rr.split()
+			rr.progress(map[string]any{"event": "rerun", "done": reruns, "buildMs": buildMs, "testMs": testMs})
 		}
 	}
 	rep := assemble(plan, byID, verdicts)
@@ -410,6 +437,14 @@ func realRunner(root string) runner {
 	var views int
 	var vetMs int64
 	analyzers := map[string]int{}
+	// The build and test ms of the mutants' runs so far (#1344).
+	var mu sync.Mutex
+	var buildMs, testMs int64
+	timed := func(ms *int64, start time.Time) {
+		mu.Lock()
+		defer mu.Unlock()
+		*ms += time.Since(start).Milliseconds()
+	}
 	return runner{
 		baseline: func(pkg string) string { return realBaseline(pkg) },
 		mutant: func(m mutant, _ entry, pkg string) string {
@@ -419,10 +454,27 @@ func realRunner(root string) runner {
 				return "errored"
 			}
 			out := filepath.Join(root, ".todd-passone", "bin", n)
-			if problem := build(pkg, overlay, out); problem != "" {
+			start := time.Now()
+			problem := build(pkg, overlay, out)
+			timed(&buildMs, start)
+			if problem != "" {
 				return "skipped"
 			}
-			return patternRun(filepath.Join(root, pkg), out, nil, m, runBin)
+			start = time.Now()
+			v := patternRun(filepath.Join(root, pkg), out, nil, m, runBin)
+			timed(&testMs, start)
+			return v
+		},
+		split: func() (int64, int64) {
+			mu.Lock()
+			defer mu.Unlock()
+			return buildMs, testMs
+		},
+		progress: func(line map[string]any) {
+			b, _ := json.Marshal(line)
+			f, _ := os.OpenFile(filepath.Join(root, ".todd-passone", "progress.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			_, _ = f.Write(append(b, '\n'))
+			_ = f.Close()
 		},
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
 			return typeCheck(root, pkg, plan)
@@ -440,7 +492,10 @@ func realRunner(root string) runner {
 		vetFindings: func() map[string]int { return analyzers },
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
-			return switchedRun(filepath.Join(root, pkg), bin, m, runBin)
+			start := time.Now()
+			v := switchedRun(filepath.Join(root, pkg), bin, m, runBin)
+			timed(&testMs, start)
+			return v
 		},
 	}
 }
