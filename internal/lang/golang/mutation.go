@@ -27,8 +27,9 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // Led by --todd-limit=<s> --todd-run=<regex>, mutago runs each mutant
 // through todd's wrapper, .todd-exec.sh (#754): mutago's own run folds a
 // timeout into killed (#410). The wrapper builds the mutant with an
-// overlay, runs the tests -test.run selects in the package dir (the last
-// argument) up to the limit, stopping at the first failing test (Q80,
+// overlay, runs the tests in the package dir (the last argument) up to the
+// limit, once per -test.run pattern (separated by spaces, which no test name
+// holds, #1292), stopping at the first failing test (Q80,
 // #995: only whether a test detects the mutant counts), and tells mutago
 // by exit code alone: 0 a test failed (killed), 1 none did (escaped), 2 it
 // does not build (skipped), 4 timed out (errored: todd reruns it alone).
