@@ -16,6 +16,8 @@ func lostOf(missed []lang.Mutant, was func(missed []lang.Mutant) (map[lang.Mutan
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
+		// was(left) only helps when pass two killed the mutant that gave
+		// the problem; if that one is still in left, was fails again.
 		at, problem := was(left)
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
