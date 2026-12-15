@@ -971,7 +971,7 @@ func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lan
 	return Selecting(l, func(pkg string, funcs []string) lang.Language {
 		var ran []lang.UnitID
 		for _, id := range units {
-			known, runs := false, false
+			known, runs := false, funcs == nil // the whole package: every unit
 			for _, u := range cov.Units {
 				if u.Test != id[1] {
 					continue
