@@ -9,8 +9,8 @@ import (
 )
 
 // CaughtSettled is Caught with how many mutants pass one settled (#1350):
-// the report's killed and survived ones, not those it does not name or
-// whose units span two packages.
+// the report's killed and survived ones, not one whose units span two
+// packages.
 func TestCaughtSettled(t *testing.T) {
 	root := caughtInRoot(t)
 	weak, add := []lang.Unit{{Package: ".", Test: "test_weak"}}, []lang.Unit{{Package: ".", Test: "test_add"}}
@@ -20,10 +20,10 @@ func TestCaughtSettled(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne = true
 
-	got, settled, problem := CaughtSettled(newCaughtPassOne("printf 'k m1\\ns m2\\n' > report"), c, map[string]string{".": ".", "other": "other"}, root, nil, mutants, of)
+	got, settled, problem := CaughtSettled(newCaughtPassOne("printf 'k m1\\ns m2\\nk m4\\n' > report"), c, map[string]string{".": ".", "other": "other"}, root, nil, mutants, of)
 
-	if problem != "" || settled != 2 || !slices.Equal(got, []bool{true, false, true, true}) {
-		t.Errorf("caught %v, settled %d, problem %q; want [true false true true], 2 settled", got, settled, problem)
+	if problem != "" || settled != 3 || !slices.Equal(got, []bool{true, false, true, true}) {
+		t.Errorf("caught %v, settled %d, problem %q; want [true false true true], 3 settled", got, settled, problem)
 	}
 }
 
