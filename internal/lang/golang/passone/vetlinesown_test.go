@@ -38,9 +38,9 @@ func TestVetLinesOwnFile(t *testing.T) {
 			}
 			t.Chdir(dir)
 
-			got := vetLines("calc", overlay)
+			got := vetFindings("calc", overlay)
 
-			want := map[string][]int{sw: {4}}
+			want := map[string][]vetFinding{sw: {{line: 4, analyzer: "bools"}}}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("got %v, want %v", got, want)
 			}
