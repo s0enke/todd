@@ -155,7 +155,11 @@ func testsFlags(tests []string, limit time.Duration) []string {
 	for _, t := range tests {
 		levels = append(levels, strings.Split(t, "/"))
 	}
-	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=" + levelPattern(levels)}
+	run := "^()$" // none: no test
+	if len(levels) > 0 {
+		run = levelPattern(levels)
+	}
+	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=" + run}
 }
 
 // MutantList lists the mutants Mutation would run, without running tests:
