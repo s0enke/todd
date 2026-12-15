@@ -393,6 +393,7 @@ func inputs() (config, []mutant, []entry, string) {
 // is skipped.
 func build(pkg, overlay, out string) string {
 	cmd := exec.Command("go", "test", "-c", "-overlay="+overlay, "-o", out, "./"+pkg)
+	cmd.Env = append(os.Environ(), "GOFLAGS="+uncovered(os.Getenv("GOFLAGS")))
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return string(b)
 	}
