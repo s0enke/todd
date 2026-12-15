@@ -18,7 +18,11 @@ import (
 func removal(l lang.Language, m covcache.Cache, file string, old, new []byte, after judge.State) judge.State {
 	d, ok := l.(lang.Deleter)
 	sum := sha256.Sum256(old)
-	if !ok || m.Tree.Files[file] != hex.EncodeToString(sum[:]) {
+	if !ok {
+		return after
+	}
+	if m.Tree.Files[file] != hex.EncodeToString(sum[:]) { // the deny says so (#1297)
+		after.RemovalStale = file
 		return after
 	}
 	after.RemovalJudged = true
