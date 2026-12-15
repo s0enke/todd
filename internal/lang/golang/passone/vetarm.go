@@ -54,8 +54,13 @@ type vetFinding struct {
 	analyzer string
 }
 
-// vetFindings is vetLines with each finding's analyzer, the key vet's JSON
-// gives it under its package (#1276).
+// vetFindings runs go vet over pkg with overlay (#1272) and gives, for each
+// switched file it rejects, its findings: the line from the posn fields of
+// vet's JSON, file:line:col, after the "# pkg" lines vet writes before each
+// package, and the analyzer, the key vet's JSON gives it under its package
+// (#1276). vet may replay a cached run's output, whose posn names that
+// run's folder, so a file is the overlay's folder joined with posn's base
+// name.
 func vetFindings(pkg, overlay string) map[string][]vetFinding {
 	b, _ := exec.Command("go", "vet", "-json", "-overlay="+overlay, "./"+pkg).CombinedOutput()
 	var body strings.Builder

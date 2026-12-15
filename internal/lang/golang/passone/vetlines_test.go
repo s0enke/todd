@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// vetLines runs go vet over a package with the one build's overlay (#1272)
-// and names the lines it rejects in each file, here the switched file's
+// vetFindings runs go vet over a package with the one build's overlay
+// (#1272); its lines are those vet rejects in each file, here the switched file's
 // || -> && arm vet's bools check flags.
 func TestVetLines(t *testing.T) {
 	dir := t.TempDir()

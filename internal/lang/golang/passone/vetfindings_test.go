@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// vetFindings is vetLines with the analyzer vet's JSON keys each finding by
-// (#1276), so todd counts the findings per analyzer: here the switched
+// vetFindings gives each finding's line with the analyzer vet's JSON keys
+// it by (#1276), so todd counts the findings per analyzer: here the switched
 // file's || -> && arm, which the bools analyzer flags.
 func TestVetFindings(t *testing.T) {
 	dir := t.TempDir()
