@@ -28,10 +28,9 @@ import (
 // its package and then in all (pass two), is lost if the tests that ran
 // it at the last green detect it there (#1028). Its mutation runs are
 // mutator's, e.g. of only the tests that pass after the edit: a broken
-// test fails on every
-// mutant, so it would seem to detect them all. No mutator: no test passes
-// after the edit, so none detects a mutant of the code the deleted tests
-// ran.
+// test fails on every mutant, so it would seem to detect them all. No
+// mutator: no test passes after the edit, so none detects a mutant of the
+// code the deleted tests ran.
 func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	return lastGreenBy(l, c, root, file, content, func(lang.CoverageMap) lang.Language { return mutator })
 }
