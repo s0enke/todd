@@ -78,6 +78,17 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			}
 		}
 	}
+	// A passing unit the map does not know may run funcs (#1319); one of a
+	// package the map does not know runs by name in every dir (#1207).
+	known := map[lang.UnitID]bool{}
+	for _, u := range s.f.Map.Units {
+		known[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
+	}
+	for _, id := range s.f.Passing {
+		if _, mapped := s.f.Map.Packages[id[0]]; !known[id] && (!mapped || runs(id[0])) {
+			tests[id[1]] = true
+		}
+	}
 	if !ran {
 		return Choice{Whole: "no unit ran funcs"}
 	}
