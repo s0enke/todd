@@ -79,11 +79,22 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 	}
 	// The mutant's limit is the chosen tests' (#1066): a slow test that
 	// does not run funcs never runs the mutant.
-	var chosen []lang.Unit
+	var chosen, units []lang.Unit
+	timed := map[string]bool{}
 	for _, u := range s.f.Map.Units {
+		if runs(u.Package) {
+			units = append(units, u)
+			timed[lang.TopTest(u.Test)] = true
+		}
 		if runs(u.Package) && tests[lang.TopTest(u.Test)] {
 			chosen = append(chosen, u)
 		}
 	}
-	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: runner.UnitsLimit(s.c, chosen).UnitTimeout}
+	limit := runner.UnitsLimit(s.c, chosen).UnitTimeout
+	for name := range tests {
+		if !timed[name] { // one the edit adds: never shorter than the package's limit or the timeout (a cut-short mutant counts as detected)
+			limit = max(runner.UnitsLimit(s.c, units).UnitTimeout, s.c.TestTimeout)
+		}
+	}
+	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: limit}
 }
