@@ -90,7 +90,7 @@ func removalStep(l lang.Language, c runner.Config, root, file, content string, a
 		if len(units) == 0 {
 			return nil // none: no test passes after it (Running with none would run every test)
 		}
-		return mutation.RunningUnits(l, units, cov, c.TestTimeout)
+		return mutation.RunningFuncUnits(l, root, units, cov, c.TestTimeout) // a function's run: the units that ran it (#1319)
 	}
 	v := lastGreenBy(l, c, root, file, content, mutatorOf)
 	if v.Verdict == "allow" && after.Result == lang.Red {
