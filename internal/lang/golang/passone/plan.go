@@ -314,17 +314,13 @@ func inner(n ast.Node) (lo, hi token.Pos, ok bool) {
 	return lo, hi, false
 }
 
-// siteOf is the switch site for the mutant numbered n, whose overlay is mut
-// against the original file, parsed as file (orig is unused: the site comes from
-// the trees, not a byte compare). It walks the original and overlay parse trees
-// to the deepest pair that holds the change and classifies the original node
-// there. A block or clause pair switches its inner statement list. The second
-// return is the reason the mutant is not switchable, for the fallback metrics.
-func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet) (*site, string) {
-	return siteOfTyped(n, orig, mut, file, fset, nil)
-}
-
-// siteOfTyped is siteOf with typer for a non-boolean expression site (#1105).
+// siteOfTyped is the switch site for the mutant numbered n, whose overlay is
+// mut against the original file, parsed as file (orig is unused: the site comes
+// from the trees, not a byte compare). It walks the original and overlay parse
+// trees to the deepest pair that holds the change and classifies the original
+// node there, with typer for a non-boolean expression site (#1105). A block or
+// clause pair switches its inner statement list. The second return is the
+// reason the mutant is not switchable, for the fallback metrics.
 func siteOfTyped(n int, orig, mut []byte, file *ast.File, fset *token.FileSet, typer exprTyper) (*site, string) {
 	fsetMut := token.NewFileSet()
 	fileMut, err := parser.ParseFile(fsetMut, "x.go", mut, 0)
