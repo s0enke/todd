@@ -1,0 +1,70 @@
+package mutation
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testedit"
+)
+
+// SelectionFacts are what a caller holds for choosing a mutation run's
+// tests (#1330): the coverage map, and the edited file with its content.
+type SelectionFacts struct {
+	Map           lang.CoverageMap
+	File, Content string
+}
+
+// Selection chooses the tests of a mutation run from its facts (#1330).
+type Selection struct {
+	l    lang.Language
+	c    runner.Config
+	root string
+	f    SelectionFacts
+}
+
+// Choice is a selection's answer for a package's functions: the tests to
+// run, or the whole package and why.
+type Choice struct {
+	Tests []string
+	Whole string
+}
+
+// NewSelection is the selection of l's mutation runs in root by f.
+func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFacts) Selection {
+	return Selection{l, c, root, f}
+}
+
+// For is the choice for funcs of package dir pkg: the tests a mutation run
+// of pkg can run that ran one of funcs, and the tests the edit changes or
+// adds.
+func (s Selection) For(pkg string, funcs []string) Choice {
+	runs := runsIn(s.f.Map, pkg, s.l)
+	of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
+	tests := map[string]bool{}
+	if runs(of) {
+		for _, name := range edited {
+			tests[name] = true
+		}
+	}
+	for _, u := range s.f.Map.Units {
+		if !runs(u.Package) {
+			continue
+		}
+		for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+			if filepath.Dir(f) != pkg || s.l.Classify(f) != lang.Production {
+				continue
+			}
+			src, _ := os.ReadFile(filepath.Join(s.root, f)) // unreadable: no function ran
+			names, _ := s.l.ChangedFuncs(src, lines)
+			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
+				tests[lang.TopTest(u.Test)] = true
+			}
+		}
+	}
+	return Choice{Tests: slices.Sorted(maps.Keys(tests))}
+}
