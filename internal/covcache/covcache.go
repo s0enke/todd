@@ -270,10 +270,13 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	for _, p := range c.Map.Unseen {
 		if now.Files[p] != c.Tree.Files[p] {
 			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
+			in := unseenChanged(c.Tree, now, p)
 			n := 0
 			for range strings.Lines(string(src)) {
 				n++
-				lines = append(lines, lang.Line{File: p, Line: n})
+				if in(n) {
+					lines = append(lines, lang.Line{File: p, Line: n})
+				}
 			}
 		}
 	}
@@ -297,6 +300,29 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		add(lang.Unit{Package: pkg}, "whole_pkgs")
 	}
 	return stale, by, false
+}
+
+// unseenChanged says which lines, in now's, of the unseen file p StaleBy
+// asks standing for (#1303): those of each function whose body changed or
+// that is new; every line when p has no shape in either tree, or changed
+// outside the bodies (its skeleton or imports), or lost a function.
+func unseenChanged(was, now Tree, p string) func(line int) bool {
+	ws, ok := was.Shapes[p]
+	is, ok2 := now.Shapes[p]
+	whole := !ok || !ok2 || ws.Skeleton != is.Skeleton || ws.Imports != is.Imports
+	for k := range ws.Funcs {
+		if _, kept := is.Funcs[k]; !kept {
+			whole = true
+		}
+	}
+	return func(line int) bool {
+		for k, f := range is.Funcs {
+			if f.From <= line && line <= f.To && ws.Funcs[k].Body != f.Body {
+				return true
+			}
+		}
+		return whole
+	}
 }
 
 // changes compares the tree of c with now: the packages to re-run whole,
