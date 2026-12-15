@@ -30,7 +30,7 @@ func TestRunningUnitsStopsAtItsUnitsLimit(t *testing.T) {
 		{Package: "sub", Test: "test_c", Elapsed: 100 * time.Second},
 	}}
 	var limit time.Duration
-	l := RunningUnits(limitSeen{limit: &limit}, []lang.UnitID{{".", "test_a"}, {".", "test_b"}, {"sub", "test_c"}}, cov, 15*time.Minute)
+	l := RunningFuncUnits(limitSeen{limit: &limit}, "", []lang.UnitID{{".", "test_a"}, {".", "test_b"}, {"sub", "test_c"}}, cov, 15*time.Minute)
 
 	l.Mutation(".", nil)
 

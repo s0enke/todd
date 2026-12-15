@@ -950,48 +950,90 @@ func Running(l lang.Language, tests []string, limit time.Duration) lang.Language
 	return running{Language: l, t: t, tests: tests, limit: limit}
 }
 
-// RunningUnits is Running with, in each package dir's mutation run, only
-// the tests of the units a run of that dir runs (runsIn, by cov's
+// RunningFuncUnits is Running with, in each run of a dir's functions, only
+// the units whose map ran a line of one of them in root's sources, plus the
+// units the map does not know (#1319). A run of a whole package dir keeps
+// every unit; runningUnitsIn then narrows each run to its dir's units.
+func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
+	return Selecting(l, func(pkg string, funcs []string) lang.Language {
+		if funcs == nil {
+			return runningUnitsIn(l, units, cov, limit, pkg) // the whole package: every unit
+		}
+		var ran []lang.UnitID
+		for _, id := range units {
+			known, runs := false, false
+			for _, u := range cov.Units {
+				if u.Package != id[0] || u.Test != id[1] && !strings.HasPrefix(u.Test, id[1]+"/") { // or its subtests'
+					continue
+				}
+				known = true
+				if unitRunsFuncs(l, root, pkg, funcs, u) {
+					runs = true
+				}
+			}
+			if !known || runs {
+				ran = append(ran, id)
+			}
+		}
+		return runningUnitsIn(l, ran, cov, limit, pkg)
+	})
+}
+
+// unitRunsFuncs reports whether the map's unit u ran a line of one of funcs
+// in pkg's own sources under root.
+func unitRunsFuncs(l lang.Language, root, pkg string, funcs []string, u lang.Unit) bool {
+	for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+		if filepath.Dir(f) == pkg { // not another dir's function of the same name
+			src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
+			names, _ := l.ChangedFuncs(src, lines)
+			if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: the whole package
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// runningUnitsIn is RunningFuncUnits' mutation run of package dir pkg, with
+// only the tests of the units a run of that dir runs (runsIn, by cov's
 // packages, #1207): a test named alike that fails in another package
 // detects no mutant there. A unit whose package cov does not know (new
 // since cov's tree) runs by name in every dir, as before #1207: there a
 // same-named test that fails makes a mutant look detected (a known gap).
 // A dir with no unit of its own selects no test: pass one runs none there,
 // and its mutants survive (#1236).
-func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
-	return Selecting(l, func(pkg string, _ []string) lang.Language {
-		runs := runsIn(cov, pkg, l)
-		var tests []string
-		for _, u := range units {
-			if _, known := cov.Packages[u[0]]; !known || runs(u[0]) {
-				tests = append(tests, u[1])
-			}
+func runningUnitsIn(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration, pkg string) lang.Language {
+	runs := runsIn(cov, pkg, l)
+	var tests []string
+	for _, u := range units {
+		if _, known := cov.Packages[u[0]]; !known || runs(u[0]) {
+			tests = append(tests, u[1])
 		}
-		// The dir's mutant stops at its units' limit by their map times, as
-		// pass two's (#1287), not at the whole test timeout; a test the map
-		// has no time for keeps that. A test the map knows by its subtests'
-		// units is timed by them (#1320).
-		var timed []lang.Unit
-		inMap := map[string]bool{}
-		for _, u := range cov.Units {
-			for _, name := range tests {
-				if u.Test == name || strings.HasPrefix(u.Test, name+"/") {
-					timed = append(timed, u)
-					inMap[name] = true
-				}
-			}
-		}
-		stop := runner.UnitsLimit(runner.Config{}, timed).UnitTimeout
+	}
+	// The dir's mutant stops at its units' limit by their map times, as
+	// pass two's (#1287), not at the whole test timeout; a test the map
+	// has no time for keeps that. A test the map knows by its subtests'
+	// units is timed by them (#1320).
+	var timed []lang.Unit
+	inMap := map[string]bool{}
+	for _, u := range cov.Units {
 		for _, name := range tests {
-			if !inMap[name] {
-				stop = 0
+			if u.Test == name || strings.HasPrefix(u.Test, name+"/") {
+				timed = append(timed, u)
+				inMap[name] = true
 			}
 		}
-		if stop == 0 {
-			stop = limit
+	}
+	stop := runner.UnitsLimit(runner.Config{}, timed).UnitTimeout
+	for _, name := range tests {
+		if !inMap[name] {
+			stop = 0
 		}
-		return Running(l, tests, stop)
-	})
+	}
+	if stop == 0 {
+		stop = limit
+	}
+	return Running(l, tests, stop)
 }
 
 // running is a language adapter whose mutation run runs only its tests.

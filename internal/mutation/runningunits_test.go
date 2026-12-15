@@ -14,7 +14,7 @@ import (
 func TestRunningUnitsRunsEachDirsOwnTests(t *testing.T) {
 	cov := lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}
 	units := []lang.UnitID{{".", "test_a"}, {"sub", "test_b"}, {"new", "test_c"}}
-	l := RunningUnits(toy.Toy{}, units, cov, time.Second)
+	l := RunningFuncUnits(toy.Toy{}, "", units, cov, time.Second)
 
 	for dir, want := range map[string]string{".": "test_a test_c", "sub": "test_b test_c"} {
 		if argv, _ := l.Mutation(dir, nil); argv[5] != want {

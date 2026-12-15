@@ -33,7 +33,7 @@ func TestRunningUnitsKeepsTheLimitForAnUntimedTest(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: c.units}
 			var limit time.Duration
-			l := RunningUnits(untimedSeen{limit: &limit}, []lang.UnitID{{".", "test_a"}, {".", "test_b"}}, cov, 15*time.Minute)
+			l := RunningFuncUnits(untimedSeen{limit: &limit}, "", []lang.UnitID{{".", "test_a"}, {".", "test_b"}}, cov, 15*time.Minute)
 
 			l.Mutation(".", nil)
 
