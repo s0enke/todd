@@ -33,11 +33,12 @@ func TestRealRunnerProgress(t *testing.T) {
 	v := rr.mutant(m, nil, "calc")
 	buildMs, testMs := rr.split()
 	rr.progress(map[string]any{"event": "start", "mutants": 1})
+	rr.progress(map[string]any{"event": "progress", "done": 1})
 
 	path := filepath.Join(root, ".todd-passone/progress.jsonl")
 	b, _ := os.ReadFile(path)
 	ownTest := testMs - switchedTest // its test run alone, not its build
-	if switchedBuild != 0 || switchedTest < 50 || v != "killed" || buildMs <= 0 || ownTest < 50 || ownTest >= buildMs+50 || string(b) != `{"event":"start","mutants":1}`+"\n" {
+	if switchedBuild != 0 || switchedTest < 50 || v != "killed" || buildMs <= 0 || ownTest < 50 || ownTest >= buildMs+50 || string(b) != `{"event":"start","mutants":1}`+"\n"+`{"done":1,"event":"progress"}`+"\n" {
 		t.Errorf("switched split %d/%d, own build %s with %d/%d, progress %q", switchedBuild, switchedTest, v, buildMs, testMs, b)
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o644 {
