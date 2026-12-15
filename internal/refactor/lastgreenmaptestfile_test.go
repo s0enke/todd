@@ -20,8 +20,15 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	calc := sha256.Sum256([]byte(toyCalc))
 	tests := sha256.Sum256([]byte("# before the test edit\n" + toyTests))
+	shapes, err := toy.Toy{}.Tests([]byte(toyTests))
+	if err != nil {
+		t.Fatal(err)
+	}
 	head := covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "calc_test.toy": hex.EncodeToString(tests[:])}},
+		Tree: covcache.Tree{
+			Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "calc_test.toy": hex.EncodeToString(tests[:])},
+			Tests: map[string]covcache.TestFile{"calc_test.toy": {Tests: shapes}},
+		},
 		Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{
 			{File: "calc.toy", From: 3, To: 3},
 			{File: "calc_test.toy", From: 1, To: 1},
