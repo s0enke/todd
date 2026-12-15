@@ -20,8 +20,9 @@ func TestWrapperTimesEachPattern(t *testing.T) {
 
 	b, _ := os.ReadFile(args)
 	got := strings.Split(strings.TrimSpace(string(b)), "\n")
-	want := []string{"-test.run=^(TestA)$", "-test.run=^(TestCase)$/^(a)$"}
-	if code != 0 || len(got) < 2 || !slices.Equal(got[:2], want) {
-		t.Errorf("mutagoRun exit %d, -test.run args %q; want 0 and the timing's runs %q first\n%s", code, got, want, out)
+	p := []string{"-test.run=^(TestA)$", "-test.run=^(TestCase)$/^(a)$"}
+	want := append(slices.Clone(p), p...) // the timing's runs, then the self-check's
+	if code != 0 || !slices.Equal(got, want) {
+		t.Errorf("mutagoRun exit %d, -test.run args %q; want 0 and %q\n%s", code, got, want, out)
 	}
 }
