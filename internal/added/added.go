@@ -5,7 +5,6 @@ package added
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -35,8 +34,7 @@ func Kills(mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, caught fu
 func Units(covering []lang.Unit, pkg string, tests []string) []lang.Unit {
 	var out []lang.Unit
 	for _, u := range covering {
-		top, _, _ := strings.Cut(u.Test, "/")
-		if u.Package == pkg && slices.Contains(tests, top) {
+		if u.Package == pkg && slices.Contains(tests, lang.TopTest(u.Test)) {
 			out = append(out, u)
 		}
 	}
