@@ -11,9 +11,9 @@ import (
 func TestKeptLinesNeedNoTempDir(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 
-	kept, problem := KeptLines("calc/calc.go", []byte("a\nb\n"), []byte("x\na\nc\n"))
+	kept := Kept([]byte("a\nb\n"), []byte("x\na\nc\n"))
 
-	if problem != "" || !maps.Equal(kept, map[int]int{1: 2}) {
-		t.Errorf("got %v, %q; want line 1 kept as line 2", kept, problem)
+	if !maps.Equal(kept, map[int]int{1: 2}) {
+		t.Errorf("got %v; want line 1 kept as line 2", kept)
 	}
 }

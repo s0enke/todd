@@ -17,10 +17,10 @@ func TestKeptLines(t *testing.T) {
 		{"a\nb", "x\na\nb", map[int]int{1: 2, 2: 3}},
 		{"", "a\n", map[int]int{}},
 	} {
-		got, problem := KeptLines("calc.go", []byte(c.old), []byte(c.new))
+		got := Kept([]byte(c.old), []byte(c.new))
 
-		if !maps.Equal(got, c.want) || problem != "" {
-			t.Errorf("%q -> %q: got %v, %q; want %v", c.old, c.new, got, problem, c.want)
+		if !maps.Equal(got, c.want) {
+			t.Errorf("%q -> %q: got %v; want %v", c.old, c.new, got, c.want)
 		}
 	}
 }
