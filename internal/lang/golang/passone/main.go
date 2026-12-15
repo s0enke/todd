@@ -104,21 +104,18 @@ type outcome struct {
 // typeCheck type-checks the switched package first and returns the mutants
 // whose branch does not compile (#1119), and a problem when it could not run;
 // run leaves the removed mutants out of the report without a build and does not
-// hand them to oneBuild. A nil typeCheck removes none, the pre-#1119 path.
-// oneBuild switches the remaining mutants into the package and builds it once;
-// it returns the numbers it switched (the rest fall back to their own build)
-// and whether the build failed (every mutant then falls back). A nil oneBuild
-// is the pre-#1118 path: no switch, every mutant built on its own. switched
-// runs one switched mutant against the one build, selected by TODD_MUTANT.
-//
-// oneBuildKinds is oneBuild with the kind of each mutant that fell back
-// (#1165) in place of the switched set: a mutant of the plan it names no kind
-// for was switched.
+// hand them to the one build. A nil typeCheck removes none, the pre-#1119 path.
+// oneBuildKinds switches the remaining mutants into the package and builds it
+// once; it returns the kind of each mutant that fell back to its own build
+// (#1165), a mutant of the plan it names no kind for was switched, and whether
+// the build failed (every mutant then falls back). With neither it nor
+// oneBuildOutput, run is on the pre-#1118 path: no switch, every mutant built
+// on its own. switched runs one switched mutant against the one build,
+// selected by TODD_MUTANT.
 type runner struct {
 	baseline      func(pkg string) string
 	mutant        func(m mutant, e entry, pkg string) string
 	typeCheck     func(plan []mutant, pkg string) (map[int]bool, string)
-	oneBuild      func(plan []mutant, pkg string) (switched map[int]bool, failed bool)
 	oneBuildKinds func(plan []mutant, pkg string) (fell map[int]fallbackKind, failed bool)
 	// oneBuildOutput is oneBuildKinds with the build's output, empty when it
 	// built (#1266).
@@ -277,9 +274,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	// The one-build stats (#1118): a failed one build is a whole-package
 	// fallback; otherwise each mutant the build did not fold in, and that the
-	// type check did not remove (#1119), was an own-build fallback. A nil
-	// oneBuild is the pre-#1118 path, which neither switches nor falls back, so
-	// both stay zero.
+	// type check did not remove (#1119), was an own-build fallback. Without a
+	// one build, the pre-#1118 path neither switches nor falls back, so both
+	// stay zero.
 	if buildFailed {
 		rep.WholeFallback = true
 		if buildOutput != "" {
