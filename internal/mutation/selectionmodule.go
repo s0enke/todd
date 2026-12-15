@@ -49,14 +49,16 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 func (s Selection) For(pkg string, funcs []string) Choice {
 	runs := runsIn(s.f.Map, pkg, s.l)
 	of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
+	passes := func(u lang.Unit) bool {
+		return s.f.Passing == nil || slices.Contains(s.f.Passing, lang.UnitID{u.Package, lang.TopTest(u.Test)})
+	}
 	tests := map[string]bool{}
 	if runs(of) {
 		for _, name := range edited {
-			tests[name] = true
+			if passes(lang.Unit{Package: of, Test: name}) {
+				tests[name] = true
+			}
 		}
-	}
-	passes := func(u lang.Unit) bool {
-		return s.f.Passing == nil || slices.Contains(s.f.Passing, lang.UnitID{u.Package, lang.TopTest(u.Test)})
 	}
 	ran := false
 	for _, u := range s.f.Map.Units {
