@@ -354,16 +354,11 @@ func siteOf(n int, orig, mut []byte, file *ast.File, fset *token.FileSet, typer 
 	return &site{n: n, kind: kind, start: start, end: end, mutated: mutated, typ: typ}, ""
 }
 
-// classify is the switch kind and closure type for an original node with its
-// mutant text, or the reason it is not switchable. An expression switches as
-// bool when it re-parses and the first cut can read it as bool; a plain
+// classifyTyped is the switch kind and closure type for an original node with
+// its mutant text, or the reason it is not switchable. An expression switches
+// as bool when it re-parses and the first cut can read it as bool; a plain
 // statement switches when its text re-parses; everything else falls back, which
-// the reason records for the fallback metrics.
-func classify(file *ast.File, node ast.Node, mutated string) (kind, typ, reason string) {
-	return classifyTyped(file, node, mutated, nil)
-}
-
-// classifyTyped is classify with typeOf giving a non-boolean expression site its
+// the reason records for the fallback metrics. typeOf gives a non-boolean expression site its
 // closure type or the reason it has none (#1105); nil falls it back.
 func classifyTyped(file *ast.File, node ast.Node, mutated string, typeOf func() (string, string)) (kind, typ, reason string) {
 	switch node := node.(type) {
