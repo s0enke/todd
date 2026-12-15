@@ -39,6 +39,13 @@ it from red to green. Two shapes need care:
 - New code that needs a new import: Go rejects an unused import, so code and
   import must land in one edit (write the whole file), or the tree goes
   amber and todd denies the edit that fixes it.
+- Removing a feature: one edit that only deletes whole lines, then delete the
+  tests that went red. Delete what only the feature used in that same edit.
+  A leftover, such as an append to a variable nothing reads any more, keeps
+  a mutant that only the old tests detect, and todd denies deleting them as
+  test-weakened. If the leftover shares a line with code that stays (`var
+  tests, all []string`), first split it onto its own line in a refactor on
+  green (#1236).
 
 ## When todd blocks you
 
