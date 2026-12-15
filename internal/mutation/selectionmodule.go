@@ -19,6 +19,7 @@ import (
 type SelectionFacts struct {
 	Map           lang.CoverageMap
 	File, Content string
+	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
@@ -54,9 +55,12 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			tests[name] = true
 		}
 	}
+	passes := func(u lang.Unit) bool {
+		return s.f.Passing == nil || slices.Contains(s.f.Passing, lang.UnitID{u.Package, lang.TopTest(u.Test)})
+	}
 	ran := false
 	for _, u := range s.f.Map.Units {
-		if !runs(u.Package) {
+		if !runs(u.Package) || !passes(u) {
 			continue
 		}
 		for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
