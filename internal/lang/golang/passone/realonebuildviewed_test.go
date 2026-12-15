@@ -25,7 +25,13 @@ func TestRealOneBuildViewed(t *testing.T) {
 	fell, out, views := oneBuildViewed(root, "calc", []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}, func(overlay, out string) string {
 		return build("calc", overlay, out)
 	}, func(overlay string) map[string][]int {
-		return vetLines("calc", overlay)
+		lines := map[string][]int{}
+		for file, found := range vetFindings("calc", overlay) {
+			for _, f := range found {
+				lines[file] = append(lines[file], f.line)
+			}
+		}
+		return lines
 	})
 
 	if len(fell) != 1 || fell[1] != "vet finding" || out != "" || views != 2 {

@@ -31,7 +31,15 @@ func TestVetLines(t *testing.T) {
 	}
 	t.Chdir(dir)
 
-	got := vetLines("calc", overlay)
+	got := func() map[string][]int {
+		lines := map[string][]int{}
+		for file, found := range vetFindings("calc", overlay) {
+			for _, f := range found {
+				lines[file] = append(lines[file], f.line)
+			}
+		}
+		return lines
+	}()
 
 	want := map[string][]int{sw: {4}}
 	if !reflect.DeepEqual(got, want) {
