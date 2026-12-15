@@ -39,27 +39,6 @@ func patternRun(dir, bin string, env []string, m mutant, run func(dir string, li
 	return "escaped"
 }
 
-// oneBuild switches the plan's mutants into the package and builds it once
-// (#1118). Each mutant's overlay (the file's source with its diff applied) is
-// read and grouped by the file it mutates; switchFile folds the switchable ones
-// into that file and reports the rest as fallbacks. A toddMutant variable is
-// added to each mutated file's package so a run can select a mutant by
-// TODD_MUTANT; the built package pkg may be another, whose tests import it
-// (#1148). The build
-// runs once over the combined overlay; a non-empty build output is a failed one
-// build, so every mutant falls back to its own build. The returned set is the
-// mutants the build folded in; build is injected so a test fakes it.
-func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]bool, bool) {
-	fell, failed := oneBuildFell(root, pkg, plan, build)
-	switched := map[int]bool{}
-	for _, m := range plan {
-		if _, ok := fell[m.N]; !ok {
-			switched[m.N] = true
-		}
-	}
-	return switched, failed
-}
-
 // oneBuildFell switches the plan's mutants into the package and builds it
 // once (#1118). Each mutant's overlay (the file's source with its diff
 // applied) is read and grouped by the file it mutates; switchFile folds the
