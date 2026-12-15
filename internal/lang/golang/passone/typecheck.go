@@ -139,7 +139,7 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 	return out, ""
 }
 
-// typeCheckPrune switches byFile's mutants into originals, type-checks the
+// typeCheckPruneTyped switches byFile's mutants into originals, type-checks the
 // package, and takes out the mutant whose branch holds the first error, then
 // re-switches and re-checks until the package is clean or an error falls
 // outside every branch (#1119). It returns the numbers of the mutants it took
@@ -157,13 +157,9 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 // can disagree with the gc build (cgo), and then every mutant looks broken
 // alone. So the unswitched package is checked first; if it is not clean, or no
 // mutant breaks alone, the whole package goes to the fallback.
-func typeCheckPrune(pl *pkgList, pkgName string, originals map[string][]byte, byFile map[string][]mutantOverlay) ([]int, bool) {
-	return typeCheckPruneTyped(pl, pkgName, originals, byFile, nil)
-}
-
-// typeCheckPruneTyped is typeCheckPrune with each file's non-boolean expression
-// sites switched by the typer typers holds for it (#1105); a file with none
-// falls them back.
+//
+// Each file's non-boolean expression sites are switched by the typer typers
+// holds for it (#1105); a file with none falls them back.
 func typeCheckPruneTyped(pl *pkgList, pkgName string, originals map[string][]byte, byFile map[string][]mutantOverlay, typers map[string]exprTyper) ([]int, bool) {
 	toddVar := "package " + pkgName + "\n\nvar toddMutant int\n"
 	sourcesWith := func(keep func(int) bool) map[string]string {
