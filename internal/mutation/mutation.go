@@ -964,6 +964,35 @@ func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, li
 	})
 }
 
+// RunningFuncUnits is RunningUnits with, in each run of a dir's functions,
+// only the units whose map ran a line of one of them in root's sources,
+// plus the units the map does not know (#1319).
+func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
+	return Selecting(l, func(pkg string, funcs []string) lang.Language {
+		var ran []lang.UnitID
+		for _, id := range units {
+			known, runs := false, false
+			for _, u := range cov.Units {
+				if u.Test != id[1] {
+					continue
+				}
+				known = true
+				for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+					src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
+					names, _ := l.ChangedFuncs(src, lines)
+					if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
+						runs = true
+					}
+				}
+			}
+			if !known || runs {
+				ran = append(ran, id)
+			}
+		}
+		return runningUnitsIn(l, ran, cov, limit, pkg)
+	})
+}
+
 // runningUnitsIn is RunningUnits' mutation run of package dir pkg.
 func runningUnitsIn(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration, pkg string) lang.Language {
 	runs := runsIn(cov, pkg, l)
