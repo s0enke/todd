@@ -338,7 +338,7 @@ func TestClassify(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, _ := parseFile(t, tc.file)
-			kind, typ, reason := classify(file, tc.node(file), tc.mutated)
+			kind, typ, reason := classifyTyped(file, tc.node(file), tc.mutated, nil)
 			if kind != tc.kind || typ != tc.typ || reason != tc.reason {
 				t.Errorf("classify = %q, %q, %q; want %q, %q, %q", kind, typ, reason, tc.kind, tc.typ, tc.reason)
 			}
@@ -464,7 +464,7 @@ func TestSiteOf(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, fset := parseFile(t, tc.orig)
-			got, reason := siteOf(tc.n, []byte(tc.orig), []byte(tc.mut), file, fset)
+			got, reason := siteOfTyped(tc.n, []byte(tc.orig), []byte(tc.mut), file, fset, nil)
 			if reason != tc.reason {
 				t.Errorf("reason = %q, want %q", reason, tc.reason)
 			}
@@ -619,7 +619,7 @@ func TestSwitchFile(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			switched, fbs := switchFile([]byte(tc.orig), tc.mutants)
+			switched, fbs := switchFileTyped([]byte(tc.orig), tc.mutants, nil)
 			if switched != tc.switched {
 				t.Errorf("switched =\n%q\nwant\n%q", switched, tc.switched)
 			}
