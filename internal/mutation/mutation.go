@@ -793,6 +793,20 @@ func applied(root string, files map[string]string, m lang.Mutant) (string, strin
 	return mutated, ""
 }
 
+// storedTiers is the stored run of units as runMutant stores it without a
+// hint (#1291): the fast tier's, then the slow tier's when the fast one
+// passed.
+func storedTiers(l lang.Language, c runner.Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
+	fast, slow := tiers(units)
+	if len(fast) == 0 || len(slow) == 0 {
+		return runner.StoredUnits(l, c, set, units)
+	}
+	if o, ok := runner.StoredUnits(l, c, set, fast); o.Result != lang.Green { // a miss has no result
+		return o, ok
+	}
+	return runner.StoredUnits(l, c, set, slow)
+}
+
 // runMutant runs mutant m on files as plan p says; full is p without the
 // hint. It says whether m survived and the unit that detected it, where
 // one can be told.
@@ -804,7 +818,7 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 	set := maps.Clone(files)
 	set[filepath.Clean(m.File)] = mutated
 	if p.Alone != nil {
-		if o, ok := runner.StoredUnits(l, c, set, full.Rest); ok { // all its units at once, stored before the hint
+		if o, ok := storedTiers(l, c, set, full.Rest); ok { // all its units, stored before the hint
 			return o.Result == lang.Green, covcache.FirstFailed(full.Among, o.Units), ""
 		}
 		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
@@ -812,8 +826,36 @@ func runMutant(l lang.Language, c runner.Config, root string, files map[string]s
 			return false, covcache.FirstFailed(p.Alone, o.Units), problem
 		}
 	}
+	// The units of packages under 30 s run first; a slower package's run
+	// only for a mutant they leave alive (#1291).
+	if fast, slow := tiers(p.Rest); len(fast) > 0 && len(slow) > 0 {
+		o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, fast), root, set, fast)
+		detected := Detected(o.Result, o.Cause)
+		c.LogLine("pass 2 tiers", "file", m.File, "line", m.Line, "id", m.ID, "fast", len(fast), "slow", len(slow), "slow ran", !detected)
+		if detected {
+			return false, covcache.FirstFailed(p.Among, o.Units), problem
+		}
+		p.Rest = slow
+	}
 	o, problem := runner.UnitsOutcome(l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
 	return !Detected(o.Result, o.Cause), covcache.FirstFailed(p.Among, o.Units), problem
+}
+
+// tiers splits units into those of packages whose units take under 30 s by
+// the map and the rest (#1291).
+func tiers(units []lang.Unit) (fast, slow []lang.Unit) {
+	took := map[string]time.Duration{}
+	for _, u := range units {
+		took[u.Package] += u.Elapsed
+	}
+	for _, u := range units {
+		if took[u.Package] < 30*time.Second {
+			fast = append(fast, u)
+		} else {
+			slow = append(slow, u)
+		}
+	}
+	return fast, slow
 }
 
 // MutantResult is a Q71 mutant run through the check's outcome cache: a
