@@ -105,7 +105,9 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 				whole = append(whole, id[1])
 			}
 		}
-		return Choice{Tests: whole, Whole: "no unit ran funcs"}
+		c := Choice{Tests: whole, Whole: "no unit ran funcs"}
+		s.c.LogLine("selection", "package", pkg, "whole", c.Whole) // no fallback to the whole package is silent
+		return c
 	}
 	// The mutant's limit is the chosen tests' (#1066): a slow test that
 	// does not run funcs never runs the mutant.
