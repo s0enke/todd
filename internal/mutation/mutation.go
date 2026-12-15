@@ -615,7 +615,8 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 			names = nil
 		}
 		run, parse := mutator, mutator.ParseSurvivors
-		if listing, tests, _, selected := passOneSetup(l, mutator, pkg, names); selected && len(tests) == 0 {
+		if picked, none := selectsNone(mutator, pkg, names); none {
+			listing, _, _, _ := passOneSetup(l, picked, pkg, names)
 			run, parse = listing, l.ParseMutation // no test runs, so none detects one: the listed mutants survive (#1236)
 		}
 		set, problem := Set(l, run, c, parse, root, pkg, mutated, names)
@@ -629,6 +630,22 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 		}
 	}
 	return left, ""
+}
+
+// selectsNone is mutator resolved for package pkg's funcs, and whether its
+// run selects no test (#1236). It asks for no listing: a diff mode may have
+// none (PHP, roborev 773).
+func selectsNone(mutator lang.Language, pkg string, funcs []string) (lang.Language, bool) {
+	picked := mutator
+	if pk, ok := mutator.(picking); ok {
+		picked = pk.resolve(pkg, funcs)
+	}
+	sr, ok := picked.(selectedRun)
+	if !ok {
+		return picked, false
+	}
+	tests, _ := sr.SelectedRun()
+	return picked, len(tests) == 0
 }
 
 // SurvivingAllTests keeps the mutants that the project's tests do not
