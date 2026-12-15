@@ -29,7 +29,7 @@ a test fails on an assertion. Docs, config and test files are not gated.
 ## Changes across files
 
 todd judges one edit at a time, so every step must keep the tree green or move
-it from red to green. Two shapes need care:
+it from red to green. Three shapes need care:
 
 - Changing a signature used in other files (no tool adds a parameter: gopls
   only removes or moves them): widen, use, tighten. First add the parameter
@@ -39,6 +39,13 @@ it from red to green. Two shapes need care:
 - New code that needs a new import: Go rejects an unused import, so code and
   import must land in one edit (write the whole file), or the tree goes
   amber and todd denies the edit that fixes it.
+- Removing a feature: one edit that only deletes whole lines, then delete the
+  tests that went red. Delete what only the feature used in that same edit.
+  A leftover, such as an append to a variable nothing reads any more, keeps
+  a mutant that only the old tests detect, and todd denies deleting them as
+  test-weakened. If the leftover shares a line with code that stays (`var
+  tests, all []string`), first split it onto its own line in a refactor on
+  green (#1236).
 
 ## When todd blocks you
 
