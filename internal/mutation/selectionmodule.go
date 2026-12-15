@@ -13,7 +13,8 @@ import (
 )
 
 // SelectionFacts are what a caller holds for choosing a mutation run's
-// tests (#1330): the coverage map, and the edited file with its content.
+// tests (#1330): the coverage map, and the edited file with its content
+// (the map's lines of file are content's, #620).
 type SelectionFacts struct {
 	Map           lang.CoverageMap
 	File, Content string
@@ -60,6 +61,10 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 				continue
 			}
 			src, _ := os.ReadFile(filepath.Join(s.root, f)) // unreadable: no function ran
+			// The map is of root's tree with file's edit (#620): file's lines are content's, not the disk's.
+			if f == filepath.Clean(s.f.File) {
+				src = []byte(s.f.Content)
+			}
 			names, _ := s.l.ChangedFuncs(src, lines)
 			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
 				tests[lang.TopTest(u.Test)] = true
