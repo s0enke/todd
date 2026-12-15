@@ -25,9 +25,11 @@ func Of(l lang.Language, c runner.Config, root, file, content string) ([]lang.Mu
 	}
 	var was []lang.Mutant
 	if problem == "" {
-		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
-			return mutation.TestsRunning(l, c, root, pkg, file, content, funcs)
-		})
+		// The mutants are of the tree before the edit: its map chooses their
+		// tests. No map: no unit ran them, and the selection logs the whole
+		// package (#1326).
+		before, _ := runner.UnitsMap(l, c, root, nil)
+		run := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: before, File: file, Content: content}).Mutator()
 		// Pass one through the detection map (#660): the old tests' answers
 		// hold while only test code elsewhere changed.
 		was, problem = mutation.PassOneMapped(targets, l, run, c, root, sources, func(lang.Mutant) bool { return true })
