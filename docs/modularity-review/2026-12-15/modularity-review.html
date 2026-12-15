@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modularity Review</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-mono: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;
+    --max-width: 820px;
+  }
+
+  :root[data-theme="light"] {
+    --bg: #ffffff;
+    --bg-secondary: #f6f8fa;
+    --bg-tertiary: #eef1f5;
+    --text: #1a1a1a;
+    --text-secondary: #4a5568;
+    --text-muted: #718096;
+    --border: #e2e8f0;
+    --accent: #2b6cb0;
+    --accent-light: #ebf4ff;
+    --severity-critical: #c53030;
+    --severity-critical-bg: #fff5f5;
+    --severity-significant: #c05621;
+    --severity-significant-bg: #fffaf0;
+    --severity-minor: #2b6cb0;
+    --severity-minor-bg: #ebf8ff;
+    --table-stripe: #f7fafc;
+    --link: #2b6cb0;
+    --link-hover: #1a4971;
+    --shadow: rgba(0, 0, 0, 0.06);
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #1a1a1a;
+    --bg-secondary: #242424;
+    --bg-tertiary: #2e2e2e;
+    --text: #e2e2e2;
+    --text-secondary: #a0a0a0;
+    --text-muted: #717171;
+    --border: #333333;
+    --accent: #b0b0b0;
+    --accent-light: #2a2a2a;
+    --severity-critical: #fc8181;
+    --severity-critical-bg: #2d1b1b;
+    --severity-significant: #f6ad55;
+    --severity-significant-bg: #2d2415;
+    --severity-minor: #a0a0a0;
+    --severity-minor-bg: #282828;
+    --table-stripe: #222222;
+    --link: #e0c97f;
+    --link-hover: #f0dca0;
+    --shadow: rgba(0, 0, 0, 0.2);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    margin: 0;
+    padding: 2rem 1.5rem;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  .container {
+    max-width: var(--max-width);
+    margin: 0 auto;
+  }
+
+  /* Theme toggle */
+  .theme-toggle {
+    position: fixed;
+    top: 1.5rem;
+    right: 1.5rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    color: var(--text);
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    z-index: 100;
+  }
+
+  .theme-toggle:hover {
+    background: var(--bg-tertiary);
+  }
+
+  /* Typography */
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.5rem 0;
+    color: var(--text);
+  }
+
+  h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 2.5rem 0 1rem 0;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 1.8rem 0 0.6rem 0;
+    color: var(--text);
+  }
+
+  p {
+    margin: 0 0 1rem 0;
+    color: var(--text-secondary);
+  }
+
+  a {
+    color: var(--link);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s ease;
+  }
+
+  a:hover {
+    color: var(--link-hover);
+    border-bottom-color: var(--link-hover);
+  }
+
+  /* Metadata */
+  .meta {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .meta strong {
+    color: var(--text-secondary);
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 0.9rem;
+  }
+
+  th {
+    background: var(--bg-secondary);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  td {
+    padding: 0.65rem 1rem;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+
+  tr:nth-child(even) td {
+    background: var(--table-stripe);
+  }
+
+  /* Severity badges */
+  .severity {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.15rem 0.6rem;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .severity-critical {
+    color: var(--severity-critical);
+    background: var(--severity-critical-bg);
+  }
+
+  .severity-significant {
+    color: var(--severity-significant);
+    background: var(--severity-significant-bg);
+  }
+
+  .severity-minor {
+    color: var(--severity-minor);
+    background: var(--severity-minor-bg);
+  }
+
+  /* Issue cards */
+  .issue {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem 2rem;
+    margin: 1.5rem 0;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+
+  .issue h2 {
+    margin-top: 0;
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .issue h3 {
+    font-size: 1rem;
+  }
+
+  .issue-meta {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+  }
+
+  /* Lists */
+  ul, ol {
+    padding-left: 1.5rem;
+    color: var(--text-secondary);
+  }
+
+  li {
+    margin-bottom: 0.35rem;
+  }
+
+  /* Code */
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--bg-tertiary);
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+  }
+
+  /* Horizontal rule */
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 3rem 0 1.5rem 0;
+  }
+
+  /* Footer */
+  .footer {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .footer a {
+    color: var(--text-muted);
+    border-bottom-color: var(--border);
+  }
+
+  .footer a:hover {
+    color: var(--link);
+  }
+
+  /* Print */
+  @media print {
+    .theme-toggle { display: none; }
+    body { padding: 0; }
+    .issue { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+  <span id="theme-icon"></span>
+</button>
+
+<div class="container">
+  <h1>Modularity Review</h1>
+<div class="meta">
+<p><strong>Scope</strong>: the whole codebase on <code>origin/main</code> at a14fe001 (<code>cmd/</code>, every package under <code>internal/</code>). Follows the reviews of 2026-12-05, 12-06 and 12-07.
+<strong>Date</strong>: 2026-12-15</p>
+</div>
+<h2>Executive Summary</h2>
+<p>todd is a deterministic TDD guard. For each edit an agent makes, it runs the affected tests, a coverage map and mutation testing through a language adapter, then allows or denies the edit.</p>
+<p>The verdict and mutation-gating core (<code>check</code>, <code>refactor</code>, <code>added</code>, <code>mutation</code>, <code>covcache</code>, <code>base</code>) is the <a href="https://coupling.dev/posts/dimensions-of-coupling/volatility/">core subdomain</a>, and about 30 PRs touched it today. The 12-07 finding is mostly resolved: the pass-one plan now lives in <code>lang/golang/passoneplan</code>, and the adapter no longer imports <code>mutation</code>.</p>
+<p>The pressure has moved to <em>which tests run a mutant</em>. Seven judging call sites each build their own test selection, in four different ways. When a selection silently fails, every test of the package runs against every mutant. Today that produced three 25–29-minute timeouts in a row: #1319, #1325 and #1328, with #1326 still open.</p>
+<p>Most important finding: make test selection one explicit decision in <code>mutation</code>. Callers should hand it facts, not wrapped adapters, and a fallback should be a visible outcome, not a silent one.</p>
+<h2>Coupling Overview</h2>
+<table>
+<thead>
+<tr>
+<th>Integration</th>
+<th><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Strength</a></th>
+<th><a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">Distance</a></th>
+<th><a href="https://coupling.dev/posts/dimensions-of-coupling/volatility/">Volatility</a></th>
+<th><a href="https://coupling.dev/posts/core-concepts/balance/">Balanced?</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Judging paths (<code>check/after</code>, <code>added/of</code>, <code>refactor</code> ×4) → <code>mutation</code> test selection (<code>TestsRunning</code>, <code>TestsRunningIn</code>, <code>RunningFuncUnits</code>, plain <code>l</code>)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a>, implicit and duplicated</td>
+<td>Medium (package seams)</td>
+<td>High (core; 4 incidents today)</td>
+<td><strong>No</strong> (Issue 1)</td>
+</tr>
+<tr>
+<td><code>mutation.Set</code> → the selection carried inside a wrapped <code>lang.Language</code> (<code>picking</code>, <code>selectedRun</code>, <code>coveredRun</code>, <code>listingMutator</code>)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Intrusive</a> (reads private state back through type assertions)</td>
+<td>Low (one package)</td>
+<td>High</td>
+<td><strong>No</strong> (part of Issue 1)</td>
+</tr>
+<tr>
+<td><code>refactor</code>, <code>check</code>, <code>result</code>, <code>base/touched</code> → the last green's map vs its record (<code>base.Map</code> + <code>base.Load</code>, hash comparisons)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a>, duplicated</td>
+<td>Medium</td>
+<td>High</td>
+<td><strong>No</strong> (Issue 2)</td>
+</tr>
+<tr>
+<td>~20 sites in <code>mutation</code>, <code>covcache</code>, <code>runner</code>, <code>refactor</code>, <code>added</code>, <code>check</code> → the <code>Test/sub</code> unit-name hierarchy</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Model</a> knowledge applied by hand (<code>TopTest</code>, <code>strings.Cut</code>, <code>HasPrefix(name+"/")</code>)</td>
+<td>Medium</td>
+<td>Medium-high</td>
+<td><strong>No</strong> (Issue 3)</td>
+</tr>
+<tr>
+<td><code>check</code> → <code>added</code>, <code>base</code>, <code>refactor</code>, <code>result</code>, <code>weakened</code>, <code>testedit</code></td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Functional</a></td>
+<td>Low (one module)</td>
+<td>High</td>
+<td>Yes: <a href="https://coupling.dev/posts/core-concepts/balance/">high cohesion</a></td>
+</tr>
+<tr>
+<td><code>mutation</code> ⇄ Go adapter, pass-one helper (<code>lang.PassOneMutant</code>, <code>passoneplan</code>)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Contract</a></td>
+<td>Medium (package, then process)</td>
+<td>High</td>
+<td>Yes, since 12-07's fix</td>
+</tr>
+<tr>
+<td><code>cmd/todd</code> → <code>check</code> (<code>Check</code> → <code>Verdict</code>)</td>
+<td><a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">Contract</a></td>
+<td>Medium</td>
+<td>Low</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<h2>Status of earlier findings</h2>
+<table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Now (from source)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>12-07 Significant: pass-one helper couples <code>mutation</code> and the Go adapter both ways</td>
+<td>Mostly resolved. The plan is in <code>lang/golang/passoneplan</code>, mutants go over as <code>lang.PassOneMutant</code>, and <code>lang/golang</code> doesn't import <code>mutation</code>. <code>mutation</code> still holds 7 private capability interfaces.</td>
+</tr>
+<tr>
+<td>12-07 Minor: capability interfaces grow one per Go-only feature</td>
+<td>Still growing: 29 in <code>lang</code>, 7 in <code>mutation</code>. Four of the 7 exist only to read selection back out of a wrapped adapter (Issue 1).</td>
+</tr>
+<tr>
+<td>12-07 Minor: the coverage-run decision lives twice in <code>result</code></td>
+<td>Unchanged (<code>AfterGreen</code> and <code>coverageResult</code>).</td>
+</tr>
+<tr>
+<td>12-05 Significant: "which package owns this file" in three places</td>
+<td>Unchanged. The Go-only rule <code>cov.Packages[p] == pkg</code> is now copied in <code>runsIn</code> and in <code>passOnePlan</code>, and only <code>runsIn</code> honours <code>lang.CrossTester</code>.</td>
+</tr>
+<tr>
+<td>12-05 Minor: an adapter may ignore its limit (PHP)</td>
+<td>Unchanged (#358 open).</td>
+</tr>
+</tbody>
+</table>
+<div class="issue">
+<h2>Issue: Test selection for a mutation run is rebuilt at every judging call site</h2>
+<p class="issue-meta"><strong>Integration</strong>: <code>internal/check/after.go</code>, <code>internal/added/of.go</code>, <code>internal/refactor</code> (<code>testOnlyRefactor</code>, <code>passingMutatorOf</code> for removal steps and <code>TestLastGreen</code>, the <code>refactor.go:250</code> set run, <code>lastGreen</code>) → <code>internal/mutation</code> (<code>TestsRunning</code>, <code>TestsRunningIn</code>, <code>RunningFuncUnits</code>/<code>runningUnitsIn</code>, <code>Running</code>, <code>Selecting</code>) → <code>mutation.Set</code>'s type assertions<br><strong>Severity</strong>: <span class="severity severity-critical">Critical</span></p>
+<h3>Knowledge Leakage</h3>
+<p>The rule "a mutant of function F runs against the tests that ran F, plus the tests the map doesn't know, at the limit of their times" is core business logic. It isn't owned by one function:</p>
+<ul>
+<li><strong>Two implementations of "units that ran F".</strong></li>
+<li><code>TestsRunningIn</code> (<code>selection.go</code>) reads the map's <code>RanBy</code>, runs <code>ChangedFuncs</code> on the pkg's production files, names tests by <code>TopTest</code>, and times only the selected tests.</li>
+<li><code>RunningFuncUnits</code>/<code>unitRunsFuncs</code> (<code>mutation.go</code>) does the same with different code. It names tests by <code>HasPrefix(name+"/")</code> and times them through <code>runningUnitsIn</code>.</li>
+<li><strong>Each caller chooses the mechanism.</strong></li>
+<li><code>check/after</code> and <code>testOnlyRefactor</code> pass a map they loaded (<code>TestsRunningIn</code>).</li>
+<li><code>added/of</code> and <code>refactor.go:250</code> let the selector load its own map (<code>TestsRunning</code>, <code>cov, _ :=</code>, problem dropped).</li>
+<li>Removal steps and <code>TestLastGreen</code> use <code>RunningFuncUnits</code> over passing units.</li>
+<li><code>lastGreen</code> still exists with plain <code>l</code>.</li>
+<li><strong>Selection is smuggled inside a <code>lang.Language</code>.</strong></li>
+<li><code>Selecting</code> → <code>running</code> wraps the adapter. <code>mutation.Set</code> then asks the wrapper for its state through private interfaces: <code>picking.resolve</code>, <code>selectedRun.SelectedRun</code>, <code>coveredRun.CoverageMap</code>, <code>listingMutator.Listing</code>.</li>
+<li>Whether the per-mutant covering plan (#1094, #1261) applies depends on whether the caller's wrapper happened to set <code>cov</code>. Only <code>TestsRunningIn</code> sets it (<code>rr.cov = cov</code>), so removal and last-green runs never get #1261's per-mutant selection.</li>
+<li><strong>Fallback is silent.</strong></li>
+<li><code>TestsRunningIn</code> returns plain <code>l</code> on <code>!ran</code>, <code>limit == 0</code>, or a failed map.</li>
+<li><code>passingMutatorOf</code> returns <code>nil</code> on no units.</li>
+<li>Plain <code>l</code> means <code>--todd-limit=0 --todd-run=</code>: every test of the package, timed whole. Nothing logs that the selection was lost.</li>
+</ul>
+<p>That is <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">functional coupling</a>, duplicated across <a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">package distance</a>. Inside <code>mutation</code> it is also <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">intrusive</a>: <code>Set</code> depends on the private fields of a wrapper built elsewhere.</p>
+<h3>Complexity Impact</h3>
+<p>To know what a check will run, a reader has to know four things at once: which judging path the transition picks (<code>ofWith</code>'s cases), which selector that path builds, whether that selector's map load can fail silently, and whether the resulting wrapper carries <code>cov</code>.</p>
+<p>Today's incidents show nobody could hold that in their head:
+- <strong>#1249 step 4 timed out because of the limit.</strong> A test known only by its subtests fell back to the 900 s limit (#1320).
+- <strong>#1273 step 1 timed out three times, each on a different path.</strong>
+  - Removal steps had per-dir selection only (#1319).
+  - <code>testOnlyRefactor</code>'s own map load failed silently (#1325).
+  - The red-tree route went through <code>lastGreen</code> with plain <code>l</code> (#1328).
+- <strong>The same silent fallback is still open</strong> in <code>added/of</code> and <code>refactor.go:250</code> (#1326).</p>
+<p>Each fix was correct and local, and each revealed the next path. That is the signature of <a href="https://coupling.dev/posts/core-concepts/complexity/">complexity</a>: the outcome of a change can't be predicted from the code in front of you.</p>
+<h3>Cascading Changes</h3>
+<ul>
+<li><strong>A new judging path</strong> (a new <code>ofWith</code> case or transition) must again pick a selector. It inherits the plain-<code>l</code> default unless its author knows the history above.</li>
+<li><strong>A change to the selection rule</strong> must be made twice and kept equal: subtests (#1320/#1322), packages (<code>CrossTester</code>), map staleness (#1324's "edited since the map" gap). Today #1320's subtest timing landed only in <code>runningUnitsIn</code>. <code>TestsRunningIn</code> times by <code>TopTest</code>, which already happens to agree.</li>
+<li><strong>A change to pass one's helper plan</strong> (#1094) only takes effect where a wrapper carries <code>cov</code>.</li>
+</ul>
+<h3>Recommended Improvement</h3>
+<p>Make selection one deep module in <code>mutation</code>, with an explicit <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">contract</a>:</p>
+<ul>
+<li><strong>One input type.</strong> Callers supply facts, not mechanism: the map they hold, the units that pass after the edit, the edited tests, and the timeout. For example <code>mutation.Selection{Map, Passing, Edited, Timeout}</code>.</li>
+<li><strong>One function.</strong> It yields, per package and function set, the tests, the limit, the per-mutant covering plan and a reason. It also yields an explicit <code>Whole{Reason}</code> when it can't select safely.</li>
+<li><strong>Delete the duplicate.</strong> <code>TestsRunning</code>, <code>RunningFuncUnits</code> and <code>passingMutatorOf</code> become thin adapters, then go. <code>TestsRunningIn</code>'s body becomes the one rule.</li>
+<li><strong>Selection becomes a value.</strong> <code>Set</code> takes it as a parameter, not as a wrapped <code>lang.Language</code>. The four private assertion interfaces go.</li>
+<li><strong>A fallback is an outcome.</strong> <code>Whole{Reason}</code> is logged as a <code>selection</code> metrics line. A test pins that no judging path reaches a mutation run with plain <code>l</code> unless a reason is recorded.</li>
+</ul>
+<p>Trade-off: a wide signature change across <code>refactor</code>, <code>added</code> and <code>check</code>. Do it expand–contract: add <code>Selection</code> beside the selectors, move the seven call sites one per step, then delete. The <a href="https://coupling.dev/posts/dimensions-of-coupling/distance/">distance</a> stays the same, but the shared knowledge drops from a rule to a data contract. That is the <a href="https://coupling.dev/posts/core-concepts/balance/">balanced</a> shape for a volatile area at package distance.</p>
+</div>
+<div class="issue">
+<h2>Issue: Every consumer checks the last green's map against its record itself</h2>
+<p class="issue-meta"><strong>Integration</strong>: <code>internal/base</code> (<code>Load</code> → <code>Record</code>, <code>Map</code> → raw <code>covcache.Cache</code>; <code>TestEdited</code> moves the record but not the map) → <code>internal/refactor/lastgreen.go</code> (<code>lastGreenMap</code>), <code>internal/refactor/refactor.go</code> (<code>unchangedSince</code>), <code>internal/check/removal.go</code>, <code>internal/base/touched.go</code><br><strong>Severity</strong>: <span class="severity severity-significant">Significant</span></p>
+<h3>Knowledge Leakage</h3>
+<p><code>base</code> owns an invariant: an allowed green production gate moves the record <em>and</em> the map, but a green test edit moves only the record (<code>TestEdited</code>: "an older map … only finds more stale units"). It doesn't own the consequence. Each consumer compares <code>m.Tree.Files</code>/<code>m.Tree.Tests</code> hashes against the record or <code>since</code> with its own rule:</p>
+<ul>
+<li><strong><code>unchangedSince</code></strong> (#1187): only production files the record lists must match, plus a per-test shape check for tests the current edit changes.</li>
+<li><strong><code>lastGreenMap</code></strong> (#1315, #1317): production files the map ran must match, plus a per-test shape check for every test file whose hash differs. Its known gap is a test file new since the map (#1318).</li>
+<li><strong><code>check/removal.go</code></strong> (#1297): one file's hash, to explain why the removal route wasn't taken.</li>
+<li><strong><code>base/touched.go</code>:</strong> its own hash walk.</li>
+</ul>
+<p>The "is this map still the record's?" rule is <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">functional</a> knowledge spread across three packages, while the invariant it depends on lives in a fourth.</p>
+<h3>Complexity Impact</h3>
+<p>Each consumer was written against the invariant as its author understood it at the time. <code>lastGreenMap</code> predates the test-edit record move and checked test files too. That produced the false <code>todd-error</code> that blocked #1249 (#1315), and fixing it opened a fail-open gap that roborev caught before merge. The two shape checks are similar but not equal. A reader can't tell from either one which differences are intended.</p>
+<h3>Cascading Changes</h3>
+<ul>
+<li><strong>A change to when the record or map moves</strong> (e.g. #1252's branch-aware last green) must be re-checked in every consumer.</li>
+<li><strong>A new consumer</strong> (#1318's new-file check, any future route that judges against the last green) writes a fifth comparison.</li>
+</ul>
+<h3>Recommended Improvement</h3>
+<p>Let <code>base</code> answer the question it owns. Add one query, e.g. <code>base.MapAtRecord(l, root) (cov, stale Stale, problem)</code>:
+- It returns the map with the production files moved through deletions, as <code>lastGreenMap</code> does now.
+- It names the tests whose shape the map lacks: changed since the map, or new.
+- It states the known gaps in one doc comment.</p>
+<p><code>lastGreenMap</code>, <code>unchangedSince</code> and the removal hint call it, and keep only their own policy (deny vs. explain). This reduces <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">strength</a> from duplicated functional rules to a <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">model</a> query, without moving any package. Small: three callers, one new function. #1318 is the natural first user.</p>
+</div>
+<div class="issue">
+<h2>Issue: The <code>Test/sub</code> unit-name hierarchy is parsed by hand in about 20 places</h2>
+<p class="issue-meta"><strong>Integration</strong>: <code>lang.Unit.Test</code> / <code>lang.UnitID[1]</code> → <code>internal/mutation</code> (<code>selection.go</code>, <code>mutation.go</code> ×3, <code>passoneplan.go</code>, <code>declarations.go</code>), <code>internal/covcache</code> (×4), <code>internal/runner</code> (<code>dirty.go</code>, <code>run.go</code>), <code>internal/refactor</code> (×2), <code>internal/added</code>, <code>internal/check/testedit.go</code><br><strong>Severity</strong>: <span class="severity severity-significant">Significant</span></p>
+<h3>Knowledge Leakage</h3>
+<p>That a unit named <code>A/b</code> is part of test <code>A</code> is Go's <code>go test</code> naming (test2json). It reaches core as a bare string. Core applies it in three idioms:
+- <code>lang.TopTest(u.Test)</code>;
+- <code>strings.Cut(u.Test, "/")</code> (<code>passoneplan.go</code>);
+- <code>u.Test == name || strings.HasPrefix(u.Test, name+"/")</code> (<code>runningUnitsIn</code>, <code>RunningFuncUnits</code>, <code>runner/dirty.go</code>, <code>runner/run.go</code>, <code>covcache.go:729</code>).</p>
+<p>This is <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">model coupling</a> whose rule isn't in the model: <code>lang</code> exports <code>TopTest</code> and nothing for "is unit u this test or under it".</p>
+<h3>Complexity Impact</h3>
+<p>Each site decides for itself whether a parent counts its subtests, whether a subtest counts as its parent, and whether <code>/</code> or <code>"/"</code>-plus-prefix is the test. Today's and yesterday's bugs are all this rule applied differently:
+- <strong>#1279:</strong> a broken subtest wasn't attributed to its top-level test.
+- <strong>#1283/#1306:</strong> <code>TopTest</code> at every split.
+- <strong>#1320:</strong> a test known only by its subtests counted as untimed.
+- <strong>#1322:</strong> a test that couldn't tell <code>test_a/x</code> from <code>test_ab</code>.</p>
+<h3>Cascading Changes</h3>
+<ul>
+<li><strong>Data-set naming:</strong> any change to how the Go adapter names units (#1290/#1309 already changed the <code>-run</code> side) needs a sweep of these sites.</li>
+<li><strong>A second adapter with hierarchy:</strong> PHP data providers (<code>Class::test with data set #n</code>) would need a second convention added at each site, or would quietly not match.</li>
+</ul>
+<h3>Recommended Improvement</h3>
+<p>Put the rule in the model. Add methods on <code>lang.UnitID</code> / <code>lang.Unit</code>: <code>Top()</code>, <code>Under(test string) bool</code> (the test itself or a subtest of it), and <code>Parent()</code>. Let an adapter override the separator through a small <code>lang</code> capability only if a second adapter ever needs it. Move the ~20 sites to the methods one package at a time (gopls can't do it mechanically, so these are guarded edits), then make <code>TopTest</code> a wrapper or remove it. The strength stays <a href="https://coupling.dev/posts/dimensions-of-coupling/integration-strength/">model</a>, but the rule becomes explicit and single-sourced, which the <a href="https://coupling.dev/posts/core-concepts/balance/">balance rule</a> asks for at this distance and volatility.</p>
+</div>
+<h2>Suggested order</h2>
+<ol>
+<li><strong>Issue 1</strong> (#1330) first, expand–contract. It sits on the path where checks are slowest. After #1326, the next missed path will be another 29-minute timeout. Its first step can be #1326 itself, done as "log the fallback": make <code>Whole{Reason}</code> visible before refactoring the selectors.</li>
+<li><strong>Issue 3</strong> (#1332) next. Most of its sites are inside the selection code Issue 1 touches anyway.</li>
+<li><strong>Issue 2</strong> (#1331) with #1318.</li>
+</ol>
+<div class="footer">This analysis was performed using the <a href="https://coupling.dev">Balanced Coupling</a> model by <a href="https://vladikk.com">Vlad Khononov</a>.</div>
+</div>
+
+<script>
+  function getDefaultTheme() {
+    const hour = new Date().getHours();
+    return (hour >= 7 && hour < 19) ? 'light' : 'dark';
+  }
+
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('modularity-review-theme', theme);
+    document.getElementById('theme-icon').textContent = theme === 'light' ? '☾' : '☀';
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme');
+    setTheme(current === 'light' ? 'dark' : 'light');
+  }
+
+  const saved = localStorage.getItem('modularity-review-theme');
+  setTheme(saved || getDefaultTheme());
+</script>
+</body>
+</html>
