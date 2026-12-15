@@ -133,6 +133,20 @@ func oneBuildViewed(root, pkg string, plan []mutant, build func(overlay, out str
 
 // oneBuildViewedTyped is oneBuildViewed with typeOf in place of typeInfo.
 func oneBuildViewedTyped(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int, typeOf func(root, pkg string) (*typed, error)) (map[int]fallbackKind, string, int) {
+	// The builds and the views type each package once (roborev 686).
+	typedBy := map[string]struct {
+		ti  *typed
+		err error
+	}{}
+	typeEach := typeOf
+	typeOf = func(root, dir string) (*typed, error) {
+		r, seen := typedBy[dir]
+		if !seen {
+			r.ti, r.err = typeEach(root, dir)
+			typedBy[dir] = r
+		}
+		return r.ti, r.err
+	}
 	fell, out := oneBuildVettedTyped(root, pkg, plan, build, vet, typeOf)
 	if out != "" { // every mutant builds on its own anyway
 		return fell, out, 0
