@@ -967,14 +967,8 @@ func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lan
 					continue
 				}
 				known = true
-				for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
-					if filepath.Dir(f) == pkg { // not another dir's function of the same name
-						src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
-						names, _ := l.ChangedFuncs(src, lines)
-						if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: the whole package
-							runs = true
-						}
-					}
+				if unitRunsFuncs(l, root, pkg, funcs, u) {
+					runs = true
 				}
 			}
 			if !known || runs {
@@ -983,6 +977,21 @@ func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lan
 		}
 		return runningUnitsIn(l, ran, cov, limit, pkg)
 	})
+}
+
+// unitRunsFuncs reports whether the map's unit u ran a line of one of funcs
+// in pkg's own sources under root.
+func unitRunsFuncs(l lang.Language, root, pkg string, funcs []string, u lang.Unit) bool {
+	for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+		if filepath.Dir(f) == pkg { // not another dir's function of the same name
+			src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
+			names, _ := l.ChangedFuncs(src, lines)
+			if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: the whole package
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // runningUnitsIn is RunningFuncUnits' mutation run of package dir pkg, with
