@@ -53,7 +53,7 @@ func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) s
 	fell, failed := oneBuildFell(root, pkg, plan, build)
 	switched := map[int]bool{}
 	for _, m := range plan {
-		if _, ok := fell[m.N]; !ok {
+		if _, fellBack := fell[m.N]; !fellBack {
 			switched[m.N] = true
 		}
 	}
