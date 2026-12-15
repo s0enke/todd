@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -148,18 +149,16 @@ func matching(argv, funcs []string) []string {
 }
 
 // testsFlags are mutagoRun's flags to run only tests against each mutant,
-// each run stopped after limit. The names go through levelPattern, quoted
-// and a group per level, as go test splits -run at "/" (#1289).
+// each run stopped after limit. Each name is quoted whole in the one group
+// (#1289): a data set's name there matches no top-level test, so it runs
+// nothing, as before; cut to its parent it would run the parent's other
+// data sets, failing ones too (roborev 713). None select no test.
 func testsFlags(tests []string, limit time.Duration) []string {
-	var levels [][]string
+	var quoted []string
 	for _, t := range tests {
-		levels = append(levels, strings.Split(t, "/"))
+		quoted = append(quoted, regexp.QuoteMeta(t))
 	}
-	run := "^()$" // none: no test
-	if len(levels) > 0 {
-		run = levelPattern(levels)
-	}
-	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=" + run}
+	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=^(" + strings.Join(quoted, "|") + ")$"}
 }
 
 // MutantList lists the mutants Mutation would run, without running tests:
