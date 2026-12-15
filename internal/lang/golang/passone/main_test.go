@@ -260,7 +260,7 @@ func TestRunTypeCheckRemoved(t *testing.T) {
 		oneBuild: func(p []mutant, _ string) (map[int]bool, bool) {
 			for _, m := range p {
 				if m.N == 1 {
-					t.Error("oneBuild got the removed mutant 1; want it filtered out")
+					t.Error("the one build got the removed mutant 1; want it filtered out")
 				}
 			}
 			return map[int]bool{2: true}, false

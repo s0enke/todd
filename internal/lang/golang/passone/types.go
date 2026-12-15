@@ -46,8 +46,8 @@ func typedOf(pl *pkgList) *typed {
 	}
 	info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
 	conf := types.Config{Importer: exportImporter(fset, pl.exports), Error: func(error) {}}
-	tpkg, _ := conf.Check(pl.importPath, fset, files, info)
-	return &typed{info: info, fset: fset, files: files, pkg: tpkg}
+	checked, _ := conf.Check(pl.importPath, fset, files, info)
+	return &typed{info: info, fset: fset, files: files, pkg: checked}
 }
 
 // exprType classifies the mutation site node into the type a typed closure must
@@ -58,7 +58,8 @@ func typedOf(pl *pkgList) *typed {
 // operand of a constant expression that must keep folding, a constant key of a
 // composite literal or a constant case value (an index must be constant, a
 // duplicate map key or case must stay a compile error), a constant operand Go
-// checks at compile time (checkedOperand), and a type with no name in scope. parent is node's parent in the file, for the constant check.
+// checks at compile time (checkedOperand), and a type with no name in scope.
+// parent is node's parent in the file, for the constant check.
 func (t *typed) exprType(file *ast.File, node ast.Expr, parent ast.Node) (string, string) {
 	tv, ok := t.info.Types[node]
 	if !ok {
