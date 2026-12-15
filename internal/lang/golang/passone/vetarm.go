@@ -19,7 +19,12 @@ import (
 // mutant whose arm holds one falls back to its own build, as "vet finding";
 // the one build runs again without it.
 func oneBuildVetted(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int) (map[int]fallbackKind, string) {
-	fell, out := oneBuildOut(root, pkg, plan, build)
+	return oneBuildVettedTyped(root, pkg, plan, build, vet, typeInfo)
+}
+
+// oneBuildVettedTyped is oneBuildVetted with typeOf in place of typeInfo.
+func oneBuildVettedTyped(root, pkg string, plan []mutant, build func(overlay, out string) string, vet func(overlay string) map[string][]int, typeOf func(root, pkg string) (*typed, error)) (map[int]fallbackKind, string) {
+	fell, out := oneBuildOutTyped(root, pkg, plan, build, typeOf)
 	if out == "" {
 		return fell, out
 	}
@@ -41,7 +46,7 @@ func oneBuildVetted(root, pkg string, plan []mutant, build func(overlay, out str
 			rest = append(rest, m)
 		}
 	}
-	fell, out = oneBuildOut(root, pkg, rest, build)
+	fell, out = oneBuildOutTyped(root, pkg, rest, build, typeOf)
 	for n := range vetted {
 		fell[n] = "vet finding"
 	}
