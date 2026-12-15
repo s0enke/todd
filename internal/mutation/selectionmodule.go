@@ -90,11 +90,14 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			chosen = append(chosen, u)
 		}
 	}
-	limit := runner.UnitsLimit(s.c, chosen).UnitTimeout
+	limit := runner.UnitsLimit(s.c, chosen).UnitTimeout // 0: a chosen unit has no time
 	for name := range tests {
-		if !timed[name] { // one the edit adds: never shorter than the package's limit or the timeout (a cut-short mutant counts as detected)
-			limit = max(runner.UnitsLimit(s.c, units).UnitTimeout, s.c.TestTimeout)
+		if !timed[name] { // one the edit adds
+			limit = 0
 		}
+	}
+	if limit == 0 { // never shorter than the package's limit or the timeout: a cut-short mutant counts as detected
+		limit = max(runner.UnitsLimit(s.c, units).UnitTimeout, s.c.TestTimeout)
 	}
 	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: limit}
 }
