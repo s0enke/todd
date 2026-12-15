@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -61,8 +60,7 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 			}
 			names, _ := l.ChangedFuncs(src, lines)
 			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
-				top, _, _ := strings.Cut(u.Test, "/")
-				tests[top], ran = true, true
+				tests[lang.TopTest(u.Test)], ran = true, true
 			}
 		}
 	}
@@ -72,7 +70,7 @@ func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root
 	var selected []lang.Unit
 	timed := map[string]bool{}
 	for _, u := range units {
-		top, _, _ := strings.Cut(u.Test, "/")
+		top := lang.TopTest(u.Test)
 		timed[top] = true
 		if tests[top] {
 			selected = append(selected, u)

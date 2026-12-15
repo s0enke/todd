@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -49,8 +48,7 @@ func DeclarationMutants(l lang.Language, c runner.Config, root string, cov lang.
 	reached, held := map[lang.Line]bool{}, map[string]bool{}
 	for _, line := range lines {
 		if slices.ContainsFunc(covering[line], func(u lang.Unit) bool {
-			top, _, _ := strings.Cut(u.Test, "/")
-			return u.Package == pkg && slices.Contains(tests, top)
+			return u.Package == pkg && slices.Contains(tests, lang.TopTest(u.Test))
 		}) {
 			reached[line], held[of[line]] = true, true
 		}

@@ -4,7 +4,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -15,8 +14,7 @@ import (
 func RanBy(units []lang.Unit, pkg string, tests []string) map[string]map[int]bool {
 	out := map[string]map[int]bool{}
 	for _, u := range units {
-		top, _, _ := strings.Cut(u.Test, "/")
-		if u.Package != pkg || tests != nil && !slices.Contains(tests, top) {
+		if u.Package != pkg || tests != nil && !slices.Contains(tests, lang.TopTest(u.Test)) {
 			continue
 		}
 		for _, b := range u.Ran {
@@ -38,7 +36,7 @@ func RanBy(units []lang.Unit, pkg string, tests []string) map[string]map[int]boo
 func Reaching(units []lang.Unit, pkg, file string, lines map[int]bool) []string {
 	var out []string
 	for _, u := range units {
-		top, _, _ := strings.Cut(u.Test, "/")
+		top := lang.TopTest(u.Test)
 		for _, b := range u.Ran {
 			if u.Package == pkg && filepath.Clean(b.File) == filepath.Clean(file) && lines[b.From] && !slices.Contains(out, top) {
 				out = append(out, top)

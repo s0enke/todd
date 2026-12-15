@@ -248,7 +248,7 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	known := map[lang.UnitID]bool{}
 	for _, u := range c.Map.Units {
 		known[lang.UnitID{u.Package, u.Test}] = true
-		if test, _, _ := strings.Cut(u.Test, "/"); test != u.Test && tests[lang.UnitID{u.Package, test}] {
+		if test := lang.TopTest(u.Test); test != u.Test && tests[lang.UnitID{u.Package, test}] {
 			continue // a data set: its changed test re-runs it (#156)
 		}
 		switch {
