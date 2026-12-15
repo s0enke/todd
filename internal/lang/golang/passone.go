@@ -142,14 +142,17 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 // report omits the fields, so a wrapper-path report reads as the zero stats.
 func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	var r struct {
-		Reruns                  int      `json:"reruns"`
-		OwnBuilds               int      `json:"ownBuilds"`
-		WholeFallback           bool     `json:"wholeFallback"`
-		WholeFallbackOutput     []string `json:"wholeFallbackOutput"`
-		TypeCheckRemoved        int      `json:"typeCheckRemoved"`
-		TypeCheckRemovedMutants []entry  `json:"typeCheckRemovedMutants"`
-		TypeCheckMs             int64    `json:"typeCheckMs"`
-		TypeCheckProblem        string   `json:"typeCheckProblem"`
+		Reruns                  int            `json:"reruns"`
+		OwnBuilds               int            `json:"ownBuilds"`
+		WholeFallback           bool           `json:"wholeFallback"`
+		WholeFallbackOutput     []string       `json:"wholeFallbackOutput"`
+		TypeCheckRemoved        int            `json:"typeCheckRemoved"`
+		TypeCheckRemovedMutants []entry        `json:"typeCheckRemovedMutants"`
+		TypeCheckMs             int64          `json:"typeCheckMs"`
+		TypeCheckProblem        string         `json:"typeCheckProblem"`
+		VetViews                int            `json:"vetViews"`
+		VetMs                   int64          `json:"vetMs"`
+		VetFindings             map[string]int `json:"vetFindings"`
 		OwnBuildMutants         []struct {
 			Entry entry  `json:"entry"`
 			Kind  string `json:"kind"`
@@ -169,6 +172,7 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		Reruns: r.Reruns, OwnBuilds: r.OwnBuilds, WholeFallback: r.WholeFallback,
 		TypeCheckRemoved: r.TypeCheckRemoved, TypeCheckRemovedMutants: removed, TypeCheckMs: r.TypeCheckMs,
 		TypeCheckProblem: r.TypeCheckProblem, OwnBuildMutants: own, WholeFallbackOutput: r.WholeFallbackOutput,
+		VetViews: r.VetViews, VetMs: r.VetMs, VetFindings: r.VetFindings,
 	}
 }
 

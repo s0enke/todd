@@ -383,7 +383,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 // run's wall time. It returns the stats it logged.
 func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) lang.PassOneStats {
 	s := po.PassOneStats(b)
-	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem)
+	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem, "vetViews", s.VetViews, "vetMs", s.VetMs, "vetFindings", s.VetFindings)
 	if s.WholeFallback {
 		c.LogLine("pass 1 whole fallback", "package", pkg, "output", strings.Join(s.WholeFallbackOutput, "\n"))
 	}

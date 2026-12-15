@@ -74,6 +74,15 @@ type report struct {
 	// not list), so todd logs the error on the pass 1 stats line rather than the
 	// check silently removing none (#1119). mutago omits it.
 	TypeCheckProblem string `json:"typeCheckProblem,omitempty"`
+	// VetViews is how many vet views of a one build that compiled the helper
+	// vetted (#1276), and VetMs the wall time of all its vet runs: the views'
+	// and, when the one build failed, the failed build's (#1272). todd logs
+	// both. mutago omits them.
+	VetViews int   `json:"vetViews,omitempty"`
+	VetMs    int64 `json:"vetMs,omitempty"`
+	// VetFindings counts those vet runs' findings in switched files by
+	// analyzer (#1276); todd logs it. mutago omits it.
+	VetFindings map[string]int `json:"vetFindings,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -114,7 +123,13 @@ type runner struct {
 	// oneBuildOutput is oneBuildKinds with the build's output, empty when it
 	// built (#1266).
 	oneBuildOutput func(plan []mutant, pkg string) (fell map[int]fallbackKind, output string)
-	switched       func(m mutant, pkg string) string
+	// vetStats is how many vet views the one build's vet ran on and the wall
+	// time of all its vet runs (#1276); nil vetted none.
+	vetStats func() (views int, ms int64)
+	// vetFindings is those vet runs' findings by analyzer (#1276); nil
+	// counted none.
+	vetFindings func() map[string]int
+	switched    func(m mutant, pkg string) string
 }
 
 // ownBuild is a mutant that fell back to its own build, by its listing entry
@@ -249,6 +264,12 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	rep.TypeCheckRemoved = len(removed)
 	rep.TypeCheckMs = typeCheckMs
 	rep.TypeCheckProblem = typeCheckProblem
+	if rr.vetStats != nil {
+		rep.VetViews, rep.VetMs = rr.vetStats()
+	}
+	if rr.vetFindings != nil {
+		rep.VetFindings = rr.vetFindings()
+	}
 	// The removed mutants' listing entries, in plan order, so todd logs each by
 	// its file, line and mutator (#1119).
 	for _, m := range plan {
@@ -392,6 +413,9 @@ func realBaseline(pkg string) string {
 // package, and a per-mutant build from its overlay (under root) then a run of
 // the built binary under the mutant's limit.
 func realRunner(root string) runner {
+	var views int
+	var vetMs int64
+	analyzers := map[string]int{}
 	return runner{
 		baseline: func(pkg string) string { return realBaseline(pkg) },
 		mutant: func(m mutant, _ entry, pkg string) string {
@@ -410,12 +434,16 @@ func realRunner(root string) runner {
 			return typeCheck(root, pkg, plan)
 		},
 		oneBuildOutput: func(plan []mutant, pkg string) (map[int]fallbackKind, string) {
-			return oneBuildVetted(root, pkg, plan, func(overlay, out string) string {
+			fell, out, k := oneBuildViewed(root, pkg, plan, func(overlay, out string) string {
 				return build(pkg, overlay, out)
-			}, func(overlay string) map[string][]int {
-				return vetLines(pkg, overlay)
-			})
+			}, timedVet(countedVet(func(overlay string) map[string][]vetFinding {
+				return vetFindings(pkg, overlay)
+			}, analyzers), &vetMs))
+			views = k
+			return fell, out
 		},
+		vetStats:    func() (int, int64) { return views, vetMs },
+		vetFindings: func() map[string]int { return analyzers },
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
 			return switchedRun(filepath.Join(root, pkg), bin, m, runBin)
