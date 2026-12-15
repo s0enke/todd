@@ -140,3 +140,13 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 	}
 	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: limit}
 }
+
+// Mutator is s's language for Set's mutation runs (#1330): each package's
+// run is For's choice, carrying the map for pass one's per-mutant plan
+// (#1094).
+func (s Selection) Mutator() lang.Language {
+	return Selecting(s.l, func(pkg string, funcs []string) lang.Language {
+		c := s.For(pkg, funcs)
+		return running{Language: s.l, t: s.l.(lang.TestsMutator), tests: c.Tests, limit: c.Limit, cov: s.f.Map}
+	})
+}
