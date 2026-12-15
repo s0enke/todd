@@ -148,9 +148,14 @@ func matching(argv, funcs []string) []string {
 }
 
 // testsFlags are mutagoRun's flags to run only tests against each mutant,
-// each run stopped after limit.
+// each run stopped after limit. The names go through levelPattern, quoted
+// and a group per level, as go test splits -run at "/" (#1289).
 func testsFlags(tests []string, limit time.Duration) []string {
-	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=^(" + strings.Join(tests, "|") + ")$"}
+	var levels [][]string
+	for _, t := range tests {
+		levels = append(levels, strings.Split(t, "/"))
+	}
+	return []string{fmt.Sprintf("--todd-limit=%d", int(limit.Seconds())), "--todd-run=" + levelPattern(levels)}
 }
 
 // MutantList lists the mutants Mutation would run, without running tests:
