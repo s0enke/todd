@@ -214,7 +214,7 @@ func viewsOf(orig []byte, mutants []mutantOverlay, typer exprTyper) []view {
 	file, _ := parser.ParseFile(fset, "x.go", orig, 0)
 	var sites []*site
 	for _, m := range mutants {
-		if s, reason := siteOfTyped(m.n, orig, m.overlay, file, fset, typer); reason == "" {
+		if s, reason := siteOf(m.n, orig, m.overlay, file, fset, typer); reason == "" {
 			sites = append(sites, s)
 		}
 	}

@@ -464,7 +464,7 @@ func TestSiteOf(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, fset := parseFile(t, tc.orig)
-			got, reason := siteOfTyped(tc.n, []byte(tc.orig), []byte(tc.mut), file, fset, nil)
+			got, reason := siteOf(tc.n, []byte(tc.orig), []byte(tc.mut), file, fset, nil)
 			if reason != tc.reason {
 				t.Errorf("reason = %q, want %q", reason, tc.reason)
 			}

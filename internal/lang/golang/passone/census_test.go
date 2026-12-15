@@ -190,7 +190,7 @@ type overlap struct {
 // overlapping are the sites keep drops in a file, each shaped by the kept
 // sites it overlaps: "<kind> around <kinds>" when it holds them all, or
 // "<kind> partly over a kept site" (#1251). The sites and the drop come from
-// the planner's own siteOfTyped and keep.
+// the planner's own siteOf and keep.
 func overlapping(orig []byte, ovs []mutantOverlay, typer exprTyper) []overlap {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "x.go", orig, 0)
@@ -199,7 +199,7 @@ func overlapping(orig []byte, ovs []mutantOverlay, typer exprTyper) []overlap {
 	}
 	var sites []*site
 	for _, o := range ovs {
-		if s, reason := siteOfTyped(o.n, orig, o.overlay, file, fset, typer); reason == "" {
+		if s, reason := siteOf(o.n, orig, o.overlay, file, fset, typer); reason == "" {
 			sites = append(sites, s)
 		}
 	}
@@ -238,7 +238,7 @@ func samePlace(orig []byte, ovs []mutantOverlay, typer exprTyper) int {
 	}
 	var sites []*site
 	for _, o := range ovs {
-		if s, reason := siteOfTyped(o.n, orig, o.overlay, file, fset, typer); reason == "" {
+		if s, reason := siteOf(o.n, orig, o.overlay, file, fset, typer); reason == "" {
 			sites = append(sites, s)
 		}
 	}
