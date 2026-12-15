@@ -89,7 +89,7 @@ func TestLastGreen(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := lastGreen(tc.l, headConfig(), root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
+			got := lastGreenOf(tc.l, tc.l, headConfig(), root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

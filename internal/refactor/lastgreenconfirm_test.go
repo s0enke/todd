@@ -66,7 +66,7 @@ func TestLastGreenConfirmsPassOneKillsAlone(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 
-	got := lastGreen(lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
+	got := lastGreenOf(lastGreenKiller{}, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want a refactor allow: no run alone repeats pass one's kill", got)

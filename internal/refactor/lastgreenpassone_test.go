@@ -74,7 +74,7 @@ func TestLastGreenTakesPassOne(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 
-	lastGreen(l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
+	lastGreenOf(l, l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
 
 	if *l.runs == 0 {
 		t.Error("no pass-one run at the last green; want the moved-back mutants through pass one")
