@@ -20,19 +20,15 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 )
 
-// lastGreen judges the test edit of file to content that ends a removal on
+// lastGreenOf judges the test edit of file to content that ends a removal on
 // a tree that doesn't build (#1026) against the last green, as spec #999
 // says, not against the tree before the edit: the last green's map, moved
 // through the removal, names the remaining lines the edited tests ran
 // there. A mutant on one of them that the tests after the edit miss, in
 // its package and then in all (pass two), is lost if the tests that ran
-// it at the last green detect it there (#1028).
-func lastGreen(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	return lastGreenOf(l, l, c, root, file, content)
-}
-
-// lastGreenOf is lastGreen with mutator's mutation runs, e.g. of only the
-// tests that pass after the edit (#1028): a broken test fails on every
+// it at the last green detect it there (#1028). Its mutation runs are
+// mutator's, e.g. of only the tests that pass after the edit: a broken
+// test fails on every
 // mutant, so it would seem to detect them all. No mutator: no test passes
 // after the edit, so none detects a mutant of the code the deleted tests
 // ran.
