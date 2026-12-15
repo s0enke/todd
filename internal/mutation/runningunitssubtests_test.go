@@ -26,6 +26,7 @@ func TestRunningUnitsTimesATestByItsSubtests(t *testing.T) {
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_a/x", Elapsed: time.Second},
 		{Package: ".", Test: "test_a/y", Elapsed: 2 * time.Second},
+		{Package: ".", Test: "test_ab", Elapsed: time.Minute},
 	}}
 	var limit time.Duration
 	l := RunningUnits(subtestsSeen{limit: &limit}, []lang.UnitID{{".", "test_a"}}, cov, 15*time.Minute)
