@@ -276,6 +276,10 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		} else {
 			verdicts[i] = v
 		}
+		if rr.progress != nil {
+			buildMs, testMs := rr.split()
+			rr.progress(map[string]any{"event": "rerun", "done": reruns, "buildMs": buildMs, "testMs": testMs})
+		}
 	}
 	rep := assemble(plan, byID, verdicts)
 	rep.Reruns = reruns
