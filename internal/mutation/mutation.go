@@ -969,9 +969,12 @@ func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, li
 // plus the units the map does not know (#1319).
 func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
 	return Selecting(l, func(pkg string, funcs []string) lang.Language {
+		if funcs == nil {
+			return runningUnitsIn(l, units, cov, limit, pkg) // the whole package: every unit
+		}
 		var ran []lang.UnitID
 		for _, id := range units {
-			known, runs := false, funcs == nil // the whole package: every unit
+			known, runs := false, false
 			for _, u := range cov.Units {
 				if u.Test != id[1] && !strings.HasPrefix(u.Test, id[1]+"/") { // or its subtests'
 					continue
