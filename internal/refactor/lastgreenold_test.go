@@ -46,7 +46,7 @@ func TestLastGreenComparesLastGreenFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := lastGreen(toy.Toy{}, headConfig(), root, "round_test.toy", weakened)
+	got := lastGreenOf(toy.Toy{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)
