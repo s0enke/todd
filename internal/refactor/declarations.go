@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -45,9 +46,11 @@ func declarationsIn(l lang.Language, c runner.Config, root, file, content string
 		answer = "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"
 	}
 	missed, was = map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
-	hit, caughtAfter := mutation.Caught(l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
+	start := time.Now()
+	hit, settled, caughtAfter := mutation.CaughtSettled(l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
 		return covering[lines[slices.Index(decls, m)]] // none: no run, missed
 	})
+	c.LogLine("declarations", "mutants", len(decls), "settled", settled, "runs", len(decls)-settled, "ms", time.Since(start).Milliseconds())
 	for i, m := range decls[:len(hit)] { // none on a problem
 		if !hit[i] {
 			missed[m] = true
