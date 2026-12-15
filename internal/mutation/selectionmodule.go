@@ -31,7 +31,9 @@ type Selection struct {
 }
 
 // Choice is a selection's answer for a package's functions: the tests to
-// run, or the whole package and why.
+// run and their limit, or the whole package and why. With Whole set, nil
+// Tests is every test of the package; with Passing given, Tests is never
+// nil there: the package's passing units, and empty runs no test (#1028).
 type Choice struct {
 	Tests []string
 	Limit time.Duration
@@ -95,6 +97,9 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 	}
 	if !ran { // with the passing units given, the whole package is only its passing ones: a failing test detects every mutant
 		var whole []string
+		if s.f.Passing != nil {
+			whole = []string{} // none passes: no test, not every test
+		}
 		for _, id := range s.f.Passing {
 			if _, mapped := s.f.Map.Packages[id[0]]; !mapped || runs(id[0]) {
 				whole = append(whole, id[1])
