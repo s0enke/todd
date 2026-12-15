@@ -123,11 +123,16 @@ func oneBuildTyped(root, pkg string, plan []mutant, build func(overlay, out stri
 // oneBuildOut is oneBuildFell with the build's own output in place of the
 // failed flag (#1266): empty when the one build compiled.
 func oneBuildOut(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]fallbackKind, string) {
+	return oneBuildOutTyped(root, pkg, plan, build, typeInfo)
+}
+
+// oneBuildOutTyped is oneBuildOut with typeOf in place of typeInfo.
+func oneBuildOutTyped(root, pkg string, plan []mutant, build func(overlay, out string) string, typeOf func(root, pkg string) (*typed, error)) (map[int]fallbackKind, string) {
 	var output string
-	fell, _ := oneBuildFell(root, pkg, plan, func(overlay, out string) string {
+	fell, _ := oneBuildTyped(root, pkg, plan, func(overlay, out string) string {
 		output = build(overlay, out)
 		return output
-	})
+	}, typeOf)
 	return fell, output
 }
 
