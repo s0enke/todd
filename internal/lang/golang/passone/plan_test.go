@@ -338,7 +338,7 @@ func TestClassify(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, _ := parseFile(t, tc.file)
-			kind, typ, reason := classifyTyped(file, tc.node(file), tc.mutated, nil)
+			kind, typ, reason := classify(file, tc.node(file), tc.mutated, nil)
 			if kind != tc.kind || typ != tc.typ || reason != tc.reason {
 				t.Errorf("classify = %q, %q, %q; want %q, %q, %q", kind, typ, reason, tc.kind, tc.typ, tc.reason)
 			}
