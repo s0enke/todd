@@ -60,10 +60,18 @@ func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) s
 	return switched, failed
 }
 
-// oneBuildFell is oneBuild with the kind of each mutant that fell back
-// (#1165) in place of the switched set: the planner's reason, or "no overlay
-// replace" for a mutant whose overlay replaces no file, so the planner never
-// saw it.
+// oneBuildFell switches the plan's mutants into the package and builds it
+// once (#1118). Each mutant's overlay (the file's source with its diff
+// applied) is read and grouped by the file it mutates; switchFile folds the
+// switchable ones into that file and reports the rest as fallbacks. A
+// toddMutant variable is added to each mutated file's package so a run can
+// select a mutant by TODD_MUTANT; the built package pkg may be another, whose
+// tests import it (#1148). The build runs once over the combined overlay; a
+// non-empty build output is a failed one build, so every mutant falls back to
+// its own build. The returned map is the kind of each mutant that fell back
+// (#1165): the planner's reason, or "no overlay replace" for a mutant whose
+// overlay replaces no file, so the planner never saw it. build is injected so
+// a test fakes it.
 func oneBuildFell(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]fallbackKind, bool) {
 	return oneBuildTyped(root, pkg, plan, build, typeInfo)
 }
