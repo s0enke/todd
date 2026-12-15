@@ -63,13 +63,13 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			if filepath.Dir(f) != pkg || s.l.Classify(f) != lang.Production {
 				continue
 			}
-			src, _ := os.ReadFile(filepath.Join(s.root, f)) // unreadable: no function ran
+			src, _ := os.ReadFile(filepath.Join(s.root, f)) // unreadable: it names no function, so the unit is chosen
 			// The map is of root's tree with file's edit (#620): file's lines are content's, not the disk's.
 			if f == filepath.Clean(s.f.File) {
 				src = []byte(s.f.Content)
 			}
 			names, _ := s.l.ChangedFuncs(src, lines)
-			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
+			if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: lines outside every function, which funcs may read
 				tests[lang.TopTest(u.Test)], ran = true, true
 			}
 		}
