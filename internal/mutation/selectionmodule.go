@@ -52,6 +52,7 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			tests[name] = true
 		}
 	}
+	ran := false
 	for _, u := range s.f.Map.Units {
 		if !runs(u.Package) {
 			continue
@@ -67,9 +68,12 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			}
 			names, _ := s.l.ChangedFuncs(src, lines)
 			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
-				tests[lang.TopTest(u.Test)] = true
+				tests[lang.TopTest(u.Test)], ran = true, true
 			}
 		}
+	}
+	if !ran {
+		return Choice{Whole: "no unit ran funcs"}
 	}
 	return Choice{Tests: slices.Sorted(maps.Keys(tests))}
 }
