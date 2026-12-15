@@ -141,6 +141,12 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go"}, ".todd-passone/report.json"
 }
 
+// ProgressFile is where the helper writes its progress lines as it runs
+// (#1344); todd logs them after the run, whether it ended or was cut off.
+func (passOne) ProgressFile() string {
+	return ".todd-passone/progress.jsonl"
+}
+
 // PassOneStats reads the helper report's per-package counts (#1092, #1118,
 // #1119): the reruns, own-build fallbacks, whole-package fallback and
 // type-check removals the helper recorded, each removal named through the
