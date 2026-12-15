@@ -984,7 +984,7 @@ func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lan
 					if filepath.Dir(f) == pkg { // not another dir's function of the same name
 						src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
 						names, _ := l.ChangedFuncs(src, lines)
-						if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
+						if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: the whole package
 							runs = true
 						}
 					}
