@@ -51,13 +51,13 @@ func patternRun(dir, bin string, env []string, m mutant, run func(dir string, li
 // mutants the build folded in; build is injected so a test fakes it.
 func oneBuild(root, pkg string, plan []mutant, build func(overlay, out string) string) (map[int]bool, bool) {
 	fell, failed := oneBuildFell(root, pkg, plan, build)
-	switched := map[int]bool{}
+	folded := map[int]bool{}
 	for _, m := range plan {
 		if _, fellBack := fell[m.N]; !fellBack {
-			switched[m.N] = true
+			folded[m.N] = true
 		}
 	}
-	return switched, failed
+	return folded, failed
 }
 
 // oneBuildFell switches the plan's mutants into the package and builds it
