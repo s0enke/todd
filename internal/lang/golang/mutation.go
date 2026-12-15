@@ -87,7 +87,7 @@ EOF
 		for f in "$dir"/*.go; do
 			case $f in *_test.go) continue ;; esac
 			[ -e "$f" ] || break
-			MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" "$run" >&2
+			MUTATE_ORIGINAL=$f MUTATE_CHANGED=$f sh .todd-exec.sh "$limit" "$dir" $run >&2
 			[ $? = 1 ] || { echo "todd: the mutation wrapper fails on the unmutated tests of $dir" >&2; exit 3; }
 			break
 		done
