@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -32,6 +33,7 @@ type Selection struct {
 // run, or the whole package and why.
 type Choice struct {
 	Tests []string
+	Limit time.Duration
 	Whole string
 }
 
@@ -75,5 +77,13 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 	if !ran {
 		return Choice{Whole: "no unit ran funcs"}
 	}
-	return Choice{Tests: slices.Sorted(maps.Keys(tests))}
+	// The mutant's limit is the chosen tests' (#1066): a slow test that
+	// does not run funcs never runs the mutant.
+	var chosen []lang.Unit
+	for _, u := range s.f.Map.Units {
+		if tests[lang.TopTest(u.Test)] {
+			chosen = append(chosen, u)
+		}
+	}
+	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: runner.UnitsLimit(s.c, chosen).UnitTimeout}
 }
