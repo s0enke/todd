@@ -81,7 +81,7 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 	// does not run funcs never runs the mutant.
 	var chosen []lang.Unit
 	for _, u := range s.f.Map.Units {
-		if tests[lang.TopTest(u.Test)] {
+		if runs(u.Package) && tests[lang.TopTest(u.Test)] {
 			chosen = append(chosen, u)
 		}
 	}
