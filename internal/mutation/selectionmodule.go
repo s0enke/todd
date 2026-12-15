@@ -91,8 +91,14 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 			tests[id[1]] = true
 		}
 	}
-	if !ran {
-		return Choice{Whole: "no unit ran funcs"}
+	if !ran { // with the passing units given, the whole package is only its passing ones: a failing test detects every mutant
+		var whole []string
+		for _, id := range s.f.Passing {
+			if _, mapped := s.f.Map.Packages[id[0]]; !mapped || runs(id[0]) {
+				whole = append(whole, id[1])
+			}
+		}
+		return Choice{Tests: whole, Whole: "no unit ran funcs"}
 	}
 	// The mutant's limit is the chosen tests' (#1066): a slow test that
 	// does not run funcs never runs the mutant.
