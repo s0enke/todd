@@ -950,23 +950,10 @@ func Running(l lang.Language, tests []string, limit time.Duration) lang.Language
 	return running{Language: l, t: t, tests: tests, limit: limit}
 }
 
-// RunningUnits is Running with, in each package dir's mutation run, only
-// the tests of the units a run of that dir runs (runsIn, by cov's
-// packages, #1207): a test named alike that fails in another package
-// detects no mutant there. A unit whose package cov does not know (new
-// since cov's tree) runs by name in every dir, as before #1207: there a
-// same-named test that fails makes a mutant look detected (a known gap).
-// A dir with no unit of its own selects no test: pass one runs none there,
-// and its mutants survive (#1236).
-func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
-	return Selecting(l, func(pkg string, _ []string) lang.Language {
-		return runningUnitsIn(l, units, cov, limit, pkg)
-	})
-}
-
-// RunningFuncUnits is RunningUnits with, in each run of a dir's functions,
-// only the units whose map ran a line of one of them in root's sources,
-// plus the units the map does not know (#1319).
+// RunningFuncUnits is Running with, in each run of a dir's functions, only
+// the units whose map ran a line of one of them in root's sources, plus the
+// units the map does not know (#1319). A run of a whole package dir keeps
+// every unit; runningUnitsIn then narrows each run to its dir's units.
 func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration) lang.Language {
 	return Selecting(l, func(pkg string, funcs []string) lang.Language {
 		if funcs == nil {
@@ -998,7 +985,14 @@ func RunningFuncUnits(l lang.Language, root string, units []lang.UnitID, cov lan
 	})
 }
 
-// runningUnitsIn is RunningUnits' mutation run of package dir pkg.
+// runningUnitsIn is RunningFuncUnits' mutation run of package dir pkg, with
+// only the tests of the units a run of that dir runs (runsIn, by cov's
+// packages, #1207): a test named alike that fails in another package
+// detects no mutant there. A unit whose package cov does not know (new
+// since cov's tree) runs by name in every dir, as before #1207: there a
+// same-named test that fails makes a mutant look detected (a known gap).
+// A dir with no unit of its own selects no test: pass one runs none there,
+// and its mutants survive (#1236).
 func runningUnitsIn(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, limit time.Duration, pkg string) lang.Language {
 	runs := runsIn(cov, pkg, l)
 	var tests []string
