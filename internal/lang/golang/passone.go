@@ -61,9 +61,16 @@ var passOneTypes []byte
 //go:embed passone/vetarm.go
 var passOneVetArm []byte
 
+// passOneEmptyIf is the helper's equivalent-mutant source (#1294): the type
+// check also removes a mutant that only changes the comparison of an empty
+// if. It ships beside the others and compiles with them as one program.
+//
+//go:embed passone/emptyif.go
+var passOneEmptyIf []byte
+
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118, #1119, #1128, #1105, #1272): main.go and the plan.go, onebuild.go,
-// typecheck.go, astdiff.go, types.go and vetarm.go that ship beside it. The outcome store folds it into the helper report's key, so a
+// #1118, #1119, #1128, #1105, #1272, #1294): main.go and the plan.go, onebuild.go,
+// typecheck.go, astdiff.go, types.go, vetarm.go and emptyif.go that ship beside it. The outcome store folds it into the helper report's key, so a
 // report an older helper wrote — which the Go toolchain fingerprint does not
 // tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
@@ -75,6 +82,7 @@ func (Go) PassOneFingerprint() string {
 		"astdiff.go":   passOneAstDiff,
 		"types.go":     passOneTypes,
 		"vetarm.go":    passOneVetArm,
+		"emptyif.go":   passOneEmptyIf,
 	})
 }
 
@@ -130,7 +138,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go"}, ".todd-passone/report.json"
 }
 
 // PassOneStats reads the helper report's per-package counts (#1092, #1118,
@@ -223,6 +231,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/astdiff.go":   passOneAstDiff,
 		".todd-passone/types.go":     passOneTypes,
 		".todd-passone/vetarm.go":    passOneVetArm,
+		".todd-passone/emptyif.go":   passOneEmptyIf,
 		".todd-passone/config.json":  cfg,
 		".todd-passone/plan.json":    plan,
 		".todd-passone/listing.json": listing,

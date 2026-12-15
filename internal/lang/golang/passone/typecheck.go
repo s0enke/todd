@@ -51,7 +51,9 @@ func mutantAt(file *ast.File, node ast.Node) (int, bool) {
 // leaves them out of the report without a build. Each mutant's overlay (its
 // source with the diff applied) is read and grouped by the file it mutates,
 // keyed by base name to match the package's listed files; typeCheckPrune
-// switches them, type-checks the package and takes out the broken ones.
+// switches them, type-checks the package and takes out the broken ones. It
+// also takes out a mutant that only changes the comparison of an if with an
+// empty body and no else, which no test can detect (#1294).
 //
 // The second result is the check's problem: empty when it ran, and the error
 // when the package will not list, which removes none, so run logs it rather
@@ -126,6 +128,13 @@ func typeCheckPkg(root, pkg string, plan []mutant) (map[int]bool, string) {
 	out := map[int]bool{}
 	for _, n := range removed {
 		out[n] = true
+	}
+	for f, ms := range byFile {
+		for _, m := range ms {
+			if emptyIfCondition(originals[f], m.overlay) {
+				out[m.n] = true // no test can detect it (#1294)
+			}
+		}
 	}
 	return out, ""
 }
