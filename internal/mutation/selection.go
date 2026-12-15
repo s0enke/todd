@@ -26,7 +26,10 @@ import (
 // (it only saves time), a selected test present in the map has no time in it,
 // or none ran funcs.
 func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
-	cov, _ := runner.UnitsMap(l, c, root, nil)
+	cov, problem := runner.UnitsMap(l, c, root, nil)
+	if problem != "" { // the fallback to every test shows in the metrics (#1326)
+		c.LogLine("selection", "package", pkg, "problem", problem)
+	}
 	return TestsRunningIn(l, c, cov, root, pkg, file, content, funcs)
 }
 
