@@ -952,13 +952,16 @@ func RunningUnits(l lang.Language, units []lang.UnitID, cov lang.CoverageMap, li
 		}
 		// The dir's mutant stops at its units' limit by their map times, as
 		// pass two's (#1287), not at the whole test timeout; a test the map
-		// has no time for keeps that.
+		// has no time for keeps that. A test the map knows by its subtests'
+		// units is timed by them (#1320).
 		var timed []lang.Unit
 		inMap := map[string]bool{}
 		for _, u := range cov.Units {
-			if slices.Contains(tests, u.Test) {
-				timed = append(timed, u)
-				inMap[u.Test] = true
+			for _, name := range tests {
+				if u.Test == name || strings.HasPrefix(u.Test, name+"/") {
+					timed = append(timed, u)
+					inMap[name] = true
+				}
 			}
 		}
 		stop := runner.UnitsLimit(runner.Config{}, timed).UnitTimeout
