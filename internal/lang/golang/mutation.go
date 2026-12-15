@@ -74,7 +74,13 @@ EOF
 		go test -c -o "$t/b" "$dir" >&2 || { echo "todd: the tests of $dir do not build unmutated" >&2; exit 3; }
 		s=$(date +%s%N)
 		if [ -e "$t/b" ]; then
-			(cd "$dir" && "$t/b" -test.run="$run" -test.paniconexit0 >&2) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
+			(
+				cd "$dir" || exit 1
+				set -f
+				set -- $run
+				[ $# = 0 ] && set -- ''
+				for p; do "$t/b" -test.run="$p" -test.paniconexit0 >&2 || exit 1; done
+			) || { echo "todd: the tests of $dir fail unmutated" >&2; exit 3; }
 		fi
 		testns=$(( $(date +%s%N) - s ))
 		# no-preamble path only: a copy of Q84's rule, 2x + 10 s (#754);
