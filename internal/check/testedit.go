@@ -56,9 +56,10 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	v := refactor.OfGated(l, c, root, file, content, after, func() judge.Verdict {
 		return gate(l, c, root, file, content, cycle.ChangedSince(l, root, base.For(l, root, c), lang.Production), false)
 	})
-	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it (#1384)
-		if cov, p := refactor.LastGreenMap(l, root, base.For(l, root, c)); p == "" {
-			return base.RemovalEnded(l, root, file, content, v, cov)
+	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
+		since := base.For(l, root, c)
+		if cov, p := refactor.LastGreenMap(l, root, since); p == "" {
+			return base.RemovalEndedRun(l, c, root, file, content, v, cov, cycle.ChangedSince(l, root, since, lang.Production))
 		}
 	}
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
