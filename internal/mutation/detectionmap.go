@@ -101,11 +101,13 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		var more []lang.Mutant
 		var problem string
 		if mapped {
-			pc := oc
-			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389)
-				pc = oc.Production(func(path string) bool { return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) })
+			pc, pp := oc, production
+			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too
+				out := func(path string) bool { return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) }
+				pc, pp = oc.Production(out), maps.Clone(production)
+				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
 			}
-			more, problem = r.mapped(pc, pkg, names, ids, production)
+			more, problem = r.mapped(pc, pkg, names, ids, pp)
 		} else {
 			more, problem = r.plain(pkg, t)
 		}
