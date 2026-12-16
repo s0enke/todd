@@ -1115,17 +1115,6 @@ type listingMutator interface {
 	Listing() lang.Language
 }
 
-var _ listingMutator = running{}
-
-// Listing lists through the mutator running wraps: its diff listing when it
-// lists one (#1102), else l's whole package.
-func (l running) Listing() lang.Language {
-	if lm, ok := l.Language.(listingMutator); ok {
-		return lm.Listing()
-	}
-	return listing{l.Language}
-}
-
 // Detected says whether a run with a mutant in place, of result r and
 // cause, detected it (CONTEXT.md): it is not green, unless no test ran in
 // it (#707), as when the tests chosen for it are gone after a cut.
