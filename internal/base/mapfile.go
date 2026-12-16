@@ -1,8 +1,10 @@
 package base
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/judge"
@@ -68,6 +70,68 @@ func RemovalEnded(l lang.Language, root, file, content string, v judge.Verdict, 
 		}
 	}
 	m.Map = covcache.Forget(cov, covcache.Gone(covcache.Cache{Tree: m.Tree, Map: cov}, now))
+	m.Tree = tree
+	_ = covcache.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
+	return v
+}
+
+// RemovalEndedRun is RemovalEnded with the units the judgement read run
+// again (#1384): those of the last green's map that ran a production file
+// of changed (path -> content now) run with coverage on the tree with file
+// set to content (Q91). The fresh units replace the moved ones in cov, and
+// their tests' shapes are the tree's: each unit of the map is the tree's.
+// A run with a problem or a failed unit leaves the step a test edit
+// (TestEdited), as does a step that is no allowed green end, which runs
+// nothing.
+func RemovalEndedRun(l lang.Language, c runner.Config, root, file, content string, v judge.Verdict, cov lang.CoverageMap, changed map[string]string) judge.Verdict {
+	if v.Verdict != "allow" || v.After != lang.Green.String() {
+		return TestEdited(l, root, file, content, v)
+	}
+	m, _ := Map(root)
+	var read []lang.Unit
+	for _, u := range m.Map.Units {
+		if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { _, ok := changed[b.File]; return ok }) {
+			read = append(read, lang.Unit{Package: u.Package, Test: u.Test})
+		}
+	}
+	_, ran, _, problem := runner.CoverageRun(l, c, root, map[string]string{file: content}, read, false)
+	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
+		return TestEdited(l, root, file, content, v)
+	}
+	moved(l, root, file, content, v, true) // an allowed green judged step: it moves
+	now, _ := covcache.Scan(root, l)       // an unreadable file: missing, of no version the record has, so no removal moves this map
+	tests, _ := l.Tests([]byte(content))
+	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covcache.TestFile{Tests: tests}
+	fresh := map[lang.UnitID]bool{}
+	for _, u := range ran {
+		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
+	}
+	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain}
+	for f, tf := range now.Tests {
+		pkg, _ := covcache.PackageOf(cov.Packages, f)
+		for name, src := range tf.Tests {
+			if fresh[lang.UnitID{pkg, name}] {
+				was := tree.Tests[f]
+				shapes := map[string]string{}
+				maps.Copy(shapes, was.Tests)
+				maps.DeleteFunc(shapes, func(n, _ string) bool { _, ok := tf.Tests[n]; return !ok }) // a deleted test
+				shapes[name] = src
+				was.Tests = shapes
+				tree.Tests[f] = was
+			}
+		}
+	}
+	for f, h := range m.Tree.Files {
+		if l.Classify(f) != lang.Production {
+			tree.Files[f] = h
+		}
+	}
+	for f, h := range now.Files {
+		if l.Classify(f) == lang.Production {
+			tree.Files[f], tree.Shapes[f], tree.Decls[f] = h, now.Shapes[f], now.Decls[f]
+		}
+	}
+	m.Map = covcache.Merge(covcache.Forget(cov, read), lang.CoverageMap{Unseen: cov.Unseen, Packages: cov.Packages, Units: ran}) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
 	_ = covcache.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
 	return v
