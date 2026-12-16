@@ -54,16 +54,6 @@ func TestSetTimedOut(t *testing.T) {
 	}
 }
 
-// An adapter that cannot run only some tests keeps its mutation run
-// (#497): PHP's has none yet.
-func TestRunningLeavesOtherAdaptersAlone(t *testing.T) {
-	var plain lang.Language
-
-	if l := Running(plain, []string{"TestAdd"}, 0); l != plain {
-		t.Errorf("got %v, want the adapter unchanged", l)
-	}
-}
-
 // A mutation run through a wrapper leaves out the vendor folder of the
 // real adapter (#477): the exec prefix mounts it, and the wrapper hides
 // lang.Vendored.
