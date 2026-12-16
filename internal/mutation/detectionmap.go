@@ -29,6 +29,12 @@ type detection struct {
 	Detected bool
 }
 
+// PassOneMappedBy is PassOneMapped with s's choice of tests for each run
+// (#1362).
+func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return PassOneMapped(targets, l, s.Mutator(), c, root, mutated, keep)
+}
+
 // PassOneMapped is PassOne through the detection map (#657, Q94). A
 // function's mutants that a finished mutation run answered, under the
 // same production code and with the same tests in its package, take that
