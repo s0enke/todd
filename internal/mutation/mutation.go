@@ -645,6 +645,12 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 	return set, ""
 }
 
+// SurvivorsBy is SurvivorsWith with s's choice of tests for pass one's
+// runs (#1362).
+func SurvivorsBy(l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return SurvivorsWith(l, s.Mutator(), c, root, files, mutated, targets, keep)
+}
+
 // SurvivorsWith are the mutants of targets (package dir -> functions) on
 // lines keep accepts that no test detects, with files (path -> content) in
 // place: first each package's own tests, in mutator's mutation run with
