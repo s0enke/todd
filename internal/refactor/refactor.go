@@ -305,9 +305,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	after[file] = content
 	var missed []lang.Mutant
 	if problem == "" {
-		run := mutation.Selecting(l, func(pkg string, funcs []string) lang.Language {
-			return mutation.TestsRunningIn(l, c, cov, root, pkg, file, content, funcs) // the map above, not one per function (#1325)
-		})
+		run := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content}).Mutator() // the map above, not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
 		// tests are not the edited ones.
 		missed, problem = mutation.PassOneMapped(targets, l, run, c, root, after, func(m lang.Mutant) bool {
