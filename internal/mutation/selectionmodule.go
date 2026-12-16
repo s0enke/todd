@@ -133,8 +133,11 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 	}
 	runs := runsIn(s.f.Map, pkg, s.l)
 	for _, u := range s.f.Map.Units {
+		if !runs(u.Package) {
+			continue
+		}
 		for _, b := range u.Ran {
-			if runs(u.Package) && !dirs[filepath.Dir(b.File)] {
+			if !dirs[filepath.Dir(b.File)] {
 				return nil
 			}
 		}
