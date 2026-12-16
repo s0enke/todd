@@ -225,6 +225,22 @@ func (r mutatorRun) passOne(targets map[string]cycle.Target, l lang.Language, c 
 	return mutation.PassOneMapped(targets, l, r.mutator, c, root, after, keep)
 }
 
+// selectionRun runs pass one by s's choice of tests (#1362).
+type selectionRun struct{ s mutation.Selection }
+
+func (r selectionRun) none(targets map[string]cycle.Target) bool {
+	for pkg, t := range targets {
+		if tests := r.s.For(pkg, t.Funcs).Tests; tests == nil || len(tests) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return mutation.PassOneMappedBy(targets, l, r.s, c, root, after, keep)
+}
+
 // lastGreenMap is the last green's map moved to the tree as it is (#1026),
 // through each production file changed since, which must only delete.
 func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
