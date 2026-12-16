@@ -103,7 +103,7 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		if mapped {
 			pc := oc
 			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389)
-				pc = oc.Production(func(path string) bool { return r.built[path] && !dirs[filepath.Dir(path)] })
+				pc = oc.Production(func(path string) bool { return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) })
 			}
 			more, problem = r.mapped(pc, pkg, names, ids, production)
 		} else {
@@ -115,6 +115,17 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		left = append(left, more...)
 	}
 	return left, ""
+}
+
+// vendored says whether path is in l's vendor folder (VendorOf): a
+// dependency's file stays in every key (#1389, D3).
+func vendored(l lang.Language, path string) bool {
+	for _, v := range runner.VendorOf(l) {
+		if rel, _ := filepath.Rel(v, path); filepath.IsLocal(rel) {
+			return true
+		}
+	}
+	return false
 }
 
 // mappedRun is how mappedPackageOf runs a package: argv is the mutation
