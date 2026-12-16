@@ -243,13 +243,8 @@ func (r mutatorRun) passOne(targets map[string]cycle.Target, l lang.Language, c 
 // selectionRun runs pass one by s's choice of tests (#1362).
 type selectionRun struct{ s mutation.Selection }
 
-func (r selectionRun) none(targets map[string]cycle.Target) bool {
-	for pkg, t := range targets {
-		if tests := r.s.For(pkg, t.Funcs).Tests; tests == nil || len(tests) > 0 {
-			return false
-		}
-	}
-	return true
+func (r selectionRun) none(map[string]cycle.Target) bool {
+	return r.s.PassesNone()
 }
 
 func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
