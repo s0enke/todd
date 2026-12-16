@@ -218,18 +218,6 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 	return was, problem
 }
 
-// mutatorRun runs pass one through mutator, nil if no test passes after
-// the edit (#1028).
-type mutatorRun struct{ mutator lang.Language }
-
-func (r mutatorRun) none(targets map[string]cycle.Target) bool {
-	return r.mutator == nil
-}
-
-func (r mutatorRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return mutation.PassOneMapped(targets, l, r.mutator, c, root, after, keep)
-}
-
 // selectionRun runs pass one by s's choice of tests (#1362).
 type selectionRun struct{ s mutation.Selection }
 
