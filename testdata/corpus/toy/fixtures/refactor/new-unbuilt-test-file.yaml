@@ -1,0 +1,9 @@
+base: calc
+steps:
+  - file: e2e_test.toy
+    write: |
+      #toy:build ignore
+      . ./calc.toy
+      test_e2e() {
+      	[ "$(add 2 2)" = 5 ]
+      }

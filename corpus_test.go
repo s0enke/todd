@@ -244,6 +244,9 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		if step.Says != "" {
 			says = step.Says
 		}
+		if says == "none" { // an allow that ran nothing names no after (#1410)
+			says = ""
+		}
 		if matches && got.Verdict == "allow" && got.After != says {
 			t.Errorf("step %d (%s): allow says after %q, want %q", i+1, step.Does, got.After, says)
 		}
