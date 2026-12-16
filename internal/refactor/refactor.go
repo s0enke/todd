@@ -212,7 +212,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
-	every := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{})} // no facts: every test of each package (#1362)
+	every := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{MapProblem: "unchangedSince runs every test"})} // no map: every test of each package, logged as such (#1362, roborev 952)
 	return otherTestsSince(l, every, c, root, file, content, since, cov, was, lostSince(l, every, c, root, file, old, content, cov, was))
 }
 
