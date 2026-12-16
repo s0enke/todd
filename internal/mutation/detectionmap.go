@@ -31,8 +31,9 @@ type detection struct {
 
 // PassOneMappedBy is PassOneBy through the detection map (#657, Q94), with
 // s's choice of tests for each run (#1362). A function's mutants that a
-// finished mutation run answered, under the same production code and with
-// the same tests in its package, take that answer without a run. The other
+// finished mutation run answered, under the same production code (that in
+// the reach of its package's tests, where s knows it: #1389) and with the
+// same tests in its package, take that answer without a run. The other
 // functions of a package run in one call, and their answers are kept. A
 // package's tests are what s's run of it runs, so a test edit elsewhere
 // keeps them. The whole package, an adapter without test ids or a test
@@ -42,7 +43,9 @@ type detection struct {
 // baselines failed and a survivor flipped).
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
-		none: s.choosesNone,
+		none:  s.choosesNone,
+		reach: s.reachDirs,
+		built: s.f.Built,
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
 			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
 				argv: func(f string) []string {
@@ -62,10 +65,14 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 }
 
 // mappedRuns are a mapped pass one's runs of a package: none says whether
-// its run of names runs no test, mapped runs names through the detection
-// map, and plain runs the package as PassOneBy.
+// its run of names runs no test, reach gives the dirs its tests link (nil:
+// unknown), built are the files a build compiles, the only ones that can
+// leave the reach's key (nil: unknown, none), mapped runs names through
+// the detection map, and plain runs the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
+	reach  func(pkg string) map[string]bool
+	built  map[string]bool
 	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
@@ -94,7 +101,13 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		var more []lang.Mutant
 		var problem string
 		if mapped {
-			more, problem = r.mapped(oc, pkg, names, ids, production)
+			pc, pp := oc, production
+			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too
+				out := func(path string) bool { return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) }
+				pc, pp = oc.Production(out), maps.Clone(production)
+				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
+			}
+			more, problem = r.mapped(pc, pkg, names, ids, pp)
 		} else {
 			more, problem = r.plain(pkg, t)
 		}
@@ -104,6 +117,17 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		left = append(left, more...)
 	}
 	return left, ""
+}
+
+// vendored says whether path is in l's vendor folder (VendorOf): a
+// dependency's file stays in every key (#1389, D3).
+func vendored(l lang.Language, path string) bool {
+	for _, v := range runner.VendorOf(l) {
+		if rel, _ := filepath.Rel(v, path); filepath.IsLocal(rel) {
+			return true
+		}
+	}
+	return false
 }
 
 // mappedRun is how mappedPackageOf runs a package: argv is the mutation

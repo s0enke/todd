@@ -23,6 +23,17 @@ type SelectionFacts struct {
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 	MapProblem    string        // why Map failed to load, if it did (#1326)
+	// Reach is the package dirs each package dir's tests link, from
+	// ListReach on the tree with the edit (#1389); nil: unknown.
+	Reach map[string]map[string]bool
+	// Built are the files a build of the listed packages compiles, from
+	// the same listing (ListReachBuilt); only these can leave a key. nil:
+	// unknown, so none does.
+	Built map[string]bool
+	// MapTree are the hashes of the files of the tree Map was made on
+	// (covcache's Tree.Files); a reach needs the tests there to be the
+	// tests now. nil: unknown, so no reach.
+	MapTree map[string]string
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
@@ -108,6 +119,35 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 		return s.whole(pkg, runs, "no unit ran funcs")
 	}
 	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: s.limit(tests, runs)}
+}
+
+// reachDirs are the dirs of the packages package dir pkg's tests link
+// (#1389), from Reach; nil if unknown, and for the root package, which
+// keeps the whole tree's key: its tests are where end-to-end tests start
+// the project's programs, which they don't link. It is nil too if the
+// tests run code they don't link, as a program they start: a unit of pkg
+// ran a file outside the reach, or the map has files only a copy runs,
+// and if the map's units ran other tests than those in the reach now.
+func (s Selection) reachDirs(pkg string) map[string]bool {
+	dirs, ok := s.f.Reach[pkg]
+	if !ok || pkg == "." || len(s.f.Map.Unseen) > 0 {
+		return nil
+	}
+	if !s.testsMapped(dirs) { // the map's units ran other tests
+		return nil
+	}
+	runs := runsIn(s.f.Map, pkg, s.l)
+	for _, u := range s.f.Map.Units {
+		if !runs(u.Package) {
+			continue
+		}
+		for _, b := range u.Ran {
+			if !dirs[filepath.Dir(b.File)] {
+				return nil
+			}
+		}
+	}
+	return dirs
 }
 
 // passes says whether u's test may run: every one, or only those of

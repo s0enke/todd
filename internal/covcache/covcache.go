@@ -87,13 +87,11 @@ func Scan(root string, l Shaper) (Tree, error) {
 		}
 		if d.Type()&fs.ModeSymlink != 0 { // by its target: it may be a directory
 			target, err := fs.ReadLink(tree, rel)
-			sum := sha256.Sum256([]byte("symlink " + target))
-			t.Files[rel] = hex.EncodeToString(sum[:])
+			t.Files[rel] = FileHash([]byte("symlink " + target))
 			return err
 		}
 		b, err := fs.ReadFile(tree, rel) // unreadable (never as root in Docker): returned below, so every unit reruns (#556)
-		sum := sha256.Sum256(b)
-		t.Files[rel] = hex.EncodeToString(sum[:])
+		t.Files[rel] = FileHash(b)
 		switch l.Classify(rel) {
 		case lang.Production:
 			t.Shapes[rel], err = l.Shape(b)
@@ -114,6 +112,13 @@ func Scan(root string, l Shaper) (Tree, error) {
 		return err
 	})
 	return t, err
+}
+
+// FileHash is a file's hash in Tree.Files, from its content (a symlink's:
+// "symlink " and its target).
+func FileHash(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // file is where the cache of the project at root lives: in the user's cache
