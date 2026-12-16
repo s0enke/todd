@@ -68,8 +68,8 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 	}
 	ran := false
 	for _, u := range s.f.Map.Units {
-		if runs(u.Package) && s.passes(u) && s.ranFuncs(u, pkg, funcs) {
-			tests[lang.TopTest(u.Test)], ran = true, true
+		if name, ok := s.passing(u); runs(u.Package) && ok && s.ranFuncs(u, pkg, funcs) {
+			tests[name], ran = true, true
 		}
 	}
 	for _, name := range s.unknownPassing(runs) {
@@ -84,7 +84,18 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 // passes says whether u's test may run: every one, or only those of
 // Passing (#1028).
 func (s Selection) passes(u lang.Unit) bool {
-	return s.f.Passing == nil || slices.Contains(s.f.Passing, lang.UnitID{u.Package, lang.TopTest(u.Test)})
+	_, ok := s.passing(u)
+	return ok
+}
+
+// passing is the name u runs by and whether it may run: its top-level
+// test's, or with Passing given, its own if Passing names it, as a data
+// set (roborev 877), else its top-level test's if Passing names that.
+func (s Selection) passing(u lang.Unit) (string, bool) {
+	if slices.Contains(s.f.Passing, lang.UnitID{u.Package, u.Test}) {
+		return u.Test, true
+	}
+	return lang.TopTest(u.Test), s.f.Passing == nil || slices.Contains(s.f.Passing, lang.UnitID{u.Package, lang.TopTest(u.Test)})
 }
 
 // ranFuncs says whether the map's unit u ran one of funcs in pkg's
@@ -114,7 +125,7 @@ func (s Selection) ranFuncs(u lang.Unit, pkg string, funcs []string) bool {
 func (s Selection) unknownPassing(runs func(string) bool) []string {
 	known := map[lang.UnitID]bool{}
 	for _, u := range s.f.Map.Units {
-		known[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
+		known[lang.UnitID{u.Package, lang.TopTest(u.Test)}], known[lang.UnitID{u.Package, u.Test}] = true, true
 	}
 	var names []string
 	for _, id := range s.f.Passing {
@@ -164,9 +175,9 @@ func (s Selection) limit(tests map[string]bool, runs func(string) bool) time.Dur
 	for _, u := range s.f.Map.Units {
 		if runs(u.Package) {
 			units = append(units, u)
-			timed[lang.TopTest(u.Test)] = true
+			timed[lang.TopTest(u.Test)], timed[u.Test] = true, true
 		}
-		if runs(u.Package) && tests[lang.TopTest(u.Test)] {
+		if runs(u.Package) && (tests[lang.TopTest(u.Test)] || tests[u.Test]) {
 			chosen = append(chosen, u)
 		}
 	}
