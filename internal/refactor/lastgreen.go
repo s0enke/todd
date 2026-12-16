@@ -22,8 +22,7 @@ import (
 
 // lastGreenRun is how a last green judgment runs pass one: none says
 // whether no unit passes after the edit, so no run runs a test (#1028).
-// It lives while #1362 moves lastGreen from a mutator (mutatorRun) to a
-// Selection (selectionRun); #1362's contract step inlines it to the
+// Its one run is selectionRun; #1362's contract step inlines it to the
 // Selection.
 type lastGreenRun interface {
 	none(targets map[string]cycle.Target) bool
@@ -216,18 +215,6 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 		was[from[i]] = ok
 	}
 	return was, problem
-}
-
-// mutatorRun runs pass one through mutator, nil if no test passes after
-// the edit (#1028).
-type mutatorRun struct{ mutator lang.Language }
-
-func (r mutatorRun) none(targets map[string]cycle.Target) bool {
-	return r.mutator == nil
-}
-
-func (r mutatorRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return mutation.PassOneMapped(targets, l, r.mutator, c, root, after, keep)
 }
 
 // selectionRun runs pass one by s's choice of tests (#1362).
