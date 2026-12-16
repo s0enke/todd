@@ -787,6 +787,22 @@ removal/helper-amber:
     - {kind: edit, does: delete the helper its test calls, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: delete the helper's test, expect: allow, cause: refactor, after: green}
 
+removal/tidy-through-amber:
+  intent: a finished removal is the last green, so a production refactor through amber after it is judged against it (#1384)
+  steps:
+    - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: break the build of the unused function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: build the unused function again, expect: allow, cause: refactor, after: green}
+
+removal/twice:
+  intent: a second removal after a finished one is judged against the map the first one's end saved (#1384)
+  steps:
+    - {kind: edit, does: delete the first guard, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the test that pinned it, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: delete the second guard, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the test that pinned it, expect: allow, cause: refactor, after: green}
+
 removal/two-files:
   intent: a removal over two files; the tests each edit breaks add up, then both go (#1003)
   steps:

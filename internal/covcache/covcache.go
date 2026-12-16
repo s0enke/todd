@@ -351,7 +351,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		switch {
 		case inNow && slices.Contains(c.Map.Unseen, p): // StaleThrough re-runs the units covering its lines (#920)
 		case !ok && !ok2:
-			pkg, found := packageOf(c.Map.Packages, p)
+			pkg, found := PackageOf(c.Map.Packages, p)
 			if !found {
 				return nil, nil, nil, nil, true
 			}
@@ -407,7 +407,7 @@ func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, di
 		dirs[path.Dir(p)] = true
 		for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
 			for q, tf := range now.Tests {
-				if pkg, found := packageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
+				if pkg, found := PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
 					whole[pkg] = true
 				}
 			}
@@ -481,14 +481,14 @@ func imported(files map[string]TestFile, p string) map[string]bool {
 func Gone(c Cache, now Tree) []lang.Unit {
 	has := map[lang.UnitID]bool{}
 	for p, f := range now.Tests {
-		pkg, _ := packageOf(c.Map.Packages, p)
+		pkg, _ := PackageOf(c.Map.Packages, p)
 		for name := range f.Tests {
 			has[lang.UnitID{pkg, name}] = true
 		}
 	}
 	var gone []lang.Unit
 	for p, f := range c.Tree.Tests {
-		pkg, _ := packageOf(c.Map.Packages, p)
+		pkg, _ := PackageOf(c.Map.Packages, p)
 		for name := range f.Tests {
 			if !has[lang.UnitID{pkg, name}] {
 				gone = append(gone, lang.Unit{Package: pkg, Test: name})
@@ -621,9 +621,9 @@ func set(s []string) []string {
 	return slices.Compact(slices.Sorted(slices.Values(s)))
 }
 
-// packageOf is the package that is file (a PHP test class, #286) or whose
+// PackageOf is the package that is file (a PHP test class, #286) or whose
 // dir (in pkgs: package -> dir) holds file, or the nearest dir above it.
-func packageOf(pkgs map[string]string, file string) (string, bool) {
+func PackageOf(pkgs map[string]string, file string) (string, bool) {
 	byDir := map[string]string{}
 	for pkg, dir := range pkgs {
 		byDir[dir] = pkg

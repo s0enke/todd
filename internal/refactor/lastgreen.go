@@ -43,7 +43,7 @@ type lastGreenRun interface {
 // the code the deleted tests ran.
 func lastGreenRunBy(l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
 	since := base.For(l, root, c)
-	cov, problem := lastGreenMap(l, root, since)
+	cov, problem := LastGreenMap(l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -157,9 +157,9 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 // through pass one by the last green map's packages (#1148), and a kill
 // counts once a run alone repeats it (Q89).
 func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-	k := l.(lang.Keeper) // lastGreenMap had it
+	k := l.(lang.Keeper) // LastGreenMap had it
 	return atLastGreenOf(l, c, root, sources, missed, func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool) {
-		kept, _ := k.Kept(old, now) // lastGreenMap moved the map through it
+		kept, _ := k.Kept(old, now) // LastGreenMap moved the map through it
 		return mutation.MovedBack(mu, string(old), kept)
 	}, keep)
 }
@@ -168,7 +168,7 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 // file now back to the file at the last green (old).
 func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 	since := base.For(l, root, c)
-	m, _ := base.Map(root) // lastGreenMap had it
+	m, _ := base.Map(root) // LastGreenMap had it
 	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved, from []lang.Mutant
@@ -228,9 +228,9 @@ func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, 
 	return mutation.PassOneMappedBy(targets, l, r.s, c, root, after, keep)
 }
 
-// lastGreenMap is the last green's map moved to the tree as it is (#1026),
+// LastGreenMap is the last green's map moved to the tree as it is (#1026),
 // through each production file changed since, which must only delete.
-func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
+func LastGreenMap(l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
 	m, ok := base.Map(root)
 	k, keeper := l.(lang.Keeper)
 	if !ok || !keeper {
@@ -260,14 +260,7 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 	// units the judgement reads (#1315): those that ran a production file
 	// changed since the last green (#1382).
 	changed := cycle.ChangedSince(l, root, since, lang.Production)
-	read := map[string]bool{}
-	for _, u := range m.Map.Units {
-		for _, b := range u.Ran {
-			if _, ok := changed[b.File]; ok {
-				read[u.Test] = true
-			}
-		}
-	}
+	read := readTests(m, changed)
 	for _, f := range slices.Sorted(maps.Keys(m.Tree.Files)) {
 		was, _ := since.File(root, f)
 		sum := sha256.Sum256(was)
@@ -294,4 +287,18 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 		cov = covcache.Kept(cov, filepath.ToSlash(f), kept)
 	}
 	return cov, ""
+}
+
+// readTests are the tests of m with a unit that ran one of the changed
+// files: those whose units the judgement reads (#1382).
+func readTests(m covcache.Cache, changed map[string]string) map[string]bool {
+	read := map[string]bool{}
+	for _, u := range m.Map.Units {
+		for _, b := range u.Ran {
+			if _, ok := changed[b.File]; ok {
+				read[u.Test] = true
+			}
+		}
+	}
+	return read
 }
