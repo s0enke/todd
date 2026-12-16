@@ -241,16 +241,3 @@ func (s Selection) limit(tests map[string]bool, runs func(string) bool) time.Dur
 	}
 	return limit
 }
-
-// Mutator is s's language for Set's mutation runs (#1330): each package's
-// run is For's choice, carrying the map for pass one's per-mutant plan
-// (#1094).
-func (s Selection) Mutator() lang.Language {
-	return newSelecting(s.l, func(pkg string, funcs []string) lang.Language {
-		c := s.For(pkg, funcs)
-		if c.Tests == nil { // the whole package, every test: For logged why
-			return s.l
-		}
-		return running{Language: s.l, t: s.l.(lang.TestsMutator), tests: c.Tests, limit: c.Limit, cov: s.f.Map}
-	})
-}

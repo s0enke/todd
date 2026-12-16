@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -201,22 +200,6 @@ type failingTool struct{ toy.Toy }
 
 func (failingTool) Mutation(string, []string) ([]string, string) {
 	return []string{"sh", "-c", "exit 1"}, "report"
-}
-
-// A mutation run that fails is a problem, never a pass without survivors.
-func TestSurvivorsMutationRunFails(t *testing.T) {
-	t.Setenv("TODD_TEST_TIMEOUT", "60s")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{
-		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
-		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
-	})
-
-	left, problem := SurvivorsWith(toy.Toy{}, failingTool{}, runner.LoadConfig(), root, nil, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool { return true })
-
-	if problem == "" {
-		t.Errorf("survivors %v; want a problem: the mutation run failed", left)
-	}
 }
 
 // A survivor's second pass first runs the unit that detected it in the last

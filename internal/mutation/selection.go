@@ -16,25 +16,3 @@ func runsIn(cov lang.CoverageMap, pkg string, l lang.Language) func(p string) bo
 	}
 	return runs
 }
-
-// newSelecting is selecting with l and pick if l can run only some tests;
-// otherwise it is l, whose other abilities a wrapper would hide (PHP's
-// vendor folder).
-func newSelecting(l lang.Language, pick func(pkg string, funcs []string) lang.Language) lang.Language {
-	if _, ok := l.(lang.TestsMutator); !ok {
-		return l
-	}
-	return selecting{l, pick}
-}
-
-// selecting is a language adapter whose mutation run of a package's
-// functions is pick's for them (#497): a run of several packages picks its
-// tests per package.
-type selecting struct {
-	lang.Language
-	pick func(pkg string, funcs []string) lang.Language
-}
-
-func (s selecting) Mutation(pkg string, funcs []string) ([]string, string) {
-	return s.pick(pkg, funcs).Mutation(pkg, funcs)
-}

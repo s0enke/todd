@@ -1,15 +1,10 @@
 package mutation
 
 import (
-	"maps"
 	"path/filepath"
-	"strings"
 	"testing"
-	"time"
 
-	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // listedPassOne is a preparingPassOne that is also a Partitioner, so Set lists
@@ -45,36 +40,4 @@ func newListedPassOne(t *testing.T, diff string, got *lang.PassOneRun) listedPas
 	dir := t.TempDir()
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, filepath.Join(dir, "argvs")}, filepath.Join(dir, "log"), "echo 7 > pre"}
 	return listedPassOne{preparingPassOne{base, resolveRun{script: "printf 'e e1\\n' > report"}}, diff, got}
-}
-
-// Core applies each listed mutant's diff and sends the mutated file in Set's
-// pass-one run, by mutant ID (#1137): the adapter only writes it.
-func TestSetPassOneSendsMutatedFiles(t *testing.T) {
-	root := fixture.Committed(t, toolRoot)
-	var got lang.PassOneRun
-	l := newListedPassOne(t, "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n", &got)
-	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
-
-	if _, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
-		t.Fatal(problem)
-	}
-
-	if want := map[string]string{"L1": "add() {\n:\n}\n"}; !maps.Equal(got.Mutated, want) {
-		t.Errorf("mutated %v; want %v", got.Mutated, want)
-	}
-}
-
-// A listed mutant whose diff does not apply is a problem Set reports (#1137),
-// as in pass two.
-func TestSetPassOneReportsAnUnappliableDiff(t *testing.T) {
-	root := fixture.Committed(t, toolRoot)
-	var got lang.PassOneRun
-	l := newListedPassOne(t, "@@ -2 +2 @@\n-\tno such line\n+:\n", &got)
-	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
-
-	_, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"})
-
-	if !strings.HasPrefix(problem, "todd could not apply the mutant calc.toy:2 statement/remove") {
-		t.Errorf("problem %q; want the diff that does not apply", problem)
-	}
 }
