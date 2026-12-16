@@ -256,7 +256,18 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 			return lang.CoverageMap{}, "the last green's map is of another version of " + f
 		}
 	}
-	// A test file may be of another version, but none of its tests (#1315).
+	// A test file may be of another version, but none of its tests whose
+	// units the judgement reads (#1315): those that ran a production file
+	// changed since the last green (#1382).
+	changed := cycle.ChangedSince(l, root, since, lang.Production)
+	read := map[string]bool{}
+	for _, u := range m.Map.Units {
+		for _, b := range u.Ran {
+			if _, ok := changed[b.File]; ok {
+				read[u.Test] = true
+			}
+		}
+	}
 	for _, f := range slices.Sorted(maps.Keys(m.Tree.Files)) {
 		was, _ := since.File(root, f)
 		sum := sha256.Sum256(was)
@@ -265,12 +276,12 @@ func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 		}
 		named, _ := l.Tests(was)
 		for _, name := range slices.Sorted(maps.Keys(named)) {
-			if named[name] != m.Tree.Tests[f].Tests[name] {
+			if read[name] && named[name] != m.Tree.Tests[f].Tests[name] {
 				return lang.CoverageMap{}, "todd has no map of the last green's " + name + " to judge it against (#1315)"
 			}
 		}
 	}
-	for f, now := range cycle.ChangedSince(l, root, since, lang.Production) {
+	for f, now := range changed {
 		was, _ := since.File(root, f) // a new file: none, of no hash the map has
 		sum := sha256.Sum256(was)
 		if m.Tree.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
