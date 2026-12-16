@@ -23,7 +23,15 @@ import (
 // that is no Test function (Example, Fuzz), how the file builds (//go:
 // comments, blank and dot imports), a predeclared name shadowed and a
 // changed import are other changes. A declaration's comments belong to it.
+// An empty side (a new or a deleted file) is a file with the other side's
+// package clause and nothing else (#1196).
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
+	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
+		old = packageClause(new)
+	}
+	if len(new) == 0 { // a deleted file: likewise, with the old one's (#1196)
+		new = packageClause(old)
+	}
 	was, err := nonTestParts(old)
 	if err != nil {
 		return lang.TestFileEdit{}, err
@@ -253,6 +261,13 @@ func nonTestParts(src []byte) (nonTest, error) {
 		}
 	}
 	return nonTest{fset, parts}, nil
+}
+
+// packageClause is src's package clause alone. If src has none, the name
+// is empty and the clause does not parse.
+func packageClause(src []byte) []byte {
+	f, _ := parser.ParseFile(token.NewFileSet(), "", src, parser.PackageClauseOnly)
+	return []byte("package " + f.Name.Name)
 }
 
 // helper: fn is a function the tests may call, not one that runs before
