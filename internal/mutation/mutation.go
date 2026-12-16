@@ -310,7 +310,7 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 				}
 				return append(argv, suffix)
 			}
-			argv, _ := mutator.Mutation(pkg, shards[i])
+			argv, _ := mutatorFor(shards[i]).Mutation(pkg, shards[i])
 			if parted {
 				argv = append(argv, fmt.Sprintf("part %d/%d deal 2", i, len(shards))) // the key only; deal 2: no phantom checksum (#980)
 			}
@@ -349,7 +349,7 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 			return nil, "todd could not read the mutation listing (" + err.Error() + ")"
 		}
 	}
-	pre, preamble, problem := preambled(l, mutator, c, root, pkg, files, shards, run)
+	pre, preamble, problem := preambled(l, mutatorFor, c, root, pkg, files, shards, run)
 	if problem != "" {
 		return nil, problem
 	}
@@ -409,20 +409,22 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
-		argv, report := mutator.Mutation(pkg, shards[i])
+		m := mutatorFor(shards[i])
+		argv, report := m.Mutation(pkg, shards[i])
 		in := map[string]string{}
 		maps.Copy(in, files)
 		if parts != nil {
 			argv = p.Part(argv)
 			maps.Copy(in, parts[i])
 		}
-		reports[i], problems[i] = Report(l, rerunning{mutator, planned(l, argv, lang.MutationRun{Prepared: pre}), report}, c, root, pkg, in, shards[i])
+		reports[i], problems[i] = Report(l, rerunning{m, planned(l, argv, lang.MutationRun{Prepared: pre}), report}, c, root, pkg, in, shards[i])
 	})
 	for _, i := range run {
 		b, problem := reports[i], problems[i]
 		if problem == "" {
-			logPassOne(l, mutator, c, b)
-			b, problem = resolved(l, mutator, c, root, pkg, files, shards[i], b, pre)
+			m := mutatorFor(shards[i])
+			logPassOne(l, m, c, b)
+			b, problem = resolved(l, m, c, root, pkg, files, shards[i], b, pre)
 		}
 		if problem != "" {
 			return nil, problem
@@ -456,19 +458,23 @@ func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms
 	return s
 }
 
-// preambled runs the preamble of mutator's run of the first shard to run,
+// preambled runs the preamble of mutatorFor's run of the first shard to run,
 // once before the runs (#974), when l is a lang.Preparer and some shard
 // runs (a listing runs no test): pre is the preamble's file, which
 // l.Planned turns a run's argv, or a rerun's, into one after it, and
 // preamble is its wall time, its tests' timed run and its own time for the
 // pass 1 run line (#1075). Otherwise
 // pre is nil.
-func preambled(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (pre []byte, preamble []any, problem string) {
+func preambled(l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (pre []byte, preamble []any, problem string) {
 	p, ok := l.(lang.Preparer)
-	if _, listed := mutator.(listing); !ok || listed || len(run) == 0 {
+	if !ok || len(run) == 0 {
 		return nil, nil, ""
 	}
 	funcs := shards[run[0]]
+	mutator := mutatorFor(funcs)
+	if _, listed := mutator.(listing); listed {
+		return nil, nil, ""
+	}
 	argv, _ := mutator.Mutation(pkg, funcs)
 	preArgv, file := p.Preamble(argv)
 	start := time.Now()
