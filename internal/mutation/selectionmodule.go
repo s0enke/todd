@@ -126,10 +126,14 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 // keeps the whole tree's key: its tests are where end-to-end tests start
 // the project's programs, which they don't link. It is nil too if the
 // tests run code they don't link, as a program they start: a unit of pkg
-// ran a file outside the reach, or the map has files only a copy runs.
+// ran a file outside the reach, or the map has files only a copy runs,
+// and if the map's units ran other tests than those in the reach now.
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	dirs, ok := s.f.Reach[pkg]
 	if !ok || pkg == "." || len(s.f.Map.Unseen) > 0 {
+		return nil
+	}
+	if !s.testsMapped(dirs) { // the map's units ran other tests
 		return nil
 	}
 	runs := runsIn(s.f.Map, pkg, s.l)
