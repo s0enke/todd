@@ -12,30 +12,12 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 )
 
-// TestsRunning is l with mutation runs of only the tests that ran funcs,
-// per the coverage map, and the tests the edit of file changes or adds
-// (#497): no other test runs a mutant of funcs. Of those, only the tests a
-// mutation run of package dir pkg can run: the package's own, or any with
-// lang.CrossTester (#477). Each mutant stops after pass two's limit for those
-// selected tests (Q82, #1066): twice their times in the coverage map plus
-// 10 s, counting only the selected tests and not every unit of the package,
-// and not mutago's own limit from their shorter real run. A selected test the
-// map has not timed yet (one the edit adds or renames) widens the limit to the
-// whole package's, as before #1066; a new test slower than the package's map
-// times can still be cut short (known gap) (#1066). It is l if the map fails
-// (it only saves time), a selected test present in the map has no time in it,
-// or none ran funcs.
-func TestsRunning(l lang.Language, c runner.Config, root, pkg, file, content string, funcs []string) lang.Language {
-	cov, problem := runner.UnitsMap(l, c, root, nil)
-	if problem != "" { // the fallback to every test shows in the metrics (#1326)
-		c.LogLine("selection", "package", pkg, "problem", problem)
-	}
-	return TestsRunningIn(l, c, cov, root, pkg, file, content, funcs)
-}
-
-// TestsRunningIn is TestsRunning with the coverage map cov, e.g. of the
-// tree after a production edit (#496): a test the cycle added may run only
-// there.
+// TestsRunningIn is l with mutation runs of only the tests that ran funcs,
+// per the coverage map cov, and the tests the edit of file changes or adds
+// (#497). Of those, only the tests a mutation run of package dir pkg can
+// run: the package's own, or any with lang.CrossTester (#477). Each mutant
+// stops after the limit of those selected tests (Q82, #1066). It is l if a
+// selected test present in the map has no time in it, or none ran funcs.
 func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
 	runs := runsIn(cov, pkg, l)
 	of, edited := testedit.EditedTests(cov, file, root, l, content)
