@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // The edited file's own deny is the verdict: the other test files changed
@@ -46,8 +47,12 @@ func TestLastGreenEditedFileDenyFirst(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "b_test.toy")); err != nil { // amber
 		t.Fatal(err)
 	}
+	c := headConfig()
+	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
+		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+	}
 
-	got := lastGreenOf(toy.Toy{}, nil, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_noop() {\n\t:\n}\n")
+	got := lastGreenRunBy(toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_noop() {\n\t:\n}\n", none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "keep.toy") || strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want the edited file's todd-error naming keep.toy only", got)
