@@ -115,7 +115,9 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 
 // reachDirs are the dirs of the packages package dir pkg's tests link
 // (#1389): Reach mapped through the map's Packages; nil if unknown, and
-// for the root package, which keeps the whole tree's key.
+// for the root package, which keeps the whole tree's key: its tests are
+// where end-to-end tests start the project's programs, which they don't
+// link.
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	paths, ok := s.f.Reach[pkg]
 	if !ok || pkg == "." {
