@@ -13,8 +13,9 @@ import (
 )
 
 // A reach that grows takes in the files it grows by (#1389): once calc's
-// tests import other, a change of other's file misses, though it was
-// outside the reach of the stored answer.
+// tests import other, an answer stored while other was outside the reach
+// misses, with other's file changed as here or not, as other's file joins
+// the key.
 func TestPassOneMappedByKeysAGrownReachOnItsNewFiles(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
