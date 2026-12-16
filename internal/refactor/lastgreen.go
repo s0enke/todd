@@ -22,8 +22,7 @@ import (
 
 // lastGreenRun is how a last green judgment runs pass one: none says
 // whether no unit passes after the edit, so no run runs a test (#1028).
-// It lives while #1362 moves lastGreen from a mutator (mutatorRun) to a
-// Selection (selectionRun); #1362's contract step inlines it to the
+// Its one run is selectionRun; #1362's contract step inlines it to the
 // Selection.
 type lastGreenRun interface {
 	none(targets map[string]cycle.Target) bool
