@@ -232,7 +232,8 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		// green's: judge against that last green, not the broken tree, which
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
-		return lastGreenBy(l, c, root, file, content, passingMutatorOf(l, c, root, after))
+		selOf := passingSelectionOf(l, c, root, after)
+		return lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
 	case judge.OverImplementedGate:
 		// The tests the edit touches are the last green's again: the cycle's
 		// production faces the cycle-end gates (#1147), after the tests
