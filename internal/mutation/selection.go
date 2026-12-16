@@ -17,10 +17,10 @@ func runsIn(cov lang.CoverageMap, pkg string, l lang.Language) func(p string) bo
 	return runs
 }
 
-// Selecting is selecting with l and pick if l can run only some tests;
+// newSelecting is selecting with l and pick if l can run only some tests;
 // otherwise it is l, whose other abilities a wrapper would hide (PHP's
 // vendor folder).
-func Selecting(l lang.Language, pick func(pkg string, funcs []string) lang.Language) lang.Language {
+func newSelecting(l lang.Language, pick func(pkg string, funcs []string) lang.Language) lang.Language {
 	if _, ok := l.(lang.TestsMutator); !ok {
 		return l
 	}

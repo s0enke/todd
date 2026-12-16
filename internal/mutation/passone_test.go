@@ -251,7 +251,7 @@ func TestSetPassOneSelectingRunsTheHelper(t *testing.T) {
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
 	l := preparingPassOne{base, resolveRun{script: "printf 'e helper\\nk k1\\n' > report"}}
-	tool := Selecting(l, func(string, []string) lang.Language {
+	tool := newSelecting(l, func(string, []string) lang.Language {
 		return resolveRun{script: "printf 'e wrapper\\n' > report"}
 	})
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
