@@ -365,7 +365,8 @@ func TestSetPassOneTestsRunningRunsTheHelper(t *testing.T) {
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
 	l := preparingPassOne{base, selectingRun{resolveRun{script: "printf 'e all\\n' > report"}}}
-	tool := Running(testsRunning{script: "printf 'e wrapper\\n' > report"}, []string{"TestX"}, time.Second)
+	wrapper := testsRunning{script: "printf 'e wrapper\\n' > report"}
+	tool := running{Language: wrapper, t: wrapper, tests: []string{"TestX"}, limit: time.Second}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
 	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
@@ -393,7 +394,8 @@ func TestSetPassOneKeyIsTheMutatorsArgv(t *testing.T) {
 	if _, problem := Set(l, l, c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem) // the plain run stores "e plain" under l's own argv
 	}
-	tool := Running(testsRunning{script: "printf 'e wrapper\\n' > report"}, []string{"TestX"}, time.Second)
+	wrapper := testsRunning{script: "printf 'e wrapper\\n' > report"}
+	tool := running{Language: wrapper, t: wrapper, tests: []string{"TestX"}, limit: time.Second}
 
 	set, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, []string{"A"})
 

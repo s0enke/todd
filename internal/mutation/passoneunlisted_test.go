@@ -36,7 +36,7 @@ func TestPassOneSelectingTestsAsksNoListing(t *testing.T) {
 				problem = "panic: " + r.(string)
 			}
 		}()
-		left, problem = PassOne(targets, toy.Toy{}, Running(unlisted{}, []string{"test_add"}, time.Second), c, root, nil, func(lang.Mutant) bool { return true })
+		left, problem = PassOne(targets, toy.Toy{}, running{Language: unlisted{}, t: unlisted{}, tests: []string{"test_add"}, limit: time.Second}, c, root, nil, func(lang.Mutant) bool { return true })
 	}()
 
 	if lines := lineNumbers(left); problem != "" || !slices.Equal(lines, nil) {

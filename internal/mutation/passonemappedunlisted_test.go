@@ -32,7 +32,7 @@ func TestPassOneMappedSelectingTestsAsksNoListing(t *testing.T) {
 				problem = "panic: " + r.(string)
 			}
 		}()
-		left, problem = PassOneMapped(targets, toy.Toy{}, Running(unlisted{}, []string{"test_add"}, time.Second), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+		left, problem = PassOneMapped(targets, toy.Toy{}, running{Language: unlisted{}, t: unlisted{}, tests: []string{"test_add"}, limit: time.Second}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 	}()
 
 	if lines := lineNumbers(left); problem != "" || !slices.Equal(lines, nil) {

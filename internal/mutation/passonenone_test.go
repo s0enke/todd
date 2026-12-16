@@ -26,7 +26,7 @@ func TestPassOneSelectingNoTestRunsNone(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	left, problem := PassOne(targets, toy.Toy{}, Running(toy.Toy{}, nil, time.Second), c, root, nil, func(lang.Mutant) bool { return true })
+	left, problem := PassOne(targets, toy.Toy{}, running{Language: toy.Toy{}, t: toy.Toy{}, limit: time.Second}, c, root, nil, func(lang.Mutant) bool { return true })
 
 	_, err := os.Stat(ran)
 	if lines := lineNumbers(left); problem != "" || !os.IsNotExist(err) || !slices.Equal(lines, []int{2}) {
