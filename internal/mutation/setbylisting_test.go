@@ -10,9 +10,10 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// setByLister is a selection's language that lists its own run's mutants
-// (a listingMutator, as diff mode's): its listing writes L9 alone.
-type setByLister struct{ lang.Language }
+// setByLister is a selection's language that runs only some tests and
+// lists its own run's mutants (a listingMutator), as diff mode's does: its
+// listing writes L9 alone.
+type setByLister struct{ testsRunning }
 
 func (setByLister) Listing() lang.Language {
 	return rerunning{argv: []string{"sh", "-c", "printf 'k L9\\n' > report"}, report: "report"}
@@ -27,6 +28,7 @@ func TestSetByHelperTakesTheSelectionsListing(t *testing.T) {
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, filepath.Join(dir, "argvs")}, filepath.Join(dir, "log"), "echo 7 > pre"}
 	l := listedPassOne{preparingPassOne{base, selectingRun{resolveRun{script: "printf 'e e1\\n' > report"}}}, "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n", &got}
 	sl := setByLister{testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}}
+	var _ lang.TestsMutator = sl
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 
 	if _, problem := SetBy(l, NewSelection(sl, c, root, SelectionFacts{}), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
