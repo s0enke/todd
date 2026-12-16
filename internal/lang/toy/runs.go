@@ -12,7 +12,8 @@ import (
 // "build-failed <file>" record, and its package runs no test. Each dir with
 // a .toy file is a package (#769): the root's first, then each subdir's
 // after a "package <dir>" record. For each _test.toy file of a package that
-// builds, each test_ function (only those its arguments name, if any) runs
+// builds, except one whose first line is "#toy:build ignore" (toy's build
+// constraint, #1410), each test_ function (only those its arguments name, if any) runs
 // from the root in a subshell with the file sourced, its output dropped,
 // and prints a "pass <test>" or "fail <test>" record. With toy_trace set
 // (Units), the subshell is traced and traced prints what it ran before the
@@ -51,6 +52,7 @@ for toy_d in ${toy_dir:-$toy_dirs}; do
 	for toy_f in "$toy_p"*.toy; do bash -n "$toy_f" 2>/dev/null || { echo "build-failed $toy_f"; continue 2; }; done
 	rm -f "$toy_tmp/calls"
 	toy_recs=$(for toy_f in "$toy_p"*_test.toy; do
+		[ "$(head -n 1 "$toy_f")" = "#toy:build ignore" ] && continue
 		for toy_t in $(sed -n 's/^\(test_[A-Za-z0-9_]*\)() {$/\1/p' "$toy_f"); do
 			if [ $# -gt 0 ]; then case " $* " in *" $toy_t "*) ;; *) continue ;; esac; fi
 			toy_s=$EPOCHREALTIME
