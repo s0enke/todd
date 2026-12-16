@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // emptyEditErrs is toy whose test file edit fails on an empty new file, as
@@ -39,15 +40,15 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		l       lang.Language
-		mutator lang.Language
-		b       string     // the deleted b_test.toy at the last green
-		ran     lang.Block // what its test ran there
+		passing []lang.UnitID // the units that pass after the edit; nil: every unit
+		b       string        // the deleted b_test.toy at the last green
+		ran     lang.Block    // what its test ran there
 		cause   string
 		reason  string // in the reason, if not ""
 	}{
-		{"its test alone detected a mutant", toy.Toy{}, toy.Toy{}, ". ./keep.toy\ntest_keep() {\n\t[ \"$(keep)\" = kept ]\n}\n",
+		{"its test alone detected a mutant", toy.Toy{}, nil, ". ./keep.toy\ntest_keep() {\n\t[ \"$(keep)\" = kept ]\n}\n",
 			lang.Block{File: "keep.toy", From: 2, To: 2}, "test-weakened", "keep.toy:2"},
-		{"its tests, not the package's", emptyEditErrs{}, nil, "test_idle() {\n\t:\n}\n", lang.Block{}, "refactor", ""},
+		{"its tests, not the package's", emptyEditErrs{}, []lang.UnitID{}, "test_idle() {\n\t:\n}\n", lang.Block{}, "refactor", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -86,8 +87,12 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 			if err := os.Remove(filepath.Join(root, "b_test.toy")); err != nil {
 				t.Fatal(err)
 			}
+			c := headConfig()
+			selected := func(cov lang.CoverageMap) lastGreenRun {
+				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov, Passing: tc.passing})}
+			}
 
-			got := lastGreenOf(tc.l, tc.mutator, headConfig(), root, "a_test.toy", a)
+			got := lastGreenRunBy(tc.l, c, root, "a_test.toy", a, selected)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

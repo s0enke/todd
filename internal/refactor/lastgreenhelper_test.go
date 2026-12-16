@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // A test file of the last green deleted in amber steps whose deletion the
@@ -48,8 +49,12 @@ func TestLastGreenDeletedTestFileReachesHelperUsers(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), "test_noop() {\n\tfalse\n}\n")
+	cfg := headConfig()
+	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
+		return selectionRun{mutation.NewSelection(toy.Toy{}, cfg, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+	}
 
-	got := lastGreenOf(toy.Toy{}, nil, headConfig(), root, "a_test.toy", a)
+	got := lastGreenRunBy(toy.Toy{}, cfg, root, "a_test.toy", a, none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want todd-error naming round.toy", got)

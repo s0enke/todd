@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // A test of the last green moved in amber steps into a file new this cycle
@@ -49,8 +50,12 @@ func TestLastGreenJudgesOtherChangedTestFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 30 ]", "= 99 ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), ". ./round.toy\n. ./keep.toy\ntest_noop() {\n\t:\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "moved_test.toy"), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
+	c := headConfig()
+	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
+		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
+	}
 
-	got := lastGreenOf(toy.Toy{}, toy.Toy{}, headConfig(), root, "a_test.toy", a)
+	got := lastGreenRunBy(toy.Toy{}, c, root, "a_test.toy", a, every)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

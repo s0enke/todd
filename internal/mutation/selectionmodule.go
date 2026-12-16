@@ -46,6 +46,12 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 	return Selection{l, c, root, f}
 }
 
+// PassesNone says whether no unit passes: Passing is given and empty, so
+// no run runs a test (#1028, #1362).
+func (s Selection) PassesNone() bool {
+	return s.f.Passing != nil && len(s.f.Passing) == 0
+}
+
 // For is the choice for funcs of package dir pkg: of the tests a mutation
 // run of pkg can run (and that pass, if Passing is given), those that ran
 // one of funcs or a line outside every function, those the edit changes or

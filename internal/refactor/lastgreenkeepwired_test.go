@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // idleOnly is toy whose mutation runs only test_idle, the one test that
@@ -50,8 +51,12 @@ func TestLastGreenAsksOnlyEditedTests(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "keep.toy"), "keep() {\n\techo kept\n}\n")
+	c := headConfig()
+	idle := func(cov lang.CoverageMap) lastGreenRun { // test_idle, the one test that passes after the edit
+		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_idle"}}})}
+	}
 
-	got := lastGreenOf(toy.Toy{}, idleOnly{}, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n")
+	got := lastGreenRunBy(toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow: the edited test_idle detected nothing at the last green", got)

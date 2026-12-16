@@ -20,30 +20,35 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 )
 
-// lastGreenOf judges the test edit of file to content that ends a removal on
-// a tree that doesn't build (#1026) against the last green, as spec #999
-// says, not against the tree before the edit: the last green's map, moved
-// through the removal, names the remaining lines the edited tests ran
-// there. A mutant on one of them that the tests after the edit miss, in
-// its package and then in all (pass two), is lost if the tests that ran
-// it at the last green detect it there (#1028). Its mutation runs are
-// mutator's, e.g. of only the tests that pass after the edit: a broken
-// test fails on every mutant, so it would seem to detect them all. No
-// mutator: no test passes after the edit, so none detects a mutant of the
-// code the deleted tests ran.
-func lastGreenOf(l, mutator lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	return lastGreenBy(l, c, root, file, content, func(lang.CoverageMap) lang.Language { return mutator })
+// lastGreenRun is how a last green judgment runs pass one: none says
+// whether no unit passes after the edit, so no run runs a test (#1028).
+// It lives while #1362 moves lastGreen from a mutator (mutatorRun) to a
+// Selection (selectionRun); #1362's contract step inlines it to the
+// Selection.
+type lastGreenRun interface {
+	none(targets map[string]cycle.Target) bool
+	passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string)
 }
 
-// lastGreenBy is lastGreenOf with the mutator mutatorOf gives for the last
-// green's map, which knows each package's dir (#1207).
-func lastGreenBy(l lang.Language, c runner.Config, root, file, content string, mutatorOf func(lang.CoverageMap) lang.Language) judge.Verdict {
+// lastGreenRunBy judges the test edit of file to content that ends a
+// removal on a tree that doesn't build (#1026) against the last green, as
+// spec #999 says, not against the tree before the edit: the last green's
+// map, moved through the removal, names the remaining lines the edited
+// tests ran there. A mutant on one of them that the tests after the edit
+// miss, in its package and then in all (pass two), is lost if the tests
+// that ran it at the last green detect it there (#1028). Its mutation runs
+// are those of the run runOf gives for the last green's map, which knows
+// each package's dir (#1207, #1362), e.g. of only the tests that pass
+// after the edit: a broken test fails on every mutant, so it would seem to
+// detect them all. A run where no unit passes: none detects a mutant of
+// the code the deleted tests ran.
+func lastGreenRunBy(l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
 	since := base.For(l, root, c)
 	cov, problem := lastGreenMap(l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	mutator := mutatorOf(cov)
+	mutator := runOf(cov)
 	// The edit's tests are those changed since the last green, also in steps
 	// todd did not judge (amber), not only since the file on disk (#1186). A
 	// file not there: nothing in it was green, so its steps, judged one by
@@ -62,7 +67,7 @@ func lastGreenBy(l lang.Language, c runner.Config, root, file, content string, m
 // unless it allows and a test file other than file changed since the last
 // green, judged as an edit from it to disk on the tree with the edit, is
 // denied: amber steps were not judged (#1192).
-func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), v judge.Verdict) judge.Verdict {
+func otherTestsSince(l lang.Language, mutator lastGreenRun, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), v judge.Verdict) judge.Verdict {
 	if v.Verdict != "allow" {
 		return v
 	}
@@ -91,7 +96,7 @@ func otherTestsSince(l, mutator lang.Language, c runner.Config, root, file, cont
 // the last green: a mutant of a line the edited tests ran there that the
 // tests after it miss, in its package and then in all (pass two), is lost
 // if was says the edited tests detect it there (Q125, #1267).
-func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string)) judge.Verdict {
+func lostSince(l lang.Language, mutator lastGreenRun, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string)) judge.Verdict {
 	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
 	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was)
 }
@@ -99,15 +104,15 @@ func lostSince(l, mutator lang.Language, c runner.Config, root, file string, old
 // lostSinceOf is lostSince of the tests of pkg (nil: all of pkg's; empty:
 // none, #1158), on the tree with edited set. was runs only the units of
 // those tests at the last green, which keep keeps (Q125, #1267).
-func lostSinceOf(l, mutator lang.Language, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string)) judge.Verdict {
+func lostSinceOf(l lang.Language, mutator lastGreenRun, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string)) judge.Verdict {
 	targets, sources := testedit.RanTargetsOf(l, root, cov, pkg, tests)
-	if mutator == nil && len(targets) > 0 {
+	if mutator.none(targets) && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
 	}
 	ran := covcache.RanBy(cov.Units, pkg, tests)
 	after := maps.Clone(sources)
 	maps.Copy(after, edited)
-	missed, problem := mutation.PassOneMapped(targets, l, mutator, c, root, after, func(m lang.Mutant) bool {
+	missed, problem := mutator.passOne(targets, l, c, root, after, func(m lang.Mutant) bool {
 		f := filepath.Clean(m.File)
 		return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 	})
@@ -211,6 +216,29 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 		was[from[i]] = ok
 	}
 	return was, problem
+}
+
+// mutatorRun runs pass one through mutator, nil if no test passes after
+// the edit (#1028).
+type mutatorRun struct{ mutator lang.Language }
+
+func (r mutatorRun) none(targets map[string]cycle.Target) bool {
+	return r.mutator == nil
+}
+
+func (r mutatorRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return mutation.PassOneMapped(targets, l, r.mutator, c, root, after, keep)
+}
+
+// selectionRun runs pass one by s's choice of tests (#1362).
+type selectionRun struct{ s mutation.Selection }
+
+func (r selectionRun) none(map[string]cycle.Target) bool {
+	return r.s.PassesNone()
+}
+
+func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return mutation.PassOneMappedBy(targets, l, r.s, c, root, after, keep)
 }
 
 // lastGreenMap is the last green's map moved to the tree as it is (#1026),

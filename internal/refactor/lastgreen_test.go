@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // toyNoKeeper is toy without lang.Keeper: it can't tell where the lines a
@@ -88,8 +89,12 @@ func TestLastGreen(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "round.toy"), []byte(tc.now), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			c := headConfig()
+			every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
+				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov})}
+			}
 
-			got := lastGreenOf(tc.l, tc.l, headConfig(), root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
+			got := lastGreenRunBy(tc.l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

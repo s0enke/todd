@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // A test file of the last green that is there but can't be read is no
@@ -48,8 +49,12 @@ func TestLastGreenUnreadableTestFileIsNotDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 30 ]", "= 99 ]", 1))
+	c := headConfig()
+	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
+		return selectionRun{mutation.NewSelection(emptyEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+	}
 
-	got := lastGreenOf(emptyEditErrs{}, nil, headConfig(), root, "a_test.toy", a)
+	got := lastGreenRunBy(emptyEditErrs{}, c, root, "a_test.toy", a, none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want todd-error naming round.toy", got)

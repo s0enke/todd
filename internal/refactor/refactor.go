@@ -69,11 +69,35 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
 func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	v := lastGreenBy(l, c, root, file, content, passingMutatorOf(l, c, root, after))
+	selOf := passingSelectionOf(l, c, root, after)
+	v := lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
 	return v
+}
+
+// passingSelectionOf gives, for the last green's map, the selection of
+// only the units that pass after the edit, as after says (#1028, #1362).
+func passingSelectionOf(l lang.Language, c runner.Config, root string, after judge.State) func(lang.CoverageMap) mutation.Selection {
+	passed := []lang.UnitID{} // none passing: not nil, which would run every test
+	for u, ok := range after.Units {
+		if ok {
+			passed = append(passed, u)
+		}
+	}
+	return func(cov lang.CoverageMap) mutation.Selection {
+		units := passed
+		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270)
+			for _, u := range cov.Units {
+				id := lang.UnitID{u.Package, u.Test}
+				if _, ran := after.Units[id]; !ran && !u.Failed { // a failure the last green kept fails on every mutant (roborev 704)
+					units = append(units, id)
+				}
+			}
+		}
+		return mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, Passing: units})
+	}
 }
 
 // passingMutatorOf gives, for the last green's map, the mutator whose runs
@@ -188,7 +212,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
-	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
+	return otherTestsSince(l, mutatorRun{l}, c, root, file, content, since, cov, was, lostSince(l, mutatorRun{l}, c, root, file, old, content, cov, was))
 }
 
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
@@ -208,7 +232,8 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		// green's: judge against that last green, not the broken tree, which
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
-		return lastGreenBy(l, c, root, file, content, passingMutatorOf(l, c, root, after))
+		selOf := passingSelectionOf(l, c, root, after)
+		return lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
 	case judge.OverImplementedGate:
 		// The tests the edit touches are the last green's again: the cycle's
 		// production faces the cycle-end gates (#1147), after the tests

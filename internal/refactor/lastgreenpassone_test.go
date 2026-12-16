@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // lastGreenPassOne is a toy that is also a PassOner (#1148): it counts the
@@ -73,8 +74,11 @@ func TestLastGreenTakesPassOne(t *testing.T) {
 	l := lastGreenPassOne{mu: &sync.Mutex{}, runs: new(int)}
 	c := headConfig()
 	c.PassOne = true
+	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
+		return selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov})}
+	}
 
-	lastGreenOf(l, l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n")
+	lastGreenRunBy(l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 	if *l.runs == 0 {
 		t.Error("no pass-one run at the last green; want the moved-back mutants through pass one")

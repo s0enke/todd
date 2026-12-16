@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // newFileEdit is toy whose test file edit fails on an empty old file, as
@@ -57,8 +58,12 @@ func TestLastGreenNewFileComparesDisk(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "new_test.toy"), []byte(added), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	c := headConfig()
+	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
+		return selectionRun{mutation.NewSelection(newFileEdit{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+	}
 
-	got := lastGreenOf(newFileEdit{}, nil, headConfig(), root, "new_test.toy", added)
+	got := lastGreenRunBy(newFileEdit{}, c, root, "new_test.toy", added, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)
