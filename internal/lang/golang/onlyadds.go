@@ -23,9 +23,14 @@ import (
 // that is no Test function (Example, Fuzz), how the file builds (//go:
 // comments, blank and dot imports), a predeclared name shadowed and a
 // changed import are other changes. A declaration's comments belong to it.
+// An empty side (a new or a deleted file) is a file with the other side's
+// package clause and nothing else (#1196).
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
 		old = packageClause(new)
+	}
+	if len(new) == 0 { // a deleted file: likewise, with the old one's (#1196)
+		new = packageClause(old)
 	}
 	was, err := nonTestParts(old)
 	if err != nil {

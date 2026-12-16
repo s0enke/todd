@@ -140,7 +140,7 @@ func AddsTests(l lang.Language, root, file, content string) bool {
 // files as they are on disk (the edited file pre-edit): the file only adds
 // and no test is added or changed, so a name found there is an old use (an
 // edit since the last green that already calls it), not a no-op. A non-add
-// change, a changed old test, a new test, a missing or unparsable file, or
+// change, a changed old test, a new test, an unparsable file, or
 // a Mentions error gives no add to search (empty Added) or no match, so it
 // is not the shortcut.
 func UnusedAddition(l lang.Language, root, file, content string) bool {
@@ -182,7 +182,7 @@ func PackageOf(cov lang.CoverageMap, file string) string {
 }
 
 func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language, content string) (string, []string) {
-	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: an edit from an empty one (#1196)
 	return EditedTestsFrom(cov, file, root, l, old, content)
 }
 
@@ -228,7 +228,7 @@ func EditedTestsFrom(cov lang.CoverageMap, file string, root string, l lang.Lang
 // ran (#298, #97), by package dir (all its package's tests if the edit changes more
 // than tests: helpers other files may use), and the sources of their files.
 func RanTargets(l lang.Language, root string, cov lang.CoverageMap, file, content string) (map[string]cycle.Target, map[string]string) {
-	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: no old tests, more than tests changed
+	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: an edit from an empty one (#1196)
 	return RanTargetsFrom(l, root, cov, file, old, content)
 }
 
