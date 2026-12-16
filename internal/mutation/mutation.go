@@ -780,18 +780,26 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 // package whose run selects no test runs none: its mutants are listed, and
 // all survive (#1236).
 func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+		run, parse := mutator, mutator.ParseSurvivors
+		if picked, none := selectsNone(mutator, pkg, names); none {
+			listing, _, _, _ := passOneSetup(l, picked, pkg, names)
+			run, parse = listing, l.ParseMutation // no test runs, so none detects one: the listed mutants survive (#1236)
+		}
+		return Set(l, run, c, parse, root, pkg, mutated, names)
+	})
+}
+
+// passOneOf is PassOne with set's mutants of each package's functions
+// (nil: every function).
+func passOneOf(targets map[string]cycle.Target, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		run, parse := mutator, mutator.ParseSurvivors
-		if picked, none := selectsNone(mutator, pkg, names); none {
-			listing, _, _, _ := passOneSetup(l, picked, pkg, names)
-			run, parse = listing, l.ParseMutation // no test runs, so none detects one: the listed mutants survive (#1236)
-		}
-		set, problem := Set(l, run, c, parse, root, pkg, mutated, names)
+		set, problem := set(pkg, names)
 		if problem != "" {
 			return nil, problem
 		}
