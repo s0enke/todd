@@ -24,7 +24,8 @@ import (
 // List are the mutants of package pkg in a shadow copy of root (with
 // files set), only of the functions funcs unless nil; no test runs (#223).
 func List(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
-	set, problem := Set(l, listing{l}, c, l.ParseMutation, root, pkg, files, funcs)
+	ls := listing{l}
+	set, problem := setOf(l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, files, funcs)
 	return slices.Collect(maps.Keys(set)), problem
 }
 
