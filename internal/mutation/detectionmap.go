@@ -30,9 +30,27 @@ type detection struct {
 }
 
 // PassOneMappedBy is PassOneMapped with s's choice of tests for each run
-// (#1362).
+// (#1362): a function's answer is keyed on s's run of it alone, a package
+// whose choice runs no test runs as PassOneBy.
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return PassOneMapped(targets, l, s.Mutator(), c, root, mutated, keep)
+	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
+		none: s.choosesNone,
+		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
+			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
+				argv: func(f string) []string {
+					argv, _ := s.run(pkg, []string{f}).Mutation(pkg, []string{f})
+					return argv
+				},
+				survivors: s.l.ParseSurvivors,
+				set: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
+					return SetBy(l, s, c, parse, root, pkg, mutated, miss)
+				},
+			})
+		},
+		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
+			return PassOneBy(map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
+		},
+	})
 }
 
 // PassOneMapped is PassOne through the detection map (#657, Q94). A
