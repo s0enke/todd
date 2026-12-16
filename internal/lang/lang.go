@@ -276,6 +276,16 @@ type TestDepser interface {
 	TestDeps(stdout []byte, dir string) (map[string]bool, error)
 }
 
+// TestDepDirser is an adapter whose package list says where the project's
+// packages a package's tests link live (#1389): the reach a detection map
+// answer is keyed on.
+type TestDepDirser interface {
+	// TestDepDirs reads DepsCommand's stdout: the dirs, relative to the
+	// project root, of the project's packages the tests of the package in
+	// dir link, its own included; none for a dir without one.
+	TestDepDirs(stdout []byte, dir string) (map[string]bool, error)
+}
+
 // TestPackager is an adapter whose package list says which packages only
 // tests build against: their code is test code (#629).
 type TestPackager interface {
