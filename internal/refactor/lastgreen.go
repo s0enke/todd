@@ -22,8 +22,7 @@ import (
 
 // lastGreenRun is how a last green judgment runs pass one: none says
 // whether no unit passes after the edit, so no run runs a test (#1028).
-// Its one run is selectionRun; #1362's contract step inlines it to the
-// Selection.
+// Its one run is selectionRun.
 type lastGreenRun interface {
 	none(targets map[string]cycle.Target) bool
 	passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string)
