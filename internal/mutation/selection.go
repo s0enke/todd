@@ -1,82 +1,10 @@
 package mutation
 
 import (
-	"maps"
-	"os"
 	"path/filepath"
-	"slices"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testedit"
 )
-
-// TestsRunningIn is l with mutation runs of only the tests that ran funcs,
-// per the coverage map cov, and the tests the edit of file changes or adds
-// (#497). Of those, only the tests a mutation run of package dir pkg can
-// run: the package's own, or any with lang.CrossTester (#477). Each mutant
-// stops after the limit of those selected tests (Q82, #1066). It is l if a
-// selected test present in the map has no time in it, or none ran funcs.
-func TestsRunningIn(l lang.Language, c runner.Config, cov lang.CoverageMap, root, pkg, file, content string, funcs []string) lang.Language {
-	runs := runsIn(cov, pkg, l)
-	of, edited := testedit.EditedTests(cov, file, root, l, content)
-	tests := map[string]bool{}
-	if runs(of) { // tests the run of pkg cannot run never run here
-		for _, name := range edited {
-			tests[name] = true
-		}
-	}
-	var units []lang.Unit
-	ran := false
-	for _, u := range cov.Units {
-		if !runs(u.Package) {
-			continue
-		}
-		units = append(units, u)
-		for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
-			if filepath.Dir(f) != pkg || l.Classify(f) != lang.Production {
-				continue
-			}
-			src, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: no function ran
-			// cov is of root's tree with file's edit (#620): file's lines are content's, not the disk's.
-			if f == filepath.Clean(file) {
-				src = []byte(content)
-			}
-			names, _ := l.ChangedFuncs(src, lines)
-			if slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) {
-				tests[lang.TopTest(u.Test)], ran = true, true
-			}
-		}
-	}
-	// The mutant's limit is the limit of the tests it runs — the selected
-	// ones — not of the whole package (#1066): a slow test that does not run
-	// funcs never runs the mutant, so its time must not stretch the limit.
-	var selected []lang.Unit
-	timed := map[string]bool{}
-	for _, u := range units {
-		top := lang.TopTest(u.Test)
-		timed[top] = true
-		if tests[top] {
-			selected = append(selected, u)
-		}
-	}
-	limit := runner.UnitsLimit(c, selected).UnitTimeout
-	for name := range tests {
-		if !timed[name] { // a selected test the map has not timed (one the edit adds or renames): widen to the whole package, as before #1066 (a slower new test can still be cut short, a known gap)
-			limit = runner.UnitsLimit(c, units).UnitTimeout
-		}
-	}
-	if !ran || limit == 0 {
-		return l
-	}
-	r := Running(l, slices.Sorted(maps.Keys(tests)), limit)
-	if rr, ok := r.(running); ok {
-		rr.cov = cov
-		return rr
-	}
-	return r
-}
 
 // runsIn says whether a mutation run of package dir pkg can run the tests
 // of package p of cov: only its own, or with lang.CrossTester those its
