@@ -43,11 +43,15 @@ func TestEdited(l Classifier, root, file, content string, v judge.Verdict) judge
 	return v
 }
 
-// RemovalEndedRun is RemovalEnded with the units the judgement read run
-// again (#1384): those of the last green's map that ran a production file
-// of changed (path -> content now) run with coverage on the tree with file
-// set to content (Q91). The fresh units replace the moved ones in cov, and
-// their tests' shapes are the tree's: each unit of the map is the tree's.
+// RemovalEndedRun writes the record of root's tree, with file set to
+// content, after v, a removal's test edit's verdict: its allowed green end
+// is a judged step (#1384). The map beside the record moves with it, from
+// cov, the last green's map moved through the removal, with the units the
+// judgement read run again: those of the last green's map that ran a
+// production file of changed (path -> content now) run with coverage on
+// the tree with file set to content (Q91). The fresh units replace the
+// moved ones in cov, and their tests' shapes are the tree's: each unit of
+// the map is the tree's.
 // A run with a problem or a failed unit leaves the step a test edit
 // (TestEdited), as does a step that is no allowed green end, which runs
 // nothing.
