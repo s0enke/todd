@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // changedEditErrs is toy whose test file edit fails on any change, so
@@ -55,8 +56,12 @@ func TestLastGreenJudgesOnlyOtherTestFilesOfLastGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round) // half deleted
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), ". ./round.toy\n")
 	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), ". ./round.toy\ntest_new() {\n\t[ \"$(round 15)\" = 20 ]\n}\n")
+	c := headConfig()
+	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
+		return selectionRun{mutation.NewSelection(changedEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+	}
 
-	got := lastGreenOf(changedEditErrs{}, nil, headConfig(), root, "a_test.toy", test)
+	got := lastGreenRunBy(changedEditErrs{}, c, root, "a_test.toy", test, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)
