@@ -33,7 +33,7 @@ func Calc(a, b int) int {
 `
 
 // Over a one-line edit of a multi-line function, the diff-mode run through
-// Selecting(Diffing(Go)) — todd's production shape (#361, #497) — leaves the
+// the Selection's mutator over Diffing(Go) — todd's production shape (#361, #497, #1330) — leaves the
 // same killed set and the same survivor set on the helper path
 // (TODD_PASS_ONE=helper) as on the wrapper path, and lists no mutant outside the
 // changed line (#1102). The helper lists through the diff-mode listing in the
@@ -53,10 +53,12 @@ func TestPassOneDiffMatchesTheWrapper(t *testing.T) {
 	set := func(env []string, parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
 		t.Helper()
 		dl, mutated := cycle.Diffing(l, root, cycle.Rev("HEAD"), edit)
-		run := mutation.Selecting(dl, func(string, []string) lang.Language {
-			return mutation.Running(dl, []string{"TestCalc"}, time.Minute)
-		})
-		out, problem := mutation.Set(l, run, runner.ConfigFrom(env), parse, root, "calc", mutated, nil)
+		c := runner.ConfigFrom(env)
+		cov := lang.CoverageMap{Packages: map[string]string{"example.com/calc/calc": "calc"}, Units: []lang.Unit{
+			{Package: "example.com/calc/calc", Test: "TestCalc", Elapsed: 25 * time.Second, Ran: []lang.Block{{File: "calc/calc.go", From: 3, To: 12}}},
+		}}
+		run := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov}).Mutator()
+		out, problem := mutation.Set(l, run, c, parse, root, "calc", mutated, []string{"Calc"}) // Calc: TestCalc ran it, so the run is of TestCalc alone
 		if problem != "" {
 			t.Fatal(problem)
 		}

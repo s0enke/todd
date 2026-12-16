@@ -26,7 +26,7 @@ func TestPassOneMappedSelectingNoTestRunsNone(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	left, problem := PassOneMapped(targets, l, Running(l, nil, time.Second), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	left, problem := PassOneMapped(targets, l, running{Language: l, t: l, limit: time.Second}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	_, err := os.Stat(ran)
 	if lines := lineNumbers(left); problem != "" || !os.IsNotExist(err) || !slices.Equal(lines, []int{2}) {
