@@ -76,6 +76,20 @@ func removalStep(l lang.Language, c runner.Config, root, file, content string, a
 	return v
 }
 
+// passingSelectionOf gives, for the last green's map, the selection of
+// only the units that pass after the edit, as after says (#1028, #1362).
+func passingSelectionOf(l lang.Language, c runner.Config, root string, after judge.State) func(lang.CoverageMap) mutation.Selection {
+	passed := []lang.UnitID{} // none passing: not nil, which would run every test
+	for u, ok := range after.Units {
+		if ok {
+			passed = append(passed, u)
+		}
+	}
+	return func(cov lang.CoverageMap) mutation.Selection {
+		return mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, Passing: passed})
+	}
+}
+
 // passingMutatorOf gives, for the last green's map, the mutator whose runs
 // run only the units that pass after the edit, as after says (#1028).
 func passingMutatorOf(l lang.Language, c runner.Config, root string, after judge.State) func(lang.CoverageMap) lang.Language {
