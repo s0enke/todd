@@ -226,9 +226,35 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 	}
 }
 
-// SetBy is Set with s's choice of tests for each run (#1362).
+// SetBy is Set with s's choice of tests for each run (#1362): the run's
+// argv, and the pass-one helper's tests, limit and map, come from For's
+// Choice. A language that cannot run only some tests runs its own run.
 func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	return Set(l, s.Mutator(), c, parse, root, pkg, files, funcs)
+	t, selects := s.l.(lang.TestsMutator)
+	choice := func(funcs []string) Choice {
+		if !selects {
+			return Choice{}
+		}
+		return s.For(pkg, funcs)
+	}
+	mutatorFor := func(funcs []string) lang.Language {
+		ch := choice(funcs)
+		if ch.Tests == nil { // the whole package, every test: For logged why
+			return s.l
+		}
+		return running{Language: s.l, t: t, tests: ch.Tests, limit: ch.Limit}
+	}
+	plan := func() helperRun {
+		h := helperRun{listing: listing{l}}
+		if lm, ok := s.l.(listingMutator); ok {
+			h.listing = lm.Listing()
+		}
+		if ch := choice(funcs); ch.Tests != nil {
+			h.tests, h.limit, h.selected, h.cov = ch.Tests, ch.Limit, true, s.f.Map
+		}
+		return h
+	}
+	return setOf(l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
 }
 
 // Set is the mutants parse reads from the report of mutator's mutation
