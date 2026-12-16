@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
@@ -29,9 +30,10 @@ func TestPassOneMappedByKeysAGrownReachOnItsNewFiles(t *testing.T) {
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	check := func(reach map[string]bool) {
 		facts := SelectionFacts{
-			Map:   lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}},
-			Reach: map[string]map[string]bool{"calc": reach},
-			Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true},
+			Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}},
+			Reach:   map[string]map[string]bool{"calc": reach},
+			Built:   map[string]bool{"calc/calc.toy": true, "other/other.toy": true},
+			MapTree: map[string]string{"calc/calc_test.toy": covcache.FileHash([]byte(". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"))},
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
