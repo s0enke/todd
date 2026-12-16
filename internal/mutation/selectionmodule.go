@@ -167,8 +167,9 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 
 // limit is the mutant's limit for the chosen tests: theirs by the map
 // (#1066), as a slow test that does not run funcs never runs the mutant.
-// If one has no time in the map, it is never shorter than the package's
-// limit or the timeout: a cut-short mutant counts as detected.
+// If one has no time in the map, it is the package's limit, or the timeout
+// if a unit of the package has no time either: a cut-short mutant counts as
+// detected.
 func (s Selection) limit(tests map[string]bool, runs func(string) bool) time.Duration {
 	var chosen, units []lang.Unit
 	timed := map[string]bool{}
@@ -187,8 +188,11 @@ func (s Selection) limit(tests map[string]bool, runs func(string) bool) time.Dur
 			limit = 0
 		}
 	}
-	if limit == 0 {
-		limit = max(runner.UnitsLimit(s.c, units).UnitTimeout, s.c.TestTimeout)
+	if limit == 0 { // the package's: a test as slow as its tests together is cut short (#1066, #1367)
+		limit = runner.UnitsLimit(s.c, units).UnitTimeout
+	}
+	if limit == 0 { // a unit of the package has no time
+		limit = s.c.TestTimeout
 	}
 	return limit
 }

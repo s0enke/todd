@@ -11,9 +11,9 @@ import (
 )
 
 // A chosen test the map has no time for (test_new, which the edit adds)
-// widens the limit to the longer of the whole package's map limit and the
-// test timeout (#1066, #1330): a cut-short mutant counts as detected, so the
-// limit is never shorter than either rule before #1330.
+// widens the limit to the whole package's map limit, also below the test
+// timeout (#1066, #1367): it is cut short only if it is slower than its
+// package's tests together.
 func TestSelectionForWidensTheLimitForAnUntimedTest(t *testing.T) {
 	prod := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
 	test := ". ./calc.toy\ntest_add() {\n\tadd 1 2\n}\ntest_sub() {\n\tsub 3 1\n}\n"
@@ -27,7 +27,7 @@ func TestSelectionForWidensTheLimitForAnUntimedTest(t *testing.T) {
 		timeout, want time.Duration
 	}{
 		{"the package's", time.Second, runner.Limit(4 * time.Second)},
-		{"the timeout", time.Hour, time.Hour},
+		{"below the timeout", time.Hour, runner.Limit(4 * time.Second)},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, SelectionFacts{Map: cov, File: "calc_test.toy", Content: test + "test_new() {\n\tadd 1 1\n}\n"})
