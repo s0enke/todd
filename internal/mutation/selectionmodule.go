@@ -50,9 +50,13 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 // run of pkg can run (and that pass, if Passing is given), those that ran
 // one of funcs or a line outside every function, those the edit changes or
 // adds, and the passing units the map does not know (#1319). If no unit ran
-// funcs, it is the whole package: with Passing given, its passing units.
+// funcs, or funcs is nil (a run of every function), it is the whole
+// package: with Passing given, its passing units.
 func (s Selection) For(pkg string, funcs []string) Choice {
 	runs := runsIn(s.f.Map, pkg, s.l)
+	if funcs == nil {
+		return s.whole(pkg, runs, "every function")
+	}
 	of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
 	tests := map[string]bool{}
 	if runs(of) {
@@ -72,7 +76,7 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 		tests[name] = true
 	}
 	if !ran {
-		return s.whole(pkg, runs)
+		return s.whole(pkg, runs, "no unit ran funcs")
 	}
 	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: s.limit(tests, runs)}
 }
@@ -121,11 +125,11 @@ func (s Selection) unknownPassing(runs func(string) bool) []string {
 	return names
 }
 
-// whole is the choice of the whole package when no unit ran funcs, logged
-// as a selection line: no fallback to the whole package is silent. With
-// the passing units given, it is only the package's passing ones: a failing
-// test detects every mutant.
-func (s Selection) whole(pkg string, runs func(string) bool) Choice {
+// whole is the choice of the whole package, for why, logged as a selection
+// line: no fallback to the whole package is silent. With the passing units
+// given, it is only the package's passing ones: a failing test detects
+// every mutant.
+func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice {
 	var tests []string
 	if s.f.Passing != nil {
 		tests = []string{} // none passes: no test, not every test
@@ -142,7 +146,7 @@ func (s Selection) whole(pkg string, runs func(string) bool) Choice {
 		}
 	}
 	// Never shorter than the run of only them (#1287) or of the whole package.
-	c := Choice{Tests: tests, Limit: max(runner.UnitsLimit(s.c, passing).UnitTimeout, s.c.TestTimeout), Whole: "no unit ran funcs"}
+	c := Choice{Tests: tests, Limit: max(runner.UnitsLimit(s.c, passing).UnitTimeout, s.c.TestTimeout), Whole: why}
 	if s.f.MapProblem != "" { // an empty map, not one where no unit ran funcs
 		c.Whole = "no map: " + s.f.MapProblem
 	}
