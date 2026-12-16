@@ -230,20 +230,14 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 // argv, and the pass-one helper's tests, limit and map, come from For's
 // Choice. A language that cannot run only some tests runs its own run.
 func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	t, selects := s.l.(lang.TestsMutator)
+	_, selects := s.l.(lang.TestsMutator)
 	choice := func(funcs []string) Choice {
 		if !selects {
 			return Choice{}
 		}
 		return s.For(pkg, funcs)
 	}
-	mutatorFor := func(funcs []string) lang.Language {
-		ch := choice(funcs)
-		if ch.Tests == nil { // the whole package, every test: For logged why
-			return s.l
-		}
-		return running{Language: s.l, t: t, tests: ch.Tests, limit: ch.Limit}
-	}
+	mutatorFor := func(funcs []string) lang.Language { return s.run(pkg, funcs) }
 	plan := func() helperRun {
 		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
@@ -252,6 +246,21 @@ func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]
 		return h
 	}
 	return setOf(l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
+}
+
+// run is s's language for the mutation run of package pkg's functions
+// funcs: For's choice of its tests, or s's own run of every test where its
+// language runs only all or For chooses the whole package (#1362).
+func (s Selection) run(pkg string, funcs []string) lang.Language {
+	t, selects := s.l.(lang.TestsMutator)
+	if !selects {
+		return s.l
+	}
+	ch := s.For(pkg, funcs)
+	if ch.Tests == nil { // the whole package, every test: For logged why
+		return s.l
+	}
+	return running{Language: s.l, t: t, tests: ch.Tests, limit: ch.Limit}
 }
 
 // Set is the mutants parse reads from the report of mutator's mutation
