@@ -1,0 +1,41 @@
+package mutation
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// PassOneBy chooses for a package's functions once whatever their order in
+// the target (#1362): SetBy asks For with them sorted, and a whole-package
+// choice is logged once.
+func TestPassOneByChoosesOnceForUnsortedFuncs(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"})
+	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, Exec: runner.Exec{Metrics: metrics}}
+	targets := map[string]cycle.Target{".": {Funcs: []string{"sub", "add"}}}
+	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{})
+
+	PassOneBy(targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+
+	b, _ := os.ReadFile(metrics)
+	n := 0
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var rec map[string]any
+		if json.Unmarshal([]byte(l), &rec) == nil && rec["msg"] == "selection" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d selection lines, want one", n)
+	}
+}

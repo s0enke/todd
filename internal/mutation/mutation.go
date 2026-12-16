@@ -796,6 +796,7 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 // listed with s's language's listing, and all survive (#1236).
 func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
 		if !s.choosesNone(pkg, names) {
 			return SetBy(l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
 		}
