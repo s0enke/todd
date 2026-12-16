@@ -286,6 +286,15 @@ type TestDepDirser interface {
 	TestDepDirs(stdout []byte, dir string) (map[string]bool, error)
 }
 
+// BuiltFileser is an adapter whose package list says which of the
+// project's files a build of its listed packages compiles (#1389): only
+// those can leave a detection map answer's key.
+type BuiltFileser interface {
+	// BuiltFiles reads DepsCommand's stdout: the files, relative to the
+	// project root, that its listed packages in the project compile.
+	BuiltFiles(stdout []byte) (map[string]bool, error)
+}
+
 // TestPackager is an adapter whose package list says which packages only
 // tests build against: their code is test code (#629).
 type TestPackager interface {
