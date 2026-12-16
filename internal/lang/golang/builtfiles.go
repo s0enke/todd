@@ -1,0 +1,30 @@
+package golang
+
+import (
+	"path/filepath"
+	"slices"
+)
+
+// BuiltFiles are the files the listed packages in the module's tree
+// compile, relative to the module's dir (#1389): their GoFiles and
+// CgoFiles. Files no build compiles (testdata, build-ignored ones, other
+// GOOS ones) are not.
+func (Go) BuiltFiles(stdout []byte) (map[string]bool, error) {
+	all, err := listPackages(stdout)
+	if err != nil {
+		return nil, err
+	}
+	root := ""
+	for _, p := range modulePackages(all) {
+		root = p.Module.Dir
+	}
+	out := map[string]bool{}
+	for _, p := range all {
+		if rel, _ := filepath.Rel(root, p.Dir); filepath.IsLocal(rel) && p.ForTest == "" {
+			for _, f := range slices.Concat(p.GoFiles, p.CgoFiles) {
+				out[filepath.Join(rel, f)] = true
+			}
+		}
+	}
+	return out, nil
+}
