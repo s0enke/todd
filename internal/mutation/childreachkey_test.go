@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
@@ -50,7 +51,8 @@ func childReachKeyHits(t *testing.T, cov lang.CoverageMap) []string {
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	cov.Packages = map[string]string{"example/calc": "calc", "example/other": "other"}
-	facts := SelectionFacts{Map: cov, Reach: map[string]map[string]bool{"calc": {"calc": true}}, Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true}}
+	mapTree := map[string]string{"calc/calc_test.toy": covcache.FileHash([]byte(". ./calc.toy\n. ../other/other.toy\ntest_add() {\n\tadd 2 3\n}\n"))}
+	facts := SelectionFacts{Map: cov, Reach: map[string]map[string]bool{"calc": {"calc": true}}, Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true}, MapTree: mapTree}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
