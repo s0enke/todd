@@ -21,3 +21,20 @@ func (g Go) TestDeps(stdout []byte, dir string) (map[string]bool, error) {
 	}
 	return out, nil
 }
+
+// TestDepDirs are TestDeps' module packages by dir, relative to the
+// module's (#1389).
+func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
+	deps, err := g.TestDeps(stdout, dir)
+	if err != nil {
+		return nil, err
+	}
+	all, _ := listPackages(stdout) // the stream TestDeps read
+	out := map[string]bool{}
+	for name, p := range modulePackages(all) {
+		if rel, _ := filepath.Rel(p.Module.Dir, p.Dir); deps[name] {
+			out[rel] = true
+		}
+	}
+	return out, nil
+}
