@@ -13,7 +13,8 @@ import (
 // a .toy file is a package (#769): the root's first, then each subdir's
 // after a "package <dir>" record. For each _test.toy file of a package that
 // builds, except one whose first line is "#toy:build ignore" (toy's build
-// constraint, #1410), each test_ function (only those its arguments name, if any) runs
+// constraint, #1410: a file with it is neither built nor run), each test_
+// function (only those its arguments name, if any) runs
 // from the root in a subshell with the file sourced, its output dropped,
 // and prints a "pass <test>" or "fail <test>" record. With toy_trace set
 // (Units), the subshell is traced and traced prints what it ran before the
@@ -49,7 +50,7 @@ for toy_f in */**/*.toy; do case " $toy_dirs " in *" ${toy_f%/*} "*) ;; *) toy_d
 for toy_d in ${toy_dir:-$toy_dirs}; do
 	toy_p=${toy_d#.}; toy_p=${toy_p:+$toy_p/}
 	[ "$toy_d" = . ] || echo "package $toy_d"
-	for toy_f in "$toy_p"*.toy; do bash -n "$toy_f" 2>/dev/null || { echo "build-failed $toy_f"; continue 2; }; done
+	for toy_f in "$toy_p"*.toy; do [ "$(head -n 1 "$toy_f")" = "#toy:build ignore" ] && continue; bash -n "$toy_f" 2>/dev/null || { echo "build-failed $toy_f"; continue 2; }; done
 	rm -f "$toy_tmp/calls"
 	toy_recs=$(for toy_f in "$toy_p"*_test.toy; do
 		[ "$(head -n 1 "$toy_f")" = "#toy:build ignore" ] && continue
