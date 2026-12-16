@@ -211,7 +211,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
-	return otherTestsSince(l, l, c, root, file, content, since, cov, was, lostSince(l, l, c, root, file, old, content, cov, was))
+	return otherTestsSince(l, mutatorRun{l}, c, root, file, content, since, cov, was, lostSince(l, mutatorRun{l}, c, root, file, old, content, cov, was))
 }
 
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
