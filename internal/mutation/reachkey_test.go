@@ -18,7 +18,7 @@ import (
 // A change in the reach, a non-code file's change, or no reach known
 // misses as before.
 func TestPassOneMappedByKeysAnswersOnTheReach(t *testing.T) {
-	inCalc := map[string]map[string]bool{"calc": {"example/calc": true}}
+	inCalc := map[string]map[string]bool{"calc": {"calc": true}}
 	for _, tc := range []struct {
 		name   string
 		reach  map[string]map[string]bool

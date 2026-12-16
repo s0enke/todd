@@ -27,7 +27,7 @@ func TestPassOneMappedByKeysTheRootPackageOnTheWholeTree(t *testing.T) {
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	facts := SelectionFacts{
 		Map:   lang.CoverageMap{Packages: map[string]string{"example": ".", "example/other": "other"}},
-		Reach: map[string]map[string]bool{".": {"example": true}},
+		Reach: map[string]map[string]bool{".": {".": true}},
 	}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}

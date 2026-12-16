@@ -50,7 +50,7 @@ func childReachKeyHits(t *testing.T, cov lang.CoverageMap) []string {
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	cov.Packages = map[string]string{"example/calc": "calc", "example/other": "other"}
-	facts := SelectionFacts{Map: cov, Reach: map[string]map[string]bool{"calc": {"example/calc": true}}}
+	facts := SelectionFacts{Map: cov, Reach: map[string]map[string]bool{"calc": {"calc": true}}}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}

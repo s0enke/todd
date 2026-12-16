@@ -23,7 +23,7 @@ type SelectionFacts struct {
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 	MapProblem    string        // why Map failed to load, if it did (#1326)
-	// Reach is the import paths each package dir's tests link, from
+	// Reach is the package dirs each package dir's tests link, from
 	// ListReach on the tree with the edit (#1389); nil: unknown.
 	Reach map[string]map[string]bool
 }
@@ -114,22 +114,15 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 }
 
 // reachDirs are the dirs of the packages package dir pkg's tests link
-// (#1389): Reach mapped through the map's Packages; nil if unknown, and
-// for the root package, which keeps the whole tree's key: its tests are
-// where end-to-end tests start the project's programs, which they don't
-// link. It is nil too if the tests run code they don't link, as a program
-// they start: a unit of pkg ran a file outside the reach, or the map has
-// files only a copy runs.
+// (#1389), from Reach; nil if unknown, and for the root package, which
+// keeps the whole tree's key: its tests are where end-to-end tests start
+// the project's programs, which they don't link. It is nil too if the
+// tests run code they don't link, as a program they start: a unit of pkg
+// ran a file outside the reach, or the map has files only a copy runs.
 func (s Selection) reachDirs(pkg string) map[string]bool {
-	paths, ok := s.f.Reach[pkg]
+	dirs, ok := s.f.Reach[pkg]
 	if !ok || pkg == "." || len(s.f.Map.Unseen) > 0 {
 		return nil
-	}
-	dirs := map[string]bool{}
-	for p := range paths {
-		if d, ok := s.f.Map.Packages[p]; ok {
-			dirs[d] = true
-		}
 	}
 	runs := runsIn(s.f.Map, pkg, s.l)
 	for _, u := range s.f.Map.Units {
