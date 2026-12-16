@@ -9,9 +9,12 @@ import (
 
 // ListReach is the reach of each package dir of dirs: the packages its
 // tests link, by import path, from one dependency listing of root's tree
-// with file set to content (#1390).
+// with file set to content (#1390); nil if l has no such listing.
 func ListReach(l lang.Language, c runner.Config, root, file, content string, dirs []string) map[string]map[string]bool {
-	t := l.(lang.TestDepser)
+	t, ok := l.(lang.TestDepser)
+	if !ok {
+		return nil // no listing: the reach is unknown
+	}
 	shadow, _ := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
 	defer func() { _ = os.RemoveAll(shadow) }()
 	stdout, _, _, _ := c.Run(shadow, c.TestTimeout, l.DepsCommand())
