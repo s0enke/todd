@@ -15,7 +15,10 @@ func ListReach(l lang.Language, c runner.Config, root, file, content string, dir
 	if !ok {
 		return nil // no listing: the reach is unknown
 	}
-	shadow, _ := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
+	if problem != "" {
+		return nil // no tree with the edit to list: unknown
+	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
 	if err != nil || exit != 0 || timedOut {
