@@ -17,8 +17,8 @@ func ListReach(l lang.Language, c runner.Config, root, file, content string, dir
 	}
 	shadow, _ := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, exit, _, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
-	if err != nil || exit != 0 {
+	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
+	if err != nil || exit != 0 || timedOut {
 		return nil // a run that errs has no stdout: unknown
 	}
 	reach := map[string]map[string]bool{}
