@@ -245,10 +245,7 @@ func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]
 		return running{Language: s.l, t: t, tests: ch.Tests, limit: ch.Limit}
 	}
 	plan := func() helperRun {
-		h := helperRun{listing: listing{l}}
-		if lm, ok := s.l.(listingMutator); ok {
-			h.listing = lm.Listing()
-		}
+		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
 			h.tests, h.limit, h.selected, h.cov = ch.Tests, ch.Limit, true, s.f.Map
 		}
@@ -743,9 +740,13 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 }
 
 // SurvivorsBy is SurvivorsWith with s's choice of tests for pass one's
-// runs (#1362).
+// runs (#1362), PassOneBy's.
 func SurvivorsBy(l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return SurvivorsWith(l, s.Mutator(), c, root, files, mutated, targets, keep)
+	left, problem := PassOneBy(targets, l, s, c, root, mutated, keep)
+	if problem != "" {
+		return nil, problem
+	}
+	return PassTwo(left, l, c, root, files)
 }
 
 // SurvivorsWith are the mutants of targets (package dir -> functions) on
