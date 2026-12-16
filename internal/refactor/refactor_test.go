@@ -292,7 +292,7 @@ func TestOf(t *testing.T) {
 		{name: "the run after fails", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, afterFails: true},
 			verdict: "deny", cause: "todd-error"},
 		{name: "more than tests changed: the whole package", content: toySeeded, k: toyScripted{named: toyGreen, after: toyReport("survived")},
-			verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub", "mutation-after+"}},
+			verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub", "map", "mutation-after+"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for range max(c.repeat, 1) {
