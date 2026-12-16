@@ -46,6 +46,31 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 // (#1236): nothing runs to store. The packages run one at a time, in package order
 // (Q106: at once, mutago's baselines failed and a survivor flipped).
 func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
+		none: func(pkg string, names []string) bool {
+			_, none := selectsNone(mutator, pkg, names)
+			return none
+		},
+		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
+			return mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
+		},
+		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
+			return PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
+		},
+	})
+}
+
+// mappedRuns are a mapped pass one's runs of a package: none says whether
+// its run of names runs no test, mapped runs names through the detection
+// map, and plain runs the package as PassOne.
+type mappedRuns struct {
+	none   func(pkg string, names []string) bool
+	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
+	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
+}
+
+// passOneMappedOf is PassOneMapped with r's runs of each package.
+func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(c).Production(test)
@@ -59,7 +84,7 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 			names = nil
 		}
 		ids, mapped := "", ok && len(names) > 0
-		if _, none := selectsNone(mutator, pkg, names); none {
+		if r.none(pkg, names) {
 			mapped = false // no test runs, so nothing to store: PassOne lists the mutants (#1236)
 		}
 		if mapped {
@@ -68,9 +93,9 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 		var more []lang.Mutant
 		var problem string
 		if mapped {
-			more, problem = mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
+			more, problem = r.mapped(oc, pkg, names, ids, production)
 		} else {
-			more, problem = PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
+			more, problem = r.plain(pkg, t)
 		}
 		if problem != "" {
 			return nil, problem
