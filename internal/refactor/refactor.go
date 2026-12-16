@@ -69,7 +69,8 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
 func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	v := lastGreenBy(l, c, root, file, content, passingMutatorOf(l, c, root, after))
+	selOf := passingSelectionOf(l, c, root, after)
+	v := lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
