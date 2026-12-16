@@ -1,0 +1,15 @@
+base: calc
+steps:
+  - file: e2e_test.go
+    write: |
+      //go:build e2e
+
+      package calc
+
+      import "testing"
+
+      func TestE2E(t *testing.T) {
+      	if Add(2, 2) != 5 {
+      		t.Fatal("want 5")
+      	}
+      }

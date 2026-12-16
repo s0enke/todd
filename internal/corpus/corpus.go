@@ -29,7 +29,7 @@ type Step struct {
 	Expect  string // allow or deny
 	Cause   string
 	After   string // test result after the step: result or result/cause
-	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151); default: After
+	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151), or none for an allow that ran nothing (#1410); default: After
 	Pending string // ticket whose rule the step waits for, e.g. "#44"
 	Mutants Mutants // the mutation fact about the lines the step changed (#922)
 }

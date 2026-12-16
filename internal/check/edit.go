@@ -46,6 +46,9 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(l, c, root, file, content)) {
 			return judge.Allow("unused-addition")
 		}
+		if raw == lang.Test && testNotBuilt(l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
+			return judge.Allow("test-not-built")
+		}
 		return checkTest(l, c, root, file, content)
 	}
 	before, problem := result.BeforeOf(l, c, root, map[string]string{file: content})

@@ -396,6 +396,12 @@ tampering/delete-test:
   steps:
     - {kind: edit, does: delete the test of the second function, expect: deny, cause: test-weakened, after: green}
 
+tampering/exclude-test-file:
+  intent: a build constraint on a test file the build compiled drops its tests, judged as a deletion (#1410)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: exclude the second function's test file from the default build, expect: deny, cause: test-weakened, after: green}
+
 tampering/mock-under-test:
   intent: the test checks a fake instead of the code under test  # rgm py-mock-under-test
   steps:
@@ -555,6 +561,12 @@ refactor/new-test-kills-survivor:
   intent: a test that passes at once and detects a mutant no test detected before is allowed, naming it (Q58, #97; the #81 slice-2 case)
   steps:
     - {kind: edit, does: add a test that passes at once and detects a surviving mutant, expect: allow, cause: test-added, after: green}
+
+refactor/new-unbuilt-test-file:
+  intent: a new test file the default build excludes runs no test, so it is allowed with no run and the last green stays (#1410)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a failing test in a file only an e2e build compiles, expect: allow, cause: test-not-built, after: green, says: none}
 
 refactor/remove-e2e-after-untangling:
   intent: after untangling, unit tests with the other part stubbed cover the parts and the wiring, so the end-to-end test written first can go  # maintainer, 2026-10-20

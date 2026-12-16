@@ -1,0 +1,37 @@
+base: pair
+files:
+  # Each function's test in its own file.
+  ops_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) != 5 {
+    		t.Fatal("want 5")
+    	}
+    }
+  sub_test.go: |
+    package pair
+
+    import "testing"
+
+    func TestSub(t *testing.T) {
+    	if Sub(5, 3) != 2 {
+    		t.Fatal("want 2")
+    	}
+    }
+steps:
+  - file: sub_test.go
+    write: |
+      //go:build e2e
+
+      package pair
+
+      import "testing"
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }

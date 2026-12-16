@@ -33,7 +33,8 @@ func (Toy) NonTests(src []byte) (string, error) {
 
 // parse splits toy source by toy's own grammar: a function is a line
 // "name() {" up to the next line "}"; outside functions, a line starting
-// with "#" is a comment, no code. skeleton is the rest, nonTests all but
+// with "#" is a comment, no code, except a first line "#toy:build ignore",
+// which the runner acts on (#1410). skeleton is the rest, nonTests all but
 // the test_ functions. A function with no "}" does not parse.
 func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, err error) {
 	funcs = map[string]lang.Func{}
@@ -56,7 +57,7 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 			name, body, from = head, line, n
 			continue
 		}
-		if strings.HasPrefix(line, "#") {
+		if strings.HasPrefix(line, "#") && (n > 1 || line != "#toy:build ignore\n") {
 			continue
 		}
 		skeleton += line

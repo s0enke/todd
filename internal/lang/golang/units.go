@@ -173,7 +173,8 @@ type listedPackage struct {
 	ImportPath, ForTest, Dir, Name                  string
 	Module                                          struct{ Dir string }
 	Match, Deps, Imports, TestImports, XTestImports []string
-	GoFiles, CgoFiles                               []string
+	GoFiles, CgoFiles, TestGoFiles, XTestGoFiles    []string
+	InvalidGoFiles                                  []string
 }
 
 // listPackages reads go list's JSON stream: each listed package by its
