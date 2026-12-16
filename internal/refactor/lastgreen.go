@@ -43,7 +43,7 @@ type lastGreenRun interface {
 // the code the deleted tests ran.
 func lastGreenRunBy(l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
 	since := base.For(l, root, c)
-	cov, problem := lastGreenMap(l, root, since)
+	cov, problem := LastGreenMap(l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -228,9 +228,9 @@ func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, 
 	return mutation.PassOneMappedBy(targets, l, r.s, c, root, after, keep)
 }
 
-// lastGreenMap is the last green's map moved to the tree as it is (#1026),
+// LastGreenMap is the last green's map moved to the tree as it is (#1026),
 // through each production file changed since, which must only delete.
-func lastGreenMap(l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
+func LastGreenMap(l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
 	m, ok := base.Map(root)
 	k, keeper := l.(lang.Keeper)
 	if !ok || !keeper {
