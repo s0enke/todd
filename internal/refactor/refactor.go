@@ -100,7 +100,7 @@ func passingMutatorOf(l lang.Language, c runner.Config, root string, after judge
 		if len(units) == 0 {
 			return nil // none: no test passes after it (Running with none would run every test)
 		}
-		return mutation.RunningFuncUnits(l, root, units, cov, c.TestTimeout) // a function's run: the units that ran it (#1319)
+		return mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, Passing: units}).Mutator() // a function's run: the passing units that ran it (#1319, #1330)
 	}
 }
 
