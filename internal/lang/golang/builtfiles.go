@@ -17,9 +17,12 @@ func (Go) BuiltFiles(stdout []byte) (map[string]bool, error) {
 // BuiltTestFiles are the test files the listed packages in the module's
 // tree compile into their tests, relative to the module's dir (#1410):
 // their TestGoFiles and XTestGoFiles. A test file a build constraint
-// excludes is in IgnoredGoFiles, so not.
+// excludes is in IgnoredGoFiles, so not. One whose header doesn't parse
+// (InvalidGoFiles) fails the test build, so it counts.
 func (Go) BuiltTestFiles(stdout []byte) (map[string]bool, error) {
-	return listedFiles(stdout, func(p listedPackage) []string { return slices.Concat(p.TestGoFiles, p.XTestGoFiles) })
+	return listedFiles(stdout, func(p listedPackage) []string {
+		return slices.Concat(p.TestGoFiles, p.XTestGoFiles, p.InvalidGoFiles)
+	})
 }
 
 // listedFiles are files of the listed packages in the module's tree,
