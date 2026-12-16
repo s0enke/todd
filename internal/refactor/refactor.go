@@ -245,11 +245,9 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 	}
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so only the rest, if any, run before it, each alone (#960).
-	run := l
-	if funcs != nil {
-		cov, mapProblem := runner.UnitsMap(l, c, root, nil)
-		run = mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content, MapProblem: mapProblem}).Mutator()
-	}
+	// A run of the whole package (nil funcs) goes through it too: it logs why (#1330).
+	cov, mapProblem := runner.UnitsMap(l, c, root, nil)
+	run := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content, MapProblem: mapProblem}).Mutator()
 	missed, problem := mutation.Set(l, run, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
