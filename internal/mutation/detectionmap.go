@@ -31,8 +31,9 @@ type detection struct {
 
 // PassOneMappedBy is PassOneBy through the detection map (#657, Q94), with
 // s's choice of tests for each run (#1362). A function's mutants that a
-// finished mutation run answered, under the same production code and with
-// the same tests in its package, take that answer without a run. The other
+// finished mutation run answered, under the same production code (that in
+// the reach of its package's tests, where s knows it: #1389) and with the
+// same tests in its package, take that answer without a run. The other
 // functions of a package run in one call, and their answers are kept. A
 // package's tests are what s's run of it runs, so a test edit elsewhere
 // keeps them. The whole package, an adapter without test ids or a test
