@@ -23,7 +23,9 @@ func ListReach(l lang.Language, c runner.Config, root, file, content string, dir
 	}
 	reach := map[string]map[string]bool{}
 	for _, d := range dirs {
-		reach[d], _ = t.TestDeps(stdout, d)
+		if reach[d], err = t.TestDeps(stdout, d); err != nil {
+			return nil // a listing that does not parse: unknown
+		}
 	}
 	return reach
 }
