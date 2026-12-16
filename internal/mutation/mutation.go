@@ -226,6 +226,11 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 	}
 }
 
+// SetBy is Set with s's choice of tests for each run (#1362).
+func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	return Set(l, s.Mutator(), c, parse, root, pkg, files, funcs)
+}
+
 // Set is the mutants parse reads from the report of mutator's mutation
 // run on the production files of package pkg in a shadow copy of root
 // (with files set) for l, which mutator may wrap (#477); only the
