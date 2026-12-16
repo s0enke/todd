@@ -54,6 +54,10 @@ it from red to green. Three shapes need care:
 - If the block is wrong (a legitimate TDD step was denied), file an issue with
   the label `false-block`: the edit (tool + file), the tree state, todd's
   reason, and why it is wrong.
+- Fixing a verdict bug a user saw (Q127): the red test is a catalogue
+  scenario of the user's edit sequence (toy checks the verdict, each
+  adapter's contract suite its facts; a fact the row lacks gets a field
+  first), plus unit tests with fakes for the cause. Both fail before the fix.
 - To keep working: put `"disableAllHooks": true` in your (gitignored)
   `.claude/settings.local.json` and restart Claude; remove it once fixed.
 
