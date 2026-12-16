@@ -29,9 +29,17 @@ type detection struct {
 	Detected bool
 }
 
-// PassOneMappedBy is PassOneMapped with s's choice of tests for each run
-// (#1362): a function's answer is keyed on s's run of it alone, a package
-// whose choice runs no test runs as PassOneBy.
+// PassOneMappedBy is PassOneBy through the detection map (#657, Q94), with
+// s's choice of tests for each run (#1362). A function's mutants that a
+// finished mutation run answered, under the same production code and with
+// the same tests in its package, take that answer without a run. The other
+// functions of a package run in one call, and their answers are kept. A
+// package's tests are what s's run of it runs, so a test edit elsewhere
+// keeps them. The whole package, an adapter without test ids or a test
+// file of the package that does not parse runs as PassOneBy, as does a
+// package whose choice runs no test (#1236): nothing runs to store. The
+// packages run one at a time, in package order (Q106: at once, mutago's
+// baselines failed and a survivor flipped).
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
 		none: s.choosesNone,
@@ -53,41 +61,16 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 	})
 }
 
-// PassOneMapped is PassOne through the detection map (#657, Q94). A
-// function's mutants that a finished mutation run answered, under the
-// same production code and with the same tests in its package, take that
-// answer without a run. The other functions of a package run in one call,
-// and their answers are kept. A package's tests are what mutator's run of
-// it runs, so a test edit elsewhere keeps them. The whole package, an
-// adapter without test ids or a test file of the package that does not
-// parse runs as PassOne, as does a package whose run selects no test
-// (#1236): nothing runs to store. The packages run one at a time, in package order
-// (Q106: at once, mutago's baselines failed and a survivor flipped).
-func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
-		none: func(pkg string, names []string) bool {
-			_, none := selectsNone(mutator, pkg, names)
-			return none
-		},
-		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
-			return mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
-		},
-		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
-			return PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
-		},
-	})
-}
-
 // mappedRuns are a mapped pass one's runs of a package: none says whether
 // its run of names runs no test, mapped runs names through the detection
-// map, and plain runs the package as PassOne.
+// map, and plain runs the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
 	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
 
-// passOneMappedOf is PassOneMapped with r's runs of each package.
+// passOneMappedOf is PassOneMappedBy with r's runs of each package.
 func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
@@ -103,7 +86,7 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		}
 		ids, mapped := "", ok && len(names) > 0
 		if r.none(pkg, names) {
-			mapped = false // no test runs, so nothing to store: PassOne lists the mutants (#1236)
+			mapped = false // no test runs, so nothing to store: PassOneBy lists the mutants (#1236)
 		}
 		if mapped {
 			ids, mapped = testIDs(l, ider, root, pkg, mutated)
@@ -123,26 +106,6 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 	return left, ""
 }
 
-// mappedPackage is pass one of the functions funcs of package pkg through
-// the detection map oc: production are mutated's production files, ids the
-// package's test ids. It gives the mutants on lines keep accepts that no
-// test of pkg detects. A function's answer is keyed on what the run's own
-// mutator runs for it alone, with its test selection and limit (#1237): a
-// run of other tests is another answer. The key is per function, not per
-// run, so a run of another set of functions takes each one's answer (#657).
-func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return mappedPackageOf(l, c, oc, root, pkg, funcs, ids, mutated, production, keep, mappedRun{
-		argv: func(f string) []string {
-			argv, _ := mutator.Mutation(pkg, []string{f})
-			return argv
-		},
-		survivors: mutator.ParseSurvivors,
-		set: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
-			return Set(l, mutator, c, parse, root, pkg, mutated, miss)
-		},
-	})
-}
-
 // mappedRun is how mappedPackageOf runs a package: argv is the mutation
 // run of function f alone, its answer's key; survivors reads a run's
 // report; set runs the functions funcs, its report read by parse.
@@ -152,7 +115,13 @@ type mappedRun struct {
 	set       func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
 }
 
-// mappedPackageOf is mappedPackage with r's runs.
+// mappedPackageOf is pass one of the functions funcs of package pkg through
+// the detection map oc, with r's runs: production are mutated's production
+// files, ids the package's test ids. It gives the mutants on lines keep
+// accepts that no test of pkg detects. A function's answer is keyed on
+// r's argv for it alone, with its test selection and limit (#1237): a run
+// of other tests is another answer. The key is per function, not per run,
+// so a run of another set of functions takes each one's answer (#657).
 func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
 	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
 	for _, f := range funcs {

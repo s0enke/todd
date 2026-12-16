@@ -1,15 +1,7 @@
 package mutation
 
 import (
-	"slices"
-	"strings"
-	"testing"
-	"time"
-
-	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // recording is a language that records the functions its mutation call
@@ -37,85 +29,4 @@ type sleeping struct{ lang.Language }
 
 func (sleeping) Mutation(string, []string) ([]string, string) {
 	return []string{"sleep", "5"}, "report"
-}
-
-// A mutation run cut off at its limit is a problem that names the limit as
-// a Go duration (#523).
-func TestSetTimedOut(t *testing.T) {
-	t.Parallel()
-	root := fixture.Committed(t, map[string]string{"src/Calc.php": "<?php\n"})
-	c := runner.Config{MutationTimeout: 4 * time.Minute}
-	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
-
-	_, problem := Set(fixture.Vendoring{}, sleeping{}, c, nil, root, "src", nil, nil)
-
-	if want := "the mutation run took longer than TODD_MUTATION_TIMEOUT (4m0s)"; problem != want {
-		t.Errorf("got %q, want %q", problem, want)
-	}
-}
-
-// A mutation run through a wrapper leaves out the vendor folder of the
-// real adapter (#477): the exec prefix mounts it, and the wrapper hides
-// lang.Vendored.
-func TestSetLeavesOutVendorOfRealAdapter(t *testing.T) {
-	t.Parallel()
-	root := fixture.Committed(t, map[string]string{
-		"vendor/autoload.php": "<?php\n",
-		"src/Calc.php":        "<?php\n",
-	})
-	var listed []string
-	parse := func(b []byte) ([]lang.Mutant, error) {
-		listed = strings.Fields(string(b))
-		return nil, nil
-	}
-
-	_, problem := Set(fixture.Vendoring{}, listingFiles{}, runner.Config{MutationTimeout: 60 * time.Second}, parse, root, "src", nil, nil)
-
-	if problem != "" || !slices.Contains(listed, "src") || slices.Contains(listed, "vendor") {
-		t.Errorf("shadow copy %q, problem %q; want src without vendor", listed, problem)
-	}
-}
-
-// The mutation tool gets the functions in sorted order, whatever order they
-// were collected in (#347): the same call has the same command, so its
-// stored report can be found (#350). nil still means the whole package.
-func TestMutationGetsFuncsSorted(t *testing.T) {
-	for _, c := range []struct{ funcs, want []string }{
-		{[]string{"zed", "alpha", "mid"}, []string{"alpha", "mid", "zed"}},
-		{nil, nil},
-	} {
-		var got []string
-		// No TODD_MUTATION_TIMEOUT: the call is made, the tool never runs.
-		Set(toy.Toy{}, recording{toy.Toy{}, &got}, runner.Config{}, nil, t.TempDir(), ".", nil, c.funcs)
-		if !slices.Equal(got, c.want) || (got == nil) != (c.want == nil) {
-			t.Errorf("%q: the mutation call got %q, want %q", c.funcs, got, c.want)
-		}
-	}
-}
-
-// A mutation-tool call's report is stored (#350): the next check takes it
-// and the tool does not run, here under a limit it could not run with.
-func TestMutationReportStored(t *testing.T) {
-	t.Parallel()
-	root := fixture.Committed(t, map[string]string{
-		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
-		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
-	})
-	l, c := fingerprinted{}, runner.LoadConfig()
-	c.TestTimeout, c.MutationTimeout, c.Cache = 60*time.Second, 60*time.Second, t.TempDir()
-	set := func() (map[lang.Mutant]bool, string) { // a new check's mutation-tool call
-		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		return Set(l, l, c, l.ParseMutation, root, ".", nil, []string{"add"})
-	}
-	first, problem := set()
-	if problem != "" || len(first) == 0 {
-		t.Fatalf("first check: %d mutants, problem %q; want test_add's kills", len(first), problem)
-	}
-	c.MutationTimeout = 0 // the tool would be killed at once
-
-	second, problem := set()
-
-	if problem != "" || len(second) != len(first) {
-		t.Errorf("second check: %d mutants, problem %q; want the first's %d from its stored report", len(second), problem, len(first))
-	}
 }

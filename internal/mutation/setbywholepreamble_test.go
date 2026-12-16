@@ -11,8 +11,9 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// The whole package is one run, so its preamble is that run's (#974).
-func TestSetPreambleOfWholePackage(t *testing.T) {
+// TestSetPreambleOfWholePackage through SetBy (#1362): the whole package is
+// one run, so its preamble is that run's (#974).
+func TestSetByPreambleOfWholePackage(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, toolRoot)
 	log := filepath.Join(t.TempDir(), "log")
@@ -20,7 +21,7 @@ func TestSetPreambleOfWholePackage(t *testing.T) {
 	tool := resolveRun{script: "echo 'e e1' > report"}
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	if _, problem := Set(l, tool, c, parseStatus("e"), root, ".", nil, nil); problem != "" {
+	if _, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil); problem != "" {
 		t.Fatal(problem)
 	}
 

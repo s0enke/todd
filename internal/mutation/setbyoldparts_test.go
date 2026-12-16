@@ -13,11 +13,10 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// A part stored under #982's key (Whole argv + "part k/n") is not reused
-// (#980): that deal counted a phantom checksum, so an old part may hold
-// other mutants than the new deal gives it, and a check mixing it with a
-// fresh part could miss some. Every old part misses once, by key.
-func TestOldPartsMissByKey(t *testing.T) {
+// TestOldPartsMissByKey through SetBy (#1362): a part stored under #982's
+// key (Whole argv + "part k/n") is not reused (#980), so every old part
+// misses once, by key.
+func TestSetByOldPartsMissByKey(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, toolRoot)
 	log := filepath.Join(t.TempDir(), "log")
@@ -33,7 +32,7 @@ func TestOldPartsMissByKey(t *testing.T) {
 		}, nil) // an old part that ran none
 	}
 
-	survived, problem := Set(l, tool, c, escaped, root, ".", nil, nil)
+	survived, problem := SetBy(l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
 
 	if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "V"}) {
 		t.Errorf("survived %q, problem %q; want A, B, C, V, the old parts not reused", got, problem)

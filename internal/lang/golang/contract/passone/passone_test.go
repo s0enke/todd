@@ -7,7 +7,6 @@ package passone
 import (
 	"bytes"
 	"encoding/json"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,77 +19,6 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// The embedded pass-one helper is a drop-in for the mutation tool's own run
-// (#1090): over a package with a killed mutant (Add, which TestAdd pins), a
-// surviving one (Sign, which no test runs), TODD_PASS_ONE=helper leaves the
-// same killed set and the same survivor set as the wrapper. maps.Equal is
-// per-mutant, so the agreement is per-mutator too; the failure message groups
-// the divergence by mutator name.
-//
-// The helper's type check (#1119) is a net under this run. mutago keeps its
-// mutants compiling: statement/remove turns t++ into _ = t, and branch/if
-// leaves a body that still returns. So on calc every switched mutant compiles
-// and the check removes none. The one build stands (wholeFallback is false),
-// and the check ran, so it logs no problem on the pass 1 stats line. No
-// mutant on calc fails to compile, so this run never reaches the check's
-// removal branch; the unit tests in golang/passone pin it (TestTypeCheckPrune,
-// TestRunTypeCheckRemoved).
-//
-// The package-level const Max is the own-build fallback (#1091): the planner
-// cannot switch a const, so each of its mutants builds on its own, and the
-// verdicts still agree with the wrapper's.
-func TestPassOneMatchesTheWrapper(t *testing.T) {
-	t.Parallel()
-	root := fixture.Committed(t, map[string]string{
-		"go.mod":            "module example.com/calc\n\ngo 1.24\n",
-		"calc/calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sign(n int) int {\n\tif n > 0 {\n\t\treturn 1\n\t}\n\treturn 0\n}\n\nfunc Decl(a, b int) int { s := a + b; return s * 2 }\n\nfunc Loop(n int) int { t := 0; for i := 0; i < n; { t++; n-- }; return t }\n\nconst Max = 100\n",
-		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"add\")\n\t}\n}\n\nfunc TestMax(t *testing.T) {\n\tif Max != 100 {\n\t\tt.Fatal(\"max\")\n\t}\n}\n",
-	})
-	l := golang.Go{}
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	set := func(env []string, parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
-		t.Helper()
-		out, problem := mutation.Set(l, l, runner.ConfigFrom(env), parse, root, "calc", nil, nil)
-		if problem != "" {
-			t.Fatal(problem)
-		}
-		return out
-	}
-	off := []string{"TODD_PASS_ONE=wrapper", "GOFLAGS="}
-	on := []string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="}
-
-	killedOff, killedOn := set(off, l.ParseMutation), set(on, l.ParseMutation)
-	survOff, survOn := set(off, l.ParseSurvivors), set(on, l.ParseSurvivors)
-
-	if !maps.Equal(killedOff, killedOn) {
-		t.Errorf("killed differ by mutator: helper %v, wrapper %v", byMutator(killedOn), byMutator(killedOff))
-	}
-	if !maps.Equal(survOff, survOn) {
-		t.Errorf("survivors differ by mutator: helper %v, wrapper %v", byMutator(survOn), byMutator(survOff))
-	}
-	if len(killedOn) == 0 || len(survOn) == 0 {
-		t.Fatalf("want both a killed and a surviving mutant; killed %d, survived %d", len(killedOn), len(survOn))
-	}
-
-	stats := metricsNamed(t, metrics, "pass 1 stats")
-	if len(stats) == 0 {
-		t.Fatal("no pass 1 stats line logged; the checks below would pass vacuously")
-	}
-	own := 0.0
-	for _, s := range stats {
-		own += s["ownBuilds"].(float64)
-		if s["wholeFallback"] == true {
-			t.Errorf("pass 1 stats logged wholeFallback true; want false, the one build stands")
-		}
-		if s["typeCheckProblem"] != "" {
-			t.Errorf("pass 1 stats logged typeCheckProblem %q; want none, the check ran", s["typeCheckProblem"])
-		}
-	}
-	if own == 0 {
-		t.Errorf("pass 1 stats logged no own build; want Max's mutants each in their own build")
-	}
-}
 
 // enabledMutators are the mutators todd enables for mutago (the enable_mutators
 // list in golang/mutation.go's mutagoRun). calc below must yield at least one

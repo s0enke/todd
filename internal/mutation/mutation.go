@@ -24,7 +24,8 @@ import (
 // List are the mutants of package pkg in a shadow copy of root (with
 // files set), only of the functions funcs unless nil; no test runs (#223).
 func List(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
-	set, problem := Set(l, listing{l}, c, l.ParseMutation, root, pkg, files, funcs)
+	ls := listing{l}
+	set, problem := setOf(l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, files, funcs)
 	return slices.Collect(maps.Keys(set)), problem
 }
 
@@ -122,7 +123,7 @@ func caughtSettledIn(l lang.Language, c runner.Config, packages map[string]strin
 // left to its own run, as is a mutant whose units span test packages. Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
-// A run that reads logs the helper's stats as Set does (#1169), and a mutant
+// A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
 // its type check removed does not compile, so it is caught and done. caughtIn
 // calls it only after a green timing run of the mutants' units, so each run
 // is Checked and the helper skips its baseline (#1205).
@@ -226,9 +227,18 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 	}
 }
 
-// SetBy is Set with s's choice of tests for each run (#1362): the run's
-// argv, and the pass-one helper's tests, limit and map, come from For's
-// Choice. A language that cannot run only some tests runs its own run.
+// SetBy is the mutants parse reads from the report of the mutation run on
+// the production files of package pkg in a shadow copy of root (with files
+// set) for l; only the functions funcs unless nil. The run is s's choice
+// of tests for it (#1362): its argv, and the pass-one helper's tests, limit
+// and map, come from For's Choice. A language that cannot run only some
+// tests runs its own run. For a lang.Resolver the functions split across
+// up to GOMAXPROCS runs at once (#754): a load timeout there only costs a
+// rerun alone, it never fakes a kill (Q106); the reruns start once every
+// run ended. Each run's report goes through the check's outcome cache: a
+// call stored before does not run again; a call is stored only once its
+// report reads, so a timeout, a failure or an unreadable report runs again
+// (#350, Q74).
 func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	_, selects := s.l.(lang.TestsMutator)
 	choice := func(funcs []string) Choice {
@@ -263,28 +273,6 @@ func (s Selection) run(pkg string, funcs []string) lang.Language {
 	return running{Language: s.l, t: t, tests: ch.Tests, limit: ch.Limit}
 }
 
-// Set is the mutants parse reads from the report of mutator's mutation
-// run on the production files of package pkg in a shadow copy of root
-// (with files set) for l, which mutator may wrap (#477); only the
-// functions funcs unless nil. For a lang.Resolver the functions split
-// across up to GOMAXPROCS runs at once (#754): a load timeout there only
-// costs a rerun alone, it never fakes a kill (Q106); the reruns start once
-// every run ended. Each run's report goes through the check's outcome
-// cache: a call stored before does not run again; a call is stored only
-// once its report reads, so a timeout, a failure or an unreadable report
-// runs again (#350, Q74).
-func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	plan := func() helperRun {
-		var pl helperRun
-		pl.listing, pl.tests, pl.limit, pl.selected = passOneSetup(l, mutator, pkg, funcs)
-		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok {
-			pl.cov = cr.CoverageMap()
-		}
-		return pl
-	}
-	return setOf(l, func([]string) lang.Language { return mutator }, plan, c, parse, root, pkg, files, funcs)
-}
-
 // helperRun is what the pass-one helper runs (#1102): the mutator whose
 // report lists exactly the run's mutants, and for a run of some tests
 // (selected) those tests, their limit and the map they came from (#1094).
@@ -296,7 +284,7 @@ type helperRun struct {
 	cov      lang.CoverageMap
 }
 
-// setOf is Set with mutatorFor's mutator for a run of some of funcs, and
+// setOf is SetBy with mutatorFor's mutator for a run of some of funcs, and
 // plan for the pass-one helper's run of them all (#1362).
 func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	oc := c.Outcomes.Start(c)
@@ -616,7 +604,7 @@ func logProgress(c runner.Config, pkg, path string) {
 	}
 }
 
-// Report is the report of Set's tool run: mutator's mutation run in a
+// Report is the report of SetBy's tool run: mutator's mutation run in a
 // shadow copy without l's vendor folder (a wrapper hides it). A mutator that
 // carries files of its own (filesMutation) has them written into the shadow
 // too; a write that fails surfaces as the run's own failure below.
@@ -748,25 +736,15 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 	return set, ""
 }
 
-// SurvivorsBy is SurvivorsWith with s's choice of tests for pass one's
-// runs (#1362), PassOneBy's.
+// SurvivorsBy are the mutants of targets (package dir -> functions) on
+// lines keep accepts that no test detects, with files (path -> content) in
+// place: first each package's own tests, in PassOneBy's runs with s's
+// choice of tests and mutated set (files and what the run needs, #1362),
+// then the tests that ran their lines, with l. The choice wraps l for pass
+// one only; a wrapper hides l's optional interfaces, so pass 2 runs l
+// (Q80).
 func SurvivorsBy(l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	left, problem := PassOneBy(targets, l, s, c, root, mutated, keep)
-	if problem != "" {
-		return nil, problem
-	}
-	return PassTwo(left, l, c, root, files)
-}
-
-// SurvivorsWith are the mutants of targets (package dir -> functions) on
-// lines keep accepts that no test detects, with files (path -> content) in
-// place: first each package's own tests, in mutator's mutation run with
-// mutated set (files and what the run needs), then the tests that ran
-// their lines, with l. mutator may wrap l for that run only (diff mode,
-// the test selection); it hides l's optional interfaces, so pass 2 runs l
-// (Q80).
-func SurvivorsWith(l, mutator lang.Language, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	left, problem := PassOne(targets, l, mutator, c, root, mutated, keep)
 	if problem != "" {
 		return nil, problem
 	}
@@ -784,25 +762,12 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 	return left, ""
 }
 
-// PassOne are the mutants of targets (package dir -> functions) on lines
-// keep accepts that each package's own tests do not detect, in mutator's
-// mutation run for l with mutated set (files and what the run needs). A
-// package whose run selects no test runs none: its mutants are listed, and
-// all survive (#1236).
-func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
-		run, parse := mutator, mutator.ParseSurvivors
-		if picked, none := selectsNone(mutator, pkg, names); none {
-			listing, _, _, _ := passOneSetup(l, picked, pkg, names)
-			run, parse = listing, l.ParseMutation // no test runs, so none detects one: the listed mutants survive (#1236)
-		}
-		return Set(l, run, c, parse, root, pkg, mutated, names)
-	})
-}
-
-// PassOneBy is PassOne with s's choice of tests for each package's run
-// (#1362). A package whose choice runs no test runs none: its mutants are
-// listed with s's language's listing, and all survive (#1236).
+// PassOneBy are the mutants of targets (package dir -> functions) on lines
+// keep accepts that each package's own tests do not detect, in the
+// mutation run of s's choice of tests for it (#1362), with mutated set
+// (files and what the run needs). A package whose choice runs no test runs
+// none: its mutants are listed with s's language's listing, and all
+// survive (#1236).
 func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
 		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
@@ -833,7 +798,7 @@ func (s Selection) listing(l lang.Language) lang.Language {
 	return listing{l}
 }
 
-// passOneOf is PassOne with set's mutants of each package's functions
+// passOneOf is PassOneBy with set's mutants of each package's functions
 // (nil: every function).
 func passOneOf(targets map[string]cycle.Target, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
 	var left []lang.Mutant
@@ -853,22 +818,6 @@ func passOneOf(targets map[string]cycle.Target, keep func(lang.Mutant) bool, set
 		}
 	}
 	return left, ""
-}
-
-// selectsNone is mutator resolved for package pkg's funcs, and whether its
-// run selects no test (#1236). It asks for no listing: a diff mode may have
-// none (PHP, roborev 773).
-func selectsNone(mutator lang.Language, pkg string, funcs []string) (lang.Language, bool) {
-	picked := mutator
-	if pk, ok := mutator.(picking); ok {
-		picked = pk.resolve(pkg, funcs)
-	}
-	sr, ok := picked.(selectedRun)
-	if !ok {
-		return picked, false
-	}
-	tests, _ := sr.SelectedRun()
-	return picked, len(tests) == 0
 }
 
 // SurvivingAllTests keeps the mutants that the project's tests do not
@@ -1152,7 +1101,6 @@ type running struct {
 	t     lang.TestsMutator
 	tests []string
 	limit time.Duration
-	cov   lang.CoverageMap // the map tests were chosen from (#1094), if any
 }
 
 func (l running) Mutation(dir string, funcs []string) ([]string, string) {
@@ -1165,84 +1113,6 @@ func (l running) Mutation(dir string, funcs []string) ([]string, string) {
 // package (listing{l}).
 type listingMutator interface {
 	Listing() lang.Language
-}
-
-// selectedRun is a mutator that runs each mutant against only some tests under a
-// limit it carries (#497, #1066); the pass-one helper puts the same tests and
-// limit on every plan entry. A mutator without it runs all the package's tests
-// at Plan's limit from t0.
-type selectedRun interface {
-	SelectedRun() (tests []string, limit time.Duration)
-}
-
-// picking is a mutator that picks a concrete mutator for a package's funcs
-// (selecting, #497); Set resolves it before asking the picked mutator for the
-// helper's listing and selected run.
-type picking interface {
-	resolve(pkg string, funcs []string) lang.Language
-}
-
-var (
-	_ listingMutator = running{}
-	_ selectedRun    = running{}
-	_ picking        = selecting{}
-)
-
-// SelectedRun is the tests and limit the running wrapper carries (#497, #1066).
-func (l running) SelectedRun() ([]string, time.Duration) {
-	return l.tests, l.limit
-}
-
-// coveredRun is a mutator that carries the coverage map it chose its tests
-// from (#1094): pass one plans each mutant against its own covering tests.
-type coveredRun interface {
-	CoverageMap() lang.CoverageMap
-}
-
-// CoverageMap is the map the running wrapper's tests were chosen from (#1094).
-func (l running) CoverageMap() lang.CoverageMap {
-	return l.cov
-}
-
-// Listing lists through the mutator running wraps: its diff listing when it
-// lists one (#1102), else l's whole package.
-func (l running) Listing() lang.Language {
-	if lm, ok := l.Language.(listingMutator); ok {
-		return lm.Listing()
-	}
-	return listing{l.Language}
-}
-
-// resolve is the mutator selecting picks for the package's funcs (#497).
-func (s selecting) resolve(pkg string, funcs []string) lang.Language {
-	return s.pick(pkg, funcs)
-}
-
-// passOneSetup is what the pass-one helper runs for mutator (#1102): the listing
-// mutator whose report lists exactly the run's mutants — l's whole package, or a
-// diff-mode run's changed lines in its base repo — and, when the mutator selects
-// tests, the tests and the limit to run each mutant under (selected true). A
-// selecting mutator is resolved to the mutator it picks for pkg's funcs first.
-func passOneSetup(l, mutator lang.Language, pkg string, funcs []string) (listingMut lang.Language, tests []string, limit time.Duration, selected bool) {
-	picked := pickedFor(mutator, pkg, funcs)
-	listingMut = listing{l}
-	if lm, ok := picked.(listingMutator); ok {
-		listingMut = lm.Listing()
-	}
-	if sr, ok := picked.(selectedRun); ok {
-		tests, limit = sr.SelectedRun()
-		selected = true
-	}
-	return listingMut, tests, limit, selected
-}
-
-// pickedFor is the mutator that runs pkg's funcs: a selecting mutator's pick,
-// else mutator itself.
-func pickedFor(mutator lang.Language, pkg string, funcs []string) lang.Language {
-	if pk, ok := mutator.(picking); ok {
-		return pk.resolve(pkg, funcs)
-	}
-	return mutator
 }
 
 // Detected says whether a run with a mutant in place, of result r and

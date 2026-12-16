@@ -17,7 +17,7 @@ func (statsPassOne) PassOneStats([]byte) lang.PassOneStats {
 }
 
 // Each pass-one run of Caught that reads logs the helper's "pass 1 stats" and
-// one "pass 1 type-check removed" line per removed mutant, as Set does
+// one "pass 1 type-check removed" line per removed mutant, as SetBy does
 // (#1169); a failed run logs neither.
 func TestCaughtInLogsPassOneStats(t *testing.T) {
 	root := caughtInRoot(t)

@@ -13,9 +13,10 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// Through the detection map too, a package whose run selects no test runs
-// none, and its mutants survive (#1236).
-func TestPassOneMappedSelectingNoTestRunsNone(t *testing.T) {
+// TestPassOneMappedSelectingNoTestRunsNone through PassOneMappedBy
+// (#1362): through the detection map too, a package where no unit passes
+// runs no test, and its mutants survive (#1236).
+func TestPassOneMappedByPassingNoneRunsNone(t *testing.T) {
 	ran := filepath.Join(t.TempDir(), "ran")
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
@@ -25,8 +26,9 @@ func TestPassOneMappedSelectingNoTestRunsNone(t *testing.T) {
 	l := ided{}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
+	s := NewSelection(l, c, root, SelectionFacts{Passing: []lang.UnitID{}})
 
-	left, problem := PassOneMapped(targets, l, running{Language: l, t: l, limit: time.Second}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	left, problem := PassOneMappedBy(targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	_, err := os.Stat(ran)
 	if lines := lineNumbers(left); problem != "" || !os.IsNotExist(err) || !slices.Equal(lines, []int{2}) {

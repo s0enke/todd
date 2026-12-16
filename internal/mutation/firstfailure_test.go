@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -29,24 +28,6 @@ func (f firstFailures) FirstFailureCommand(limit func([]lang.Unit) time.Duration
 // diff mode or the test selection do: it has none of its optional
 // interfaces.
 type hiding struct{ lang.Language }
-
-// Only the mutation run goes through its wrapper: pass 2 runs the adapter
-// itself, so its runs still stop at the first failing test (Q80). test_add
-// detects no mutant of add, so each reaches pass 2.
-func TestSurvivorsPass2RunsTheAdapterNotTheMutationWrapper(t *testing.T) {
-	t.Parallel()
-	root := fixture.Committed(t, map[string]string{
-		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
-		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n",
-	})
-	l := firstFailures{n: &atomic.Int32{}}
-
-	_, problem := SurvivorsWith(l, hiding{l}, runner.LoadConfig(), root, map[string]string{}, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool { return true })
-
-	if problem != "" || l.n.Load() == 0 {
-		t.Errorf("problem %q, %d pass 2 runs that stop at the first failure; want some", problem, l.n.Load())
-	}
-}
 
 // A mutant's runs only ask whether any test fails: pass 2 and Q71's runs
 // stop at the first failing test (Q80).

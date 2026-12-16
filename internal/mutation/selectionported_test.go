@@ -28,7 +28,7 @@ func TestSelectionMutatorLeavesAPlainLanguageAlone(t *testing.T) {
 	}}
 	l := plainOnly{toy.Toy{}}
 
-	if got := NewSelection(l, runner.Config{}, root, SelectionFacts{Map: cov}).Mutator(); got != lang.Language(l) {
+	if got := NewSelection(l, runner.Config{}, root, SelectionFacts{Map: cov}).run(".", []string{"add"}); got != lang.Language(l) {
 		t.Errorf("got %#v, want the language itself", got)
 	}
 }

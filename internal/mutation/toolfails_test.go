@@ -1,9 +1,6 @@
 package mutation
 
 import (
-	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -51,34 +48,3 @@ func TestReportToolFails(t *testing.T) {
 type fingerprinted struct{ toy.Toy }
 
 func (fingerprinted) Fingerprint() []string { return []string{"echo", "toy"} }
-
-// A mutation-tool call is stored only when it ended and its report reads
-// (#350): a tool that fails, a missing report or one that does not parse
-// runs again in the next check.
-func TestSetStoresOnlyReadReports(t *testing.T) {
-	t.Parallel()
-	unreadable := func([]byte) ([]lang.Mutant, error) { return nil, errors.New("unreadable") }
-	for _, tc := range []struct{ name, script, want string }{
-		{"tool fails", "exit 3", "the mutation tool failed (exit 3)"},
-		{"no report", "true", "todd could not read the mutation report (open "},
-		{"report does not parse", "echo x > report", "todd could not read the mutation report (unreadable)"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			root := fixture.Committed(t, toolRoot)
-			runs := filepath.Join(t.TempDir(), "runs")
-			l, c := fingerprinted{}, runner.Config{MutationTimeout: time.Minute}
-			c.Cache = t.TempDir()
-			m := scripted{script: "echo run >> " + runs + "; " + tc.script}
-			for range 2 { // two checks
-				c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-				if _, problem := Set(l, m, c, unreadable, root, ".", nil, nil); !strings.HasPrefix(problem, tc.want) {
-					t.Fatalf("problem %q, want %q", problem, tc.want)
-				}
-			}
-			if b, _ := os.ReadFile(runs); string(b) != "run\nrun\n" {
-				t.Errorf("runs %q, want one in each check", b)
-			}
-		})
-	}
-}
