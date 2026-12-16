@@ -12,7 +12,9 @@ import (
 // then fails: as go list on a package it cannot load.
 type partReachLister struct{ reachLister }
 
-func (partReachLister) DepsCommand() []string { return []string{"sh", "-c", "cat calc_test.toy; exit 3"} }
+func (partReachLister) DepsCommand() []string {
+	return []string{"sh", "-c", "cat calc_test.toy; exit 3"}
+}
 
 // A listing that fails after printing gives no reach (#1390): unknown,
 // never the reach read from its partial output (roborev 983).
