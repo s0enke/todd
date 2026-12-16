@@ -258,10 +258,31 @@ func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]strin
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(root); ok {
 		if now, err := mapTree(l, c, root, shadow); err == nil {
+			// SPIKE (#1252 grilling): the kept map nearest to now, if it is
+			// nearer than the last green's. Each map is of its own tree.
+			if near, ok := covcache.Nearest(root, now); ok && differing(near.Tree.Files, now.Files) < differing(cached.Tree.Files, now.Files) {
+				c.LogLine("spike affected map", "nearest", differing(near.Tree.Files, now.Files), "last_green", differing(cached.Tree.Files, now.Files))
+				cached = near
+			}
 			return covcache.AffectedThrough(cached, now, shadow, runner.Standing(l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
 		}
 	}
 	return nil
+}
+
+// differing counts the paths whose hash differs between a and b (SPIKE).
+func differing(a, b map[string]string) (n int) {
+	for p, h := range a {
+		if b[p] != h {
+			n++
+		}
+	}
+	for p := range b {
+		if _, ok := a[p]; !ok {
+			n++
+		}
+	}
+	return n
 }
 
 // mapTree is shadow's tree as a coverage map of root sees it: its files
