@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 )
 
 // The edit back to the last green is judged against the last green's test
@@ -45,8 +46,12 @@ func TestLastGreenComparesLastGreenFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "round_test.toy"), []byte(weakened), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	c := headConfig()
+	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
+		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
+	}
 
-	got := lastGreenOf(toy.Toy{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened)
+	got := lastGreenRunBy(toy.Toy{}, c, root, "round_test.toy", weakened, every)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)
