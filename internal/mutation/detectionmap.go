@@ -30,9 +30,27 @@ type detection struct {
 }
 
 // PassOneMappedBy is PassOneMapped with s's choice of tests for each run
-// (#1362).
+// (#1362): a function's answer is keyed on s's run of it alone, a package
+// whose choice runs no test runs as PassOneBy.
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return PassOneMapped(targets, l, s.Mutator(), c, root, mutated, keep)
+	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
+		none: s.choosesNone,
+		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
+			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
+				argv: func(f string) []string {
+					argv, _ := s.run(pkg, []string{f}).Mutation(pkg, []string{f})
+					return argv
+				},
+				survivors: s.l.ParseSurvivors,
+				set: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
+					return SetBy(l, s, c, parse, root, pkg, mutated, miss)
+				},
+			})
+		},
+		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
+			return PassOneBy(map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
+		},
+	})
 }
 
 // PassOneMapped is PassOne through the detection map (#657, Q94). A
@@ -46,6 +64,31 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 // (#1236): nothing runs to store. The packages run one at a time, in package order
 // (Q106: at once, mutago's baselines failed and a survivor flipped).
 func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
+		none: func(pkg string, names []string) bool {
+			_, none := selectsNone(mutator, pkg, names)
+			return none
+		},
+		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
+			return mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
+		},
+		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
+			return PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
+		},
+	})
+}
+
+// mappedRuns are a mapped pass one's runs of a package: none says whether
+// its run of names runs no test, mapped runs names through the detection
+// map, and plain runs the package as PassOne.
+type mappedRuns struct {
+	none   func(pkg string, names []string) bool
+	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
+	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
+}
+
+// passOneMappedOf is PassOneMapped with r's runs of each package.
+func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(c).Production(test)
@@ -59,7 +102,7 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 			names = nil
 		}
 		ids, mapped := "", ok && len(names) > 0
-		if _, none := selectsNone(mutator, pkg, names); none {
+		if r.none(pkg, names) {
 			mapped = false // no test runs, so nothing to store: PassOne lists the mutants (#1236)
 		}
 		if mapped {
@@ -68,9 +111,9 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 		var more []lang.Mutant
 		var problem string
 		if mapped {
-			more, problem = mappedPackage(l, mutator, c, oc, root, pkg, names, ids, mutated, production, keep)
+			more, problem = r.mapped(oc, pkg, names, ids, production)
 		} else {
-			more, problem = PassOne(map[string]cycle.Target{pkg: t}, l, mutator, c, root, mutated, keep)
+			more, problem = r.plain(pkg, t)
 		}
 		if problem != "" {
 			return nil, problem
@@ -88,10 +131,32 @@ func PassOneMapped(targets map[string]cycle.Target, l, mutator lang.Language, c 
 // run of other tests is another answer. The key is per function, not per
 // run, so a run of another set of functions takes each one's answer (#657).
 func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return mappedPackageOf(l, c, oc, root, pkg, funcs, ids, mutated, production, keep, mappedRun{
+		argv: func(f string) []string {
+			argv, _ := mutator.Mutation(pkg, []string{f})
+			return argv
+		},
+		survivors: mutator.ParseSurvivors,
+		set: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
+			return Set(l, mutator, c, parse, root, pkg, mutated, miss)
+		},
+	})
+}
+
+// mappedRun is how mappedPackageOf runs a package: argv is the mutation
+// run of function f alone, its answer's key; survivors reads a run's
+// report; set runs the functions funcs, its report read by parse.
+type mappedRun struct {
+	argv      func(f string) []string
+	survivors func([]byte) ([]lang.Mutant, error)
+	set       func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
+}
+
+// mappedPackageOf is mappedPackage with r's runs.
+func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
 	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
 	for _, f := range funcs {
-		argv, _ := mutator.Mutation(pkg, []string{f})
-		keys[f] = append([]string{"detection map, pass one", pkg, f, ids}, argv...)
+		keys[f] = append([]string{"detection map, pass one", pkg, f, ids}, r.argv(f)...)
 	}
 	command := func(f string) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string { return keys[f] }
@@ -118,9 +183,9 @@ func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check
 		both := func(b []byte) ([]lang.Mutant, error) {
 			d, _ := l.ParseMutation(b) // the report ParseSurvivors reads
 			detected = append(detected, d...)
-			return mutator.ParseSurvivors(b)
+			return r.survivors(b)
 		}
-		set, problem := Set(l, mutator, c, both, root, pkg, mutated, miss)
+		set, problem := r.set(both, miss)
 		if problem != "" {
 			return nil, problem
 		}

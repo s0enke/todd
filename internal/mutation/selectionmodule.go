@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -25,10 +27,18 @@ type SelectionFacts struct {
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
 type Selection struct {
-	l    lang.Language
-	c    runner.Config
-	root string
-	f    SelectionFacts
+	l      lang.Language
+	c      runner.Config
+	root   string
+	f      SelectionFacts
+	chosen *chosen
+}
+
+// chosen are a selection's choices by package and functions: each is
+// chosen, and a whole package logged, once (#1362).
+type chosen struct {
+	mu sync.Mutex
+	by map[string]Choice
 }
 
 // Choice is a selection's answer for a package's functions: the tests to
@@ -43,7 +53,7 @@ type Choice struct {
 
 // NewSelection is the selection of l's mutation runs in root by f.
 func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFacts) Selection {
-	return Selection{l, c, root, f}
+	return Selection{l, c, root, f, &chosen{by: map[string]Choice{}}}
 }
 
 // PassesNone says whether no unit passes: Passing is given and empty, so
@@ -57,8 +67,21 @@ func (s Selection) PassesNone() bool {
 // one of funcs or a line outside every function, those the edit changes or
 // adds, and the passing units the map does not know (#1319). If no unit ran
 // funcs, or funcs is nil (a run of every function), it is the whole
-// package: with Passing given, its passing units.
+// package: with Passing given, its passing units. Each is chosen once.
 func (s Selection) For(pkg string, funcs []string) Choice {
+	key := pkg + "\x00" + strings.Join(funcs, "\x00")
+	s.chosen.mu.Lock()
+	defer s.chosen.mu.Unlock()
+	c, ok := s.chosen.by[key]
+	if !ok {
+		c = s.choose(pkg, funcs)
+		s.chosen.by[key] = c
+	}
+	return c
+}
+
+// choose is For's choice, made anew.
+func (s Selection) choose(pkg string, funcs []string) Choice {
 	runs := runsIn(s.f.Map, pkg, s.l)
 	if funcs == nil {
 		return s.whole(pkg, runs, "every function")

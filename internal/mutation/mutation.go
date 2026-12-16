@@ -230,31 +230,37 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 // argv, and the pass-one helper's tests, limit and map, come from For's
 // Choice. A language that cannot run only some tests runs its own run.
 func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	t, selects := s.l.(lang.TestsMutator)
+	_, selects := s.l.(lang.TestsMutator)
 	choice := func(funcs []string) Choice {
 		if !selects {
 			return Choice{}
 		}
 		return s.For(pkg, funcs)
 	}
-	mutatorFor := func(funcs []string) lang.Language {
-		ch := choice(funcs)
-		if ch.Tests == nil { // the whole package, every test: For logged why
-			return s.l
-		}
-		return running{Language: s.l, t: t, tests: ch.Tests, limit: ch.Limit}
-	}
+	mutatorFor := func(funcs []string) lang.Language { return s.run(pkg, funcs) }
 	plan := func() helperRun {
-		h := helperRun{listing: listing{l}}
-		if lm, ok := s.l.(listingMutator); ok {
-			h.listing = lm.Listing()
-		}
+		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
 			h.tests, h.limit, h.selected, h.cov = ch.Tests, ch.Limit, true, s.f.Map
 		}
 		return h
 	}
 	return setOf(l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
+}
+
+// run is s's language for the mutation run of package pkg's functions
+// funcs: For's choice of its tests, or s's own run of every test where its
+// language runs only all or For chooses the whole package (#1362).
+func (s Selection) run(pkg string, funcs []string) lang.Language {
+	t, selects := s.l.(lang.TestsMutator)
+	if !selects {
+		return s.l
+	}
+	ch := s.For(pkg, funcs)
+	if ch.Tests == nil { // the whole package, every test: For logged why
+		return s.l
+	}
+	return running{Language: s.l, t: t, tests: ch.Tests, limit: ch.Limit}
 }
 
 // Set is the mutants parse reads from the report of mutator's mutation
@@ -743,9 +749,13 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 }
 
 // SurvivorsBy is SurvivorsWith with s's choice of tests for pass one's
-// runs (#1362).
+// runs (#1362), PassOneBy's.
 func SurvivorsBy(l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return SurvivorsWith(l, s.Mutator(), c, root, files, mutated, targets, keep)
+	left, problem := PassOneBy(targets, l, s, c, root, mutated, keep)
+	if problem != "" {
+		return nil, problem
+	}
+	return PassTwo(left, l, c, root, files)
 }
 
 // SurvivorsWith are the mutants of targets (package dir -> functions) on
@@ -780,18 +790,59 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 // package whose run selects no test runs none: its mutants are listed, and
 // all survive (#1236).
 func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+		run, parse := mutator, mutator.ParseSurvivors
+		if picked, none := selectsNone(mutator, pkg, names); none {
+			listing, _, _, _ := passOneSetup(l, picked, pkg, names)
+			run, parse = listing, l.ParseMutation // no test runs, so none detects one: the listed mutants survive (#1236)
+		}
+		return Set(l, run, c, parse, root, pkg, mutated, names)
+	})
+}
+
+// PassOneBy is PassOne with s's choice of tests for each package's run
+// (#1362). A package whose choice runs no test runs none: its mutants are
+// listed with s's language's listing, and all survive (#1236).
+func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
+		if !s.choosesNone(pkg, names) {
+			return SetBy(l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
+		}
+		ls := s.listing(l)
+		return setOf(l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, mutated, names)
+	})
+}
+
+// choosesNone says whether s's run of pkg's funcs runs no test: its
+// language runs only some, and For chooses none (#1236).
+func (s Selection) choosesNone(pkg string, funcs []string) bool {
+	if _, ok := s.l.(lang.TestsMutator); !ok {
+		return false
+	}
+	ch := s.For(pkg, funcs)
+	return ch.Tests != nil && len(ch.Tests) == 0
+}
+
+// listing is what lists the mutants of s's runs: its language's own
+// listing when it lists them (diff mode, #1102), else l's whole package.
+func (s Selection) listing(l lang.Language) lang.Language {
+	if lm, ok := s.l.(listingMutator); ok {
+		return lm.Listing()
+	}
+	return listing{l}
+}
+
+// passOneOf is PassOne with set's mutants of each package's functions
+// (nil: every function).
+func passOneOf(targets map[string]cycle.Target, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
 	var left []lang.Mutant
 	for pkg, t := range targets {
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		run, parse := mutator, mutator.ParseSurvivors
-		if picked, none := selectsNone(mutator, pkg, names); none {
-			listing, _, _, _ := passOneSetup(l, picked, pkg, names)
-			run, parse = listing, l.ParseMutation // no test runs, so none detects one: the listed mutants survive (#1236)
-		}
-		set, problem := Set(l, run, c, parse, root, pkg, mutated, names)
+		set, problem := set(pkg, names)
 		if problem != "" {
 			return nil, problem
 		}
