@@ -30,6 +30,10 @@ type SelectionFacts struct {
 	// the same listing (ListReachBuilt); only these can leave a key. nil:
 	// unknown, so none does.
 	Built map[string]bool
+	// MapTree are the hashes of the files of the tree Map was made on
+	// (covcache's Tree.Files); a reach needs the tests there to be the
+	// tests now. nil: unknown, so no reach.
+	MapTree map[string]string
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
