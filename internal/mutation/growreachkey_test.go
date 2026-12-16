@@ -47,6 +47,6 @@ func TestPassOneMappedByKeysAGrownReachOnItsNewFiles(t *testing.T) {
 	check(map[string]bool{"calc": true, "other": true})
 
 	if hits := storeHits(t, c.Metrics); len(hits) != 0 {
-		t.Errorf("store hits %v, want none: the grown reach keys on other's new content", hits)
+		t.Errorf("store hits %v, want none: other's file joins the key once the reach grows", hits)
 	}
 }
