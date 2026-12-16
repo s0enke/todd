@@ -150,15 +150,26 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 			tests = append(tests, id[1])
 		}
 	}
-	var passing []lang.Unit
+	var passing, units []lang.Unit
+	timed := map[string]bool{}
 	for _, u := range s.f.Map.Units {
+		if runs(u.Package) {
+			units = append(units, u)
+			timed[lang.TopTest(u.Test)], timed[u.Test] = true, true
+		}
 		if runs(u.Package) && s.passes(u) {
 			passing = append(passing, u)
 		}
 	}
-	// The run of only them (#1287), by their map times (#1367); the timeout
-	// if the map has none of them or one has no time.
+	// The run of only them (#1287), by their map times (#1367), or the
+	// package's if the map does not know one (roborev 891); the timeout if
+	// the map has none of them or one has no time.
 	limit := runner.UnitsLimit(s.c, passing).UnitTimeout
+	for _, name := range tests {
+		if !timed[name] {
+			limit = runner.UnitsLimit(s.c, units).UnitTimeout
+		}
+	}
 	if len(passing) == 0 || limit == 0 {
 		limit = s.c.TestTimeout
 	}
