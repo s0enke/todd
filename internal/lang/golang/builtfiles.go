@@ -3,6 +3,7 @@ package golang
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // BuiltFiles are the files the listed packages in the module's tree
@@ -20,7 +21,8 @@ func (Go) BuiltFiles(stdout []byte) (map[string]bool, error) {
 	}
 	out := map[string]bool{}
 	for _, p := range all {
-		if rel, _ := filepath.Rel(root, p.Dir); filepath.IsLocal(rel) && p.ForTest == "" {
+		// p.test is the test main, its _testmain.go no file on disk
+		if rel, _ := filepath.Rel(root, p.Dir); filepath.IsLocal(rel) && p.ForTest == "" && !strings.HasSuffix(p.ImportPath, ".test") {
 			for _, f := range slices.Concat(p.GoFiles, p.CgoFiles) {
 				out[filepath.Join(rel, f)] = true
 			}
