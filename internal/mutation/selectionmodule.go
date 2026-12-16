@@ -156,8 +156,13 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 			passing = append(passing, u)
 		}
 	}
-	// Never shorter than the run of only them (#1287) or of the whole package.
-	c := Choice{Tests: tests, Limit: max(runner.UnitsLimit(s.c, passing).UnitTimeout, s.c.TestTimeout), Whole: why}
+	// The run of only them (#1287), by their map times (#1367); the timeout
+	// if the map has none of them or one has no time.
+	limit := runner.UnitsLimit(s.c, passing).UnitTimeout
+	if len(passing) == 0 || limit == 0 {
+		limit = s.c.TestTimeout
+	}
+	c := Choice{Tests: tests, Limit: limit, Whole: why}
 	if s.f.MapProblem != "" { // an empty map, not one where no unit ran funcs
 		c.Whole = "no map: " + s.f.MapProblem
 	}

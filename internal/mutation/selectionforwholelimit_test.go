@@ -10,9 +10,9 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// A whole-package choice of the passing units is limited by the longer of
-// their map limit and the test timeout (#1330): never shorter than the run
-// of only them (#1287) or of the whole package.
+// A whole-package choice of the passing units is limited by their map
+// limit (#1330, #1367), the run of only them (#1287), also below the test
+// timeout.
 func TestSelectionForLimitsAWholePackageOfPassingUnits(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 	cov := lang.CoverageMap{Packages: map[string]string{".": ".", "other": "other"}, Units: []lang.Unit{
@@ -25,7 +25,7 @@ func TestSelectionForLimitsAWholePackageOfPassingUnits(t *testing.T) {
 		timeout, want time.Duration
 	}{
 		{"the units'", time.Second, runner.Limit(2 * time.Second)},
-		{"the timeout", time.Hour, time.Hour},
+		{"below the timeout", time.Hour, runner.Limit(2 * time.Second)},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_ok"}, {"other", "test_other"}}})
