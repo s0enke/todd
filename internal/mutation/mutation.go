@@ -806,6 +806,9 @@ func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c 
 // choosesNone says whether s's run of pkg's funcs runs no test: its
 // language runs only some, and For chooses none (#1236).
 func (s Selection) choosesNone(pkg string, funcs []string) bool {
+	if _, ok := s.l.(lang.TestsMutator); !ok {
+		return false
+	}
 	ch := s.For(pkg, funcs)
 	return ch.Tests != nil && len(ch.Tests) == 0
 }
