@@ -100,34 +100,6 @@ func passingSelectionOf(l lang.Language, c runner.Config, root string, after jud
 	}
 }
 
-// passingMutatorOf gives, for the last green's map, the mutator whose runs
-// run only the units that pass after the edit, as after says (#1028).
-func passingMutatorOf(l lang.Language, c runner.Config, root string, after judge.State) func(lang.CoverageMap) lang.Language {
-	var passed []lang.UnitID // a test unknown or broken after the edit detects nothing, it fails on every mutant
-	for u, ok := range after.Units {
-		if ok {
-			passed = append(passed, u)
-		}
-	}
-	// Each dir's run runs only its own passing units' tests (#1207): a test
-	// named alike that fails there would detect every mutant.
-	return func(cov lang.CoverageMap) lang.Language {
-		units := passed
-		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270)
-			for _, u := range cov.Units {
-				id := lang.UnitID{u.Package, u.Test}
-				if _, ran := after.Units[id]; !ran && !u.Failed { // a failure the last green kept fails on every mutant (roborev 704)
-					units = append(units, id)
-				}
-			}
-		}
-		if len(units) == 0 {
-			return nil // none: no test passes after it (Running with none would run every test)
-		}
-		return mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, Passing: units}).Mutator() // a function's run: the passing units that ran it (#1319, #1330)
-	}
-}
-
 // packageKinds says whether the package pkg holds production code and
 // whether it holds tests.
 func packageKinds(l lang.Language, root, pkg string) (production, tested bool, err error) {
