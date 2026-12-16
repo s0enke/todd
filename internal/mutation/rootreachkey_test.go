@@ -28,6 +28,7 @@ func TestPassOneMappedByKeysTheRootPackageOnTheWholeTree(t *testing.T) {
 	facts := SelectionFacts{
 		Map:   lang.CoverageMap{Packages: map[string]string{"example": ".", "example/other": "other"}},
 		Reach: map[string]map[string]bool{".": {".": true}},
+		Built: map[string]bool{"calc.toy": true, "other/other.toy": true},
 	}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}

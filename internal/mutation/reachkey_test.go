@@ -56,6 +56,7 @@ func reachKeyHits(t *testing.T, reach map[string]map[string]bool, change string)
 	facts := SelectionFacts{
 		Map:   lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}},
 		Reach: reach,
+		Built: map[string]bool{"calc/calc.toy": true, "calc/util.toy": true, "other/other.toy": true},
 	}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
