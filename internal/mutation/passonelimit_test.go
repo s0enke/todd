@@ -4,7 +4,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// limitCapturingPassOne is a preparingPassOne that records the run Set hands
+// limitCapturingPassOne is a preparingPassOne that records the run SetBy hands
 // its PassOneFor (#1135).
 type limitCapturingPassOne struct {
 	preparingPassOne

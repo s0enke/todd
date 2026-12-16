@@ -7,10 +7,10 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// listedPassOne is a preparingPassOne that is also a Partitioner, so Set lists
-// the package's mutants for pass one (#1137). It reads the listing's "k <id>"
-// lines as mutants of calc.toy's line 2 with diff, and records the run Set
-// hands its PassOneFor.
+// listedPassOne is a preparingPassOne that is also a Partitioner, so SetBy
+// lists the package's mutants for pass one (#1137). It reads the listing's
+// "k <id>" lines as mutants of calc.toy's line 2 with diff, and records the
+// run SetBy hands its PassOneFor.
 type listedPassOne struct {
 	preparingPassOne
 	diff string
