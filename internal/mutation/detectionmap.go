@@ -113,10 +113,32 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 // run of other tests is another answer. The key is per function, not per
 // run, so a run of another set of functions takes each one's answer (#657).
 func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return mappedPackageOf(l, c, oc, root, pkg, funcs, ids, mutated, production, keep, mappedRun{
+		argv: func(f string) []string {
+			argv, _ := mutator.Mutation(pkg, []string{f})
+			return argv
+		},
+		survivors: mutator.ParseSurvivors,
+		set: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
+			return Set(l, mutator, c, parse, root, pkg, mutated, miss)
+		},
+	})
+}
+
+// mappedRun is how mappedPackageOf runs a package: argv is the mutation
+// run of function f alone, its answer's key; survivors reads a run's
+// report; set runs the functions funcs, its report read by parse.
+type mappedRun struct {
+	argv      func(f string) []string
+	survivors func([]byte) ([]lang.Mutant, error)
+	set       func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
+}
+
+// mappedPackageOf is mappedPackage with r's runs.
+func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
 	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
 	for _, f := range funcs {
-		argv, _ := mutator.Mutation(pkg, []string{f})
-		keys[f] = append([]string{"detection map, pass one", pkg, f, ids}, argv...)
+		keys[f] = append([]string{"detection map, pass one", pkg, f, ids}, r.argv(f)...)
 	}
 	command := func(f string) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string { return keys[f] }
@@ -143,9 +165,9 @@ func mappedPackage(l, mutator lang.Language, c runner.Config, oc *outcomes.Check
 		both := func(b []byte) ([]lang.Mutant, error) {
 			d, _ := l.ParseMutation(b) // the report ParseSurvivors reads
 			detected = append(detected, d...)
-			return mutator.ParseSurvivors(b)
+			return r.survivors(b)
 		}
-		set, problem := Set(l, mutator, c, both, root, pkg, mutated, miss)
+		set, problem := r.set(both, miss)
 		if problem != "" {
 			return nil, problem
 		}
