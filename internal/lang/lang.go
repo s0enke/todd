@@ -295,6 +295,16 @@ type BuiltFileser interface {
 	BuiltFiles(stdout []byte) (map[string]bool, error)
 }
 
+// BuiltTestFileser is an adapter whose package list says which of the
+// project's test files a test build of its listed packages compiles
+// (#1410): a test file outside it, as one a build constraint excludes,
+// runs no test.
+type BuiltTestFileser interface {
+	// BuiltTestFiles reads DepsCommand's stdout: the test files, relative
+	// to the project root, that its listed packages' tests compile.
+	BuiltTestFiles(stdout []byte) (map[string]bool, error)
+}
+
 // TestPackager is an adapter whose package list says which packages only
 // tests build against: their code is test code (#629).
 type TestPackager interface {
