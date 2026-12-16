@@ -16,6 +16,10 @@ func (unparsedReachLister) TestDeps([]byte, string) (map[string]bool, error) {
 	return map[string]bool{".": true}, errors.New("unparsable listing")
 }
 
+func (u unparsedReachLister) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
+	return u.TestDeps(stdout, dir)
+}
+
 // A listing whose output does not parse gives no reach (#1390): unknown,
 // never the part read before the error.
 func TestListReachOfAnUnparsedListingIsNone(t *testing.T) {

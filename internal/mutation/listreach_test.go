@@ -28,6 +28,11 @@ func (reachLister) TestDeps(stdout []byte, dir string) (map[string]bool, error) 
 	return deps, nil
 }
 
+// TestDepDirs are TestDeps: the fake's packages are named by their dirs.
+func (r reachLister) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
+	return r.TestDeps(stdout, dir)
+}
+
 // The reach is listed from the tree with the edit in place (#1390): a test
 // edit that adds an import reaches the newly imported package, which the
 // tree before the edit does not.
