@@ -45,6 +45,7 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
 		none:  s.choosesNone,
 		reach: s.reachDirs,
+		built: s.f.Built,
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
 			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
 				argv: func(f string) []string {
@@ -65,11 +66,13 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 
 // mappedRuns are a mapped pass one's runs of a package: none says whether
 // its run of names runs no test, reach gives the dirs its tests link (nil:
-// unknown), mapped runs names through the detection map, and plain runs
-// the package as PassOneBy.
+// unknown), built are the files a build compiles, the only ones that can
+// leave the reach's key (nil: unknown, none), mapped runs names through
+// the detection map, and plain runs the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
 	reach  func(pkg string) map[string]bool
+	built  map[string]bool
 	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
@@ -99,8 +102,8 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		var problem string
 		if mapped {
 			pc := oc
-			if dirs := r.reach(pkg); dirs != nil { // production outside the reach is no input (#1389)
-				pc = oc.Production(func(path string) bool { return l.Classify(path) == lang.Production && !dirs[filepath.Dir(path)] })
+			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389)
+				pc = oc.Production(func(path string) bool { return r.built[path] && !dirs[filepath.Dir(path)] })
 			}
 			more, problem = r.mapped(pc, pkg, names, ids, production)
 		} else {
