@@ -790,6 +790,35 @@ func PassOne(targets map[string]cycle.Target, l, mutator lang.Language, c runner
 	})
 }
 
+// PassOneBy is PassOne with s's choice of tests for each package's run
+// (#1362). A package whose choice runs no test runs none: its mutants are
+// listed with s's language's listing, and all survive (#1236).
+func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+		if !s.choosesNone(pkg, names) {
+			return SetBy(l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
+		}
+		ls := s.listing(l)
+		return setOf(l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, mutated, names)
+	})
+}
+
+// choosesNone says whether s's run of pkg's funcs runs no test: its
+// language runs only some, and For chooses none (#1236).
+func (s Selection) choosesNone(pkg string, funcs []string) bool {
+	ch := s.For(pkg, funcs)
+	return ch.Tests != nil && len(ch.Tests) == 0
+}
+
+// listing is what lists the mutants of s's runs: its language's own
+// listing when it lists them (diff mode, #1102), else l's whole package.
+func (s Selection) listing(l lang.Language) lang.Language {
+	if lm, ok := s.l.(listingMutator); ok {
+		return lm.Listing()
+	}
+	return listing{l}
+}
+
 // passOneOf is PassOne with set's mutants of each package's functions
 // (nil: every function).
 func passOneOf(targets map[string]cycle.Target, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
