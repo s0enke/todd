@@ -56,7 +56,7 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 			name, body, from = head, line, n
 			continue
 		}
-		if strings.HasPrefix(line, "#") {
+		if strings.HasPrefix(line, "#") && (n > 1 || line != "#toy:build ignore\n") {
 			continue
 		}
 		skeleton += line
