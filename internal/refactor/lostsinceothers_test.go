@@ -1,7 +1,6 @@
 package refactor
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -13,8 +12,8 @@ import (
 
 // A removal that deletes every test of package a while b's tests still
 // pass and ran a's code is no #1028 deny (#1362, roborev 912): a unit
-// passes after it, so the mutants go on to the last green and pass two,
-// where b's tests may detect them.
+// passes after it, so the mutants go on to the last green, which here
+// detects none of them, and the removal is allowed.
 func TestLostSinceOfOtherPackagesPassingIsNoNoneDeny(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const calc = "add() {\n\techo $(($1 + $2))\n}\n"
@@ -34,7 +33,7 @@ func TestLostSinceOfOtherPackagesPassingIsNoNoneDeny(t *testing.T) {
 
 	got := lostSinceOf(toy.Toy{}, selectionRun{s}, c, root, map[string]string{}, "a", nil, cov, was)
 
-	if strings.Contains(got.Reason, "no test passes after this edit") {
-		t.Errorf("got %+v, want no #1028 deny: b's test_b passes", got)
+	if got.Verdict != "allow" {
+		t.Errorf("got %+v, want allow: b's test_b passes, and the last green detects no mutant", got)
 	}
 }
