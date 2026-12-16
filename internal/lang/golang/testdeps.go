@@ -22,17 +22,22 @@ func (g Go) TestDeps(stdout []byte, dir string) (map[string]bool, error) {
 	return out, nil
 }
 
-// TestDepDirs are TestDeps' module packages by dir, relative to the
-// module's (#1389).
+// TestDepDirs are the dirs of TestDeps' packages in the module's tree,
+// relative to the module's dir (#1389): nested modules and vendored
+// packages there too, the standard library and the module cache not.
 func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	deps, err := g.TestDeps(stdout, dir)
 	if err != nil {
 		return nil, err
 	}
 	all, _ := listPackages(stdout) // the stream TestDeps read
+	root := ""
+	for _, p := range modulePackages(all) {
+		root = p.Module.Dir
+	}
 	out := map[string]bool{}
-	for name, p := range modulePackages(all) {
-		if rel, _ := filepath.Rel(p.Module.Dir, p.Dir); deps[name] {
+	for name := range deps {
+		if rel, _ := filepath.Rel(root, all[name].Dir); filepath.IsLocal(rel) {
 			out[rel] = true
 		}
 	}
