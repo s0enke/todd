@@ -14,7 +14,7 @@ import (
 // functions of each mutation run (#497).
 func TestTestsSelectingPicksPerPackage(t *testing.T) {
 	var picked []string
-	l := Selecting(toy.Toy{}, func(pkg string, funcs []string) lang.Language {
+	l := newSelecting(toy.Toy{}, func(pkg string, funcs []string) lang.Language {
 		picked = append([]string{pkg}, funcs...)
 		return toy.Toy{}
 	})
@@ -32,7 +32,7 @@ func TestTestsSelectingPicksPerPackage(t *testing.T) {
 func TestTestsSelectingLeavesOtherAdaptersAlone(t *testing.T) {
 	l := fixture.Vendoring{}
 
-	got := Selecting(l, func(string, []string) lang.Language { return l })
+	got := newSelecting(l, func(string, []string) lang.Language { return l })
 
 	if dirs := runner.VendorOf(got); !slices.Equal(dirs, []string{"vendor"}) {
 		t.Errorf("vendor folders %q, want [vendor]", dirs)

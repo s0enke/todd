@@ -24,7 +24,7 @@ func TestPassOnePickSelectingNoTestRunsNone(t *testing.T) {
 	})
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
-	pick := Selecting(toy.Toy{}, func(string, []string) lang.Language {
+	pick := newSelecting(toy.Toy{}, func(string, []string) lang.Language {
 		return running{Language: toy.Toy{}, t: toy.Toy{}, limit: time.Second}
 	})
 
