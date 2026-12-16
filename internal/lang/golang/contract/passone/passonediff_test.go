@@ -58,7 +58,7 @@ func TestPassOneDiffMatchesTheWrapper(t *testing.T) {
 			{Package: "example.com/calc/calc", Test: "TestCalc", Elapsed: 25 * time.Second, Ran: []lang.Block{{File: "calc/calc.go", From: 3, To: 12}}},
 		}}
 		run := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov}).Mutator()
-		out, problem := mutation.Set(l, run, c, parse, root, "calc", mutated, nil)
+		out, problem := mutation.Set(l, run, c, parse, root, "calc", mutated, []string{"Calc"}) // Calc: TestCalc ran it, so the run is of TestCalc alone
 		if problem != "" {
 			t.Fatal(problem)
 		}
