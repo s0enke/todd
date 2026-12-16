@@ -212,7 +212,8 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
-	return otherTestsSince(l, mutatorRun{l}, c, root, file, content, since, cov, was, lostSince(l, mutatorRun{l}, c, root, file, old, content, cov, was))
+	every := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{})} // no facts: every test of each package (#1362)
+	return otherTestsSince(l, every, c, root, file, content, since, cov, was, lostSince(l, every, c, root, file, old, content, cov, was))
 }
 
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
