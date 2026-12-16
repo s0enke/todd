@@ -116,6 +116,10 @@ _Avoid_: plugin, driver, runner
 **Port**:
 `internal/lang`: what core and a language adapter share. No logic: interfaces and boundary data only. An adapter imports nothing else of todd's, and core reaches an adapter only through it.
 
+**Language contract**:
+The language-neutral facts the core reads from a language adapter, each with the reason the core needs it: the test result after a step, which mutants the tests detect, which files a test's build reads. A language adapter gives each fact or falls back; a fallback counts as "unknown", and the core then takes its most cautious path. The toy adapter gives every fact, so scenarios reach every path of the core.
+_Avoid_: adapter API, capability list
+
 **Harness adapter**:
 Everything todd knows about one harness (Claude Code today; later other agents, git hooks, CI): when todd is called, what the change is, how a verdict is shown, and catching changes made around todd (e.g. shell writes).
 _Avoid_: plugin (that is how the Claude harness adapter ships), integration
@@ -140,6 +144,9 @@ _Avoid_: scenario test (for tests of todd's plumbing), case
 
 **Step**:
 One change in a scenario (a file edited, written or deleted) plus its expected verdict and the expected test result of the tree after it (a denied step leaves the tree as it was).
+
+**Fact**:
+One entry of the language contract as a step states it: what the tree after the step must show, e.g. its test result or the mutants its tests detect. Every language adapter that gives the fact must show it for its fixture.
 
 **Verdict**:
 What todd decides about one step: allow or deny, always with a cause.
