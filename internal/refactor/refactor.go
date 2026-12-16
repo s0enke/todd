@@ -86,7 +86,16 @@ func passingSelectionOf(l lang.Language, c runner.Config, root string, after jud
 		}
 	}
 	return func(cov lang.CoverageMap) mutation.Selection {
-		return mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, Passing: passed})
+		units := passed
+		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270)
+			for _, u := range cov.Units {
+				id := lang.UnitID{u.Package, u.Test}
+				if _, ran := after.Units[id]; !ran && !u.Failed { // a failure the last green kept fails on every mutant (roborev 704)
+					units = append(units, id)
+				}
+			}
+		}
+		return mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, Passing: units})
 	}
 }
 
