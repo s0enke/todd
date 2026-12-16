@@ -43,38 +43,6 @@ func TestEdited(l Classifier, root, file, content string, v judge.Verdict) judge
 	return v
 }
 
-// RemovalEnded writes the record of root's tree, with file set to content,
-// after v, a removal's test edit's verdict: its allowed green end is a
-// judged step (#1384), as the removal check and the weakened-test check
-// judged its production change. The map beside the record moves with it:
-// cov, the last green's map moved through the removal, without the units
-// of the tests it deleted, on the tree's production files; its other files
-// stay the last green's, as after a green test edit. It returns v.
-func RemovalEnded(l lang.Language, root, file, content string, v judge.Verdict, cov lang.CoverageMap) judge.Verdict {
-	if !moved(l, root, file, content, v, true) {
-		return v
-	}
-	now, _ := covcache.Scan(root, l) // an unreadable file: missing, of no version the record has, so no removal moves this map
-	tests, _ := l.Tests([]byte(content))
-	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covcache.TestFile{Tests: tests} // the tests Gone reads
-	m, _ := Map(root)
-	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: m.Tree.Tests, Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain}
-	for f, h := range m.Tree.Files {
-		if l.Classify(f) != lang.Production {
-			tree.Files[f] = h
-		}
-	}
-	for f, h := range now.Files {
-		if l.Classify(f) == lang.Production {
-			tree.Files[f], tree.Shapes[f], tree.Decls[f] = h, now.Shapes[f], now.Decls[f]
-		}
-	}
-	m.Map = covcache.Forget(cov, covcache.Gone(covcache.Cache{Tree: m.Tree, Map: cov}, now))
-	m.Tree = tree
-	_ = covcache.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
-	return v
-}
-
 // RemovalEndedRun is RemovalEnded with the units the judgement read run
 // again (#1384): those of the last green's map that ran a production file
 // of changed (path -> content now) run with coverage on the tree with file
