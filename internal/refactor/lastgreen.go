@@ -47,12 +47,18 @@ type lastGreenRun interface {
 // lastGreenBy is lastGreenOf with the mutator mutatorOf gives for the last
 // green's map, which knows each package's dir (#1207).
 func lastGreenBy(l lang.Language, c runner.Config, root, file, content string, mutatorOf func(lang.CoverageMap) lang.Language) judge.Verdict {
+	return lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return mutatorRun{mutatorOf(cov)} })
+}
+
+// lastGreenRunBy is lastGreenOf with the run runOf gives for the last
+// green's map (#1207, #1362).
+func lastGreenRunBy(l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
 	since := base.For(l, root, c)
 	cov, problem := lastGreenMap(l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	mutator := mutatorRun{mutatorOf(cov)}
+	mutator := runOf(cov)
 	// The edit's tests are those changed since the last green, also in steps
 	// todd did not judge (amber), not only since the file on disk (#1186). A
 	// file not there: nothing in it was green, so its steps, judged one by
