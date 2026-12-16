@@ -23,6 +23,9 @@ type SelectionFacts struct {
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 	MapProblem    string        // why Map failed to load, if it did (#1326)
+	// Reach is the import paths each package dir's tests link, from
+	// ListReach on the tree with the edit (#1389); nil: unknown.
+	Reach map[string]map[string]bool
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
@@ -108,6 +111,22 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 		return s.whole(pkg, runs, "no unit ran funcs")
 	}
 	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: s.limit(tests, runs)}
+}
+
+// reachDirs are the dirs of the packages package dir pkg's tests link
+// (#1389): Reach mapped through the map's Packages; nil if unknown.
+func (s Selection) reachDirs(pkg string) map[string]bool {
+	paths, ok := s.f.Reach[pkg]
+	if !ok {
+		return nil
+	}
+	dirs := map[string]bool{}
+	for p := range paths {
+		if d, ok := s.f.Map.Packages[p]; ok {
+			dirs[d] = true
+		}
+	}
+	return dirs
 }
 
 // passes says whether u's test may run: every one, or only those of

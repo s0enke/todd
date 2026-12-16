@@ -42,7 +42,8 @@ type detection struct {
 // baselines failed and a survivor flipped).
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
-		none: s.choosesNone,
+		none:  s.choosesNone,
+		reach: s.reachDirs,
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
 			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
 				argv: func(f string) []string {
@@ -62,10 +63,12 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 }
 
 // mappedRuns are a mapped pass one's runs of a package: none says whether
-// its run of names runs no test, mapped runs names through the detection
-// map, and plain runs the package as PassOneBy.
+// its run of names runs no test, reach gives the dirs its tests link (nil:
+// unknown), mapped runs names through the detection map, and plain runs
+// the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
+	reach  func(pkg string) map[string]bool
 	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
@@ -94,7 +97,11 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		var more []lang.Mutant
 		var problem string
 		if mapped {
-			more, problem = r.mapped(oc, pkg, names, ids, production)
+			pc := oc
+			if dirs := r.reach(pkg); dirs != nil { // production outside the reach is no input (#1389)
+				pc = oc.Production(func(path string) bool { return l.Classify(path) == lang.Production && !dirs[filepath.Dir(path)] })
+			}
+			more, problem = r.mapped(pc, pkg, names, ids, production)
 		} else {
 			more, problem = r.plain(pkg, t)
 		}
