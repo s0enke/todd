@@ -26,6 +26,10 @@ type SelectionFacts struct {
 	// Reach is the package dirs each package dir's tests link, from
 	// ListReach on the tree with the edit (#1389); nil: unknown.
 	Reach map[string]map[string]bool
+	// Built are the files a build of the listed packages compiles, from
+	// the same listing (ListReachBuilt); only these can leave a key. nil:
+	// unknown, so none does.
+	Built map[string]bool
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
