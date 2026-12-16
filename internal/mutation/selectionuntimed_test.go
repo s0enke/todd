@@ -18,7 +18,8 @@ func TestSelectionForTimesAnUntimedTestByItsPackage(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": portedCalc})
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
-		{Package: ".", Test: "test_sub", Elapsed: 2 * time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},	}}
+		{Package: ".", Test: "test_sub", Elapsed: 2 * time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},
+	}}
 	s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: time.Hour}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}, {".", "test_new"}}})
 
 	got := s.For(".", []string{"add"})
