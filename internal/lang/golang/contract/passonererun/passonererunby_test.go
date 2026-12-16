@@ -1,0 +1,57 @@
+package passonererun
+
+import (
+	"maps"
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// TestRerunMatchesTheWrapper through SetBy (#1362): the helper and the
+// wrapper both rerun Count's one timeout mutant alone and kill it, so the
+// killed and survivor sets agree and the helper logs a rerun (#1092).
+func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
+	t.Parallel()
+	root := fixture.Committed(t, map[string]string{
+		"go.mod":            "module example.com/calc\n\ngo 1.24\n",
+		"calc/calc.go":      "package calc\n\nfunc Count(n int) int {\n\tc := 0\n\tfor c < n {\n\t\tc++\n\t}\n\treturn c\n}\n",
+		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestCount(t *testing.T) {\n\tif Count(3) != 3 {\n\t\tt.Fatal(\"Count\")\n\t}\n}\n",
+	})
+	l := golang.Go{}
+	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+	run := func(env []string) (killed, survived map[lang.Mutant]bool) {
+		t.Helper()
+		c := runner.ConfigFrom(env)
+		c.Cache = t.TempDir()
+		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+		s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{})
+		set := func(parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
+			out, problem := mutation.SetBy(l, s, c, parse, root, "calc", nil, nil)
+			if problem != "" {
+				t.Fatal(problem)
+			}
+			return out
+		}
+		return set(l.ParseMutation), set(l.ParseSurvivors)
+	}
+	killedOff, survOff := run([]string{"TODD_PASS_ONE=wrapper", "GOFLAGS="})
+	killedOn, survOn := run([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
+
+	if !maps.Equal(killedOff, killedOn) {
+		t.Errorf("killed differ: wrapper %v, helper %v", ids(killedOff), ids(killedOn))
+	}
+	if !maps.Equal(survOff, survOn) {
+		t.Errorf("survivors differ: wrapper %v, helper %v", ids(survOff), ids(survOn))
+	}
+	if len(killedOn) == 0 || len(survOn) == 0 {
+		t.Fatalf("want both a killed and a surviving mutant; killed %d, survived %d", len(killedOn), len(survOn))
+	}
+	if n := reruns(t, metrics); n < 1 {
+		t.Errorf("helper logged %d reruns; want at least one, so a timeout was really rerun", n)
+	}
+}
