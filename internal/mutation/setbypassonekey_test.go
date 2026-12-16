@@ -3,7 +3,6 @@ package mutation
 import (
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +15,7 @@ import (
 // store key is the run's own mutation argv (#1102), so a plain run and a
 // run of the tests the selection chooses share no stored report. The
 // plain run stores first; the choosing run misses it and runs its own
-// helper with the choice.
+// helper with the choice and its limit for TestX's 1 s (Q84).
 func TestSetByPassOneKeyIsTheRunsArgv(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
@@ -36,7 +35,7 @@ func TestSetByPassOneKeyIsTheRunsArgv(t *testing.T) {
 
 	set, problem := SetBy(l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"})
 
-	if ids := setIDs(set); problem != "" || len(ids) != 1 || !strings.HasPrefix(ids[0], "TestX-") || slices.Contains(ids, "plain") {
-		t.Errorf("set %v, problem %q; want TestX's run, the choosing run missing the plain run's report", ids, problem)
+	if problem != "" || !slices.Equal(setIDs(set), []string{"TestX-12s"}) {
+		t.Errorf("set %v, problem %q; want TestX's run, the choosing run missing the plain run's report", setIDs(set), problem)
 	}
 }

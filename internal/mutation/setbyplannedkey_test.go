@@ -3,7 +3,6 @@ package mutation
 import (
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -37,12 +36,13 @@ func plannedKeyed(t *testing.T, suffix, stored string) (map[lang.Mutant]bool, st
 }
 
 // TestSetPassOnePlannedKeyIsApart through SetBy (#1362): a report stored
-// under a listing run's key does not answer a planned run (#1094).
+// under a listing run's key does not answer a planned run (#1094). The
+// helper runs test_add with the selection's limit for its 1 s (Q84).
 func TestSetByPassOnePlannedKeyIsApart(t *testing.T) {
 	set, problem := plannedKeyed(t, "", "e stale\n")
 
-	if ids := setIDs(set); problem != "" || len(ids) != 1 || !strings.HasPrefix(ids[0], "test_add-") {
-		t.Errorf("set %v, problem %q; want the helper's own answer, not the listing run's stored report", ids, problem)
+	if problem != "" || !slices.Equal(setIDs(set), []string{"test_add-12s"}) {
+		t.Errorf("set %v, problem %q; want the helper's own answer, not the listing run's stored report", setIDs(set), problem)
 	}
 }
 
