@@ -242,6 +242,31 @@ func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]
 // once its report reads, so a timeout, a failure or an unreadable report
 // runs again (#350, Q74).
 func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	plan := func() helperRun {
+		var pl helperRun
+		pl.listing, pl.tests, pl.limit, pl.selected = passOneSetup(l, mutator, pkg, funcs)
+		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok {
+			pl.cov = cr.CoverageMap()
+		}
+		return pl
+	}
+	return setOf(l, func([]string) lang.Language { return mutator }, plan, c, parse, root, pkg, files, funcs)
+}
+
+// helperRun is what the pass-one helper runs (#1102): the mutator whose
+// report lists exactly the run's mutants, and for a run of some tests
+// (selected) those tests, their limit and the map they came from (#1094).
+type helperRun struct {
+	listing  lang.Language
+	tests    []string
+	limit    time.Duration
+	selected bool
+	cov      lang.CoverageMap
+}
+
+// setOf is Set with mutatorFor's mutator for a run of some of funcs, and
+// plan for the pass-one helper's run of them all (#1362).
+func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
 	procs := runtime.GOMAXPROCS(0)
@@ -250,6 +275,7 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	}
 	shards := shardsOf(funcs, procs)
 	p, parted := l.(lang.Partitioner)
+	mutator := mutatorFor(funcs)
 	if _, listed := mutator.(listing); listed {
 		parted = false
 	}
@@ -259,21 +285,15 @@ func Set(l, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.M
 	po, isPassOner := l.(lang.PassOner)
 	// The helper reproduces the mutator's run (#1090): its mutants and its tests.
 	// A mutator that wraps l — diff mode (#361) or test selection (#497) —
-	// restricts both; passOneSetup takes the restricted listing and the selection
+	// restricts both; plan takes the restricted listing and the selection
 	// from it, so the helper runs exactly that set (#1102).
 	eligible := isPassOner && c.PassOne
-	listingMut := lang.Language(listing{l})
-	var selTests []string
-	var selLimit time.Duration
-	var selected bool
-	var cov lang.CoverageMap // the map the picked run carries, if any (#1094)
+	pl := helperRun{listing: listing{l}}
 	if eligible {
 		shards = [][]string{funcs} // the helper is one run of the whole package, so one store key (#1099)
-		listingMut, selTests, selLimit, selected = passOneSetup(l, mutator, pkg, funcs)
-		if cr, ok := pickedFor(mutator, pkg, funcs).(coveredRun); ok {
-			cov = cr.CoverageMap()
-		}
+		pl = plan()
 	}
+	listingMut, selTests, selLimit, selected, cov := pl.listing, pl.tests, pl.limit, pl.selected, pl.cov
 	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
 			if eligible {
