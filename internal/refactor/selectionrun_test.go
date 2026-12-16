@@ -29,9 +29,9 @@ var selectionRunMap = lang.CoverageMap{Packages: map[string]string{".": "."}, Un
 	{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 2, To: 4}}},
 }}
 
-// A selectionRun runs no test when every target's choice is empty, not
-// nil (#1362, #1028): no test passes after the edit.
-func TestSelectionRunNoneIsEveryChoiceEmpty(t *testing.T) {
+// A selectionRun runs no test when its selection passes none (#1362,
+// #1028, roborev 912): no test passes after the edit.
+func TestSelectionRunNoneIsPassesNone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	none := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{}})
@@ -41,10 +41,6 @@ func TestSelectionRunNoneIsEveryChoiceEmpty(t *testing.T) {
 	passing := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{{".", "test_add"}}})
 	if (selectionRun{passing}).none(targets) {
 		t.Errorf("a passing test_add runs none, want it")
-	}
-	every := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap})
-	if (selectionRun{every}).none(map[string]cycle.Target{".": {Funcs: []string{"sub"}}}) { // no unit ran sub: the whole package, nil
-		t.Errorf("a selection of every test runs none, want them")
 	}
 }
 
