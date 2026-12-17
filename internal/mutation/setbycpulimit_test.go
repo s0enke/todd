@@ -14,7 +14,7 @@ import (
 // wall limit (#1439): test_add alone ran add, so the run's CPU limit comes
 // from test_add's CPU time in the map.
 func TestSetBySendsTheChoicesCPULimit(t *testing.T) {
-	root := fixture.Committed(t, toolRoot)
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"})
 	var got lang.PassOneRun
 	dir := t.TempDir()
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, filepath.Join(dir, "argvs")}, filepath.Join(dir, "log"), "echo 7 > pre"}
