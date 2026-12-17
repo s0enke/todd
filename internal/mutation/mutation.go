@@ -470,9 +470,13 @@ func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runne
 	start := time.Now()
 	b, problem = Report(l, h, c, root, pkg, files, funcs)
 	ms := time.Since(start).Milliseconds()
+	var done map[string][]byte
 	if problem == "" {
-		logPassOneStats(po, b, c, pkg, ms)
-		b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
+		s := logPassOneStats(po, b, c, pkg, ms)
+		done, problem = timedOutAlone(l, po, c, root, pkg, files, funcs, por, s.TimedOut)
+	}
+	if problem == "" {
+		b, problem = resolvedWith(l, mutator, c, root, pkg, files, funcs, b, pre, done)
 	}
 	if problem != "" {
 		return nil, nil, problem
@@ -659,6 +663,49 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 // (#754), when l is a lang.Resolver. A report that does not read stays b:
 // Parse names it.
 func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte) ([]byte, string) {
+	return resolvedWith(l, mutator, c, root, pkg, files, funcs, b, pre, nil)
+}
+
+// timedOutAlone reruns a deferring helper's timed-out mutants ms of run por
+// in one helper run of their own, alone (#1427): their reports by id, for
+// resolvedWith. None: no run.
+func timedOutAlone(l lang.Language, po lang.PassOner, c runner.Config, root, pkg string, files map[string]string, funcs []string, por lang.PassOneRun, ms []lang.Mutant) (map[string][]byte, string) {
+	if len(ms) == 0 {
+		return nil, ""
+	}
+	b, problem := Report(l, po.PassOneFor(aloneRun(por, ms)), c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, problem
+	}
+	done := map[string][]byte{}
+	for _, m := range ms {
+		done[m.ID] = b
+	}
+	return done, ""
+}
+
+// aloneRun is por's run of only its mutants ms, alone (#1427): each against
+// its own tests at its own limits where por planned it, else at por's.
+func aloneRun(por lang.PassOneRun, ms []lang.Mutant) lang.PassOneRun {
+	own := map[string]lang.PassOneMutant{}
+	for _, pm := range por.Mutants {
+		own[pm.Mutant.ID] = pm
+	}
+	run := por
+	run.Listing, run.Mutants, run.Reruns = nil, nil, "alone"
+	for _, m := range ms {
+		pm, ok := own[m.ID]
+		if !ok {
+			pm = lang.PassOneMutant{Mutant: m, Tests: por.Tests}
+		}
+		run.Mutants = append(run.Mutants, pm)
+	}
+	return run
+}
+
+// resolvedWith is resolved with done, the reports of reruns made already
+// by mutant id: the helper's rerun alone of its timed-out mutants (#1427).
+func resolvedWith(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte, done map[string][]byte) ([]byte, string) {
 	r, ok := l.(lang.Resolver)
 	if !ok {
 		return b, ""
@@ -668,7 +715,10 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 		return b, ""
 	}
 	argv, report := mutator.Mutation(pkg, funcs)
-	reruns := map[string][]byte{}
+	reruns := maps.Clone(done)
+	if reruns == nil {
+		reruns = map[string][]byte{}
+	}
 	runner.Alone.Lock()
 	defer runner.Alone.Unlock()
 	for _, m := range ms {
