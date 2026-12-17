@@ -105,8 +105,14 @@ func TestPropertyFindsAnUnderListedMap(t *testing.T) {
 			return
 		}
 		for k, u := range m.Map.Units {
-			if u.Test == "test_fee_any" && len(u.Ran) > 0 {
-				m.Map.Units[k].Ran = u.Ran[:len(u.Ran)-1]
+			if u.Test != "test_fee_any" {
+				continue
+			}
+			for j := len(u.Ran) - 1; j >= 0; j-- {
+				if u.Ran[j].File == "fee.toy" {
+					m.Map.Units[k].Ran = slices.Delete(slices.Clone(u.Ran), j, j+1)
+					break
+				}
 			}
 		}
 		_ = covcache.Write(root, "last-green-map.json", m)
@@ -114,8 +120,10 @@ func TestPropertyFindsAnUnderListedMap(t *testing.T) {
 
 	found := playProperty(t, pick, dropLine)
 
-	if !slices.ContainsFunc(found, func(s string) bool { return strings.Contains(s, "(a)") }) {
-		t.Errorf("got %q, want an (a) violation", found)
+	if !slices.ContainsFunc(found, func(s string) bool {
+		return strings.HasPrefix(s, "(a) delete the high guard / delete test_fee_free: test_fee_any runs fee.toy:")
+	}) {
+		t.Errorf("got %q, want (a) to find test_fee_any's dropped fee.toy line after the removal's end", found)
 	}
 }
 
