@@ -49,17 +49,17 @@ it from red to green. Three shapes need care:
 
 ## Test kinds
 
-Each kind pins one class of bug. The rows of
-[docs/decisions.md](docs/decisions.md) named in the last column say why.
+Each kind pins one class of bug. The decision rows in the last column say
+why.
 
 | kind | what it pins | how it runs | where | Q |
 |---|---|---|---|---|
-| e2e | hook and CLI wiring | the todd binary, hook JSON in and out | `e2e*_test.go` | Q70 |
-| plumbing | `check`'s wiring, one test per path | in-process `check.Check` on toy | `plumbing_test.go` | Q70 |
-| scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | `corpus_test.go` | Q100, Q127 |
+| e2e | hook and CLI wiring | the todd binary, hook JSON in and out | `e2e*_test.go` | [Q70](docs/decisions.md) |
+| plumbing | `check`'s wiring, one test per path | in-process `check.Check` on toy | `plumbing_test.go` | [Q70](docs/decisions.md) |
+| scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | root `corpus_test.go` | [Q100](docs/decisions.md), [Q127](docs/decisions.md) |
 | property | stored state against a from-scratch run, random edit sequences | in-process on toy, from the catalogue | `property_test.go`, planned (#1388) | Q129 (planned) |
-| contract | a language adapter's facts per catalogue step | real Go or PHP tools, per step | `internal/lang/langtest`, called from each adapter's package | Q100, Q128 |
-| unit | one package's logic | fakes, no tools | the package of the code it pins | Q70 |
+| contract | a language adapter's facts per catalogue step | the adapter's real tools (toy's, Go's, PHP's), per step | `internal/lang/langtest`, called from each adapter's contract tests | [Q100](docs/decisions.md), [Q128](docs/decisions.md) |
+| unit | one package's logic | fakes, no tools | the package of the code it pins | [Q70](docs/decisions.md) |
 
 Which kind pins which bug:
 
@@ -86,7 +86,6 @@ Which kind pins which bug:
 - If the block is wrong (a legitimate TDD step was denied), file an issue with
   the label `false-block`: the edit (tool + file), the tree state, todd's
   reason, and why it is wrong.
-- Fixing a verdict bug a user saw: see [Test kinds](#test-kinds) (Q127).
 - To keep working: put `"disableAllHooks": true` in your (gitignored)
   `.claude/settings.local.json` and restart Claude; remove it once fixed.
 
