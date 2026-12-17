@@ -114,13 +114,13 @@ func hookPre() bool {
 		deny(v.Cause, v.Reason, string(log))
 		return true
 	}
-	// The hint says where the tree is now (#173) and which mutants needed
-	// pass 2 (#250). No permissionDecision:
-	// "allow" would skip the user's permission prompt.
+	// The hint says where the tree is now (#173), which mutants needed
+	// pass 2 (#250) and why a wide map rerun repeats until green (#1447).
+	// No permissionDecision: "allow" would skip the user's permission prompt.
 	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":     "PreToolUse",
-			"additionalContext": allowContext(v, log),
+			"additionalContext": allowHint(v, log, root),
 		},
 		"systemMessage": string(log),
 	})

@@ -1,0 +1,68 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// wide is how many units the largest stale cause of a map rerun reruns
+// for an allow on red or amber to say why (#1447, the line of #1446).
+const wide = 200
+
+// changedBy says what changed for each stale cause the hint names.
+var changedBy = []struct{ cause, what string }{
+	{"by_dir", "declarations"},
+	{"by_func", "functions"},
+	{"by_unseen", "lines"},
+}
+
+// allowHint is the hint of an allow v of the project at root, whose check
+// logged log: allowContext, and the wide rerun's line at the first wide
+// check since the last green (#1447).
+func allowHint(v judge.Verdict, log []byte, root string) string {
+	s := allowContext(v, log)
+	if h := wideHint(v, log, func() bool { return base.FirstWide(root) }); h != "" {
+		s += "\n" + h
+	}
+	return s
+}
+
+// wideHint is the hint of an allow on red or amber whose check reran a
+// wide part of the coverage map, from the check log's widest stale map run
+// line: its units and its largest cause. first, asked only then, says
+// whether it is the first since the last green (#1447): staleness counts
+// from the last green (ADR 0011), so each check until green reruns them
+// again. Else "".
+func wideHint(v judge.Verdict, log []byte, first func() bool) string {
+	if result, _, _ := strings.Cut(v.After, "/"); result == lang.Green.String() {
+		return ""
+	}
+	var run map[string]any
+	units := 0.0
+	for d := json.NewDecoder(bytes.NewReader(log)); d.More(); {
+		var rec map[string]any
+		if d.Decode(&rec) != nil {
+			break // a torn line ends what can be read
+		}
+		if n, _ := rec["units"].(float64); rec["msg"] == "coverage map" && rec["cached"] == "stale" && n > units {
+			run, units = rec, n
+		}
+	}
+	cause, what, most := "", "", 0.0
+	for _, c := range changedBy {
+		if n, _ := run[c.cause].(float64); n > most {
+			cause, what, most = c.cause, c.what, n
+		}
+	}
+	if most < wide || !first() {
+		return ""
+	}
+	return fmt.Sprintf("todd: this check reran %d tests: %s changed since the last green (%s: %d tests), and every check reruns them until the tree is green again. Reach green next to stop it.",
+		int(units), what, cause, int(most))
+}
