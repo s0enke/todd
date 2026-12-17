@@ -133,6 +133,11 @@ func file(root, name string) (string, error) {
 	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), name), nil
 }
 
+// Path is where the file name of the cache of the project at root lives.
+func Path(root, name string) (string, error) {
+	return file(root, name)
+}
+
 // Drop deletes the cache of the project at root.
 func Drop(root string) {
 	dir, _ := file(root, "") // no cache dir: "", which RemoveAll leaves alone

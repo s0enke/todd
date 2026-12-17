@@ -1,0 +1,36 @@
+package bracket
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+// unreadable is a fake last green that can't read its files.
+type unreadable struct{ record }
+
+func (unreadable) File(_, _ string) ([]byte, error) { return nil, errors.New("record unreadable") }
+
+// A file of the tree before the call that todd can't read is a todd-error,
+// never a file equal to the last green's (#1468: fail closed).
+func TestJudgeCantReadTheTreeBefore(t *testing.T) {
+	last := record{files: map[string]string{"a_test.go": "green"}}
+	broken := func(string) ([]byte, error) { return nil, errors.New("tree unreadable") }
+
+	got := Judge(editsTest, last, "/p", isGo, broken)
+
+	if !strings.HasPrefix(got, "todd-error: ") || !strings.Contains(got, "tree unreadable") {
+		t.Errorf("Judge = %q, want a todd-error naming the read", got)
+	}
+}
+
+// A file of the last green that todd can't read is a todd-error too.
+func TestJudgeCantReadTheLastGreen(t *testing.T) {
+	before := tree(map[string]string{"a_test.go": "green"})
+
+	got := Judge(editsTest, unreadable{}, "/p", isGo, before)
+
+	if !strings.HasPrefix(got, "todd-error: ") || !strings.Contains(got, "record unreadable") {
+		t.Errorf("Judge = %q, want a todd-error naming the read", got)
+	}
+}

@@ -55,7 +55,10 @@ func main() {
 	}
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
-	case "hook post", "hook stop":
+	case "hook post":
+		hookPost()
+		return
+	case "hook stop":
 		return // no rules yet: allow
 	default:
 		fmt.Fprintln(os.Stderr, "usage: todd hook pre|post|stop  (Claude hook JSON on stdin)\n       todd result <dir>  (test result as JSON)\n       todd check <dir> <file>  (new content on stdin; verdict as JSON)")
@@ -69,6 +72,8 @@ func hookPre() bool {
 	var in struct {
 		ToolName  string    `json:"tool_name"`
 		ToolInput toolInput `json:"tool_input"`
+		ToolUseID string    `json:"tool_use_id"`
+		Cwd       string    `json:"cwd"`
 	}
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
 		deny("todd-error", "todd could not parse the hook input ("+err.Error()+"): check the todd hook configuration")
@@ -76,6 +81,9 @@ func hookPre() bool {
 	}
 
 	switch in.ToolName {
+	case "Bash":
+		bashPre(in.ToolUseID, in.Cwd)
+		return true
 	case "Edit", "Write", "MultiEdit", "NotebookEdit":
 	default:
 		return true // not a file edit: allowed

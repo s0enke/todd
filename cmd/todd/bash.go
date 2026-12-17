@@ -1,0 +1,122 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"time"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// bashPre brackets Bash call id before it (#1468): it snapshots the tree
+// of the Go or toy project at cwd. A snapshot that fails denies the call,
+// as todd could not judge it after.
+func bashPre(id, cwd string) {
+	s, _, ok, err := bashStore(cwd)
+	if !ok {
+		return
+	}
+	if err == nil {
+		err = s.Snapshot(id)
+	}
+	if err != nil {
+		deny("todd-error", "todd could not snapshot the tree before the Bash call ("+err.Error()+")")
+	}
+}
+
+// hookPost answers a PostToolUse or PostToolUseFailure hook: a Bash call's
+// code changes the bracket puts back are named (#1468).
+func hookPost() {
+	var in struct {
+		HookEventName string `json:"hook_event_name"`
+		ToolName      string `json:"tool_name"`
+		ToolUseID     string `json:"tool_use_id"`
+		Cwd           string `json:"cwd"`
+	}
+	_ = json.NewDecoder(os.Stdin).Decode(&in) // broken input names no Bash call: pre denied it already
+	if in.ToolName != "Bash" {
+		return
+	}
+	if reason := bashPost(in.ToolUseID, in.Cwd); reason != "" {
+		answerPost(in.HookEventName, reason)
+	}
+}
+
+// bashPost brackets Bash call id after it: it compares the tree with the
+// snapshot before, and puts the call's code changes back when the rule
+// says so. It is the reason they went back, "" when they stay; a failure
+// is a todd-error. A call that changed code writes one metrics line.
+func bashPost(id, cwd string) string {
+	s, language, ok, err := bashStore(cwd)
+	if !ok {
+		return ""
+	}
+	start := time.Now()
+	code := func(path string) bool { return language.Classify(path) != lang.Other }
+	var c bracket.Call
+	if err == nil {
+		c, err = s.Compare(id, code)
+	}
+	if err != nil {
+		return "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"
+	}
+	if len(c.Changes) == 0 {
+		return ""
+	}
+	var last bracket.Green // none: no last green yet
+	if r, ok := base.Load(s.Root); ok {
+		last = r
+	}
+	reason := bracket.Judge(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) })
+	putBack := reason != ""
+	if putBack {
+		reason = putBackReason(reason, s.PutBack(c))
+	}
+	kinds := map[lang.Kind]int{}
+	for _, ch := range c.Changes {
+		kinds[language.Classify(ch.Path)]++
+	}
+	runner.LoadConfig().LogLine("bash bracket", "production", kinds[lang.Production], "test", kinds[lang.Test],
+		"green_before", !putBack && !c.RefsMoved, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
+	return reason
+}
+
+// putBackReason is the answer to a put-back for reason that ended with
+// err: a todd-error when it failed.
+func putBackReason(reason string, err error) string {
+	if err != nil {
+		return "todd-error: todd could not put back the Bash call's code changes (" + err.Error() + ")"
+	}
+	return reason
+}
+
+// bashStore is the bracket of the Go or toy project at cwd, with its store
+// beside the project's cache; ok false elsewhere. err says the store has
+// no place (no cache dir), which the bracket can't do without.
+func bashStore(cwd string) (s bracket.Store, language lang.Language, ok bool, err error) {
+	language, root := languageAt(cwd)
+	switch language.(type) {
+	case golang.Go, toy.Toy:
+	default:
+		return s, nil, false, nil
+	}
+	dir, err := covcache.Path(root, "bracket")
+	return bracket.Store{Root: root, Dir: dir}, language, true, err
+}
+
+// answerPost writes the answer to a post hook: PostToolUse blocks with
+// reason; PostToolUseFailure, whose call failed, has nothing to block and
+// gives reason as context.
+func answerPost(event, reason string) {
+	var answer any = map[string]string{"decision": "block", "reason": reason}
+	if event == "PostToolUseFailure" {
+		answer = map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": event, "additionalContext": reason}}
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(answer)
+}
