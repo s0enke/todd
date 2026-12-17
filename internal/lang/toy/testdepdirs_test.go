@@ -13,8 +13,10 @@ import (
 // A package's tests link its own dir and every dir a built file of it
 // sources, through what those files source in turn (#1409): toy's import
 // is a line ". ./<path>.toy", relative to the root; files may import each
-// other (geo and lib). A build-ignored file
-// imports nothing; a dir with no .toy file links nothing.
+// other (geo and lib). A build-ignored file is no starting point of its
+// own: its imports count only when a reached file sources it
+// (TestTestDepDirsThroughAnIgnoredFile). A dir with no .toy file links
+// nothing.
 func TestTestDepDirs(t *testing.T) {
 	dir := t.TempDir()
 	for name, src := range map[string]string{
