@@ -62,6 +62,7 @@ func TestCheckListing(t *testing.T) {
 		{"built: a production file", toy.Toy{}, area, false, nil, &yes, ""},
 		{"built: a test file", toy.Toy{}, room, false, nil, &no, ""},
 		{"built: not so", toy.Toy{}, room, false, nil, &yes, "s/step1: built: false, want true"},
+		{"built: not so, reach so", toy.Toy{}, room, false, map[string][]string{".": {".", "geo"}}, &yes, "s/step1: built: false, want true"},
 		{"no listing", unlisted{toy.Toy{}}, room, false, map[string][]string{".": {"."}}, &yes, ""},
 		{"the listing fails", unlistable{}, room, false, map[string][]string{".": {"."}}, nil, "s/step1: the listing"},
 		{"the listing fails after output", partlyListed{}, room, false, map[string][]string{".": {"."}}, nil, "s/step1: the listing: exit 1"},
