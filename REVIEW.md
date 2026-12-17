@@ -226,9 +226,10 @@ row amended, in the same PR or in a docs PR the commit message names.
   the same input was already parsed without error upstream.
 - **A path that only runs more than needed:** a cost, not a verdict bug.
   At most low, unless it runs on every check.
-- **A reopened decision:** a finding against a rule a `Qnn` row records, or
-  against a gap recorded next to its claim (a "Gap" or "Debt" note in the
-  row). Cite the row; don't argue it again.
+- **A reopened decision:** a finding that argues a rule a `Qnn` row records
+  is wrong, or that reports a gap already recorded next to its claim (a
+  "Gap" or "Debt" note in the row). A change that *breaks* a recorded rule
+  is still a finding: cite the row.
 - **Out of scope:** something this change neither adds nor makes newly
   reachable, or that an open ticket already covers. One line at most.
 - **Work split into micro-steps:** a red test, a stub, a prefactor (expand,
