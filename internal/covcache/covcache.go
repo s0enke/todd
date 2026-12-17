@@ -715,11 +715,17 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // sets (Q90, #619): if it alone was affected, none is. A changed const the
 // standing answer answers for is one the map can answer (Q115).
 func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
+	return AffectedWith(c, now, root, standing, nil, deps)
+}
+
+// AffectedWith is AffectedThrough with conversions, as StaleWith: a
+// changed type both answers answer for is one the map can answer (#1443).
+func AffectedWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
 	c.Map = Forget(c.Map, Gone(c, now))
-	stale, _, dirs, all := staleIn(c, now, root, standing, nil)
+	stale, _, dirs, all := staleIn(c, now, root, standing, conversions)
 	if all {
 		return nil
 	}
