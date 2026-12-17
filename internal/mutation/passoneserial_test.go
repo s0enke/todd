@@ -16,9 +16,11 @@ func TestPassOneMappedRunsAPlainAdaptersPackagesOneAtATime(t *testing.T) {
 	f := &inFlight{}
 	targets := map[string]cycle.Target{"a": {Whole: true}, "b": {Whole: true}}
 	r := mappedRuns{
-		none:   func(string, []string) bool { return false },
-		reach:  func(string) map[string]bool { return nil },
-		mapped: func(*outcomes.Check, string, []string, string, map[string]string) ([]lang.Mutant, string) { return nil, "" },
+		none:  func(string, []string) bool { return false },
+		reach: func(string) map[string]bool { return nil },
+		mapped: func(*outcomes.Check, string, []string, string, map[string]string) ([]lang.Mutant, string) {
+			return nil, ""
+		},
 		plain: func(string, cycle.Target) ([]lang.Mutant, string) {
 			f.run()
 			return nil, ""

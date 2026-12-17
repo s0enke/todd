@@ -37,7 +37,7 @@ func TestTimedOutAloneWaitsForTheOtherPackages(t *testing.T) {
 	var runs []lang.PassOneRun
 	l := lockedRuns{deferringPassOne{runs: &runs}, &sync.Mutex{}}
 	c, slots := slotsOf(l, runner.Config{MutationTimeout: time.Minute})
-	if !slots.TryAcquire(1) || !slots.TryAcquire(1) { // its own package's, and another's
+	if !slots.TryAcquire(2) { // its own package's, and another's
 		t.Fatal("new slots are taken")
 	}
 	done := make(chan string)

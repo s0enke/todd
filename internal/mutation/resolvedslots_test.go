@@ -18,7 +18,7 @@ func TestResolvedWaitsForTheOtherPackages(t *testing.T) {
 	runs := filepath.Join(t.TempDir(), "runs")
 	l := resolving{reruns: map[string]string{"u1": "echo 'e u1' > report"}, runs: runs}
 	c, slots := slotsOf(l, runner.Config{MutationTimeout: time.Minute})
-	if !slots.TryAcquire(1) || !slots.TryAcquire(1) { // its own package's, and another's
+	if !slots.TryAcquire(2) { // its own package's, and another's
 		t.Fatal("new slots are taken")
 	}
 	done := make(chan string)

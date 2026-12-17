@@ -30,8 +30,8 @@ func TestSynctestSeesAnAcquireWhileHolding(t *testing.T) {
 		synctest.Wait()
 
 		select {
-		case <-done:
-			t.Fatal("an acquire of every slot while holding one returned")
+		case err := <-done:
+			t.Fatalf("an acquire of every slot while holding one returned (%v)", err)
 		default:
 		}
 		cancel()

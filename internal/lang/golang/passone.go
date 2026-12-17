@@ -175,7 +175,7 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		CPUBaselines            int            `json:"cpuBaselines"`
 		CPUBaselineMs           int64          `json:"cpuBaselineMs"`
 		TimedOut                []entry        `json:"timedOut"`
-		OwnBuildMutants       []struct {
+		OwnBuildMutants         []struct {
 			Entry entry  `json:"entry"`
 			Kind  string `json:"kind"`
 		} `json:"ownBuildMutants"`
