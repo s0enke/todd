@@ -13,11 +13,11 @@ import (
 // time. One that spends it in syscalls counts its system time too.
 func TestRanRecordsTheUnitsCPUTime(t *testing.T) {
 	for name, c := range map[string]struct {
-		script string
+		script         string
 		atLeast, below time.Duration
 	}{
-		"sleeps": {"sleep 1", 0, 500 * time.Millisecond},
-		"spins":  {`end=$(( $(date +%s) + 2 )); while [ "$(date +%s)" -lt "$end" ]; do :; done`, 300 * time.Millisecond, time.Hour},
+		"sleeps":   {"sleep 1", 0, 500 * time.Millisecond},
+		"spins":    {`end=$(( $(date +%s) + 2 )); while [ "$(date +%s)" -lt "$end" ]; do :; done`, 300 * time.Millisecond, time.Hour},
 		"syscalls": {"dd if=/dev/zero of=/dev/null bs=1 count=1000000 2>/dev/null", 200 * time.Millisecond, time.Hour},
 	} {
 		t.Run(name, func(t *testing.T) {
