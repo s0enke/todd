@@ -1,0 +1,50 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// wide is how many units a map rerun reruns for an allow on red or amber
+// to say why (#1447, the line of #1446).
+const wide = 200
+
+// changedBy says what changed for each stale cause the hint names.
+var changedBy = []struct{ cause, what string }{
+	{"by_dir", "declarations"},
+	{"by_func", "functions"},
+}
+
+// wideHint is the hint of an allow on red or amber whose check reran a
+// wide part of the coverage map, from the check log's map run line: its
+// units and its cause. first, asked only then, says whether it is the
+// first since the last green (#1447): staleness counts from the last green
+// (ADR 0011), so each check until green reruns them again. Else "".
+func wideHint(v judge.Verdict, log []byte, first func() bool) string {
+	if result, _, _ := strings.Cut(v.After, "/"); result == lang.Green.String() {
+		return ""
+	}
+	var run map[string]any
+	for d := json.NewDecoder(bytes.NewReader(log)); d.More(); {
+		var rec map[string]any
+		if d.Decode(&rec) != nil {
+			break // a torn line ends what can be read
+		}
+		if _, ok := rec["units"]; ok {
+			run = rec
+		}
+	}
+	units, _ := run["units"].(float64)
+	for _, c := range changedBy {
+		if n, ok := run[c.cause].(float64); ok && units >= wide && first() {
+			return fmt.Sprintf("todd: this check reran %d tests: %s changed since the last green (%s: %d tests), and every check reruns them until the tree is green again. Reach green next to stop it.",
+				int(units), c.what, c.cause, int(n))
+		}
+	}
+	return ""
+}
