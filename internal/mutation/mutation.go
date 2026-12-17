@@ -280,6 +280,7 @@ type helperRun struct {
 	listing  lang.Language
 	tests    []string
 	limit    time.Duration
+	cpu      time.Duration // the CPU limit beside limit (#1439); zero: none
 	selected bool
 	cov      lang.CoverageMap
 }
@@ -478,7 +479,7 @@ func helperRunOf(l lang.Language, c runner.Config, root, pkg string, files map[s
 	t0, _, _ := l.(lang.Preparer).Times(pre) // the tests' timed run, as planned's base (#1075)
 	por := lang.PassOneRun{Listing: listingBytes, Checked: true, Limit: runner.Limit(t0)}
 	if pl.selected {
-		por.Tests, por.Limit = pl.tests, pl.limit
+		por.Tests, por.Limit, por.CPULimit = pl.tests, pl.limit, pl.cpu
 	}
 	// Core applies the listed mutants' diffs (#1137); Parts read the listing
 	// already, so it parses.
