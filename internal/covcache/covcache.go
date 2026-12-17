@@ -214,7 +214,10 @@ func Write(root, name string, c any) error {
 // it, and so does a removed or renamed function. New code (a function or a
 // production file) re-runs nothing: no unit ran it, and its callers changed.
 // A change outside function bodies (types, vars) or a removed
-// production file re-runs every unit that ran code of that package. A
+// production file re-runs every unit that ran code of that package; one
+// that only changes or removes consts re-runs the units covering their
+// lines, through the lines and tests standing for them, and with no
+// standing answer every unit as before (Q115). A
 // test file whose tests alone changed re-runs those tests by name, new
 // ones too (#227); a gone one re-runs nothing (Q90). A production file
 // in a new dir runs its new package whole (a unit with Test ""), and so
@@ -234,13 +237,23 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 // StaleBy is StaleThrough with the count of the run's distinct entries by
 // what made each stale first (#1015): a changed function it ran
 // (by_func), a change to a package dir it ran (by_dir), its test changed
-// (by_test), an unseen file through standing lines (by_unseen), its
-// package run whole (whole_pkgs, one entry each).
+// (by_test), an unseen file through standing lines (by_unseen), a changed
+// const through standing lines (by_decl, Q115), its package run whole
+// (whole_pkgs, one entry each).
 func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
-	whole, dirs, changed, tests, all := changes(c, now)
+	stale, by, _, all = staleIn(c, now, root, standing)
+	return stale, by, all
+}
+
+// staleIn is StaleBy with the package dirs changed in a way the map
+// cannot answer (ADR 0007, Q66): those changed outside function bodies,
+// and those whose changed consts got no standing answer.
+func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
+	whole, dirs, changed, tests, consts, all := changes(c, now)
 	if all || c.Tree.Toolchain != now.Toolchain {
-		return nil, nil, true
+		return nil, nil, nil, true
 	}
+	users := constUsers(c, now, consts, standing, dirs)
 	by = map[string]int{}
 	seen := map[lang.UnitID]bool{}
 	add := func(u lang.Unit, cause string) {
@@ -287,12 +300,15 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	}
 	covering, _, err := CoveringTests(c.Map, lines, standing)
 	if err != nil {
-		return nil, nil, true
+		return nil, nil, nil, true
 	}
 	for _, l := range lines {
 		for _, u := range covering[l] { // a unit twice runs once (runner's once)
 			add(u, "by_unseen")
 		}
+	}
+	for _, u := range users {
+		add(u, "by_decl")
 	}
 	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
 	for p := range now.Files {
@@ -304,7 +320,52 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		}
 		add(lang.Unit{Package: pkg}, "whole_pkgs")
 	}
-	return stale, by, false
+	return stale, by, dirs, false
+}
+
+// constUsers are the units of c's map covering the lines of the changed
+// consts, by dir (Q115); with no standing answer, none, and their dirs
+// go to dirs: their packages re-run as before (Q66).
+func constUsers(c Cache, now Tree, consts map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), dirs map[string]bool) []lang.Unit {
+	var lines []lang.Line
+	for _, dir := range slices.Sorted(maps.Keys(consts)) {
+		lines = append(lines, consts[dir]...)
+	}
+	users, err := usersOf(Moved(c.Map, c.Tree, now), lines, standing)
+	if err != nil {
+		for dir := range consts {
+			dirs[dir] = true
+		}
+	}
+	return users
+}
+
+// usersOf are the units of m covering lines through the lines and tests
+// standing for them (Q102); m's blocks are at the lines of the tree
+// standing reads. It asks standing itself, not through CoveringTests:
+// that leaves out a line a unit ran, and Moved leaves a removed
+// function's blocks where they were, which may be a const's lines now.
+// No standing answer is an error.
+func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) ([]lang.Unit, error) {
+	if len(lines) == 0 {
+		return nil, nil // a standing call runs the adapter
+	}
+	if standing == nil {
+		return nil, errors.New("no standing answer")
+	}
+	stands, err := standing(lines)
+	if err != nil {
+		return nil, err
+	}
+	x := indexOf(m.Units)
+	var units []lang.Unit
+	for _, l := range lines {
+		for _, s := range stands[l].Lines {
+			units = append(units, x.covering(s.File, s.Line)...)
+		}
+		units = append(units, x.called(stands[l].Tests)...)
+	}
+	return units, nil
 }
 
 // unseenChanged says which lines, in now's, of the unseen file p StaleBy
@@ -332,9 +393,10 @@ func unseenChanged(was, now Tree, p string) func(line int) bool {
 
 // changes compares the tree of c with now: the packages to re-run whole,
 // the package dirs changed outside function bodies, the changed bodies
-// (in the cached tree's lines), and the changed tests by package and name;
-// all: rebuild the map.
-func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, all bool) {
+// (in the cached tree's lines), the changed tests by package and name,
+// and by dir the lines (in now) of the consts changed in a dir whose
+// other declarations did not (Q115); all: rebuild the map.
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts map[string][]lang.Line, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -342,7 +404,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole, dirs, tests = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}
+	whole, dirs, tests, consts = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}, map[string][]lang.Line{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -358,14 +420,14 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		case !ok && !ok2:
 			pkg, found := PackageOf(c.Map.Packages, p)
 			if !found {
-				return nil, nil, nil, nil, true
+				return nil, nil, nil, nil, nil, true
 			}
 			testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
 				if !found {
-					return nil, nil, nil, nil, true
+					return nil, nil, nil, nil, nil, true
 				}
 				whole[pkg] = true
 			} else if now.Decls[p] != nil && !addedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
@@ -374,10 +436,10 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		case !ok2: // a production file gone
 			dirs[path.Dir(p)] = true
 		default:
-			changed = shapeChanges(c, p, now, was, is, dirs, whole, changed)
+			changed = shapeChanges(c, p, now, was, is, dirs, whole, consts, changed)
 		}
 	}
-	return whole, dirs, changed, tests, false
+	return whole, dirs, changed, tests, consts, false
 }
 
 // testFileChanges adds to tests or whole what the change of the test file
@@ -404,21 +466,26 @@ func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld 
 	}
 }
 
-// shapeChanges adds to dirs, whole and changed what the change of the
-// production file p from was to is changes.
-func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, changed []lang.Block) []lang.Block {
+// shapeChanges adds to dirs, whole, consts and changed what the change of
+// the production file p from was to is changes.
+func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, consts map[string][]lang.Line, changed []lang.Block) []lang.Block {
 	adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
 	if was.Skeleton != is.Skeleton && !adds {
-		dirs[path.Dir(p)] = true
-		for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
-			for q, tf := range now.Tests {
-				if pkg, found := PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
-					whole[pkg] = true
+		// a map or an adapter without declarations can't tell
+		if lines, ok := constsChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
+			consts[path.Dir(p)] = lines // only the units covering them re-run (Q115)
+		} else {
+			dirs[path.Dir(p)] = true
+			for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
+				for q, tf := range now.Tests {
+					if pkg, found := PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
+						whole[pkg] = true
+					}
 				}
-			}
-			for g, s := range now.Shapes { // its code may read the constant
-				if slices.Contains(s.Names, class) {
-					dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
+				for g, s := range now.Shapes { // its code may read the constant
+					if slices.Contains(s.Names, class) {
+						dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
+					}
 				}
 			}
 		}
@@ -506,17 +573,28 @@ func Gone(c Cache, now Tree) []lang.Unit {
 // Fallback names the packages of now whose change the map of c cannot
 // answer: outside functions, a new implicit function, a production file gone
 // (ADR 0007, Q66), but not a file that only grew addable code (#764).
-// Their importers' tests are affected.
+// Their importers' tests are affected. A changed const counts: without a
+// standing answer nothing tells who uses it (Q115).
 func Fallback(c Cache, now Tree) []string {
-	_, dirs, _, _, _ := changes(c, now)
-	var pkgs []string
-	for pkg, dir := range c.Map.Packages {
-		if dirs[dir] {
-			pkgs = append(pkgs, pkg)
+	_, dirs, _, _, consts, _ := changes(c, now)
+	for dir, lines := range consts {
+		if len(lines) > 0 {
+			dirs[dir] = true
 		}
 	}
-	slices.Sort(pkgs)
-	return pkgs
+	return packagesIn(c.Map.Packages, dirs)
+}
+
+// packagesIn are the packages of pkgs (package -> dir) in dirs, sorted.
+func packagesIn(pkgs map[string]string, dirs map[string]bool) []string {
+	var out []string
+	for pkg, dir := range pkgs {
+		if dirs[dir] {
+			out = append(out, pkg)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // ImportsChanged says whether a production file of both c and now has other
@@ -564,13 +642,14 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // holds test deps only. deps lists the test and build dependency trees of
 // now, only when needed; empty for none, nil for all: no usable map or
 // package list. A test gone from its package is none of them, with its data
-// sets (Q90, #619): if it alone was affected, none is.
+// sets (Q90, #619): if it alone was affected, none is. A changed const the
+// standing answer answers for is one the map can answer (Q115).
 func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
 	c.Map = Forget(c.Map, Gone(c, now))
-	stale, all := StaleThrough(c, now, root, standing)
+	stale, _, dirs, all := staleIn(c, now, root, standing)
 	if all {
 		return nil
 	}
@@ -580,7 +659,7 @@ func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) 
 			stale = append(stale, u)
 		}
 	}
-	fallback := Fallback(c, now)
+	fallback := packagesIn(c.Map.Packages, dirs)
 	if len(fallback) == 0 && !ImportsChanged(c, now) {
 		return stale
 	}
