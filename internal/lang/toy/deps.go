@@ -18,7 +18,7 @@ for f in **/*.toy; do
 	if [ "$(head -n 1 "$f")" != "#toy:build ignore" ]; then
 		case $f in *_test.toy) echo "$f" ;; *) printf 'built\t%s\n' "$f" ;; esac
 	fi
-	sed -n 's|^\. \./\(.*\.toy\)$|\1|p' "$f" | while IFS= read -r s; do printf 'sources\t%s\t%s\n' "$f" "$s"; done
+	sed -n 's|^\. \./\(.*\.toy\)$|\1|p' "$f" | while IFS= read -r s || [ -n "$s" ]; do printf 'sources\t%s\t%s\n' "$f" "$s"; done
 done
 exit 0`}
 }
