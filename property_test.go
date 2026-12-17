@@ -223,7 +223,8 @@ func freshCaches(t *testing.T) {
 func fromScratch(t *testing.T, root string, f func(clone string)) {
 	t.Helper()
 	state := map[string]json.RawMessage{}
-	for _, name := range []string{"last-green.json", "t0.json", "skipbase.json"} {
+	// The last green's map is part of the record (ADR 0011): kept, never rebuilt.
+	for _, name := range []string{"last-green.json", "last-green-map.json", "t0.json", "skipbase.json"} {
 		if raw, ok := covcache.Read[json.RawMessage](root, name); ok {
 			state[name] = raw
 		}
