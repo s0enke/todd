@@ -42,6 +42,7 @@ type unit struct {
 	Ran           []block
 	Failed        bool          // failed under coverage: may have run other code without it
 	Elapsed       time.Duration // its test binary's run, built before (#396)
+	CPU           time.Duration // that run's CPU time, user + sys, from its process state (#1439)
 	dir, binary   string
 	sets          []string // its data sets: direct subtests that ran
 	gone          bool     // no test of its name ran: a listed data set no test has any more
@@ -254,6 +255,9 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	start := time.Now()
 	u.Failed = test.Run() != nil
 	u.Elapsed = time.Since(start)
+	if ps := test.ProcessState; ps != nil {
+		u.CPU = ps.UserTime() + ps.SystemTime()
+	}
 	conv := exec.Command("go", "tool", "test2json")
 	conv.Stdin = &out
 	events, err := conv.Output()
