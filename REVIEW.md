@@ -231,7 +231,9 @@ row amended, in the same PR or in a docs PR the commit message names.
   "Gap" or "Debt" note in the row). A change that *breaks* a recorded rule
   is still a finding: cite the row.
 - **Out of scope:** something this change neither adds nor makes newly
-  reachable, or that an open ticket already covers. One line at most.
+  reachable. An open ticket doesn't excuse a problem this change introduces
+  or makes reachable; cite the ticket in the finding instead. One line at
+  most.
 - **Work split into micro-steps:** a red test, a stub, a prefactor (expand,
   migrate, contract) or "not wired yet" is expected mid-branch. Judge
   whether the branch's last commit finishes it. A false allow already
