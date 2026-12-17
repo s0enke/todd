@@ -174,7 +174,8 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		CPULimited              int            `json:"cpuLimited"`
 		CPUBaselines            int            `json:"cpuBaselines"`
 		CPUBaselineMs           int64          `json:"cpuBaselineMs"`
-		OwnBuildMutants         []struct {
+		TimedOut                []entry        `json:"timedOut"`
+		OwnBuildMutants       []struct {
 			Entry entry  `json:"entry"`
 			Kind  string `json:"kind"`
 		} `json:"ownBuildMutants"`
@@ -195,6 +196,7 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		TypeCheckProblem: r.TypeCheckProblem, OwnBuildMutants: own, WholeFallbackOutput: r.WholeFallbackOutput,
 		VetViews: r.VetViews, VetMs: r.VetMs, VetFindings: r.VetFindings,
 		CPULimited: r.CPULimited, CPUBaselines: r.CPUBaselines, CPUBaselineMs: r.CPUBaselineMs,
+		TimedOut: mutants(r.TimedOut),
 	}
 }
 

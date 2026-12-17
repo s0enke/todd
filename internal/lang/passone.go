@@ -74,6 +74,7 @@ type PassOneStats struct {
 	TypeCheckMs             int64
 	TypeCheckProblem        string
 	OwnBuildMutants         []PassOneOwnBuild
+	TimedOut                []Mutant // a deferring run's wall timeouts, for todd's rerun alone (#1427)
 }
 
 // PassOneOwnBuild names a mutant that fell back to a build of its own
