@@ -778,7 +778,7 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 // none: its mutants are listed with s's language's listing, and all
 // survive (#1236).
 func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+	return passOneOf(targets, l, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
 		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
 		if !s.choosesNone(pkg, names) {
 			return SetBy(l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
@@ -808,19 +808,24 @@ func (s Selection) listing(l lang.Language) lang.Language {
 }
 
 // passOneOf is PassOneBy with set's mutants of each package's functions
-// (nil: every function).
-func passOneOf(targets map[string]cycle.Target, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
-	var left []lang.Mutant
-	for pkg, t := range targets {
+// (nil: every function), the packages run as packages says for l (#1427).
+func passOneOf(targets map[string]cycle.Target, l lang.Language, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
+	pkgs := slices.Sorted(maps.Keys(targets))
+	sets, problems := make([]map[lang.Mutant]bool, len(pkgs)), make([]string, len(pkgs))
+	packages(l, len(pkgs), func(i int) {
+		t := targets[pkgs[i]]
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		set, problem := set(pkg, names)
-		if problem != "" {
-			return nil, problem
+		sets[i], problems[i] = set(pkgs[i], names)
+	})
+	var left []lang.Mutant
+	for i := range pkgs {
+		if problems[i] != "" {
+			return nil, problems[i]
 		}
-		for m := range set {
+		for m := range sets[i] {
 			if keep(m) {
 				left = append(left, m)
 			}
