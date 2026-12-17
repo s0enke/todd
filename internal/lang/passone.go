@@ -13,21 +13,29 @@ import "time"
 // own tests at Limit (#1148): mutant i's verdict is entry i's. Mutated is each
 // mutant's file with its diff applied, by mutant ID: core applies the diffs
 // (#1137), the adapter writes them as overlays.
+//
+// CPULimit is the CPU time a mutant's run may burn, from its tests' CPU
+// times in the coverage map (#1439); zero: none from todd, so the helper
+// measures one.
 type PassOneRun struct {
-	Listing []byte
-	Checked bool
-	Tests   []string
-	Limit   time.Duration
-	Mutants []PassOneMutant
-	Mutated map[string]string
+	Listing  []byte
+	Checked  bool
+	Tests    []string
+	Limit    time.Duration
+	CPULimit time.Duration
+	Mutants  []PassOneMutant
+	Mutated  map[string]string
 }
 
 // PassOneMutant is a mutant of a pass-one run with the tests it runs against
 // (#1148) and the limit its run stops at (#1094); zero: the run's Limit.
+// CPULimit is its CPU limit from those tests' CPU times (#1439); zero: the
+// run's CPULimit.
 type PassOneMutant struct {
-	Mutant Mutant
-	Tests  []string
-	Limit  time.Duration
+	Mutant   Mutant
+	Tests    []string
+	Limit    time.Duration
+	CPULimit time.Duration
 }
 
 // PassOneStats are the per-package counts todd logs from a pass-one helper
