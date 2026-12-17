@@ -42,7 +42,7 @@ type detection struct {
 // keeps them. The whole package, an adapter without test ids or a test
 // file of the package that does not parse runs as PassOneBy, as does a
 // package whose choice runs no test (#1236): nothing runs to store. The
-// packages run as packages says (#1427), their mutants kept in package
+// packages run in pass one's slots (#1427), their mutants kept in package
 // order.
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
