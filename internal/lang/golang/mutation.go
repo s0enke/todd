@@ -372,7 +372,8 @@ func withMode(argv []string, mode string) []string {
 // report (#754): killed, or errored again after the wrapper ran (a diff: a
 // second timeout, Q77), moves it to killed; escaped moves it to escaped; a
 // rerun without it, or errored before the wrapper ran (no diff), is an
-// error.
+// error. A deferring helper's timed-out mutants are judged the same way
+// (#1427).
 // The rest of the report stays; its stats are not recounted (todd reads
 // only the lists).
 func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
@@ -380,8 +381,10 @@ func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
 	}
-	var lists struct{ Killed, Escaped, Errored []json.RawMessage }
+	var lists struct{ Killed, Escaped, Errored, TimedOut []json.RawMessage }
 	_ = json.Unmarshal(data, &lists) // it read as doc
+	lists.Errored = append(lists.Errored, lists.TimedOut...) // a deferring helper's wall timeouts, rerun alone the same way (#1427)
+	delete(doc, "timedOut")
 	has := func(es []entry, id string) bool {
 		for _, e := range es {
 			if e.ID == id {
