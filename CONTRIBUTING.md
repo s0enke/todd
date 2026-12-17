@@ -70,14 +70,14 @@ Which kind pins which bug:
   the row doesn't compare yet gets a field first (Q127).
 - An adapter gives a wrong fact (test result, mutants, reach, the build
   listing): a contract row field, plus a unit test in the adapter (Q128).
-- `check` takes a new path through the integration: one plumbing test for
-  that path, its logic as unit tests below it.
+- `check` takes a new path through the integration: one plumbing test, then
+  unit tests (CLAUDE.md, Unit tests first).
 - The hook or CLI passes or prints the wrong thing (JSON shape, exec prefix,
   exit code): one e2e test per entrypoint and verdict category (Q70).
 - Stored state (last green, caches) drifts from what a from-scratch run
-  gives: the property test, once #1388 lands. A sequence it finds becomes a
-  scenario once shrunk (Q127).
-- Everything else: a unit test in the package of the code it pins.
+  gives: the property test, once #1388 lands. The failing seed's story
+  becomes a scenario (Q127).
+- Everything else: a unit test (CLAUDE.md, Unit tests first).
 
 ## When todd blocks you
 
