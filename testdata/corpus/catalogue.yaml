@@ -1,8 +1,9 @@
 # Scenario catalogue (#48): language-neutral. Each language gives a fixture
 # per scenario under <language>/fixtures/<id>.yaml.
 #
-# Step: kind (edit), does (what the step does), expect (allow/deny), cause,
-# after (test result after the step: result or result/cause), optional
+# Step: kind (edit or outside), does (what the step does), expect
+# (allow/deny), cause, after (test result after the step: result or
+# result/cause), optional
 # pending (ticket whose rule the step waits for), optional mutants (the
 # mutation fact about the lines the step changed, in the tree after it,
 # checked by each adapter's contract suite with its real mutation, #922:
@@ -18,6 +19,13 @@
 # a package's reach may be left out of that key, and an unlisted file (a
 # test file, a build-ignored file a test sources) stays in it. A test file
 # is never built here; the test side is #1410's BuiltTestFiles.
+#
+# An outside step (#1425) is a change that lands with no check: a Bash
+# write, a git restore, a branch switch. It has only does; its change is
+# the fixture step at its index, as an edit's. Every step loop writes it
+# and moves on, and the contract suites build no row for it. It needs no
+# git: todd compares the files with the last green's record at every
+# check, so the next edit's check judges it (Q86, ADR 0011).
 
 # Amber from broken code (ADR 0009): a test may call code that does not
 # exist yet; every edit that does not end green is allowed, and red still
