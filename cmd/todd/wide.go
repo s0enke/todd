@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -21,11 +22,23 @@ var changedBy = []struct{ cause, what string }{
 	{"by_unseen", "lines"},
 }
 
+// allowHint is the hint of an allow v of the project at root, whose check
+// logged log: allowContext, and the wide rerun's line at the first wide
+// check since the last green (#1447).
+func allowHint(v judge.Verdict, log []byte, root string) string {
+	s := allowContext(v, log)
+	if h := wideHint(v, log, func() bool { return base.FirstWide(root) }); h != "" {
+		s += "\n" + h
+	}
+	return s
+}
+
 // wideHint is the hint of an allow on red or amber whose check reran a
 // wide part of the coverage map, from the check log's widest stale map run
-// line: its units and its largest cause. first, asked only then, says whether it is the
-// first since the last green (#1447): staleness counts from the last green
-// (ADR 0011), so each check until green reruns them again. Else "".
+// line: its units and its largest cause. first, asked only then, says
+// whether it is the first since the last green (#1447): staleness counts
+// from the last green (ADR 0011), so each check until green reruns them
+// again. Else "".
 func wideHint(v judge.Verdict, log []byte, first func() bool) string {
 	if result, _, _ := strings.Cut(v.After, "/"); result == lang.Green.String() {
 		return ""
