@@ -251,7 +251,7 @@ func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]
 	plan := func() helperRun {
 		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
-			h.tests, h.limit, h.selected, h.cov = ch.Tests, ch.Limit, true, s.f.Map
+			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.f.Map
 		}
 		return h
 	}
