@@ -113,8 +113,10 @@ func (s Store) tree(id string) (tree, refs string, err error) {
 	_, addErr := s.git(index, "add", "-A")
 	out, writeErr := s.git(index, "write-tree")
 	renameErr := os.Rename(index, s.storeIndex())
-	r, _ := s.plain("for-each-ref", "--format=%(refname) %(objectname)") // fails only where the calls above do
-	head, _ := s.plain("rev-parse", "-q", "--verify", "HEAD")             // none on an unborn branch
+	// for-each-ref fails only where the calls above do; HEAD is none on an
+	// unborn branch.
+	r, _ := s.plain("for-each-ref", "--format=%(refname) %(objectname)")
+	head, _ := s.plain("rev-parse", "-q", "--verify", "HEAD")
 	return strings.TrimSpace(string(out)), hash(string(r) + string(head)), errors.Join(copyErr, addErr, writeErr, renameErr)
 }
 
