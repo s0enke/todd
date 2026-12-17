@@ -490,6 +490,9 @@ func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runne
 func helperRunOf(l lang.Language, c runner.Config, root, pkg string, files map[string]string, pre, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
 	t0, _, _ := l.(lang.Preparer).Times(pre) // the tests' timed run, as planned's base (#1075)
 	por := lang.PassOneRun{Listing: listingBytes, Checked: true, Limit: runner.Limit(t0)}
+	if c.Slots != nil { // other packages run beside it: todd reruns its timeouts alone (#1427)
+		por.Reruns = "defer"
+	}
 	if pl.selected {
 		por.Tests, por.Limit, por.CPULimit = pl.tests, pl.limit, pl.cpu
 	}
@@ -828,6 +831,7 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 // none: its mutants are listed with s's language's listing, and all
 // survive (#1236).
 func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	c, _ = slotsOf(l, c)
 	return passOneOf(targets, l, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
 		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
 		if !s.choosesNone(pkg, names) {
