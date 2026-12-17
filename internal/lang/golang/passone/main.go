@@ -28,9 +28,10 @@ type mutant struct {
 	Tests   []string `json:"tests"`
 	Runs    []string `json:"runs"`
 	LimitMs int64    `json:"limit_ms"`
-	// CPULimitMs is the mutant's CPU limit, zero: none (#1047). The helper
-	// sets it from the package's CPU baseline; todd's plan does not carry it.
-	CPULimitMs int64 `json:"-"`
+	// CPULimitMs is the mutant's CPU limit, zero: none (#1047). todd's plan
+	// carries it from the tests' CPU times in the map (#1439); for an entry
+	// without one the helper sets it from the package's CPU baseline.
+	CPULimitMs int64 `json:"cpu_limit_ms"`
 	// Pkg is the mutant's own package, when it is not the tested one (#1148).
 	Pkg string `json:"pkg,omitempty"`
 }
@@ -206,23 +207,6 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	if rr.progress != nil {
 		rr.progress(map[string]any{"event": "start", "mutants": len(plan)})
 	}
-	// The CPU baseline (#1047): each mutant runs under Q84's rule on the
-	// package's CPU time (a copy of runner.Limit, which this stdlib-only
-	// helper cannot import), and its wall limit widens 4×, as load stretches
-	// the wall time but not the CPU time. Without a baseline both stay.
-	var cpuBaselineMs int64
-	if rr.cpuBaseline != nil {
-		cpuStart := time.Now()
-		cpuMs, ok := rr.cpuBaseline(plan, pkg)
-		cpuBaselineMs = time.Since(cpuStart).Milliseconds()
-		if ok {
-			limit := int64(cpuSeconds(2*time.Duration(cpuMs)*time.Millisecond+10*time.Second)) * 1000
-			for i := range plan {
-				plan[i].CPULimitMs = limit
-				plan[i].LimitMs *= 4
-			}
-		}
-	}
 	byID := map[string]entry{}
 	for _, e := range listing {
 		var id struct{ ID string }
@@ -239,6 +223,36 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		removed, typeCheckProblem = rr.typeCheck(plan, pkg)
 	}
 	typeCheckMs := time.Since(start).Milliseconds()
+	// The CPU baseline (#1047): each mutant runs under Q84's rule on the
+	// package's CPU time (a copy of runner.Limit, which this stdlib-only
+	// helper cannot import), and its wall limit widens 4×, as load stretches
+	// the wall time but not the CPU time. Without a CPU limit both stay.
+	// An entry that carries todd's CPU limit, from its tests' CPU times in
+	// the map (#1439), keeps it; the baseline measures, after the type
+	// check, only when an entry the check kept carries none.
+	unlimited := false
+	for _, m := range plan {
+		unlimited = unlimited || !removed[m.N] && m.CPULimitMs == 0
+	}
+	var cpuBaselineMs int64
+	if rr.cpuBaseline != nil && unlimited {
+		cpuStart := time.Now()
+		cpuMs, ok := rr.cpuBaseline(plan, pkg)
+		cpuBaselineMs = time.Since(cpuStart).Milliseconds()
+		if ok {
+			limit := int64(cpuSeconds(2*time.Duration(cpuMs)*time.Millisecond+10*time.Second)) * 1000
+			for i := range plan {
+				if plan[i].CPULimitMs == 0 {
+					plan[i].CPULimitMs = limit
+				}
+			}
+		}
+	}
+	for i := range plan {
+		if plan[i].CPULimitMs != 0 {
+			plan[i].LimitMs *= 4
+		}
+	}
 	var buildPlan []mutant
 	for _, m := range plan {
 		if !removed[m.N] {
@@ -320,7 +334,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	rep := assemble(plan, byID, verdicts)
 	rep.Reruns = reruns
-	if rr.cpuBaseline != nil {
+	if rr.cpuBaseline != nil && unlimited {
 		rep.CPUBaselines = 1
 	}
 	rep.CPUBaselineMs = cpuBaselineMs
