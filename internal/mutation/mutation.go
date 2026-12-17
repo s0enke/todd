@@ -510,7 +510,7 @@ func helperRunOf(l lang.Language, c runner.Config, root, pkg string, files map[s
 // run's wall time. It returns the stats it logged.
 func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) lang.PassOneStats {
 	s := po.PassOneStats(b)
-	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem, "vetViews", s.VetViews, "vetMs", s.VetMs, "vetFindings", s.VetFindings)
+	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem, "vetViews", s.VetViews, "vetMs", s.VetMs, "vetFindings", s.VetFindings, "cpuLimited", s.CPULimited, "cpuBaselines", s.CPUBaselines, "cpuBaselineMs", s.CPUBaselineMs)
 	if s.WholeFallback {
 		c.LogLine("pass 1 whole fallback", "package", pkg, "output", strings.Join(s.WholeFallbackOutput, "\n"))
 	}

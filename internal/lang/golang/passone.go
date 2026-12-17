@@ -167,6 +167,9 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		VetViews                int            `json:"vetViews"`
 		VetMs                   int64          `json:"vetMs"`
 		VetFindings             map[string]int `json:"vetFindings"`
+		CPULimited              int            `json:"cpuLimited"`
+		CPUBaselines            int            `json:"cpuBaselines"`
+		CPUBaselineMs           int64          `json:"cpuBaselineMs"`
 		OwnBuildMutants         []struct {
 			Entry entry  `json:"entry"`
 			Kind  string `json:"kind"`
@@ -187,6 +190,7 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		TypeCheckRemoved: r.TypeCheckRemoved, TypeCheckRemovedMutants: removed, TypeCheckMs: r.TypeCheckMs,
 		TypeCheckProblem: r.TypeCheckProblem, OwnBuildMutants: own, WholeFallbackOutput: r.WholeFallbackOutput,
 		VetViews: r.VetViews, VetMs: r.VetMs, VetFindings: r.VetFindings,
+		CPULimited: r.CPULimited, CPUBaselines: r.CPUBaselines, CPUBaselineMs: r.CPUBaselineMs,
 	}
 }
 
@@ -203,10 +207,11 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	procs := runtime.GOMAXPROCS(0)
 	cfg, _ := json.Marshal(struct {
-		Pkg     string
-		Workers int
-		Checked bool
-	}{pkg, procs, p.checked})
+		Pkg      string
+		Workers  int
+		Checked  bool
+		CPULimit bool // each mutant run limited on CPU time (#1047)
+	}{pkg, procs, p.checked, true})
 	tests := p.testsOf
 	if tests == nil {
 		for range p.mutants {

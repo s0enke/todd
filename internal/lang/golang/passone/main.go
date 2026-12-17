@@ -28,6 +28,9 @@ type mutant struct {
 	Tests   []string `json:"tests"`
 	Runs    []string `json:"runs"`
 	LimitMs int64    `json:"limit_ms"`
+	// CPULimitMs is the mutant's CPU limit, zero: none (#1047). The helper
+	// sets it from the package's CPU baseline; todd's plan does not carry it.
+	CPULimitMs int64 `json:"-"`
 	// Pkg is the mutant's own package, when it is not the tested one (#1148).
 	Pkg string `json:"pkg,omitempty"`
 }
@@ -53,6 +56,11 @@ type report struct {
 	// CPULimited is how many mutants their CPU limit ended (#1047), each a
 	// detection without a rerun alone; todd logs it. mutago omits it.
 	CPULimited int `json:"cpuLimited,omitempty"`
+	// CPUBaselines is how many runs measured the package's CPU baseline
+	// (#1047): one when the CPU limit is on; todd logs it. mutago omits it.
+	CPUBaselines int `json:"cpuBaselines,omitempty"`
+	// CPUBaselineMs is the wall time of that run; todd logs it.
+	CPUBaselineMs int64 `json:"cpuBaselineMs,omitempty"`
 	// OwnBuilds is how many mutants fell back to their own overlay build on the
 	// one-build path because the planner could not switch them (#1118);
 	// WholeFallback is set when the one build failed and every mutant fell back
@@ -132,6 +140,10 @@ type runner struct {
 	// counted none.
 	vetFindings func() map[string]int
 	switched    func(m mutant, pkg string) string
+	// cpuBaseline runs the package's tests unmutated once and returns their
+	// CPU time in ms, ok false when that run failed or timed out (#1047); nil
+	// measures none, so no mutant runs under a CPU limit.
+	cpuBaseline func(plan []mutant, pkg string) (cpuMs int64, ok bool)
 	// progress takes each progress line of the run as it goes (#1344), so
 	// a run cut off midway still shows where its time went; nil takes none.
 	// split is the build and test ms of the mutants' runs so far.
@@ -193,6 +205,23 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	if rr.progress != nil {
 		rr.progress(map[string]any{"event": "start", "mutants": len(plan)})
+	}
+	// The CPU baseline (#1047): each mutant runs under Q84's rule on the
+	// package's CPU time (a copy of runner.Limit, which this stdlib-only
+	// helper cannot import), and its wall limit widens 4×, as load stretches
+	// the wall time but not the CPU time. Without a baseline both stay.
+	var cpuBaselineMs int64
+	if rr.cpuBaseline != nil {
+		cpuStart := time.Now()
+		cpuMs, ok := rr.cpuBaseline(plan, pkg)
+		cpuBaselineMs = time.Since(cpuStart).Milliseconds()
+		if ok {
+			limit := int64(cpuSeconds(2*time.Duration(cpuMs)*time.Millisecond+10*time.Second)) * 1000
+			for i := range plan {
+				plan[i].CPULimitMs = limit
+				plan[i].LimitMs *= 4
+			}
+		}
 	}
 	byID := map[string]entry{}
 	for _, e := range listing {
@@ -291,6 +320,10 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	rep := assemble(plan, byID, verdicts)
 	rep.Reruns = reruns
+	if rr.cpuBaseline != nil {
+		rep.CPUBaselines = 1
+	}
+	rep.CPUBaselineMs = cpuBaselineMs
 	for _, v := range verdicts {
 		if v == "cpulimit" {
 			rep.CPULimited++
@@ -379,6 +412,28 @@ func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, a
 	}
 }
 
+// cpuOf runs bin in dir under the wall limit and reads its CPU time (user +
+// sys, from the kernel's rusage) in ms (#1047). Only a run that exits 0
+// gives a measure.
+func cpuOf(dir string, limit time.Duration, bin string, args ...string) (ms int64, ok bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Dir = dir
+	if err := cmd.Run(); err != nil {
+		return
+	}
+	ps := cmd.ProcessState
+	return (ps.UserTime() + ps.SystemTime()).Milliseconds(), true
+}
+
+// cpuRun is run with m's CPU limit (#1047), in the shape patternRun takes.
+func cpuRun(m mutant, run func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome) func(dir string, limit time.Duration, env []string, bin string, args ...string) outcome {
+	return func(dir string, limit time.Duration, env []string, bin string, args ...string) outcome {
+		return run(dir, limit, time.Duration(m.CPULimitMs)*time.Millisecond, env, bin, args...)
+	}
+}
+
 // spent: a run's CPU time used spent its budget (#1047). The kernel ends
 // the run at the limit, but the CPU time the process state reads can fall a
 // little short of it (measured: under a second of wall time for a 1 s
@@ -420,6 +475,9 @@ type config struct {
 	// the preamble's run of the package (#1090), or caughtIn's timing run of
 	// the mutants' units (#1205). The helper takes that as its baseline.
 	Checked bool
+	// CPULimit: limit each mutant run on CPU time from one measured unmutated
+	// run, with the wall limit widened for hangs that burn no CPU (#1047).
+	CPULimit bool
 }
 
 // load reads JSON todd wrote into v; a missing file reads as empty, so the
@@ -478,6 +536,23 @@ func realBaseline(pkg string) string {
 	return ""
 }
 
+// realCPUBaseline measures the CPU time of pkg's tests unmutated (#1047):
+// one build of its test binary with no overlay, as build makes a mutant's,
+// then one run of all its tests, a superset of every -run pattern the plan
+// names, under the plan's longest wall limit. A build or run that fails
+// gives no measure.
+func realCPUBaseline(root string, plan []mutant, pkg string) (ms int64, ok bool) {
+	var wall int64
+	for _, m := range plan {
+		wall = max(wall, m.LimitMs)
+	}
+	bin := filepath.Join(root, ".todd-passone", "bin", "baseline")
+	if build(pkg, "", bin) != "" {
+		return
+	}
+	return cpuOf(filepath.Join(root, pkg), time.Duration(wall)*time.Millisecond, bin)
+}
+
 // realRunner wires run's steps to the toolchain: a baseline run of the
 // package, and a per-mutant build from its overlay (under root) then a run of
 // the built binary under the mutant's limit.
@@ -509,7 +584,7 @@ func realRunner(root string) runner {
 				return "skipped"
 			}
 			start = time.Now()
-			v := patternRun(filepath.Join(root, pkg), out, nil, m, runBin)
+			v := patternRun(filepath.Join(root, pkg), out, nil, m, cpuRun(m, runBinCPU))
 			timed(&testMs, start)
 			return v
 		},
@@ -541,7 +616,7 @@ func realRunner(root string) runner {
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
 			start := time.Now()
-			v := switchedRun(filepath.Join(root, pkg), bin, m, runBin)
+			v := switchedRun(filepath.Join(root, pkg), bin, m, cpuRun(m, runBinCPU))
 			timed(&testMs, start)
 			return v
 		},
@@ -557,6 +632,9 @@ func runnerFor(root string, cfg config) runner {
 	rr := realRunner(root)
 	if cfg.Checked {
 		rr.baseline = func(string) string { return "" }
+	}
+	if cfg.CPULimit {
+		rr.cpuBaseline = func(plan []mutant, pkg string) (int64, bool) { return realCPUBaseline(root, plan, pkg) }
 	}
 	return rr
 }
