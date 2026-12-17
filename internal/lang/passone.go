@@ -46,7 +46,13 @@ type PassOneMutant struct {
 // build that compiled the helper vetted, and VetMs the wall time of all its
 // vet runs: the views' and, when the one build failed, the failed build's
 // (#1276, #1272). VetFindings counts those runs' findings by analyzer.
+// CPULimited is how many mutants their CPU limit ended, detected with no
+// rerun; CPUBaselines how many measuring runs set that limit, and
+// CPUBaselineMs their wall time (#1047).
 type PassOneStats struct {
+	CPULimited              int
+	CPUBaselines            int
+	CPUBaselineMs           int64
 	VetViews                int
 	VetMs                   int64
 	VetFindings             map[string]int

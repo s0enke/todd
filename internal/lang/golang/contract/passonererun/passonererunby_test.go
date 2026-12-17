@@ -1,7 +1,10 @@
 package passonererun
 
 import (
+	"bytes"
+	"encoding/json"
 	"maps"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -13,8 +16,10 @@ import (
 )
 
 // TestRerunMatchesTheWrapper through SetBy (#1362): the helper and the
-// wrapper both rerun Count's one timeout mutant alone and kill it, so the
-// killed and survivor sets agree and the helper logs a rerun (#1092).
+// wrapper both detect Count's one spinning mutant, so the killed and
+// survivor sets agree. The helper ends the spin at its CPU limit and kills
+// it with no rerun alone (#1047), where it used to time out and rerun
+// (#1092).
 func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
@@ -51,7 +56,21 @@ func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
 	if len(killedOn) == 0 || len(survOn) == 0 {
 		t.Fatalf("want both a killed and a surviving mutant; killed %d, survived %d", len(killedOn), len(survOn))
 	}
-	if n := reruns(t, metrics); n < 1 {
-		t.Errorf("helper logged %d reruns; want at least one, so a timeout was really rerun", n)
+	b, err := os.ReadFile(metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cpuLimited := -1
+	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
+		var m map[string]any
+		if err := d.Decode(&m); err != nil {
+			t.Fatal(err)
+		}
+		if n, ok := m["cpuLimited"].(float64); ok && m["msg"] == "pass 1 stats" && int(n) > cpuLimited {
+			cpuLimited = int(n)
+		}
+	}
+	if n := reruns(t, metrics); cpuLimited < 1 || n != 0 {
+		t.Errorf("helper logged cpuLimited %d, reruns %d; want at least one CPU-limited mutant and no rerun", cpuLimited, n)
 	}
 }
