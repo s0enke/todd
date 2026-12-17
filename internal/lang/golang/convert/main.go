@@ -35,7 +35,7 @@ type line struct {
 // It prints nothing when it has no answer.
 func main() {
 	if out, err := answer(); err == nil {
-		os.Stdout.Write(out)
+		_, _ = os.Stdout.Write(out) // a failed write leaves no answer, as no output does
 	}
 }
 
