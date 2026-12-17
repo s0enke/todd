@@ -45,7 +45,7 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 		case *ast.FuncDecl:
 			text, at := span(d.Doc, d)
 			if !isTest(d) {
-				decls = append(decls, lang.Decl{Kind: "func", Lines: at, Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, own) && !directed(d.Doc), Receiver: method(d), Func: declKey(d)})
+				decls = append(decls, lang.Decl{Kind: token.FUNC.String(), Lines: at, Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, own) && !directed(d.Doc), Receiver: method(d), Func: declKey(d)})
 			}
 		case *ast.GenDecl:
 			if d.Tok == token.IMPORT {
@@ -53,7 +53,7 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 					s := s.(*ast.ImportSpec)
 					path, _ := strconv.Unquote(s.Path.Value) // the parser read it as a string
 					text, at := span(s.Doc, s)
-					decls = append(decls, lang.Decl{Kind: "import", Lines: at, Source: text, Removable: s.Name == nil || s.Name.Name != "_", Addable: addition(s, nil) && !directed(s.Doc), Import: path})
+					decls = append(decls, lang.Decl{Kind: token.IMPORT.String(), Lines: at, Source: text, Removable: s.Name == nil || s.Name.Name != "_", Addable: addition(s, nil) && !directed(s.Doc), Import: path})
 				}
 			} else {
 				text, at := span(d.Doc, d)

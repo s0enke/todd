@@ -18,10 +18,11 @@ func removedOnly(was, is []lang.Decl) bool {
 		left[identity(d)]++
 	}
 	for _, d := range is {
-		if left[identity(d)] == 0 {
+		k := identity(d)
+		if left[k] == 0 {
 			return false // new, or one more copy
 		}
-		left[identity(d)]--
+		left[k]--
 	}
 	for d, n := range left {
 		if n > 0 && !d.Removable {
@@ -32,7 +33,8 @@ func removedOnly(was, is []lang.Decl) bool {
 }
 
 // identity is a declaration's identity: everything but where it is and its
-// kind, which a stored map from before #1441 lacks.
+// kind. A moved declaration keeps it, and so does one a stored map from
+// before #1441 has without kind and lines.
 func identity(d lang.Decl) lang.Decl {
 	d.Kind, d.Lines = "", [2]int{}
 	return d
@@ -53,8 +55,8 @@ func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	var added []lang.Decl
 	types := map[string]bool{} // the added ones
 	for _, d := range is {
-		if left[identity(d)] > 0 {
-			left[identity(d)]--
+		if k := identity(d); left[k] > 0 {
+			left[k]--
 			continue
 		}
 		added = append(added, d)
