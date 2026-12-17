@@ -874,12 +874,6 @@ func (s Selection) listing(l lang.Language) lang.Language {
 	return listing{l}
 }
 
-// passOneOf is passOneIn with l's own slots (#1427).
-func passOneOf(targets map[string]cycle.Target, l lang.Language, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
-	_, slots := slotsOf(l, runner.Config{})
-	return passOneIn(targets, slots, keep, set)
-}
-
 // passOneIn is PassOneBy with set's mutants of each package's functions
 // (nil: every function), each package run in one of slots (#1427).
 func passOneIn(targets map[string]cycle.Target, slots *semaphore.Weighted, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {

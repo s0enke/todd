@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // PassOneBy's packages, the check's own pass one, run as the mapped ones
@@ -13,7 +14,8 @@ func TestPassOneRunsTwoPackagesAtOnce(t *testing.T) {
 	f := &inFlight{}
 	targets := map[string]cycle.Target{"a": {Whole: true}, "b": {Whole: true}, "c": {Whole: true}}
 
-	left, problem := passOneOf(targets, parallelResolver{}, func(lang.Mutant) bool { return true }, func(pkg string, _ []string) (map[lang.Mutant]bool, string) {
+	_, slots := slotsOf(parallelResolver{}, runner.Config{})
+	left, problem := passOneIn(targets, slots, func(lang.Mutant) bool { return true }, func(pkg string, _ []string) (map[lang.Mutant]bool, string) {
 		f.run()
 		return map[lang.Mutant]bool{{File: pkg}: true}, ""
 	})

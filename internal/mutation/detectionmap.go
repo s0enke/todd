@@ -81,12 +81,6 @@ type mappedRuns struct {
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
 
-// passOneMappedOf is passOneMappedIn with l's own slots (#1427).
-func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
-	_, slots := slotsOf(l, runner.Config{})
-	return passOneMappedIn(targets, l, slots, c, root, mutated, r)
-}
-
 // passOneMappedIn is PassOneMappedBy with r's runs of each package, each
 // run in one of slots (#1427).
 func passOneMappedIn(targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
