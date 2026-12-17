@@ -19,46 +19,55 @@ import (
 // Addable is what TestFileEdit's addition lets in (Q95), with the types
 // the file declares (Type) as its own: a method only on one of them, no
 // Example or Fuzz function, which go test runs, nor what holds a
-// directive. A new file's package clause is addable.
+// directive. A new file's package clause is addable. Each carries its kind
+// (its keyword, or directive for a comment that holds one) and the lines
+// of its source (#1441).
 func (Go) Decls(src []byte) ([]lang.Decl, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
 	if err != nil {
 		return nil, err
 	}
-	decls := []lang.Decl{{Source: "package " + f.Name.Name, Removable: true, Addable: true}}
+	lines := func(start, end token.Pos) [2]int { return [2]int{fset.Position(start).Line, fset.Position(end).Line} }
+	decls := []lang.Decl{{Source: "package " + f.Name.Name, Removable: true, Addable: true, Lines: lines(f.Package, f.Name.End())}}
 	var spans [][2]token.Pos // the code each comment inside belongs to
-	span := func(doc *ast.CommentGroup, n ast.Node) string {
+	span := func(doc *ast.CommentGroup, n ast.Node) (string, [2]int) {
 		start := n.Pos()
 		if doc != nil {
 			start = doc.Pos()
 		}
 		spans = append(spans, [2]token.Pos{start, n.End()})
-		return string(src[fset.Position(start).Offset:fset.Position(n.End()).Offset])
+		return string(src[fset.Position(start).Offset:fset.Position(n.End()).Offset]), lines(start, n.End())
 	}
 	own := typesOf(f.Decls)
 	for _, d := range f.Decls {
 		switch d := d.(type) {
 		case *ast.FuncDecl:
-			text := span(d.Doc, d)
+			text, at := span(d.Doc, d)
 			if !isTest(d) {
-				decls = append(decls, lang.Decl{Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, own) && !directed(d.Doc), Receiver: method(d), Func: declKey(d)})
+				decls = append(decls, lang.Decl{Kind: "func", Lines: at, Source: text, Removable: d.Recv == nil && d.Name.Name != "init" && d.Name.Name != "TestMain" && !directed(d.Doc), Addable: helper(d) && addition(d, own) && !directed(d.Doc), Receiver: method(d), Func: declKey(d)})
 			}
 		case *ast.GenDecl:
 			if d.Tok == token.IMPORT {
 				for _, s := range d.Specs {
 					s := s.(*ast.ImportSpec)
 					path, _ := strconv.Unquote(s.Path.Value) // the parser read it as a string
-					decls = append(decls, lang.Decl{Source: span(s.Doc, s), Removable: s.Name == nil || s.Name.Name != "_", Addable: addition(s, nil) && !directed(s.Doc), Import: path})
+					text, at := span(s.Doc, s)
+					decls = append(decls, lang.Decl{Kind: "import", Lines: at, Source: text, Removable: s.Name == nil || s.Name.Name != "_", Addable: addition(s, nil) && !directed(s.Doc), Import: path})
 				}
 			} else {
-				decls = append(decls, lang.Decl{Source: span(d.Doc, d), Removable: d.Tok != token.VAR && !directed(d.Doc), Addable: addition(d, nil) && !directed(d.Doc), Type: declares(d)})
+				text, at := span(d.Doc, d)
+				decls = append(decls, lang.Decl{Kind: d.Tok.String(), Lines: at, Source: text, Removable: d.Tok != token.VAR && !directed(d.Doc), Addable: addition(d, nil) && !directed(d.Doc), Type: declares(d)})
 			}
 		}
 	}
 	for _, g := range f.Comments {
 		if !slices.ContainsFunc(spans, func(s [2]token.Pos) bool { return s[0] <= g.Pos() && g.Pos() < s[1] }) {
-			decls = append(decls, lang.Decl{Source: string(src[fset.Position(g.Pos()).Offset:fset.Position(g.End()).Offset]), Removable: !directed(g), Addable: !directed(g)})
+			kind := ""
+			if directed(g) {
+				kind = "directive"
+			}
+			decls = append(decls, lang.Decl{Kind: kind, Lines: lines(g.Pos(), g.End()), Source: string(src[fset.Position(g.Pos()).Offset:fset.Position(g.End()).Offset]), Removable: !directed(g), Addable: !directed(g)})
 		}
 	}
 	return decls, nil
