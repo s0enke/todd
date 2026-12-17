@@ -45,7 +45,8 @@ type detection struct {
 // packages run as packages says (#1427), their mutants kept in package
 // order.
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
+	c, slots := slotsOf(l, c)
+	return passOneMappedIn(targets, l, slots, c, root, mutated, mappedRuns{
 		none:  s.choosesNone,
 		reach: s.reachDirs,
 		built: s.f.Built,
@@ -80,8 +81,15 @@ type mappedRuns struct {
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
 
-// passOneMappedOf is PassOneMappedBy with r's runs of each package.
+// passOneMappedOf is passOneMappedIn with l's own slots (#1427).
 func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
+	_, slots := slotsOf(l, runner.Config{})
+	return passOneMappedIn(targets, l, slots, c, root, mutated, r)
+}
+
+// passOneMappedIn is PassOneMappedBy with r's runs of each package, each
+// run in one of slots (#1427).
+func passOneMappedIn(targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(c).Production(test)
@@ -89,7 +97,7 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
 	pkgs := slices.Sorted(maps.Keys(targets))
 	mores, problems := make([][]lang.Mutant, len(pkgs)), make([]string, len(pkgs))
-	packages(l, len(pkgs), func(i int) {
+	packagesIn(slots, len(pkgs), func(i int) {
 		pkg := pkgs[i]
 		t := targets[pkg]
 		names := t.Funcs
@@ -133,18 +141,6 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 // one package builds or type-checks while the other runs its mutants.
 // Raise it only once the metrics show the wall-timeout reruns stay rare.
 const passOnePackages = 2
-
-// packages calls run(0..n-1), one per package of pass one: up to
-// passOnePackages at once for a lang.Resolver, whose load timeouts rerun
-// alone (Q77, Q109); else one at a time, since a timeout under load would
-// count as a kill (Q106).
-func packages(l lang.Language, n int, run func(i int)) {
-	limit := 1
-	if _, ok := l.(lang.Resolver); ok {
-		limit = passOnePackages
-	}
-	runner.Parallel(n, limit, run)
-}
 
 // slotsOf is c carrying pass one's package slots for l, and the slots its
 // packages take (#1427): passOnePackages new ones for a lang.Resolver,
