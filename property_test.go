@@ -1,6 +1,8 @@
 package todd_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -153,10 +155,12 @@ func playProperty(t *testing.T, pick func([]propertyOp) propertyOp, inject func(
 		}
 		content := applyOp(t, root, op)
 		want := oracleVerdict(t, l, root, op.file, content)
+		snap := snapCaches(t, root)
 		got := check.Check(l, runner.LoadConfig(), root, op.file, content)
 		// (c) The verdict with the stored maps, detections and outcomes equals the verdict with them wiped and recomputed; the record stays (ADR 0011).
 		if got.Verdict != want.Verdict || got.Cause != want.Cause {
 			found = append(found, fmt.Sprintf("(c) %s: got %s %q, with the derived state wiped %s %q", at, got.Verdict, got.Cause, want.Verdict, want.Cause))
+			diagWipes(t, l, root, snap, op.file, content, at)
 		}
 		if got.Verdict != "allow" {
 			continue
@@ -367,4 +371,62 @@ func lines(l lang.Language, blocks []lang.Block) map[string]bool {
 		}
 	}
 	return s
+}
+
+// DIAGNOSTIC (throwaway, #1388): the project cache dir and the outcomes
+// store of root under the current env.
+func diagDirs(root string) (proj, outcomes string) {
+	dir, _ := os.UserCacheDir()
+	abs, _ := filepath.Abs(root)
+	sum := sha256.Sum256([]byte(abs))
+	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:])), os.Getenv("TODD_CACHE")
+}
+
+// snapCaches copies root's project cache dir and outcomes store as they are.
+func snapCaches(t *testing.T, root string) string {
+	t.Helper()
+	snap := t.TempDir()
+	proj, outcomes := diagDirs(root)
+	_ = os.CopyFS(filepath.Join(snap, "proj"), os.DirFS(proj))
+	_ = os.CopyFS(filepath.Join(snap, "outcomes"), os.DirFS(outcomes))
+	return snap
+}
+
+// diagWipes reruns the check on a copy of root with snap's caches, once
+// with nothing wiped and once per entry with only that entry wiped, and
+// logs each verdict.
+func diagWipes(t *testing.T, l lang.Language, root, snap, file, content, at string) {
+	t.Helper()
+	entries := []string{"", "outcomes"}
+	des, _ := os.ReadDir(filepath.Join(snap, "proj"))
+	for _, de := range des {
+		entries = append(entries, "proj/"+de.Name())
+	}
+	for _, skip := range entries {
+		clone := t.TempDir()
+		if err := os.CopyFS(clone, os.DirFS(root)); err != nil {
+			t.Fatal(err)
+		}
+		was := map[string]string{}
+		for _, k := range []string{"HOME", "XDG_CACHE_HOME", "TODD_CACHE"} {
+			was[k] = os.Getenv(k)
+			_ = os.Setenv(k, t.TempDir())
+		}
+		proj, outcomes := diagDirs(clone)
+		_ = os.CopyFS(proj, os.DirFS(filepath.Join(snap, "proj")))
+		if skip == "outcomes" {
+			_ = os.RemoveAll(outcomes)
+		} else {
+			_ = os.RemoveAll(outcomes)
+			_ = os.CopyFS(outcomes, os.DirFS(filepath.Join(snap, "outcomes")))
+		}
+		if strings.HasPrefix(skip, "proj/") {
+			_ = os.RemoveAll(filepath.Join(proj, strings.TrimPrefix(skip, "proj/")))
+		}
+		v := check.Check(l, runner.LoadConfig(), clone, file, content)
+		for k, s := range was {
+			_ = os.Setenv(k, s)
+		}
+		t.Logf("DIAG %s: wiped %q: %s %q", at, skip, v.Verdict, v.Cause)
+	}
 }
