@@ -56,6 +56,7 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // argument. Extra tests may still run (a test of the same name in another
 // package of the pattern, data sets below a cut), which only costs time.
 // It asks limit once per go test call, with that call's units (Q84).
+// The calls run side by side (parallelCalls, #458).
 func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	of := runGroups(units)
 	var runs []string
@@ -63,7 +64,7 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 		runs = append(runs, r)
 	}
 	slices.Sort(runs)
-	argv := []string{"sh", "-c", runLoop("", "|| st=$?"), "sh"}
+	argv := []string{"sh", "-c", parallelCalls, "sh"}
 	for _, r := range runs {
 		var pkgs []string
 		for _, u := range of[r] {
@@ -73,6 +74,24 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 	}
 	return argv
 }
+
+// parallelCalls is UnitsCommand's script: its go test calls side by side,
+// at most nproc at once (#458). Each call's pattern, packages and timeout go
+// to files of their own; xargs gets only the calls' indexes, as it would
+// parse the quotes in a pattern. The calls whose packages include the root
+// package (go list's for the working dir) run one after another as one
+// xargs item, started first (#301: root tests fail under parallel load).
+// Each call writes its own stdout and stderr files; they are printed in the
+// calls' order, so the test events stay whole lines in the order of a
+// serial run. A call xargs never started (it stops when one dies by a
+// signal) prints nothing. The exit status is non-zero if any call failed.
+const parallelCalls = `d=$(mktemp -d); export d; root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; ` +
+	`while [ $# -gt 0 ]; do n=$((n+1)); printf %s "$1" >"$d/$n.run"; printf %s "$2" >"$d/$n.pkgs"; printf %s "$3" >"$d/$n.limit"; : >"$d/$n.out"; : >"$d/$n.err"; ` +
+	`case " $2 " in *" ${root:-/} "*) lane="$lane${lane:+:}$n";; *) echo $n >>"$d/items";; esac; shift 3; done; ` +
+	`{ [ -z "$lane" ] || echo "$lane"; cat "$d/items"; } | xargs -n1 -P "$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)" sh -c ` +
+	`'st=0; for i in $(echo "$1" | tr : " "); do go test -json -trimpath -count=1 -timeout "$(cat "$d/$i.limit")" ` +
+	`-run "$(cat "$d/$i.run")" $(cat "$d/$i.pkgs") >"$d/$i.out" 2>"$d/$i.err" || st=$?; done; exit $st' sh; st=$?; ` +
+	`i=0; while [ $i -lt $n ]; do i=$((i+1)); cat "$d/$i.out"; cat "$d/$i.err" >&2; done; rm -rf "$d"; exit $st`
 
 // runLoop is the script of the go test calls of a units command: go test
 // with flags for each -run pattern, its packages and its timeout, then
