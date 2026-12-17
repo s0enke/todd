@@ -50,6 +50,9 @@ type report struct {
 	Escaped    []entry `json:"escaped,omitempty"`
 	NotCovered []entry `json:"notCovered,omitempty"`
 	Errored    []entry `json:"errored,omitempty"`
+	// TimedOut are the mutants that timed out in a deferred run's queue
+	// (#1427), for todd to rerun alone. mutago omits it.
+	TimedOut []entry `json:"timedOut,omitempty"`
 	// Reruns is how many mutants the helper reran alone after the queue
 	// (#1092); todd logs it per package. mutago's own report omits it, and
 	// todd's report parse ignores it, so the wrapper path is unchanged.
@@ -150,6 +153,11 @@ type runner struct {
 	// split is the build and test ms of the mutants' runs so far.
 	progress func(line map[string]any)
 	split    func() (buildMs, testMs int64)
+	// reruns is what becomes of a mutant that timed out in the queue: ""
+	// reruns it alone after the queue (#1092); "defer" lists it as timed out
+	// for todd to rerun once no other package runs; "alone" is that rerun,
+	// where a timeout is a detection (Q77, #1427).
+	reruns string
 }
 
 // ownBuild is a mutant that fell back to its own build, by its listing entry
@@ -193,6 +201,8 @@ func assemble(plan []mutant, byID map[string]entry, verdicts []string) report {
 			r.Escaped = append(r.Escaped, e)
 		case "errored":
 			r.Errored = append(r.Errored, e)
+		case "timedout": // deferred to todd's rerun alone (#1427)
+			r.TimedOut = append(r.TimedOut, e)
 		}
 	}
 	return r
@@ -316,9 +326,15 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	// queue drains (#1092): one slow only under load passes now, one that hangs
 	// even alone times out again and is a detection (Q77, Q109). A rerun that
 	// fails is a kill; only a clean pass is a survival.
+	// Deferred, the timeouts stay for todd's rerun alone (#1427); alone, this
+	// is that rerun, and a timeout is a hang (Q77).
 	reruns := 0
 	for i := range plan {
-		if verdicts[i] != "timedout" {
+		if verdicts[i] != "timedout" || rr.reruns == "defer" {
+			continue
+		}
+		if rr.reruns == "alone" {
+			verdicts[i] = "killed"
 			continue
 		}
 		reruns++
@@ -494,6 +510,9 @@ type config struct {
 	// CPULimit: limit each mutant run on CPU time from one measured unmutated
 	// run, with the wall limit widened for hangs that burn no CPU (#1047).
 	CPULimit bool
+	// Reruns is runner.reruns: what becomes of a mutant that timed out in
+	// the queue (#1427).
+	Reruns string
 }
 
 // load reads JSON todd wrote into v; a missing file reads as empty, so the
@@ -646,6 +665,7 @@ func realRunner(root string) runner {
 // repeat that.
 func runnerFor(root string, cfg config) runner {
 	rr := realRunner(root)
+	rr.reruns = cfg.Reruns
 	if cfg.Checked {
 		rr.baseline = func(string) string { return "" }
 	}
