@@ -1,7 +1,7 @@
 package bracket
 
 import (
-	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 )
@@ -16,7 +16,7 @@ type record struct {
 func (r record) File(_, file string) ([]byte, error) {
 	content, ok := r.files[file]
 	if !ok {
-		return nil, errors.New("not at the last green")
+		return nil, fs.ErrNotExist
 	}
 	return []byte(content), nil
 }
@@ -28,7 +28,7 @@ func tree(files map[string]string) func(string) ([]byte, error) {
 	return func(path string) ([]byte, error) {
 		content, ok := files[path]
 		if !ok {
-			return nil, errors.New("not in the tree")
+			return nil, fs.ErrNotExist
 		}
 		return []byte(content), nil
 	}

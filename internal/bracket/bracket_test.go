@@ -1,6 +1,8 @@
 package bracket
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -385,5 +387,38 @@ func TestFileReadsASnapshotsTree(t *testing.T) {
 
 	if err != nil || string(got) != "package a\n// dirty\n" {
 		t.Errorf("File = %q (%v), want the dirty content", got, err)
+	}
+}
+
+// A tree git can't read is an error of its own, not a path it lacks: a
+// judge must not read it as empty.
+func TestFileOfABadTreeFails(t *testing.T) {
+	dir := repo(t, map[string]string{"a.go": "package a\n"})
+
+	_, err := store(t, dir).File("no-such-tree", "a.go")
+
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("File = %v, want an error other than not-exist", err)
+	}
+}
+
+// A path the tree lacks (a file the call added) is fs.ErrNotExist, as the
+// last green says of a file it lacks, so a judge reads both as empty.
+func TestFileOfAPathTheTreeLacksIsNotExist(t *testing.T) {
+	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	s := store(t, dir)
+	if err := s.Snapshot("call-1"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"b.go": "package a\n"})
+	c, err := s.Compare("call-1", isGo)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = s.File(c.Before, "b.go")
+
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("File = %v, want fs.ErrNotExist", err)
 	}
 }

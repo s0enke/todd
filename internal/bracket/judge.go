@@ -2,6 +2,8 @@ package bracket
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"strings"
 )
 
@@ -16,15 +18,20 @@ type Green interface {
 // the reason its code changes go back. A call that changed no code or
 // moved a ref stays. Code changed on a tree that was last's before the
 // call stays too, unjudged for now (#1468). Any other goes back, also one
-// with no last green (last nil). code says what is code; before reads a
-// file of the tree before the call.
+// with no last green (last nil), and one todd can't judge (a todd-error).
+// code says what is code; before reads a file of the tree before the call.
 func Judge(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error)) string {
 	switch {
 	case len(c.Changes) == 0 || c.RefsMoved:
 		return ""
 	case last == nil:
 		return putBack(c, "no last green yet: make the first green step with Edit/Write")
-	case greenBefore(c, last, root, code, before):
+	}
+	green, err := greenBefore(c, last, root, code, before)
+	switch {
+	case err != nil:
+		return "todd-error: " + putBack(c, "todd could not tell whether the tree was green ("+err.Error()+")")
+	case green:
 		return ""
 	}
 	return putBack(c, "code changes on a tree that isn't green go through Edit/Write, so each step is judged")
@@ -33,23 +40,34 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 // greenBefore says whether no code file differed from last before call c.
 // A file the call did not change is on disk now as it was; one it changed
 // is read from the tree before. A file missing on one side reads as empty,
-// as the record counts it.
-func greenBefore(c Call, last Green, root string, code func(string) bool, before func(string) ([]byte, error)) bool {
+// as the record counts it; any other failed read is an error.
+func greenBefore(c Call, last Green, root string, code func(string) bool, before func(string) ([]byte, error)) (bool, error) {
 	called := map[string]bool{}
 	for _, ch := range c.Changes {
 		called[ch.Path] = true
-		was, _ := before(ch.Path)
-		green, _ := last.File(root, ch.Path)
+		was, wasErr := before(ch.Path)
+		green, greenErr := last.File(root, ch.Path)
+		if err := errors.Join(unlessMissing(wasErr), unlessMissing(greenErr)); err != nil {
+			return false, err
+		}
 		if !bytes.Equal(was, green) {
-			return false
+			return false, nil
 		}
 	}
 	for _, path := range last.Changed(root) {
 		if code(path) && !called[path] {
-			return false
+			return false, nil
 		}
 	}
-	return true
+	return true, nil
+}
+
+// unlessMissing is err, nil when it says a file is missing.
+func unlessMissing(err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // putBack is the reason c's code changes went back: their paths, and why.

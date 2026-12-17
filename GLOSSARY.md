@@ -136,6 +136,14 @@ _Avoid_: sandbox, temp dir, scratch copy
 A file in the project root that lists, in `.gitignore` syntax, files todd ignores completely, tracked or not: no shadow copy, no stored-outcome key, no coverage map. Independent of `.gitignore`.
 _Avoid_: todd's gitignore, exclude list
 
+**Bracket**:
+The two snapshots todd takes of the project's tree around a Bash call, one before and one after, in a private git index and object store keyed by the call's `tool_use_id`. Comparing them names the paths the call changed (#1468).
+_Avoid_: diff hook, file watcher
+
+**Put back**:
+Restoring the code files a Bash call changed to their state in the bracket's before-snapshot: modified and deleted files restored, added files removed. On a tree that isn't green, a Bash call's code changes are put back, since a code change there goes through Edit/Write (#1468).
+_Avoid_: revert (that is git's word for a new commit), undo, rollback
+
 ## Proving todd
 
 **Scenario**:

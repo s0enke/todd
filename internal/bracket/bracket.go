@@ -97,8 +97,13 @@ func (s Store) PutBack(c Call) error {
 	return err
 }
 
-// File is path, relative to Root, as tree holds it.
+// File is path, relative to Root, as tree holds it; os.ErrNotExist when
+// tree has no such path.
 func (s Store) File(tree, path string) ([]byte, error) {
+	listed, err := s.git(s.storeIndex(), "ls-tree", tree, "--", path)
+	if err == nil && len(listed) == 0 {
+		return nil, os.ErrNotExist
+	}
 	return s.git(s.storeIndex(), "cat-file", "blob", tree+":./"+path)
 }
 

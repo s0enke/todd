@@ -61,7 +61,7 @@ why.
 | scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | root `corpus_test.go` | [Q100](docs/decisions.md), [Q127](docs/decisions.md) |
 | property | stored state against a from-scratch run, random edit sequences | in-process on toy, from the catalogue | `property_test.go`, planned (#1388) | Q129 (planned) |
 | contract | a language adapter's facts per catalogue step | the adapter's real tools (toy's, Go's, PHP's), per step | `internal/lang/langtest`, called from each adapter's contract tests | [Q100](docs/decisions.md), [Q128](docs/decisions.md) |
-| unit | one package's logic | fakes, no tools | the package of the code it pins | [Q70](docs/decisions.md) |
+| unit | one package's logic | fakes, no tools; the bracket's (`internal/bracket`) use real git in a temp repo, since git computes the snapshots (#1468) | the package of the code it pins | [Q70](docs/decisions.md) |
 
 Which kind pins which bug:
 
@@ -95,8 +95,7 @@ Which kind pins which bug:
 
 - When todd's watchdog kills a hung `docker compose run`, the container may keep
   running. Remove it with `docker compose down` or `docker ps` + `docker rm -f`.
-- Bash writes (`sed`, `echo >`) to code are put back when the tree isn't
-  green (#1468); on a green tree they are kept unjudged for now (#1467).
+- Bash writes (`sed`, `echo >`) are not gated yet (planned: bypass detection).
 - Do not also install the todd plugin for this repo: the hooks would run twice.
   Do not load it from the repo you edit (`claude --plugin-dir .`) either: Claude
   Code then treats every repo file as a protected plugin file and refuses edits.

@@ -18,10 +18,15 @@ import (
 // of the Go or toy project at cwd. A snapshot that fails denies the call,
 // as todd could not judge it after.
 func bashPre(id, cwd string) {
-	if s, _, ok := bashStore(cwd); ok {
-		if err := s.Snapshot(id); err != nil {
-			deny("todd-error", "todd could not snapshot the tree before the Bash call ("+err.Error()+")")
-		}
+	s, _, ok, err := bashStore(cwd)
+	if !ok {
+		return
+	}
+	if err == nil {
+		err = s.Snapshot(id)
+	}
+	if err != nil {
+		deny("todd-error", "todd could not snapshot the tree before the Bash call ("+err.Error()+")")
 	}
 }
 
@@ -48,13 +53,16 @@ func hookPost() {
 // says so. It is the reason they went back, "" when they stay; a failure
 // is a todd-error. A call that changed code writes one metrics line.
 func bashPost(id, cwd string) string {
-	s, language, ok := bashStore(cwd)
+	s, language, ok, err := bashStore(cwd)
 	if !ok {
 		return ""
 	}
 	start := time.Now()
 	code := func(path string) bool { return language.Classify(path) != lang.Other }
-	c, err := s.Compare(id, code)
+	var c bracket.Call
+	if err == nil {
+		c, err = s.Compare(id, code)
+	}
 	if err != nil {
 		return "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"
 	}
@@ -89,16 +97,17 @@ func putBackReason(reason string, err error) string {
 }
 
 // bashStore is the bracket of the Go or toy project at cwd, with its store
-// beside the project's cache; ok false elsewhere.
-func bashStore(cwd string) (s bracket.Store, language lang.Language, ok bool) {
+// beside the project's cache; ok false elsewhere. err says the store has
+// no place (no cache dir), which the bracket can't do without.
+func bashStore(cwd string) (s bracket.Store, language lang.Language, ok bool, err error) {
 	language, root := languageAt(cwd)
 	switch language.(type) {
 	case golang.Go, toy.Toy:
 	default:
-		return s, nil, false
+		return s, nil, false, nil
 	}
 	dir, err := covcache.Path(root, "bracket")
-	return bracket.Store{Root: root, Dir: dir}, language, err == nil
+	return bracket.Store{Root: root, Dir: dir}, language, true, err
 }
 
 // answerPost writes the answer to a post hook: PostToolUse blocks with
