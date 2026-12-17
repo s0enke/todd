@@ -59,6 +59,14 @@ func Wrap[T any](v T) string { return describe(v) }
 func ShowWrapped(p Point) string { return Wrap(p) }
 
 func Lookup(m map[string]Point) string { return describe(m) }
+
+func Pick(p Point, c bool) any {
+	var v any
+	if c {
+		v = p
+	}
+	return v
+}
 `
 
 const shapesTest = `package shapes
@@ -83,7 +91,7 @@ func TestConversions(t *testing.T) {
 		asked []line
 		want  []line
 	}{
-		{"a converted type", []line{{"shapes/shapes.go", 3}}, []line{{"shapes/shapes.go", 11}, {"shapes/shapes.go", 15}, {"shapes/shapes.go", 20}, {"shapes/shapes.go", 25}, {"shapes/shapes.go", 27}, {"shapes/shapes.go", 31}, {"shapes/shapes.go", 35}, {"shapes/shapes_test.go", 5}}},
+		{"a converted type", []line{{"shapes/shapes.go", 3}}, []line{{"shapes/shapes.go", 11}, {"shapes/shapes.go", 15}, {"shapes/shapes.go", 20}, {"shapes/shapes.go", 25}, {"shapes/shapes.go", 27}, {"shapes/shapes.go", 31}, {"shapes/shapes.go", 35}, {"shapes/shapes.go", 38}, {"shapes/shapes_test.go", 5}}},
 		{"a type that holds it", []line{{"shapes/shapes.go", 4}}, []line{{"shapes/shapes.go", 20}}},
 		{"a type that never converts", []line{{"shapes/shapes.go", 5}}, nil},
 		{"a line of no type", []line{{"shapes/shapes.go", 8}}, nil},
