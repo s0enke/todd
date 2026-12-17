@@ -107,6 +107,30 @@ func (s Store) File(tree, path string) ([]byte, error) {
 	return s.git(s.storeIndex(), "cat-file", "blob", tree+":./"+path)
 }
 
+// WithBase runs f with base, a commit of tree, that git in the repo can
+// read, as it can the store's other trees (#1469): the store's objects are
+// git's alternates (GIT_ALTERNATE_OBJECT_DIRECTORIES) while f runs, so the
+// repo's objects stay as they are. The env is the process's: f runs with
+// nothing else running git in it.
+func (s Store) WithBase(tree string, f func(base string)) error {
+	out, err := s.git(s.storeIndex(), "-c", "user.name=todd", "-c", "user.email=todd@localhost", "commit-tree", "--no-gpg-sign", "-m", "before a Bash call", tree)
+	if err != nil {
+		return err
+	}
+	const alternates = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+	was, set := os.LookupEnv(alternates)
+	defer func() {
+		if set {
+			_ = os.Setenv(alternates, was)
+		} else {
+			_ = os.Unsetenv(alternates)
+		}
+	}()
+	_ = os.Setenv(alternates, filepath.Join(s.Dir, "objects")) // a valid name and value
+	f(strings.TrimSpace(string(out)))
+	return nil
+}
+
 // tree writes the tree on disk now into the store, and a hash of the refs
 // and HEAD as they are. Each call adds to its own copy of the agent's
 // index, so two calls at once take no lock of the other's; the copy then
