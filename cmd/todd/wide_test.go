@@ -31,6 +31,8 @@ func TestWideHint(t *testing.T) {
 			"todd: this check reran 255 tests: functions changed since the last green (by_func: 250 tests), and every check reruns them until the tree is green again. Reach green next to stop it."},
 		{"unseen lines most", red, `{"msg":"coverage map","cached":"stale","units":312,"by_func":12,"by_unseen":300}` + "\n", true,
 			"todd: this check reran 312 tests: lines changed since the last green (by_unseen: 300 tests), and every check reruns them until the tree is green again. Reach green next to stop it."},
+		{"constants most", red, `{"msg":"coverage map","cached":"stale","units":250,"by_func":10,"by_decl":240}` + "\n", true,
+			"todd: this check reran 250 tests: constants changed since the last green (by_decl: 240 tests), and every check reruns them until the tree is green again. Reach green next to stop it."},
 		{"a tie: the first cause", red, `{"msg":"coverage map","cached":"stale","units":400,"by_dir":200,"by_func":200}` + "\n", true,
 			"todd: this check reran 400 tests: declarations changed since the last green (by_dir: 200 tests), and every check reruns them until the tree is green again. Reach green next to stop it."},
 		{"changed tests only", red, `{"msg":"coverage map","cached":"stale","units":300,"by_test":300}` + "\n", true, ""},

@@ -1,10 +1,73 @@
 package covcache
 
 import (
+	"maps"
+	"path"
 	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
 )
+
+// constsChanged are the lines, in now, of the consts that the production
+// files of dir declare otherwise than in was, and whether each declaration
+// that differs there is a changed or removed const (Q115, #1442): those
+// make stale only the tests that cover their lines. Compared per dir, so a
+// declaration moved to another file of it is unchanged; a function both
+// have, by its key, is compared on its own, by its body in Shape's Funcs.
+// A const of a map from before #1441 has no kind: it differs as any other.
+func constsChanged(was, now Tree, dir string) ([]lang.Line, bool) {
+	type placed struct {
+		file string
+		decl lang.Decl
+	}
+	in := func(t Tree) []placed {
+		var out []placed
+		for _, p := range slices.Sorted(maps.Keys(t.Decls)) {
+			if path.Dir(p) == dir {
+				for _, d := range t.Decls[p] {
+					out = append(out, placed{p, d})
+				}
+			}
+		}
+		return out
+	}
+	keys := func(ds []placed) map[string]bool {
+		k := map[string]bool{}
+		for _, x := range ds {
+			k[x.decl.Func] = x.decl.Func != ""
+		}
+		return k
+	}
+	wd, nd := in(was), in(now)
+	wk, nk := keys(wd), keys(nd)
+	left := map[lang.Decl]int{}
+	for _, x := range wd {
+		if !nk[x.decl.Func] {
+			left[identity(x.decl)]++
+		}
+	}
+	var lines []lang.Line
+	for _, x := range nd {
+		k := identity(x.decl)
+		switch {
+		case wk[x.decl.Func]: // its body is Shape's question
+		case left[k] > 0:
+			left[k]--
+		case x.decl.Kind != "const":
+			return nil, false
+		default:
+			for n := x.decl.Lines[0]; n <= x.decl.Lines[1]; n++ {
+				lines = append(lines, lang.Line{File: x.file, Line: n})
+			}
+		}
+	}
+	for _, x := range wd { // what is left of was differs: gone or changed
+		if left[identity(x.decl)] > 0 && x.decl.Kind != "const" {
+			return nil, false
+		}
+	}
+	return lines, true
+}
 
 // removedOnly says whether is keeps each declaration of was or lost it
 // removable, and adds none, each copy counted (Q90). A cache without
