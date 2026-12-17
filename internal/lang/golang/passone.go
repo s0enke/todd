@@ -108,6 +108,8 @@ type passOne struct {
 	testsOf [][]string      // each mutant's own tests (#1148), in place of tests
 	limit   time.Duration   // the per-mutant limit core sends (#1135)
 	limitOf []time.Duration // each mutant's own limit (#1094), zero: limit
+	cpu     time.Duration   // the run's CPU limit (#1439), zero: none
+	cpuOf   []time.Duration // each mutant's own CPU limit (#1439), zero: cpu
 }
 
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
@@ -123,7 +125,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	mutants, _ := g.ParseMutation(run.Listing)
 	var r struct{ Killed []json.RawMessage }
 	_ = json.Unmarshal(run.Listing, &r)
-	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, mutated: run.Mutated, checked: run.Checked}
+	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, mutated: run.Mutated, checked: run.Checked, cpu: run.CPULimit}
 	for _, pm := range run.Mutants {
 		var e entry
 		e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
@@ -131,6 +133,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 		b, _ := json.Marshal(e)
 		p.mutants, p.entries, p.testsOf = append(p.mutants, pm.Mutant), append(p.entries, b), append(p.testsOf, pm.Tests)
 		p.limitOf = append(p.limitOf, pm.Limit)
+		p.cpuOf = append(p.cpuOf, pm.CPULimit)
 	}
 	return p
 }
@@ -222,6 +225,12 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	for i, d := range p.limitOf {
 		if d != 0 {
 			planned[i].LimitMs = d.Milliseconds()
+		}
+	}
+	for i := range planned {
+		planned[i].CPULimitMs = p.cpu.Milliseconds()
+		if i < len(p.cpuOf) && (p.cpuOf[i] != 0 || p.limitOf[i] != 0) { // its own wall limit: only its own CPU limit (#1439)
+			planned[i].CPULimitMs = p.cpuOf[i].Milliseconds()
 		}
 	}
 	for i, ts := range tests {

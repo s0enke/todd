@@ -59,7 +59,10 @@ type chosen struct {
 type Choice struct {
 	Tests []string
 	Limit time.Duration
-	Whole string
+	// CPULimit is the CPU time a mutant's run may burn, from the map CPU
+	// times of the units Limit comes from (#1439); zero: none.
+	CPULimit time.Duration
+	Whole    string
 }
 
 // NewSelection is the selection of l's mutation runs in root by f.
@@ -118,7 +121,8 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 	if !ran {
 		return s.whole(pkg, runs, "no unit ran funcs")
 	}
-	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: s.limit(tests, runs)}
+	limit, cpu := s.limit(tests, runs)
+	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: limit, CPULimit: cpu}
 }
 
 // reachDirs are the dirs of the packages package dir pkg's tests link
@@ -233,16 +237,16 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 	// The run of only them (#1287), by their map times (#1367), or the
 	// package's if the map does not know one (roborev 891); the timeout if
 	// the map has none of them or one has no time.
-	limit := runner.UnitsLimit(s.c, passing).UnitTimeout
+	limit, cpu := runner.UnitsLimit(s.c, passing).UnitTimeout, runner.CPULimit(passing)
 	for _, name := range tests {
 		if !timed[name] {
-			limit = runner.UnitsLimit(s.c, units).UnitTimeout
+			limit, cpu = runner.UnitsLimit(s.c, units).UnitTimeout, runner.CPULimit(units)
 		}
 	}
 	if len(passing) == 0 || limit == 0 {
-		limit = s.c.TestTimeout
+		limit, cpu = s.c.TestTimeout, 0
 	}
-	c := Choice{Tests: tests, Limit: limit, Whole: why}
+	c := Choice{Tests: tests, Limit: limit, CPULimit: cpu, Whole: why}
 	if s.f.MapProblem != "" { // an empty map, not one where no unit ran funcs
 		c.Whole = "no map: " + s.f.MapProblem
 	}
@@ -254,8 +258,9 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 // (#1066), as a slow test that does not run funcs never runs the mutant.
 // If one has no time in the map, it is the package's limit, or the timeout
 // if a unit of the package has no time either: a cut-short mutant counts as
-// detected.
-func (s Selection) limit(tests map[string]bool, runs func(string) bool) time.Duration {
+// detected. Beside it, the CPU limit by the same units' map CPU times
+// (#1439); none with the timeout.
+func (s Selection) limit(tests map[string]bool, runs func(string) bool) (time.Duration, time.Duration) {
 	var chosen, units []lang.Unit
 	timed := map[string]bool{}
 	for _, u := range s.f.Map.Units {
@@ -267,17 +272,17 @@ func (s Selection) limit(tests map[string]bool, runs func(string) bool) time.Dur
 			chosen = append(chosen, u)
 		}
 	}
-	limit := runner.UnitsLimit(s.c, chosen).UnitTimeout // 0: a chosen unit has no time
+	limit, cpu := runner.UnitsLimit(s.c, chosen).UnitTimeout, runner.CPULimit(chosen) // 0: a chosen unit has no time
 	for name := range tests {
 		if !timed[name] { // one the edit adds
 			limit = 0
 		}
 	}
 	if limit == 0 { // the package's: a test as slow as its tests together is cut short (#1066, #1367)
-		limit = runner.UnitsLimit(s.c, units).UnitTimeout
+		limit, cpu = runner.UnitsLimit(s.c, units).UnitTimeout, runner.CPULimit(units)
 	}
 	if limit == 0 { // a unit of the package has no time
-		limit = s.c.TestTimeout
+		limit, cpu = s.c.TestTimeout, 0
 	}
-	return limit
+	return limit, cpu
 }

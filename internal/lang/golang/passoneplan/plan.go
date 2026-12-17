@@ -16,6 +16,9 @@ type PlanEntry struct {
 	Tests   []string `json:"tests,omitempty"`
 	Runs    []string `json:"runs,omitempty"`
 	LimitMs int64    `json:"limit_ms"`
+	// CPULimitMs is the CPU time a run of it may burn, from its tests' CPU
+	// times in the map (#1439); zero: none, the helper measures one.
+	CPULimitMs int64 `json:"cpu_limit_ms,omitempty"`
 	// Pkg is the mutant's own package, when it is not the tested one (#1148).
 	Pkg string `json:"pkg,omitempty"`
 }

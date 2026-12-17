@@ -61,6 +61,7 @@ type Unit struct {
 	Ran           []Block
 	Failed        bool          // failed while mapped: counts as running everything
 	Elapsed       time.Duration // how long it ran while mapped (#396)
+	CPU           time.Duration // its CPU time then, user + sys; zero: not measured (#1439)
 }
 
 // UnitID is a unit's identity: its package and test (#1230).

@@ -117,7 +117,8 @@ func caughtSettledIn(l lang.Language, c runner.Config, packages map[string]strin
 
 // passOneCaught decides through pass one each mutant that has units, all of
 // one test package, whatever package its file is in (#1148): one helper run
-// per test package, each mutant against its own tests at c's limit. A mutant
+// per test package, each mutant against its own tests at c's limit, and at
+// the CPU limit of the map's CPU times of its units (#1439). A mutant
 // the report names as killed is caught, one it names as survived is not, and
 // both are done. A run that fails, or a mutant the report does not name, is
 // left to its own run, as is a mutant whose units span test packages. Core
@@ -140,14 +141,21 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 	}
 	for dir, is := range groups {
 		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: true, Mutated: map[string]string{}}
+		var timed []lang.Unit
+		seen := map[lang.UnitID]bool{}
 		for _, i := range is {
 			run.Mutated[mutants[i].ID] = srcs[i]
 			var tests []string
 			for _, u := range units(mutants[i]) {
 				tests = append(tests, u.Test)
+				if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
+					seen[k] = true
+					timed = append(timed, u)
+				}
 			}
 			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests})
 		}
+		run.CPULimit = runner.CPULimit(timed) // the map's CPU times of its units (#1439)
 		start := time.Now()
 		b, problem := Report(l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
 		var removed []lang.PassOneRemoved
@@ -251,7 +259,7 @@ func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]
 	plan := func() helperRun {
 		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
-			h.tests, h.limit, h.selected, h.cov = ch.Tests, ch.Limit, true, s.f.Map
+			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.f.Map
 		}
 		return h
 	}
@@ -280,6 +288,7 @@ type helperRun struct {
 	listing  lang.Language
 	tests    []string
 	limit    time.Duration
+	cpu      time.Duration // the CPU limit beside limit (#1439); zero: none
 	selected bool
 	cov      lang.CoverageMap
 }
@@ -478,7 +487,7 @@ func helperRunOf(l lang.Language, c runner.Config, root, pkg string, files map[s
 	t0, _, _ := l.(lang.Preparer).Times(pre) // the tests' timed run, as planned's base (#1075)
 	por := lang.PassOneRun{Listing: listingBytes, Checked: true, Limit: runner.Limit(t0)}
 	if pl.selected {
-		por.Tests, por.Limit = pl.tests, pl.limit
+		por.Tests, por.Limit, por.CPULimit = pl.tests, pl.limit, pl.cpu
 	}
 	// Core applies the listed mutants' diffs (#1137); Parts read the listing
 	// already, so it parses.
