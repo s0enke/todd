@@ -39,8 +39,8 @@ type detection struct {
 // keeps them. The whole package, an adapter without test ids or a test
 // file of the package that does not parse runs as PassOneBy, as does a
 // package whose choice runs no test (#1236): nothing runs to store. The
-// packages run one at a time, in package order (Q106: at once, mutago's
-// baselines failed and a survivor flipped).
+// packages run as packages says (#1427), their mutants kept in package
+// order.
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
 		none:  s.choosesNone,
@@ -84,8 +84,10 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 	oc := c.Outcomes.Start(c).Production(test)
 	production := maps.Clone(mutated)
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
-	var left []lang.Mutant
-	for _, pkg := range slices.Sorted(maps.Keys(targets)) {
+	pkgs := slices.Sorted(maps.Keys(targets))
+	mores, problems := make([][]lang.Mutant, len(pkgs)), make([]string, len(pkgs))
+	packages(l, len(pkgs), func(i int) {
+		pkg := pkgs[i]
 		t := targets[pkg]
 		names := t.Funcs
 		if t.Whole {
@@ -98,8 +100,6 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		if mapped {
 			ids, mapped = testIDs(l, ider, root, pkg, mutated)
 		}
-		var more []lang.Mutant
-		var problem string
 		if mapped {
 			pc, pp := oc, production
 			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too
@@ -107,16 +107,40 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 				pc, pp = oc.Production(out), maps.Clone(production)
 				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
 			}
-			more, problem = r.mapped(pc, pkg, names, ids, pp)
+			mores[i], problems[i] = r.mapped(pc, pkg, names, ids, pp)
 		} else {
-			more, problem = r.plain(pkg, t)
+			mores[i], problems[i] = r.plain(pkg, t)
 		}
-		if problem != "" {
-			return nil, problem
+	})
+	var left []lang.Mutant
+	for i := range pkgs {
+		if problems[i] != "" {
+			return nil, problems[i]
 		}
-		left = append(left, more...)
+		left = append(left, mores[i]...)
 	}
 	return left, ""
+}
+
+// passOnePackages is how many packages pass one runs at once (#1427). Not
+// GOMAXPROCS: each Go helper already runs one mutant per core, so 12
+// packages on 12 cores would stretch a CPU-bound mutant's wall time about
+// 12× (#1047's spike: 3.1× at 12 runs on 12 cores), past its 4× wall
+// limit long before its CPU limit, and cost it a rerun alone. With two,
+// one package builds or type-checks while the other runs its mutants.
+// Raise it only once the metrics show the wall-timeout reruns stay rare.
+const passOnePackages = 2
+
+// packages calls run(0..n-1), one per package of pass one: up to
+// passOnePackages at once for a lang.Resolver, whose load timeouts rerun
+// alone (Q77, Q109); else one at a time, since a timeout under load would
+// count as a kill (Q106).
+func packages(l lang.Language, n int, run func(i int)) {
+	limit := 1
+	if _, ok := l.(lang.Resolver); ok {
+		limit = passOnePackages
+	}
+	runner.Parallel(n, limit, run)
 }
 
 // vendored says whether path is in l's vendor folder (VendorOf): a
