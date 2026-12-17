@@ -12,7 +12,7 @@ import (
 // cover it see (Q115): a const's (#1442) and a type's (#1443).
 var answered = map[string]bool{"const": true, "type": true}
 
-// constsChanged are the lines, in now, of the consts and of the types that
+// answeredChanged are the lines, in now, of the consts and of the types that
 // the production files of dir declare otherwise than in was, and whether
 // each declaration that differs there is a changed or removed const or
 // type (Q115, #1442, #1443): those make stale only the tests that cover
@@ -20,7 +20,7 @@ var answered = map[string]bool{"const": true, "type": true}
 // it is unchanged; a function both have, by its key, is compared on its
 // own, by its body in Shape's Funcs. A declaration of a map from before
 // #1441 has no kind: it differs as any other.
-func constsChanged(was, now Tree, dir string) (consts, types []lang.Line, ok bool) {
+func answeredChanged(was, now Tree, dir string) (consts, types []lang.Line, ok bool) {
 	type placed struct {
 		file string
 		decl lang.Decl

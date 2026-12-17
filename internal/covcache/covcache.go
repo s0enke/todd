@@ -534,7 +534,7 @@ func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, di
 	adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
 	if was.Skeleton != is.Skeleton && !adds {
 		// a map or an adapter without declarations can't tell
-		if cl, tl, ok := constsChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
+		if cl, tl, ok := answeredChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
 			consts[path.Dir(p)], types[path.Dir(p)] = cl, tl // only the units covering them re-run (Q115)
 		} else {
 			skeletonChanged(c, p, now, is, dirs, whole)
