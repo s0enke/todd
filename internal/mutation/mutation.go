@@ -678,7 +678,9 @@ func timedOutAlone(l lang.Language, po lang.PassOner, c runner.Config, root, pkg
 	if len(ms) == 0 {
 		return nil, ""
 	}
-	b, problem := Report(l, po.PassOneFor(aloneRun(por, ms)), c, root, pkg, files, funcs)
+	var b []byte
+	var problem string
+	alone(c, func() { b, problem = Report(l, po.PassOneFor(aloneRun(por, ms)), c, root, pkg, files, funcs) })
 	if problem != "" {
 		return nil, problem
 	}
@@ -833,8 +835,8 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 // none: its mutants are listed with s's language's listing, and all
 // survive (#1236).
 func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	c, _ = slotsOf(l, c)
-	return passOneOf(targets, l, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+	c, slots := slotsOf(l, c)
+	return passOneIn(targets, slots, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
 		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
 		if !s.choosesNone(pkg, names) {
 			return SetBy(l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
