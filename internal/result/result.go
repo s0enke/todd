@@ -251,14 +251,14 @@ func TestOnly(l lang.Language, root string, b cycle.Base, files map[string]strin
 	return len(cycle.ChangedSince(l, root, b, lang.Production)) == 0
 }
 
-// affectedUnits are covcache.AffectedThrough for the code in shadow against the
+// affectedUnits are covcache.AffectedWith for the code in shadow against the
 // map of root's last green, else HEAD's (base.Map: ADR 0007, Q66, #559);
 // empty for none, nil for all: no map, shadow unreadable, or no usable map
 // or package list.
 func affectedUnits(l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(root); ok {
 		if now, err := mapTree(l, c, root, shadow); err == nil {
-			return covcache.AffectedThrough(cached, now, shadow, runner.Standing(l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
+			return covcache.AffectedWith(cached, now, shadow, runner.Standing(l, c, shadow, nil), runner.Conversions(l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
 		}
 	}
 	return nil
