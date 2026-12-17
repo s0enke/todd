@@ -22,8 +22,8 @@ var changedBy = []struct{ cause, what string }{
 }
 
 // wideHint is the hint of an allow on red or amber whose check reran a
-// wide part of the coverage map, from the check log's map run line: its
-// units and its cause. first, asked only then, says whether it is the
+// wide part of the coverage map, from the check log's widest stale map run
+// line: its units and its largest cause. first, asked only then, says whether it is the
 // first since the last green (#1447): staleness counts from the last green
 // (ADR 0011), so each check until green reruns them again. Else "".
 func wideHint(v judge.Verdict, log []byte, first func() bool) string {
@@ -31,16 +31,16 @@ func wideHint(v judge.Verdict, log []byte, first func() bool) string {
 		return ""
 	}
 	var run map[string]any
+	units := 0.0
 	for d := json.NewDecoder(bytes.NewReader(log)); d.More(); {
 		var rec map[string]any
 		if d.Decode(&rec) != nil {
 			break // a torn line ends what can be read
 		}
-		if rec["msg"] == "coverage map" && rec["cached"] == "stale" {
-			run = rec
+		if n, _ := rec["units"].(float64); rec["msg"] == "coverage map" && rec["cached"] == "stale" && n > units {
+			run, units = rec, n
 		}
 	}
-	units, _ := run["units"].(float64)
 	cause, what, most := "", "", 0.0
 	for _, c := range changedBy {
 		if n, _ := run[c.cause].(float64); n > most {
