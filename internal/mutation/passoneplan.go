@@ -41,7 +41,7 @@ func passOnePlan(l lang.Language, c runner.Config, root string, files map[string
 			left = append(left, m)
 			continue
 		}
-		run = append(run, lang.PassOneMutant{Mutant: m, Tests: tests, Limit: runner.UnitsLimit(c, units).UnitTimeout})
+		run = append(run, lang.PassOneMutant{Mutant: m, Tests: tests, Limit: runner.UnitsLimit(c, units).UnitTimeout, CPULimit: runner.CPULimit(units)})
 	}
 	return run, left, problem
 }
