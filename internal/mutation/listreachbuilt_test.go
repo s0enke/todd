@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -23,6 +24,16 @@ func (builtReachLister) BuiltFiles(stdout []byte) (map[string]bool, error) {
 		}
 	}
 	return built, nil
+}
+
+// unbuiltReachLister is a reach lister with no BuiltFiles, even once the
+// adapter it wraps has one (toy, #1409).
+type unbuiltReachLister struct{ reachListing }
+
+// reachListing is an adapter with a reach listing.
+type reachListing interface {
+	lang.Language
+	lang.TestDepDirser
 }
 
 // unparsedBuiltReachLister is builtReachLister whose built files do not
@@ -49,7 +60,7 @@ func TestListReachBuiltListsTheBuiltFiles(t *testing.T) {
 	if want := map[string]bool{"calc.toy": true, "lib/lib.toy": true}; !maps.Equal(built, want) {
 		t.Errorf("built %v, want %v", built, want)
 	}
-	if _, built := ListReachBuilt(reachLister{}, c, root, "calc_test.toy", edit, []string{"."}); built != nil {
+	if _, built := ListReachBuilt(unbuiltReachLister{reachLister{}}, c, root, "calc_test.toy", edit, []string{"."}); built != nil {
 		t.Errorf("built %v without BuiltFiles, want none", built)
 	}
 	if _, built := ListReachBuilt(unparsedBuiltReachLister{}, c, root, "calc_test.toy", edit, []string{"."}); built != nil {

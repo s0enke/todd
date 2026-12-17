@@ -29,6 +29,8 @@ type Row struct {
 	Mutants corpus.Mutants              // the step's mutation fact (#922); "": none to check
 	Before  []corpus.Change             // the steps before this one the catalogue allows
 	Step    corpus.Change               // this step's own change
+	Reach   map[string][]string         // the step's reach fact (#1409); nil: none to check
+	Built   *bool                       // the step's built fact (#1409); nil: none to check
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
@@ -53,7 +55,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 			if step.Expect == "allow" {
 				changes = append(changes, fx.Steps[i])
 			}
-			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Before: before, Step: fx.Steps[i]})
+			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Before: before, Step: fx.Steps[i]})
 		}
 	}
 	return rows, nil
@@ -90,7 +92,10 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if same := r.Same; got != r.Want && (same == nil || !same(got, r.Want)) {
 		return fmt.Errorf("%s: after %q (timed out: %v), want %q", r.Name, got, timedOut, r.Want)
 	}
-	return r.checkMutants(l, dir, env)
+	if err := r.checkMutants(l, dir, env); err != nil {
+		return err
+	}
+	return r.checkListing(l, dir, env)
 }
 
 // write writes content to path, making its dir.

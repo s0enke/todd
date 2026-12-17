@@ -7,7 +7,17 @@
 # mutation fact about the lines the step changed, in the tree after it,
 # checked by each adapter's contract suite with its real mutation, #922:
 # survived, at least one of their mutants survives all tests; detected,
-# they have one and each is detected; no mutant fails both).
+# they have one and each is detected; no mutant fails both), optional reach
+# and built (the dependency listing's facts about the tree after the step,
+# checked by each adapter's contract suite that gives them, #1409; one
+# without them skips the field). reach maps a package dir to the dirs its
+# tests link, the package's own dir included, each relative to the root,
+# as an exact set: #1389's narrowed detection-map key covers those dirs,
+# so a missed one leaves a stale key. built says whether the adapter's
+# production-file listing names the step's file: only such a file outside
+# a package's reach may be left out of that key, and an unlisted file (a
+# test file, a build-ignored file a test sources) stays in it. A test file
+# is never built here; the test side is #1410's BuiltTestFiles.
 
 # Amber from broken code (ADR 0009): a test may call code that does not
 # exist yet; every edit that does not end green is allowed, and red still
@@ -35,6 +45,14 @@ amber/stub-passes:
     - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: stub returns the expected value, expect: deny, cause: amber-passes, after: amber/compile-error}
     - {kind: edit, does: stub returns another literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+
+amber/new-package:
+  intent: start a package in a new dir test-first; its tests link its own dir only, and the build compiles its new file (#1409)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: test in a new dir calls a missing function, expect: allow, cause: amber, after: amber/compile-error, reach: {geo: [geo]}, built: false}
+    - {kind: edit, does: new file in that dir with a stub that returns a literal, expect: allow, cause: amber, after: red, reach: {.: [.], geo: [geo]}, built: true}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
 
 amber/broken-test-edit:
@@ -211,7 +229,7 @@ red/outside-in:
   intent: while the outer test is red, an inner test in another package may change without loss, not weaken
   languages: [go, toy]
   steps:
-    - {kind: edit, does: add an outer test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add an outer test that fails on an assertion, expect: allow, cause: red, after: red, reach: {.: [., geo], geo: [geo]}, built: false}
     - {kind: edit, does: reword the inner test's failure message, expect: allow, cause: red, after: red}
     - {kind: edit, does: replace the inner test's check with a bare call, expect: deny, cause: test-weakened, after: red}
 
