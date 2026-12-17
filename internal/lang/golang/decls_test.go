@@ -135,6 +135,9 @@ type g int// tail
 	}
 
 	got, err := Go{}.Decls(src)
+	for i := range got {
+		got[i].Kind, got[i].Lines = "", [2]int{} // TestDeclKindsAndLines pins those
+	}
 
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %+v (err %v), want %+v", got, err, want)

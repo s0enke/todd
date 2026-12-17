@@ -109,8 +109,12 @@ type Parsed struct {
 	Stmts    map[int]int // as StatementLines
 }
 
-// Decl is one declaration of a test file's code but its tests (Q90).
+// Decl is one declaration of a test file's code but its tests (Q90), or of
+// a production file (#720). Kind and Lines say what and where it is; two
+// declarations compare by the rest, so a moved one is unchanged (#1441).
 type Decl struct {
+	Kind      string `json:",omitempty"` // const, var, type, func, import or directive; "" for the package clause and a free comment
+	Lines     [2]int // the first and last line of Source in its file
 	Source    string
 	Removable bool   // gone, it cannot change other tests' outcome
 	Addable   bool   // new, it cannot either, if an import links nothing new (Q95)
