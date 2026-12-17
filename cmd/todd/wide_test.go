@@ -35,6 +35,10 @@ func TestWideHint(t *testing.T) {
 			"todd: this check reran 3239 tests: declarations changed since the last green (by_dir: 3227 tests), and every check reruns them until the tree is green again. Reach green next to stop it."},
 		{"on green", judge.Verdict{Verdict: "allow", Cause: "refactor", After: "green"}, mapLine, true, ""},
 		{"a full build", red, `{"msg":"coverage map","cached":"full","units":3290,"total":3290}` + "\n", true, ""},
+		{"another line with units", red, mapLine + `{"msg":"tests","cached":"stale","units":5}` + "\n", true,
+			"todd: this check reran 3239 tests: declarations changed since the last green (by_dir: 3227 tests), and every check reruns them until the tree is green again. Reach green next to stop it."},
+		{"a full build after", red, mapLine + `{"msg":"coverage map","cached":"full","units":3290,"total":3290,"by_func":3290}` + "\n", true,
+			"todd: this check reran 3239 tests: declarations changed since the last green (by_dir: 3227 tests), and every check reruns them until the tree is green again. Reach green next to stop it."},
 		{"no map run", red, `{"msg":"tool run","ms":5}` + "\n", true, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

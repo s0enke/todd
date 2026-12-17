@@ -35,7 +35,7 @@ func wideHint(v judge.Verdict, log []byte, first func() bool) string {
 		if d.Decode(&rec) != nil {
 			break // a torn line ends what can be read
 		}
-		if _, ok := rec["units"]; ok {
+		if rec["msg"] == "coverage map" && rec["cached"] == "stale" {
 			run = rec
 		}
 	}
