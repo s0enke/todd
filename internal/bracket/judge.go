@@ -25,7 +25,7 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 	case len(c.Changes) == 0 || c.RefsMoved:
 		return ""
 	case last == nil:
-		return putBack(c, "no last green yet: make the first green step with Edit/Write")
+		return "bash-put-back: " + putBack(c, "no last green yet: make the first green step with Edit/Write")
 	}
 	green, err := greenBefore(c, last, root, code, before)
 	switch {
@@ -34,7 +34,7 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 	case green:
 		return ""
 	}
-	return putBack(c, "code changes on a tree that isn't green go through Edit/Write, so each step is judged")
+	return "bash-put-back: " + putBack(c, "code changes on a tree that isn't green go through Edit/Write, so each step is judged")
 }
 
 // greenBefore says whether no code file differed from last before call c.
