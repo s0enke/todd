@@ -241,19 +241,29 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 // const through standing lines (by_decl, Q115), its package run whole
 // (whole_pkgs, one entry each).
 func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
-	stale, by, _, all = staleIn(c, now, root, standing)
+	return StaleWith(c, now, root, standing, nil)
+}
+
+// StaleWith is StaleBy with conversions, the lines where a value of a
+// type containing one declared on the asked lines becomes an interface
+// (#1443): a changed type makes stale the units covering its uses
+// (by_decl) and those lines (by_conv). With no conversion answer its
+// package re-runs as before (Q66).
+func StaleWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, all bool) {
+	stale, by, _, all = staleIn(c, now, root, standing, conversions)
 	return stale, by, all
 }
 
-// staleIn is StaleBy with the package dirs changed in a way the map
+// staleIn is StaleWith with the package dirs changed in a way the map
 // cannot answer (ADR 0007, Q66): those changed outside function bodies,
-// and those whose changed consts got no standing answer.
-func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
-	whole, dirs, changed, tests, consts, all := changes(c, now)
+// and those whose changed consts or types got no answer.
+func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
+	whole, dirs, changed, tests, consts, types, all := changes(c, now)
 	if all || c.Tree.Toolchain != now.Toolchain {
 		return nil, nil, nil, true
 	}
 	users := constUsers(c, now, consts, standing, dirs)
+	typed, converts := typeUsers(c, now, types, standing, conversions, dirs)
 	by = map[string]int{}
 	seen := map[lang.UnitID]bool{}
 	add := func(u lang.Unit, cause string) {
@@ -294,8 +304,11 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			add(u, "by_unseen")
 		}
 	}
-	for _, u := range users {
+	for _, u := range append(users, typed...) {
 		add(u, "by_decl")
+	}
+	for _, u := range converts {
+		add(u, "by_conv")
 	}
 	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
 	for p := range now.Files {
@@ -345,6 +358,48 @@ func constUsers(c Cache, now Tree, consts map[string][]lang.Line, standing func(
 		}
 	}
 	return users
+}
+
+// typeUsers are the units of c's map covering the lines that use the
+// changed types, by dir (Q115), and those covering the lines where a value
+// of a type containing one becomes an interface, through conversions
+// (#1443); with no answer of either, none, and their dirs go to dirs: their
+// packages re-run as before (Q66). Neither is asked when no type changed:
+// a call runs a helper.
+func typeUsers(c Cache, now Tree, types map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), dirs map[string]bool) (uses, converts []lang.Unit) {
+	var lines []lang.Line
+	for _, dir := range slices.Sorted(maps.Keys(types)) {
+		lines = append(lines, types[dir]...)
+	}
+	if len(lines) == 0 {
+		return nil, nil
+	}
+	m := Moved(c.Map, c.Tree, now)
+	at, err := convertedAt(lines, conversions)
+	if err == nil {
+		uses, err = usersOf(m, lines, standing)
+	}
+	if err != nil {
+		for dir := range types {
+			dirs[dir] = true
+		}
+		return nil, nil
+	}
+	x := indexOf(m.Units)
+	for _, l := range at {
+		converts = append(converts, x.covering(l.File, l.Line)...)
+	}
+	return uses, converts
+}
+
+// convertedAt are the lines, in now, where a value of a type containing a
+// type declared on lines becomes an interface; no conversion answer is an
+// error.
+func convertedAt(lines []lang.Line, conversions func([]lang.Line) ([]lang.Line, error)) ([]lang.Line, error) {
+	if conversions == nil {
+		return nil, errors.New("no conversion answer")
+	}
+	return conversions(lines)
 }
 
 // usersOf are the units of m covering lines through the lines and tests
@@ -401,9 +456,9 @@ func unseenChanged(was, now Tree, p string) func(line int) bool {
 // changes compares the tree of c with now: the packages to re-run whole,
 // the package dirs changed outside function bodies, the changed bodies
 // (in the cached tree's lines), the changed tests by package and name,
-// and by dir the lines (in now) of the consts changed in a dir whose
-// other declarations did not (Q115); all: rebuild the map.
-func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts map[string][]lang.Line, all bool) {
+// and by dir the lines (in now) of the consts and of the types changed in
+// a dir whose other declarations did not (Q115); all: rebuild the map.
+func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts, types map[string][]lang.Line, all bool) {
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -411,7 +466,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	for p := range c.Tree.Files {
 		paths[p] = true
 	}
-	whole, dirs, tests, consts = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}, map[string][]lang.Line{}
+	whole, dirs, tests, consts, types = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}, map[string][]lang.Line{}, map[string][]lang.Line{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		old, inOld := c.Tree.Files[p]
 		h, inNow := now.Files[p]
@@ -427,14 +482,14 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		case !ok && !ok2:
 			pkg, found := PackageOf(c.Map.Packages, p)
 			if !found {
-				return nil, nil, nil, nil, nil, true
+				return nil, nil, nil, nil, nil, nil, true
 			}
 			testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
 				if !found {
-					return nil, nil, nil, nil, nil, true
+					return nil, nil, nil, nil, nil, nil, true
 				}
 				whole[pkg] = true
 			} else if now.Decls[p] != nil && !addedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
@@ -443,10 +498,10 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		case !ok2: // a production file gone
 			dirs[path.Dir(p)] = true
 		default:
-			changed = shapeChanges(c, p, now, was, is, dirs, whole, consts, changed)
+			changed = shapeChanges(c, p, now, was, is, dirs, whole, consts, types, changed)
 		}
 	}
-	return whole, dirs, changed, tests, consts, false
+	return whole, dirs, changed, tests, consts, types, false
 }
 
 // testFileChanges adds to tests or whole what the change of the test file
@@ -473,14 +528,14 @@ func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld 
 	}
 }
 
-// shapeChanges adds to dirs, whole, consts and changed what the change of
-// the production file p from was to is changes.
-func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, consts map[string][]lang.Line, changed []lang.Block) []lang.Block {
+// shapeChanges adds to dirs, whole, consts, types and changed what the
+// change of the production file p from was to is changes.
+func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, consts, types map[string][]lang.Line, changed []lang.Block) []lang.Block {
 	adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
 	if was.Skeleton != is.Skeleton && !adds {
 		// a map or an adapter without declarations can't tell
-		if lines, ok := constsChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
-			consts[path.Dir(p)] = lines // only the units covering them re-run (Q115)
+		if cl, tl, ok := constsChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
+			consts[path.Dir(p)], types[path.Dir(p)] = cl, tl // only the units covering them re-run (Q115)
 		} else {
 			skeletonChanged(c, p, now, is, dirs, whole)
 		}
@@ -586,13 +641,15 @@ func Gone(c Cache, now Tree) []lang.Unit {
 // Fallback names the packages of now whose change the map of c cannot
 // answer: outside functions, a new implicit function, a production file gone
 // (ADR 0007, Q66), but not a file that only grew addable code (#764).
-// Their importers' tests are affected. A changed const counts: without a
-// standing answer nothing tells who uses it (Q115).
+// Their importers' tests are affected. A changed const or type counts:
+// without a standing answer nothing tells who uses it (Q115).
 func Fallback(c Cache, now Tree) []string {
-	_, dirs, _, _, consts, _ := changes(c, now)
-	for dir, lines := range consts {
-		if len(lines) > 0 {
-			dirs[dir] = true
+	_, dirs, _, _, consts, types, _ := changes(c, now)
+	for _, changed := range []map[string][]lang.Line{consts, types} {
+		for dir, lines := range changed {
+			if len(lines) > 0 {
+				dirs[dir] = true
+			}
 		}
 	}
 	return packagesIn(c.Map.Packages, dirs)
@@ -662,7 +719,7 @@ func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) 
 		return nil
 	}
 	c.Map = Forget(c.Map, Gone(c, now))
-	stale, _, dirs, all := staleIn(c, now, root, standing)
+	stale, _, dirs, all := staleIn(c, now, root, standing, nil)
 	if all {
 		return nil
 	}
