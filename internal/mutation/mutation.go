@@ -468,7 +468,9 @@ func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runne
 	}
 	h := po.PassOneFor(por)
 	start := time.Now()
+	runner.Alone.RLock() // a rerun alone of another package keeps this one out (#1427)
 	b, problem = Report(l, h, c, root, pkg, files, funcs)
+	runner.Alone.RUnlock()
 	ms := time.Since(start).Milliseconds()
 	if problem == "" {
 		logPassOneStats(po, b, c, pkg, ms)
