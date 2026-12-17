@@ -727,7 +727,9 @@ func resolvedWith(l, mutator lang.Language, c runner.Config, root, pkg string, f
 		reruns = map[string][]byte{}
 	}
 	var problem string
-	alone(c, func() { problem = rerunAlone(l, mutator, c, root, pkg, files, funcs, ms, argv, report, pre, reruns) })
+	if len(ms) > 0 { // nothing to rerun keeps the package's slot (#1427)
+		alone(c, func() { problem = rerunAlone(l, mutator, c, root, pkg, files, funcs, ms, argv, report, pre, reruns) })
+	}
 	if problem != "" {
 		return nil, problem
 	}
