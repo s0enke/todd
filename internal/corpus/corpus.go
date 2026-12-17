@@ -32,6 +32,12 @@ type Step struct {
 	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151), or none for an allow that ran nothing (#1410); default: After
 	Pending string // ticket whose rule the step waits for, e.g. "#44"
 	Mutants Mutants // the mutation fact about the lines the step changed (#922)
+	// Reach is the listing's fact about the tree after the step (#1409):
+	// for each package dir it names, the dirs its tests link.
+	Reach map[string][]string
+	// Built says whether the listing's build compiles the step's file in
+	// the tree after it (#1409); nil: none to check.
+	Built *bool
 }
 
 // Mutants is a step's mutation fact about the lines it changed, in the tree
