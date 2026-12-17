@@ -414,7 +414,9 @@ func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, a
 
 // cpuOf runs bin in dir under the wall limit and reads its CPU time (user +
 // sys, from the kernel's rusage) in ms (#1047). Only a run that exits 0
-// gives a measure.
+// gives a measure. The rusage wait4 returns includes the children the binary
+// reaped, while ulimit -t counts each process alone, so the measure is never
+// below what the limit counts: the safe direction.
 func cpuOf(dir string, limit time.Duration, bin string, args ...string) (ms int64, ok bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
