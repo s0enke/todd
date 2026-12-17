@@ -13,9 +13,10 @@
 # without them skips the field). reach maps a package dir to the dirs its
 # tests link, the package's own dir included, each relative to the root,
 # as an exact set: #1389's narrowed detection-map key covers those dirs,
-# so a missed one leaves a stale key. built says whether the build
-# compiles the step's file: an edit to a file outside the build can't
-# change any test's binary.
+# so a missed one leaves a stale key. built says whether the production
+# build compiles the step's file: an edit to a file outside the build
+# can't change any test's binary. A test file is never built here; the
+# test side is #1410's BuiltTestFiles.
 
 # Amber from broken code (ADR 0009): a test may call code that does not
 # exist yet; every edit that does not end green is allowed, and red still
