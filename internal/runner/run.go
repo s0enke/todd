@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/semaphore"
+
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
@@ -52,6 +54,10 @@ type Config struct {
 	// Confirm: a confirmation run of a lost mutant (Q89, #549). It takes no
 	// stored run and runs alone; its result replaces the stored one.
 	Confirm bool
+	// Slots are pass one's package slots (#1427): each package of a
+	// parallel pass one holds one, and a rerun alone holds them all; nil
+	// outside one. Never Acquire while holding: release first.
+	Slots *semaphore.Weighted
 	// handed, if not nil, keeps the limit each package's go test call got
 	// in a units run (#522), for its package time line.
 	handed map[string]time.Duration

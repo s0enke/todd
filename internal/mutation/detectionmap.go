@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"os"
@@ -8,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
@@ -39,10 +42,11 @@ type detection struct {
 // keeps them. The whole package, an adapter without test ids or a test
 // file of the package that does not parse runs as PassOneBy, as does a
 // package whose choice runs no test (#1236): nothing runs to store. The
-// packages run one at a time, in package order (Q106: at once, mutago's
-// baselines failed and a survivor flipped).
+// packages run in pass one's slots (#1427), their mutants kept in package
+// order.
 func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return passOneMappedOf(targets, l, c, root, mutated, mappedRuns{
+	c, slots := slotsOf(l, c)
+	return passOneMappedIn(targets, l, slots, c, root, mutated, mappedRuns{
 		none:  s.choosesNone,
 		reach: s.reachDirs,
 		built: s.f.Built,
@@ -77,15 +81,18 @@ type mappedRuns struct {
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
 
-// passOneMappedOf is PassOneMappedBy with r's runs of each package.
-func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
+// passOneMappedIn is PassOneMappedBy with r's runs of each package, each
+// run in one of slots (#1427).
+func passOneMappedIn(targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(c).Production(test)
 	production := maps.Clone(mutated)
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
-	var left []lang.Mutant
-	for _, pkg := range slices.Sorted(maps.Keys(targets)) {
+	pkgs := slices.Sorted(maps.Keys(targets))
+	mores, problems := make([][]lang.Mutant, len(pkgs)), make([]string, len(pkgs))
+	packagesIn(slots, len(pkgs), func(i int) {
+		pkg := pkgs[i]
 		t := targets[pkg]
 		names := t.Funcs
 		if t.Whole {
@@ -98,8 +105,6 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 		if mapped {
 			ids, mapped = testIDs(l, ider, root, pkg, mutated)
 		}
-		var more []lang.Mutant
-		var problem string
 		if mapped {
 			pc, pp := oc, production
 			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too
@@ -107,16 +112,74 @@ func passOneMappedOf(targets map[string]cycle.Target, l lang.Language, c runner.
 				pc, pp = oc.Production(out), maps.Clone(production)
 				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
 			}
-			more, problem = r.mapped(pc, pkg, names, ids, pp)
+			mores[i], problems[i] = r.mapped(pc, pkg, names, ids, pp)
 		} else {
-			more, problem = r.plain(pkg, t)
+			mores[i], problems[i] = r.plain(pkg, t)
 		}
-		if problem != "" {
-			return nil, problem
+	})
+	var left []lang.Mutant
+	for i := range pkgs {
+		if problems[i] != "" {
+			return nil, problems[i]
 		}
-		left = append(left, more...)
+		left = append(left, mores[i]...)
 	}
 	return left, ""
+}
+
+// passOnePackages is how many packages pass one runs at once (#1427). Not
+// GOMAXPROCS: each Go helper already runs one mutant per core, so 12
+// packages on 12 cores would stretch a CPU-bound mutant's wall time about
+// 12× (#1047's spike: 3.1× at 12 runs on 12 cores), past its 4× wall
+// limit long before its CPU limit, and cost it a rerun alone. With two,
+// one package builds or type-checks while the other runs its mutants.
+// Raise it only once the metrics show the wall-timeout reruns stay rare.
+const passOnePackages = 2
+
+// slotsOf is c carrying pass one's package slots for l, and the slots its
+// packages take (#1427): passOnePackages new ones for a lang.Resolver,
+// whose wall timeouts rerun alone; none for another adapter, whose packages
+// run one at a time (Q106). A pass one inside another's package (c.Slots
+// set) runs in that package's slot and takes none: the slots' queue would
+// deadlock it behind a rerun alone waiting for that very slot.
+func slotsOf(l lang.Language, c runner.Config) (runner.Config, *semaphore.Weighted) {
+	if c.Slots != nil {
+		return c, nil
+	}
+	if _, ok := l.(lang.Resolver); ok {
+		c.Slots = semaphore.NewWeighted(passOnePackages)
+	}
+	return c, c.Slots
+}
+
+// packagesIn calls run(0..n-1), one per package of pass one: each holding
+// one of slots while it runs, or one at a time without slots (#1427).
+func packagesIn(slots *semaphore.Weighted, n int, run func(i int)) {
+	if slots == nil {
+		runner.Parallel(n, 1, run)
+		return
+	}
+	runner.Parallel(n, n, func(i int) {
+		_ = slots.Acquire(context.Background(), 1) // no cancel: never fails
+		defer slots.Release(1)
+		run(i)
+	})
+}
+
+// alone runs f, a rerun alone of a package of pass one under c, under
+// Q77's lock and, in a parallel pass one, with no other package running
+// (#1427): the package gives up its slot, waits for every slot and keeps
+// one again after f. It never takes the slots while it holds one, which
+// would wait for itself.
+func alone(c runner.Config, f func()) {
+	if c.Slots != nil {
+		c.Slots.Release(1)
+		_ = c.Slots.Acquire(context.Background(), passOnePackages) // no cancel: never fails
+		defer c.Slots.Release(passOnePackages - 1)
+	}
+	runner.Alone.Lock()
+	defer runner.Alone.Unlock()
+	f()
 }
 
 // vendored says whether path is in l's vendor folder (VendorOf): a

@@ -25,6 +25,7 @@ type PassOneRun struct {
 	CPULimit time.Duration
 	Mutants  []PassOneMutant
 	Mutated  map[string]string
+	Reruns   string // "": the helper reruns a wall timeout alone itself; "defer": todd does, after every package; "alone": this run is that rerun (#1427)
 }
 
 // PassOneMutant is a mutant of a pass-one run with the tests it runs against
@@ -73,6 +74,7 @@ type PassOneStats struct {
 	TypeCheckMs             int64
 	TypeCheckProblem        string
 	OwnBuildMutants         []PassOneOwnBuild
+	TimedOut                []Mutant // a deferring run's wall timeouts, for todd's rerun alone (#1427)
 }
 
 // PassOneOwnBuild names a mutant that fell back to a build of its own

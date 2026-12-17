@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/semaphore"
+
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -470,9 +472,13 @@ func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runne
 	start := time.Now()
 	b, problem = Report(l, h, c, root, pkg, files, funcs)
 	ms := time.Since(start).Milliseconds()
+	var done map[string][]byte
 	if problem == "" {
-		logPassOneStats(po, b, c, pkg, ms)
-		b, problem = resolved(l, mutator, c, root, pkg, files, funcs, b, pre)
+		s := logPassOneStats(po, b, c, pkg, ms)
+		done, problem = timedOutAlone(l, po, c, root, pkg, files, funcs, por, s.TimedOut)
+	}
+	if problem == "" {
+		b, problem = resolvedWith(l, mutator, c, root, pkg, files, funcs, b, pre, done)
 	}
 	if problem != "" {
 		return nil, nil, problem
@@ -486,6 +492,9 @@ func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runne
 func helperRunOf(l lang.Language, c runner.Config, root, pkg string, files map[string]string, pre, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
 	t0, _, _ := l.(lang.Preparer).Times(pre) // the tests' timed run, as planned's base (#1075)
 	por := lang.PassOneRun{Listing: listingBytes, Checked: true, Limit: runner.Limit(t0)}
+	if c.Slots != nil { // other packages run beside it: todd reruns its timeouts alone (#1427)
+		por.Reruns = "defer"
+	}
 	if pl.selected {
 		por.Tests, por.Limit, por.CPULimit = pl.tests, pl.limit, pl.cpu
 	}
@@ -659,6 +668,51 @@ func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files m
 // (#754), when l is a lang.Resolver. A report that does not read stays b:
 // Parse names it.
 func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte) ([]byte, string) {
+	return resolvedWith(l, mutator, c, root, pkg, files, funcs, b, pre, nil)
+}
+
+// timedOutAlone reruns a deferring helper's timed-out mutants ms of run por
+// in one helper run of their own, alone (#1427): their reports by id, for
+// resolvedWith. None: no run.
+func timedOutAlone(l lang.Language, po lang.PassOner, c runner.Config, root, pkg string, files map[string]string, funcs []string, por lang.PassOneRun, ms []lang.Mutant) (map[string][]byte, string) {
+	if len(ms) == 0 {
+		return nil, ""
+	}
+	var b []byte
+	var problem string
+	alone(c, func() { b, problem = Report(l, po.PassOneFor(aloneRun(por, ms)), c, root, pkg, files, funcs) })
+	if problem != "" {
+		return nil, problem
+	}
+	done := map[string][]byte{}
+	for _, m := range ms {
+		done[m.ID] = b
+	}
+	return done, ""
+}
+
+// aloneRun is por's run of only its mutants ms, alone (#1427): each against
+// its own tests at its own limits where por planned it, else at por's.
+func aloneRun(por lang.PassOneRun, ms []lang.Mutant) lang.PassOneRun {
+	own := map[string]lang.PassOneMutant{}
+	for _, pm := range por.Mutants {
+		own[pm.Mutant.ID] = pm
+	}
+	run := por
+	run.Listing, run.Mutants, run.Reruns = nil, nil, "alone"
+	for _, m := range ms {
+		pm, ok := own[m.ID]
+		if !ok {
+			pm = lang.PassOneMutant{Mutant: m, Tests: por.Tests}
+		}
+		run.Mutants = append(run.Mutants, pm)
+	}
+	return run
+}
+
+// resolvedWith is resolved with done, the reports of reruns made already
+// by mutant id: the helper's rerun alone of its timed-out mutants (#1427).
+func resolvedWith(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte, done map[string][]byte) ([]byte, string) {
 	r, ok := l.(lang.Resolver)
 	if !ok {
 		return b, ""
@@ -668,13 +722,31 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 		return b, ""
 	}
 	argv, report := mutator.Mutation(pkg, funcs)
-	reruns := map[string][]byte{}
-	runner.Alone.Lock()
-	defer runner.Alone.Unlock()
+	reruns := maps.Clone(done)
+	if reruns == nil {
+		reruns = map[string][]byte{}
+	}
+	var problem string
+	if len(ms) > 0 { // nothing to rerun keeps the package's slot (#1427)
+		alone(c, func() { problem = rerunAlone(l, mutator, c, root, pkg, files, funcs, ms, argv, report, pre, reruns) })
+	}
+	if problem != "" {
+		return nil, problem
+	}
+	out, err := r.Resolve(b, reruns)
+	if err != nil {
+		return nil, "todd could not resolve the unconfirmed mutants (" + err.Error() + ")"
+	}
+	return out, ""
+}
+
+// rerunAlone reruns each of ms, mutator's run argv writing report, into
+// reruns by id (#754).
+func rerunAlone(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, ms []lang.Mutant, argv []string, report string, pre []byte, reruns map[string][]byte) string {
 	for _, m := range ms {
 		rb, problem := Report(l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Prepared: pre}), report}, c, root, pkg, files, funcs)
 		if problem != "" {
-			return nil, problem
+			return problem
 		}
 		reruns[m.ID] = rb
 		isM := func(x lang.Mutant) bool { return x.ID == m.ID }
@@ -683,11 +755,7 @@ func resolved(l, mutator lang.Language, c runner.Config, root, pkg string, files
 		s, k := slices.ContainsFunc(survived, isM), slices.ContainsFunc(killed, isM)
 		c.LogLine("pass 1 rerun", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "detected", !s, "timed out", !s && !k)
 	}
-	out, err := r.Resolve(b, reruns)
-	if err != nil {
-		return nil, "todd could not resolve the unconfirmed mutants (" + err.Error() + ")"
-	}
-	return out, ""
+	return ""
 }
 
 // logPassOne logs each mutant of a fresh pass-one report b of a
@@ -778,7 +846,8 @@ func PassTwo(left []lang.Mutant, l lang.Language, c runner.Config, root string, 
 // none: its mutants are listed with s's language's listing, and all
 // survive (#1236).
 func PassOneBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return passOneOf(targets, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
+	c, slots := slotsOf(l, c)
+	return passOneIn(targets, slots, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
 		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
 		if !s.choosesNone(pkg, names) {
 			return SetBy(l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
@@ -807,20 +876,25 @@ func (s Selection) listing(l lang.Language) lang.Language {
 	return listing{l}
 }
 
-// passOneOf is PassOneBy with set's mutants of each package's functions
-// (nil: every function).
-func passOneOf(targets map[string]cycle.Target, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
-	var left []lang.Mutant
-	for pkg, t := range targets {
+// passOneIn is PassOneBy with set's mutants of each package's functions
+// (nil: every function), each package run in one of slots (#1427).
+func passOneIn(targets map[string]cycle.Target, slots *semaphore.Weighted, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
+	pkgs := slices.Sorted(maps.Keys(targets))
+	sets, problems := make([]map[lang.Mutant]bool, len(pkgs)), make([]string, len(pkgs))
+	packagesIn(slots, len(pkgs), func(i int) {
+		t := targets[pkgs[i]]
 		names := t.Funcs
 		if t.Whole {
 			names = nil
 		}
-		set, problem := set(pkg, names)
-		if problem != "" {
-			return nil, problem
+		sets[i], problems[i] = set(pkgs[i], names)
+	})
+	var left []lang.Mutant
+	for i := range pkgs {
+		if problems[i] != "" {
+			return nil, problems[i]
 		}
-		for m := range set {
+		for m := range sets[i] {
 			if keep(m) {
 				left = append(left, m)
 			}
