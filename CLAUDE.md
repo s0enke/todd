@@ -23,6 +23,7 @@
   few. Outside-in (corpus, plumbing, e2e) is fine for a new path through the
   integration: one wiring test for that path, then its logic as unit tests
   below it. A deterministic gate is to replace this rule later (#608).
+- Writing a test: pick its kind from [CONTRIBUTING.md#test-kinds](CONTRIBUTING.md#test-kinds).
 - **A new test gets its own fakes.** Don't change a fake or helper that
   passing tests use in the same edit as a new test: the edit then counts as
   changing those tests (Q71, mutants in every package) instead of a pure add
@@ -53,7 +54,7 @@
   of its new code for pass 2: the allow hint lists the mutants that needed
   pass 2. If one is yours, add a unit test in its own package that kills it in
   pass 1 before the next step.
-- Glossary: CONTEXT.md. Decisions: docs/decisions.md.
+- Glossary: GLOSSARY.md. Decisions: docs/decisions.md.
 - Commits: the human is the sole author. No `Co-Authored-By`, `Claude-Session`
   or "Generated with Claude Code" lines.
 
@@ -69,4 +70,4 @@ The five default labels (needs-triage, needs-info, ready-for-agent, ready-for-hu
 
 ### Domain docs
 
-Single-context: glossary in `CONTEXT.md`, ADRs in `docs/adr/`, decision index in `docs/decisions.md`. See `docs/agents/domain.md`.
+Single-context: glossary in `GLOSSARY.md`, ADRs in `docs/adr/`, decision index in `docs/decisions.md`. See `docs/agents/domain.md`.

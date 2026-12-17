@@ -105,7 +105,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): setup, daily work under todd's own guard
 
 CI runs `make check` (lint, govulncheck, the Go suite and the PHP corpus) on GitHub-hosted runners, for every pull request and every push to `main`.
 
-- **Terms:** [CONTEXT.md](CONTEXT.md).
+- **Terms:** [GLOSSARY.md](GLOSSARY.md).
 - **Design decisions:** [docs/adr/](docs/adr/) and [docs/decisions.md](docs/decisions.md).
 - **Measurements and prior-art notes:** [research/](research/).
 

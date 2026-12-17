@@ -6,7 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// A mutant is detected when a run with it in place is not green (CONTEXT.md:
+// A mutant is detected when a run with it in place is not green (GLOSSARY.md:
 // the tests fail or time out), unless no test ran in it (#707).
 func TestDetected(t *testing.T) {
 	for _, c := range []struct {
