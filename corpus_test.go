@@ -184,7 +184,7 @@ func replay(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture, n i
 	t.Helper()
 	for j := range n {
 		content := applyChange(t, dir, fx.Steps[j])
-		if sc.Steps[j].Expect == "allow" {
+		if sc.Steps[j].Expect == "allow" || sc.Steps[j].Kind == "outside" {
 			write(t, filepath.Join(dir, fx.Steps[j].File), content)
 		}
 	}
@@ -211,6 +211,10 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 	recordGreenBase(t, l, language, dir, fx)
 
 	for i, step := range sc.Steps {
+		if step.Kind == "outside" { // SPIKE: lands with no check (Q86)
+			write(t, filepath.Join(dir, fx.Steps[i].File), applyChange(t, dir, fx.Steps[i]))
+			continue
+		}
 		if step.Kind != "edit" {
 			t.Fatalf("step %d: kind %q not supported yet (#8)", i+1, step.Kind)
 		}

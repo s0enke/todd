@@ -888,3 +888,14 @@ resolved/back-past-last-green:
     - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
     - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
     - {kind: edit, does: replace both checks with a bare call, expect: deny, cause: test-passes, after: red}
+
+# SPIKE (#1388 grilling): a change no check saw (an editor, git, a Bash
+# write) is judged by the next edit's check (Q86, ADR 0011).
+
+outside/stub-written-outside:
+  intent: a stub written outside todd is judged at the next edit; red still comes before green
+  languages: [toy]
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: outside, does: a Bash write adds a stub that returns a literal}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}

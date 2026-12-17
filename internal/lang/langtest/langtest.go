@@ -50,6 +50,10 @@ func Rows(language string, ids []string) ([]Row, error) {
 		var changes []corpus.Change
 		for i, step := range catalogue[id].Steps {
 			before := slices.Clone(changes)
+			if step.Kind == "outside" { // SPIKE: lands, no row: nothing judged it
+				changes = append(changes, fx.Steps[i])
+				continue
+			}
 			if step.Expect == "allow" {
 				changes = append(changes, fx.Steps[i])
 			}

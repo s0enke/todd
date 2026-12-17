@@ -24,7 +24,7 @@ type Scenario struct {
 
 // Step is one step of a scenario and what todd says to it.
 type Step struct {
-	Kind    string // edit; commit and stop come with #8
+	Kind    string // edit, or outside (SPIKE): a change applied with no check, as an editor, git or a Bash write makes it; the next edit's check sees it (Q86). commit and stop come with #8
 	Does    string
 	Expect  string // allow or deny
 	Cause   string
