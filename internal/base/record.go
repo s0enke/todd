@@ -30,7 +30,8 @@ func Load(root string) (Record, bool) {
 }
 
 // Save writes r as the record of the project at root. T0 goes: a record
-// lost later is a first run again (ADR 0011).
+// lost later is a first run again (ADR 0011). The wide rerun mark goes
+// too: a new red phase starts (#1447).
 func Save(root string, r Record) error {
 	covcache.Remove(root, t0File)
 	covcache.Remove(root, wideFile)
