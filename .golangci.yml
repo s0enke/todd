@@ -8,7 +8,7 @@ linters:
     - dupl
     - gocognit
     - gocyclo
-  # Ports & adapters (CONTEXT.md: Port, Language adapter; #1134): every
+  # Ports & adapters (GLOSSARY.md: Port, Language adapter; #1134): every
   # package under the Port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Port and packages under it, and only
   # cmd/todd wires an adapter in. Tests are exempt.

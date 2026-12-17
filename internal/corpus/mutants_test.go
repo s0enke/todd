@@ -6,7 +6,7 @@ import (
 )
 
 // A step may state its mutation fact about the lines it changed (#922):
-// survived or detected (CONTEXT.md's word). Any other value is an error,
+// survived or detected (GLOSSARY.md's word). Any other value is an error,
 // so a typo never passes as a check that checks nothing; without the field
 // there is none.
 func TestCatalogueMutants(t *testing.T) {

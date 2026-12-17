@@ -47,6 +47,38 @@ it from red to green. Three shapes need care:
   tests, all []string`), first split it onto its own line in a refactor on
   green (#1236).
 
+## Test kinds
+
+Each kind pins one class of bug. The rows of
+[docs/decisions.md](docs/decisions.md) named in the last column say why.
+
+| kind | what it pins | how it runs | where | Q |
+|---|---|---|---|---|
+| e2e | hook and CLI wiring | the todd binary, hook JSON in and out | `e2e*_test.go` | Q70 |
+| plumbing | `check`'s wiring, one test per path | in-process `check.Check` on toy | `plumbing_test.go` | Q70 |
+| scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | `corpus_test.go` | Q100, Q127 |
+| property | stored state against a from-scratch run, random edit sequences | in-process on toy, from the catalogue | `property_test.go`, planned (#1388) | Q129 (planned) |
+| contract | a language adapter's facts per catalogue step | real Go or PHP tools, per step | `internal/lang/langtest`, called from each adapter's package | Q100, Q128 |
+| unit | one package's logic | fakes, no tools | the package of the code it pins | Q70 |
+
+Which kind pins which bug:
+
+- A user saw a wrong verdict (a false allow, a false block, or a todd error
+  that blocked a legitimate step): a catalogue scenario of the user's edit
+  sequence, plus unit tests with fakes for the cause. Both fail before the
+  fix. The scenario's steps also run in each adapter's contract suite; a fact
+  the row doesn't compare yet gets a field first (Q127).
+- An adapter gives a wrong fact (test result, mutants, reach, the build
+  listing): a contract row field, plus a unit test in the adapter (Q128).
+- `check` takes a new path through the integration: one plumbing test for
+  that path, its logic as unit tests below it.
+- The hook or CLI passes or prints the wrong thing (JSON shape, exec prefix,
+  exit code): one e2e test per entrypoint and verdict category (Q70).
+- Stored state (last green, caches) drifts from what a from-scratch run
+  gives: the property test, once #1388 lands. A sequence it finds becomes a
+  scenario once shrunk (Q127).
+- Everything else: a unit test in the package of the code it pins.
+
 ## When todd blocks you
 
 - First check the reason: it says what todd saw (no failing test, amber cause,
@@ -54,10 +86,7 @@ it from red to green. Three shapes need care:
 - If the block is wrong (a legitimate TDD step was denied), file an issue with
   the label `false-block`: the edit (tool + file), the tree state, todd's
   reason, and why it is wrong.
-- Fixing a verdict bug a user saw (Q127): the red test is a catalogue
-  scenario of the user's edit sequence (toy checks the verdict, each
-  adapter's contract suite its facts; a fact the row lacks gets a field
-  first), plus unit tests with fakes for the cause. Both fail before the fix.
+- Fixing a verdict bug a user saw: see [Test kinds](#test-kinds) (Q127).
 - To keep working: put `"disableAllHooks": true` in your (gitignored)
   `.claude/settings.local.json` and restart Claude; remove it once fixed.
 

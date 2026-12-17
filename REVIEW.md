@@ -7,7 +7,7 @@ no surviving mutant on the changed lines ([CONTRIBUTING.md](CONTRIBUTING.md)).
 Spend the review on what the guard can't see.
 
 Read before judging a design: [CLAUDE.md](CLAUDE.md) (working rules),
-[CONTEXT.md](CONTEXT.md) (terms: last green, dirty test, amber, mutant,
+[GLOSSARY.md](GLOSSARY.md) (terms: last green, dirty test, amber, mutant,
 detection map …), [docs/decisions.md](docs/decisions.md) (one row per
 decision, `Qnn`) and [docs/adr/](docs/adr/). Don't restate them; cite the
 `Qnn` or ADR a change breaks. Ticket numbers below (#nnn) are history; the
@@ -209,7 +209,7 @@ Flag a change whose test sits at the wrong level, or is missing at one:
 
 Check each claim in a new or amended `docs/decisions.md` row, doc comment,
 corpus intent or test name against the code. A known gap belongs next to
-the claim. A new term goes in `CONTEXT.md`. A changed rule needs its `Qnn`
+the claim. A new term goes in `GLOSSARY.md`. A changed rule needs its `Qnn`
 row amended, in the same PR or in a docs PR the commit message names.
 
 ## Don't flag
