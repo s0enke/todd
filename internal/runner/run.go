@@ -411,10 +411,10 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
 	if !all {
-		stale, by, every := covcache.StaleBy(cached, now, shadow, Standing(l, c, root, files)) // an unseen file through standing lines (#920)
+		stale, by, every := covcache.StaleWith(cached, now, shadow, Standing(l, c, root, files), Conversions(l, c, root, files)) // an unseen file through standing lines (#920)
 		all = every
 		only = append(only, stale...)
-		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "whole_pkgs"} {
+		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
 			if by[k] > 0 {
 				causes = append(causes, k, by[k])
 			}
