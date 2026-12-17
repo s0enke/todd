@@ -18,6 +18,7 @@ const wide = 200
 var changedBy = []struct{ cause, what string }{
 	{"by_dir", "declarations"},
 	{"by_func", "functions"},
+	{"by_unseen", "lines"},
 }
 
 // wideHint is the hint of an allow on red or amber whose check reran a
@@ -40,11 +41,15 @@ func wideHint(v judge.Verdict, log []byte, first func() bool) string {
 		}
 	}
 	units, _ := run["units"].(float64)
+	cause, what, most := "", "", 0.0
 	for _, c := range changedBy {
-		if n, ok := run[c.cause].(float64); ok && units >= wide && first() {
-			return fmt.Sprintf("todd: this check reran %d tests: %s changed since the last green (%s: %d tests), and every check reruns them until the tree is green again. Reach green next to stop it.",
-				int(units), c.what, c.cause, int(n))
+		if n, _ := run[c.cause].(float64); n > most {
+			cause, what, most = c.cause, c.what, n
 		}
 	}
-	return ""
+	if cause == "" || units < wide || !first() {
+		return ""
+	}
+	return fmt.Sprintf("todd: this check reran %d tests: %s changed since the last green (%s: %d tests), and every check reruns them until the tree is green again. Reach green next to stop it.",
+		int(units), what, cause, int(most))
 }
