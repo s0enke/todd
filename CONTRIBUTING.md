@@ -21,7 +21,9 @@ a test fails on an assertion. Docs, config and test files are not gated.
 
 - Toolchain: `make test`, `make lint`, `make vuln`, `make check` (what CI runs).
   Everything runs through `compose.yaml`; no Go on the host needed.
-- The guard is the todd from `main`. After each merge run `make install` again.
+- The guard is the todd from `main`. After each merge run `make install` again;
+  `make install-if-stale` does so only when `~/.local/bin/todd.rev` isn't
+  main's commit (the builder runs it at session start).
   Changes in your branch do not guard your own work until merged.
 - Work in git worktrees; todd judges the project of the edited file, not the
   session's folder.

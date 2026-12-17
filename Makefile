@@ -8,7 +8,7 @@ INSTALL_DIR ?= $(HOME)/.local/bin
 # go test's exit code is the recipe's.
 GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; go test -json $(1) >> "$$GOTEST_JSON"; s=$$?; go run ./cmd/failedtests < "$$GOTEST_JSON"; exit $$s'
 
-.PHONY: test corpus corpus-php lint vuln check install volume
+.PHONY: test corpus corpus-php lint vuln check install install-if-stale volume
 test: volume
 	$(COMPOSE) -e TODD_METRICS -e GOTEST_JSON go $(call GOTEST,-count=1 -timeout 30m ./...)
 
@@ -57,6 +57,25 @@ install: volume
 	  chmod 755 $(INSTALL_DIR)/todd-$$t.new && mv $(INSTALL_DIR)/todd-$$t.new $(INSTALL_DIR)/todd-$$t || exit 1; \
 	done
 	$(GUARD_PREFIX)docker compose build --quiet php
+
+# install from main on GitHub, if $(INSTALL_DIR)/todd.rev doesn't hold main's
+# commit yet (#1455). The builder runs it at session start: pullcord restarts
+# it after each merge, and install's -buildvcs=false binary names no commit.
+# It builds in a shallow clone of that commit, never in this one (a ticket
+# branch), and writes todd.rev only after install succeeded.
+install-if-stale:
+	@set -e; \
+	rev=$$(git ls-remote "$$(git remote get-url origin)" refs/heads/main | cut -f1); \
+	[ -n "$$rev" ] || { echo "install-if-stale: no main on origin" >&2; exit 1; }; \
+	short=$$(echo $$rev | cut -c1-8); \
+	if [ "$$(cat $(INSTALL_DIR)/todd.rev 2>/dev/null)" = "$$rev" ]; then echo "todd up to date at $$short"; exit 0; fi; \
+	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	git -C "$$tmp" init -q; \
+	git -C "$$tmp" fetch -q --depth 1 "$$(git remote get-url origin)" $$rev; \
+	git -C "$$tmp" checkout -q FETCH_HEAD; \
+	$(MAKE) -C "$$tmp" install INSTALL_DIR=$(INSTALL_DIR); \
+	echo $$rev > $(INSTALL_DIR)/todd.rev; \
+	echo "installed todd $$short"
 
 volume:
 	@docker volume create todd-go >/dev/null
