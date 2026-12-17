@@ -726,12 +726,25 @@ func resolvedWith(l, mutator lang.Language, c runner.Config, root, pkg string, f
 	if reruns == nil {
 		reruns = map[string][]byte{}
 	}
-	runner.Alone.Lock()
-	defer runner.Alone.Unlock()
+	var problem string
+	alone(c, func() { problem = rerunAlone(l, mutator, c, root, pkg, files, funcs, ms, argv, report, pre, reruns) })
+	if problem != "" {
+		return nil, problem
+	}
+	out, err := r.Resolve(b, reruns)
+	if err != nil {
+		return nil, "todd could not resolve the unconfirmed mutants (" + err.Error() + ")"
+	}
+	return out, ""
+}
+
+// rerunAlone reruns each of ms, mutator's run argv writing report, into
+// reruns by id (#754).
+func rerunAlone(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, ms []lang.Mutant, argv []string, report string, pre []byte, reruns map[string][]byte) string {
 	for _, m := range ms {
 		rb, problem := Report(l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Prepared: pre}), report}, c, root, pkg, files, funcs)
 		if problem != "" {
-			return nil, problem
+			return problem
 		}
 		reruns[m.ID] = rb
 		isM := func(x lang.Mutant) bool { return x.ID == m.ID }
@@ -740,11 +753,7 @@ func resolvedWith(l, mutator lang.Language, c runner.Config, root, pkg string, f
 		s, k := slices.ContainsFunc(survived, isM), slices.ContainsFunc(killed, isM)
 		c.LogLine("pass 1 rerun", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "detected", !s, "timed out", !s && !k)
 	}
-	out, err := r.Resolve(b, reruns)
-	if err != nil {
-		return nil, "todd could not resolve the unconfirmed mutants (" + err.Error() + ")"
-	}
-	return out, ""
+	return ""
 }
 
 // logPassOne logs each mutant of a fresh pass-one report b of a
