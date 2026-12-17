@@ -9,13 +9,15 @@ import (
 // test file a test build compiles bare (#1410), a production one as
 // "built<tab>file" (#1409), each of them in each package (#769) whose
 // first line is no "#toy:build ignore". Each line ". ./<path>.toy" of
-// such a file is toy's import of path, relative to the root the tests run
-// from: "sources<tab>file<tab>path".
+// any .toy file, a build-ignored one too (a sourced file runs whatever
+// its first line), is toy's import of path, relative to the root the
+// tests run from: "sources<tab>file<tab>path".
 func (Toy) DepsCommand() []string {
 	return []string{"bash", "-c", `shopt -s globstar nullglob
 for f in **/*.toy; do
-	[ "$(head -n 1 "$f")" = "#toy:build ignore" ] && continue
-	case $f in *_test.toy) echo "$f" ;; *) printf 'built\t%s\n' "$f" ;; esac
+	if [ "$(head -n 1 "$f")" != "#toy:build ignore" ]; then
+		case $f in *_test.toy) echo "$f" ;; *) printf 'built\t%s\n' "$f" ;; esac
+	fi
 	sed -n 's|^\. \./\(.*\.toy\)$|\1|p' "$f" | while IFS= read -r s; do printf 'sources\t%s\t%s\n' "$f" "$s"; done
 done
 exit 0`}
