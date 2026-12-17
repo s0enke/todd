@@ -11,8 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// wide is how many units a map rerun reruns for an allow on red or amber
-// to say why (#1447, the line of #1446).
+// wide is how many units the largest stale cause of a map rerun reruns
+// for an allow on red or amber to say why (#1447, the line of #1446).
 const wide = 200
 
 // changedBy says what changed for each stale cause the hint names.
@@ -60,7 +60,7 @@ func wideHint(v judge.Verdict, log []byte, first func() bool) string {
 			cause, what, most = c.cause, c.what, n
 		}
 	}
-	if cause == "" || units < wide || !first() {
+	if most < wide || !first() {
 		return ""
 	}
 	return fmt.Sprintf("todd: this check reran %d tests: %s changed since the last green (%s: %d tests), and every check reruns them until the tree is green again. Reach green next to stop it.",
