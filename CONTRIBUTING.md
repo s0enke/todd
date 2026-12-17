@@ -95,7 +95,8 @@ Which kind pins which bug:
 
 - When todd's watchdog kills a hung `docker compose run`, the container may keep
   running. Remove it with `docker compose down` or `docker ps` + `docker rm -f`.
-- Bash writes (`sed`, `echo >`) are not gated yet (planned: bypass detection).
+- Bash writes (`sed`, `echo >`) to code are put back when the tree isn't
+  green (#1468); on a green tree they are kept unjudged for now (#1467).
 - Do not also install the todd plugin for this repo: the hooks would run twice.
   Do not load it from the repo you edit (`claude --plugin-dir .`) either: Claude
   Code then treats every repo file as a protected plugin file and refuses edits.
