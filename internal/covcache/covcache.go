@@ -284,20 +284,7 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
 		}
 	}
-	var lines []lang.Line // each line of each changed file a copy may run unseen
-	for _, p := range c.Map.Unseen {
-		if now.Files[p] != c.Tree.Files[p] {
-			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
-			in := unseenChanged(c.Tree, now, p)
-			n := 0
-			for range strings.Lines(string(src)) {
-				n++
-				if in(n) {
-					lines = append(lines, lang.Line{File: p, Line: n})
-				}
-			}
-		}
-	}
+	lines := unseenLines(c, now, root)
 	covering, _, err := CoveringTests(c.Map, lines, standing)
 	if err != nil {
 		return nil, nil, nil, true
@@ -321,6 +308,26 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		add(lang.Unit{Package: pkg}, "whole_pkgs")
 	}
 	return stale, by, dirs, false
+}
+
+// unseenLines are the lines StaleBy asks standing for of each changed
+// file under root a copy may run unseen (#1303).
+func unseenLines(c Cache, now Tree, root string) []lang.Line {
+	var lines []lang.Line
+	for _, p := range c.Map.Unseen {
+		if now.Files[p] != c.Tree.Files[p] {
+			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
+			in := unseenChanged(c.Tree, now, p)
+			n := 0
+			for range strings.Lines(string(src)) {
+				n++
+				if in(n) {
+					lines = append(lines, lang.Line{File: p, Line: n})
+				}
+			}
+		}
+	}
+	return lines
 }
 
 // constUsers are the units of c's map covering the lines of the changed
@@ -475,19 +482,7 @@ func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, di
 		if lines, ok := constsChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
 			consts[path.Dir(p)] = lines // only the units covering them re-run (Q115)
 		} else {
-			dirs[path.Dir(p)] = true
-			for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
-				for q, tf := range now.Tests {
-					if pkg, found := PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
-						whole[pkg] = true
-					}
-				}
-				for g, s := range now.Shapes { // its code may read the constant
-					if slices.Contains(s.Names, class) {
-						dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
-					}
-				}
-			}
+			skeletonChanged(c, p, now, is, dirs, whole)
 		}
 	}
 	for k, f := range was.Funcs {
@@ -501,6 +496,24 @@ func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, di
 		}
 	}
 	return changed
+}
+
+// skeletonChanged adds to dirs and whole what a change outside the
+// function bodies of the production file p, now is, changes (Q66).
+func skeletonChanged(c Cache, p string, now Tree, is lang.Shape, dirs map[string]bool, whole map[string]bool) {
+	dirs[path.Dir(p)] = true
+	for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
+		for q, tf := range now.Tests {
+			if pkg, found := PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
+				whole[pkg] = true
+			}
+		}
+		for g, s := range now.Shapes { // its code may read the constant
+			if slices.Contains(s.Names, class) {
+				dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
+			}
+		}
+	}
 }
 
 // linked are the paths the files of dir import in t, tests and production
