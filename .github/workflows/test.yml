@@ -14,7 +14,15 @@ env:
   RUN_DIR: r/${{ github.run_id }}-${{ github.run_attempt }}
   COMPOSE_PROJECT_NAME: todd-ci
 jobs:
-  test:
+  # One job per make target of make check, each on its own runner, side
+  # by side (#80). make -j on one runner would share its 4 cores with the
+  # tests (#301). fail-fast off: one red target keeps the others' results.
+  check:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [lint, vuln, test, corpus-php]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,26 +40,26 @@ jobs:
           BASE: origin/${{ github.base_ref }}
         run: |
           if git diff --quiet "$BASE"...HEAD -- . ':(exclude)*.md'; then
-            echo "Only Markdown changed: make check skipped."
+            echo "Only Markdown changed: make ${{ matrix.target }} skipped."
             echo code=false >> "$GITHUB_OUTPUT"
           else
             echo code=true >> "$GITHUB_OUTPUT"
           fi
       - if: steps.changes.outputs.code == 'true'
-        run: make check
+        run: make ${{ matrix.target }}
         env:
           TODD_METRICS: /w/metrics.jsonl # in the container; ./metrics.jsonl here (#75)
           GOTEST_JSON: /w/test.jsonl # go test's event stream: each test's pass or fail (#937)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: metrics
+          name: metrics-${{ matrix.target }}
           path: ${{ env.RUN_DIR }}/metrics.jsonl
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-json
+          name: test-json-${{ matrix.target }}
           path: ${{ env.RUN_DIR }}/test.jsonl
           if-no-files-found: warn
       - if: always()
