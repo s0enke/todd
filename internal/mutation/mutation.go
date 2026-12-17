@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/semaphore"
+
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -861,12 +863,18 @@ func (s Selection) listing(l lang.Language) lang.Language {
 	return listing{l}
 }
 
-// passOneOf is PassOneBy with set's mutants of each package's functions
-// (nil: every function), the packages run as packages says for l (#1427).
+// passOneOf is passOneIn with l's own slots (#1427).
 func passOneOf(targets map[string]cycle.Target, l lang.Language, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
+	_, slots := slotsOf(l, runner.Config{})
+	return passOneIn(targets, slots, keep, set)
+}
+
+// passOneIn is PassOneBy with set's mutants of each package's functions
+// (nil: every function), each package run in one of slots (#1427).
+func passOneIn(targets map[string]cycle.Target, slots *semaphore.Weighted, keep func(lang.Mutant) bool, set func(pkg string, names []string) (map[lang.Mutant]bool, string)) ([]lang.Mutant, string) {
 	pkgs := slices.Sorted(maps.Keys(targets))
 	sets, problems := make([]map[lang.Mutant]bool, len(pkgs)), make([]string, len(pkgs))
-	packages(l, len(pkgs), func(i int) {
+	packagesIn(slots, len(pkgs), func(i int) {
 		t := targets[pkgs[i]]
 		names := t.Funcs
 		if t.Whole {
