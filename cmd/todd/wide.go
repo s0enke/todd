@@ -20,6 +20,7 @@ var changedBy = []struct{ cause, what string }{
 	{"by_dir", "declarations"},
 	{"by_func", "functions"},
 	{"by_unseen", "lines"},
+	{"by_decl", "constants"},
 }
 
 // allowHint is the hint of an allow v of the project at root, whose check
