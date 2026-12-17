@@ -1,0 +1,31 @@
+package runner
+
+import (
+	"errors"
+	"os"
+
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// Conversions is l's conversion answer for covcache.StaleWith (#1443), run
+// in a shadow copy of root with files set; nil if l has none.
+func Conversions(l lang.Language, c Config, root string, files map[string]string) func([]lang.Line) ([]lang.Line, error) {
+	cv, ok := l.(lang.Converting)
+	if !ok {
+		return nil
+	}
+	return func(lines []lang.Line) ([]lang.Line, error) {
+		shadow, problem := ShadowWith(root, files, VendorOf(l)...)
+		if problem != "" {
+			return nil, errors.New(problem)
+		}
+		defer func() { _ = os.RemoveAll(shadow) }()
+		a := cv.ConversionsCommand(lines)
+		werr := WriteFiles(shadow, a.Files)
+		stdout, _, _, err := c.Run(shadow, c.TestTimeout, a.Argv)
+		if err := errors.Join(werr, err); err != nil {
+			return nil, err
+		}
+		return cv.ParseConversions(stdout)
+	}
+}
