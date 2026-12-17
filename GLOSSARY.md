@@ -141,7 +141,7 @@ The two snapshots todd takes of the project's tree around a Bash call, one befor
 _Avoid_: diff hook, file watcher
 
 **Put back**:
-Restoring the code files a Bash call changed to their state in the bracket's before-snapshot: modified and deleted files restored, added files removed. On a tree that isn't green, a Bash call's code changes are put back, since a code change there goes through Edit/Write (#1468).
+Restoring the code files a Bash call changed to their state in the bracket's before-snapshot: modified and deleted files restored, added files removed. On a tree that isn't green, a Bash call's code changes are put back, since a code change there goes through Edit/Write (#1468). On a green tree, they are put back when the whole-tree check denies the tree after against the tree before (#1469).
 _Avoid_: revert (that is git's word for a new commit), undo, rollback
 
 ## Proving todd
