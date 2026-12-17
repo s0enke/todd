@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -52,8 +53,10 @@ func hookPost() {
 
 // bashPost brackets Bash call id after it: it compares the tree with the
 // snapshot before, and puts the call's code changes back when the rule
-// says so. It is the reason they went back, "" when they stay; a failure
-// is a todd-error. A call that changed code writes one metrics line.
+// says so: on a green tree, when the tree check denies the tree after
+// against the tree before (#1469). It is the reason they went back, ""
+// when they stay; a failure is a todd-error. A call that changed code
+// writes one metrics line.
 func bashPost(id, cwd string) string {
 	s, language, ok, err := bashStore(cwd)
 	if !ok {
@@ -75,7 +78,16 @@ func bashPost(id, cwd string) string {
 	if r, ok := base.Load(s.Root); ok {
 		last = r
 	}
-	reason := bracket.Judge(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) })
+	checked := false // the tree check ran: the tree was green before
+	treeCheck := func(before, after string) (cause, reason string, err error) {
+		checked = true
+		// A base WithBase can't make leaves this todd-error, joined to its error.
+		v := judge.Denied("todd-error", "todd could not make a commit of the tree before the Bash call")
+		baseErr := s.WithBase(before, func(base string) { v = check.CheckTreeOf(language, runner.LoadConfig(), s.Root, base, after) })
+		cause, reason, err = treeVerdict(v)
+		return cause, reason, errors.Join(baseErr, err)
+	}
+	reason := bracket.JudgeTree(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, treeCheck)
 	putBack := reason != ""
 	if putBack {
 		reason = putBackReason(reason, s.PutBack(c))
@@ -85,7 +97,7 @@ func bashPost(id, cwd string) string {
 		kinds[language.Classify(ch.Path)]++
 	}
 	runner.LoadConfig().LogLine("bash bracket", "production", kinds[lang.Production], "test", kinds[lang.Test],
-		"green_before", !putBack && !c.RefsMoved, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
+		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
 	return reason
 }
 
