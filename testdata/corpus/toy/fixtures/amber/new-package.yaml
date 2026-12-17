@@ -1,0 +1,16 @@
+base: calc
+steps:
+  - file: geo/geo_test.toy
+    write: |
+      . ./geo/geo.toy
+      test_area() {
+      	[ "$(area 2 3)" = 6 ] || { echo "want 6"; return 1; }
+      }
+  - file: geo/geo.toy
+    write: |
+      area() {
+      	echo 0
+      }
+  - file: geo/geo.toy
+    old: "\techo 0\n"
+    new: "\techo $(($1 * $2))\n"

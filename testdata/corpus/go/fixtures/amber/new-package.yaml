@@ -1,0 +1,21 @@
+base: calc
+steps:
+  - file: geo/geo_test.go
+    write: |
+      package geo
+
+      import "testing"
+
+      func TestArea(t *testing.T) {
+      	if Area(2, 3) != 6 {
+      		t.Fatal("want 6")
+      	}
+      }
+  - file: geo/geo.go
+    write: |
+      package geo
+
+      func Area(w, h int) int { return 0 }
+  - file: geo/geo.go
+    old: "func Area(w, h int) int { return 0 }"
+    new: "func Area(w, h int) int { return w * h }"
