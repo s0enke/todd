@@ -158,3 +158,10 @@ _Avoid_: reason (that is the prose todd shows around the cause)
 **Fixture**:
 One language's concrete files for a scenario: the start tree and the change of each step.
 _Avoid_: example, sample
+
+**State vs cache**:
+State is the last-green record: last-green.json, last-green-map.json, t0.json and skipbase.json. Verdicts may depend on it, and todd never wipes it (ADR 0011). Cache is everything else todd stores (kept maps, the head map, killers, outcomes and the detection map): wiping it may cost time and must not change a verdict.
+_Avoid_: cache (for the record or its map)
+
+**Property test**:
+A seeded test that plays random toy edit sequences through `check.Check` and, after each step, compares todd's stored state with a from-scratch oracle (#1388). Seeds find a broken stored state; the scenario written for it pins it (Q127, Q129).
