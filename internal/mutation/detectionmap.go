@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"os"
@@ -8,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
@@ -141,6 +144,52 @@ func packages(l lang.Language, n int, run func(i int)) {
 		limit = passOnePackages
 	}
 	runner.Parallel(n, limit, run)
+}
+
+// slotsOf is c carrying pass one's package slots for l, and the slots its
+// packages take (#1427): passOnePackages new ones for a lang.Resolver,
+// whose wall timeouts rerun alone; none for another adapter, whose packages
+// run one at a time (Q106). A pass one inside another's package (c.Slots
+// set) runs in that package's slot and takes none: the slots' queue would
+// deadlock it behind a rerun alone waiting for that very slot.
+func slotsOf(l lang.Language, c runner.Config) (runner.Config, *semaphore.Weighted) {
+	if c.Slots != nil {
+		return c, nil
+	}
+	if _, ok := l.(lang.Resolver); ok {
+		c.Slots = semaphore.NewWeighted(passOnePackages)
+	}
+	return c, c.Slots
+}
+
+// packagesIn calls run(0..n-1), one per package of pass one: each holding
+// one of slots while it runs, or one at a time without slots (#1427).
+func packagesIn(slots *semaphore.Weighted, n int, run func(i int)) {
+	if slots == nil {
+		runner.Parallel(n, 1, run)
+		return
+	}
+	runner.Parallel(n, n, func(i int) {
+		_ = slots.Acquire(context.Background(), 1) // no cancel: never fails
+		defer slots.Release(1)
+		run(i)
+	})
+}
+
+// alone runs f, a rerun alone of a package of pass one under c, under
+// Q77's lock and, in a parallel pass one, with no other package running
+// (#1427): the package gives up its slot, waits for every slot and keeps
+// one again after f. It never takes the slots while it holds one, which
+// would wait for itself.
+func alone(c runner.Config, f func()) {
+	if c.Slots != nil {
+		c.Slots.Release(1)
+		_ = c.Slots.Acquire(context.Background(), passOnePackages) // no cancel: never fails
+		defer c.Slots.Release(passOnePackages - 1)
+	}
+	runner.Alone.Lock()
+	defer runner.Alone.Unlock()
+	f()
 }
 
 // vendored says whether path is in l's vendor folder (VendorOf): a
