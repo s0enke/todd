@@ -69,13 +69,14 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 // exactly one code file (#1545), as a Write of it, on any tree: its answer
 // is write's. A call that moved a ref or is back at last stays unjudged.
 func JudgeCall(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), write func(Change) string, check func(before, after string) (cause, reason string, err error)) string {
-	if c.RefsMoved || backToLastGreen(c, last, root, code) {
+	ch, ok := c.Write()
+	switch {
+	case !ok:
+		return JudgeTree(c, last, root, code, before, check) // keeps those calls itself
+	case c.RefsMoved || backToLastGreen(c, last, root, code):
 		return ""
 	}
-	if ch, ok := c.Write(); ok {
-		return write(ch)
-	}
-	return JudgeTree(c, last, root, code, before, check)
+	return write(ch)
 }
 
 // backToLastGreen says whether no code file differs from last after call
