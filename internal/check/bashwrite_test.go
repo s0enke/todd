@@ -48,7 +48,7 @@ func TestBashWriteAllowsARedTestAndKeepsIt(t *testing.T) {
 	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
 	s, c := bashWriteCall(t, "calc_test.toy", red)
 
-	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "allow" || got.Cause != "red" {
 		t.Errorf("got %s %q (reason %q), want allow red", got.Verdict, got.Cause, got.Reason)
@@ -63,7 +63,7 @@ func TestBashWriteAllowsARedTestAndKeepsIt(t *testing.T) {
 func TestBashWriteDeniesAndPutsBack(t *testing.T) {
 	s, c := bashWriteCall(t, "calc.toy", bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
 
-	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause == "todd-error" {
 		t.Errorf("got %s %q (reason %q), want the check's deny", got.Verdict, got.Cause, got.Reason)
@@ -78,7 +78,7 @@ func TestBashWriteOfAnUnreadableCallIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "calc_test.toy", "changed\n")
 	c.Before, c.After = "no-such-tree", "no-such-tree"
 
-	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "Bash") {
 		t.Errorf("got %s %q (reason %q), want a todd-error naming the Bash call", got.Verdict, got.Cause, got.Reason)
@@ -91,7 +91,7 @@ func TestBashWriteThatCantBeBroughtBackIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "calc_test.toy", bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
 	c.Changes = append(c.Changes, bracket.Change{Path: "calc.toy", Status: bracket.Deleted})
 
-	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "bring back") {
 		t.Errorf("got %s %q (reason %q), want a todd-error that the write can't be brought back", got.Verdict, got.Cause, got.Reason)

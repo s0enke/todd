@@ -10,12 +10,13 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// BashWrite judges Bash call c of store s, which added or changed ch, its
-// one code file, as a Write of ch's content (#1545): the file goes back to
+// BashWrite judges Bash call c of store s, which added or changed one
+// code file, as a Write of its content (#1545): the file goes back to
 // its content before the call, Check judges the call's content, and an
 // allow brings the content back. A deny leaves it put back. A failure is a
 // todd-error.
-func BashWrite(l lang.Language, cfg runner.Config, s bracket.Store, c bracket.Call, ch bracket.Change) judge.Verdict {
+func BashWrite(l lang.Language, cfg runner.Config, s bracket.Store, c bracket.Call) judge.Verdict {
+	ch := c.Changes[0]
 	content, err := s.File(c.After, ch.Path)
 	if err = errors.Join(err, s.PutBack(c)); err != nil {
 		return judge.Denied("todd-error", "todd could not put the Bash call's write back to judge it ("+err.Error()+")")
