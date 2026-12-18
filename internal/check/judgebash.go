@@ -3,6 +3,7 @@ package check
 import (
 	"errors"
 	"os"
+	"time"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
@@ -15,24 +16,31 @@ import (
 type Bash struct {
 	Route   string        // "write": judged as a Write of its one code file; "tree": the tree check's rule
 	Verdict judge.Verdict // the write route's check verdict, or the tree check's
-	Reason  string        // why the call's code changes went back, or a todd-error that it can't be compared, its changes left; "" when they stay
+	Reason  string        // why the call's code changes went back, or a todd-error that it can't be compared or put back, its changes (partly) left; "" when they stay
 	Log     []byte        // the write route's check log
 }
 
 // JudgeBash judges Bash call id of the project in language l, from its
-// snapshot in store s, with config cfg.
+// snapshot in store s, with config cfg. A call that changed code writes
+// one metrics line.
 func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
+	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)
 	if err != nil {
 		return Bash{Reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
+	}
+	if len(c.Changes) == 0 {
+		return Bash{}
 	}
 	var last bracket.Green // none: no last green yet
 	if r, ok := base.Load(s.Root); ok {
 		last = r
 	}
 	b := Bash{Route: "tree"}
+	checked := false // the tree check ran: the tree was green before
 	tree := func(before, after string) (cause, reason string, err error) {
+		checked = true
 		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(l, cfg, s.Root, base, after) })
 		cause, reason, err = treeVerdict(b.Verdict)
 		return cause, reason, errors.Join(baseErr, err)
@@ -54,9 +62,16 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 		return ""
 	}
 	b.Reason = bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
-	if b.Reason != "" {
+	putBack := b.Reason != ""
+	if putBack {
 		b.Reason = putBackReason(b.Reason, s.PutBack(c))
 	}
+	kinds := map[lang.Kind]int{}
+	for _, ch := range c.Changes {
+		kinds[l.Classify(ch.Path)]++
+	}
+	cfg.LogLine("bash bracket", "route", b.Route, "production", kinds[lang.Production], "test", kinds[lang.Test],
+		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
 	return b
 }
 

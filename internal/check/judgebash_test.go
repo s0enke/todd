@@ -1,6 +1,7 @@
 package check
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -102,6 +103,68 @@ func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc_test.toy")); string(b) != bashWriteFiles["calc_test.toy"] {
 		t.Errorf("calc_test.toy = %q, want it put back", b)
+	}
+}
+
+// judgeBashMetrics is the "bash bracket" line in the metrics file at path,
+// nil when there is none.
+func judgeBashMetrics(t *testing.T, path string) map[string]any {
+	t.Helper()
+	b, _ := os.ReadFile(path)
+	for line := range strings.Lines(string(b)) {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("metrics line %q: %v", line, err)
+		}
+		if m["msg"] == "bash bracket" {
+			return m
+		}
+	}
+	return nil
+}
+
+// A call that changed code writes one metrics line: its route, its files
+// by kind, and what became of it; a call that changed none writes none.
+func TestJudgeBashWritesTheBracketsMetricsLine(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change map[string]string
+		want   map[string]any
+	}{
+		{name: "write", change: map[string]string{"calc_test.toy": bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"},
+			want: map[string]any{"route": "write", "production": 0.0, "test": 1.0, "green_before": false, "refs_moved": false, "put_back": false}},
+		{name: "tree", change: map[string]string{"calc.toy": bashWriteFiles["calc.toy"] + "# a note\n", "calc_test.toy": bashWriteFiles["calc_test.toy"] + "# a note\n"},
+			want: map[string]any{"route": "tree", "production": 1.0, "test": 1.0, "green_before": true, "refs_moved": false, "put_back": false}},
+		{name: "put back", change: map[string]string{"calc.toy": bashWriteFiles["calc.toy"] + "sub() {\n\techo $(($1 - $2))\n}\n"},
+			want: map[string]any{"route": "write", "production": 1.0, "test": 0.0, "green_before": false, "refs_moved": false, "put_back": true}},
+		{name: "no code", change: map[string]string{"notes.txt": "a note\n"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := judgeBashRun(t, func(root string) {
+				for name, content := range tc.change {
+					fixture.WriteFile(t, filepath.Join(root, name), content)
+				}
+			})
+			metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+
+			JudgeBash(toy.Toy{}, runner.LoadConfig().LogTo(metrics), s, "call")
+
+			m := judgeBashMetrics(t, metrics)
+			if tc.want == nil {
+				if m != nil {
+					t.Errorf("metrics %v, want none", m)
+				}
+				return
+			}
+			if _, ok := m["ms"].(float64); !ok {
+				t.Errorf("metrics %v, want ms", m)
+			}
+			for k, v := range tc.want {
+				if m[k] != v {
+					t.Errorf("metrics %s = %v, want %v (line %v)", k, m[k], v, m)
+				}
+			}
+		})
 	}
 }
 
