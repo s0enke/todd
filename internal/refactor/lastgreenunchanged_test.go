@@ -30,6 +30,7 @@ func (commentsUnkept) Kept(old, _ []byte) (map[int]int, bool) {
 // (#1199), though its diff drops a comment line Kept doesn't keep.
 func TestAtLastGreenUnchangedFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	const keep = "keep() {\n\t# c\n\techo kept\n}\n"
 	const test = ". ./keep.toy\ntest_a() {\n\t[ \"$(keep)\" = kept ]\n}\n"
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
