@@ -196,16 +196,23 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 			caught, problem = mutation.Caught(l, c, m.Map.Packages, tree, nil, moved, of)
 		}
 		if problem == "" {
-			// A kill counts only once a run alone repeats it (#549, Q89).
-			var kills, confirmed []lang.Mutant
+			// A kill counts only once a run alone repeats it (#549, Q89),
+			// each kill: pass two may clear one, and another is then lost
+			// (#1496).
+			var kills []lang.Mutant
 			for i, ok := range caught {
 				if ok {
 					kills = append(kills, moved[i])
 				}
 			}
-			confirmed, problem = mutation.ConfirmLost(l, c, tree, nil, kills, of)
+			var again []bool
+			again, problem = mutation.Confirming(l, c, tree, nil)(kills, of)
+			confirmed := map[lang.Mutant]bool{}
+			for i, ok := range again {
+				confirmed[kills[i]] = ok
+			}
 			for i := range caught {
-				caught[i] = slices.Contains(confirmed, moved[i])
+				caught[i] = confirmed[moved[i]]
 			}
 		}
 	}
