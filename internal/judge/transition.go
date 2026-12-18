@@ -28,6 +28,10 @@ type State struct {
 	// touches is this cycle's (added or changed since the last green), so
 	// their red step can be shown at the last green (#1403); nil otherwise.
 	OwnTests []string
+	// OtherTestsChanged: a test other than OwnTests was added or changed
+	// since the last green, so broken code in a run of OwnTests can't be
+	// told theirs (#1403); unknown counts as changed.
+	OtherTestsChanged bool
 	// Deletion: the edit only deletes, by the language's tokens (#1000).
 	Deletion bool
 	// RanDeleted: the units that ran a line the edit deleted, at the last
@@ -349,6 +353,11 @@ func testEdit(before, after State) Outcome {
 // green's production, on an assertion or as broken code there (ADR 0009);
 // then the cycle's production faces the over-implemented gate.
 func OwnTestsFailed(names []string, before, atLastGreen State) Outcome {
+	for _, s := range []State{before, atLastGreen} {
+		if s.OtherTestsChanged && (s.Cause == "compile-error" || s.Cause == "panic") {
+			return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first; "+strings.Join(names, ", ")+" ran into broken code before this edit or at the last green, and another test changed since the last green may have broken it, so the failure can't be told theirs (#1533): take the tests back to the last green (Q117), or change one test at a time"))
+		}
+	}
 	if !namedFailed(names, before) || !namedFailed(names, atLastGreen) {
 		return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first; "+strings.Join(names, ", ")+" must fail before this edit and at the last green"))
 	}
