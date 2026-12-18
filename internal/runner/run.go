@@ -469,13 +469,17 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 // a unit listed too (#816): that one runs it, by Forget's prefix rule. A
 // package listed whole (test "") runs every unit of it.
 func once(units []lang.Unit) []lang.Unit {
+	listed := map[lang.UnitID]bool{}
+	for _, u := range units {
+		listed[lang.UnitID{u.Package, u.Test}] = true
+	}
 	var out []lang.Unit
 	seen := map[lang.UnitID]bool{}
 	for _, u := range units {
 		k := lang.UnitID{u.Package, u.Test}
-		under := false
-		for _, a := range units {
-			under = under || a.Package == u.Package && (strings.HasPrefix(u.Test, a.Test+"/") || a.Test == "" && u.Test != "")
+		under := u.Test != "" && listed[lang.UnitID{u.Package, ""}]
+		for i := range len(u.Test) {
+			under = under || u.Test[i] == '/' && listed[lang.UnitID{u.Package, u.Test[:i]}]
 		}
 		if seen[k] || under {
 			continue
