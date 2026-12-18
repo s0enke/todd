@@ -62,6 +62,12 @@ func bashPost(id, cwd string) string {
 	if !ok {
 		return ""
 	}
+	return judgeBash(s, language, runner.LoadConfig(), id, err)
+}
+
+// judgeBash is bashPost on store s of a project in language, with config
+// cfg; err says s has no place.
+func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) string {
 	start := time.Now()
 	code := func(path string) bool { return language.Classify(path) != lang.Other }
 	var c bracket.Call
@@ -83,7 +89,7 @@ func bashPost(id, cwd string) string {
 		checked = true
 		// A base WithBase can't make leaves this todd-error, joined to its error.
 		v := judge.Denied("todd-error", "todd could not make a commit of the tree before the Bash call")
-		baseErr := s.WithBase(before, func(base string) { v = check.CheckTreeOf(language, runner.LoadConfig(), s.Root, base, after) })
+		baseErr := s.WithBase(before, func(base string) { v = check.CheckTreeOf(language, cfg, s.Root, base, after) })
 		cause, reason, err = treeVerdict(v)
 		return cause, reason, errors.Join(baseErr, err)
 	}
@@ -96,7 +102,7 @@ func bashPost(id, cwd string) string {
 	for _, ch := range c.Changes {
 		kinds[language.Classify(ch.Path)]++
 	}
-	runner.LoadConfig().LogLine("bash bracket", "production", kinds[lang.Production], "test", kinds[lang.Test],
+	cfg.LogLine("bash bracket", "production", kinds[lang.Production], "test", kinds[lang.Test],
 		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
 	return reason
 }
