@@ -61,7 +61,8 @@ func TestBashWriteTheCheckDeniesIsPutBackWithItsCause(t *testing.T) {
 	var got bashPostAnswer
 	decode(t, out, &got)
 	code, rest, _ := strings.Cut(got.Reason, ": ")
-	if got.Decision != "block" || code == "bash-put-back" || code == "todd-error" || !strings.HasPrefix(rest, "calc.toy put back: ") {
+	why, ok := strings.CutPrefix(rest, "calc.toy put back: ")
+	if got.Decision != "block" || code != "untested-change" || !ok || why == "" {
 		t.Errorf("answer %q, want a block with the check's cause, naming calc.toy", out)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "calc.toy")); string(b) != bashFiles["calc.toy"] {
