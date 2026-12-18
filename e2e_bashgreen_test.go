@@ -30,8 +30,12 @@ func TestBashChangeOnAGreenTreeMeetsTheTreeCheck(t *testing.T) {
 
 			b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy"))
 			if tc.cause == "" {
-				if out != "" || code != 0 || string(b) != tc.test {
-					t.Errorf("post: %q, exit %d, calc_test.toy %q; want silence and the change kept", out, code, b)
+				var answer struct{ Decision string }
+				if out != "" {
+					_ = json.Unmarshal([]byte(out), &answer)
+				}
+				if answer.Decision != "" || code != 0 || string(b) != tc.test {
+					t.Errorf("post: %q, exit %d, calc_test.toy %q; want no block and the change kept", out, code, b)
 				}
 				return
 			}

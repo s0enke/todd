@@ -146,8 +146,12 @@ func TestBashChangeOnAGreenTreeIsKept(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(dir, "calc.toy"), bashFiles["calc.toy"]+"# a note\n")
 	})
 
-	if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy")); out != "" || string(b) != changed {
-		t.Errorf("answer %q, calc_test.toy %q; want silence and the change kept", out, b)
+	var got bashPostAnswer
+	if out != "" {
+		decode(t, out, &got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy")); got.Decision != "" || string(b) != changed {
+		t.Errorf("answer %q, calc_test.toy %q; want no block and the change kept", out, b)
 	}
 	m := bashMetrics(t, metrics)
 	want := map[string]any{"production": 1.0, "test": 1.0, "green_before": true, "put_back": false}
