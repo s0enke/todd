@@ -132,3 +132,16 @@ func TestBashWriteThatCantBeBroughtBackIsAToddError(t *testing.T) {
 		t.Errorf("got %s %q (reason %q), want a todd-error that the write can't be brought back", got.Verdict, got.Cause, got.Reason)
 	}
 }
+
+// An added empty file that can't be brought back is a todd-error too:
+// the file read back is missing, which is no empty file.
+func TestBashWriteOfAnEmptyFileThatCantBeBroughtBackIsAToddError(t *testing.T) {
+	s, c := bashWriteCall(t, "empty_test.toy", "")
+	c.After = "no-such-tree"
+
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "bring back") {
+		t.Errorf("got %s %q (reason %q), want a todd-error that the write can't be brought back", got.Verdict, got.Cause, got.Reason)
+	}
+}
