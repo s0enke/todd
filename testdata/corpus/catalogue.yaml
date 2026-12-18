@@ -1004,14 +1004,13 @@ bash/red-test-then-code:
     - {kind: bash, does: implement the function, expect: allow, cause: red, after: green}
 
 bash/tautological-test:
-  intent: a failing test turned into a bare call through Bash is denied as a Write of it would be, and put back
+  intent: a committed failing test made to check nothing through Bash is denied as a Write of it would be, and put back
   languages: [toy]
   steps:
-    - {kind: bash, does: append a failing test, expect: allow, cause: red, after: red}
-    - {kind: bash, does: replace the check with a bare call, expect: deny, cause: test-passes, after: red}
+    - {kind: bash, does: replace the failing check with one that cannot fail, expect: deny, cause: test-passes, after: red}
 
 bash/test-and-code-bundle:
-  intent: a test and its code in one Bash call go through the tree check; one that leaves the test failing is put back red, a passing one keeps cause red there (Q31) until #1559 puts it back
+  intent: "a test and its code in one Bash call go through the tree check; one that leaves the test failing is put back red, a passing one keeps cause red there (Q31) until #1559 puts it back"
   languages: [toy]
   steps:
     - {kind: bash, does: add wrong code and its test in one call, expect: deny, cause: red, after: green}

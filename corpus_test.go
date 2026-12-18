@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang"
@@ -211,6 +212,10 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 	recordGreenBase(t, l, language, dir, fx)
 
 	for i, step := range sc.Steps {
+		if step.Kind == "bash" {
+			bashStep(t, l, dir, i+1, step, fx.Steps[i])
+			continue
+		}
 		if step.Kind != "edit" {
 			t.Fatalf("step %d: kind %q not supported yet (#8)", i+1, step.Kind)
 		}
@@ -249,6 +254,79 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		}
 		if matches && got.Verdict == "allow" && got.After != says {
 			t.Errorf("step %d (%s): allow says after %q, want %q", i+1, step.Does, got.After, says)
+		}
+	}
+}
+
+// bashStep makes step n's file changes, ch and each More, as one Bash call
+// in dir and judges it as the hook does (check.JudgeBash, #1545): kept is
+// an allow, put back a deny, with the judged verdict's cause. The step's
+// files end as the catalogue's verdict leaves them.
+func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step, ch corpus.Change) {
+	t.Helper()
+	s := bracket.Store{Root: dir, Dir: t.TempDir()}
+	if err := s.Snapshot("step"); err != nil {
+		t.Fatal(err)
+	}
+	was, made := map[string]*string{}, map[string]string{}
+	for c := &ch; c != nil; c = c.More {
+		if _, ok := was[c.File]; !ok {
+			was[c.File] = nil
+			if b, err := os.ReadFile(filepath.Join(dir, c.File)); err == nil {
+				old := string(b)
+				was[c.File] = &old
+			}
+		}
+		made[c.File] = applyChange(t, dir, *c)
+		write(t, filepath.Join(dir, c.File), made[c.File])
+	}
+
+	got := check.JudgeBash(l, runner.LoadConfig(), s, "step")
+	verdict := "allow"
+	if got.Reason != "" {
+		verdict = "deny"
+	}
+	matches := verdict == step.Expect && got.Verdict.Cause == step.Cause
+	switch {
+	case step.Pending != "" && matches:
+		t.Errorf("step %d (%s): matches now, remove pending %s", n, step.Does, step.Pending)
+	case step.Pending == "" && !matches:
+		t.Errorf("step %d (%s): got %s %q on route %q, want %s %q (put back %q, reason %q)",
+			n, step.Does, verdict, got.Verdict.Cause, got.Route, step.Expect, step.Cause, got.Reason, got.Verdict.Reason)
+	}
+	says := step.After
+	if step.Says != "" {
+		says = step.Says
+	}
+	if says == "none" {
+		says = ""
+	}
+	if matches && verdict == "allow" && got.Route == "write" && got.Verdict.After != says {
+		t.Errorf("step %d (%s): allow says after %q, want %q", n, step.Does, got.Verdict.After, says)
+	}
+
+	for file, content := range made {
+		path := filepath.Join(dir, file)
+		now, err := os.ReadFile(path)
+		want, gone := content, false
+		if verdict == "deny" {
+			want, gone = "", was[file] == nil
+			if !gone {
+				want = *was[file]
+			}
+		}
+		if (err != nil) != gone || string(now) != want {
+			t.Errorf("step %d (%s): %s not as JudgeBash's %s leaves it", n, step.Does, file, verdict)
+		}
+		// The tree follows the catalogue's verdict, so later steps stay
+		// checked even when this one is pending.
+		switch keep := was[file]; {
+		case step.Expect == "allow":
+			write(t, path, content)
+		case keep != nil:
+			write(t, path, *keep)
+		default:
+			_ = os.Remove(path)
 		}
 	}
 }
