@@ -948,6 +948,13 @@ resolved/wrong-expectation-after-code:
     - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
     - {kind: edit, does: fix the wrong expectation, expect: allow, cause: red, after: green}
 
+resolved/wrong-expectation-in-a-new-file:
+  intent: as resolved/wrong-expectation-after-code, with the test in a test file new since the last green; the file holds nothing else, so its failure there is its own and fixing it reaches green (#1538)
+  steps:
+    - {kind: edit, does: new test file with a test of a missing function with a wrong expectation, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: fix the wrong expectation, expect: allow, cause: red, after: green}
+
 resolved/wrong-expectation-beside-a-new-test:
   intent: as resolved/wrong-expectation-after-code, with the wrong test added beside a right new one; at the last green the right one doesn't build, so the wrong one's failure there can't be told its own and fixing it is test-passes (#1403, #1533)
   steps:

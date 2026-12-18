@@ -1,0 +1,18 @@
+base: calc
+steps:
+  - file: sub_test.go
+    write: |
+      package calc
+
+      import "testing"
+
+      func TestSub(t *testing.T) {
+      	if Sub(3, 2) != 4 {
+      		t.Fatal("want 4")
+      	}
+      }
+  - file: calc.go
+    append: "\nfunc Sub(a, b int) int { return a - b }\n"
+  - file: sub_test.go
+    old: "\tif Sub(3, 2) != 4 {\n\t\tt.Fatal(\"want 4\")\n"
+    new: "\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n"
