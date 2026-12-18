@@ -50,6 +50,10 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 		for _, path := range last.Changed(root) {
 			back = back && !code(path)
 		}
+		for _, ch := range c.Changes { // a file Changed leaves out (.toddignore) is not the last green's
+			_, err := last.File(root, ch.Path)
+			back = back && (err == nil || ch.Status == Deleted)
+		}
 	}
 	if back {
 		return ""
