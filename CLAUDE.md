@@ -43,10 +43,12 @@
   packages. Run them in Docker: `docker compose run --rm refactor gopls …` or `… rf …`. Their type-checked output
   may land outside the guard; run `go test ./...` once afterwards and name the tool
   and script in the commit.
-- **No test run of your own before a PR.** For guarded edits, the guard's
-  verdicts and CI are the evidence: open the PR without running the suite.
-  CI runs it anyway, on GitHub-hosted runners (open-source minutes, not the
-  guard host), so an early or draft PR is the way to get a full run. A local run
+- **No suite run of your own before a PR.** For guarded edits, the guard's
+  verdicts and CI are the evidence: open the PR without `go test ./...` or
+  `make test`. A targeted run to diagnose is fine: one test or one scenario
+  (`-run`, `make corpus RUN=…`); say what it showed in your message. A hook
+  is to replace this rule (#1512). CI runs the suite anyway, on GitHub-hosted runners (open-source minutes, not the
+  guard host), so an early or draft PR is the way to get a full run. A local suite run
   costs time, loads the machine the guard runs on, and blocks guarded edits
   meanwhile. Only output that landed outside the guard (rf/gopls, above)
   gets its one `go test ./...`.
