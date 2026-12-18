@@ -27,7 +27,9 @@ func MovedBack(m lang.Mutant, old string, kept map[int]int) (lang.Mutant, bool) 
 		switch {
 		case strings.HasPrefix(d, "@@ "):
 			var at int
-			_, _ = fmt.Sscanf(strings.Fields(d)[1], "-%d", &at) // none: at 0, a line no map has
+			if _, err := fmt.Sscanf(d, "@@ -%d", &at); err != nil {
+				return lang.Mutant{}, false
+			}
 			hunks, starts = append(hunks, nil), append(starts, at)
 		case hunks != nil: // not the file names before the first hunk
 			hunks[len(hunks)-1] = append(hunks[len(hunks)-1], d)
