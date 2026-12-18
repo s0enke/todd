@@ -994,7 +994,8 @@ resolved/bare-call-after-code:
 # are one Bash call, judged as the hook judges it (check.JudgeBash). A call
 # that adds or changes one code file is judged as a Write of it; one that
 # changes several goes through the tree check, green -> green, and a deny
-# puts it back. Contract rows take a bash step as its first file's edit.
+# puts it back. An allowed bash step's contract row applies its file and
+# each more; a denied one leaves the tree as it was (Q128).
 
 bash/red-test-then-code:
   intent: a failing test and then the code for it, each written through Bash, are allowed as Writes of them would be
