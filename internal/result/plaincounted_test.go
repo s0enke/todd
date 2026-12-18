@@ -2,6 +2,7 @@ package result
 
 import (
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -36,6 +37,25 @@ func TestPlainCounted(t *testing.T) {
 				t.Errorf("ran %v at the base, want a TestOld", ran)
 			}
 		})
+	}
+}
+
+// The dropped units run at the base in their order, the same on every
+// check: a map's order would change the run's argv from one to the next.
+func TestPlainCountedOrder(t *testing.T) {
+	units := map[lang.UnitID]bool{}
+	var want []lang.Unit
+	for _, p := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+		units[lang.UnitID{p, "TestOld"}] = false
+		want = append(want, lang.Unit{Package: p, Test: "TestOld"})
+	}
+	var ran []lang.Unit
+	plainCounted(units, map[lang.UnitID]bool{}, func(u []lang.Unit) (map[lang.UnitID]bool, string) {
+		ran = u
+		return nil, ""
+	})
+	if !slices.EqualFunc(ran, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {
+		t.Errorf("ran %v at the base, want %v", ran, want)
 	}
 }
 

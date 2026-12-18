@@ -1,6 +1,11 @@
 package result
 
-import "github.com/s0enke/todd/internal/lang"
+import (
+	"maps"
+	"slices"
+
+	"github.com/s0enke/todd/internal/lang"
+)
 
 // plainCounted is counted with each unit of units back that fails now, that
 // Counted dropped as a pre-existing failure, and that passes plainly at the
@@ -11,8 +16,8 @@ import "github.com/s0enke/todd/internal/lang"
 // pre-existed.
 func plainCounted(units, counted map[lang.UnitID]bool, at func([]lang.Unit) (map[lang.UnitID]bool, string)) (map[lang.UnitID]bool, string) {
 	var dropped []lang.Unit
-	for u, passed := range units {
-		if _, ok := counted[u]; !ok && !passed {
+	for _, u := range slices.SortedFunc(maps.Keys(units), func(a, b lang.UnitID) int { return slices.Compare(a[:], b[:]) }) { // the same argv on every check
+		if _, ok := counted[u]; !ok && !units[u] {
 			dropped = append(dropped, lang.Unit{Package: u[0], Test: u[1]})
 		}
 	}
