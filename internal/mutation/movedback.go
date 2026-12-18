@@ -2,6 +2,7 @@ package mutation
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -61,15 +62,19 @@ func MovedBack(m lang.Mutant, old string, kept map[int]int) (lang.Mutant, bool) 
 
 // movedHunk moves the hunk h, which starts at line at of the file, back to
 // old (lines) as MovedBack does: its lines from its first change to its
-// last (span), from old's line from.
+// last (span), from old's line from. Without a kept line among them, as
+// when it only drops a comment line, span takes in the context lines up to
+// the nearest kept one.
 func movedHunk(h []string, at int, back map[int]int, lines []string) (from int, span []string, ok bool) {
-	var held []string      // context lines since its last change
-	var ats, heldAts []int // the file's line of each line of span (held) it removes or keeps
+	var pre, held []string         // context lines before its first change; since its last
+	var ats, preAts, heldAts []int // the file's line of each line of span (pre, held) it removes or keeps
 	for _, d := range h {
 		switch {
 		case strings.HasPrefix(d, " "):
 			if span != nil {
 				held, heldAts = append(held, d), append(heldAts, at)
+			} else {
+				pre, preAts = append(pre, d), append(preAts, at)
 			}
 			at++
 		case strings.HasPrefix(d, "-"), strings.HasPrefix(d, "+"):
@@ -79,6 +84,26 @@ func movedHunk(h []string, at int, back map[int]int, lines []string) (from int, 
 				ats = append(ats, at)
 				at++
 			}
+		}
+	}
+	known := func(a int) bool {
+		_, in := back[a]
+		return in
+	}
+	if !slices.ContainsFunc(ats, known) {
+		b := len(pre) - 1 // the nearest kept context line before span
+		for b >= 0 && !known(preAts[b]) {
+			b--
+		}
+		a := 0 // the nearest kept context line after span
+		for a < len(held) && !known(heldAts[a]) {
+			a++
+		}
+		switch {
+		case b >= 0 && len(pre)-b <= a+1:
+			span, ats = append(pre[b:], span...), append(preAts[b:], ats...)
+		case a < len(held):
+			span, ats = append(span, held[:a+1]...), append(ats, heldAts[:a+1]...)
 		}
 	}
 	var placed bool // from: old's line of span's first line it removes or keeps
