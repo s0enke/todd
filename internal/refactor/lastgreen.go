@@ -159,7 +159,7 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 	k := l.(lang.Keeper) // LastGreenMap had it
 	return atLastGreenOf(l, c, root, sources, missed, func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool) {
 		kept, _ := k.Kept(old, now) // LastGreenMap moved the map through it
-		return mutation.MovedBack(mu, string(old), kept)
+		return mutation.Back(mu, old, now, kept)
 	}, keep)
 }
 
