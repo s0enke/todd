@@ -74,9 +74,9 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 		return judge.Denied("todd-error", problem), true
 	}
 	broken := map[string]struct{}{}
-	for u, passed := range results {
-		if passed {
-			broken[u[1]] = struct{}{}
+	for _, u := range failing { // only the units asked for: a run gives more, such as a parent's subtests (#1525)
+		if results[lang.UnitID{u.Package, u.Test}] {
+			broken[u.Test] = struct{}{}
 		}
 	}
 	if len(broken) == 0 {
