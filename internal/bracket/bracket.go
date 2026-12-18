@@ -106,8 +106,9 @@ func (s Store) PutBack(c Call) error {
 	return err
 }
 
-// Redo makes c's changed paths what the call left (#1545), after a
-// PutBack of c: an allowed Write route brings the call's content back.
+// Redo makes c's added and modified paths what the call left (#1545),
+// from the tree after it, after a PutBack of c: an allowed Write route
+// brings the call's content back. A deleted path is no Write: it fails.
 func (s Store) Redo(c Call) error {
 	args := []string{"restore", "--source=" + c.After, "--worktree", "--"}
 	for _, ch := range c.Changes {
