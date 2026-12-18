@@ -15,7 +15,7 @@ import (
 type Bash struct {
 	Route   string        // "write": judged as a Write of its one code file; "tree": the tree check's rule
 	Verdict judge.Verdict // the write route's check verdict, or the tree check's
-	Reason  string        // why the call's code changes went back; "" when they stay
+	Reason  string        // why the call's code changes went back, or a todd-error that it can't be compared, its changes left; "" when they stay
 	Log     []byte        // the write route's check log
 }
 
