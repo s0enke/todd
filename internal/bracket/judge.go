@@ -65,6 +65,19 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 	return "bash-put-back: " + putBack(c, cause+": "+reason)
 }
 
+// JudgeCall is JudgeTree with write judging a call that adds or changes
+// exactly one code file (#1545), as a Write of it, on any tree: its answer
+// is write's. A call that moved a ref or is back at last stays unjudged.
+func JudgeCall(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), write func(Change) string, check func(before, after string) (cause, reason string, err error)) string {
+	if c.RefsMoved || backToLastGreen(c, last, root, code) {
+		return ""
+	}
+	if ch, ok := c.Write(); ok {
+		return write(ch)
+	}
+	return JudgeTree(c, last, root, code, before, check)
+}
+
 // backToLastGreen says whether no code file differs from last after call
 // c (#1493): every path it changed is on disk as last holds it, a deleted
 // one missing on both, and no other code file differs.
