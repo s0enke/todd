@@ -93,7 +93,15 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 		cause, reason, err = treeVerdict(v)
 		return cause, reason, errors.Join(baseErr, err)
 	}
-	reason := bracket.JudgeTree(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, treeCheck)
+	route := "tree"
+	write := func(ch bracket.Change) string { // #1545: put back, judged, and back again on an allow
+		route = "write"
+		if v := check.BashWrite(language, cfg, s, c); v.Verdict != "allow" {
+			return v.Cause + ": " + ch.Path + " put back: " + v.Reason
+		}
+		return ""
+	}
+	reason := bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, treeCheck)
 	putBack := reason != ""
 	if putBack {
 		reason = putBackReason(reason, s.PutBack(c))
@@ -102,7 +110,7 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 	for _, ch := range c.Changes {
 		kinds[language.Classify(ch.Path)]++
 	}
-	cfg.LogLine("bash bracket", "production", kinds[lang.Production], "test", kinds[lang.Test],
+	cfg.LogLine("bash bracket", "route", route, "production", kinds[lang.Production], "test", kinds[lang.Test],
 		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
 	return reason
 }
