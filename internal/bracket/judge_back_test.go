@@ -30,8 +30,12 @@ func TestJudgeTreeKeepsACallBackAtTheLastGreen(t *testing.T) {
 func TestJudgeTreePutsBackACallShortOfTheLastGreen(t *testing.T) {
 	last := record{files: map[string]string{"a.go": "green", "a_test.go": "green"}, changed: []string{"a.go"}}
 	check := &treeCheck{}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a_test.go"), []byte("green"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
-	got := JudgeTree(onGreen, last, "/p", isGo, tree(map[string]string{"a.go": "red", "a_test.go": "red"}), check.check)
+	got := JudgeTree(onGreen, last, root, isGo, tree(map[string]string{"a.go": "red", "a_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 0 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want a put-back and none", got, len(check.calls))
