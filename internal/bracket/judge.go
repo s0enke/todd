@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -50,9 +52,10 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 		for _, path := range last.Changed(root) {
 			back = back && !code(path)
 		}
-		for _, ch := range c.Changes { // a file Changed leaves out (.toddignore) is not the last green's
-			_, err := last.File(root, ch.Path)
-			back = back && (err == nil || ch.Status == Deleted)
+		for _, ch := range c.Changes { // on disk as last holds it, missing on both sides too: Changed hides what .toddignore lists
+			green, err := last.File(root, ch.Path)
+			now, nowErr := os.ReadFile(filepath.Join(root, filepath.FromSlash(ch.Path)))
+			back = back && errors.Is(err, fs.ErrNotExist) == errors.Is(nowErr, fs.ErrNotExist) && bytes.Equal(green, now)
 		}
 	}
 	if back {
