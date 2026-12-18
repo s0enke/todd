@@ -1,0 +1,42 @@
+package result
+
+import (
+	"os"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// atBase is plainCounted's at: units run plainly in a copy of root's tree
+// as it was at since (base.Tree), with whether each passed (#1514). The
+// outcome store keys the run by root with since's files set, so a later
+// check of the same tree takes the stored results and runs nothing; a file
+// new since is keyed removed.
+func atBase(l lang.Language, c runner.Config, root string, since cycle.Base) func([]lang.Unit) (map[lang.UnitID]bool, string) {
+	return func(units []lang.Unit) (map[lang.UnitID]bool, string) {
+		return UnitsAtBase(l, c, root, since, units)
+	}
+}
+
+// UnitsAtBase runs units plainly in a copy of root's tree as it was at
+// since (base.Tree), with whether each passed. The outcome store keys the
+// run by root with since's files set; a file new since is keyed removed
+// (runner.Removed), as the copy leaves it out.
+func UnitsAtBase(l lang.Language, c runner.Config, root string, since cycle.Base, units []lang.Unit) (map[lang.UnitID]bool, string) {
+	tree, problem := base.Tree(root, since)
+	if problem != "" {
+		return nil, problem
+	}
+	defer func() { _ = os.RemoveAll(tree) }()
+	files := map[string]string{}
+	for _, f := range since.Changed(root) {
+		files[f] = runner.Removed // new since: the base's tree has none (roborev 1471)
+		if b, err := since.File(root, f); err == nil {
+			files[f] = string(b)
+		}
+	}
+	_, _, results, _, problem := runner.UnitsIn(l, c, root, files, tree, units)
+	return results, problem
+}

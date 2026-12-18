@@ -96,10 +96,11 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	maps.Copy(edit, files)
 	maps.Copy(edit, touch)
 	// count is a run's result without the pre-existing failures (#561), by
-	// the map then leaves.
-	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string) {
+	// the map then leaves, less those that pass plainly at the base (#1514);
+	// a problem there is the check's problem.
+	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
 		m, _ := base.Map(root) // none: every failure counts
-		return settledRun(r, cause, units, base.Counted(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, edit), units), rerunIn(l, c, shadow))
+		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, edit), units), atBase(l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var stdout []byte
 	s.Result, s.Cause, s.Units, stdout = runner.Dirty(l, c, files, shadow, dirty)
@@ -111,12 +112,18 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 	if then != nil && s.Result != lang.Amber {
 		then()
 	}
+	var counting string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(l, root, since, files) {
 		s, problem = helpersRun(l, c, root, since, files, shadow, s)
-		s.Result, s.Cause = count(s.Result, s.Cause, s.Units) // the dirty run's units are dirty: they count
+		if s.Result, s.Cause, counting = count(s.Result, s.Cause, s.Units); counting != "" { // the dirty run's units are dirty: they count
+			return s, counting
+		}
 		return s, problem
 	}
-	r, cause := count(s.Result, s.Cause, s.Units) // the dirty run by name runs a failing test named alike elsewhere (#1207)
+	r, cause, counting := count(s.Result, s.Cause, s.Units) // the dirty run by name runs a failing test named alike elsewhere (#1207)
+	if counting != "" {
+		return s, counting
+	}
 	runs := []judge.Run{{Result: r, Cause: cause, Final: r == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
 	// With affected the affected tests still run, so a test the edit breaks
@@ -136,7 +143,9 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 		var cause string
 		var results map[lang.UnitID]bool
 		r, cause, results, problem = coverageResult(l, c, root, files, shadow, units)
-		r, cause = count(r, cause, results)
+		if r, cause, counting = count(r, cause, results); counting != "" {
+			return s, counting
+		}
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	default:
@@ -149,7 +158,9 @@ func stateTouching(l lang.Language, c runner.Config, root string, files, touch m
 			// all tests say whether the project has any.
 			r, cause, results, _, problem = runner.UnitsIn(l, c, root, files, shadow, nil)
 		}
-		r, cause = count(r, cause, results)
+		if r, cause, counting = count(r, cause, results); counting != "" {
+			return s, counting
+		}
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}

@@ -2,7 +2,6 @@ package check
 
 import (
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -68,18 +67,8 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 	if len(failing) == 0 {
 		return v, false
 	}
-	shadow, problem := base.Tree(root, sb)
-	if problem != "" {
-		return judge.Denied("todd-error", problem), true
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	at := map[string]string{} // the skip base's tree in the store's key: root with these set
-	for _, f := range sb.Changed(root) {
-		b, _ := sb.File(root, f) // a file new since the skip base: empty
-		at[f] = string(b)
-	}
 	start := time.Now()
-	_, _, results, _, problem := runner.UnitsIn(l, c, root, at, shadow, failing)
+	results, problem := result.UnitsAtBase(l, c, root, sb, failing)
 	c.LogLine("skip base run", "units", len(failing), "ms", time.Since(start).Milliseconds())
 	if problem != "" {
 		return judge.Denied("todd-error", problem), true

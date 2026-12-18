@@ -29,14 +29,19 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 	dirty := DirtyTests(l, root, since, files)
 	// count is a run's result without the pre-existing failures (#561); the
 	// dirty run by name runs a failing test named alike elsewhere (#1207).
-	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string) {
+	// Those that pass plainly at the base count (#1514); a problem there is
+	// the check's problem.
+	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
 		m, _ := base.Map(root) // none: every failure counts
-		return settledRun(r, cause, units, base.Counted(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, files), units), rerunIn(l, c, shadow))
+		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(l, root, since, files, m.Map), base.Touched(root, since, m, files), units), atBase(l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var dirtyRan map[lang.UnitID]bool
 	s.Result, s.Cause, dirtyRan, stdout = runner.Dirty(l, c, files, shadow, dirty)
 	runner.LogFailures(l, c.Exec, stdout)
-	s.Result, s.Cause = count(s.Result, s.Cause, dirtyRan)
+	var counting string
+	if s.Result, s.Cause, counting = count(s.Result, s.Cause, dirtyRan); counting != "" {
+		return s, counting
+	}
 	if s.Result == lang.Red || s.Cause == "compile-error" {
 		return s, ""
 	}
@@ -72,7 +77,9 @@ func AfterGreen(l lang.Language, c runner.Config, root string, files map[string]
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
 	last := &runs[len(runs)-1]
-	last.Result, last.Cause = count(last.Result, last.Cause, s.Units)
+	if last.Result, last.Cause, counting = count(last.Result, last.Cause, s.Units); counting != "" {
+		return s, counting
+	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
 }
