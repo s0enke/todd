@@ -78,6 +78,10 @@ func bashOnGreenToy(t *testing.T, files map[string]string, test string) (string,
 	if err := os.WriteFile(filepath.Join(dir, "calc_test.toy"), []byte(test), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// A second code file keeps the call on the tree route (#1545).
+	if err := os.WriteFile(filepath.Join(dir, "notes_test.toy"), []byte(". ./calc.toy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	out, code := todd(t, dir, payload("PostToolUse"), nil, "hook", "post")
 	return dir, out, code
 }
