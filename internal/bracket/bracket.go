@@ -106,6 +106,17 @@ func (s Store) PutBack(c Call) error {
 	return err
 }
 
+// Redo makes c's changed paths what the call left (#1545), after a
+// PutBack of c: an allowed Write route brings the call's content back.
+func (s Store) Redo(c Call) error {
+	args := []string{"restore", "--source=" + c.After, "--worktree", "--"}
+	for _, ch := range c.Changes {
+		args = append(args, ch.Path)
+	}
+	_, err := s.git(s.storeIndex(), args...)
+	return err
+}
+
 // File is path, relative to Root, as tree holds it; os.ErrNotExist when
 // tree has no such path.
 func (s Store) File(tree, path string) ([]byte, error) {
