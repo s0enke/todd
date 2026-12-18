@@ -86,6 +86,24 @@ func TestJudgeBashOfADeniedWritePutsItBackWithItsCause(t *testing.T) {
 	}
 }
 
+// A write whose check log can't be made goes back as a todd-error: the
+// call has run, so a panic would leave its change unjudged on disk.
+func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
+	s := judgeBashRun(t, func(root string) {
+		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
+	})
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+
+	got := JudgeBash(toy.Toy{}, runner.LoadConfig(), s, "call")
+
+	if got.Route != "write" || !strings.HasPrefix(got.Reason, "todd-error: calc_test.toy put back: ") {
+		t.Errorf("got route %q, put back %q; want write, a todd-error naming calc_test.toy", got.Route, got.Reason)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc_test.toy")); string(b) != bashWriteFiles["calc_test.toy"] {
+		t.Errorf("calc_test.toy = %q, want it put back", b)
+	}
+}
+
 // A call todd can't compare is a todd-error: here one with no snapshot.
 func TestJudgeBashOfACallItCantCompareIsAToddError(t *testing.T) {
 	s := judgeBashRun(t, func(root string) {

@@ -40,7 +40,10 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 	write := func(ch bracket.Change) string {
 		b.Route = "write"
 		// The check's metrics lines go to the user too, as an Edit's do.
-		logFile, _ := os.CreateTemp("", "todd-log-")
+		logFile, err := os.CreateTemp("", "todd-log-")
+		if err != nil { // the call has run: it goes back unjudged
+			return "todd-error: " + ch.Path + " put back: todd could not make the check's log file (" + err.Error() + ")"
+		}
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
 		b.Verdict = BashWrite(l, cfg.LogTo(logFile.Name()), s, c)
