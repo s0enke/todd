@@ -22,7 +22,7 @@ func TestOwnTestsFailedKeepsTheEditedTestFile(t *testing.T) {
 	)
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
-	t.Setenv("TODD_EXEC", "") // the tests run on the host
+	t.Setenv("TODD_EXEC", "")     // the tests run on the host
 	root := fixture.Committed(t, map[string]string{"calc.toy": "v2\n", "calc_test.toy": wrong, "sub.toy": sub})
 	record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
 	for f, s := range map[string]string{"calc.toy": "v2\n", "calc_test.toy": other, "sub.toy": sub} {

@@ -35,10 +35,10 @@ func TestOwnTestsFailedOtherTestsChanged(t *testing.T) {
 	)
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	for _, tc := range []struct {
-		name       string
-		last, now  map[string]string
-		content    string
-		want       string // the outcome's cause, "" for the gate
+		name      string
+		last, now map[string]string
+		content   string
+		want      string // the outcome's cause, "" for the gate
 	}{
 		{"no other test changed", map[string]string{"calc_test.toy": add, "other_test.toy": add}, map[string]string{"calc_test.toy": add + wrong, "other_test.toy": add}, add + right, ""},
 		{"a doc changed", map[string]string{"calc_test.toy": "", "README.md": "a\n"}, map[string]string{"calc_test.toy": wrong, "README.md": "b\n"}, right, ""},
