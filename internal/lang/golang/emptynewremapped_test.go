@@ -13,6 +13,7 @@ func TestTestFileEditLineDirectiveRemaps(t *testing.T) {
 	for name, src := range map[string]string{
 		"block form at top level": "package calc\n/*line generated.go:100*/\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {}\n",
 		"inside a helper":         "package calc\n\nimport \"testing\"\n\nfunc sum(a, b int) int {\n//line generated.go:1\n\treturn a + b\n}\n\nfunc TestSub(t *testing.T) {}\n",
+		"before a helper's brace": "package calc\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) {}\n\nfunc sum(a, b int) int {\n\treturn a + b /*line generated.go:1*/ }\n", // only its end moves (roborev 1600)
 	} {
 		for side, e := range map[string]func() (lang.TestFileEdit, error){
 			"deleted": func() (lang.TestFileEdit, error) { return Go{}.TestFileEdit([]byte(src), nil) },
