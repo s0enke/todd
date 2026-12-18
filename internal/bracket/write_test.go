@@ -12,6 +12,7 @@ func TestCallWrite(t *testing.T) {
 		"one modified": {[]Change{{Path: "a.go", Status: Modified}}, true},
 		"one added":    {[]Change{{Path: "a.go", Status: Added}}, true},
 		"one deleted":  {[]Change{{Path: "a.go", Status: Deleted}}, false},
+		"one typed":    {[]Change{{Path: "a.go", Status: "T"}}, false},
 		"two":          {[]Change{{Path: "a.go", Status: Modified}, {Path: "b.go", Status: Added}}, false},
 		"none":         {nil, false},
 	} {

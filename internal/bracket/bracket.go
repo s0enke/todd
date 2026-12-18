@@ -44,7 +44,7 @@ type Call struct {
 // Write is the one code change of c when it adds or changes exactly one
 // code file (#1545): such a call is judged as a Write of that file.
 func (c Call) Write() (Change, bool) {
-	if len(c.Changes) != 1 || c.Changes[0].Status == Deleted {
+	if len(c.Changes) != 1 || c.Changes[0].Status != Modified && c.Changes[0].Status != Added {
 		return Change{}, false
 	}
 	return c.Changes[0], true
