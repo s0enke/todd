@@ -2,13 +2,11 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 
 	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -94,28 +92,6 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 		return bashAnswer{context: "todd judged this Bash change: kept, " + b.Verdict.Cause}
 	}
 	return bashAnswer{}
-}
-
-// putBackReason is the answer to a put-back for reason that ended with
-// err: a todd-error when it failed.
-func putBackReason(reason string, err error) string {
-	if err != nil {
-		return "todd-error: todd could not put back the Bash call's code changes (" + err.Error() + ")"
-	}
-	return reason
-}
-
-// treeVerdict is v, a tree check's verdict, as the bracket takes it: an
-// allow keeps the call, a deny gives its cause and reason, and a
-// todd-error is an error.
-func treeVerdict(v judge.Verdict) (cause, reason string, err error) {
-	switch {
-	case v.Cause == "todd-error":
-		return "", "", errors.New(v.Reason)
-	case v.Verdict == "allow":
-		return "", "", nil
-	}
-	return v.Cause, v.Reason, nil
 }
 
 // bashStore is the bracket of the Go or toy project at cwd, with its store
