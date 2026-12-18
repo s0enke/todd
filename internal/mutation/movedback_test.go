@@ -7,9 +7,9 @@ import (
 )
 
 // A mutant of a file that lines were deleted from moves back to the file
-// before (#1028) by its changed lines only: its context lines may have
-// lost a neighbour there. The lines it removes must be there as they are,
-// one after the other.
+// before (#1028) by its lines from its first change to its last: a
+// context line outside them may have lost a neighbour there. The lines it
+// removes must be there as they are, one after the other.
 func TestMovedBack(t *testing.T) {
 	for _, tc := range []struct {
 		name string
