@@ -32,7 +32,7 @@ func TestCheckTestFixesOwnTestAfterCode(t *testing.T) {
 
 	got := checkTest(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", content)
 
-	if got.Cause == "test-passes" || got.Cause == "todd-error" {
-		t.Errorf("got %s %q (reason %q), want the gate's verdict", got.Verdict, got.Cause, got.Reason)
+	if got.Verdict != "allow" || got.Cause != "red" || got.After != "green" {
+		t.Errorf("got %s %q after %q (reason %q), want the gate's allow red → green", got.Verdict, got.Cause, got.After, got.Reason)
 	}
 }
