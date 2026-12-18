@@ -49,6 +49,7 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 		last, _ := r.File(root, file) // not there at the last green: none
 		old, _ := os.ReadFile(filepath.Join(root, file))
 		after.TestsBackToLastGreen = cycle.BackTo(l, last, old, []byte(content)) // the cycle's own tests taken back (#1147)
+		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content))      // the cycle's own tests changed (#1403)
 	}
 	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict

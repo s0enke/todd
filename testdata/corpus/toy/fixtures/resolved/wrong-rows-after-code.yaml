@@ -1,0 +1,9 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n\t[ \"$(sub 5 2)\" = 4 ]\n\t[ \"$(sub 9 2)\" = 8 ]\n}\n"
+  - file: calc.toy
+    append: "sub() {\n\techo $(($1 - $2))\n}\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(sub 5 2)\" = 4 ]\n\t[ \"$(sub 9 2)\" = 8 ]\n"
+    new: ""

@@ -24,6 +24,10 @@ type State struct {
 	// with its last-green shape, or is deleted and was not at the last
 	// green, so the edit takes back only tests of this cycle (#1147).
 	TestsBackToLastGreen bool
+	// OwnTests: the tests a test edit touches and keeps, when each it
+	// touches is this cycle's (added or changed since the last green), so
+	// their red step can be shown at the last green (#1403); nil otherwise.
+	OwnTests []string
 	// Deletion: the edit only deletes, by the language's tokens (#1000).
 	Deletion bool
 	// RanDeleted: the units that ran a line the edit deleted, at the last
@@ -61,6 +65,10 @@ const (
 	TestRefactorCheck
 	TestLastGreen   // a test edit reaching green from a broken tree whose production is the last green's (#1104)
 	RunBeforeFailed // the units that failed after, on the tree before (Q67)
+	// OwnTestsAtLastGreen: a test edit reaching green from a broken tree
+	// whose touched tests are this cycle's runs them before it and at the
+	// last green's production, for OwnTestsFailed (#1403).
+	OwnTestsAtLastGreen
 )
 
 // Outcome of Transition: a Verdict when Next is Final.
@@ -330,7 +338,45 @@ func testEdit(before, after State) Outcome {
 	if after.TestsBackToLastGreen { // the tests are the last green's again: the cycle's production faces the cycle-end gates (#1147)
 		return Outcome{Next: OverImplementedGate}
 	}
+	if after.OwnTests != nil { // the cycle's own tests: their red step is shown at the last green (#1403)
+		return Outcome{Next: OwnTestsAtLastGreen}
+	}
 	return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first"+failedBefore(before)+changedHint(after)))
+}
+
+// OwnTestsFailed judges a test edit whose touched tests are this cycle's
+// (#1403): each must have failed before the edit and must fail at the last
+// green's production, on an assertion or as broken code there (ADR 0009);
+// then the cycle's production faces the over-implemented gate.
+func OwnTestsFailed(names []string, before, atLastGreen State) Outcome {
+	if !namedFailed(names, before) || !namedFailed(names, atLastGreen) {
+		return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first; "+strings.Join(names, ", ")+" must fail before this edit and at the last green"))
+	}
+	return Outcome{Next: OverImplementedGate}
+}
+
+// namedFailed: each named test ran in s and none of its units passed, or s
+// is broken code (amber compile-error or panic).
+func namedFailed(names []string, s State) bool {
+	if s.Result == lang.Amber {
+		return s.Cause == "compile-error" || s.Cause == "panic"
+	}
+	for _, name := range names {
+		ran := false
+		for u, passed := range s.Units {
+			if lang.TopTest(u[1]) != name {
+				continue
+			}
+			if passed {
+				return false
+			}
+			ran = true
+		}
+		if !ran {
+			return false
+		}
+	}
+	return true
 }
 
 // failedBefore names, for a reason, the units that failed before an edit
