@@ -274,16 +274,16 @@ func nonTestParts(src []byte) (nonTest, error) {
 }
 
 // remapped says whether a line directive, of either form, moves a position
-// in src, as go/token reads it: a node whose end with directives differs
-// from its end in the source. The node holding a directive ends after it,
-// so its end moves even when nothing else does (roborev 1597, 1600). src parses: the
+// in src, as go/token reads it: a node whose start or end with directives
+// differs from the source's, the two positions a helper's lines are read
+// from (roborev 1597, 1600, 1603). src parses: the
 // caller has parsed it.
 func remapped(src []byte) bool {
 	fset := token.NewFileSet()
 	f, _ := parser.ParseFile(fset, "", src, 0)
 	found := false
 	ast.Inspect(f, func(n ast.Node) bool {
-		found = found || n != nil && fset.PositionFor(n.End(), true) != fset.PositionFor(n.End(), false)
+		found = found || n != nil && (fset.PositionFor(n.Pos(), true) != fset.PositionFor(n.Pos(), false) || fset.PositionFor(n.End(), true) != fset.PositionFor(n.End(), false))
 		return true
 	})
 	return found
