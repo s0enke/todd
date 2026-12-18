@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -41,8 +43,32 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 // last's before the call (#1469): the tree after against the tree before,
 // as a checkpoint does. Its cause "" keeps the call; any other puts it
 // back with the check's reason, or the bracket's own when the tests end
-// red or amber. A check that fails puts it back as a todd-error.
+// red or amber. A check that fails puts it back as a todd-error. A call
+// after which no code file differs from last stays unchecked: that tree
+// was judged green already (#1493).
 func JudgeTree(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), check func(before, after string) (cause, reason string, err error)) string {
+	back := last != nil
+	if back {
+		for _, path := range last.Changed(root) {
+			back = back && !code(path)
+		}
+		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: Changed hides what .toddignore lists
+			green, err := last.File(root, ch.Path)
+			path := filepath.Join(root, filepath.FromSlash(ch.Path))
+			info, statErr := os.Lstat(path) // no link followed, no FIFO read
+			if ch.Status == Deleted {
+				back = back && errors.Is(err, fs.ErrNotExist) && errors.Is(statErr, fs.ErrNotExist)
+				continue
+			}
+			if back = back && err == nil && statErr == nil && info.Mode().IsRegular(); back {
+				now, nowErr := os.ReadFile(path)
+				back = nowErr == nil && bytes.Equal(green, now)
+			}
+		}
+	}
+	if back {
+		return ""
+	}
 	if verdict := Judge(c, last, root, code, before); verdict != "" || len(c.Changes) == 0 || c.RefsMoved {
 		return verdict
 	}

@@ -20,9 +20,9 @@ func (f *treeCheck) check(before, after string) (string, string, error) {
 }
 
 // A call on a green tree: a_test.go was the last green's before it, and
-// nothing else differed.
+// nothing else differed. After the call, a_test.go differs from it.
 var (
-	greenLast = record{files: map[string]string{"a_test.go": "green"}}
+	greenLast = record{files: map[string]string{"a_test.go": "green"}, changed: []string{"a_test.go"}}
 	greenTree = tree(map[string]string{"a_test.go": "green"})
 	onGreen   = Call{Before: "t1", After: "t2", Changes: []Change{{Path: "a_test.go", Status: Modified}}}
 )

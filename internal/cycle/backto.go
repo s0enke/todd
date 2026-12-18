@@ -11,8 +11,12 @@ import (
 // adapter's shape sees it (Q85, #1147). A touched function ends with its
 // last-green shape, or is gone and was not there; the rest (skeleton and
 // imports) stays or ends as last's. What the edit leaves alone may differ
-// from last.
+// from last. A file that is last byte for byte again is back, with no
+// shape read (#1493).
 func BackTo(l lang.Language, last, old, new []byte) bool {
+	if string(new) == string(last) {
+		return true
+	}
 	was, err1 := l.Shape(old)
 	is, err2 := l.Shape(new)
 	var then lang.Shape

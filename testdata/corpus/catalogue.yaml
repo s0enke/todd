@@ -911,6 +911,16 @@ resolved/back-to-last-green-untested:
     - {kind: edit, does: add a test that the new function exists but does not run it, expect: allow, cause: red, after: red}
     - {kind: edit, does: drop the check that cannot pass, expect: deny, cause: over-implemented, after: red}
 
+resolved/back-to-last-green-from-amber:
+  intent: as resolved/back-to-last-green, but the new function's test is in a new file and the last green's test file is left not parsing; putting that file back byte for byte as at the last green faces the cycle-end gates, which pass (#1493)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new test file that pins the new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: leave the last green's test file not parsing, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: put that file back byte for byte as at the last green, expect: allow, cause: red, after: green}
+
 resolved/back-past-last-green:
   intent: as resolved/back-to-last-green-untested, but the edit to green also drops the check the last green had; the test does not end as at the last green, so it stays test-passes (#1147)
   steps:

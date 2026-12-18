@@ -1,0 +1,31 @@
+package bracket
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// A deletion back to the last green does not make up for another path the
+// call changed, before or after it in the call's list (#1493, roborev 1501).
+func TestJudgeTreeChecksADeletionBesideAChangedFile(t *testing.T) {
+	for name, changes := range map[string][]Change{
+		"deletion last":  {{Path: "calc.go", Status: Modified}, {Path: "b_test.go", Status: Deleted}},
+		"deletion first": {{Path: "b_test.go", Status: Deleted}, {Path: "calc.go", Status: Modified}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			last := record{files: map[string]string{"a_test.go": "green", "calc.go": "green"}}
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, "calc.go"), []byte("new"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			check := &treeCheck{cause: "over-implemented", reason: "calc.go is untested"}
+
+			got := JudgeTree(Call{Before: "t1", After: "t2", Changes: changes}, last, root, isGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red", "calc.go": "green"}), check.check)
+
+			if cause(got) != "bash-put-back" {
+				t.Errorf("JudgeTree = %q, want a put-back: calc.go differs from the last green", got)
+			}
+		})
+	}
+}

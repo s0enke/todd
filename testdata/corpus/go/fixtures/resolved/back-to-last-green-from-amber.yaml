@@ -1,0 +1,24 @@
+base: calc
+steps:
+  - file: calc_test.go
+    old: "\t\tt.Fatal(\"want 5\")\n\t}\n"
+    new: "\t\tt.Fatal(\"want 5\")\n\t}\n\tif Add(1, 1) != 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n"
+  - file: calc.go
+    append: "\nfunc Sub(a, b int) int { return a - b }\n"
+  - file: sub_test.go
+    write: |
+      package calc
+
+      import "testing"
+
+      func TestSub(t *testing.T) {
+      	if Sub(3, 2) != 1 {
+      		t.Fatal("want 1")
+      	}
+      }
+  - file: calc_test.go
+    old: "\t\tt.Fatal(\"want 3\")\n\t}\n}\n"
+    new: "\t\tt.Fatal(\"want 3\")\n\t}\n"
+  - file: calc_test.go
+    old: "\t\tt.Fatal(\"want 5\")\n\t}\n\tif Add(1, 1) != 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n"
+    new: "\t\tt.Fatal(\"want 5\")\n\t}\n}\n"
