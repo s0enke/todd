@@ -72,17 +72,19 @@ func OthersChanged(l lang.Language, last, new []byte, names []string) bool {
 }
 
 // othersAdded: the test file new, new since the last green, holds a test
-// besides names, or code next to its tests that the adapter's TestFileEdit
-// from an empty side reports (#1538). An adapter without TestFileEdit, or a
-// version that does not parse, counts as changed.
+// besides names, or code next to its tests: what the adapter's TestFileEdit
+// reports for the edit that deletes the file (#1538). That direction names
+// every part, where adding one may leave Added empty (a var, an Example, a
+// method on an old type: roborev 1579). An adapter without TestFileEdit, or
+// a version that does not parse, counts as changed.
 func othersAdded(l lang.Language, new []byte, names []string) bool {
 	a, ok := l.(lang.Additive)
 	if !ok {
 		return true
 	}
-	e, err1 := a.TestFileEdit(nil, new)
+	e, err1 := a.TestFileEdit(new, nil)
 	is, err2 := l.Tests(new)
-	if errors.Join(err1, err2) != nil || e.Other || len(e.Added) > 0 { // Helpers and Decls name old code: none here
+	if errors.Join(err1, err2) != nil || e.Other || len(e.Helpers) > 0 || len(e.Decls) > 0 {
 		return true
 	}
 	for name := range is {
