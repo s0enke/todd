@@ -50,8 +50,12 @@ func OwnTouched(l lang.Language, last, old, new []byte) ([]string, bool) {
 // OthersChanged: the test file new holds, besides names, a test added or
 // changed against last (the file at the last green, nil if none), or its
 // other code differs from last's, so broken code in a run of names may come
-// from it (#1403). A version that does not parse counts as changed.
+// from it (#1403). A version that does not parse counts as changed. A file
+// new since then goes to othersAdded (#1538).
 func OthersChanged(l lang.Language, last, new []byte, names []string) bool {
+	if last == nil {
+		return othersAdded(l, new, names)
+	}
 	then, err1 := l.Tests(last)
 	is, err2 := l.Tests(new)
 	restThen, err3 := l.NonTests(last)
@@ -61,6 +65,28 @@ func OthersChanged(l lang.Language, last, new []byte, names []string) bool {
 	}
 	for name, body := range is {
 		if then[name] != body && !slices.Contains(names, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// othersAdded: the test file new, new since the last green, holds a test
+// besides names, or code next to its tests that the adapter's TestFileEdit
+// from an empty side reports (#1538). An adapter without TestFileEdit, or a
+// version that does not parse, counts as changed.
+func othersAdded(l lang.Language, new []byte, names []string) bool {
+	a, ok := l.(lang.Additive)
+	if !ok {
+		return true
+	}
+	e, err1 := a.TestFileEdit(nil, new)
+	is, err2 := l.Tests(new)
+	if errors.Join(err1, err2) != nil || e.Other || len(e.Added) > 0 { // Helpers and Decls name old code: none here
+		return true
+	}
+	for name := range is {
+		if !slices.Contains(names, name) {
 			return true
 		}
 	}
