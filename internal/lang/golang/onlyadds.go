@@ -26,6 +26,7 @@ import (
 // An empty side (a new or a deleted file) is a file with the other side's
 // package clause and nothing else (#1196); a deleted file's free comments
 // go with it, as added ones do, but for directives and +build lines (#1538).
+// A side whose positions a line directive remaps is other (roborev 1597).
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
 		old = packageClause(new)
@@ -44,6 +45,9 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	}
 	e := lang.TestFileEdit{Helpers: map[int]bool{}}
 	other := lang.TestFileEdit{Other: true}
+	if remapped(old) || remapped(new) { // its lines can't be read: fail closed (roborev 1597)
+		return other, nil
+	}
 	changed := map[string]bool{} // the changed or removed helpers, by funcKey
 	decls := map[string]bool{}   // the types and consts it changes, removes or extends
 	for text, nodes := range was.parts {
@@ -267,6 +271,21 @@ func nonTestParts(src []byte) (nonTest, error) {
 		}
 	}
 	return nonTest{fset, parts}, nil
+}
+
+// remapped says whether a line directive, of either form, moves a position
+// in src, as go/token reads it: a node whose position with directives
+// differs from its position in the source (roborev 1597). src parses: the
+// caller has parsed it.
+func remapped(src []byte) bool {
+	fset := token.NewFileSet()
+	f, _ := parser.ParseFile(fset, "", src, 0)
+	found := false
+	ast.Inspect(f, func(n ast.Node) bool {
+		found = found || n != nil && fset.PositionFor(n.Pos(), true) != fset.PositionFor(n.Pos(), false)
+		return true
+	})
+	return found
 }
 
 // packageClause is src's package clause alone. If src has none, the name
