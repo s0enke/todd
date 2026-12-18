@@ -24,12 +24,14 @@ import (
 // comments, blank and dot imports), a predeclared name shadowed and a
 // changed import are other changes. A declaration's comments belong to it.
 // An empty side (a new or a deleted file) is a file with the other side's
-// package clause and nothing else (#1196).
+// package clause and nothing else (#1196); a deleted file's free comments
+// go with it, as added ones do, but for //go: ones (#1538).
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
 		old = packageClause(new)
 	}
-	if len(new) == 0 { // a deleted file: likewise, with the old one's (#1196)
+	deleted := len(new) == 0
+	if deleted { // a deleted file: likewise, with the old one's (#1196)
 		new = packageClause(old)
 	}
 	was, err := nonTestParts(old)
@@ -71,6 +73,10 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 				}
 			case *ast.ImportSpec: // gone with the tests that used it: the build checks nothing else does (#484)
 				if n.Name != nil && (n.Name.Name == "_" || n.Name.Name == ".") || imports(now, n.Path.Value) {
+					return other, nil
+				}
+			case *ast.Comment: // a deleted file's free comment runs nothing, as an added one; a //go: one builds (#1538)
+				if !deleted || strings.HasPrefix(n.Text, "//go:") {
 					return other, nil
 				}
 			default:
