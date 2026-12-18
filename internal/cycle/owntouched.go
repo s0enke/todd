@@ -50,8 +50,12 @@ func OwnTouched(l lang.Language, last, old, new []byte) ([]string, bool) {
 // OthersChanged: the test file new holds, besides names, a test added or
 // changed against last (the file at the last green, nil if none), or its
 // other code differs from last's, so broken code in a run of names may come
-// from it (#1403). A version that does not parse counts as changed.
+// from it (#1403). A version that does not parse counts as changed. A file
+// new since then goes to othersAdded (#1538).
 func OthersChanged(l lang.Language, last, new []byte, names []string) bool {
+	if last == nil {
+		return othersAdded(l, new, names)
+	}
 	then, err1 := l.Tests(last)
 	is, err2 := l.Tests(new)
 	restThen, err3 := l.NonTests(last)
@@ -61,6 +65,30 @@ func OthersChanged(l lang.Language, last, new []byte, names []string) bool {
 	}
 	for name, body := range is {
 		if then[name] != body && !slices.Contains(names, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// othersAdded: the test file new, new since the last green, holds a test
+// besides names, or code next to its tests: what the adapter's TestFileEdit
+// reports for the edit that deletes the file (#1538). That direction names
+// every part, where adding one may leave Added empty (a var, an Example, a
+// method on an old type: roborev 1579). An adapter without TestFileEdit, or
+// a version that does not parse, counts as changed.
+func othersAdded(l lang.Language, new []byte, names []string) bool {
+	a, ok := l.(lang.Additive)
+	if !ok {
+		return true
+	}
+	e, err1 := a.TestFileEdit(new, nil)
+	is, err2 := l.Tests(new)
+	if errors.Join(err1, err2) != nil || e.Other || len(e.Helpers) > 0 || len(e.Decls) > 0 {
+		return true
+	}
+	for name := range is {
+		if !slices.Contains(names, name) {
 			return true
 		}
 	}

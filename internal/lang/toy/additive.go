@@ -18,7 +18,10 @@ import (
 // lines run nothing; a new function is one no old test can call (#814).
 // One difference from Go: a variable the edit adds is a decl too. In bash
 // an old test can read any name, and an unset one reads as empty, so a
-// new variable can change what an old test does.
+// new variable can change what an old test does. In the edit that creates
+// or deletes the file, a source line is no other change (#1538): each test
+// runs in a subshell that sources its own file only (run), so the line
+// reaches no old test, as Go's imports in a new file reach none (#1196).
 func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	was, err1 := nonTestParts(old)
 	now, err2 := nonTestParts(new)
@@ -26,6 +29,7 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		return lang.TestFileEdit{}, err
 	}
 	e := lang.TestFileEdit{Helpers: map[int]bool{}}
+	whole := len(old) == 0 || len(new) == 0 // the edit creates or deletes the file (#1538)
 	decls := map[string]bool{}
 	added := map[string]bool{}
 	changed := map[string]bool{} // the names of the helpers it changes or removes
@@ -39,6 +43,7 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 				}
 			case p.name != "":
 				decls[p.name] = true
+			case whole && sourceLine.MatchString(text): // toy's import, as Go's in #1196
 			default:
 				return lang.TestFileEdit{Other: true}, nil
 			}
@@ -53,6 +58,7 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 				}
 			case p.name != "":
 				decls[p.name] = true
+			case whole && sourceLine.MatchString(text): // toy's import, as Go's in #1196
 			default:
 				return lang.TestFileEdit{Other: true}, nil
 			}
@@ -62,6 +68,11 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	e.Added = slices.Sorted(maps.Keys(added))
 	return e, nil
 }
+
+// sourceLine is a top-level toy line that only sources a toy file by a
+// plain path: toy's import, as DepsCommand's sed reads it, with no other
+// command on the line (roborev 1585 F1).
+var sourceLine = regexp.MustCompile(`^\. \./[A-Za-z0-9_./-]+\.toy\n?$`)
 
 // assignment is a top-level toy line that sets a variable, its name first.
 var assignment = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)=`)
