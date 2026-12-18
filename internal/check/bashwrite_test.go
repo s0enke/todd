@@ -102,6 +102,23 @@ func TestBashWriteOfACallThatIsNoWriteIsAToddError(t *testing.T) {
 	}
 }
 
+// An allowed write that comes back other than judged is a todd-error and
+// goes back (roborev 1666): here a writer the call left running changed
+// the file after the bracket's snapshot.
+func TestBashWriteThatComesBackOtherThanJudgedIsAToddError(t *testing.T) {
+	s, c := bashWriteCall(t, "calc_test.toy", bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
+	fixture.WriteFile(t, filepath.Join(s.Root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"test_mul() {\n\t[ \"$(add 2 2)\" = 5 ]\n}\n")
+
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "as judged") {
+		t.Errorf("got %s %q (reason %q), want a todd-error that the write came back other than judged", got.Verdict, got.Cause, got.Reason)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc_test.toy")); string(b) != bashWriteFiles["calc_test.toy"] {
+		t.Errorf("calc_test.toy = %q, want it put back", b)
+	}
+}
+
 // An allowed write that can't be brought back is a todd-error: here the
 // store can't read the tree after the call. The content judged is the
 // one on disk, as the call left it.

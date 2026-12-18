@@ -1,6 +1,7 @@
 package check
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -21,7 +22,8 @@ func BashWrite(l lang.Language, cfg runner.Config, s bracket.Store, c bracket.Ca
 	if !ok { // its other files would go unjudged
 		return judge.Denied("todd-error", errors.Join(errors.New("todd judges as a Write only a Bash call that adds or changes one code file: put back"), s.PutBack(c)).Error())
 	}
-	content, err := os.ReadFile(filepath.Join(s.Root, filepath.FromSlash(ch.Path))) // as the call left it
+	path := filepath.Join(s.Root, filepath.FromSlash(ch.Path))
+	content, err := os.ReadFile(path) // as the call left it
 	if err = errors.Join(err, s.PutBack(c)); err != nil {
 		return judge.Denied("todd-error", "todd could not put the Bash call's write back to judge it ("+err.Error()+")")
 	}
@@ -29,8 +31,13 @@ func BashWrite(l lang.Language, cfg runner.Config, s bracket.Store, c bracket.Ca
 	if v.Verdict != "allow" {
 		return v
 	}
-	if err := s.Redo(c); err != nil {
-		return judge.Denied("todd-error", "todd could not bring back the Bash call's allowed write ("+err.Error()+")")
+	// Redo restores the tree after the call: the file must come back as judged.
+	var now []byte
+	if err = s.Redo(c); err == nil {
+		now, err = os.ReadFile(path)
+	}
+	if err != nil || !bytes.Equal(now, content) {
+		return judge.Denied("todd-error", errors.Join(errors.New("todd could not bring back the Bash call's allowed write as judged: put back"), err, s.PutBack(c)).Error())
 	}
 	return v
 }
