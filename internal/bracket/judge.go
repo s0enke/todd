@@ -37,6 +37,27 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 	return "bash-put-back: " + putBack(c, "code changes on a tree that isn't green go through Edit/Write, so each step is judged")
 }
 
+// JudgeTree is Judge with check judging code changed on a tree that was
+// last's before the call (#1469): the tree after against the tree before,
+// as a checkpoint does. Its cause "" keeps the call; any other puts it
+// back with the check's reason, or the bracket's own when the tests end
+// red or amber. A check that fails puts it back as a todd-error.
+func JudgeTree(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), check func(before, after string) (cause, reason string, err error)) string {
+	if verdict := Judge(c, last, root, code, before); verdict != "" || len(c.Changes) == 0 || c.RefsMoved {
+		return verdict
+	}
+	cause, reason, err := check(c.Before, c.After)
+	switch {
+	case err != nil:
+		return "todd-error: " + putBack(c, "todd could not check the tree after the call ("+err.Error()+")")
+	case cause == "":
+		return ""
+	case strings.HasPrefix(cause, "red") || strings.HasPrefix(cause, "amber"):
+		return "bash-put-back: " + putBack(c, "new tests and steps that leave tests failing go through Edit/Write, so each step is judged")
+	}
+	return "bash-put-back: " + putBack(c, cause+": "+reason)
+}
+
 // greenBefore says whether no code file differed from last before call c.
 // A file the call did not change is on disk now as it was; one it changed
 // is read from the tree before. A file missing on one side reads as empty,

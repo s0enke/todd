@@ -139,11 +139,12 @@ func TestBashChangeOnAGreenTreeIsKept(t *testing.T) {
 	dir, metrics := bashProject(t)
 	bashGreen(t, dir, bashFiles)
 
+	changed := bashFiles["calc_test.toy"] + "# a note\n"
 	out := bashCall(t, dir, "PostToolUse", func() {
-		fixture.WriteFile(t, filepath.Join(dir, "calc_test.toy"), "changed\n")
+		fixture.WriteFile(t, filepath.Join(dir, "calc_test.toy"), changed)
 	})
 
-	if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy")); out != "" || string(b) != "changed\n" {
+	if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy")); out != "" || string(b) != changed {
 		t.Errorf("answer %q, calc_test.toy %q; want silence and the change kept", out, b)
 	}
 	m := bashMetrics(t, metrics)
