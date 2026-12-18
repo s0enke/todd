@@ -36,8 +36,9 @@ func TestTransitionOwnTests(t *testing.T) {
 
 // OwnTestsFailed sends the edit to the cycle-end gates when each touched
 // test failed on the tree before it and fails at the last green's
-// production: on an assertion, or amber from code or behaviour the last
-// green lacks (ADR 0009: compile-error, panic). Else test-passes (#1403).
+// production on an assertion. Broken code (ADR 0009: compile-error, panic)
+// can't be told whose of several touched tests it is: test-passes (#1403,
+// roborev 1525; one test's: TestOwnTestsFailedBrokenCodeOfManyTests).
 func TestOwnTestsFailed(t *testing.T) {
 	names := []string{"test_sub", "test_mul"}
 	units := func(r lang.Result, u map[lang.UnitID]bool) State { return State{Result: r, Units: u} }

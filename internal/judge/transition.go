@@ -351,7 +351,9 @@ func testEdit(before, after State) Outcome {
 // OwnTestsFailed judges a test edit whose touched tests are this cycle's
 // (#1403): each must have failed before the edit and must fail at the last
 // green's production, on an assertion or as broken code there (ADR 0009);
-// then the cycle's production faces the over-implemented gate.
+// then the cycle's production faces the over-implemented gate. Broken code
+// counts only for a single touched test beside no other test changed since
+// the last green (OtherTestsChanged): else it may be another's (#1533).
 func OwnTestsFailed(names []string, before, atLastGreen State) Outcome {
 	for _, s := range []State{before, atLastGreen} {
 		if (s.OtherTestsChanged || len(names) > 1) && (s.Cause == "compile-error" || s.Cause == "panic") {
