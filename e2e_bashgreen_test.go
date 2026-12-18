@@ -26,26 +26,7 @@ func TestBashChangeOnAGreenTreeMeetsTheTreeCheck(t *testing.T) {
 		{name: "dropped assertion", test: toyAddTest(":"), cause: "test-weakened"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cache := t.TempDir()
-			t.Setenv("XDG_CACHE_HOME", cache)
-			t.Setenv("HOME", cache)
-			dir := toyFixture(t, files)
-			rec, _ := base.Next(toy.Toy{}, base.Record{}, files, base.Step{Allowed: true, Green: true, Judged: true})
-			if err := base.Save(dir, rec); err != nil {
-				t.Fatal(err)
-			}
-			payload := func(event string) string {
-				b, _ := json.Marshal(map[string]any{"cwd": dir, "hook_event_name": event, "tool_name": "Bash", "tool_use_id": "toolu_green", "tool_input": map[string]any{"command": "perl …"}})
-				return string(b)
-			}
-
-			if out, code := todd(t, dir, payload("PreToolUse"), nil, "hook", "pre"); out != "" || code != 0 {
-				t.Fatalf("pre: %q, exit %d; want silence", out, code)
-			}
-			if err := os.WriteFile(filepath.Join(dir, "calc_test.toy"), []byte(tc.test), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			out, code := todd(t, dir, payload("PostToolUse"), nil, "hook", "post")
+			dir, out, code := bashOnGreenToy(t, files, tc.test)
 
 			b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy"))
 			if tc.cause == "" {
