@@ -99,6 +99,26 @@ func TestJudgeBashOfACallItCantCompareIsAToddError(t *testing.T) {
 	}
 }
 
+// A two-file call whose tree check fails goes back as a todd-error
+// (roborev 1711): here a config with a timeout that is no duration.
+func TestJudgeBashOfTwoFilesTheTreeCheckCantJudgeIsAToddError(t *testing.T) {
+	s := judgeBashRun(t, func(root string) {
+		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"# a note\n")
+		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
+	})
+
+	got := JudgeBash(toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), s, "call")
+
+	if got.Route != "tree" || !strings.HasPrefix(got.Reason, "todd-error: ") {
+		t.Errorf("got route %q, %s %q, put back %q; want tree, a todd-error", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
+	}
+	for _, name := range []string{"calc.toy", "calc_test.toy"} {
+		if b, _ := os.ReadFile(filepath.Join(s.Root, name)); string(b) != bashWriteFiles[name] {
+			t.Errorf("%s = %q, want it put back", name, b)
+		}
+	}
+}
+
 // A two-file call the tree check denies goes back (#1469): here a test
 // and code bundle that leaves a test failing.
 func TestJudgeBashOfTwoFilesTheTreeCheckDeniesPutsThemBack(t *testing.T) {
