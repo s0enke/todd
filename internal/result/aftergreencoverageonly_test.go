@@ -19,16 +19,24 @@ func failedUnderCoverage(t *testing.T) string {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest})
-	sum := sha256.Sum256([]byte(toyZero))
-	head := covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"zero.toy": hex.EncodeToString(sum[:])}},
-		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}}}},
-	}
-	if err := covcache.SaveHead(root, head); err != nil {
-		t.Fatal(err)
-	}
+	saveFailedHead(t, root, "zero.toy", toyZero)
 	base.Of(toy.Toy{}, root) // todd's first check: T0
 	return root
+}
+
+// saveFailedHead saves HEAD's map of root: test_add failed, having run
+// lines 1-3 of file, whose content the map's tree has.
+func saveFailedHead(t *testing.T, root, file, content string) {
+	t.Helper()
+	sum := sha256.Sum256([]byte(content))
+	ran := []lang.Block{{File: file, From: 1, To: 3}}
+	err := covcache.SaveHead(root, covcache.Cache{
+		Tree: covcache.Tree{Files: map[string]string{file: hex.EncodeToString(sum[:])}},
+		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: ran}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // After a green before-state, a unit the map has failed that fails now and
