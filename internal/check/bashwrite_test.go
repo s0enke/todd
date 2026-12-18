@@ -85,11 +85,29 @@ func TestBashWriteOfAnUnreadableCallIsAToddError(t *testing.T) {
 	}
 }
 
-// An allowed write that can't be brought back is a todd-error: here Redo
-// refuses the call, which also lists a deletion.
+// A call that is no Write of one code file is a todd-error, and goes back:
+// its second file would go through no check.
+func TestBashWriteOfACallThatIsNoWriteIsAToddError(t *testing.T) {
+	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
+	s, c := bashWriteCall(t, "calc_test.toy", red)
+	c.Changes = append(c.Changes, bracket.Change{Path: "calc.toy", Status: bracket.Modified})
+
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "one code file") {
+		t.Errorf("got %s %q (reason %q), want a todd-error that the call is no Write of one code file", got.Verdict, got.Cause, got.Reason)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc_test.toy")); string(b) != bashWriteFiles["calc_test.toy"] {
+		t.Errorf("calc_test.toy = %q, want it put back", b)
+	}
+}
+
+// An allowed write that can't be brought back is a todd-error: here the
+// store can't read the tree after the call. The content judged is the
+// one on disk, as the call left it.
 func TestBashWriteThatCantBeBroughtBackIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "calc_test.toy", bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
-	c.Changes = append(c.Changes, bracket.Change{Path: "calc.toy", Status: bracket.Deleted})
+	c.After = "no-such-tree"
 
 	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
 
