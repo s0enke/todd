@@ -1,0 +1,99 @@
+package check
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+var bashWriteFiles = map[string]string{
+	"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+	"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+}
+
+// bashWriteCall is a green toy project's store and the call that wrote
+// content to file in it, as Bash would, compared.
+func bashWriteCall(t *testing.T, file, content string) (bracket.Store, bracket.Call) {
+	t.Helper()
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, bashWriteFiles)
+	r, _ := base.Next(toy.Toy{}, base.Record{}, bashWriteFiles, base.Step{Allowed: true, Green: true, Judged: true})
+	if err := base.Save(root, r); err != nil {
+		t.Fatal(err)
+	}
+	s := bracket.Store{Root: root, Dir: t.TempDir()}
+	if err := s.Snapshot("call"); err != nil {
+		t.Fatal(err)
+	}
+	fixture.WriteFile(t, filepath.Join(root, file), content)
+	c, err := s.Compare("call", func(path string) bool { return toy.Toy{}.Classify(path) != lang.Other })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, c
+}
+
+// A Bash call's one code file is judged as a Write of its content (#1545):
+// a new failing test is allowed, and its content stays on disk.
+func TestBashWriteAllowsARedTestAndKeepsIt(t *testing.T) {
+	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
+	s, c := bashWriteCall(t, "calc_test.toy", red)
+
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+
+	if got.Verdict != "allow" || got.Cause != "red" {
+		t.Errorf("got %s %q (reason %q), want allow red", got.Verdict, got.Cause, got.Reason)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc_test.toy")); string(b) != red {
+		t.Errorf("calc_test.toy = %q, want the call's content", b)
+	}
+}
+
+// A Write the check denies leaves the file put back, with the check's
+// verdict: code with no failing test for it.
+func TestBashWriteDeniesAndPutsBack(t *testing.T) {
+	s, c := bashWriteCall(t, "calc.toy", bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
+
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+
+	if got.Verdict != "deny" || got.Cause == "todd-error" {
+		t.Errorf("got %s %q (reason %q), want the check's deny", got.Verdict, got.Cause, got.Reason)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc.toy")); string(b) != bashWriteFiles["calc.toy"] {
+		t.Errorf("calc.toy = %q, want it put back", b)
+	}
+}
+
+// A call whose trees the store can't read is a todd-error.
+func TestBashWriteOfAnUnreadableCallIsAToddError(t *testing.T) {
+	s, c := bashWriteCall(t, "calc_test.toy", "changed\n")
+	c.Before, c.After = "no-such-tree", "no-such-tree"
+
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "Bash") {
+		t.Errorf("got %s %q (reason %q), want a todd-error naming the Bash call", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// An allowed write that can't be brought back is a todd-error: here Redo
+// refuses the call, which also lists a deletion.
+func TestBashWriteThatCantBeBroughtBackIsAToddError(t *testing.T) {
+	s, c := bashWriteCall(t, "calc_test.toy", bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
+	c.Changes = append(c.Changes, bracket.Change{Path: "calc.toy", Status: bracket.Deleted})
+
+	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c, c.Changes[0])
+
+	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "bring back") {
+		t.Errorf("got %s %q (reason %q), want a todd-error that the write can't be brought back", got.Verdict, got.Cause, got.Reason)
+	}
+}
