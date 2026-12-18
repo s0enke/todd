@@ -30,7 +30,10 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 	b := Bash{Route: "tree"}
 	tree := func(before, after string) (cause, reason string, err error) {
 		err = s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(l, cfg, s.Root, base, after) })
-		return "", "", err
+		if b.Verdict.Verdict == "allow" {
+			return "", "", err
+		}
+		return b.Verdict.Cause, b.Verdict.Reason, err
 	}
 	write := func(ch bracket.Change) string {
 		b.Route = "write"
@@ -46,5 +49,8 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 		return ""
 	}
 	b.Reason = bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
+	if b.Reason != "" {
+		_ = s.PutBack(c)
+	}
 	return b
 }

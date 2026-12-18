@@ -85,3 +85,23 @@ func TestJudgeBashOfADeniedWritePutsItBackWithItsCause(t *testing.T) {
 		t.Errorf("calc.toy = %q, want it put back", b)
 	}
 }
+
+// A two-file call the tree check denies goes back (#1469): here a test
+// and code bundle that leaves a test failing.
+func TestJudgeBashOfTwoFilesTheTreeCheckDeniesPutsThemBack(t *testing.T) {
+	s := judgeBashRun(t, func(root string) {
+		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(sub 5 3)\" = 3 ]\n}\n")
+		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
+	})
+
+	got := JudgeBash(toy.Toy{}, runner.LoadConfig(), s, "call")
+
+	if got.Route != "tree" || got.Verdict.Verdict != "deny" || !strings.HasPrefix(got.Reason, "bash-put-back: ") {
+		t.Errorf("got route %q, %s %q, put back %q; want tree, deny, bash-put-back", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
+	}
+	for _, name := range []string{"calc.toy", "calc_test.toy"} {
+		if b, _ := os.ReadFile(filepath.Join(s.Root, name)); string(b) != bashWriteFiles[name] {
+			t.Errorf("%s = %q, want it put back", name, b)
+		}
+	}
+}
