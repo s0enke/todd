@@ -25,6 +25,7 @@ func bashWriteCall(t *testing.T, file, content string) (bracket.Store, bracket.C
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root := fixture.Committed(t, bashWriteFiles)
 	r, _ := base.Next(toy.Toy{}, base.Record{}, bashWriteFiles, base.Step{Allowed: true, Green: true, Judged: true})
 	if err := base.Save(root, r); err != nil {
