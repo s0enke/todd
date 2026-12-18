@@ -25,7 +25,7 @@ import (
 // changed import are other changes. A declaration's comments belong to it.
 // An empty side (a new or a deleted file) is a file with the other side's
 // package clause and nothing else (#1196); a deleted file's free comments
-// go with it, as added ones do, but for //go: ones (#1538).
+// go with it, as added ones do, but for directives and +build lines (#1538).
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
 		old = packageClause(new)
@@ -75,8 +75,8 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 				if n.Name != nil && (n.Name.Name == "_" || n.Name.Name == ".") || imports(now, n.Path.Value) {
 					return other, nil
 				}
-			case *ast.Comment: // a deleted file's free comment runs nothing, as an added one; a //go: one builds (#1538)
-				if !deleted || strings.HasPrefix(n.Text, "//go:") {
+			case *ast.Comment: // a deleted file's free comment runs nothing, as an added one; a directive or +build line does not (#1538, roborev 1591)
+				if !deleted || directed(&ast.CommentGroup{List: []*ast.Comment{n}}) {
 					return other, nil
 				}
 			default:
