@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"time"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
@@ -81,65 +79,21 @@ func bashPost(id, cwd string) bashAnswer {
 }
 
 // judgeBash is bashPost on store s of a project in language, with config
-// cfg; err says s has no place.
+// cfg; err says s has no place. check.JudgeBash judges the call (#1545).
 func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
-	start := time.Now()
-	code := func(path string) bool { return language.Classify(path) != lang.Other }
-	var c bracket.Call
-	if err == nil {
-		c, err = s.Compare(id, code)
-	}
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
-	if len(c.Changes) == 0 {
-		return bashAnswer{}
+	b := check.JudgeBash(language, cfg, s, id)
+	switch {
+	case b.Reason != "":
+		return bashAnswer{reason: b.Reason}
+	case b.Route == "write": // the check's metrics lines go to the user too, as an Edit's do
+		return bashAnswer{context: allowHint(b.Verdict, b.Log, s.Root), log: string(b.Log)}
+	case b.Verdict.Cause != "": // the tree check kept it
+		return bashAnswer{context: "todd judged this Bash change: kept, " + b.Verdict.Cause}
 	}
-	var last bracket.Green // none: no last green yet
-	if r, ok := base.Load(s.Root); ok {
-		last = r
-	}
-	checked := false // the tree check ran: the tree was green before
-	var a bashAnswer
-	treeCheck := func(before, after string) (cause, reason string, err error) {
-		checked = true
-		// A base WithBase can't make leaves this todd-error, joined to its error.
-		v := judge.Denied("todd-error", "todd could not make a commit of the tree before the Bash call")
-		baseErr := s.WithBase(before, func(base string) { v = check.CheckTreeOf(language, cfg, s.Root, base, after) })
-		a.context = "todd judged this Bash change: kept, " + v.Cause // stays only when it is kept
-		cause, reason, err = treeVerdict(v)
-		return cause, reason, errors.Join(baseErr, err)
-	}
-	route := "tree"
-	write := func(ch bracket.Change) string { // #1545: put back, judged, and back again on an allow
-		route = "write"
-		// The check's metrics lines go to the user too, as an Edit's do.
-		logFile, err := os.CreateTemp("", "todd-log-")
-		if err != nil { // the call has run: it goes back unjudged
-			return "todd-error: " + ch.Path + " put back: todd could not make the check's log file (" + err.Error() + ")"
-		}
-		_ = logFile.Close()
-		defer func() { _ = os.Remove(logFile.Name()) }()
-		v := check.BashWrite(language, cfg.LogTo(logFile.Name()), s, c)
-		if v.Verdict != "allow" {
-			return v.Cause + ": " + ch.Path + " put back: " + v.Reason
-		}
-		log, _ := os.ReadFile(logFile.Name())
-		a.context, a.log = allowHint(v, log, s.Root), string(log)
-		return ""
-	}
-	a.reason = bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, treeCheck)
-	putBack := a.reason != ""
-	if putBack {
-		a.reason = putBackReason(a.reason, s.PutBack(c))
-	}
-	kinds := map[lang.Kind]int{}
-	for _, ch := range c.Changes {
-		kinds[language.Classify(ch.Path)]++
-	}
-	cfg.LogLine("bash bracket", "route", route, "production", kinds[lang.Production], "test", kinds[lang.Test],
-		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
-	return a
+	return bashAnswer{}
 }
 
 // putBackReason is the answer to a put-back for reason that ended with
