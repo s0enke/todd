@@ -168,8 +168,7 @@ func atLastGreen(l lang.Language, c runner.Config, root string, sources map[stri
 func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 	since := base.For(l, root, c)
 	m, _ := base.Map(root) // LastGreenMap had it
-	// A unit that failed there fails on every mutant: it confirms no kill (#1505).
-	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return u.Failed || !keep(u) })
+	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved, from []lang.Mutant
 	for _, mu := range missed {

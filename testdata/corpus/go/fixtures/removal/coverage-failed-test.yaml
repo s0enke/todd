@@ -26,14 +26,14 @@ files:
     }
 
     func TestFeeFree(t *testing.T) {
-    	if testing.CoverMode() != "" {
-    		t.Fatal("this test cannot run under coverage")
-    	}
     	if Fee(200) != 0 {
     		t.Fatal("want 0")
     	}
     	if Rate() != 7 {
     		t.Fatal("want 7")
+    	}
+    	if testing.CoverMode() != "" {
+    		t.Fatal("this test cannot run under coverage")
     	}
     }
 steps:
@@ -41,5 +41,5 @@ steps:
     old: "\tif n > 100 {\n\t\tf = 0\n\t}\n"
     new: ""
   - file: fee_test.go
-    old: "\nfunc TestFeeFree(t *testing.T) {\n\tif testing.CoverMode() != \"\" {\n\t\tt.Fatal(\"this test cannot run under coverage\")\n\t}\n\tif Fee(200) != 0 {\n\t\tt.Fatal(\"want 0\")\n\t}\n\tif Rate() != 7 {\n\t\tt.Fatal(\"want 7\")\n\t}\n}\n"
+    old: "\nfunc TestFeeFree(t *testing.T) {\n\tif Fee(200) != 0 {\n\t\tt.Fatal(\"want 0\")\n\t}\n\tif Rate() != 7 {\n\t\tt.Fatal(\"want 7\")\n\t}\n\tif testing.CoverMode() != \"\" {\n\t\tt.Fatal(\"this test cannot run under coverage\")\n\t}\n}\n"
     new: ""
