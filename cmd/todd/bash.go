@@ -99,16 +99,17 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 		last = r
 	}
 	checked := false // the tree check ran: the tree was green before
+	var a bashAnswer
 	treeCheck := func(before, after string) (cause, reason string, err error) {
 		checked = true
 		// A base WithBase can't make leaves this todd-error, joined to its error.
 		v := judge.Denied("todd-error", "todd could not make a commit of the tree before the Bash call")
 		baseErr := s.WithBase(before, func(base string) { v = check.CheckTreeOf(language, cfg, s.Root, base, after) })
+		a.context = "todd judged this Bash change: kept, " + v.Cause // stays only when it is kept
 		cause, reason, err = treeVerdict(v)
 		return cause, reason, errors.Join(baseErr, err)
 	}
 	route := "tree"
-	var a bashAnswer
 	write := func(ch bracket.Change) string { // #1545: put back, judged, and back again on an allow
 		route = "write"
 		// The check's metrics lines go to the user too, as an Edit's do.
