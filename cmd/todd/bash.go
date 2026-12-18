@@ -46,28 +46,40 @@ func hookPost() {
 	if in.ToolName != "Bash" {
 		return
 	}
-	if reason := bashPost(in.ToolUseID, in.Cwd); reason != "" {
-		answerPost(in.HookEventName, reason)
+	a := bashPost(in.ToolUseID, in.Cwd)
+	switch {
+	case a.reason != "":
+		answerPost(in.HookEventName, a.reason)
+	case a.context != "": // as an allowed Write: the hint to Claude, the check's log to the user
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
+			"hookSpecificOutput": map[string]string{"hookEventName": in.HookEventName, "additionalContext": a.context},
+			"systemMessage":      a.log,
+		})
 	}
 }
+
+// bashAnswer is the bracket's answer to a Bash call: the reason its code
+// changes went back, or, when they stay, the context for Claude and the
+// log for the user; all "" for silence.
+type bashAnswer struct{ reason, context, log string }
 
 // bashPost brackets Bash call id after it: it compares the tree with the
 // snapshot before, and puts the call's code changes back when the rule
 // says so: on a green tree, when the tree check denies the tree after
-// against the tree before (#1469). It is the reason they went back, ""
-// when they stay; a failure is a todd-error. A call that changed code
+// against the tree before (#1469). Its reason says why they went back,
+// "" when they stay; a failure is a todd-error. A call that changed code
 // writes one metrics line.
-func bashPost(id, cwd string) string {
+func bashPost(id, cwd string) bashAnswer {
 	s, language, ok, err := bashStore(cwd)
 	if !ok {
-		return ""
+		return bashAnswer{}
 	}
 	return judgeBash(s, language, runner.LoadConfig(), id, err)
 }
 
 // judgeBash is bashPost on store s of a project in language, with config
 // cfg; err says s has no place.
-func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) string {
+func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
 	start := time.Now()
 	code := func(path string) bool { return language.Classify(path) != lang.Other }
 	var c bracket.Call
@@ -75,10 +87,10 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 		c, err = s.Compare(id, code)
 	}
 	if err != nil {
-		return "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"
+		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
 	if len(c.Changes) == 0 {
-		return ""
+		return bashAnswer{}
 	}
 	var last bracket.Green // none: no last green yet
 	if r, ok := base.Load(s.Root); ok {
@@ -94,17 +106,25 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 		return cause, reason, errors.Join(baseErr, err)
 	}
 	route := "tree"
+	var a bashAnswer
 	write := func(ch bracket.Change) string { // #1545: put back, judged, and back again on an allow
 		route = "write"
-		if v := check.BashWrite(language, cfg, s, c); v.Verdict != "allow" {
+		// The check's metrics lines go to the user too, as an Edit's do.
+		logFile, _ := os.CreateTemp("", "todd-log-") // none: Name panics, which blocks the call
+		_ = logFile.Close()
+		defer func() { _ = os.Remove(logFile.Name()) }()
+		v := check.BashWrite(language, cfg.LogTo(logFile.Name()), s, c)
+		if v.Verdict != "allow" {
 			return v.Cause + ": " + ch.Path + " put back: " + v.Reason
 		}
+		log, _ := os.ReadFile(logFile.Name())
+		a.context, a.log = allowHint(v, log, s.Root), string(log)
 		return ""
 	}
-	reason := bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, treeCheck)
-	putBack := reason != ""
+	a.reason = bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, treeCheck)
+	putBack := a.reason != ""
 	if putBack {
-		reason = putBackReason(reason, s.PutBack(c))
+		a.reason = putBackReason(a.reason, s.PutBack(c))
 	}
 	kinds := map[lang.Kind]int{}
 	for _, ch := range c.Changes {
@@ -112,7 +132,7 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 	}
 	cfg.LogLine("bash bracket", "route", route, "production", kinds[lang.Production], "test", kinds[lang.Test],
 		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
-	return reason
+	return a
 }
 
 // putBackReason is the answer to a put-back for reason that ended with
