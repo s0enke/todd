@@ -48,9 +48,9 @@ func TestOwnTestsFailed(t *testing.T) {
 		gate                bool
 	}{
 		{"both fail on an assertion", failed, failed, true},
-		{"compile-error at the last green", failed, State{Result: lang.Amber, Cause: "compile-error"}, true},
-		{"panic at the last green", failed, State{Result: lang.Amber, Cause: "panic"}, true},
-		{"compile-error before", State{Result: lang.Amber, Cause: "compile-error"}, failed, true},
+		{"compile-error at the last green", failed, State{Result: lang.Amber, Cause: "compile-error"}, false},
+		{"panic at the last green", failed, State{Result: lang.Amber, Cause: "panic"}, false},
+		{"compile-error before", State{Result: lang.Amber, Cause: "compile-error"}, failed, false},
 		{"a subtest fails", failed, units(lang.Red, map[lang.UnitID]bool{{"p", "test_sub/row"}: false, {"p", "test_mul"}: false}), true},
 		{"green at the last green", failed, units(lang.Green, map[lang.UnitID]bool{{"p", "test_sub"}: true, {"p", "test_mul"}: true}), false},
 		{"one passes at the last green", failed, units(lang.Red, map[lang.UnitID]bool{{"p", "test_sub"}: false, {"p", "test_mul"}: true}), false},

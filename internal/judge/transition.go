@@ -354,8 +354,8 @@ func testEdit(before, after State) Outcome {
 // then the cycle's production faces the over-implemented gate.
 func OwnTestsFailed(names []string, before, atLastGreen State) Outcome {
 	for _, s := range []State{before, atLastGreen} {
-		if s.OtherTestsChanged && (s.Cause == "compile-error" || s.Cause == "panic") {
-			return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first; "+strings.Join(names, ", ")+" ran into broken code before this edit or at the last green, and another test changed since the last green may have broken it, so the failure can't be told theirs (#1533): take the tests back to the last green (Q117), or change one test at a time"))
+		if (s.OtherTestsChanged || len(names) > 1) && (s.Cause == "compile-error" || s.Cause == "panic") {
+			return final(Denied("test-passes", "test passes without new code: a new or changed test must fail on an assertion first; "+strings.Join(names, ", ")+" ran into broken code before this edit or at the last green, and another test changed since the last green, or one of several touched at once, may have broken it, so the failure can't be told theirs (#1533): take the tests back to the last green (Q117), or change one test at a time"))
 		}
 	}
 	if !namedFailed(names, before) || !namedFailed(names, atLastGreen) {
