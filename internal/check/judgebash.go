@@ -23,7 +23,10 @@ type Bash struct {
 // snapshot in store s, with config cfg.
 func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
-	c, _ := s.Compare(id, code)
+	c, err := s.Compare(id, code)
+	if err != nil {
+		return Bash{Reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
+	}
 	var last bracket.Green // none: no last green yet
 	if r, ok := base.Load(s.Root); ok {
 		last = r

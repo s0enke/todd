@@ -86,6 +86,19 @@ func TestJudgeBashOfADeniedWritePutsItBackWithItsCause(t *testing.T) {
 	}
 }
 
+// A call todd can't compare is a todd-error: here one with no snapshot.
+func TestJudgeBashOfACallItCantCompareIsAToddError(t *testing.T) {
+	s := judgeBashRun(t, func(root string) {
+		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
+	})
+
+	got := JudgeBash(toy.Toy{}, runner.LoadConfig(), s, "no-such-call")
+
+	if !strings.HasPrefix(got.Reason, "todd-error: todd could not compare the tree after the Bash call (") {
+		t.Errorf("put back %q, want a todd-error that the call can't be compared", got.Reason)
+	}
+}
+
 // A two-file call the tree check denies goes back (#1469): here a test
 // and code bundle that leaves a test failing.
 func TestJudgeBashOfTwoFilesTheTreeCheckDeniesPutsThemBack(t *testing.T) {
