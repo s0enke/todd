@@ -106,21 +106,26 @@ func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
 	}
 }
 
-// judgeBashMetrics is the "bash bracket" line in the metrics file at path,
-// nil when there is none.
+// judgeBashMetrics is the one "bash bracket" line in the metrics file at
+// path, nil when there is none; a second fails t.
 func judgeBashMetrics(t *testing.T, path string) map[string]any {
 	t.Helper()
+	var found map[string]any
 	b, _ := os.ReadFile(path)
 	for line := range strings.Lines(string(b)) {
 		var m map[string]any
 		if err := json.Unmarshal([]byte(line), &m); err != nil {
 			t.Fatalf("metrics line %q: %v", line, err)
 		}
-		if m["msg"] == "bash bracket" {
-			return m
+		if m["msg"] != "bash bracket" {
+			continue
 		}
+		if found != nil {
+			t.Errorf("a second bash bracket line %v, want one", m)
+		}
+		found = m
 	}
-	return nil
+	return found
 }
 
 // A call that changed code writes one metrics line: its route, its files
