@@ -41,6 +41,15 @@ type Call struct {
 	RefsMoved     bool
 }
 
+// Write is the one code change of c when it adds or changes exactly one
+// code file (#1545): such a call is judged as a Write of that file.
+func (c Call) Write() (Change, bool) {
+	if len(c.Changes) != 1 || c.Changes[0].Status == Deleted {
+		return Change{}, false
+	}
+	return c.Changes[0], true
+}
+
 // Store brackets calls in the git work tree at Root (the project, the
 // repo's top or a dir below it). Dir holds the bracket's own index, object
 // dir and snapshots; it is made when missing.
