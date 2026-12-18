@@ -112,6 +112,9 @@ func (s Store) PutBack(c Call) error {
 func (s Store) Redo(c Call) error {
 	args := []string{"restore", "--source=" + c.After, "--worktree", "--"}
 	for _, ch := range c.Changes {
+		if ch.Status != Added && ch.Status != Modified {
+			return fmt.Errorf("%s: %s is no Write, nothing to redo", ch.Path, ch.Status)
+		}
 		args = append(args, ch.Path)
 	}
 	_, err := s.git(s.storeIndex(), args...)
