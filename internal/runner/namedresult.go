@@ -12,7 +12,13 @@ import (
 // run stores each name's result; an amber run (a timeout) stores nothing. A run
 // that cannot start, or a shadow that cannot be made, is a problem.
 func NamedResult(l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause, problem string) {
-	r, cause, _ = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
+	r, cause, _, problem = NamedUnits(l, c, root, files, names)
+	return r, cause, problem
+}
+
+// NamedUnits is NamedResult with each unit's result, run or stored (#1403).
+func NamedUnits(l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, problem string) {
+	r, cause, units = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
 		shadow, prob := ShadowWith(root, files, VendorOf(l)...)
 		if prob != "" {
 			problem = prob
@@ -32,7 +38,7 @@ func NamedResult(l lang.Language, c Config, root string, files map[string]string
 		return res, cse, l.UnitResults(stdout)
 	})
 	if problem != "" {
-		return lang.Amber, "", problem
+		return lang.Amber, "", nil, problem
 	}
-	return r, cause, ""
+	return r, cause, units, ""
 }

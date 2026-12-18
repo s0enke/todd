@@ -1,0 +1,9 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\ntest_add_more() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n"
+  - file: calc.toy
+    append: "sub() {\n\techo $(($1 - $2))\n}\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(add 1 1)\" = 3 ]\n"
+    new: "\t[ \"$(add 1 1)\" = 2 ]\n"

@@ -207,6 +207,13 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		// with only the units that pass after it, as a removal step (#1328).
 		selOf := passingSelectionOf(l, c, root, after)
 		return lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
+	case judge.OwnTestsAtLastGreen:
+		// The cycle's own tests face the gates below once each fails
+		// before the edit and at the last green (#1403).
+		if own := ownTestsFailed(l, c, root, file, content, after.OwnTests); own.Next == judge.Final {
+			return own.Verdict
+		}
+		fallthrough
 	case judge.OverImplementedGate:
 		// The tests the edit touches are the last green's again: the cycle's
 		// production faces the cycle-end gates (#1147), after the tests

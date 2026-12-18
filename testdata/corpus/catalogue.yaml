@@ -927,3 +927,44 @@ resolved/back-past-last-green:
     - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
     - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
     - {kind: edit, does: replace both checks with a bare call, expect: deny, cause: test-passes, after: red}
+
+# A wrong expectation after the code (#1403, Q117 amended): a test edit that
+# reaches green from red while production changed since the last green, and
+# whose touched tests are this cycle's and failed before it, faces the
+# cycle-end gates when those tests fail at the last green's production (red,
+# or amber from code it lacks). Neither forward nor back was allowed before.
+
+resolved/wrong-expectation-after-code:
+  intent: a new test with a wrong expectation stays red after the code; fixing the expectation reaches green, the test fails at the last green, and the new code is pinned (#1403)
+  steps:
+    - {kind: edit, does: add a test of a missing function with a wrong expectation, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: fix the wrong expectation, expect: allow, cause: red, after: green}
+
+resolved/wrong-expectation-beside-a-new-test:
+  intent: as resolved/wrong-expectation-after-code, with the wrong test added beside a right new one; at the last green the right one doesn't build, so the wrong one's failure there can't be told its own and fixing it is test-passes (#1403, #1533)
+  steps:
+    - {kind: edit, does: add two tests of a missing function (one with a wrong expectation), expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: fix the wrong expectation, expect: deny, cause: test-passes, after: red}
+
+resolved/wrong-rows-after-code:
+  intent: as resolved/wrong-expectation-after-code, with the two wrong checks inside one new test beside a right one; deleting them reaches green (#1403, seen in #1514)
+  steps:
+    - {kind: edit, does: add a test of a missing function with one right and two wrong checks, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: delete the two wrong checks, expect: allow, cause: red, after: green}
+
+resolved/own-test-passes-at-last-green:
+  intent: as resolved/wrong-expectation-after-code, but the fixed test checks code the last green had; it passes there, so fixing it is test-passes (#1403)
+  steps:
+    - {kind: edit, does: add a test of a missing function and a wrong one of an existing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: fix the wrong expectation, expect: deny, cause: test-passes, after: red}
+
+resolved/bare-call-after-code:
+  intent: the only test of a new function has a wrong expectation after the code; replacing its check with a bare call fails at the last green (the function is missing there) but leaves the new code unpinned (#1403)
+  steps:
+    - {kind: edit, does: add a test of a missing function with a wrong expectation, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: replace the check with a bare call, expect: deny, cause: over-implemented, after: red}
