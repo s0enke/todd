@@ -46,3 +46,23 @@ func OwnTouched(l lang.Language, last, old, new []byte) ([]string, bool) {
 	}
 	return kept, kept != nil
 }
+
+// OthersChanged: the test file new holds, besides names, a test added or
+// changed against last (the file at the last green, nil if none), or its
+// other code differs from last's, so broken code in a run of names may come
+// from it (#1403). A version that does not parse counts as changed.
+func OthersChanged(l lang.Language, last, new []byte, names []string) bool {
+	then, err1 := l.Tests(last)
+	is, err2 := l.Tests(new)
+	restThen, err3 := l.NonTests(last)
+	restIs, err4 := l.NonTests(new)
+	if errors.Join(err1, err2, err3, err4) != nil || restThen != restIs {
+		return true
+	}
+	for name, body := range is {
+		if then[name] != body && !slices.Contains(names, name) {
+			return true
+		}
+	}
+	return false
+}
