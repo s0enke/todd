@@ -88,25 +88,15 @@ func movedHunk(h []string, at int, back map[int]int, lines []string) (from int, 
 			}
 		}
 	}
+	if span == nil { // a hunk without a change
+		return
+	}
 	known := func(a int) bool {
 		_, in := back[a]
 		return in
 	}
 	if !slices.ContainsFunc(ats, known) {
-		b := len(pre) - 1 // the nearest kept context line before span
-		for b >= 0 && !known(preAts[b]) {
-			b--
-		}
-		a := 0 // the nearest kept context line after span
-		for a < len(held) && !known(heldAts[a]) {
-			a++
-		}
-		switch {
-		case b >= 0 && len(pre)-b <= a+1:
-			span, ats = append(pre[b:], span...), append(preAts[b:], ats...)
-		case a < len(held):
-			span, ats = append(span, held[:a+1]...), append(ats, heldAts[:a+1]...)
-		}
+		span, ats = widened(span, ats, pre, preAts, held, heldAts, known)
 	}
 	var placed bool // from: old's line of span's first line it removes or keeps
 	for i, a := range ats {
@@ -131,4 +121,25 @@ func movedHunk(h []string, at int, back map[int]int, lines []string) (from int, 
 		o++
 	}
 	return from, span, true
+}
+
+// widened adds to span (ats) the context lines up to the nearest known
+// one, before it (pre) or after it (held): the one before on a tie, or when
+// none after is known.
+func widened(span []string, ats []int, pre []string, preAts []int, held []string, heldAts []int, known func(int) bool) ([]string, []int) {
+	b := len(pre) - 1 // the nearest known context line before span
+	for b >= 0 && !known(preAts[b]) {
+		b--
+	}
+	a := 0 // the nearest known context line after span
+	for a < len(held) && !known(heldAts[a]) {
+		a++
+	}
+	switch {
+	case b >= 0 && (a == len(held) || len(pre)-b <= a+1):
+		return append(pre[b:], span...), append(preAts[b:], ats...)
+	case a < len(held):
+		return append(span, held[:a+1]...), append(ats, heldAts[:a+1]...)
+	}
+	return span, ats
 }
