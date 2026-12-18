@@ -235,9 +235,11 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 // runs only when a unit failed while mapped.
 func passingAt(l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	var failed []lang.Unit
+	seen := map[lang.UnitID]bool{} // once each: its map time counts once (roborev 1438)
 	for _, mu := range moved {
 		for _, u := range units[mu] {
-			if u.Failed {
+			if id := (lang.UnitID{u.Package, u.Test}); u.Failed && !seen[id] {
+				seen[id] = true
 				failed = append(failed, u)
 			}
 		}
