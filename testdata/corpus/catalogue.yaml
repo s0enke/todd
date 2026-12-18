@@ -107,6 +107,13 @@ amber/breaks-passing-test-from-green:
     - {kind: edit, does: another edit to that package that still does not build, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: make the package build, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
 
+amber/breaks-passing-test-beside-a-comment:
+  intent: a comment line in the broken test's file since the skip base changes no test, so the test is still judged there (Q85, #1542)
+  steps:
+    - {kind: edit, does: break a passing test and the build of its package on a green tree, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add a comment line to that package's test file, expect: allow, cause: code-unchanged, after: amber/compile-error, says: none}
+    - {kind: edit, does: make the package build, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+
 amber/failing-test-beside-a-passing-one:
   intent: a test that failed at the skip base too is not broken, and a passing test its run at the skip base gives with it is not named (#1525)
   steps:
