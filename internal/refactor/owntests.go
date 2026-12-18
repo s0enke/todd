@@ -2,6 +2,7 @@ package refactor
 
 import (
 	"cmp"
+	"os"
 	"path/filepath"
 
 	"github.com/s0enke/todd/internal/base"
@@ -15,7 +16,8 @@ import (
 // file to content touches, on the tree before the edit and with the edit
 // at the last green's production, for judge.OwnTestsFailed (#1403). A run
 // that can't start is a todd-error. Another test changed since the last
-// green, in another test file or in the edited one, goes with both runs.
+// green goes with both runs: in another test file, or in the edited file
+// as the run reads it (before the edit, one the edit deletes too).
 func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string, names []string) judge.Outcome {
 	since := base.For(l, root, c)
 	files := map[string]string{file: content}
@@ -32,8 +34,9 @@ func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string
 			files[filepath.FromSlash(f)] = string(old)
 		}
 	}
+	onDisk, _ := os.ReadFile(filepath.Join(root, file))
 	r, cause, units, problem := runner.NamedUnits(l, c, root, nil, names)
-	before := judge.State{Result: r, Cause: cause, Units: units, OtherTestsChanged: others}
+	before := judge.State{Result: r, Cause: cause, Units: units, OtherTestsChanged: others || cycle.OthersChanged(l, last, onDisk, names)}
 	r, cause, units, atLastGreen := runner.NamedUnits(l, c, root, files, names)
 	if problem := cmp.Or(problem, atLastGreen); problem != "" {
 		return judge.Outcome{Next: judge.Final, Verdict: judge.Denied("todd-error", problem)}
