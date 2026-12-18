@@ -54,6 +54,11 @@
   of its new code for pass 2: the allow hint lists the mutants that needed
   pass 2. If one is yours, add a unit test in its own package that kills it in
   pass 1 before the next step.
+- **Report old pass-2 mutants.** When the allow hint lists a pass-2 mutant
+  outside your new code, search open issues for its id; if none names it,
+  file one ticket per package ("pin pass-2 mutants of <pkg>": id, file:line,
+  mutator, the check), label ready-for-agent, and go on with your ticket.
+  Don't fix it in your ticket.
 - Glossary: GLOSSARY.md. Decisions: docs/decisions.md.
 - Commits: the human is the sole author. No `Co-Authored-By`, `Claude-Session`
   or "Generated with Claude Code" lines.
