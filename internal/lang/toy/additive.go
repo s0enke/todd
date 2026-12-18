@@ -69,9 +69,10 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	return e, nil
 }
 
-// sourceLine is a top-level toy line that sources a toy file: the line
-// DepsCommand's sed reads as toy's import.
-var sourceLine = regexp.MustCompile(`^\. \./.*\.toy\n?$`)
+// sourceLine is a top-level toy line that only sources a toy file by a
+// plain path: toy's import, as DepsCommand's sed reads it, with no other
+// command on the line (roborev 1585 F1).
+var sourceLine = regexp.MustCompile(`^\. \./[A-Za-z0-9_./-]+\.toy\n?$`)
 
 // assignment is a top-level toy line that sets a variable, its name first.
 var assignment = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)=`)
