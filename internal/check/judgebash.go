@@ -1,6 +1,7 @@
 package check
 
 import (
+	"errors"
 	"os"
 
 	"github.com/s0enke/todd/internal/base"
@@ -29,11 +30,9 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 	}
 	b := Bash{Route: "tree"}
 	tree := func(before, after string) (cause, reason string, err error) {
-		err = s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(l, cfg, s.Root, base, after) })
-		if b.Verdict.Verdict == "allow" {
-			return "", "", err
-		}
-		return b.Verdict.Cause, b.Verdict.Reason, err
+		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(l, cfg, s.Root, base, after) })
+		cause, reason, err = treeVerdict(b.Verdict)
+		return cause, reason, errors.Join(baseErr, err)
 	}
 	write := func(ch bracket.Change) string {
 		b.Route = "write"
@@ -53,4 +52,17 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 		_ = s.PutBack(c)
 	}
 	return b
+}
+
+// treeVerdict is v, a tree check's verdict, as the bracket takes it: an
+// allow keeps the call, a deny gives its cause and reason, and a
+// todd-error is an error.
+func treeVerdict(v judge.Verdict) (cause, reason string, err error) {
+	switch {
+	case v.Cause == "todd-error":
+		return "", "", errors.New(v.Reason)
+	case v.Verdict == "allow":
+		return "", "", nil
+	}
+	return v.Cause, v.Reason, nil
 }
