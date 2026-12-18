@@ -34,7 +34,9 @@ func bashPre(id, cwd string) {
 }
 
 // hookPost answers a PostToolUse or PostToolUseFailure hook: a Bash call's
-// code changes the bracket puts back are named (#1468).
+// code changes the bracket puts back are named (#1468), and a write the
+// check allows is answered as an allowed Write: the hint as context, the
+// check's log as systemMessage (#1545).
 func hookPost() {
 	var in struct {
 		HookEventName string `json:"hook_event_name"`
@@ -110,7 +112,10 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 	write := func(ch bracket.Change) string { // #1545: put back, judged, and back again on an allow
 		route = "write"
 		// The check's metrics lines go to the user too, as an Edit's do.
-		logFile, _ := os.CreateTemp("", "todd-log-") // none: Name panics, which blocks the call
+		logFile, err := os.CreateTemp("", "todd-log-")
+		if err != nil { // the call has run: it goes back unjudged
+			return "todd-error: " + ch.Path + " put back: todd could not make the check's log file (" + err.Error() + ")"
+		}
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
 		v := check.BashWrite(language, cfg.LogTo(logFile.Name()), s, c)
