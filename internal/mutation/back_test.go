@@ -26,7 +26,8 @@ func TestBack(t *testing.T) {
 		{"a line deleted above", "a\nx\nb\n", "a\nb\n", map[int]int{1: 1, 3: 2},
 			lang.Mutant{File: "f", Line: 2, Mutator: "m", Diff: "@@ -2 +2 @@\n-b\n+:\n", ID: "i"},
 			lang.Mutant{File: "f", Line: 3, Mutator: "m", Diff: "@@ -3 +3 @@\n-b\n+:\n", ID: "i"}, true},
-		{"a changed file's mutant next to comments", commented + "y()\n", commented, map[int]int{1: 1, 3: 3}, nextToComments, lang.Mutant{}, false},
+		{"a changed file's mutant next to comments", commented + "y()\n", commented, map[int]int{1: 1, 3: 3}, nextToComments,
+			lang.Mutant{File: "f", Line: 3, Mutator: "statement/remove", ID: "i", Diff: "@@ -2 +2 @@\n-\t// c1\n+\n-\tx()\n-\t// c2\n+\t_ = x\n+\n"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, ok := Back(tc.m, []byte(tc.old), []byte(tc.now), tc.kept)
