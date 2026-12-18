@@ -18,6 +18,7 @@ func TestBashChangeTheTreeCheckDeniesIsPutBack(t *testing.T) {
 
 	out := bashCall(t, dir, "PostToolUse", func() {
 		fixture.WriteFile(t, filepath.Join(dir, "calc_test.toy"), ". ./calc.toy\ntest_add() {\n\t:\n}\n")
+		fixture.WriteFile(t, filepath.Join(dir, "notes_test.toy"), ". ./calc.toy\n")
 	})
 
 	var got bashPostAnswer

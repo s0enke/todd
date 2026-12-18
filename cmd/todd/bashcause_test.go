@@ -16,6 +16,7 @@ func TestBashPutBackCarriesItsCauseCode(t *testing.T) {
 
 		out := bashCall(t, dir, event, func() {
 			fixture.WriteFile(t, filepath.Join(dir, "calc_test.toy"), "broken\n")
+			fixture.WriteFile(t, filepath.Join(dir, "calc.toy"), "broken\n")
 		})
 
 		var got bashPostAnswer
