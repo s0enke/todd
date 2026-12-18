@@ -52,17 +52,17 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 		for _, path := range last.Changed(root) {
 			back = back && !code(path)
 		}
-		for _, ch := range c.Changes { // deleted and missing in last, or a regular file on disk as last holds it: Changed hides what .toddignore lists
+		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: Changed hides what .toddignore lists
 			green, err := last.File(root, ch.Path)
-			if ch.Status == Deleted {
-				back = back && errors.Is(err, fs.ErrNotExist)
-				continue
-			}
 			path := filepath.Join(root, filepath.FromSlash(ch.Path))
 			info, statErr := os.Lstat(path) // no link followed, no FIFO read
+			if ch.Status == Deleted {
+				back = back && errors.Is(err, fs.ErrNotExist) && errors.Is(statErr, fs.ErrNotExist)
+				continue
+			}
 			if back = back && err == nil && statErr == nil && info.Mode().IsRegular(); back {
-				now, _ := os.ReadFile(path)
-				back = bytes.Equal(green, now)
+				now, nowErr := os.ReadFile(path)
+				back = nowErr == nil && bytes.Equal(green, now)
 			}
 		}
 	}
