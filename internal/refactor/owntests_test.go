@@ -49,6 +49,7 @@ func TestOwnTestsFailed(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 			t.Setenv("TODD_EXEC", "") // the tests run on the host
 			root := fixture.Committed(t, tc.now)
 			record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
