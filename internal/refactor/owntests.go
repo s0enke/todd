@@ -21,7 +21,8 @@ func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string
 	files := map[string]string{file: content}
 	last, _ := since.File(root, file) // nil if none
 	others := cycle.OthersChanged(l, last, []byte(content), names)
-	for _, f := range since.Changed(root) {
+	changed := since.Changed(root)
+	for _, f := range changed {
 		if k := l.Classify(f); k != lang.Production {
 			others = others || k == lang.Test && filepath.FromSlash(f) != filepath.Clean(file)
 			continue
@@ -37,5 +38,5 @@ func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string
 	if problem := cmp.Or(problem, atLastGreen); problem != "" {
 		return judge.Outcome{Next: judge.Final, Verdict: judge.Denied("todd-error", problem)}
 	}
-	return judge.OwnTestsFailed(names, before, judge.State{Result: r, Cause: cause, Units: units, OtherTestsChanged: others})
+	return judge.OwnTestsFailed(names, before, judge.State{Result: r, Cause: cause, Units: units, OtherTestsChanged: others, ChangedSinceLastGreen: changed})
 }
