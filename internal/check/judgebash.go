@@ -55,9 +55,18 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 	}
 	b.Reason = bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
 	if b.Reason != "" {
-		_ = s.PutBack(c)
+		b.Reason = putBackReason(b.Reason, s.PutBack(c))
 	}
 	return b
+}
+
+// putBackReason is the answer to a put-back for reason that ended with
+// err: a todd-error when it failed.
+func putBackReason(reason string, err error) string {
+	if err != nil {
+		return "todd-error: todd could not put back the Bash call's code changes (" + err.Error() + ")"
+	}
+	return reason
 }
 
 // treeVerdict is v, a tree check's verdict, as the bracket takes it: an
