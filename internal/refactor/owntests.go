@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -13,12 +14,16 @@ import (
 // ownTestsFailed runs the named tests, the cycle's own that the edit of
 // file to content touches, on the tree before the edit and with the edit
 // at the last green's production, for judge.OwnTestsFailed (#1403). A run
-// that can't start is a todd-error.
+// that can't start is a todd-error. Another test changed since the last
+// green, in another test file or in the edited one, goes with both runs.
 func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string, names []string) judge.Outcome {
 	since := base.For(l, root, c)
 	files := map[string]string{file: content}
+	last, _ := since.File(root, file) // nil if none
+	others := cycle.OthersChanged(l, last, []byte(content), names)
 	for _, f := range since.Changed(root) {
-		if l.Classify(f) != lang.Production {
+		if k := l.Classify(f); k != lang.Production {
+			others = others || k == lang.Test && filepath.FromSlash(f) != filepath.Clean(file)
 			continue
 		}
 		files[filepath.FromSlash(f)] = runner.Removed // not there at the last green
@@ -27,10 +32,10 @@ func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string
 		}
 	}
 	r, cause, units, problem := runner.NamedUnits(l, c, root, nil, names)
-	before := judge.State{Result: r, Cause: cause, Units: units}
+	before := judge.State{Result: r, Cause: cause, Units: units, OtherTestsChanged: others}
 	r, cause, units, atLastGreen := runner.NamedUnits(l, c, root, files, names)
 	if problem := cmp.Or(problem, atLastGreen); problem != "" {
 		return judge.Outcome{Next: judge.Final, Verdict: judge.Denied("todd-error", problem)}
 	}
-	return judge.OwnTestsFailed(names, before, judge.State{Result: r, Cause: cause, Units: units})
+	return judge.OwnTestsFailed(names, before, judge.State{Result: r, Cause: cause, Units: units, OtherTestsChanged: others})
 }

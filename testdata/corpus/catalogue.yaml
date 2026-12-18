@@ -935,11 +935,18 @@ resolved/back-past-last-green:
 # or amber from code it lacks). Neither forward nor back was allowed before.
 
 resolved/wrong-expectation-after-code:
-  intent: a new test with a wrong expectation stays red after the code that makes its sibling pass; fixing the expectation reaches green, the test fails at the last green, and the new code is pinned (#1403)
+  intent: a new test with a wrong expectation stays red after the code; fixing the expectation reaches green, the test fails at the last green, and the new code is pinned (#1403)
+  steps:
+    - {kind: edit, does: add a test of a missing function with a wrong expectation, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: fix the wrong expectation, expect: allow, cause: red, after: green}
+
+resolved/wrong-expectation-beside-a-new-test:
+  intent: as resolved/wrong-expectation-after-code, with the wrong test added beside a right new one; at the last green the right one doesn't build, so the wrong one's failure there can't be told its own and fixing it is test-passes (#1403, #1533)
   steps:
     - {kind: edit, does: add two tests of a missing function (one with a wrong expectation), expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
-    - {kind: edit, does: fix the wrong expectation, expect: allow, cause: red, after: green}
+    - {kind: edit, does: fix the wrong expectation, expect: deny, cause: test-passes, after: red}
 
 resolved/wrong-rows-after-code:
   intent: as resolved/wrong-expectation-after-code, with the two wrong checks inside one new test beside a right one; deleting them reaches green (#1403, seen in #1514)

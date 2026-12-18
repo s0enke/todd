@@ -1,9 +1,9 @@
 base: calc
 steps:
   - file: calc_test.toy
-    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\ntest_sub_more() {\n\t[ \"$(sub 5 2)\" = 4 ]\n}\n"
+    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 4 ]\n}\n"
   - file: calc.toy
     append: "sub() {\n\techo $(($1 - $2))\n}\n"
   - file: calc_test.toy
-    old: "\t[ \"$(sub 5 2)\" = 4 ]\n"
-    new: "\t[ \"$(sub 5 2)\" = 3 ]\n"
+    old: "\t[ \"$(sub 3 2)\" = 4 ]\n"
+    new: "\t[ \"$(sub 3 2)\" = 1 ]\n"
