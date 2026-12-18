@@ -232,7 +232,8 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 // failed only under coverage and passes plainly (#118) stays (roborev
 // 1429). A mutant left with no unit is not detected, so it leaves moved
 // and from with its mutant there: no units would run all. The plain run
-// runs only when a unit failed while mapped.
+// runs only when a unit failed while mapped; one that ends neither green
+// nor red, as on a timeout, is a problem.
 func passingAt(l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	var failed []lang.Unit
 	seen := map[lang.UnitID]bool{} // once each: its map time counts once (roborev 1438)
@@ -247,9 +248,12 @@ func passingAt(l lang.Language, c runner.Config, tree string, moved, from []lang
 	if len(failed) == 0 { // nil units would run all
 		return moved, from, ""
 	}
-	_, _, results, problem := runner.UnitsRun(l, c, tree, nil, failed) // in a copy: tree stays as it was
+	r, cause, results, problem := runner.UnitsRun(l, c, tree, nil, failed) // in a copy: tree stays as it was
 	if problem != "" {
 		return nil, nil, problem
+	}
+	if r != lang.Green && r != lang.Red { // a timeout says nothing of its units
+		return nil, nil, "todd could not rerun the tests that failed under coverage at the last green, to tell which of them fail plainly there: the run ended " + cause + " (#1505)"
 	}
 	var left, of []lang.Mutant
 	for i, mu := range moved {
