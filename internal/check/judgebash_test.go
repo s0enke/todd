@@ -1,0 +1,70 @@
+package check
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// judgeBashRun is a green toy project with a last green and its store, the
+// snapshot of call "call" taken, then change run as the call's command.
+func judgeBashRun(t *testing.T, change func(root string)) bracket.Store {
+	t.Helper()
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, bashWriteFiles)
+	r, _ := base.Next(toy.Toy{}, base.Record{}, bashWriteFiles, base.Step{Allowed: true, Green: true, Judged: true})
+	if err := base.Save(root, r); err != nil {
+		t.Fatal(err)
+	}
+	s := bracket.Store{Root: root, Dir: t.TempDir()}
+	if err := s.Snapshot("call"); err != nil {
+		t.Fatal(err)
+	}
+	change(root)
+	return s
+}
+
+// A Bash call that adds a failing test is judged as a Write of it (#1545):
+// allowed red on the write route, kept, with the check's log.
+func TestJudgeBashOfARedTestIsAllowedAsAWrite(t *testing.T) {
+	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
+	s := judgeBashRun(t, func(root string) { fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), red) })
+
+	got := JudgeBash(toy.Toy{}, runner.LoadConfig(), s, "call")
+
+	if got.Route != "write" || got.Verdict.Verdict != "allow" || got.Verdict.Cause != "red" || got.Reason != "" {
+		t.Errorf("got route %q, %s %q, put back %q; want write, allow red, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
+	}
+	if !strings.Contains(string(got.Log), `"msg":"check"`) {
+		t.Errorf("log = %q, want the check's metrics line", got.Log)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc_test.toy")); string(b) != red {
+		t.Errorf("calc_test.toy = %q, want the call's content", b)
+	}
+}
+
+// A call that changes two code files keeps the tree check's rule (#1469):
+// on a green tree, comments only, the tree check keeps it.
+func TestJudgeBashOfTwoFilesTakesTheTreeRoute(t *testing.T) {
+	s := judgeBashRun(t, func(root string) {
+		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"# a note\n")
+		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
+	})
+
+	got := JudgeBash(toy.Toy{}, runner.LoadConfig(), s, "call")
+
+	if got.Route != "tree" || got.Verdict.Verdict != "allow" || got.Verdict.Cause != "code-unchanged" || got.Reason != "" {
+		t.Errorf("got route %q, %s %q, put back %q; want tree, allow code-unchanged, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc.toy")); string(b) != bashWriteFiles["calc.toy"]+"# a note\n" {
+		t.Errorf("calc.toy = %q, want the call's content", b)
+	}
+}
