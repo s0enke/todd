@@ -26,3 +26,12 @@ func TestMovedBackHeader(t *testing.T) {
 		})
 	}
 }
+
+// A hunk that starts at line 0 names no line either (roborev 1417).
+func TestMovedBackHeaderZero(t *testing.T) {
+	got, ok := MovedBack(lang.Mutant{Line: 1, Diff: "@@ -0,2 +1,2 @@\n a\n-b\n+B\n"}, "b\n", map[int]int{1: 1})
+
+	if got != (lang.Mutant{}) || ok {
+		t.Errorf("got %+v, %v, want nothing", got, ok)
+	}
+}

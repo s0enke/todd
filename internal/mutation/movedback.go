@@ -27,7 +27,7 @@ func MovedBack(m lang.Mutant, old string, kept map[int]int) (lang.Mutant, bool) 
 		switch {
 		case strings.HasPrefix(d, "@@ "):
 			var at int
-			if _, err := fmt.Sscanf(d, "@@ -%d", &at); err != nil {
+			if _, err := fmt.Sscanf(d, "@@ -%d", &at); err != nil || at < 1 {
 				return lang.Mutant{}, false
 			}
 			hunks, starts = append(hunks, nil), append(starts, at)
