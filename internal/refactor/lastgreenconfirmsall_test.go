@@ -16,6 +16,7 @@ import (
 // pass two may clear the first, and the second is then lost. test_a ran
 // line 2, test_b line 3, and both detect their mutant there.
 func TestAtLastGreenOfConfirmsAll(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const keep = "keep() {\n\techo kept\n\techo more\n}\n"
 	const test = ". ./keep.toy\ntest_a() {\n\t[ \"$(keep)\" = \"$(printf 'kept\\nmore')\" ]\n}\ntest_b() {\n\t[ \"$(keep)\" = \"$(printf 'kept\\nmore')\" ]\n}\n"
