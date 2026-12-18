@@ -62,7 +62,10 @@ install: volume
 # commit yet (#1455). The builder runs it at session start: pullcord restarts
 # it after each merge, and install's -buildvcs=false binary names no commit.
 # It builds in a shallow clone of that commit, never in this one (a ticket
-# branch), and writes todd.rev only after install succeeded.
+# branch), and writes todd.rev only after install succeeded. Compose runs
+# under the fixed project todd-install: named after the mktemp directory, each
+# install left its own network behind until Docker's address pools ran out
+# (#1506).
 install-if-stale:
 	@set -e; \
 	rev=$$(git ls-remote "$$(git remote get-url origin)" refs/heads/main | cut -f1); \
@@ -73,7 +76,7 @@ install-if-stale:
 	git -C "$$tmp" init -q; \
 	git -C "$$tmp" fetch -q --depth 1 "$$(git remote get-url origin)" $$rev; \
 	git -C "$$tmp" checkout -q FETCH_HEAD; \
-	$(MAKE) -C "$$tmp" install INSTALL_DIR=$(INSTALL_DIR); \
+	COMPOSE_PROJECT_NAME=todd-install $(MAKE) -C "$$tmp" install INSTALL_DIR=$(INSTALL_DIR); \
 	echo $$rev > $(INSTALL_DIR)/todd.rev; \
 	echo "installed todd $$short"
 
