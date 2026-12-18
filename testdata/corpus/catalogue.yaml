@@ -859,6 +859,12 @@ removal/two-test-files-weakens:
     - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
     - {kind: edit, does: delete the broken test in the first test file, expect: deny, cause: test-weakened, after: red}
 
+removal/coverage-failed-test:
+  intent: as removal/hollow-broken-test, with the broken test one that fails under coverage and passes plainly at the last green (#118); it alone detected a remaining function's mutant there, so deleting it is denied (roborev 1429, #1505)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test whole, expect: deny, cause: test-weakened, after: red}
+
 # Resolved (#1104, Q116): a test edit that reaches green from red or amber
 # while no production file changed since the last green is judged against the
 # last green, the mirror of a production edit from amber to green (Q107). A

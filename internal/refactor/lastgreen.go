@@ -194,6 +194,9 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 		defer func() { _ = os.RemoveAll(tree) }()
 		of := func(m lang.Mutant) []lang.Unit { return units[m] }
 		if problem == "" {
+			moved, from, problem = passingAt(l, c, tree, moved, from, units)
+		}
+		if problem == "" {
 			caught, problem = mutation.Caught(l, c, m.Map.Packages, tree, nil, moved, of)
 		}
 		if problem == "" {
@@ -222,6 +225,44 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 		was[from[i]] = ok
 	}
 	return was, problem
+}
+
+// passingAt leaves out of each mutant's units those that failed while
+// mapped and fail plainly in tree, the last green's copy, too: a failing
+// test fails on every mutant, so it confirms no kill (#1505). One that
+// failed only under coverage and passes plainly (#118) stays (roborev
+// 1429). A mutant left with no unit is not detected, so it leaves moved
+// and from with its mutant there: no units would run all. The plain run
+// runs only when a unit failed while mapped.
+func passingAt(l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+	var failed []lang.Unit
+	seen := map[lang.UnitID]bool{}
+	for _, mu := range moved {
+		for _, u := range units[mu] {
+			if id := (lang.UnitID{u.Package, u.Test}); u.Failed && !seen[id] {
+				seen[id] = true
+				failed = append(failed, u)
+			}
+		}
+	}
+	if len(failed) == 0 { // nil units would run all
+		return moved, from, ""
+	}
+	_, _, results, _, problem := runner.UnitsIn(l, c, tree, nil, tree, failed)
+	if problem != "" {
+		return nil, nil, problem
+	}
+	var left, of []lang.Mutant
+	for i, mu := range moved {
+		units[mu] = slices.DeleteFunc(units[mu], func(u lang.Unit) bool {
+			passed, ok := results[lang.UnitID{u.Package, u.Test}]
+			return ok && !passed
+		})
+		if len(units[mu]) > 0 {
+			left, of = append(left, mu), append(of, from[i])
+		}
+	}
+	return left, of, ""
 }
 
 // selectionRun runs pass one by s's choice of tests (#1362).
