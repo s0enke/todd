@@ -32,13 +32,16 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 		err = s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(l, cfg, s.Root, base, after) })
 		return "", "", err
 	}
-	write := func(bracket.Change) string {
+	write := func(ch bracket.Change) string {
 		b.Route = "write"
 		// The check's metrics lines go to the user too, as an Edit's do.
 		logFile, _ := os.CreateTemp("", "todd-log-")
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
 		b.Verdict = BashWrite(l, cfg.LogTo(logFile.Name()), s, c)
+		if b.Verdict.Verdict != "allow" {
+			return b.Verdict.Cause + ": " + ch.Path + " put back: " + b.Verdict.Reason
+		}
 		b.Log, _ = os.ReadFile(logFile.Name())
 		return ""
 	}

@@ -68,3 +68,20 @@ func TestJudgeBashOfTwoFilesTakesTheTreeRoute(t *testing.T) {
 		t.Errorf("calc.toy = %q, want the call's content", b)
 	}
 }
+
+// A write the check denies goes back with the check's cause and reason
+// (#1545): here code with no failing test for it.
+func TestJudgeBashOfADeniedWritePutsItBackWithItsCause(t *testing.T) {
+	s := judgeBashRun(t, func(root string) {
+		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
+	})
+
+	got := JudgeBash(toy.Toy{}, runner.LoadConfig(), s, "call")
+
+	if want := "untested-change: calc.toy put back: " + got.Verdict.Reason; got.Route != "write" || got.Verdict.Cause != "untested-change" || got.Verdict.Reason == "" || got.Reason != want {
+		t.Errorf("got route %q, %s %q, put back %q; want write, deny untested-change, put back %q", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason, want)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc.toy")); string(b) != bashWriteFiles["calc.toy"] {
+		t.Errorf("calc.toy = %q, want it put back", b)
+	}
+}
