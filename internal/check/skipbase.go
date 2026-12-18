@@ -74,9 +74,12 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 		return judge.Denied("todd-error", problem), true
 	}
 	broken := map[string]struct{}{}
-	for u, passed := range results {
-		if passed {
-			broken[u[1]] = struct{}{}
+	for id, passed := range results { // only the units asked for: a run gives more, such as a parent's subtests (#1525)
+		asked := slices.ContainsFunc(failing, func(u lang.Unit) bool { // a whole package's unit asks for its tests (roborev 1567 F1)
+			return u.Package == id[0] && (u.Test == id[1] || u.Test == "")
+		})
+		if passed && asked && !own(id) { // a test changed since is not broken (roborev 1573)
+			broken[id[1]] = struct{}{}
 		}
 	}
 	if len(broken) == 0 {
