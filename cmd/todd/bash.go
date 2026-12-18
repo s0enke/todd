@@ -36,7 +36,8 @@ func bashPre(id, cwd string) {
 // hookPost answers a PostToolUse or PostToolUseFailure hook: a Bash call's
 // code changes the bracket puts back are named (#1468), and a write the
 // check allows is answered as an allowed Write: the hint as context, the
-// check's log as systemMessage (#1545).
+// check's log as systemMessage (#1545). A change the tree check keeps
+// gets its cause as context, with no log.
 func hookPost() {
 	var in struct {
 		HookEventName string `json:"hook_event_name"`
@@ -52,7 +53,7 @@ func hookPost() {
 	switch {
 	case a.reason != "":
 		answerPost(in.HookEventName, a.reason)
-	case a.context != "": // as an allowed Write: the hint to Claude, the check's log to the user
+	case a.context != "": // kept: the hint or cause to Claude, a write's check log to the user
 		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 			"hookSpecificOutput": map[string]string{"hookEventName": in.HookEventName, "additionalContext": a.context},
 			"systemMessage":      a.log,
