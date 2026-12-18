@@ -134,7 +134,7 @@ func TestBashFailedCallGetsTheReasonAsContext(t *testing.T) {
 	}
 }
 
-// On a green tree a Bash code change stays, silent, and the metrics line
+// On a green tree a Bash code change stays, unblocked, and the metrics line
 // says the tree was green.
 func TestBashChangeOnAGreenTreeIsKept(t *testing.T) {
 	dir, metrics := bashProject(t)

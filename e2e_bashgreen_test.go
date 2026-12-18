@@ -14,7 +14,7 @@ import (
 
 // On a green tree, a Bash call's code change meets the tree check through
 // the todd binary (#1469), on a toy project: a comment-only change is
-// code-unchanged and stays, silent; a change that drops the test's
+// code-unchanged and stays, unblocked; a change that drops the test's
 // assertion loses its detected mutants and goes back, test-weakened.
 // Not parallel: the last green is saved in the test's cache dir.
 func TestBashChangeOnAGreenTreeMeetsTheTreeCheck(t *testing.T) {
@@ -32,7 +32,9 @@ func TestBashChangeOnAGreenTreeMeetsTheTreeCheck(t *testing.T) {
 			if tc.cause == "" {
 				var answer struct{ Decision string }
 				if out != "" {
-					_ = json.Unmarshal([]byte(out), &answer)
+					if err := json.Unmarshal([]byte(out), &answer); err != nil {
+						t.Fatalf("post: %q (%v); want silence or a JSON answer", out, err)
+					}
 				}
 				if answer.Decision != "" || code != 0 || string(b) != tc.test {
 					t.Errorf("post: %q, exit %d, calc_test.toy %q; want no block and the change kept", out, code, b)
