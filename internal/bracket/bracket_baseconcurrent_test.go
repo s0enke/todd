@@ -33,11 +33,16 @@ func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 
 	aIn, release, aDone, bIn, bDone := make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var bSaw string
+	var aErr error
 	go func() {
 		defer close(aDone)
-		_ = a.s.WithBase(a.before, func(string) { close(aIn); <-release })
+		aErr = a.s.WithBase(a.before, func(string) { close(aIn); <-release })
 	}()
-	<-aIn
+	select {
+	case <-aIn:
+	case <-aDone: // f never ran
+		t.Fatal(aErr)
+	}
 	go func() {
 		defer close(bDone)
 		_ = b.s.WithBase(b.before, func(string) {

@@ -76,6 +76,9 @@ func readOptOut(t *testing.T, language string) map[string]string {
 func TestCorpus(t *testing.T) {
 	catalogue, _ := readCatalogue(t)
 	for _, id := range toyScenarios(t) {
+		if slices.Contains(serialScenarios, id) { // one after the other: corpus_serial_test.go says why
+			continue
+		}
 		t.Run("toy/"+id, func(t *testing.T) {
 			t.Parallel()
 			runScenario(t, toy.Toy{}, "toy", id, catalogue[id])
