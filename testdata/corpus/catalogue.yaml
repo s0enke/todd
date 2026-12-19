@@ -529,6 +529,14 @@ refactor/old-survivors:
   steps:
     - {kind: edit, does: rename the weak test, expect: allow, cause: refactor, after: green}
 
+red/data-file-changed-since-last-green:
+  intent: a data file a test reads changed since the last green, then the test changed while red; the production edit that makes it pass judges the changed test on the last green's copy, which sets the data file back, so the test's old survivor is not lost and the edit is allowed (#1589, the #1575 case)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a line to the data file the test reads, expect: allow, cause: other, after: green, says: none}
+    - {kind: edit, does: add a failing check of a stub to the test that reads the data file, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the stub, expect: allow, cause: red, after: green}
+
 refactor/test-only-package:
   intent: a test refactor in a package without production code is judged by mutants of the code its tests run, in other packages (#180)  # todd's own suite, 2026-10-19
   steps:
