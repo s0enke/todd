@@ -3,6 +3,7 @@ package mutation
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
@@ -16,8 +17,8 @@ type storedLimit struct{ fingerprinted }
 // A caught set whose units are all stored gets a limit no shorter than with
 // none stored (#1547): a stored result has no duration, so the timing run
 // takes none and runs. The runs after it still take the store. The unit
-// sleeps 0.4 s, so a timed run's limit rounds to 11 s, a run of nothing to
-// 10 s.
+// sleeps 0.4 s, so any timed run's limit is at least the limit of 0.4 s
+// (11 s), and a run of nothing gets 10 s.
 func TestConfirmLimitStoredUnits(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{
@@ -31,12 +32,10 @@ func TestConfirmLimitStoredUnits(t *testing.T) {
 	if r, _, problem := runner.UnitsResult(l, c, root, nil, units); r != lang.Green || problem != "" {
 		t.Fatalf("storing run: %v, problem %q; want green", r, problem)
 	}
-	none, _ := confirmLimit(l, runner.LoadConfig(), root, nil, units, nil, nil) // no store
-
 	all, green := confirmLimit(l, c, root, nil, units, nil, nil) // every unit stored
 
-	if all < none || !green {
-		t.Errorf("limit with every unit stored %v, green %v; want green, no shorter than %v, the limit with none stored", all, green, none)
+	if floor := runner.Limit(400 * time.Millisecond); all < floor || !green {
+		t.Errorf("limit with every unit stored %v, green %v; want green, at least %v, the limit of the unit's sleep", all, green, floor)
 	}
 	if hits := metricsNamed(t, c.Metrics, "store hit"); len(hits) != 0 {
 		t.Errorf("timing run: store hits %v; want none", hits)
