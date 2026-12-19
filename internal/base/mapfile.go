@@ -60,6 +60,9 @@ func LastGreenMapped(l lang.Language, c runner.Config, root string) string {
 	since := For(l, root, c)
 	files := map[string]string{}
 	for _, f := range since.Changed(root) {
+		if k := l.Classify(f); k != lang.Production && k != lang.Test {
+			continue // the record holds no content of it: as on disk
+		}
 		files[f] = runner.Removed // new since
 		if b, err := since.File(root, f); err == nil {
 			files[f] = string(b)
