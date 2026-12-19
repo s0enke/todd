@@ -64,10 +64,23 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 		}
 	}
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
-		return base.TestEdited(l, root, file, content, v)
+		return testEdited(l, c, root, file, content, v)
 	}
 	kills, problem := added.Of(l, c, root, file, content)
-	return base.TestEdited(l, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
+	return testEdited(l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
+}
+
+// testEdited is base.TestEdited for v, a test edit's verdict, after the
+// test files changed since the last green are judged when v moves the
+// last green (#1579). Their deny stands in its place, and the last green
+// stays.
+func testEdited(l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+	if base.TestEditMoves(l, root, file, content, v) {
+		if w := refactor.ChangedTestsSince(l, c, root, file, content); w.Verdict != "allow" {
+			return w
+		}
+	}
+	return base.TestEdited(l, root, file, content, v)
 }
 
 // upstreamMoved are the files upstream delivered when its base under the
