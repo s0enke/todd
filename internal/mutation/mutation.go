@@ -259,7 +259,9 @@ func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]
 // setByHelperReport is SetBy with, beside a problem, the pass-one helper's
 // own report as it read before the reruns alone of its timed-out and
 // unconfirmed mutants (#1605): a rerun cut off still leaves the helper's
-// verdicts. The report is nil without a problem or without a helper report.
+// verdicts. The report comes only beside a problem of those reruns or of
+// resolving; it is nil otherwise, also when the resolved report does not
+// parse.
 func setByHelperReport(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
 	_, selects := s.l.(lang.TestsMutator)
 	choice := func(funcs []string) Choice {
@@ -314,7 +316,7 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 }
 
 // setOfReport is setOf with, beside a problem, the pass-one helper's own
-// report as it read before its reruns alone (#1605); nil otherwise.
+// report as it read before its reruns alone (#1605), as helperSet gives it.
 func setOfReport(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
@@ -481,8 +483,8 @@ func helperArgv(mutator lang.Language, po lang.PassOner, cov lang.CoverageMap, p
 
 // helperSet runs the pass-one helper's run of pl over funcs, mutator's
 // mutants, and reads its report b into set (#1090). own is the helper's
-// report as it read before the reruns alone, given beside a later problem
-// (#1605).
+// report as it read before the reruns alone, given beside a problem of
+// those reruns or of resolving (#1605); nil beside any other problem.
 func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, pre, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b, own []byte, problem string) {
 	por, problem := helperRunOf(l, c, root, pkg, files, pre, listingBytes, pl)
 	if problem != "" {
