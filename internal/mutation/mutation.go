@@ -252,6 +252,15 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 // report reads, so a timeout, a failure or an unreadable report runs again
 // (#350, Q74).
 func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	set, _, problem := setByHelperReport(l, s, c, parse, root, pkg, files, funcs)
+	return set, problem
+}
+
+// setByHelperReport is SetBy with, beside a problem, the pass-one helper's
+// own report as it read before the reruns alone of its timed-out and
+// unconfirmed mutants (#1605): a rerun cut off still leaves the helper's
+// verdicts. The report is nil without a problem or without a helper report.
+func setByHelperReport(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
 	_, selects := s.l.(lang.TestsMutator)
 	choice := func(funcs []string) Choice {
 		if !selects {
@@ -267,7 +276,7 @@ func SetBy(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]
 		}
 		return h
 	}
-	return setOf(l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
+	return setOfReport(l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
 }
 
 // run is s's language for the mutation run of package pkg's functions
@@ -300,6 +309,13 @@ type helperRun struct {
 // setOf is SetBy with mutatorFor's mutator for a run of some of funcs, and
 // plan for the pass-one helper's run of them all (#1362).
 func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	set, _, problem := setOfReport(l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
+	return set, problem
+}
+
+// setOfReport is setOf with, beside a problem, the pass-one helper's own
+// report as it read before its reruns alone (#1605); nil otherwise.
+func setOfReport(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
 	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
 	procs := runtime.GOMAXPROCS(0)
@@ -341,19 +357,19 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 	}
 	set, run, problem := storedSet(oc, c, parse, files, command, len(shards))
 	if problem != "" {
-		return nil, problem
+		return nil, nil, problem
 	}
 	var parts []map[string]string
 	var listingBytes []byte
 	if parted && run != nil { // a part to run: the listing splits them
 		var problem string
 		if listingBytes, parts, problem = partsOf(l, listingMut, p, c, root, pkg, files, funcs, len(shards)); problem != "" {
-			return nil, problem
+			return nil, nil, problem
 		}
 	}
 	pre, preamble, problem := preambled(l, mutatorFor, c, root, pkg, files, shards, run)
 	if problem != "" {
-		return nil, problem
+		return nil, nil, problem
 	}
 	passOne := eligible && pre != nil
 	path := "wrapper"
@@ -365,12 +381,12 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 	}
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
 	if passOne {
-		more, b, problem := helperSet(l, po, mutator, c, parse, root, pkg, files, funcs, pre, listingBytes, pl)
+		more, b, own, problem := helperSet(l, po, mutator, c, parse, root, pkg, files, funcs, pre, listingBytes, pl)
 		if problem != "" {
-			return nil, problem
+			return nil, own, problem
 		}
 		oc.PutReport(files, command(run[0]), b) // store only a report that read, keyed as the re-check reads it (Q74, #350, #1099)
-		return more, ""
+		return more, nil, ""
 	}
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
@@ -388,12 +404,12 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 	for _, i := range run {
 		more, b, problem := shardRead(l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], pre, reports[i], problems[i])
 		if problem != "" {
-			return nil, problem
+			return nil, nil, problem
 		}
 		oc.PutReport(files, command(i), b)
 		maps.Copy(set, more)
 	}
-	return set, ""
+	return set, nil, ""
 }
 
 // shardRead reads report b of m's run of funcs, or its problem, into a set
@@ -464,15 +480,18 @@ func helperArgv(mutator lang.Language, po lang.PassOner, cov lang.CoverageMap, p
 }
 
 // helperSet runs the pass-one helper's run of pl over funcs, mutator's
-// mutants, and reads its report b into set (#1090).
-func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, pre, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b []byte, problem string) {
+// mutants, and reads its report b into set (#1090). own is the helper's
+// report as it read before the reruns alone, given beside a later problem
+// (#1605).
+func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, pre, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b, own []byte, problem string) {
 	por, problem := helperRunOf(l, c, root, pkg, files, pre, listingBytes, pl)
 	if problem != "" {
-		return nil, nil, problem
+		return nil, nil, nil, problem
 	}
 	h := po.PassOneFor(por)
 	start := time.Now()
 	b, problem = Report(l, h, c, root, pkg, files, funcs)
+	own = b
 	ms := time.Since(start).Milliseconds()
 	var done map[string][]byte
 	if problem == "" {
@@ -483,10 +502,10 @@ func helperSet(l lang.Language, po lang.PassOner, mutator lang.Language, c runne
 		b, problem = resolvedWith(l, mutator, c, root, pkg, files, funcs, b, pre, done)
 	}
 	if problem != "" {
-		return nil, nil, problem
+		return nil, nil, own, problem
 	}
 	set, problem = Parse(parse, b)
-	return set, b, problem
+	return set, b, nil, problem
 }
 
 // helperRunOf is the pass-one helper's run of pl, with pre the preamble's
