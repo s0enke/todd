@@ -38,7 +38,26 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	if time.Now().After(c.Until) {
 		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
-	return committedOr(l, v, root, file, content)
+	return headHint(l, committedOr(l, v, root, file, content), root)
+}
+
+// headHint adds to a test-passes deny the way back to the last commit
+// (#1575, ADR 0012): the test files git can put back to HEAD.
+func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
+	if v.Cause != "test-passes" {
+		return v
+	}
+	var tests []string
+	for _, f := range bracket.OffHead(root) {
+		if l.Classify(filepath.FromSlash(f)) == lang.Test {
+			tests = append(tests, f)
+		}
+	}
+	if len(tests) == 0 {
+		return v
+	}
+	v.Reason += ". Or go back to the last commit: git checkout HEAD -- " + strings.Join(tests, " ") + "; a Write of a file's content in HEAD is allowed (#1575)"
+	return v
 }
 
 // committedOr is v, or, where v denies giving a code file its content in
