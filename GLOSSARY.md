@@ -114,7 +114,11 @@ Everything todd knows about one language: test vs production files, project mani
 _Avoid_: plugin, driver, runner
 
 **Port**:
+An interface that the core owns for one thing it asks of the outside: a language's facts, the result of a run. Adapters implement it, and core reaches an adapter only through its port. todd has more than one port; each has its own name (Q137).
+
+**Language port**:
 `internal/lang`: what core and a language adapter share. No logic: interfaces and boundary data only. An adapter imports nothing else of todd's, and core reaches an adapter only through it.
+_Avoid_: the Port (that word is the kind, not this one port)
 
 **Language contract**:
 The language-neutral facts the core reads from a language adapter, each with the reason the core needs it: the test result after a step, which mutants the tests detect, which files a test's build reads. A language adapter gives each fact or falls back; a fallback counts as "unknown", and the core then takes its most cautious path. The toy adapter gives every fact, so scenarios reach every path of the core.
