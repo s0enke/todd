@@ -37,8 +37,10 @@ type detection struct {
 // finished mutation run answered, under the same production code (that in
 // the reach of its package's tests, where s knows it: #1389) and with the
 // same tests in its package, take that answer without a run. The other
-// functions of a package run in one call, and their answers are kept. A
-// package's tests are what s's run of it runs, so a test edit elsewhere
+// functions of a package run in one call, and their answers are kept; if a
+// rerun alone of that call fails, so are those of its functions whose
+// mutants all have a verdict in the helper's report (#1605). A package's
+// tests are what s's run of it runs, so a test edit elsewhere
 // keeps them. The whole package, an adapter without test ids or a test
 // file of the package that does not parse runs as PassOneBy, as does a
 // package whose choice runs no test (#1236): nothing runs to store. The
