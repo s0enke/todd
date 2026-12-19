@@ -124,23 +124,27 @@ func TestCorpusIntegrity(t *testing.T) {
 	}
 }
 
-// checkpointCauses are the causes a checkpoint gives (#276). A deny step
-// with one of them, written as a dirty tree on HEAD, gets the same deny
-// from check.CheckTree. Untested-change: a production change with no test
-// file changed since the base is a refactor (Q75). A step that leaves the
-// tree red is skipped: there a checkpoint denies the red itself, unless the
-// step is the over-implemented one that turns it green.
-var checkpointCauses = []string{"over-implemented", "untested-change", "test-weakened"}
-
+// A deny step with one of corpus.CheckpointCauses (#276), written as a
+// dirty tree on HEAD, gets the same deny from check.CheckTree, or the
+// step's checkpoint cause: the checkpoint judges against HEAD and has no
+// last green, so a rule about the last green gives another cause there
+// (#1575). Untested-change: a production change with no test file changed
+// since the base is a refactor (Q75). A step that leaves the tree red is
+// skipped: there a checkpoint denies the red itself, unless the step is
+// the over-implemented one that turns it green.
 func TestCheckpointCorpus(t *testing.T) {
 	catalogue, _ := readCatalogue(t)
 	l := toy.Toy{}
 	for _, id := range toyScenarios(t) {
 		sc := catalogue[id]
 		for i, step := range sc.Steps {
-			if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) ||
+			if step.Expect != "deny" || step.Pending != "" || !slices.Contains(corpus.CheckpointCauses, step.Cause) ||
 				step.Cause != "over-implemented" && step.After != "green" {
 				continue
+			}
+			want := step.Cause
+			if step.Checkpoint != "" {
+				want = step.Checkpoint
 			}
 			t.Run(fmt.Sprintf("toy/%s/step%d", id, i+1), func(t *testing.T) {
 				t.Parallel()
@@ -150,8 +154,8 @@ func TestCheckpointCorpus(t *testing.T) {
 				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
 
 				got := check.CheckTree(l, runner.LoadConfig(), dir, "HEAD")
-				if got.Verdict != "deny" || got.Cause != step.Cause {
-					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
+				if got.Verdict != "deny" || got.Cause != want {
+					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, want, got.Reason)
 				}
 			})
 		}
