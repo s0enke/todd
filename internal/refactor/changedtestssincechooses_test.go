@@ -75,7 +75,10 @@ func TestChangedTestsSinceWithoutMapRunsWholePackage(t *testing.T) {
 			whole = append(whole, w)
 		}
 	}
-	if len(whole) == 0 || slices.ContainsFunc(whole, func(w string) bool { return !strings.HasPrefix(w, "no map: ") || strings.Contains(w, "unchangedSince runs every test") }) {
+	unnamed := func(w string) bool {
+		return !strings.HasPrefix(w, "no map: ") || strings.Contains(w, "unchangedSince runs every test")
+	}
+	if len(whole) == 0 || slices.ContainsFunc(whole, unnamed) {
 		t.Errorf("selection lines whole %q, want each the map run's problem after \"no map: \"", whole)
 	}
 }
