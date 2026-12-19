@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Status is what a call did to a path, as git's diff-tree says it.
@@ -39,6 +40,15 @@ type Call struct {
 	Before, After string
 	Changes       []Change
 	RefsMoved     bool
+}
+
+// Write is the one code change of c when it adds or changes exactly one
+// code file (#1545): such a call is judged as a Write of that file.
+func (c Call) Write() (Change, bool) {
+	if len(c.Changes) != 1 || c.Changes[0].Status != Modified && c.Changes[0].Status != Added {
+		return Change{}, false
+	}
+	return c.Changes[0], true
 }
 
 // Store brackets calls in the git work tree at Root (the project, the
@@ -97,6 +107,21 @@ func (s Store) PutBack(c Call) error {
 	return err
 }
 
+// Redo makes c's added and modified paths what the call left (#1545),
+// from the tree after it, after a PutBack of c: an allowed Write route
+// brings the call's content back. A deleted path is no Write: it fails.
+func (s Store) Redo(c Call) error {
+	args := []string{"restore", "--source=" + c.After, "--worktree", "--"}
+	for _, ch := range c.Changes {
+		if ch.Status != Added && ch.Status != Modified {
+			return fmt.Errorf("%s: %s is no Write, nothing to redo", ch.Path, ch.Status)
+		}
+		args = append(args, ch.Path)
+	}
+	_, err := s.git(s.storeIndex(), args...)
+	return err
+}
+
 // File is path, relative to Root, as tree holds it; os.ErrNotExist when
 // tree has no such path.
 func (s Store) File(tree, path string) ([]byte, error) {
@@ -111,8 +136,12 @@ func (s Store) File(tree, path string) ([]byte, error) {
 // read, as it can the store's other trees (#1469): the store's objects are
 // git's alternates (GIT_ALTERNATE_OBJECT_DIRECTORIES) while f runs, so the
 // repo's objects stay as they are. The env is the process's: f runs with
-// nothing else running git in it.
+// nothing else running git in it. withBase makes concurrent calls in one
+// process (the corpus's parallel scenarios) run one after the other; a hook
+// is one process per call.
 func (s Store) WithBase(tree string, f func(base string)) error {
+	withBase.Lock()
+	defer withBase.Unlock()
 	out, err := s.git(s.storeIndex(), "-c", "user.name=todd", "-c", "user.email=todd@localhost", "commit-tree", "--no-gpg-sign", "-m", "before a Bash call", tree)
 	if err != nil {
 		return err
@@ -130,6 +159,9 @@ func (s Store) WithBase(tree string, f func(base string)) error {
 	f(strings.TrimSpace(string(out)))
 	return nil
 }
+
+// withBase serialises WithBase within a process.
+var withBase sync.Mutex
 
 // tree writes the tree on disk now into the store, and a hash of the refs
 // and HEAD as they are. Each call adds to its own copy of the agent's

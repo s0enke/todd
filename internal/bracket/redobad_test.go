@@ -1,0 +1,29 @@
+package bracket
+
+import "testing"
+
+// Redo reads the tree after the call, never the store's index: with that
+// tree gone it fails and leaves the put-back content (roborev 1630).
+func TestRedoWithABadTreeAfterFails(t *testing.T) {
+	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	s := store(t, dir)
+	if err := s.Snapshot("call-1"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n"})
+	c, err := s.Compare("call-1", isGo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutBack(c); err != nil {
+		t.Fatal(err)
+	}
+	c.After = "0000000000000000000000000000000000000001"
+
+	if err := s.Redo(c); err == nil {
+		t.Error("Redo = nil, want an error: the tree after is gone")
+	}
+	if got := read(t, dir, "a.go"); got != "package a\n" {
+		t.Errorf("a.go = %q, want it as put back", got)
+	}
+}

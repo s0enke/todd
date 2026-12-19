@@ -47,6 +47,42 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 // after which no code file differs from last stays unchecked: that tree
 // was judged green already (#1493).
 func JudgeTree(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), check func(before, after string) (cause, reason string, err error)) string {
+	if backToLastGreen(c, last, root, code) {
+		return ""
+	}
+	if verdict := Judge(c, last, root, code, before); verdict != "" || len(c.Changes) == 0 || c.RefsMoved {
+		return verdict
+	}
+	cause, reason, err := check(c.Before, c.After)
+	switch {
+	case err != nil:
+		return "todd-error: " + putBack(c, "todd could not check the tree after the call ("+err.Error()+")")
+	case cause == "":
+		return ""
+	case strings.HasPrefix(cause, "red") || strings.HasPrefix(cause, "amber"):
+		return "bash-put-back: " + putBack(c, "new tests and steps that leave tests failing go through Edit/Write, so each step is judged")
+	}
+	return "bash-put-back: " + putBack(c, cause+": "+reason)
+}
+
+// JudgeCall is JudgeTree with write judging a call that adds or changes
+// exactly one code file (#1545), as a Write of it, on any tree: its answer
+// is write's. A call that moved a ref or is back at last stays unjudged.
+func JudgeCall(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), write func(Change) string, check func(before, after string) (cause, reason string, err error)) string {
+	ch, ok := c.Write()
+	switch {
+	case !ok:
+		return JudgeTree(c, last, root, code, before, check) // keeps those calls itself
+	case c.RefsMoved || backToLastGreen(c, last, root, code):
+		return ""
+	}
+	return write(ch)
+}
+
+// backToLastGreen says whether no code file differs from last after call
+// c (#1493): every path it changed is on disk as last holds it, a deleted
+// one missing on both, and no other code file differs.
+func backToLastGreen(c Call, last Green, root string, code func(path string) bool) bool {
 	back := last != nil
 	if back {
 		for _, path := range last.Changed(root) {
@@ -66,22 +102,7 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 			}
 		}
 	}
-	if back {
-		return ""
-	}
-	if verdict := Judge(c, last, root, code, before); verdict != "" || len(c.Changes) == 0 || c.RefsMoved {
-		return verdict
-	}
-	cause, reason, err := check(c.Before, c.After)
-	switch {
-	case err != nil:
-		return "todd-error: " + putBack(c, "todd could not check the tree after the call ("+err.Error()+")")
-	case cause == "":
-		return ""
-	case strings.HasPrefix(cause, "red") || strings.HasPrefix(cause, "amber"):
-		return "bash-put-back: " + putBack(c, "new tests and steps that leave tests failing go through Edit/Write, so each step is judged")
-	}
-	return "bash-put-back: " + putBack(c, cause+": "+reason)
+	return back
 }
 
 // greenBefore says whether no code file differed from last before call c.

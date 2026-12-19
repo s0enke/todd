@@ -1,0 +1,33 @@
+package bracket
+
+import (
+	"os"
+	"testing"
+)
+
+// A deleted path is no Write: Redo of it fails, and the put-back file
+// stays (roborev 1630).
+func TestRedoOfADeletedPathFails(t *testing.T) {
+	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	s := store(t, dir)
+	if err := s.Snapshot("call-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(dir + "/a.go"); err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.Compare("call-1", isGo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutBack(c); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Redo(c); err == nil {
+		t.Error("Redo = nil, want an error: a deletion is no Write")
+	}
+	if got := read(t, dir, "a.go"); got != "package a\n" {
+		t.Errorf("a.go = %q, want it as put back", got)
+	}
+}

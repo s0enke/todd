@@ -39,6 +39,10 @@ func TestBashChangeOnATreeThatIsntGreenIsPutBack(t *testing.T) {
 	if b, err := perl.CombinedOutput(); err != nil {
 		t.Fatalf("perl: %v\n%s", err, b)
 	}
+	// A second code file keeps the call on the tree route (#1545).
+	if err := os.WriteFile(filepath.Join(dir, "calc.go"), []byte(prodAdd+"\n// by bash\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	out, code := todd(t, dir, payload("PostToolUse"), env, "hook", "post")
 
 	if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.go")); string(b) != test {

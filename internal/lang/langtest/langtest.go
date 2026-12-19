@@ -53,7 +53,9 @@ func Rows(language string, ids []string) ([]Row, error) {
 		for i, step := range catalogue[id].Steps {
 			before := slices.Clone(changes)
 			if step.Expect == "allow" {
-				changes = append(changes, fx.Steps[i])
+				for ch := &fx.Steps[i]; ch != nil; ch = ch.More { // a bash step's files, one call (#1545)
+					changes = append(changes, *ch)
+				}
 			}
 			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Before: before, Step: fx.Steps[i]})
 		}

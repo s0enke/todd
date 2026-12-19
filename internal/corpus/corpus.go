@@ -64,12 +64,15 @@ type Fixture struct {
 }
 
 // Change is one file change; exactly one of Old/New, Append, Write is set.
+// More is a bash step's next file change, made by the same call (#1545);
+// its own More the one after.
 type Change struct {
 	File   string
 	Old    string
 	New    string
 	Append string
 	Write  string
+	More   *Change
 }
 
 // ReadYAML decodes the file at path into v; a field v has no place for is

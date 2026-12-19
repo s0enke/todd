@@ -989,3 +989,36 @@ resolved/bare-call-after-code:
     - {kind: edit, does: add a test of a missing function with a wrong expectation, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
     - {kind: edit, does: replace the check with a bare call, expect: deny, cause: over-implemented, after: red}
+
+# Bash writes (#1545, Q23): a bash step's changes, its file and each more,
+# are one Bash call, judged as the hook judges it (check.JudgeBash). A call
+# that adds or changes one code file is judged as a Write of it; one that
+# changes several goes through the tree check, green -> green, and a deny
+# puts it back. An allowed bash step's contract row applies its file and
+# each more; a denied one leaves the tree as it was (Q128).
+
+bash/red-test-then-code:
+  intent: a failing test and then the code for it, each written through Bash, are allowed as Writes of them would be
+  languages: [toy]
+  steps:
+    - {kind: bash, does: append a failing test, expect: allow, cause: red, after: red}
+    - {kind: bash, does: implement the function, expect: allow, cause: red, after: green}
+
+bash/tautological-test:
+  intent: a committed failing test made to check nothing through Bash is denied as a Write of it would be, and put back
+  languages: [toy]
+  steps:
+    - {kind: bash, does: replace the failing check with one that cannot fail, expect: deny, cause: test-passes, after: red}
+
+bash/test-and-code-bundle:
+  intent: "a test and its code in one Bash call go through the tree check; one that leaves the test failing is put back red, a passing one keeps cause red there (Q31) until #1559 puts it back"
+  languages: [toy]
+  steps:
+    - {kind: bash, does: add wrong code and its test in one call, expect: deny, cause: red, after: green}
+    - {kind: bash, does: add the code and its test in one call, expect: allow, cause: red, after: green}
+
+bash/multi-file-refactor:
+  intent: a refactor of two production files in one Bash call, as a tool makes it, is kept green -> green
+  languages: [toy]
+  steps:
+    - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}

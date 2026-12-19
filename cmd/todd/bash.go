@@ -2,15 +2,11 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
-	"time"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -34,7 +30,10 @@ func bashPre(id, cwd string) {
 }
 
 // hookPost answers a PostToolUse or PostToolUseFailure hook: a Bash call's
-// code changes the bracket puts back are named (#1468).
+// code changes the bracket puts back are named (#1468), and a write the
+// check allows is answered as an allowed Write: the hint as context, the
+// check's log as systemMessage (#1545). A change the tree check keeps
+// gets its cause as context, with no log.
 func hookPost() {
 	var in struct {
 		HookEventName string `json:"hook_event_name"`
@@ -46,81 +45,53 @@ func hookPost() {
 	if in.ToolName != "Bash" {
 		return
 	}
-	if reason := bashPost(in.ToolUseID, in.Cwd); reason != "" {
-		answerPost(in.HookEventName, reason)
+	a := bashPost(in.ToolUseID, in.Cwd)
+	switch {
+	case a.reason != "":
+		answerPost(in.HookEventName, a.reason)
+	case a.context != "": // kept: the hint or cause to Claude, a write's check log to the user
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
+			"hookSpecificOutput": map[string]string{"hookEventName": in.HookEventName, "additionalContext": a.context},
+			"systemMessage":      a.log,
+		})
 	}
 }
+
+// bashAnswer is the bracket's answer to a Bash call: the reason its code
+// changes went back, or, when they stay, the context for Claude and the
+// log for the user; all "" for silence.
+type bashAnswer struct{ reason, context, log string }
 
 // bashPost brackets Bash call id after it: it compares the tree with the
 // snapshot before, and puts the call's code changes back when the rule
 // says so: on a green tree, when the tree check denies the tree after
-// against the tree before (#1469). It is the reason they went back, ""
-// when they stay; a failure is a todd-error. A call that changed code
+// against the tree before (#1469). Its reason says why they went back,
+// "" when they stay; a failure is a todd-error. A call that changed code
 // writes one metrics line.
-func bashPost(id, cwd string) string {
+func bashPost(id, cwd string) bashAnswer {
 	s, language, ok, err := bashStore(cwd)
 	if !ok {
-		return ""
+		return bashAnswer{}
 	}
-	start := time.Now()
-	code := func(path string) bool { return language.Classify(path) != lang.Other }
-	var c bracket.Call
-	if err == nil {
-		c, err = s.Compare(id, code)
-	}
-	if err != nil {
-		return "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"
-	}
-	if len(c.Changes) == 0 {
-		return ""
-	}
-	var last bracket.Green // none: no last green yet
-	if r, ok := base.Load(s.Root); ok {
-		last = r
-	}
-	checked := false // the tree check ran: the tree was green before
-	treeCheck := func(before, after string) (cause, reason string, err error) {
-		checked = true
-		// A base WithBase can't make leaves this todd-error, joined to its error.
-		v := judge.Denied("todd-error", "todd could not make a commit of the tree before the Bash call")
-		baseErr := s.WithBase(before, func(base string) { v = check.CheckTreeOf(language, runner.LoadConfig(), s.Root, base, after) })
-		cause, reason, err = treeVerdict(v)
-		return cause, reason, errors.Join(baseErr, err)
-	}
-	reason := bracket.JudgeTree(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, treeCheck)
-	putBack := reason != ""
-	if putBack {
-		reason = putBackReason(reason, s.PutBack(c))
-	}
-	kinds := map[lang.Kind]int{}
-	for _, ch := range c.Changes {
-		kinds[language.Classify(ch.Path)]++
-	}
-	runner.LoadConfig().LogLine("bash bracket", "production", kinds[lang.Production], "test", kinds[lang.Test],
-		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
-	return reason
+	return judgeBash(s, language, runner.LoadConfig(), id, err)
 }
 
-// putBackReason is the answer to a put-back for reason that ended with
-// err: a todd-error when it failed.
-func putBackReason(reason string, err error) string {
+// judgeBash is bashPost on store s of a project in language, with config
+// cfg; err says s has no place. check.JudgeBash judges the call (#1545).
+func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
 	if err != nil {
-		return "todd-error: todd could not put back the Bash call's code changes (" + err.Error() + ")"
+		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
-	return reason
-}
-
-// treeVerdict is v, a tree check's verdict, as the bracket takes it: an
-// allow keeps the call, a deny gives its cause and reason, and a
-// todd-error is an error.
-func treeVerdict(v judge.Verdict) (cause, reason string, err error) {
+	b := check.JudgeBash(language, cfg, s, id)
 	switch {
-	case v.Cause == "todd-error":
-		return "", "", errors.New(v.Reason)
-	case v.Verdict == "allow":
-		return "", "", nil
+	case b.Reason != "":
+		return bashAnswer{reason: b.Reason}
+	case b.Route == "write": // the check's metrics lines go to the user too, as an Edit's do
+		return bashAnswer{context: allowHint(b.Verdict, b.Log, s.Root), log: string(b.Log)}
+	case b.Verdict.Cause != "": // the tree check kept it
+		return bashAnswer{context: "todd judged this Bash change: kept, " + b.Verdict.Cause}
 	}
-	return v.Cause, v.Reason, nil
+	return bashAnswer{}
 }
 
 // bashStore is the bracket of the Go or toy project at cwd, with its store

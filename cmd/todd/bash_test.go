@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -124,6 +123,7 @@ func TestBashFailedCallGetsTheReasonAsContext(t *testing.T) {
 
 	out := bashCall(t, dir, "PostToolUseFailure", func() {
 		fixture.WriteFile(t, filepath.Join(dir, "calc_test.toy"), "broken\n")
+		fixture.WriteFile(t, filepath.Join(dir, "calc.toy"), "broken\n")
 	})
 
 	var got bashPostAnswer
@@ -133,7 +133,7 @@ func TestBashFailedCallGetsTheReasonAsContext(t *testing.T) {
 	}
 }
 
-// On a green tree a Bash code change stays, silent, and the metrics line
+// On a green tree a Bash code change stays, unblocked, and the metrics line
 // says the tree was green.
 func TestBashChangeOnAGreenTreeIsKept(t *testing.T) {
 	dir, metrics := bashProject(t)
@@ -142,13 +142,18 @@ func TestBashChangeOnAGreenTreeIsKept(t *testing.T) {
 	changed := bashFiles["calc_test.toy"] + "# a note\n"
 	out := bashCall(t, dir, "PostToolUse", func() {
 		fixture.WriteFile(t, filepath.Join(dir, "calc_test.toy"), changed)
+		fixture.WriteFile(t, filepath.Join(dir, "calc.toy"), bashFiles["calc.toy"]+"# a note\n")
 	})
 
-	if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy")); out != "" || string(b) != changed {
-		t.Errorf("answer %q, calc_test.toy %q; want silence and the change kept", out, b)
+	var got bashPostAnswer
+	if out != "" {
+		decode(t, out, &got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "calc_test.toy")); got.Decision != "" || string(b) != changed {
+		t.Errorf("answer %q, calc_test.toy %q; want no block and the change kept", out, b)
 	}
 	m := bashMetrics(t, metrics)
-	want := map[string]any{"production": 0.0, "test": 1.0, "green_before": true, "put_back": false}
+	want := map[string]any{"production": 1.0, "test": 1.0, "green_before": true, "put_back": false}
 	for k, v := range want {
 		if m[k] != v {
 			t.Errorf("metrics %s = %v, want %v (line %v)", k, m[k], v, m)
@@ -193,16 +198,6 @@ func TestBashDocsChangeIsSilent(t *testing.T) {
 
 	if m := bashMetrics(t, metrics); out != "" || m != nil {
 		t.Errorf("answer %q, metrics %v; want silence", out, m)
-	}
-}
-
-// A put-back that fails is a todd-error; one that worked keeps its reason.
-func TestBashPutBackFailureIsAToddError(t *testing.T) {
-	if got := putBackReason("a_test.go put back: why", errors.New("git restore failed")); !strings.HasPrefix(got, "todd-error: ") || !strings.Contains(got, "git restore failed") {
-		t.Errorf("reason %q, want a todd-error with git's error", got)
-	}
-	if got := putBackReason("a_test.go put back: why", nil); got != "a_test.go put back: why" {
-		t.Errorf("reason %q, want the put-back's", got)
 	}
 }
 
