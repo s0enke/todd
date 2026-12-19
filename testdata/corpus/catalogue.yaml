@@ -998,6 +998,27 @@ committed/behind-the-last-green:
     - {kind: edit, does: stub it with a literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: implement it, expect: allow, cause: red, after: green}
 
+committed/two-step-weakening:
+  intent: a green cycle adds a function and its test; the test file goes back to its committed content, which drops that test; the next production refactor faces the test lost since the last green and is denied, and the last green stays (#1579, #1575)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+    - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: swap add's operands, expect: deny, cause: test-weakened, after: green, checkpoint: untested-change}
+
+committed/two-step-weakening-test-back:
+  intent: the same, then the lost test comes back, the test file is the last green's again and nothing is judged (#957); the next production refactor is allowed (#1579, #1575)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+    - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: put the lost test back, expect: allow, cause: code-unchanged, after: green, says: none}
+    - {kind: edit, does: swap add's operands, expect: allow, cause: refactor, after: green}
+
 # A wrong expectation after the code (#1403, Q117 amended): a test edit that
 # reaches green from red while production changed since the last green, and
 # whose touched tests are this cycle's and failed before it, faces the
