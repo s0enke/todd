@@ -71,6 +71,10 @@ Files that are neither (docs, config) are not gated.
 An edit to a code file after which its code is the same: only formatting, or comments the language does not act on, changed. A comment the language acts on (a directive, a build constraint) is code. todd ignores a code-unchanged edit, as it ignores a file that is neither: no test runs, whatever the tree's result.
 _Avoid_: comment-only edit (formatting counts too), no-op edit
 
+**Committed-content edit**:
+An Edit or Write that gives a code file its content in HEAD, byte for byte, as git gives HEAD's blob (the index does not count, and no filter runs). todd judges it as any edit, and an allow stands. Where the check denies it, it is allowed anyway, cause `committed-content`, and the last green does not move: the last commit is a way out of each tree (ADR 0012, #1575). A file outside the project, or one the .toddignore hides, keeps its deny whatever its cause.
+_Avoid_: revert (it goes back to HEAD, not to the last green), undo
+
 **Unused test-code addition**:
 An edit to a `_test.go` file that only adds test code — a helper function, a type or a const (and methods on an added type) — that no test in the file's package names. todd allows it at once, cause `unused-addition`, with no run, and it doesn't move the last green: nothing runs the added names, so the edit that later uses them is judged then. If the edit also adds anything that runs on its own — a var's initializer, an Example or a Fuzz, an alias that can give an old type a new method — it keeps the judged path, since that takes effect without a test naming it. Test-package code (#629) is imported from other dirs, where a use could hide, so only a `_test.go` file takes this path.
 _Avoid_: unused helper (types and consts count too), dead code (the addition is new)

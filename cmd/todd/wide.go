@@ -29,6 +29,9 @@ var changedBy = []struct{ cause, what string }{
 // check since the last green (#1447).
 func allowHint(v judge.Verdict, log []byte, root string) string {
 	s := allowContext(v, log)
+	if v.Cause == "committed-content" { // what the check said, and the last green stays (#1575)
+		s += "\ntodd: " + v.Reason
+	}
 	if h := wideHint(v, log, func() bool { return base.FirstWide(root) }); h != "" {
 		s += "\n" + h
 	}

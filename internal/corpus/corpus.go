@@ -38,6 +38,10 @@ type Step struct {
 	// Built says whether the listing's build compiles the step's file in
 	// the tree after it (#1409); nil: none to check.
 	Built *bool
+	// Checkpoint is a deny step's cause from the checkpoint (check-tree
+	// against HEAD) where it differs from Cause (#1575): one of
+	// CheckpointCauses. Empty: the checkpoint gives Cause.
+	Checkpoint string
 }
 
 // Mutants is a step's mutation fact about the lines it changed, in the tree
@@ -95,8 +99,24 @@ func ReadYAML(path string, v any) error {
 func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	var catalogue map[string]Scenario
 	err := ReadYAML(filepath.Join(dir, "catalogue.yaml"), &catalogue)
-	return catalogue, slices.Sorted(maps.Keys(catalogue)), err
+	ids := slices.Sorted(maps.Keys(catalogue))
+	for _, id := range ids {
+		for i, s := range catalogue[id].Steps {
+			if err == nil && s.Checkpoint != "" && (s.Expect != "deny" || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
+				err = fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
+			}
+		}
+	}
+	return catalogue, ids, err
 }
+
+// Replayed says whether the checkpoint replays the step (#276).
+func (s Step) Replayed() bool {
+	return false
+}
+
+// CheckpointCauses are the causes a checkpoint gives (#276).
+var CheckpointCauses = []string{"over-implemented", "untested-change", "test-weakened"}
 
 // OptOut is a language's opt-outs: scenario ID -> reason.
 func OptOut(dir, language string) (map[string]string, error) {
