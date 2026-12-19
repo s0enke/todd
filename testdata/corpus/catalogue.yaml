@@ -1006,6 +1006,7 @@ committed/two-step-weakening:
     - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
     - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: swap add's operands, expect: deny, cause: test-weakened, after: green, checkpoint: untested-change}
 
 committed/two-step-weakening-test-back:
   intent: the same, then the lost test comes back, the test file is the last green's again and nothing is judged (#957); the next production refactor is allowed (#1579, #1575)
