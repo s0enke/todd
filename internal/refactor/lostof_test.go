@@ -22,7 +22,7 @@ func TestLostOfAsksWasBeforePassTwo(t *testing.T) {
 		return missed, ""
 	}
 
-	v := lostOf([]lang.Mutant{held, other}, was, passTwo)
+	v := lostOf([]lang.Mutant{held, other}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" })
 
 	if !slices.Equal(ran, []lang.Mutant{held}) || v.Cause != "test-weakened" {
 		t.Errorf("pass two ran %v, verdict %+v; want only the held mutant, test-weakened", ran, v)
@@ -38,7 +38,7 @@ func TestLostOfNoneHeldSkipsPassTwo(t *testing.T) {
 		return missed, ""
 	}
 
-	if v := lostOf([]lang.Mutant{{File: "calc.toy", Line: 1, Mutator: "m"}}, was, passTwo); v.Verdict != "allow" {
+	if v := lostOf([]lang.Mutant{{File: "calc.toy", Line: 1, Mutator: "m"}}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }); v.Verdict != "allow" {
 		t.Errorf("verdict %+v; want allow", v)
 	}
 }
