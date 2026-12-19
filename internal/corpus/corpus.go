@@ -112,7 +112,8 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 
 // Replayed says whether the checkpoint replays the step (#276).
 func (s Step) Replayed() bool {
-	return false
+	return s.Expect == "deny" && s.Pending == "" && slices.Contains(CheckpointCauses, s.Cause) &&
+		(s.Cause == "over-implemented" || s.After == "green")
 }
 
 // CheckpointCauses are the causes a checkpoint gives (#276).
