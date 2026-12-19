@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Status is what a call did to a path, as git's diff-tree says it.
@@ -135,8 +136,12 @@ func (s Store) File(tree, path string) ([]byte, error) {
 // read, as it can the store's other trees (#1469): the store's objects are
 // git's alternates (GIT_ALTERNATE_OBJECT_DIRECTORIES) while f runs, so the
 // repo's objects stay as they are. The env is the process's: f runs with
-// nothing else running git in it.
+// nothing else running git in it. withBase makes concurrent calls in one
+// process (the corpus's parallel scenarios) run one after the other; a hook
+// is one process per call.
 func (s Store) WithBase(tree string, f func(base string)) error {
+	withBase.Lock()
+	defer withBase.Unlock()
 	out, err := s.git(s.storeIndex(), "-c", "user.name=todd", "-c", "user.email=todd@localhost", "commit-tree", "--no-gpg-sign", "-m", "before a Bash call", tree)
 	if err != nil {
 		return err
@@ -154,6 +159,9 @@ func (s Store) WithBase(tree string, f func(base string)) error {
 	f(strings.TrimSpace(string(out)))
 	return nil
 }
+
+// withBase serialises WithBase within a process.
+var withBase sync.Mutex
 
 // tree writes the tree on disk now into the store, and a hash of the refs
 // and HEAD as they are. Each call adds to its own copy of the agent's
