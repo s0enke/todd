@@ -72,7 +72,7 @@ An edit to a code file after which its code is the same: only formatting, or com
 _Avoid_: comment-only edit (formatting counts too), no-op edit
 
 **Committed-content edit**:
-An Edit or Write that gives a code file its content in HEAD, as git says (the index does not count). todd judges it as any edit, and an allow stands. Where the check denies it, it is allowed anyway, cause `committed-content`, and the last green does not move: the last commit is a way out of each tree (ADR 0012, #1575). The deny `toddignore-hides-code` stays.
+An Edit or Write that gives a code file its content in HEAD, byte for byte, as git gives HEAD's blob (the index does not count, and no filter runs). todd judges it as any edit, and an allow stands. Where the check denies it, it is allowed anyway, cause `committed-content`, and the last green does not move: the last commit is a way out of each tree (ADR 0012, #1575). A file outside the project, or one the .toddignore hides, keeps its deny whatever its cause.
 _Avoid_: revert (it goes back to HEAD, not to the last green), undo
 
 **Unused test-code addition**:
