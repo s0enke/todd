@@ -16,6 +16,7 @@ import (
 // content on disk: a second change of it is another tree, and its units run
 // again (roborev 1966).
 func TestAtBaseKeysANoContentFileAsOnDisk(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest, "a.txt": "1\n"})
 	since := base.Of(toy.Toy{}, root)

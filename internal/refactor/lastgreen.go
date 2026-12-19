@@ -300,7 +300,7 @@ func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]
 		return nil, nil, problem
 	}
 	if r != lang.Green && r != lang.Red { // a timeout says nothing of its units
-		return nil, nil, "todd could not rerun the tests that failed under coverage at the last green, to tell which of them fail plainly there: the run ended " + cause + " (#1505)"
+		return nil, nil, "todd could not rerun the last green's tests plainly in its copy, to tell which of them fail there: the run ended " + cause + " (#1505)"
 	}
 	var left, of []lang.Mutant
 	for i, mu := range moved {
