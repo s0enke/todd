@@ -137,15 +137,21 @@ func RemovalEndedRun(l lang.Language, c runner.Config, root, file, content strin
 // step of v (judged: its gate judged every production change since the
 // record) moves it, and says whether it did.
 func moved(l Classifier, root, file, content string, v judge.Verdict, judged bool) bool {
-	files := onDisk(root, vendorOf(l)...)
-	files[filepath.ToSlash(filepath.Clean(file))] = content
-	r, _ := Load(root)
-	next, moves := Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
+	next, moves := nextRecord(l, root, file, content, v, judged)
 	if moves {
 		next.Base = upstreamBase(root)
 		_ = Save(root, next) // not saved: the next check is a first run
 	}
 	return moves
+}
+
+// nextRecord is the record of root's tree, with file set to content, after
+// the step of v, and whether that step moves it.
+func nextRecord(l Classifier, root, file, content string, v judge.Verdict, judged bool) (Record, bool) {
+	files := onDisk(root, vendorOf(l)...)
+	files[filepath.ToSlash(filepath.Clean(file))] = content
+	r, _ := Load(root)
+	return Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
 }
 
 // onDisk are root's listed files with their content (path -> content).
