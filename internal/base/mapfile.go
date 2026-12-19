@@ -19,14 +19,16 @@ const mapFile = "last-green-map.json"
 // Recorded writes the record of root's tree, with file set to content,
 // after v, a verdict of the green gate, which judged every production
 // change since the record: an allow moves the record there (Next), and
-// beside it the latest coverage map (the gate's run built it) with the
+// beside it the kept coverage map nearest that tree (the gate's run built
+// it; a later run may have mapped the last green's tree, #1579) with the
 // deps of that tree (Q66, #559). It returns v.
 func Recorded(l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(l, root, file, content, v, true) {
 		return v
 	}
-	if m, ok := covcache.Load(root); ok {
-		m.Deps, m.TestPackages = deps(l, c, root, file, content)
+	r, _ := Load(root) // the record moved just now
+	if m, ok := covcache.Nearest(root, covcache.Tree{Files: r.Files}); ok {
+		m.Deps, m.TestPackages = deps(l, c, root, map[string]string{file: content})
 		_ = covcache.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
 	return v
@@ -41,6 +43,41 @@ func Recorded(l lang.Language, c runner.Config, root, file, content string, v ju
 func TestEdited(l Classifier, root, file, content string, v judge.Verdict) judge.Verdict {
 	moved(l, root, file, content, v, false)
 	return v
+}
+
+// TestEditMoves says whether TestEdited would move the record for v, a
+// test edit's verdict, and writes nothing (#1579).
+func TestEditMoves(l Classifier, root, file, content string, v judge.Verdict) bool {
+	_, moves := nextRecord(l, root, file, content, v, false)
+	return moves
+}
+
+// LastGreenMapped writes, beside the record, the coverage map of root's
+// tree as it was at the last green, with that tree's deps (#1579): a green
+// test edit moves the record and leaves the map behind (TestEdited). The
+// run is the map's own (runner.CoverageMap): only the units stale against
+// the nearest kept map run. A code file new since is not in that tree; a
+// file that is no code stays as on disk, as the record keeps only its
+// hash (roborev 1825). It returns the run's problem; the map then stays.
+func LastGreenMapped(l lang.Language, c runner.Config, root string) string {
+	since := For(l, root, c)
+	files := map[string]string{}
+	for _, f := range since.Changed(root) {
+		if k := l.Classify(f); k != lang.Production && k != lang.Test {
+			continue // the record holds no content of it: as on disk
+		}
+		files[f] = runner.Removed // new since
+		if b, err := since.File(root, f); err == nil {
+			files[f] = string(b)
+		}
+	}
+	if _, _, problem := runner.CoverageMap(l, c, root, files); problem != "" {
+		return problem
+	}
+	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
+	m.Deps, m.TestPackages = deps(l, c, root, files)
+	_ = covcache.Write(root, mapFile, m) // not saved: the map stays behind
+	return ""
 }
 
 // RemovalEndedRun writes the record of root's tree, with file set to
@@ -113,15 +150,21 @@ func RemovalEndedRun(l lang.Language, c runner.Config, root, file, content strin
 // step of v (judged: its gate judged every production change since the
 // record) moves it, and says whether it did.
 func moved(l Classifier, root, file, content string, v judge.Verdict, judged bool) bool {
-	files := onDisk(root, vendorOf(l)...)
-	files[filepath.ToSlash(filepath.Clean(file))] = content
-	r, _ := Load(root)
-	next, moves := Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
+	next, moves := nextRecord(l, root, file, content, v, judged)
 	if moves {
 		next.Base = upstreamBase(root)
 		_ = Save(root, next) // not saved: the next check is a first run
 	}
 	return moves
+}
+
+// nextRecord is the record of root's tree, with file set to content, after
+// the step of v, and whether that step moves it.
+func nextRecord(l Classifier, root, file, content string, v judge.Verdict, judged bool) (Record, bool) {
+	files := onDisk(root, vendorOf(l)...)
+	files[filepath.ToSlash(filepath.Clean(file))] = content
+	r, _ := Load(root)
+	return Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
 }
 
 // onDisk are root's listed files with their content (path -> content).
@@ -135,11 +178,11 @@ func onDisk(root string, vendor ...string) map[string]string {
 	return files
 }
 
-// deps is l's dependency tree of root with file set to content and, for a
-// lang.TestPackager, its test packages (#629), from one listing; nil if it
-// cannot be listed.
-func deps(l lang.Language, c runner.Config, root, file, content string) (map[string][]string, []string) {
-	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
+// deps is l's dependency tree of root with files set (path -> content)
+// and, for a lang.TestPackager, its test packages (#629), from one
+// listing; nil if it cannot be listed.
+func deps(l lang.Language, c runner.Config, root string, files map[string]string) (map[string][]string, []string) {
+	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, nil
 	}

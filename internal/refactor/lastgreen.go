@@ -103,7 +103,7 @@ func lostSince(l lang.Language, mutator lastGreenRun, c runner.Config, root, fil
 // none, #1158), on the tree with edited set. was runs only the units of
 // those tests at the last green, which keep keeps (Q125, #1267).
 func lostSinceOf(l lang.Language, mutator lastGreenRun, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string)) judge.Verdict {
-	targets, sources := testedit.RanTargetsOf(l, root, cov, pkg, tests)
+	targets, sources := testedit.RanTargetsIn(l, root, cov, pkg, tests, edited) // cov is of the tree with edited set
 	if mutator.none(targets) && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
 	}

@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
@@ -151,12 +153,20 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	}
 	// A changed file keeps the lines the line diff leaves, moved to disk; its
 	// changed lines are the gate's (#1194). A new file has none in the map,
-	// and a deleted one keeps none.
+	// and a deleted one keeps none. The edited file moves to content: the
+	// judging runs on the tree with it (#1579).
 	cov := m.Map
 	kept := map[string]map[int]int{}
-	for _, f := range since.Changed(root) {
+	changed := since.Changed(root)
+	if !slices.Contains(changed, filepath.ToSlash(file)) {
+		changed = append(changed, filepath.ToSlash(file))
+	}
+	for _, f := range changed {
 		was, _ := since.File(root, f)
 		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if f == filepath.ToSlash(file) {
+			now = []byte(content)
+		}
 		kept[f] = cycle.Kept(was, now)
 		cov = covcache.Kept(cov, f, kept[f])
 	}
@@ -185,7 +195,62 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
 	every := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{MapProblem: "unchangedSince runs every test"})} // no map: every test of each package, logged as such (#1362, roborev 952)
-	return otherTestsSince(l, every, c, root, file, content, since, cov, was, lostSince(l, every, c, root, file, old, content, cov, was))
+	// A production edit (#1579): only the test files changed since.
+	v := judge.Allow("refactor")
+	if l.Classify(file) == lang.Test {
+		v = lostSince(l, every, c, root, file, old, content, cov, was)
+	}
+	return otherTestsSince(l, every, c, root, file, content, since, cov, was, v)
+}
+
+// ChangedTestsSince judges an edit of file to content, before its green
+// verdict moves the last green (#1579): each test file changed since then,
+// also by a step todd did not see, is judged from its content there to
+// disk, on the tree with the edit, as otherTestsSince does. For a test
+// edit, file is judged from its content there to content (lostSince). One
+// new since has nothing that was green. None changed: no run. A judging
+// logs one "changed tests since" line, unless the map run has a problem.
+func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	since := base.For(l, root, c)
+	var tests []string
+	for _, f := range since.Changed(root) {
+		if _, err := since.File(root, f); err == nil && l.Classify(f) == lang.Test {
+			tests = append(tests, f)
+		}
+	}
+	if len(tests) == 0 {
+		return judge.Allow("refactor")
+	}
+	start := time.Now()
+	// A green test edit moves the record and leaves the map behind
+	// (base.TestEdited): a test of the last green the map lacks is mapped
+	// there first (roborev 1810).
+	m, _ := base.Map(root)
+	behind := false
+	for _, f := range tests {
+		was, _ := since.File(root, f)
+		named, _ := l.Tests(was)
+		for name, src := range named {
+			if m.Tree.Tests[f].Tests[name] != src {
+				behind = true
+			}
+		}
+	}
+	var mapMs int64
+	if behind {
+		mapped := time.Now()
+		problem := base.LastGreenMapped(l, c, root)
+		mapMs = time.Since(mapped).Milliseconds()
+		if problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
+	}
+	v := unchangedSince(l, c, root, file, content)
+	if v.Cause == "test-weakened" {
+		v.Reason += " (the tests changed since the last green, in " + strings.Join(tests, ", ") + "): put the tests back there, or go back to the last commit for the production code too"
+	}
+	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", v.Cause) // the route's cost (#1579)
+	return v
 }
 
 func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {

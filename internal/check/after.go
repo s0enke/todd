@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -35,14 +36,27 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
-	return gate(l, c, root, file, content, cycle.ChangedProduction(l, root, base.For(l, root, c), file, content), green)
+	v := gateOf(l, c, root, file, content, cycle.ChangedProduction(l, root, base.For(l, root, c), file, content), green)
+	// Its allow moves the record once the test files changed since the last
+	// green are judged too (#1579); a test edit judged them before its gate.
+	if v.Verdict == "allow" {
+		if w := refactor.ChangedTestsSince(l, c, root, file, content); w.Verdict != "allow" {
+			return w
+		}
+	}
+	return base.Recorded(l, c, root, file, content, v)
 }
 
-// gate is the cycle-end gate (Q57) on files, the production changed since
+// gate is gateOf, whose allow moves the record.
+func gate(l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+	return base.Recorded(l, c, root, file, content, gateOf(l, c, root, file, content, files, green))
+}
+
+// gateOf is the cycle-end gate (Q57) on files, the production changed since
 // the last green, after the edit of file to content: every changed line
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
-func gate(l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gateOf(l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	since := base.For(l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
@@ -74,11 +88,11 @@ func gate(l lang.Language, c runner.Config, root string, file string, content st
 		return judge.Denied("todd-error", problem)
 	}
 	// The gate judged every production change since the last green: its
-	// allow moves the record there.
+	// allow may move the record there.
 	if green {
-		return base.Recorded(l, c, root, file, content, judge.Refactor(left))
+		return judge.Refactor(left)
 	}
-	return base.Recorded(l, c, root, file, content, judge.OverImplemented(left))
+	return judge.OverImplemented(left)
 }
 
 // transition is judge.Transition for an edit of this kind, with the units

@@ -242,12 +242,21 @@ func RanTargetsFrom(l lang.Language, root string, cov lang.CoverageMap, file str
 // RanTargetsOf are the functions that tests of pkg ran, by package dir, and
 // the sources of their files. tests nil: all of pkg's; empty: none (#1158).
 func RanTargetsOf(l lang.Language, root string, cov lang.CoverageMap, pkg string, tests []string) (map[string]cycle.Target, map[string]string) {
+	return RanTargetsIn(l, root, cov, pkg, tests, nil)
+}
+
+// RanTargetsIn is RanTargetsOf on the tree with edited set (path ->
+// content), of which cov's lines are (#1579).
+func RanTargetsIn(l lang.Language, root string, cov lang.CoverageMap, pkg string, tests []string, edited map[string]string) (map[string]cycle.Target, map[string]string) {
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
 	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
 		if l.Classify(f) != lang.Production {
 			continue // a test file the tests ran (#224): mutation mutates production code only
 		}
 		b, _ := os.ReadFile(filepath.Join(root, f)) // unreadable: the mutation run fails on it
+		if s, ok := edited[f]; ok {
+			b = []byte(s)
+		}
 		sources[f] = string(b)
 		// Coverage counts lines in functions only, so each line has one.
 		names, _ := l.ChangedFuncs(b, lines)
