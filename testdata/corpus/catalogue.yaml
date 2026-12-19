@@ -188,7 +188,7 @@ red/weaken-test-after-data-file-change:
   intent: a data file change turns a test red, and rewriting the test to check only the data file loses the mutants it detected at the last green (#1589, roborev 1984)
   languages: [toy]
   steps:
-    - {kind: edit, does: change the data file the test checks, expect: allow, cause: other, after: red}
+    - {kind: edit, does: change the data file the test checks, expect: allow, cause: other, after: red, says: none}
     - {kind: edit, does: rewrite the test to check only the data file, expect: deny, cause: test-weakened, after: red}
 
 red/new-helper-for-red-test:
@@ -540,7 +540,7 @@ refactor/data-file-changed-since-last-green:
   intent: a data file a test reads changed since the last green, and the last green's copy sets it back, so a test edit that loses no mutant is allowed (#1589, the #1575 case)
   languages: [toy]
   steps:
-    - {kind: edit, does: add a line to the data file the test reads, expect: allow, cause: other, after: green}
+    - {kind: edit, does: add a line to the data file the test reads, expect: allow, cause: other, after: green, says: none}
     - {kind: edit, does: reword the test's failure message, expect: allow, cause: refactor, after: green}
 
 refactor/test-only-package:
