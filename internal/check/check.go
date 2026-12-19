@@ -62,10 +62,11 @@ func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
 
 // committedOr is v, or, where v denies giving a code file its content in
 // HEAD, the allow committed-content: it moves no last green, and its reason
-// says what the check said. The deny toddignore-hides-code stays: it guards
-// the guard.
+// says what the check said. A file outside the project, or one the
+// .toddignore hides, keeps the deny: that guards the guard, also where the
+// deadline deny took its cause's place (roborev 1777).
 func committedOr(l lang.Language, v judge.Verdict, root, file, content string) judge.Verdict {
-	if v.Verdict != "deny" || v.Cause == "toddignore-hides-code" || l.Classify(file) == lang.Other || !bracket.AtHead(root, file, []byte(content)) {
+	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other || !bracket.AtHead(root, file, []byte(content)) || toddignoreHides(root, file) {
 		return v
 	}
 	a := judge.Allow("committed-content")
