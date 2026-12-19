@@ -43,6 +43,13 @@ func TestEdited(l Classifier, root, file, content string, v judge.Verdict) judge
 	return v
 }
 
+// TestEditMoves says whether TestEdited would move the record for v, a
+// test edit's verdict, and writes nothing (#1579).
+func TestEditMoves(l Classifier, root, file, content string, v judge.Verdict) bool {
+	_, moves := nextRecord(l, root, file, content, v, false)
+	return moves
+}
+
 // LastGreenMapped writes, beside the record, the coverage map of root's
 // tree as it was at the last green, with that tree's deps (#1579): a green
 // test edit moves the record and leaves the map behind (TestEdited). The
