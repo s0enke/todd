@@ -38,14 +38,15 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	if time.Now().After(c.Until) {
 		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
-	return committedOr(v, root, file, content)
+	return committedOr(l, v, root, file, content)
 }
 
-// committedOr is v, or, where v denies giving file its content in HEAD, the
-// allow committed-content: it moves no last green, and its reason says what
-// the check said.
-func committedOr(v judge.Verdict, root, file, content string) judge.Verdict {
-	if v.Verdict != "deny" || !bracket.AtHead(root, file, []byte(content)) {
+// committedOr is v, or, where v denies giving a code file its content in
+// HEAD, the allow committed-content: it moves no last green, and its reason
+// says what the check said. The deny toddignore-hides-code stays: it guards
+// the guard.
+func committedOr(l lang.Language, v judge.Verdict, root, file, content string) judge.Verdict {
+	if v.Verdict != "deny" || v.Cause == "toddignore-hides-code" || l.Classify(file) == lang.Other || !bracket.AtHead(root, file, []byte(content)) {
 		return v
 	}
 	a := judge.Allow("committed-content")
