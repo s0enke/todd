@@ -23,6 +23,7 @@ import (
 // and checks nothing on disk, so both mutants are lost, and one run alone
 // confirms the first.
 func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const keep = "keep() {\n\techo kept\n\techo more\n}\n"
 	const other = "other() {\n\techo other\n}\n"

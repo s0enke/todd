@@ -23,6 +23,7 @@ import (
 // keep() there and checks nothing after the edit, so both mutants are
 // lost, and one run alone confirms the first.
 func TestLastGreenConfirmsLeftUpToFirst(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const keep = "keep() {\n\techo kept\n\techo more\n}\n"
 	const test = ". ./keep.toy\ntest_keep() {\n\t[ \"$(keep)\" = \"$(printf 'kept\\nmore')\" ]\n}\n"
