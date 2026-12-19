@@ -55,3 +55,44 @@ func TestTestEditJudgesTheTestsChangedSinceTheLastGreen(t *testing.T) {
 		t.Errorf("the record moved to %+v, want it stayed", now)
 	}
 }
+
+// The way out: test_sub back in the test file is allowed, and the last
+// green moves (#1579).
+func TestTestEditPuttingTheTestBackMovesTheLastGreen(t *testing.T) {
+	root, c := lostRoot(t)
+	back := lostAdd + lostSub + lostAdded
+
+	got := Check(toy.Toy{}, c, root, "calc_test.toy", back)
+
+	if got.Verdict != "allow" {
+		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
+	}
+	if now, _ := base.Load(root); now.Contents[now.Files["calc_test.toy"]] != back {
+		t.Errorf("the record holds calc_test.toy %q, want %q", now.Contents[now.Files["calc_test.toy"]], back)
+	}
+}
+
+// A red test edit moves no last green: it judges no test file changed
+// since then (#1579).
+func TestRedTestEditJudgesNoTestsChangedSince(t *testing.T) {
+	root, c := lostRoot(t)
+
+	got := Check(toy.Toy{}, c, root, "calc_test.toy", lostAdd+"test_add_one() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n")
+
+	if got.Verdict != "allow" {
+		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
+	}
+}
+
+// A green test edit with production changed since the last green moves
+// no last green: it judges no test file changed since then (#1579).
+func TestTestEditWithProductionChangedJudgesNoTestsChangedSince(t *testing.T) {
+	root, c := lostRoot(t)
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo $(($1 - $2))\n}\n")
+
+	got := Check(toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)
+
+	if got.Verdict != "allow" {
+		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
+	}
+}
