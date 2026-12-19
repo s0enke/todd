@@ -3,6 +3,7 @@ package check
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
@@ -27,6 +28,9 @@ func TestProductionEditAfterAStrengthenedTestIsAllowed(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strengthened)
 	before, _ := base.Load(root)
+	if !slices.Contains(base.For(toy.Toy{}, root, runner.ForEdit(c, toy.Toy{}, root)).Changed(root), "calc_test.toy") {
+		t.Fatalf("calc_test.toy is the last green's, want it changed since")
+	}
 
 	got := Check(toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
