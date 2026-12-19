@@ -185,16 +185,20 @@ func keptBack(l lang.Language) func(mu lang.Mutant, old, now []byte) (lang.Mutan
 // atLastGreenOf is atLastGreen with move, which moves a mutant of a
 // file now back to the file at the last green (old).
 func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-	return atLastGreenBy(l, c, root, sources, missed, move, keep, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	return atLastGreenBy(l, c, root, sources, missed, move, keep, passingAt, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, packages, tree, nil, moved, of)
 	})
 }
 
 // confirmedAtLastGreenOf is confirmedAtLastGreen with move, as
 // atLastGreenOf has it: the last green's tree is copied again for it, as
-// it runs only when pass two leaves a mutant.
+// it runs only when pass two leaves a mutant. Each unit runs plainly on
+// the copy first, and one that fails there confirms no kill (#1589).
 func confirmedAtLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, lost []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) ([]lang.Mutant, string) {
-	was, problem := atLastGreenBy(l, c, root, sources, lost, move, keep, func(tree string, _ map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
+	every := func(l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+		return passingAtEveryBy(runner.UnitsRun, true, l, c, tree, moved, from, units)
+	}
+	was, problem := atLastGreenBy(l, c, root, sources, lost, move, keep, every, func(tree string, _ map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		confirmed, problem := mutation.ConfirmLost(l, c, tree, nil, moved, of)
 		out := make([]bool, len(moved))
 		for i, m := range moved {
@@ -211,10 +215,11 @@ func confirmedAtLastGreenOf(l lang.Language, c runner.Config, root string, sourc
 	return confirmed, problem
 }
 
-// atLastGreenBy is atLastGreenOf with run, which tells for each mutant of
-// moved, of the last green's copy tree, whether its units (of) detect it
-// there.
-func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool, run func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
+// atLastGreenBy is atLastGreenOf with passing, which leaves out of the
+// mutants' units those that fail plainly on the last green's copy tree,
+// and run, which tells for each mutant of moved, of tree, whether its
+// units (of) detect it there.
+func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool, passing func(l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string), run func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
 	since := base.For(l, root, c)
 	m, _ := base.Map(root) // LastGreenMap had it
 	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
@@ -242,7 +247,7 @@ func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[st
 		defer func() { _ = os.RemoveAll(tree) }()
 		of := func(m lang.Mutant) []lang.Unit { return units[m] }
 		if problem == "" {
-			moved, from, problem = passingAt(l, c, tree, moved, from, units)
+			moved, from, problem = passing(l, c, tree, moved, from, units)
 		}
 		if problem == "" {
 			caught, problem = run(tree, m.Map.Packages, moved, of)
