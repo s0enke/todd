@@ -8,7 +8,7 @@ INSTALL_DIR ?= $(HOME)/.local/bin
 # go test's exit code is the recipe's.
 GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; go test -json $(1) >> "$$GOTEST_JSON"; s=$$?; go run ./cmd/failedtests < "$$GOTEST_JSON"; exit $$s'
 
-.PHONY: test corpus corpus-php lint vuln check install install-if-stale volume
+.PHONY: test corpus corpus-php lint vuln refactor-tools check install install-if-stale volume
 test: volume
 	$(COMPOSE) -e TODD_METRICS -e GOTEST_JSON go $(call GOTEST,-count=1 -timeout 30m ./...)
 
@@ -33,7 +33,13 @@ lint: volume
 vuln: volume
 	$(COMPOSE) go go run $(VULN) ./...
 
-check: lint vuln test corpus-php
+# The refactoring tools CLAUDE.md names are in the refactor image: gopls
+# runs and answers its version, rf is on the PATH. CI runs it, so a broken
+# pin or image shows in a PR, not at a builder's rename (#1630).
+refactor-tools: volume
+	$(COMPOSE) refactor sh -c 'gopls version && command -v rf'
+
+check: lint vuln test corpus-php refactor-tools
 
 # Builds todd in Docker for the host (the container's OS and architecture
 # may differ from the host's) and installs it for the Claude plugin hooks.
