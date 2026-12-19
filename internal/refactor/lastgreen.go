@@ -269,11 +269,19 @@ func passingAt(l lang.Language, c runner.Config, tree string, moved, from []lang
 
 // passingAtBy is passingAt with its plain run as run (#1517).
 func passingAtBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+	return passingAtEveryBy(run, false, l, c, tree, moved, from, units)
+}
+
+// passingAtEveryBy is passingAtBy where, with every, each unit runs
+// plainly, also one that passed while mapped (#1589): the confirmation
+// phase's, as a unit that fails on the copy with no mutant (a data file
+// changed since, as on disk) confirms no kill either.
+func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), every bool, l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	var failed []lang.Unit
 	seen := map[lang.UnitID]bool{} // once each: its map time counts once (roborev 1438)
 	for _, mu := range moved {
 		for _, u := range units[mu] {
-			if id := (lang.UnitID{u.Package, u.Test}); u.Failed && !seen[id] {
+			if id := (lang.UnitID{u.Package, u.Test}); (every || u.Failed) && !seen[id] {
 				seen[id] = true
 				failed = append(failed, u)
 			}
