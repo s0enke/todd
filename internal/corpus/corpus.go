@@ -28,9 +28,9 @@ type Step struct {
 	Does    string
 	Expect  string // allow or deny
 	Cause   string
-	After   string // test result after the step: result or result/cause
-	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151), or none for an allow that ran nothing (#1410); default: After
-	Pending string // ticket whose rule the step waits for, e.g. "#44"
+	After   string  // test result after the step: result or result/cause
+	Says    string  // an allow's after when the Q59 blind spot hides a committed failure (#151), or none for an allow that ran nothing (#1410); default: After
+	Pending string  // ticket whose rule the step waits for, e.g. "#44"
 	Mutants Mutants // the mutation fact about the lines the step changed (#922)
 	// Reach is the listing's fact about the tree after the step (#1409):
 	// for each package dir it names, the dirs its tests link.
@@ -102,7 +102,7 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	ids := slices.Sorted(maps.Keys(catalogue))
 	for _, id := range ids {
 		for i, s := range catalogue[id].Steps {
-			if err == nil && s.Checkpoint != "" && (!s.Replayed() ||s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
+			if err == nil && s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
 				err = fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
 			}
 		}
