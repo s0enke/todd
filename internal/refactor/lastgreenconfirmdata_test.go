@@ -7,7 +7,7 @@ import "testing"
 // (#1589, roborev 1984): test_keep reads data.txt as it was there, passes
 // plainly, and confirms its kill.
 func TestConfirmedAtLastGreenOfSetsBackAChangedDataFile(t *testing.T) {
-	confirmed, problem := confirmedWithChangedData(t, "[ \"$(cat data.txt)\" = 1 ]")
+	confirmed, problem := confirmedWithChangedDataAt(t, "1\n", "[ \"$(cat data.txt)\" = 1 ]")
 
 	if problem != "" || len(confirmed) != 1 {
 		t.Errorf("confirmed %v, problem %q; want the mutant: data.txt is 1 in the copy", confirmed, problem)
