@@ -57,8 +57,8 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 					return argv
 				},
 				survivors: s.l.ParseSurvivors,
-				set: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
-					return SetBy(l, s, c, parse, root, pkg, mutated, miss)
+				setReport: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, []byte, string) {
+					return setByHelperReport(l, s, c, parse, root, pkg, mutated, miss)
 				},
 			})
 		},
@@ -195,11 +195,12 @@ func vendored(l lang.Language, path string) bool {
 
 // mappedRun is how mappedPackageOf runs a package: argv is the mutation
 // run of function f alone, its answer's key; survivors reads a run's
-// report; set runs the functions funcs, its report read by parse.
+// report; setReport runs the functions funcs, its report read by parse,
+// and gives beside a problem the report the run read before it (#1605).
 type mappedRun struct {
 	argv      func(f string) []string
 	survivors func([]byte) ([]lang.Mutant, error)
-	set       func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
+	setReport func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, []byte, string)
 }
 
 // mappedPackageOf is pass one of the functions funcs of package pkg through
@@ -241,8 +242,14 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			detected = append(detected, d...)
 			return r.survivors(b)
 		}
-		set, problem := r.set(both, miss)
+		set, report, problem := r.setReport(both, miss)
 		if problem != "" {
+			if by, ok := knownByFunction(l, root, mutated, miss, report, r.survivors); ok {
+				for f, ds := range by {
+					b, _ := json.Marshal(ds) // a struct of strings, ints and a bool: no error
+					oc.PutReport(production, command(f), b)
+				}
+			}
 			return nil, problem
 		}
 		survived := slices.Collect(maps.Keys(set))
@@ -261,6 +268,44 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		}
 	}
 	return left, ""
+}
+
+// knownByFunction is byFunction of report b of a run with a problem
+// (#1605), with only the functions whose mutants all have a verdict in it:
+// a function with a timed-out mutant (l's PassOneStats) or an unconfirmed
+// one (l's ParseUnconfirmed) is left out. Not ok without a report, if a
+// list does not read, or if byFunction is not ok for either.
+func knownByFunction(l lang.Language, root string, files map[string]string, funcs []string, b []byte, survivors func([]byte) ([]lang.Mutant, error)) (map[string][]detection, bool) {
+	if b == nil {
+		return nil, false
+	}
+	detected, _ := l.ParseMutation(b) // read as the run without a problem reads it
+	survived, err := survivors(b)
+	if err != nil {
+		return nil, false
+	}
+	var unsure []lang.Mutant
+	if u, ok := l.(lang.Unconfirmer); ok {
+		ms, err := u.ParseUnconfirmed(b)
+		if err != nil {
+			return nil, false
+		}
+		unsure = ms
+	}
+	if po, ok := l.(lang.PassOner); ok {
+		unsure = append(unsure, po.PassOneStats(b).TimedOut...)
+	}
+	by, ok := byFunction(l, root, files, funcs, detected, survived)
+	out, sure := byFunction(l, root, files, funcs, unsure, nil)
+	if !ok || !sure {
+		return nil, false
+	}
+	for f, ds := range out {
+		if len(ds) > 0 {
+			delete(by, f)
+		}
+	}
+	return by, true
 }
 
 // byFunction groups a run's mutants by the function of funcs each is in,
