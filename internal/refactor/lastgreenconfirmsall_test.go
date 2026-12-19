@@ -12,10 +12,10 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// Every kill at the last green is confirmed, not only the first (#1496):
+// Every kill at the last green is reported, not only the first (#1496):
 // pass two may clear the first, and the second is then lost. test_a ran
 // line 2, test_b line 3, and both detect their mutant there.
-func TestAtLastGreenOfConfirmsAll(t *testing.T) {
+func TestAtLastGreenOfReportsAll(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const keep = "keep() {\n\techo kept\n\techo more\n}\n"
