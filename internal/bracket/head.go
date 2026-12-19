@@ -18,3 +18,18 @@ func AtHead(root, path string, content []byte) bool {
 	got, _ := hash.Output()
 	return len(head) != 0 && bytes.Equal(got, head)
 }
+
+// OffHead names the files, relative to root and slash-separated, that
+// git checkout HEAD -- would put back (#1575): content on disk that differs
+// from HEAD, staged or not, or deleted since. A file new since HEAD is not
+// one; without a repo or a commit there are none.
+func OffHead(root string) []string {
+	out, _ := exec.Command("git", "-C", root, "diff", "--name-only", "--relative", "--no-renames", "--diff-filter=a", "-z", "HEAD", "--").Output()
+	var files []string
+	for f := range bytes.SplitSeq(out, []byte{0}) {
+		if len(f) > 0 {
+			files = append(files, string(f))
+		}
+	}
+	return files
+}
