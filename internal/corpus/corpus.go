@@ -102,7 +102,7 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	ids := slices.Sorted(maps.Keys(catalogue))
 	for _, id := range ids {
 		for i, s := range catalogue[id].Steps {
-			if err == nil && s.Checkpoint != "" && (s.Expect != "deny" || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
+			if err == nil && s.Checkpoint != "" && (!s.Replayed() ||s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
 				err = fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
 			}
 		}
