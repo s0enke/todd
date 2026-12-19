@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -20,7 +21,8 @@ import (
 // Check is todd's harness-free core: may file (relative to the project
 // root) get this new content? The project is never changed. A check that
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
-// timeout lets the edit through unjudged (#82).
+// timeout lets the edit through unjudged (#82). A deny of the file's
+// content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
 func Check(l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
@@ -34,9 +36,21 @@ func Check(l lang.Language, c runner.Config, root, file, content string) (verdic
 	c = runner.ForEdit(c, l, root)
 	v := checkEdit(l, c, root, file, content)
 	if time.Now().After(c.Until) {
-		return judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
+		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
-	return v
+	return committedOr(v, root, file, content)
+}
+
+// committedOr is v, or, where v denies giving file its content in HEAD, the
+// allow committed-content: it moves no last green, and its reason says what
+// the check said.
+func committedOr(v judge.Verdict, root, file, content string) judge.Verdict {
+	if v.Verdict != "deny" || !bracket.AtHead(root, file, []byte(content)) {
+		return v
+	}
+	a := judge.Allow("committed-content")
+	a.Reason = "the check said " + v.Cause + ": " + v.Reason + "; the last green did not move"
+	return a
 }
 
 // CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree

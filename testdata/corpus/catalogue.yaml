@@ -942,6 +942,44 @@ resolved/back-past-last-green:
     - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
     - {kind: edit, does: replace both checks with a bare call, expect: deny, cause: test-passes, after: red}
 
+# Back to the committed content (#1575, ADR 0012, Q23 and Q117 amended): an
+# edit that gives a code file its content in HEAD is judged as any edit; if
+# the check denies it, it is allowed anyway, cause committed-content, and the
+# last green stays. So each tree has a way out, and the next judged step
+# still faces every change since the last green.
+
+committed/back-from-amber:
+  intent: a green cycle moves the last green past HEAD, a test edit leaves the tree amber; a Write of the test file's committed content, which the check denies (it leaves the new function untested), is allowed, and the production file follows as a refactor (#1575, as on #1568)
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+    - {kind: edit, does: test with its own type error, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: write the production file's committed content, expect: allow, cause: refactor, after: green}
+
+committed/weaker-test-beside-new-code:
+  intent: a red test goes back to its committed form beside new production code; the step is allowed, the last green stays, and the next green verdict denies the untested code (#1575)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: swap the operands of the tested function, expect: deny, cause: untested-change, after: green}
+
+committed/behind-the-last-green:
+  intent: a green cycle moves the last green past HEAD; Writes put its files back to their committed content, behind the last green, the test file's by the fallback, the production file's as a refactor; a new cycle after them is allowed (#1575)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+    - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: write the production file's committed content, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: test calls another missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub it with a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: implement it, expect: allow, cause: red, after: green}
+
 # A wrong expectation after the code (#1403, Q117 amended): a test edit that
 # reaches green from red while production changed since the last green, and
 # whose touched tests are this cycle's and failed before it, faces the

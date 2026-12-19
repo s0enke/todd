@@ -1,0 +1,22 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ] || { echo \"want 1\"; return 1; }\n}\n"
+  - file: calc.toy
+    append: "sub() {\n\techo 0\n}\n"
+  - file: calc.toy
+    old: "\techo 0\n"
+    new: "\techo $(($1 - $2))\n"
+  - file: calc_test.toy
+    append: "test_double() {\n\tif [ \"$(add 3 3)\" = 6 ]; then\n}\n"
+  - file: calc_test.toy
+    write: |
+      . ./calc.toy
+      test_add() {
+      	[ "$(add 2 3)" = 5 ]
+      }
+  - file: calc.toy
+    write: |
+      add() {
+      	echo $(($1 + $2))
+      }
