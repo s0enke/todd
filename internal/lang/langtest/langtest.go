@@ -34,7 +34,8 @@ type Row struct {
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
-// the corpus dir of the module the working dir is in.
+// the corpus dir of the module the working dir is in. An outside step has
+// no row; its change is on the later rows' trees.
 func Rows(language string, ids []string) ([]Row, error) {
 	dir, err := corpus.Dir()
 	catalogue, _, readErr := corpus.Catalogue(dir) // with no dir, no catalogue either
@@ -52,6 +53,10 @@ func Rows(language string, ids []string) ([]Row, error) {
 		var changes []corpus.Change
 		for i, step := range catalogue[id].Steps {
 			before := slices.Clone(changes)
+			if step.Kind == "outside" { // lands with no check: nothing judged it, so no row
+				changes = append(changes, fx.Steps[i])
+				continue
+			}
 			if step.Expect == "allow" {
 				for ch := &fx.Steps[i]; ch != nil; ch = ch.More { // a bash step's files, one call (#1545)
 					changes = append(changes, *ch)
