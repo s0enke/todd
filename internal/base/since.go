@@ -68,7 +68,7 @@ func (r Record) File(_, file string) ([]byte, error) {
 		return nil, fs.ErrNotExist
 	}
 	if !ok {
-		return nil, ErrNoContent
+		return nil, NoContentError{Hash: hash}
 	}
 	return []byte(content), nil
 }
@@ -76,6 +76,17 @@ func (r Record) File(_, file string) ([]byte, error) {
 // ErrNoContent is Record.File's error for a file the last green had that
 // the record keeps only the hash of (#1589).
 var ErrNoContent = errors.New("the record of the last green holds no content of the file")
+
+// NoContentError is ErrNoContent with the file's hash at the last green,
+// so a caller with only a cycle.Base can compare a file to it (#1589).
+type NoContentError struct {
+	Hash string
+}
+
+func (e NoContentError) Error() string { return ErrNoContent.Error() }
+
+// Is makes errors.Is(err, ErrNoContent) hold for it.
+func (e NoContentError) Is(target error) bool { return target == ErrNoContent }
 
 // Changed are the files whose content differs from the record's: git's
 // tracked files and the untracked ones it does not ignore, and the
