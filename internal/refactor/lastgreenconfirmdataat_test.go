@@ -54,7 +54,7 @@ func confirmedWithChangedDataAt(t *testing.T, head, check string) ([]lang.Mutant
 func TestConfirmedAtLastGreenOfNamesAChangedDataFileNotSetBack(t *testing.T) {
 	confirmed, problem := confirmedWithChangedDataAt(t, "0\n", "[ \"$(cat data.txt)\" = 1 ]")
 
-	want := "todd could not confirm the last green's kills: its test test_keep fails in its copy with no mutant, as these files changed since the last green and todd could not set them back: data.txt. Put these files back to their content at the last green, finish the test edit, then change them again (#1589)"
+	want := "todd could not confirm the last green's kills: its test test_keep fails in its copy with no mutant. These files changed since the last green and todd could not set them back: data.txt. Repeat the edit; if it fails again, put these files back to their content at the last green, finish the test edit, then change them again (#1589)"
 	if problem != want || len(confirmed) != 0 {
 		t.Errorf("confirmed %v, problem %q; want none and %q", confirmed, problem, want)
 	}

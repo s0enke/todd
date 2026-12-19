@@ -286,8 +286,8 @@ func passingAtBy(run func(lang.Language, runner.Config, string, map[string]strin
 // passingAtKeptBy is the confirmation phase's passingAtEveryBy, with
 // kept, the changed files the last green's copy keeps as on disk (#1589).
 // A unit that passed while mapped and fails plainly on the copy is a
-// problem: the copy is not the last green's, and the problem names kept,
-// which caused it, or else asks to repeat the edit. One that failed while
+// problem: the copy is not the last green's, and the problem names kept
+// as the likely cause and asks to repeat the edit first. One that failed while
 // mapped is left out (#1505).
 func passingAtKeptBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), kept []string, l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	check := func(l lang.Language, c runner.Config, tree string, packages map[string]string, us []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string) {
@@ -298,7 +298,7 @@ func passingAtKeptBy(run func(lang.Language, runner.Config, string, map[string]s
 				if len(kept) == 0 {
 					return r, cause, results, problem + "; repeat the edit (#1589)"
 				}
-				return r, cause, results, problem + ", as these files changed since the last green and todd could not set them back: " + strings.Join(kept, ", ") + ". Put these files back to their content at the last green, finish the test edit, then change them again (#1589)"
+				return r, cause, results, problem + ". These files changed since the last green and todd could not set them back: " + strings.Join(kept, ", ") + ". Repeat the edit; if it fails again, put these files back to their content at the last green, finish the test edit, then change them again (#1589)"
 			}
 		}
 		return r, cause, results, problem

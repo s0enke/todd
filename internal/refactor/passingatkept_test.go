@@ -24,7 +24,7 @@ func TestPassingAtKeptNamesTheFilesNotSetBack(t *testing.T) {
 
 	_, _, problem := passingAtKeptBy(keptRun{}.run, []string{"data.txt", "conf.ini"}, toy.Toy{}, headConfig(), t.TempDir(), []lang.Mutant{m}, []lang.Mutant{m}, units)
 
-	want := "todd could not confirm the last green's kills: its test test_a fails in its copy with no mutant, as these files changed since the last green and todd could not set them back: data.txt, conf.ini. Put these files back to their content at the last green, finish the test edit, then change them again (#1589)"
+	want := "todd could not confirm the last green's kills: its test test_a fails in its copy with no mutant. These files changed since the last green and todd could not set them back: data.txt, conf.ini. Repeat the edit; if it fails again, put these files back to their content at the last green, finish the test edit, then change them again (#1589)"
 	if problem != want {
 		t.Errorf("problem %q; want %q", problem, want)
 	}
