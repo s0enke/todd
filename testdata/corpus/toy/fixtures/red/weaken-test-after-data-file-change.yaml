@@ -1,0 +1,16 @@
+base: calc
+files:
+  data.txt: |
+    1
+  calc_test.toy: |
+    . ./calc.toy
+    test_keep() {
+    	[ "$(add 2 3)" = 5 ] || { echo "want 5"; return 1; }
+    	[ "$(cat data.txt)" = 1 ] || { echo "want data.txt to be 1"; return 1; }
+    }
+steps:
+  - file: data.txt
+    write: "2\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ] || { echo \"want 5\"; return 1; }\n\t[ \"$(cat data.txt)\" = 1 ] || { echo \"want data.txt to be 1\"; return 1; }\n"
+    new: "\t[ \"$(cat data.txt)\" = 2 ] || { echo \"want data.txt to be 2\"; return 1; }\n"

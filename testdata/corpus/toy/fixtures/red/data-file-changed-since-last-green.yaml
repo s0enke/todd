@@ -1,0 +1,27 @@
+base: calc
+files:
+  calc.toy: |
+    add() {
+    	local unused=1
+    	echo $(($1 + $2))
+    }
+  sub.toy: |
+    sub() {
+    	echo 0
+    }
+  data.txt: |
+    5
+  calc_test.toy: |
+    . ./calc.toy
+    . ./sub.toy
+    test_add() {
+    	[ "$(add 2 3)" = "$(head -1 data.txt)" ] || { echo "want data.txt's first line"; return 1; }
+    }
+steps:
+  - file: data.txt
+    append: "the sum of 2 and 3\n"
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 5 3)\" = 2 ] || { echo \"want 2\"; return 1; }\n}\n"
+  - file: calc_test.toy
+    old: "echo \"want data.txt's first line\""
+    new: "echo \"add 2 3 should be data.txt's first line\""
