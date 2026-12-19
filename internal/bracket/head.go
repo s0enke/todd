@@ -11,7 +11,10 @@ import (
 // bytes are content's. No filter runs, so one in .gitattributes makes no
 // other content equal (roborev 1774). The index does not count. A path HEAD
 // lacks, a repo with no commit or no repo is not: git gives no blob.
-// Without git there is no answer, so it is not either.
+// Without git there is no answer, so it is not either. cycle.Rev.File reads
+// the same blob with git show and differs on a path that is a dir at HEAD:
+// git show gives the tree's listing, cat-file blob none, so the listing is
+// not HEAD's content (#1635).
 func AtHead(root, path string, content []byte) bool {
 	head, err := exec.Command("git", "-C", root, "cat-file", "blob", "HEAD:./"+filepath.ToSlash(path)).Output()
 	return err == nil && bytes.Equal(head, content)
