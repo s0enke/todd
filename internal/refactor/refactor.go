@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
@@ -207,7 +208,8 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 // also by a step todd did not see, is judged from its content there to
 // disk, on the tree with the edit, as otherTestsSince does. For a test
 // edit, file is judged from its content there to content (lostSince). One
-// new since has nothing that was green. None changed: no run.
+// new since has nothing that was green. None changed: no run. A judging
+// logs one "changed tests since" line, unless the map run has a problem.
 func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(l, root, c)
 	var tests []string
@@ -219,6 +221,7 @@ func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content str
 	if len(tests) == 0 {
 		return judge.Allow("refactor")
 	}
+	start := time.Now()
 	// A green test edit moves the record and leaves the map behind
 	// (base.TestEdited): a test of the last green the map lacks is mapped
 	// there first (roborev 1810).
@@ -233,8 +236,12 @@ func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content str
 			}
 		}
 	}
+	var mapMs int64
 	if behind {
-		if problem := base.LastGreenMapped(l, c, root); problem != "" {
+		mapped := time.Now()
+		problem := base.LastGreenMapped(l, c, root)
+		mapMs = time.Since(mapped).Milliseconds()
+		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
 	}
@@ -242,6 +249,7 @@ func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content str
 	if v.Cause == "test-weakened" {
 		v.Reason += " (the tests changed since the last green, in " + strings.Join(tests, ", ") + "): put the tests back there, or go back to the last commit for the production code too"
 	}
+	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", v.Cause) // the route's cost (#1579)
 	return v
 }
 
