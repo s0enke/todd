@@ -217,6 +217,25 @@ func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content str
 	if len(tests) == 0 {
 		return judge.Allow("refactor")
 	}
+	// A green test edit moves the record and leaves the map behind
+	// (base.TestEdited): a test of the last green the map lacks is mapped
+	// there first (roborev 1810).
+	m, _ := base.Map(root)
+	behind := false
+	for _, f := range tests {
+		was, _ := since.File(root, f)
+		named, _ := l.Tests(was)
+		for name, src := range named {
+			if m.Tree.Tests[f].Tests[name] != src {
+				behind = true
+			}
+		}
+	}
+	if behind {
+		if problem := base.LastGreenMapped(l, c, root); problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
+	}
 	v := unchangedSince(l, c, root, file, content)
 	if v.Cause == "test-weakened" {
 		v.Reason += " (the tests changed since the last green, in " + strings.Join(tests, ", ") + "): put the tests back there, or go back to the last commit for the production code too"
