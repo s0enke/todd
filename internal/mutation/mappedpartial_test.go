@@ -45,6 +45,38 @@ func recordsOf(b []byte, kind string) ([]lang.Mutant, error) {
 	return toy.Toy{}.ParseSurvivors([]byte(out))
 }
 
+// partialRun is a mapped run whose survivors, read by l, do not read in a
+// report with a "garbled survivors" record. Its run of funcs, logged to
+// runs, gives report and problem, or without a problem reads the records
+// full has for funcs.
+func partialRun(l partialReported, full map[string]string, runs *[][]string, report []byte, problem string) mappedRun {
+	return mappedRun{
+		argv: func(f string) []string { return []string{"run", f} },
+		survivors: func(b []byte) ([]lang.Mutant, error) {
+			if strings.Contains(string(b), "garbled survivors") {
+				return nil, errors.New("garbled")
+			}
+			return l.ParseSurvivors(b)
+		},
+		setReport: func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, []byte, string) {
+			*runs = append(*runs, funcs)
+			if problem != "" {
+				return nil, report, problem
+			}
+			b := ""
+			for _, f := range funcs {
+				b += full[f]
+			}
+			ms, _ := parse([]byte(b))
+			set := map[lang.Mutant]bool{}
+			for _, m := range ms {
+				set[m] = true
+			}
+			return set, nil, ""
+		},
+	}
+}
+
 // TestMappedPackageOfStoresTheOtherFunctionsBesideAProblem (#1605): a run
 // whose helper report read but whose rerun alone failed gives the same
 // problem, and stores the answers of the functions whose mutants all have
@@ -80,33 +112,7 @@ func TestMappedPackageOfStoresTheOtherFunctionsBesideAProblem(t *testing.T) {
 			c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
 			all := func(lang.Mutant) bool { return true }
 			var runs [][]string
-			run := func(report []byte, problem string) mappedRun {
-				return mappedRun{
-					argv: func(f string) []string { return []string{"run", f} },
-					survivors: func(b []byte) ([]lang.Mutant, error) {
-						if strings.Contains(string(b), "garbled survivors") {
-							return nil, errors.New("garbled")
-						}
-						return l.ParseSurvivors(b)
-					},
-					setReport: func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, []byte, string) {
-						runs = append(runs, funcs)
-						if problem != "" {
-							return nil, report, problem
-						}
-						b := ""
-						for _, f := range funcs {
-							b += full[f]
-						}
-						ms, _ := parse([]byte(b))
-						set := map[lang.Mutant]bool{}
-						for _, m := range ms {
-							set[m] = true
-						}
-						return set, nil, ""
-					},
-				}
-			}
+			run := func(report []byte, problem string) mappedRun { return partialRun(l, full, &runs, report, problem) }
 			var first []byte
 			if tc.report != "" {
 				first = []byte(tc.report)
