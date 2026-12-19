@@ -1,0 +1,24 @@
+package check
+
+import (
+	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang/toy"
+)
+
+// committedOr turns a deny of a code file's HEAD content into the allow
+// committed-content whose reason keeps the deny's cause and reason
+// (#1575, roborev 1774).
+func TestCommittedOrKeepsWhatTheCheckSaid(t *testing.T) {
+	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests})
+
+	got := committedOr(toy.Toy{}, judge.Denied("test-passes", "x"), root, "calc_test.toy", tests)
+
+	want := judge.Verdict{Verdict: "allow", Cause: "committed-content", Reason: "the check said test-passes: x; the last green did not move"}
+	if got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}

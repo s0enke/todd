@@ -28,9 +28,9 @@ type Step struct {
 	Does    string
 	Expect  string // allow or deny
 	Cause   string
-	After   string // test result after the step: result or result/cause
-	Says    string // an allow's after when the Q59 blind spot hides a committed failure (#151), or none for an allow that ran nothing (#1410); default: After
-	Pending string // ticket whose rule the step waits for, e.g. "#44"
+	After   string  // test result after the step: result or result/cause
+	Says    string  // an allow's after when the Q59 blind spot hides a committed failure (#151), or none for an allow that ran nothing (#1410); default: After
+	Pending string  // ticket whose rule the step waits for, e.g. "#44"
 	Mutants Mutants // the mutation fact about the lines the step changed (#922)
 	// Reach is the listing's fact about the tree after the step (#1409):
 	// for each package dir it names, the dirs its tests link.
@@ -38,6 +38,10 @@ type Step struct {
 	// Built says whether the listing's build compiles the step's file in
 	// the tree after it (#1409); nil: none to check.
 	Built *bool
+	// Checkpoint is a deny step's cause from the checkpoint (check-tree
+	// against HEAD) where it differs from Cause (#1575): one of
+	// CheckpointCauses. Empty: the checkpoint gives Cause.
+	Checkpoint string
 }
 
 // Mutants is a step's mutation fact about the lines it changed, in the tree
@@ -95,8 +99,25 @@ func ReadYAML(path string, v any) error {
 func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	var catalogue map[string]Scenario
 	err := ReadYAML(filepath.Join(dir, "catalogue.yaml"), &catalogue)
-	return catalogue, slices.Sorted(maps.Keys(catalogue)), err
+	ids := slices.Sorted(maps.Keys(catalogue))
+	for _, id := range ids {
+		for i, s := range catalogue[id].Steps {
+			if err == nil && s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
+				err = fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
+			}
+		}
+	}
+	return catalogue, ids, err
 }
+
+// Replayed says whether the checkpoint replays the step (#276).
+func (s Step) Replayed() bool {
+	return s.Expect == "deny" && s.Pending == "" && slices.Contains(CheckpointCauses, s.Cause) &&
+		(s.Cause == "over-implemented" || s.After == "green")
+}
+
+// CheckpointCauses are the causes a checkpoint gives (#276).
+var CheckpointCauses = []string{"over-implemented", "untested-change", "test-weakened"}
 
 // OptOut is a language's opt-outs: scenario ID -> reason.
 func OptOut(dir, language string) (map[string]string, error) {
