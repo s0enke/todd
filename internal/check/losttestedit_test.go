@@ -76,11 +76,15 @@ func TestTestEditPuttingTheTestBackMovesTheLastGreen(t *testing.T) {
 // since then (#1579).
 func TestRedTestEditJudgesNoTestsChangedSince(t *testing.T) {
 	root, c := lostRoot(t)
+	before, _ := base.Load(root)
 
 	got := Check(toy.Toy{}, c, root, "calc_test.toy", lostAdd+"test_add_one() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
+	}
+	if now, _ := base.Load(root); !reflect.DeepEqual(now, before) {
+		t.Errorf("the record moved to %+v, want it stayed", now)
 	}
 }
 
@@ -89,10 +93,14 @@ func TestRedTestEditJudgesNoTestsChangedSince(t *testing.T) {
 func TestTestEditWithProductionChangedJudgesNoTestsChangedSince(t *testing.T) {
 	root, c := lostRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo $(($1 - $2))\n}\n")
+	before, _ := base.Load(root)
 
 	got := Check(toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
+	}
+	if now, _ := base.Load(root); !reflect.DeepEqual(now, before) {
+		t.Errorf("the record moved to %+v, want it stayed", now)
 	}
 }
