@@ -17,9 +17,10 @@ func (r *everyRun) run(_ lang.Language, _ runner.Config, _ string, _ map[string]
 	return lang.Red, "", map[lang.UnitID]bool{{".", "test_a"}: false, {".", "test_b"}: true}, ""
 }
 
-// In the confirmation phase every unit runs plainly on the last green's
-// copy, also one that passed while mapped: one that fails there is left
-// out, and a mutant left with no unit is not confirmed (#1589).
+// With every, each unit runs plainly on the last green's copy, also one
+// that passed while mapped, and one that fails there is left out; a
+// mutant left with no unit is not confirmed (#1589). The confirmation
+// phase makes such a unit a problem first (passingAtKeptBy).
 func TestPassingAtEveryLeavesOutAUnitFailingPlainly(t *testing.T) {
 	a, b := lang.Unit{Package: ".", Test: "test_a"}, lang.Unit{Package: ".", Test: "test_b"}
 	m1, m2 := lang.Mutant{ID: "m1"}, lang.Mutant{ID: "m2"}
