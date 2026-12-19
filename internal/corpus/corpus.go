@@ -110,6 +110,11 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	return catalogue, ids, err
 }
 
+// Replayed says whether the checkpoint replays the step (#276).
+func (s Step) Replayed() bool {
+	return false
+}
+
 // CheckpointCauses are the causes a checkpoint gives (#276).
 var CheckpointCauses = []string{"over-implemented", "untested-change", "test-weakened"}
 
