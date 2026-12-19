@@ -26,7 +26,7 @@ func Recorded(l lang.Language, c runner.Config, root, file, content string, v ju
 		return v
 	}
 	if m, ok := covcache.Load(root); ok {
-		m.Deps, m.TestPackages = deps(l, c, root, file, content)
+		m.Deps, m.TestPackages = deps(l, c, root, map[string]string{file: content})
 		_ = covcache.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
 	return v
@@ -135,11 +135,11 @@ func onDisk(root string, vendor ...string) map[string]string {
 	return files
 }
 
-// deps is l's dependency tree of root with file set to content and, for a
-// lang.TestPackager, its test packages (#629), from one listing; nil if it
-// cannot be listed.
-func deps(l lang.Language, c runner.Config, root, file, content string) (map[string][]string, []string) {
-	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
+// deps is l's dependency tree of root with files set (path -> content)
+// and, for a lang.TestPackager, its test packages (#629), from one
+// listing; nil if it cannot be listed.
+func deps(l lang.Language, c runner.Config, root string, files map[string]string) (map[string][]string, []string) {
+	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, nil
 	}
