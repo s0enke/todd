@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lint, vuln, test, corpus-php]
+        target: [lint, vuln, test, corpus-php, refactor-tools]
     runs-on: ubuntu-latest
     defaults:
       run:
