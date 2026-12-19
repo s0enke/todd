@@ -43,6 +43,30 @@ func TestEdited(l Classifier, root, file, content string, v judge.Verdict) judge
 	return v
 }
 
+// LastGreenMapped writes, beside the record, the coverage map of root's
+// tree as it was at the last green, with that tree's deps (#1579): a green
+// test edit moves the record and leaves the map behind (TestEdited). The
+// run is the map's own (runner.CoverageMap): only the units stale against
+// the nearest kept map run. A file new since is not in that tree. It
+// returns the run's problem; the map then stays.
+func LastGreenMapped(l lang.Language, c runner.Config, root string) string {
+	since := For(l, root, c)
+	files := map[string]string{}
+	for _, f := range since.Changed(root) {
+		files[f] = runner.Removed // new since
+		if b, err := since.File(root, f); err == nil {
+			files[f] = string(b)
+		}
+	}
+	if _, _, problem := runner.CoverageMap(l, c, root, files); problem != "" {
+		return problem
+	}
+	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
+	m.Deps, m.TestPackages = deps(l, c, root, files)
+	_ = covcache.Write(root, mapFile, m) // not saved: the map stays behind
+	return ""
+}
+
 // RemovalEndedRun writes the record of root's tree, with file set to
 // content, after v, a removal's test edit's verdict: its allowed green end
 // is a judged step (#1384). The map beside the record moves with it, from
