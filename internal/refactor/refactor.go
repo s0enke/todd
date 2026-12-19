@@ -194,13 +194,18 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
-	every := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{MapProblem: "unchangedSince runs every test"})} // no map: every test of each package, logged as such (#1362, roborev 952)
+	// Pass one runs each mutant against the tests that ran its function in
+	// the map of the tree with the edit, as the gate does (Q82, Q126,
+	// #1604); pass two reads the same map. With none, every test of its
+	// package, and the selection line says why.
+	now, problem := runner.UnitsMap(l, c, root, map[string]string{file: content})
+	chosen := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem})}
 	// A production edit (#1579): only the test files changed since.
 	v := judge.Allow("refactor")
 	if l.Classify(file) == lang.Test {
-		v = lostSince(l, every, c, root, file, old, content, cov, was)
+		v = lostSince(l, chosen, c, root, file, old, content, cov, was)
 	}
-	return otherTestsSince(l, every, c, root, file, content, since, cov, was, v)
+	return otherTestsSince(l, chosen, c, root, file, content, since, cov, was, v)
 }
 
 // ChangedTestsSince judges an edit of file to content, before its green
