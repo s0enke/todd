@@ -21,7 +21,7 @@ func TestChangedTestsSinceMetricsLine(t *testing.T) {
 		mapped bool
 	}{
 		"map in step": {sinceRoot, false},
-		"map behind":   {behindRoot, true},
+		"map behind":  {behindRoot, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
