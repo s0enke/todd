@@ -170,10 +170,11 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		kept[f] = cycle.Kept(was, now)
 		cov = covcache.Kept(cov, f, kept[f])
 	}
+	// back holds where each of was's mutants sits at the last green, for confirm.
+	back := map[lang.Mutant]lang.Mutant{}
 	was := func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 		// A mutant on a changed line is left to the gate's changed-line
 		// mutants; one from a kept line moves back, or spans a changed line.
-		back := map[lang.Mutant]lang.Mutant{}
 		var unchanged []lang.Mutant
 		for _, mu := range missed {
 			f := filepath.ToSlash(filepath.Clean(mu.File))
@@ -194,6 +195,11 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 		}
 		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
+	// Only what pass two leaves is confirmed at the last green, up to the
+	// first that stands (#1504).
+	confirm := func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string) {
+		return confirmedAtLastGreenOf(l, c, root, sources, lost, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
+	}
 	// Pass one runs each mutant against the tests that ran its function in
 	// the map of the tree with the edit, as the gate does (Q82, Q126,
 	// #1604); pass two reads the same map. With none, every test of its
@@ -203,9 +209,9 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	// A production edit (#1579): only the test files changed since.
 	v := judge.Allow("refactor")
 	if l.Classify(file) == lang.Test {
-		v = lostSince(l, chosen, c, root, file, old, content, cov, was)
+		v = lostSince(l, chosen, c, root, file, old, content, cov, was, confirm)
 	}
-	return otherTestsSince(l, chosen, c, root, file, content, since, cov, was, v)
+	return otherTestsSince(l, chosen, c, root, file, content, since, cov, was, v, confirm)
 }
 
 // ChangedTestsSince judges an edit of file to content, before its green
