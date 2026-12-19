@@ -19,6 +19,7 @@ import (
 func TestCommittedContentIsAllowedWithoutACheck(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	for file, want := range map[string]string{"calc.toy": "amber", "calc_test.toy": "committed-content"} {
