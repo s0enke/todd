@@ -12,7 +12,9 @@ import (
 // Tree copies root to a new shadow copy as it was at since (#1033): each
 // file changed since set back, one new since left out, not emptied (an
 // empty Go file doesn't build). A changed file a record has no content of
-// (one that is no code) stays as on disk (#1589). The caller removes it.
+// (one that is no code) is set back from HEAD when its hash is the
+// record's, else stays as on disk (LastGreenFile, #1589). The caller
+// removes it.
 func Tree(root string, since cycle.Base) (string, string) {
 	dir, _, problem := TreeKept(root, since)
 	return dir, problem

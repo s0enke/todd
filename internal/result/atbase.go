@@ -24,8 +24,9 @@ func atBase(l lang.Language, c runner.Config, root string, since cycle.Base) fun
 // UnitsAtBase runs units plainly in a copy of root's tree as it was at
 // since (base.Tree), with whether each passed. The outcome store keys the
 // run by root with since's files set; a file new since is keyed removed
-// (runner.Removed), as the copy leaves it out. A file the copy keeps as on
-// disk (base.ErrNoContent) is keyed as on disk (#1589).
+// (runner.Removed), as the copy leaves it out. A changed file that is no
+// code is keyed as the copy has it (base.LastGreenFile): HEAD's when its
+// hash is the record's, else as on disk (#1589).
 func UnitsAtBase(l lang.Language, c runner.Config, root string, since cycle.Base, units []lang.Unit) (map[lang.UnitID]bool, string) {
 	tree, problem := base.Tree(root, since)
 	if problem != "" {
