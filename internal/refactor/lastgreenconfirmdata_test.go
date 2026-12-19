@@ -2,14 +2,14 @@ package refactor
 
 import "testing"
 
-// In the confirmation phase each unit runs plainly on the last green's
-// copy first (#1589): test_keep passed while mapped, but it reads data.txt,
-// which changed since and stays as on disk in the copy, so it fails there
-// with no mutant and confirms no kill.
-func TestConfirmedAtLastGreenOfLeavesOutAUnitFailingPlainly(t *testing.T) {
+// The confirmation runs on a copy that holds the last green's content of a
+// changed file that is no code, from HEAD, as HEAD's hash is the record's
+// (#1589, roborev 1984): test_keep reads data.txt as it was there, passes
+// plainly, and confirms its kill.
+func TestConfirmedAtLastGreenOfSetsBackAChangedDataFile(t *testing.T) {
 	confirmed, problem := confirmedWithChangedData(t, "[ \"$(cat data.txt)\" = 1 ]")
 
-	if problem != "" || len(confirmed) != 0 {
-		t.Errorf("confirmed %v, problem %q; want none: test_keep fails on the copy with no mutant", confirmed, problem)
+	if problem != "" || len(confirmed) != 1 {
+		t.Errorf("confirmed %v, problem %q; want the mutant: data.txt is 1 in the copy", confirmed, problem)
 	}
 }

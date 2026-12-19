@@ -11,10 +11,11 @@ import (
 
 // A file that is no code, changed since the last green, stays in the last
 // green's copy as it is on disk: the record holds no content of it, and
-// the last green had it (#1589). A file new since is still left out.
+// the last green had it, and HEAD has another (#1589). A file new since is
+// still left out.
 func TestTreeKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "a.txt": "1\n"})
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "a.txt": "0\n"})
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "a.txt": "1\n"}, Step{Allowed: true, Green: true, Judged: true})
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "new.txt"), "new\n")
