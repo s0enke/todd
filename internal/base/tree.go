@@ -1,6 +1,7 @@
 package base
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -10,15 +11,31 @@ import (
 
 // Tree copies root to a new shadow copy as it was at since (#1033): each
 // file changed since set back, one new since left out, not emptied (an
-// empty Go file doesn't build). The caller removes it.
+// empty Go file doesn't build). A changed file a record has no content of
+// (one that is no code) is set back from HEAD when its hash is the
+// record's, else stays as on disk (LastGreenFile, #1589). The caller
+// removes it.
 func Tree(root string, since cycle.Base) (string, string) {
+	dir, _, problem := TreeKept(root, since)
+	return dir, problem
+}
+
+// TreeKept is Tree with the changed files left as on disk in the copy:
+// those the last green had but neither the record nor HEAD holds the
+// content of (LastGreenFile, #1589).
+func TreeKept(root string, since cycle.Base) (string, []string, string) {
 	dir, err := runner.ShadowCopy(root)
 	back := map[string][]byte{}
+	var kept []string
 	for _, f := range since.Changed(root) {
-		if b, ferr := since.File(root, f); ferr == nil {
+		if b, ferr := LastGreenFile(root, since, f); ferr == nil {
 			back[filepath.FromSlash(f)] = b
 		} else if err == nil {
-			err = os.Remove(filepath.Join(dir, filepath.FromSlash(f)))
+			if !errors.Is(ferr, ErrNoContent) { // new since; else the last green had it: as on disk
+				err = os.Remove(filepath.Join(dir, filepath.FromSlash(f)))
+			} else {
+				kept = append(kept, f)
+			}
 		}
 	}
 	if err == nil {
@@ -26,7 +43,7 @@ func Tree(root string, since cycle.Base) (string, string) {
 	}
 	if err != nil {
 		_ = os.RemoveAll(dir)
-		return "", "todd could not copy the tree of the last green (" + err.Error() + ")"
+		return "", nil, "todd could not copy the tree of the last green (" + err.Error() + ")"
 	}
-	return dir, ""
+	return dir, kept, ""
 }

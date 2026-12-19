@@ -3,6 +3,7 @@ package base
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"maps"
 	"os"
@@ -57,15 +58,35 @@ func For(l Classifier, root string, c runner.Config) cycle.Base {
 	return Since(root, c.Base)
 }
 
-// File is file's content at the last green; an error if it was no
-// production or test file there.
+// File is file's content at the last green; fs.ErrNotExist if the last
+// green had no such file, ErrNoContent if it was no production or test
+// file there.
 func (r Record) File(_, file string) ([]byte, error) {
-	content, ok := r.Contents[r.Files[filepath.ToSlash(file)]]
-	if !ok {
+	hash, had := r.Files[filepath.ToSlash(file)]
+	content, ok := r.Contents[hash]
+	if !had {
 		return nil, fs.ErrNotExist
+	}
+	if !ok {
+		return nil, NoContentError{Hash: hash}
 	}
 	return []byte(content), nil
 }
+
+// ErrNoContent is Record.File's error for a file the last green had that
+// the record keeps only the hash of (#1589).
+var ErrNoContent = errors.New("the record of the last green holds no content of the file")
+
+// NoContentError is ErrNoContent with the file's hash at the last green,
+// so a caller with only a cycle.Base can compare a file to it (#1589).
+type NoContentError struct {
+	Hash string
+}
+
+func (e NoContentError) Error() string { return ErrNoContent.Error() }
+
+// Is makes errors.Is(err, ErrNoContent) hold for it.
+func (e NoContentError) Is(target error) bool { return target == ErrNoContent }
 
 // Changed are the files whose content differs from the record's: git's
 // tracked files and the untracked ones it does not ignore, and the
