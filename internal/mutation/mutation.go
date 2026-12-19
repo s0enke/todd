@@ -185,7 +185,8 @@ func passOneCaught(l lang.Language, po lang.PassOner, c runner.Config, packages 
 	}
 }
 
-// confirmLimit times the unmutated run of all and returns twice it plus 10 s
+// confirmLimit times the unmutated run of all, past the outcome store
+// (#1547), and returns twice it plus 10 s
 // (#335), the limit a mutant's run stops at, and whether that run was green
 // (#1205). With a cache it times a unit set once and reuses that limit (#549);
 // the mutex guards the map, which several callers may reach. A cached limit
@@ -201,6 +202,7 @@ func confirmLimit(l lang.Language, c runner.Config, root string, files map[strin
 			return d, false
 		}
 	}
+	c.Outcomes = nil // a stored result has no duration: the timing run takes none, as a confirmation run (#1547)
 	start := time.Now()
 	r, _, _ := runner.UnitsResult(l, c, root, files, all) // a problem shows again in the mutants' runs
 	d := runner.Limit(time.Since(start))
