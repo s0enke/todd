@@ -77,6 +77,9 @@ func (r Record) File(_, file string) ([]byte, error) {
 // the record keeps only the hash of (#1589).
 var errNoContent = errors.New("the record of the last green holds no content of the file")
 
+// ErrNoContent is errNoContent for other packages.
+var ErrNoContent = errNoContent
+
 // Changed are the files whose content differs from the record's: git's
 // tracked files and the untracked ones it does not ignore, and the
 // record's that are gone (read as empty: an empty file holds no code).
