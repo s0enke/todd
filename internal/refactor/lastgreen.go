@@ -277,6 +277,29 @@ func passingAtBy(run func(lang.Language, runner.Config, string, map[string]strin
 	return passingAtEveryBy(run, false, l, c, tree, moved, from, units)
 }
 
+// passingAtKeptBy is the confirmation phase's passingAtEveryBy, with
+// kept, the changed files the last green's copy keeps as on disk (#1589).
+// A unit that passed while mapped and fails plainly on the copy is a
+// problem: the copy is not the last green's, and the problem names kept,
+// which caused it, or else asks to repeat the edit. One that failed while
+// mapped is left out (#1505).
+func passingAtKeptBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), kept []string, l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+	check := func(l lang.Language, c runner.Config, tree string, packages map[string]string, us []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string) {
+		r, cause, results, problem := run(l, c, tree, packages, us)
+		for _, u := range us {
+			if passed, ok := results[lang.UnitID{u.Package, u.Test}]; r == lang.Red && ok && !passed && !u.Failed { // a timeout keeps #1505's problem
+				problem = "todd could not confirm the last green's kills: its test " + u.Test + " fails in its copy with no mutant"
+				if len(kept) == 0 {
+					return r, cause, results, problem + "; repeat the edit (#1589)"
+				}
+				return r, cause, results, problem + ", as these files changed since the last green and todd could not set them back: " + strings.Join(kept, ", ") + ". Put these files back to their content at the last green, finish the test edit, then change them again (#1589)"
+			}
+		}
+		return r, cause, results, problem
+	}
+	return passingAtEveryBy(check, true, l, c, tree, moved, from, units)
+}
+
 // passingAtEveryBy is passingAtBy where, with every, each unit runs
 // plainly, also one that passed while mapped (#1589): the confirmation
 // phase's, as a unit that fails on the copy with no mutant (a data file
