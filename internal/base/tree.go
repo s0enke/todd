@@ -20,7 +20,7 @@ func Tree(root string, since cycle.Base) (string, string) {
 		if b, ferr := since.File(root, f); ferr == nil {
 			back[filepath.FromSlash(f)] = b
 		} else if err == nil {
-			if !errors.Is(ferr, errNoContent) { // new since; else the last green had it: as on disk
+			if !errors.Is(ferr, ErrNoContent) { // new since; else the last green had it: as on disk
 				err = os.Remove(filepath.Join(dir, filepath.FromSlash(f)))
 			}
 		}
