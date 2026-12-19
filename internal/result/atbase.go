@@ -34,7 +34,7 @@ func UnitsAtBase(l lang.Language, c runner.Config, root string, since cycle.Base
 	defer func() { _ = os.RemoveAll(tree) }()
 	files := map[string]string{}
 	for _, f := range since.Changed(root) {
-		b, err := since.File(root, f)
+		b, err := base.LastGreenFile(root, since, f)
 		if err == nil {
 			files[f] = string(b)
 		} else if !errors.Is(err, base.ErrNoContent) {

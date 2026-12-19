@@ -11,14 +11,17 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// A changed file the last green had but the record holds no content of
-// stays as on disk in the base's tree (#1589), so the store keys it by its
-// content on disk: a second change of it is another tree, and its units run
-// again (roborev 1966).
+// A changed file the last green had but neither the record nor HEAD holds
+// the content of stays as on disk in the base's tree (#1589), so the store
+// keys it by its content on disk: a second change of it is another tree,
+// and its units run again (roborev 1966).
 func TestAtBaseKeysANoContentFileAsOnDisk(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest, "a.txt": "1\n"})
+	files := map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest, "a.txt": "1\n"}
+	root := fixture.Committed(t, files)
+	files["a.txt"] = "0\n" // the last green's, not HEAD's
+	recordTree(t, root, files)
 	since := base.Of(toy.Toy{}, root)
 	var names [][]string
 	l := atBaseNames{namesStored{namesSeen{names: &names}}}
