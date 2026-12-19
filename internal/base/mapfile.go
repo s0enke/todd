@@ -19,13 +19,15 @@ const mapFile = "last-green-map.json"
 // Recorded writes the record of root's tree, with file set to content,
 // after v, a verdict of the green gate, which judged every production
 // change since the record: an allow moves the record there (Next), and
-// beside it the latest coverage map (the gate's run built it) with the
+// beside it the kept coverage map nearest that tree (the gate's run built
+// it; a later run may have mapped the last green's tree, #1579) with the
 // deps of that tree (Q66, #559). It returns v.
 func Recorded(l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(l, root, file, content, v, true) {
 		return v
 	}
-	if m, ok := covcache.Load(root); ok {
+	r, _ := Load(root) // the record moved just now
+	if m, ok := covcache.Nearest(root, covcache.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(l, c, root, map[string]string{file: content})
 		_ = covcache.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
