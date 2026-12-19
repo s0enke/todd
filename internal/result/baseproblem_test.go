@@ -92,7 +92,7 @@ func TestBaseRunProblemDirty(t *testing.T) {
 // of its tree has no such file to take out.
 type goneBase struct{}
 
-func (goneBase) File(string, string) ([]byte, error) { return nil, errors.New("new since") }
+func (goneBase) File(string, string) ([]byte, error) { return nil, os.ErrNotExist }
 func (goneBase) Changed(string) []string             { return []string{"gone.toy"} }
 
 // A base whose tree todd cannot copy is atBase's problem; no unit runs.

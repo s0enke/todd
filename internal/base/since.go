@@ -57,15 +57,24 @@ func For(l Classifier, root string, c runner.Config) cycle.Base {
 	return Since(root, c.Base)
 }
 
-// File is file's content at the last green; an error if it was no
-// production or test file there.
+// File is file's content at the last green; fs.ErrNotExist if the last
+// green had no such file, ErrNoContent if it was no production or test
+// file there.
 func (r Record) File(_, file string) ([]byte, error) {
-	content, ok := r.Contents[r.Files[filepath.ToSlash(file)]]
-	if !ok {
+	hash, had := r.Files[filepath.ToSlash(file)]
+	content, ok := r.Contents[hash]
+	if !had {
 		return nil, fs.ErrNotExist
+	}
+	if !ok {
+		return nil, ErrNoContent
 	}
 	return []byte(content), nil
 }
+
+// ErrNoContent is Record.File's error for a file the last green had that
+// the record keeps only the hash of (#1589).
+var ErrNoContent = fs.ErrInvalid
 
 // Changed are the files whose content differs from the record's: git's
 // tracked files and the untracked ones it does not ignore, and the

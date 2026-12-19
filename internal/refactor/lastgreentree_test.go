@@ -16,7 +16,7 @@ import (
 
 // A removal's missed mutant is confirmed in the last green's own copy
 // (#1033), built only when one is missed. The record here lists a test
-// file whose content it lacks, so that copy can't be built: a todd-error
+// file under calc.toy, a file on disk, so that copy can't be built: a todd-error
 // when test_sub's mutant of sub needs it, none when test_sub ran only add,
 // which test_add still detects.
 func TestOfWithRemovalLastGreensTree(t *testing.T) {
@@ -35,7 +35,7 @@ func TestOfWithRemovalLastGreensTree(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			files := map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests}
 			root := fixture.Committed(t, files)
-			record := base.Record{Files: map[string]string{"ghost_test.toy": hash("ghost")}, Contents: map[string]string{}}
+			record := base.Record{Files: map[string]string{"calc.toy/ghost_test.toy": hash("ghost")}, Contents: map[string]string{hash("ghost"): "ghost"}}
 			for f, s := range files {
 				record.Files[f], record.Contents[hash(s)] = hash(s), s
 			}
