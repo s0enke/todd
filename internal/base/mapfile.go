@@ -54,8 +54,9 @@ func TestEditMoves(l Classifier, root, file, content string, v judge.Verdict) bo
 // tree as it was at the last green, with that tree's deps (#1579): a green
 // test edit moves the record and leaves the map behind (TestEdited). The
 // run is the map's own (runner.CoverageMap): only the units stale against
-// the nearest kept map run. A file new since is not in that tree. It
-// returns the run's problem; the map then stays.
+// the nearest kept map run. A code file new since is not in that tree; a
+// file that is no code stays as on disk, as the record keeps only its
+// hash (roborev 1825). It returns the run's problem; the map then stays.
 func LastGreenMapped(l lang.Language, c runner.Config, root string) string {
 	since := For(l, root, c)
 	files := map[string]string{}
