@@ -54,7 +54,7 @@ func standing(left []lang.Mutant, at map[lang.Mutant]bool, confirm []func(lost [
 			lost = append(lost, m)
 		}
 	}
-	if len(confirm) == 0 {
+	if len(confirm) == 0 { // transitional: goes with #1504's contract step, once TestLostOfFallbackLost passes a confirm
 		return judge.RefactorTests(gone, at)
 	}
 	if len(lost) == 0 {
