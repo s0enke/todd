@@ -8,6 +8,7 @@ import (
 	"go/build/constraint"
 	"go/doc"
 	"go/parser"
+	"go/scanner"
 	"go/token"
 	"reflect"
 	"strconv"
@@ -23,7 +24,8 @@ import (
 // package clause, every declaration but functions and imports, and every
 // comment Go acts on: a directive (go/ast leaves it out of a comment's
 // text: //go:, //line, //export) or a build constraint (//go:build,
-// // +build). The imports hold cgo's preamble.
+// // +build). The imports hold cgo's preamble. A function's Layout is
+// where its tokens sit (#1648).
 func (Go) Shape(src []byte) (lang.Shape, error) {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "", src, parser.SkipObjectResolution|parser.ParseComments)
@@ -52,7 +54,7 @@ func (Go) Shape(src []byte) (lang.Shape, error) {
 			key = "init#" + strconv.Itoa(inits)
 			inits++
 		}
-		s.Funcs[key] = lang.Func{Body: hash(body.Bytes()), From: fset.Position(fn.Pos()).Line, To: fset.Position(fn.End()).Line, Implicit: fn.Recv != nil || fn.Name.Name == "init"}
+		s.Funcs[key] = lang.Func{Body: hash(body.Bytes()), Layout: layout(src[fset.Position(fn.Pos()).Offset:fset.Position(fn.End()).Offset]), From: fset.Position(fn.Pos()).Line, To: fset.Position(fn.End()).Line, Implicit: fn.Recv != nil || fn.Name.Name == "init"}
 	}
 	// go test runs an example with an output comment and compares (Q85).
 	for _, ex := range doc.Examples(f) {
@@ -158,6 +160,25 @@ func recvType(e ast.Expr) string {
 		default:
 			return e.(*ast.Ident).Name
 		}
+	}
+}
+
+// layout is the hash of each token in fn, the source of a function, as
+// its kind and its line counted from fn's first line as 1, as go/scanner
+// reads them: no comments, no columns, no //line directives (#1648). With
+// the kind, no token can change line while each line keeps its count.
+func layout(fn []byte) string {
+	var s scanner.Scanner
+	fset := token.NewFileSet()
+	file := fset.AddFile("", fset.Base(), len(fn))
+	s.Init(file, fn, nil, 0)
+	var lines bytes.Buffer
+	for {
+		pos, tok, _ := s.Scan()
+		if tok == token.EOF {
+			return hash(lines.Bytes())
+		}
+		lines.WriteString(tok.String() + strconv.Itoa(file.PositionFor(pos, false).Line) + " ")
 	}
 }
 

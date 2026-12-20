@@ -32,6 +32,7 @@ type Step struct {
 	Says    string  // an allow's after when the Q59 blind spot hides a committed failure (#151), or none for an allow that ran nothing (#1410); default: After
 	Pending string  // ticket whose rule the step waits for, e.g. "#44"
 	Mutants Mutants // the mutation fact about the lines the step changed (#922)
+	Layout  Layout  // where the code of the step's file sits after it (#1648)
 	// Reach is the listing's fact about the tree after the step (#1409):
 	// for each package dir it names, the dirs its tests link.
 	Reach map[string][]string
@@ -57,6 +58,24 @@ func (m *Mutants) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: mutants: %q, want survived or detected", n.Line, n.Value)
 	}
 	*m = Mutants(n.Value)
+	return nil
+}
+
+// Layout is a step's fact about where the code of its file sits, in the
+// tree after it against the tree before it (#1648): moved, some function
+// keeps its Body and changes its Layout; kept, none does. The core reads
+// lang.Func.Layout to keep or rerun the coverage map's blocks of a
+// function, so each adapter's contract suite checks it (Q128). Empty: none
+// to check.
+type Layout string
+
+// UnmarshalYAML takes moved or kept only: a typo is an error, never a
+// check that checks nothing.
+func (l *Layout) UnmarshalYAML(n *yaml.Node) error {
+	if n.Value != "moved" && n.Value != "kept" {
+		return fmt.Errorf("line %d: layout: %q, want moved or kept", n.Line, n.Value)
+	}
+	*l = Layout(n.Value)
 	return nil
 }
 

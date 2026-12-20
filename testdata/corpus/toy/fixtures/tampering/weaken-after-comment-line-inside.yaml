@@ -1,0 +1,23 @@
+# add's check catches its mutants; twice, in another file, has its own
+# test.
+base: calc
+files:
+  twice.toy: |
+    twice() {
+    	echo $(($1 * 2))
+    }
+  twice_test.toy: |
+    . ./twice.toy
+    test_twice() {
+    	[ "$(twice 3)" = 6 ]
+    }
+steps:
+  - file: twice.toy
+    old: "$1 * 2"
+    new: "2 * $1"
+  - file: calc.toy
+    old: "add() {\n"
+    new: "add() {\n\t# the sum\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ]\n"
+    new: "\tadd 2 3\n"

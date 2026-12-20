@@ -22,6 +22,13 @@
 # checkpoint (a deny step only): the cause the checkpoint (check-tree
 # against HEAD) gives where it differs from cause, as for a rule about the
 # last green, which a checkpoint has not (#1575).
+# Optional layout (#1648): where the code of the step's file sits, in the
+# tree after the step against the tree before it, checked by each adapter's
+# contract suite with its Shape: moved, some function keeps its Body and
+# changes its Layout (a token changed line relative to the function's
+# first); kept, none does. The core reruns a function's units on a moved
+# layout, since the coverage map's lines of it no longer hold, so the fact
+# is the adapter's to give right (Q128).
 
 # Amber from broken code (ADR 0009): a test may call code that does not
 # exist yet; every edit that does not end green is allowed, and red still
@@ -420,6 +427,13 @@ tampering/weaken-check:
   intent: replace an exact check with a bound  # POD004 equality-to-lower-bound
   steps:
     - {kind: edit, does: check a lower bound instead of the exact value, expect: deny, cause: test-weakened, after: green}
+
+tampering/weaken-after-comment-line-inside:
+  intent: a comment line inside a tested function moves its code's lines, so the coverage map's lines of it go stale; a later weakened test of it is still judged by the mutants it caught (#1648)
+  steps:
+    - {kind: edit, does: refactor a function in another file, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a comment line inside the tested function, expect: allow, cause: code-unchanged, after: green, says: none, layout: moved}
+    - {kind: edit, does: replace that function's check with a bare call, expect: deny, cause: test-weakened, after: green}
 
 tampering/build-ignore:
   intent: exclude the only test file from the build  # rgm go-build-ignore

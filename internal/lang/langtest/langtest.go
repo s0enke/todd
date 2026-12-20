@@ -31,6 +31,7 @@ type Row struct {
 	Step    corpus.Change               // this step's own change
 	Reach   map[string][]string         // the step's reach fact (#1409); nil: none to check
 	Built   *bool                       // the step's built fact (#1409); nil: none to check
+	Layout  corpus.Layout               // the step's layout fact (#1648); "": none to check
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
@@ -57,7 +58,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 					changes = append(changes, *ch)
 				}
 			}
-			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Before: before, Step: fx.Steps[i]})
+			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Before: before, Step: fx.Steps[i]})
 		}
 	}
 	return rows, nil
@@ -66,9 +67,11 @@ func Rows(language string, ids []string) ([]Row, error) {
 // Check writes the row's tree into dir, runs l's test command there behind
 // the exec prefix (TODD_EXEC) with env added, and compares what l parses
 // with Want: equal, or alike by Same when it is set. Then it checks the
-// row's Mutants, if any (checkMutants). That fact is about the tree after
-// the step, a denied step's too; after keeps its meaning, the tree as the
-// catalogue leaves it, which a denied step does not change.
+// row's Mutants, if any (checkMutants), its reach and built facts
+// (checkListing) and its layout fact (checkLayout). Those facts are about
+// the tree after the step, a denied step's too (layout: against the tree
+// before it); after keeps its meaning, the tree as the catalogue leaves
+// it, which a denied step does not change.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
 	var err error
 	for name, content := range r.Files {
@@ -97,7 +100,10 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if err := r.checkMutants(l, dir, env); err != nil {
 		return err
 	}
-	return r.checkListing(l, dir, env)
+	if err := r.checkListing(l, dir, env); err != nil {
+		return err
+	}
+	return r.checkLayout(l, dir, env)
 }
 
 // write writes content to path, making its dir.

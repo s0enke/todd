@@ -51,8 +51,17 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
         continue; // unparsable: absent
     }
     $skeleton = $imports = $funcs = [];
+    // layout is the hash of each token of node, as its kind and its line
+    // relative to node's first, as php-parser reads them: no whitespace, no
+    // comments, no columns (#1648). With the kind, no token can change line
+    // while each line keeps its count.
+    $tokens = $parser->getTokens();
+    $layout = fn(Node $node): string => hash('sha256', implode(' ', array_map(
+        fn($t) => $t->id . ':' . ($t->line - $node->getStartLine()),
+        array_filter(array_slice($tokens, $node->getStartTokenPos(), $node->getEndTokenPos() - $node->getStartTokenPos() + 1), fn($t) => !$t->isIgnorable()),
+    )));
     // shape sorts the statements of a namespace (prefix: its name and "\").
-    $shape = function (array $stmts, string $prefix) use (&$shape, &$skeleton, &$imports, &$funcs, $hash): void {
+    $shape = function (array $stmts, string $prefix) use (&$shape, &$skeleton, &$imports, &$funcs, $hash, $layout): void {
         foreach ($stmts as $s) {
             if ($s instanceof Stmt\Namespace_) {
                 $skeleton[] = new Stmt\Namespace_($s->name);
@@ -60,14 +69,14 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
             } elseif ($s instanceof Stmt\Use_ || $s instanceof Stmt\GroupUse) {
                 $imports[] = $s;
             } elseif ($s instanceof Stmt\Function_) {
-                $funcs[$prefix . $s->name] = ['Body' => $hash([$s]), 'From' => $s->getStartLine(), 'To' => $s->getEndLine(), 'Implicit' => false];
+                $funcs[$prefix . $s->name] = ['Body' => $hash([$s]), 'Layout' => $layout($s), 'From' => $s->getStartLine(), 'To' => $s->getEndLine(), 'Implicit' => false];
             } elseif ($s instanceof Stmt\ClassLike) {
                 $rest = clone $s;
                 $rest->stmts = [];
                 foreach ($s->stmts as $m) {
                     if ($m instanceof Stmt\ClassMethod) {
                         // A method may run with no call that names it: an interface, a parent, magic.
-                        $funcs[$prefix . $s->name . '::' . $m->name] = ['Body' => $hash([$m]), 'From' => $m->getStartLine(), 'To' => $m->getEndLine(), 'Implicit' => true];
+                        $funcs[$prefix . $s->name . '::' . $m->name] = ['Body' => $hash([$m]), 'Layout' => $layout($m), 'From' => $m->getStartLine(), 'To' => $m->getEndLine(), 'Implicit' => true];
                     } else {
                         $rest->stmts[] = $m;
                     }
