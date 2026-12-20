@@ -13,7 +13,7 @@ import (
 // file changed since set back, one new since left out, not emptied (an
 // empty Go file doesn't build). A changed file a record has no content of
 // (one that is no code, the same at the record's Head, above 1 MiB or not
-// valid UTF-8) is
+// valid UTF-8, or kept by atHead and reached through a link now) is
 // set back from git when its hash is the record's, else stays as on disk
 // (LastGreenFile, #1589, #1624). The caller removes it.
 func Tree(root string, since cycle.Base) (string, string) {
