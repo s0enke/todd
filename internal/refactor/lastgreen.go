@@ -347,8 +347,9 @@ func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]
 	var left, of []lang.Mutant
 	for i, mu := range moved {
 		units[mu] = slices.DeleteFunc(units[mu], func(u lang.Unit) bool {
-			passed, ok := resultOf(results, lang.UnitID{u.Package, u.Test})
-			return ok && !passed
+			id := lang.UnitID{u.Package, u.Test}
+			passed, ok := resultOf(results, id)
+			return seen[id] && ok && !passed // one the run did not select takes no failure of its parent (roborev 2203)
 		})
 		if len(units[mu]) > 0 {
 			left, of = append(left, mu), append(of, from[i])
