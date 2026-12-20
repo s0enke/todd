@@ -6,14 +6,16 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // noContentBase is a base that is no Record and holds only the hash of
 // its one file.
 type noContentBase struct{ hash string }
 
-func (b noContentBase) File(_, _ string) ([]byte, error) { return nil, NoContentError{Hash: b.hash} }
-func (noContentBase) Changed(string) []string            { return nil }
+func (b noContentBase) File(_, _ string) ([]byte, error)          { return nil, NoContentError{Hash: b.hash} }
+func (noContentBase) Changed(string) []string                     { return nil }
+func (b noContentBase) ChangedBy(_ vcs.VCS, root string) []string { return b.Changed(root) }
 
 // LastGreenFile takes the hash from the no-content error, so any base
 // that gives one works, a Record or not (#1589).

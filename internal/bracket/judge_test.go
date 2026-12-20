@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // record is a fake last green: files' contents there, and the files on
@@ -21,7 +23,8 @@ func (r record) File(_, file string) ([]byte, error) {
 	return []byte(content), nil
 }
 
-func (r record) Changed(string) []string { return r.changed }
+func (r record) Changed(string) []string                   { return r.changed }
+func (r record) ChangedBy(_ vcs.VCS, root string) []string { return r.Changed(root) }
 
 // tree is a fake tree before the call.
 func tree(files map[string]string) func(string) ([]byte, error) {

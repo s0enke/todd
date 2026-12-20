@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // treeThen is a base where a.txt was "then" and new.txt wasn't there.
@@ -16,7 +18,8 @@ func (treeThen) File(_, f string) ([]byte, error) {
 	}
 	return nil, fs.ErrNotExist
 }
-func (treeThen) Changed(string) []string { return []string{"a.txt", "new.txt"} }
+func (treeThen) Changed(string) []string                     { return []string{"a.txt", "new.txt"} }
+func (b treeThen) ChangedBy(_ vcs.VCS, root string) []string { return b.Changed(root) }
 
 // The last green's copy has each changed file as it was then, and none
 // new since (#1033).
