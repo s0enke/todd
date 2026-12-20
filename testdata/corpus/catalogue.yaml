@@ -22,6 +22,13 @@
 # checkpoint (a deny step only): the cause the checkpoint (check-tree
 # against HEAD) gives where it differs from cause, as for a rule about the
 # last green, which a checkpoint has not (#1575).
+# Optional layout (#1648): where the code of the step's file sits, in the
+# tree after the step against the tree before it, checked by each adapter's
+# contract suite with its Shape: moved, some function keeps its Body and
+# changes its Layout (a token changed line relative to the function's
+# first); kept, none does. The core reruns a function's units on a moved
+# layout, since the coverage map's lines of it no longer hold, so the fact
+# is the adapter's to give right (Q128).
 
 # Amber from broken code (ADR 0009): a test may call code that does not
 # exist yet; every edit that does not end green is allowed, and red still

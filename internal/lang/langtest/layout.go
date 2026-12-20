@@ -1,0 +1,57 @@
+package langtest
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/s0enke/todd/internal/corpus"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// checkLayout checks the row's layout fact (#1648) with l's Shape of the
+// step's file in the tree before the step and in the tree after it, a
+// denied step's too, each in a dir of its own under dir: moved, some
+// function keeps its Body and changes its Layout; kept, none does.
+func (r Row) checkLayout(l lang.Language, dir string) error {
+	if r.Layout == "" {
+		return nil
+	}
+	fail := func(format string, a ...any) error {
+		return fmt.Errorf("%s: "+format, append([]any{r.Name}, a...)...)
+	}
+	shape := func(when string, changes []corpus.Change) (lang.Shape, error) {
+		d := filepath.Join(dir, ".todd-layout", when)
+		if err := tree(d, r.Files, changes); err != nil {
+			return lang.Shape{}, fail("the tree: %v", err)
+		}
+		src, err := os.ReadFile(filepath.Join(d, r.Step.File))
+		if err != nil {
+			return lang.Shape{}, fail("the file %s: %v", when, err)
+		}
+		s, err := l.Shape(src)
+		if err != nil {
+			return lang.Shape{}, fail("the shape %s: %v", when, err)
+		}
+		return s, nil
+	}
+	before, err := shape("before", r.Before)
+	if err != nil {
+		return err
+	}
+	after, err := shape("after", append(slices.Clone(r.Before), r.Step))
+	if err != nil {
+		return err
+	}
+	got := corpus.Layout("kept")
+	for name, f := range after.Funcs {
+		if g, ok := before.Funcs[name]; ok && g.Body == f.Body && g.Layout != f.Layout {
+			got = "moved"
+		}
+	}
+	if got != r.Layout {
+		return fail("layout: %s, want %s", got, r.Layout)
+	}
+	return nil
+}
