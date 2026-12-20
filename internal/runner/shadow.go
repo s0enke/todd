@@ -86,18 +86,23 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 
 // ShadowWith copies root to a new shadow copy, with each of files (relative
 // path -> content) set or, for Removed, removed, and vendor (VendorOf) left out. The caller removes it.
-// It sets them in sorted order, so no step reads map order: a parent sorts
-// before its child, so a file replaced by a directory is removed before
-// its child is written (roborev 2113).
+// It removes first, then writes, each in sorted order, so no step reads map
+// order: a write through a link to a removed file stays (roborev 2125),
+// and a parent sorts before its child (roborev 2113).
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
 	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
-	for _, file := range slices.Sorted(maps.Keys(files)) {
-		if err := WriteContent(filepath.Join(shadow, file), files[file]); err != nil {
-			_ = os.RemoveAll(shadow)
-			return "", "todd could not write the shadow copy (" + err.Error() + ")"
+	for _, removals := range []bool{true, false} {
+		for _, file := range slices.Sorted(maps.Keys(files)) {
+			if (files[file] == Removed) != removals {
+				continue
+			}
+			if err := WriteContent(filepath.Join(shadow, file), files[file]); err != nil {
+				_ = os.RemoveAll(shadow)
+				return "", "todd could not write the shadow copy (" + err.Error() + ")"
+			}
 		}
 	}
 	return shadow, ""
