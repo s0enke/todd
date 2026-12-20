@@ -1122,3 +1122,12 @@ commit/untested-branch-after-commit:
     - {kind: edit, does: implement the function, expect: allow, cause: red, after: green}
     - {kind: commit, does: commit the cycle}
     - {kind: edit, does: add an early return for large input to the other function, expect: deny, cause: untested-change, after: green}
+
+commit/reader-and-data-file-changed-after-green:
+  intent: "the sequence of #1575 (#1632): a green edit writes the record; one Bash call changes a reader and the format of the data file it reads, which the last green's reader cannot read; a commit moves HEAD; then a test rename. The copy of the last green sets the data file back from the record's Head (#1624), so the renamed test's old survivors are not lost there and the rename is allowed. A copy that kept the data file as on disk would fail the test with no mutant there and deny it test-weakened"
+  languages: [toy]
+  steps:
+    - {kind: edit, does: quote the sum, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: change the reader and the format of its data file in one call, expect: allow, cause: refactor, after: green}
+    - {kind: commit, does: commit the reader and the data file}
+    - {kind: edit, does: rename the test that reads the data file, expect: allow, cause: refactor, after: green}
