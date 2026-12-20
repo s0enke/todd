@@ -56,6 +56,7 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 - gopls v0.24 has no action that adds a parameter. Way around: `rf inject`.
 - `rf 'mv F T.M'` makes a method only when the first argument of `F` has type `T`. Way around: the recipe "Give a method the body of a function" (wrapper, then `refactor.inline.call`).
 - `rf inject` was run on one function. Not tried: a method that implements an interface. There the value must be a struct field. Way around (inferred): add the field in a guarded edit and pass the value in where the struct is built.
+- rf breaks a one-line import (`import "x"`) when it adds an import to that file: the file no longer parses ("expected declaration", measured in `rf inject`, #1666). Way around: put the import in the block form (`import ( "x" )`) in a guarded edit first.
 - An extracted function has no doc comment. The first file that rf moves keeps the old package comment. Way around: a guarded edit writes both.
 
 ## What the tools do not give

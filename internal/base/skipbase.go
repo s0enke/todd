@@ -1,6 +1,8 @@
 package base
 
-import "github.com/s0enke/todd/internal/covcache"
+import (
+	"github.com/s0enke/todd/internal/covcache"
+)
 
 // The skip base lives beside the record (#606): the tree before the first
 // step since the last full check that ended at its dirty run.
