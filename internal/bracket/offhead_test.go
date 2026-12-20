@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // OffHead names the files whose content on disk differs from HEAD, staged
@@ -18,14 +20,14 @@ func TestOffHeadNamesTheFilesGitCanPutBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := OffHead(root), []string{"a.go", "d/c.go", "e"}; !slices.Equal(got, want) {
+	if got, want := git.OffHead(root), []string{"a.go", "d/c.go", "e"}; !slices.Equal(got, want) {
 		t.Errorf("OffHead = %q, want %q", got, want)
 	}
 }
 
 // No repo, no files to put back.
 func TestOffHeadOutsideARepoNamesNone(t *testing.T) {
-	if got := OffHead(t.TempDir()); len(got) != 0 {
+	if got := git.OffHead(t.TempDir()); len(got) != 0 {
 		t.Errorf("OffHead = %q, want none", got)
 	}
 }

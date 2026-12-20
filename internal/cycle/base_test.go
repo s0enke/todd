@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A checkpoint's base must be a tree-ish git knows in the project (#276).
@@ -16,7 +18,7 @@ func TestKnownBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	for base, want := range map[string]bool{strings.TrimSpace(string(head)): true, "nope": false} {
-		if got := KnownBase(root, base); got != want {
+		if got := git.KnownBase(root, base); got != want {
 			t.Errorf("%s: got %v, want %v", base, got, want)
 		}
 	}
@@ -26,16 +28,16 @@ func TestKnownBase(t *testing.T) {
 // folder (#287); git failing tells no difference.
 func TestLockDiffers(t *testing.T) {
 	root := committed(t, map[string]string{"composer.lock": "a\n"})
-	if LockDiffers(root, "HEAD", "composer.lock") {
+	if git.LockDiffers(root, "HEAD", "composer.lock") {
 		t.Error("unchanged: got differs")
 	}
-	if LockDiffers(root, "nope", "composer.lock") {
+	if git.LockDiffers(root, "nope", "composer.lock") {
 		t.Error("a base git does not know: got differs")
 	}
 	if err := os.WriteFile(filepath.Join(root, "composer.lock"), []byte("b\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !LockDiffers(root, "HEAD", "composer.lock") {
+	if !git.LockDiffers(root, "HEAD", "composer.lock") {
 		t.Error("changed: got no difference")
 	}
 }

@@ -3,6 +3,8 @@ package bracket
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // AtHead compares the bytes (roborev 1774): a filter in .gitattributes that
@@ -22,7 +24,7 @@ func TestAtHeadComparesTheRawBytes(t *testing.T) {
 		{"the repo top's file", filepath.Join(nested, "p"), "package top\n", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := AtHead(c.root, "a.go", []byte(c.content)); got != c.want {
+			if got := git.AtHead(c.root, "a.go", []byte(c.content)); got != c.want {
 				t.Errorf("AtHead = %v, want %v", got, c.want)
 			}
 		})

@@ -2,6 +2,8 @@ package bracket
 
 import (
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // AtHead asks git whether content is a file's content in HEAD (#1575): the
@@ -31,7 +33,7 @@ func TestAtHeadComparesWithHeadByGit(t *testing.T) {
 		{"no repo", t.TempDir(), "a.go", head, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := AtHead(c.root, c.file, []byte(c.content)); got != c.want {
+			if got := git.AtHead(c.root, c.file, []byte(c.content)); got != c.want {
 				t.Errorf("AtHead = %v, want %v", got, c.want)
 			}
 		})
@@ -43,7 +45,7 @@ func TestAtHeadWithoutGitIsNotEqual(t *testing.T) {
 	root := repo(t, map[string]string{"a.go": "package a\n"})
 	t.Setenv("PATH", "")
 
-	if AtHead(root, "a.go", []byte("package a\n")) {
+	if git.AtHead(root, "a.go", []byte("package a\n")) {
 		t.Error("AtHead = true without git, want false")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // AtHead and cycle.Rev.File read the same blob, and differ on a path that
@@ -16,7 +17,7 @@ func TestAtHeadOfADirAtHeadIsNotItsListing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if AtHead(root, "d", listing) {
+	if git.AtHead(root, "d", listing) {
 		t.Errorf("AtHead = true for the listing %q of a dir, want false", listing)
 	}
 }
