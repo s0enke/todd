@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -36,7 +37,7 @@ func (funcsDiffTool) TestsDiffMutationOf(dir string, funcs, tests []string, limi
 // shards of the functions split the diff. The whole package (nil funcs, a
 // change outside any function) stays the whole diff.
 func TestDiffingNarrowsToFuncs(t *testing.T) {
-	root := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
 	l, _ := Diffing(funcsDiffTool{}, root, Rev("HEAD"), map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"})
 	for _, funcs := range [][]string{{"Add", "Sub"}, nil} {
 		argv, report := l.Mutation("calc", funcs)

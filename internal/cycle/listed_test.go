@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // Listed is Changed that says whether git could list them (#562, roborev
@@ -15,7 +17,7 @@ func TestRevListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := committed(t, map[string]string{"calc.toy": "a\n"})
+	dir := fixture.Committed(t, map[string]string{"calc.toy": "a\n"})
 	if err := os.WriteFile(filepath.Join(dir, "calc.toy"), []byte("b\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

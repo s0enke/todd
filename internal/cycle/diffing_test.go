@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -30,7 +31,7 @@ func (d diffTool) TestsDiffMutation(dir string, _ []string, _ time.Duration) ([]
 // `git diff HEAD` is the cycle's change (#361, ADR 0010). The repo is gone
 // when the run ends, and the run keeps the tool's exit code.
 func TestDiffingRunsTheToolAgainstHead(t *testing.T) {
-	root := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n", "calc/sub.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n", "calc/sub.go": "package calc\n"})
 	tool := diffTool{argv: []string{"sh", "-c", "git diff --name-only HEAD > seen; exit 3"}}
 
 	l, files := Diffing(tool, root, Rev("HEAD"), map[string]string{
@@ -66,7 +67,7 @@ func TestDiffingRunsTheToolAgainstHead(t *testing.T) {
 
 // An adapter without a diff mode keeps its mutation run and the files.
 func TestDiffingLeavesOtherAdaptersAlone(t *testing.T) {
-	root := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
 	files := map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"}
 	var plain lang.Language
 
