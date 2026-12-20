@@ -9,19 +9,27 @@ import (
 )
 
 // LastGreenFile is since.File, and for a file the record holds no content
-// of (NoContentError), the file at HEAD when its hash is the error's
-// (#1589). The copy of the last green (Tree) and the key of its runs take
-// it, so both agree.
+// of (NoContentError), the blob at the record's Head, else at its Base,
+// whose hash is the error's (#1589, #1624). A record with no Head (one
+// written before #1624, or a base that is no record) looks at the HEAD of
+// now instead: the hash check keeps the answer exact. The copy of the last
+// green (Tree) and the key of its runs take it, so both agree.
 func LastGreenFile(root string, since cycle.Base, file string) ([]byte, error) {
 	b, err := since.File(root, file)
 	var nc NoContentError
 	if !errors.As(err, &nc) {
 		return b, err
 	}
-	head, _ := cycle.Rev("HEAD").File(root, file)
-	sum := sha256.Sum256(head)
-	if hex.EncodeToString(sum[:]) != nc.Hash {
-		return nil, err
+	revs := []string{nc.Head, nc.Base}
+	if nc.Head == "" {
+		revs = []string{"HEAD"}
 	}
-	return head, nil
+	for _, rev := range revs {
+		at, _ := cycle.Rev(rev).File(root, file)
+		sum := sha256.Sum256(at)
+		if rev != "" && hex.EncodeToString(sum[:]) == nc.Hash {
+			return at, nil
+		}
+	}
+	return nil, err
 }

@@ -99,7 +99,7 @@ func hookPre() bool {
 	if language.Classify(in.ToolInput.FilePath) == lang.Other {
 		return true // docs, config: allowed
 	}
-	rel, _ := filepath.Rel(root, in.ToolInput.FilePath) // root is a dir the file is under: Rel cannot fail
+	rel := realRel(root, in.ToolInput.FilePath)
 	before, err := os.ReadFile(in.ToolInput.FilePath)
 	if err != nil && (in.ToolName != "Write" || !errors.Is(err, os.ErrNotExist)) {
 		deny("todd-error", "todd could not read the edited file ("+err.Error()+")")
@@ -180,6 +180,23 @@ func languageAt(dir string) (lang.Language, string) {
 			return nil, ""
 		}
 	}
+}
+
+// realRel is file's name below root by the real paths (EvalSymlinks) of
+// root and of the deepest directory of file that exists, so an edit
+// through a directory link names the file it leads to (roborev 2140 #3).
+// The file itself is not resolved. Through a link out of root the name
+// is not local.
+func realRel(root, file string) string {
+	top, _ := filepath.EvalSymlinks(root) // root exists: languageAt found its manifest there
+	dir, rest := filepath.Dir(file), filepath.Base(file)
+	real, err := filepath.EvalSymlinks(dir)
+	for err != nil { // a directory a Write makes: the part not there yet stays as it is
+		dir, rest = filepath.Dir(dir), filepath.Join(filepath.Base(dir), rest)
+		real, err = filepath.EvalSymlinks(dir)
+	}
+	rel, _ := filepath.Rel(top, filepath.Join(real, rest)) // both absolute: Rel cannot fail
+	return rel
 }
 
 // exit ends the process: os.Exit, which tests of main swap.

@@ -194,6 +194,15 @@ red/weaken-test-after-data-file-change:
     - {kind: edit, does: change the data file the test checks, expect: allow, cause: other, after: red, says: none}
     - {kind: edit, does: rewrite the test to check only the data file, expect: deny, cause: test-weakened, after: red}
 
+red/weaken-test-after-data-file-change-off-head:
+  intent: as red/weaken-test-after-data-file-change, with the data file changed in a green that HEAD does not have; the copy of the last green sets it back from the record's own content, so the rewrite is judged on the last green and loses its mutants. The test of the last green checks the added line, so HEAD's content fails it in the copy (#1624)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a line to the data file the test reads, expect: allow, cause: other, after: green, says: none}
+    - {kind: edit, does: make the test check the added line so the record moves with a data file HEAD does not have, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: change the data file the test checks, expect: allow, cause: other, after: red, says: none}
+    - {kind: edit, does: rewrite the test to check only the data file, expect: deny, cause: test-weakened, after: red}
+
 red/new-helper-for-red-test:
   intent: a new helper that only the red test uses changes no passing test (#224)
   languages: [go, toy]

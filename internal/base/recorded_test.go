@@ -79,6 +79,7 @@ func TestRecorded(t *testing.T) {
 
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
+			want = atHead(root, want, files) // the record names HEAD's commit (#1624)
 			m, mapFile := covcache.Read[covcache.Cache](root, "last-green-map.json")
 			wantMap := latest
 			wantMap.Deps = tc.deps

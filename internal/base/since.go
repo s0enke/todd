@@ -29,7 +29,8 @@ func Since(root, rev string) cycle.Base {
 
 // Of is the base a check of the project at root finds its changes against:
 // its record or, without one, T0, the tree of the first check, saved beside
-// it (Q86, #560).
+// it (Q86, #560). T0 names HEAD's commit and keeps what HEAD does not have,
+// as a record does (atHead, #1624).
 func Of(l Classifier, root string) cycle.Base {
 	if r, ok := Load(root); ok {
 		return r
@@ -37,7 +38,9 @@ func Of(l Classifier, root string) cycle.Base {
 	if t0, ok := covcache.Read[Record](root, t0File); ok {
 		return t0
 	}
-	t0, _ := Next(l, Record{}, onDisk(root, vendorOf(l)...), Step{})
+	files := onDisk(root, vendorOf(l)...)
+	t0, _ := Next(l, Record{}, files, Step{})
+	t0 = atHead(root, t0, files)
 	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
 	return t0
 }
@@ -59,18 +62,38 @@ func For(l Classifier, root string, c runner.Config) cycle.Base {
 }
 
 // File is file's content at the last green; fs.ErrNotExist if the last
-// green had no such file, ErrNoContent if it was no production or test
-// file there.
-func (r Record) File(_, file string) ([]byte, error) {
+// green had no such file, ErrNoContent if the record keeps only its hash
+// (a file that is no code whose content HEAD has, or that atHead does not
+// keep), and bare ErrNoContent for content atHead kept (OffHead) of a file
+// that root reaches through a link now: the copy would write it through
+// the link (roborev 2122). #1534 owns the lasting rule at the writer.
+// Known limit: the mark is by hash, so content that a code file of the
+// green holds too is given through a link, as on main (roborev 2131 #2).
+func (r Record) File(root, file string) ([]byte, error) {
 	hash, had := r.Files[filepath.ToSlash(file)]
 	content, ok := r.Contents[hash]
 	if !had {
 		return nil, fs.ErrNotExist
 	}
 	if !ok {
-		return nil, NoContentError{Hash: hash}
+		return nil, NoContentError{Hash: hash, Head: r.Head, Base: r.Base}
+	}
+	if slices.Contains(r.OffHead, hash) && throughLink(root, file) {
+		return nil, ErrNoContent
 	}
 	return []byte(content), nil
+}
+
+// throughLink says whether root reaches file through a link: the file or a
+// directory on its path below root is one, whether or not its target is
+// there. A missing part below a link is found at the link.
+func throughLink(root, file string) bool {
+	for at := filepath.Clean(file); at != "."; at = filepath.Dir(at) {
+		if fi, err := os.Lstat(filepath.Join(root, at)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrNoContent is Record.File's error for a file the last green had that
@@ -78,9 +101,10 @@ func (r Record) File(_, file string) ([]byte, error) {
 var ErrNoContent = errors.New("the record of the last green holds no content of the file")
 
 // NoContentError is ErrNoContent with the file's hash at the last green,
-// so a caller with only a cycle.Base can compare a file to it (#1589).
+// so a caller with only a cycle.Base can compare a file to it (#1589), and
+// the record's Head and Base, the commits to look in (#1624).
 type NoContentError struct {
-	Hash string
+	Hash, Head, Base string
 }
 
 func (e NoContentError) Error() string { return ErrNoContent.Error() }

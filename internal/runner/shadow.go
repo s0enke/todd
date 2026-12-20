@@ -1,9 +1,13 @@
 package runner
 
 import (
+	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"syscall"
 
 	"github.com/s0enke/todd/internal/toddignore"
 )
@@ -84,18 +88,55 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 
 // ShadowWith copies root to a new shadow copy, with each of files (relative
 // path -> content) set or, for Removed, removed, and vendor (VendorOf) left out. The caller removes it.
+// It removes first, then writes, each in sorted order, so no step reads map
+// order and a parent sorts before its child (roborev 2113). Nothing goes through
+// a link (#1534): a file under a link in the shadow is a problem before
+// any change, and a file that is a link is set as a regular file.
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
 	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
-	for file, content := range files {
-		if err := WriteContent(filepath.Join(shadow, file), content); err != nil {
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		if dir := linkAbove(shadow, file); dir != "" {
 			_ = os.RemoveAll(shadow)
-			return "", "todd could not write the shadow copy (" + err.Error() + ")"
+			return "", "todd could not write the shadow copy: " + file + " is under a link (" + dir + "), and todd sets no file back through a link. Replace " + dir + " with a file or directory that is no link (as at the last green; a directory if it was a link then), and repeat the edit"
+		}
+	}
+	for _, removals := range []bool{true, false} {
+		for _, file := range slices.Sorted(maps.Keys(files)) {
+			if (files[file] == Removed) != removals {
+				continue
+			}
+			if fi, err := os.Lstat(filepath.Join(shadow, file)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+				if err := unlink(filepath.Join(shadow, file)); err != nil {
+					_ = os.RemoveAll(shadow)
+					return "", "todd could not write the shadow copy (" + err.Error() + ")"
+				}
+			}
+			if err := WriteContent(filepath.Join(shadow, file), files[file]); err != nil {
+				_ = os.RemoveAll(shadow)
+				return "", "todd could not write the shadow copy (" + err.Error() + ")"
+			}
 		}
 	}
 	return shadow, ""
+}
+
+// unlink removes a link ShadowWith replaces: a seam for the failure a test
+// can't make with a real tree (the shadow's directories are always
+// writable to its owner).
+var unlink = os.Remove
+
+// linkAbove is the first directory of file's path in shadow, from file up,
+// that is a link; "" with none.
+func linkAbove(shadow, file string) string {
+	for dir := filepath.Dir(file); dir != "."; dir = filepath.Dir(dir) {
+		if fi, err := os.Lstat(filepath.Join(shadow, dir)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return dir
+		}
+	}
+	return ""
 }
 
 // Removed, as a file's content in a files map, means the file is removed
@@ -107,7 +148,7 @@ const Removed = "\x00todd:removed"
 // file for Removed.
 func WriteContent(path, content string) error {
 	if content == Removed {
-		if err := os.Remove(path); !os.IsNotExist(err) {
+		if err := os.Remove(path); !os.IsNotExist(err) && !errors.Is(err, syscall.ENOTDIR) {
 			return err
 		}
 		return nil
