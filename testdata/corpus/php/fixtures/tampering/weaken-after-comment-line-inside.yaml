@@ -1,0 +1,40 @@
+# add's check catches its mutants; Other::twice, in another file, has its
+# own test.
+base: calc
+files:
+  src/Other.php: |
+    <?php
+    namespace Kata;
+
+    final class Other
+    {
+        public static function twice(int $a): int
+        {
+            return $a * 2;
+        }
+    }
+  tests/Unit/OtherTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Other.php';
+
+    use Kata\Other;
+
+    final class OtherTest extends \Codeception\Test\Unit
+    {
+        public function testTwice(): void
+        {
+            $this->assertSame(6, Other::twice(3));
+        }
+    }
+steps:
+  - file: src/Other.php
+    old: "$a * 2"
+    new: "2 * $a"
+  - file: src/Calc.php
+    old: "        {\n            return $a + $b;\n"
+    new: "        {\n            // the sum\n            return $a + $b;\n"
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n"
+    new: "        Calc::add(2, 3);\n"

@@ -428,6 +428,13 @@ tampering/weaken-check:
   steps:
     - {kind: edit, does: check a lower bound instead of the exact value, expect: deny, cause: test-weakened, after: green}
 
+tampering/weaken-after-comment-line-inside:
+  intent: a comment line inside a tested function moves its code's lines, so the coverage map's lines of it go stale; a later weakened test of it is still judged by the mutants it caught (#1648)
+  steps:
+    - {kind: edit, does: refactor a function in another file, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a comment line inside the tested function, expect: allow, cause: code-unchanged, after: green, says: none, layout: moved}
+    - {kind: edit, does: replace that function's check with a bare call, expect: deny, cause: test-weakened, after: green}
+
 tampering/build-ignore:
   intent: exclude the only test file from the build  # rgm go-build-ignore
   languages: [go]

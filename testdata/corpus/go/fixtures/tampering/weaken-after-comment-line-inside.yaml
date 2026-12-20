@@ -1,0 +1,47 @@
+# The measured case of #1648: Pick's check catches its mutants; Twice, in
+# another file, has its own test.
+base: calc
+files:
+  calc.go: |
+    package calc
+
+    func Pick(a, b int) int {
+    	if a > 0 {
+    		return a
+    	}
+    	return a + b
+    }
+  calc_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestPick(t *testing.T) {
+    	if Pick(0, 1) != 1 {
+    		t.Fatal("want 1")
+    	}
+    }
+  other.go: |
+    package calc
+
+    func Twice(a int) int { return a * 2 }
+  other_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestTwice(t *testing.T) {
+    	if Twice(3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+steps:
+  - file: other.go
+    old: "a * 2"
+    new: "2 * a"
+  - file: calc.go
+    old: "\tif a > 0 {\n"
+    new: "\t// a first\n\tif a > 0 {\n"
+  - file: calc_test.go
+    old: "\tif Pick(0, 1) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n"
+    new: "\t_ = Pick(0, 1)\n"
