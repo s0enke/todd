@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/parsing"
 )
@@ -22,7 +23,10 @@ func shaper(t *testing.T) lang.Language {
 	if err := os.Symlink("/opt/todd-php/vendor", dir+"/vendor"); err != nil {
 		t.Fatal(err)
 	}
-	return parsing.Wrap(New(dir), dir, func(stdin []byte, argv []string) ([]byte, error) {
+	return parsing.Wrap(func() PHP {
+		out := git.Ignored(dir)
+		return NewOf(out)
+	}(), dir, func(stdin []byte, argv []string) ([]byte, error) {
 		cmd := exec.Command(argv[0], argv[1:]...)
 		cmd.Dir, cmd.Stdin = dir, bytes.NewReader(stdin)
 		return cmd.Output()

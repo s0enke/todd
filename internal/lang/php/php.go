@@ -2,16 +2,15 @@
 package php
 
 import (
+	_ "embed"
 	"archive/tar"
 	"bytes"
 	"cmp"
-	_ "embed"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"io"
 	"maps"
-	"os/exec"
 	"path"
 	"regexp"
 	"slices"
@@ -52,11 +51,7 @@ func (PHP) Fingerprint() []string {
 	return []string{"sh", "-c", "php -v && php -m"}
 }
 
-// New is the adapter for the project at root. Git is the oracle for what is
-// no code of the project (vendor/, caches): no git, no repository, no
-// ignored paths. ponytail: a todd.yaml override comes with #13.
-func New(root string) PHP {
-	out, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
+func NewOf(out []byte) PHP {
 	return PHP{ignored: strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })}
 }
 

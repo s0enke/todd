@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -69,7 +70,10 @@ func TestClassifyIgnored(t *testing.T) {
 	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
-	l := New(dir)
+	l := func() PHP {
+		out := git.Ignored(dir)
+		return NewOf(out)
+	}()
 	for path, want := range map[string]lang.Kind{
 		"vendor/a/B.php":    lang.Other,
 		"var/cache/C.php":   lang.Other,

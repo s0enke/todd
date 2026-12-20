@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -163,7 +164,10 @@ var languages = []struct {
 	{"go.mod", func(string) lang.Language { return golang.Go{} }},
 	{"toy.mod", func(string) lang.Language { return toy.Toy{} }},
 	{"composer.json", func(root string) lang.Language {
-		p := php.New(root)
+		p := func() php.PHP {
+			out := git.Ignored(root)
+			return php.NewOf(out)
+		}()
 		p.Suites = os.Getenv("TODD_PHP_SUITES")
 		return p
 	}},
