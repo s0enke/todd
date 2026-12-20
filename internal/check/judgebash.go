@@ -7,9 +7,11 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Bash is the bracket's judgment of a Bash call (#1468, #1545).
@@ -23,7 +25,7 @@ type Bash struct {
 // JudgeBash judges Bash call id of the project in language l, from its
 // snapshot in store s, with config cfg. A call that changed code writes
 // one metrics line.
-func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
+func JudgeBash(l lang.Language, cfg runner.Config, s git.Store, id string) Bash {
 	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)
@@ -45,7 +47,7 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 		cause, reason, err = treeVerdict(b.Verdict)
 		return cause, reason, errors.Join(baseErr, err)
 	}
-	write := func(ch bracket.Change) string {
+	write := func(ch vcs.Change) string {
 		b.Route = "write"
 		// The check's metrics lines go to the user too, as an Edit's do.
 		logFile, err := os.CreateTemp("", "todd-log-")

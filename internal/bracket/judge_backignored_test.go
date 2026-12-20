@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/gittest"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // A code file the last green does not hold (one .toddignore hides, which
@@ -13,7 +14,7 @@ import (
 // back as before, though nothing listed differs (#1493, roborev 1486).
 func TestJudgeTreePutsBackACallToAFileTheLastGreenLacks(t *testing.T) {
 	last := record{files: map[string]string{"a_test.go": "green"}}
-	hidden := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "research/x.go", Status: Modified}}}
+	hidden := vcs.Call{Before: "t1", After: "t2", Changes: []vcs.Change{{Path: "research/x.go", Status: vcs.Modified}}}
 	check := &treeCheck{}
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "research"), 0o755); err != nil {

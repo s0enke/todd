@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/gittest"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // A call is back only when every path it changed is: one that differs
@@ -13,7 +14,7 @@ import (
 // (#1493).
 func TestJudgeTreeChecksACallWhoseFirstPathDiffers(t *testing.T) {
 	last := record{files: map[string]string{"a_test.go": "green", "calc.go": "green"}}
-	edits := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "calc.go", Status: Modified}, {Path: "a_test.go", Status: Modified}}}
+	edits := vcs.Call{Before: "t1", After: "t2", Changes: []vcs.Change{{Path: "calc.go", Status: vcs.Modified}, {Path: "a_test.go", Status: vcs.Modified}}}
 	root := t.TempDir()
 	for path, content := range map[string]string{"calc.go": "new", "a_test.go": "green"} {
 		if err := os.WriteFile(filepath.Join(root, path), []byte(content), 0o644); err != nil {

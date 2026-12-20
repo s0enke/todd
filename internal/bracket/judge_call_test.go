@@ -6,16 +6,17 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/gittest"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // writeRoute is a fake Write route: it records the changes it was asked
 // to judge and answers reason.
 type writeRoute struct {
 	reason string
-	calls  []Change
+	calls  []vcs.Change
 }
 
-func (w *writeRoute) write(ch Change) string {
+func (w *writeRoute) write(ch vcs.Change) string {
 	w.calls = append(w.calls, ch)
 	return w.reason
 }
@@ -26,11 +27,11 @@ func (w *writeRoute) write(ch Change) string {
 func TestJudgeCallJudgesOneCodeFileAsAWrite(t *testing.T) {
 	red := record{files: map[string]string{"a_test.go": "green"}, changed: []string{"a.go"}}
 	for name, last := range map[string]Green{"red": red, "no last green": nil} {
-		for _, status := range []Status{Modified, Added} {
-			ch := Change{Path: "a_test.go", Status: status}
+		for _, status := range []vcs.Status{vcs.Modified, vcs.Added} {
+			ch := vcs.Change{Path: "a_test.go", Status: status}
 			write, check := &writeRoute{reason: "bash-put-back: test-passes"}, &treeCheck{}
 
-			got := JudgeCall(Call{Before: "t1", After: "t2", Changes: []Change{ch}}, last, t.TempDir(), gittest.IsGo, greenTree, write.write, check.check)
+			got := JudgeCall(vcs.Call{Before: "t1", After: "t2", Changes: []vcs.Change{ch}}, last, t.TempDir(), gittest.IsGo, greenTree, write.write, check.check)
 
 			if got != "bash-put-back: test-passes" || len(write.calls) != 1 || write.calls[0] != ch || len(check.calls) != 0 {
 				t.Errorf("%s, %s: JudgeCall = %q after writes %v and %d tree checks; want the route's answer for %v and no tree check", name, status, got, write.calls, len(check.calls), ch)
@@ -70,13 +71,13 @@ func TestJudgeCallKeepsAWriteBackAtTheLastGreen(t *testing.T) {
 func TestJudgeCallJudgesOtherCallsAsATree(t *testing.T) {
 	last := record{files: map[string]string{"a_test.go": "green", "a.go": "green"}}
 	before := tree(map[string]string{"a_test.go": "green", "a.go": "green"})
-	for name, changes := range map[string][]Change{
-		"two":     {{Path: "a_test.go", Status: Modified}, {Path: "a.go", Status: Modified}},
-		"deleted": {{Path: "a.go", Status: Deleted}},
+	for name, changes := range map[string][]vcs.Change{
+		"two":     {{Path: "a_test.go", Status: vcs.Modified}, {Path: "a.go", Status: vcs.Modified}},
+		"deleted": {{Path: "a.go", Status: vcs.Deleted}},
 	} {
 		write, check := &writeRoute{reason: "bash-put-back: red"}, &treeCheck{cause: "test-weakened", reason: "lost"}
 
-		got := JudgeCall(Call{Before: "t1", After: "t2", Changes: changes}, last, t.TempDir(), gittest.IsGo, before, write.write, check.check)
+		got := JudgeCall(vcs.Call{Before: "t1", After: "t2", Changes: changes}, last, t.TempDir(), gittest.IsGo, before, write.write, check.check)
 
 		if cause(got) != "bash-put-back" || len(write.calls) != 0 || len(check.calls) != 1 {
 			t.Errorf("%s: JudgeCall = %q after writes %v and %d tree checks; want the tree check's put-back and no write", name, got, write.calls, len(check.calls))

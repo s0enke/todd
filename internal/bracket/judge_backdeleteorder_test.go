@@ -6,14 +6,15 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/gittest"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // A deletion back to the last green does not make up for another path the
 // call changed, before or after it in the call's list (#1493, roborev 1501).
 func TestJudgeTreeChecksADeletionBesideAChangedFile(t *testing.T) {
-	for name, changes := range map[string][]Change{
-		"deletion last":  {{Path: "calc.go", Status: Modified}, {Path: "b_test.go", Status: Deleted}},
-		"deletion first": {{Path: "b_test.go", Status: Deleted}, {Path: "calc.go", Status: Modified}},
+	for name, changes := range map[string][]vcs.Change{
+		"deletion last":  {{Path: "calc.go", Status: vcs.Modified}, {Path: "b_test.go", Status: vcs.Deleted}},
+		"deletion first": {{Path: "b_test.go", Status: vcs.Deleted}, {Path: "calc.go", Status: vcs.Modified}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			last := record{files: map[string]string{"a_test.go": "green", "calc.go": "green"}}
@@ -23,7 +24,7 @@ func TestJudgeTreeChecksADeletionBesideAChangedFile(t *testing.T) {
 			}
 			check := &treeCheck{cause: "over-implemented", reason: "calc.go is untested"}
 
-			got := JudgeTree(Call{Before: "t1", After: "t2", Changes: changes}, last, root, gittest.IsGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red", "calc.go": "green"}), check.check)
+			got := JudgeTree(vcs.Call{Before: "t1", After: "t2", Changes: changes}, last, root, gittest.IsGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red", "calc.go": "green"}), check.check)
 
 			if cause(got) != "bash-put-back" {
 				t.Errorf("JudgeTree = %q, want a put-back: calc.go differs from the last green", got)

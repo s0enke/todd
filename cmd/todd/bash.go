@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"os"
 
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -78,7 +78,7 @@ func bashPost(id, cwd string) bashAnswer {
 
 // judgeBash is bashPost on store s of a project in language, with config
 // cfg; err says s has no place. check.JudgeBash judges the call (#1545).
-func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
+func judgeBash(s git.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
@@ -97,7 +97,7 @@ func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id st
 // bashStore is the bracket of the Go or toy project at cwd, with its store
 // beside the project's cache; ok false elsewhere. err says the store has
 // no place (no cache dir), which the bracket can't do without.
-func bashStore(cwd string) (s bracket.Store, language lang.Language, ok bool, err error) {
+func bashStore(cwd string) (s git.Store, language lang.Language, ok bool, err error) {
 	language, root := languageAt(cwd)
 	switch language.(type) {
 	case golang.Go, toy.Toy:
@@ -105,7 +105,7 @@ func bashStore(cwd string) (s bracket.Store, language lang.Language, ok bool, er
 		return s, nil, false, nil
 	}
 	dir, err := covcache.Path(root, "bracket")
-	return bracket.Store{Root: root, Dir: dir}, language, true, err
+	return git.Store{Root: root, Dir: dir}, language, true, err
 }
 
 // answerPost writes the answer to a post hook: PostToolUse blocks with

@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
+	gitpkg "github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -271,7 +271,7 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 // files end as the catalogue's verdict leaves them.
 func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step, ch corpus.Change) {
 	t.Helper()
-	s := bracket.Store{Root: dir, Dir: t.TempDir()}
+	s := gitpkg.Store{Root: dir, Dir: t.TempDir()}
 	if err := s.Snapshot("step"); err != nil {
 		t.Fatal(err)
 	}

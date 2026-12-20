@@ -7,11 +7,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 var bashWriteFiles = map[string]string{
@@ -21,7 +22,7 @@ var bashWriteFiles = map[string]string{
 
 // bashWriteCall is a green toy project's store and the call that wrote
 // content to file in it, as Bash would, compared.
-func bashWriteCall(t *testing.T, file, content string) (bracket.Store, bracket.Call) {
+func bashWriteCall(t *testing.T, file, content string) (git.Store, vcs.Call) {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -31,7 +32,7 @@ func bashWriteCall(t *testing.T, file, content string) (bracket.Store, bracket.C
 	if err := base.Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	s := bracket.Store{Root: root, Dir: t.TempDir()}
+	s := git.Store{Root: root, Dir: t.TempDir()}
 	if err := s.Snapshot("call"); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestBashWriteOfAnUnreadableCallIsAToddError(t *testing.T) {
 func TestBashWriteOfACallThatIsNoWriteIsAToddError(t *testing.T) {
 	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
 	s, c := bashWriteCall(t, "calc_test.toy", red)
-	c.Changes = append(c.Changes, bracket.Change{Path: "calc.toy", Status: bracket.Modified})
+	c.Changes = append(c.Changes, vcs.Change{Path: "calc.toy", Status: vcs.Modified})
 
 	got := BashWrite(toy.Toy{}, runner.LoadConfig(), s, c)
 

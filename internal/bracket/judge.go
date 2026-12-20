@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Green is the last green tree a call is judged against (todd's record):
@@ -22,7 +24,7 @@ type Green interface {
 // call stays too, unjudged for now (#1468). Any other goes back, also one
 // with no last green (last nil), and one todd can't judge (a todd-error).
 // code says what is code; before reads a file of the tree before the call.
-func Judge(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error)) string {
+func Judge(c vcs.Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error)) string {
 	switch {
 	case len(c.Changes) == 0 || c.RefsMoved:
 		return ""
@@ -46,7 +48,7 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 // red or amber. A check that fails puts it back as a todd-error. A call
 // after which no code file differs from last stays unchecked: that tree
 // was judged green already (#1493).
-func JudgeTree(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), check func(before, after string) (cause, reason string, err error)) string {
+func JudgeTree(c vcs.Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), check func(before, after string) (cause, reason string, err error)) string {
 	if backToLastGreen(c, last, root, code) {
 		return ""
 	}
@@ -68,7 +70,7 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 // JudgeCall is JudgeTree with write judging a call that adds or changes
 // exactly one code file (#1545), as a Write of it, on any tree: its answer
 // is write's. A call that moved a ref or is back at last stays unjudged.
-func JudgeCall(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), write func(Change) string, check func(before, after string) (cause, reason string, err error)) string {
+func JudgeCall(c vcs.Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), write func(vcs.Change) string, check func(before, after string) (cause, reason string, err error)) string {
 	ch, ok := c.Write()
 	switch {
 	case !ok:
@@ -82,7 +84,7 @@ func JudgeCall(c Call, last Green, root string, code func(path string) bool, bef
 // backToLastGreen says whether no code file differs from last after call
 // c (#1493): every path it changed is on disk as last holds it, a deleted
 // one missing on both, and no other code file differs.
-func backToLastGreen(c Call, last Green, root string, code func(path string) bool) bool {
+func backToLastGreen(c vcs.Call, last Green, root string, code func(path string) bool) bool {
 	back := last != nil
 	if back {
 		for _, path := range last.Changed(root) {
@@ -92,7 +94,7 @@ func backToLastGreen(c Call, last Green, root string, code func(path string) boo
 			green, err := last.File(root, ch.Path)
 			path := filepath.Join(root, filepath.FromSlash(ch.Path))
 			info, statErr := os.Lstat(path) // no link followed, no FIFO read
-			if ch.Status == Deleted {
+			if ch.Status == vcs.Deleted {
 				back = back && errors.Is(err, fs.ErrNotExist) && errors.Is(statErr, fs.ErrNotExist)
 				continue
 			}
@@ -109,7 +111,7 @@ func backToLastGreen(c Call, last Green, root string, code func(path string) boo
 // A file the call did not change is on disk now as it was; one it changed
 // is read from the tree before. A file missing on one side reads as empty,
 // as the record counts it; any other failed read is an error.
-func greenBefore(c Call, last Green, root string, code func(string) bool, before func(string) ([]byte, error)) (bool, error) {
+func greenBefore(c vcs.Call, last Green, root string, code func(string) bool, before func(string) ([]byte, error)) (bool, error) {
 	called := map[string]bool{}
 	for _, ch := range c.Changes {
 		called[ch.Path] = true
@@ -139,7 +141,7 @@ func unlessMissing(err error) error {
 }
 
 // putBack is the reason c's code changes went back: their paths, and why.
-func putBack(c Call, why string) string {
+func putBack(c vcs.Call, why string) string {
 	var paths []string
 	for _, ch := range c.Changes {
 		paths = append(paths, ch.Path)

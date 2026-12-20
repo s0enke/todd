@@ -6,10 +6,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // BashWrite judges Bash call c of store s, which added or changed one
@@ -17,7 +18,7 @@ import (
 // its content before the call, Check judges the call's content, and an
 // allow brings the content back. A deny leaves it put back. A failure,
 // or a call that is no such Write, is a todd-error and goes back.
-func BashWrite(l lang.Language, cfg runner.Config, s bracket.Store, c bracket.Call) judge.Verdict {
+func BashWrite(l lang.Language, cfg runner.Config, s git.Store, c vcs.Call) judge.Verdict {
 	ch, ok := c.Write()
 	if !ok { // its other files would go unjudged
 		return judge.Denied("todd-error", errors.Join(errors.New("todd judges as a Write only a Bash call that adds or changes one code file: put back"), s.PutBack(c)).Error())
