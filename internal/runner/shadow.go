@@ -89,8 +89,7 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 // ShadowWith copies root to a new shadow copy, with each of files (relative
 // path -> content) set or, for Removed, removed, and vendor (VendorOf) left out. The caller removes it.
 // It removes first, then writes, each in sorted order, so no step reads map
-// order: a write through a link to a removed file stays (roborev 2125),
-// and a parent sorts before its child (roborev 2113). Nothing goes through
+// order and a parent sorts before its child (roborev 2113). Nothing goes through
 // a link (#1534): a file under a link in the shadow is a problem before
 // any change, and a file that is a link is set as a regular file.
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
@@ -110,7 +109,10 @@ func ShadowWith(root string, files map[string]string, vendor ...string) (shadow,
 				continue
 			}
 			if fi, err := os.Lstat(filepath.Join(shadow, file)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
-				_ = os.Remove(filepath.Join(shadow, file)) // a failure fails the write right after
+				if err := unlink(filepath.Join(shadow, file)); err != nil {
+					_ = os.RemoveAll(shadow)
+					return "", "todd could not write the shadow copy (" + err.Error() + ")"
+				}
 			}
 			if err := WriteContent(filepath.Join(shadow, file), files[file]); err != nil {
 				_ = os.RemoveAll(shadow)
@@ -120,6 +122,11 @@ func ShadowWith(root string, files map[string]string, vendor ...string) (shadow,
 	}
 	return shadow, ""
 }
+
+// unlink removes a link ShadowWith replaces: a seam for the failure a test
+// can't make with a real tree (the shadow's directories are always
+// writable to its owner).
+var unlink = os.Remove
 
 // linkAbove is the first directory of file's path in shadow, from file up,
 // that is a link; "" with none.
