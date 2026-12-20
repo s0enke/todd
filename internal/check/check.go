@@ -66,7 +66,7 @@ func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
 // .toddignore hides, keeps the deny: that guards the guard, also where the
 // deadline deny took its cause's place (roborev 1777).
 func committedOr(l lang.Language, v judge.Verdict, root, file, content string) judge.Verdict {
-	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other || !git.AtHead(root, file, []byte(content)) || toddignoreHides(root, file) {
+	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other || !git.AtHead(root, file, []byte(content)) || git.Hides(root, file) {
 		return v
 	}
 	a := judge.Allow("committed-content")
@@ -86,7 +86,8 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 	// tree as the project names it: in the worktree, HEAD is the base. One it
 	// does not know reads as "", which read-tree refuses.
 	id := git.TreeID(root, tree)
-	if out, err := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput(); err != nil {
+	newVar, newVar1 := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput()
+	if out, err := newVar, newVar1; err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
 	copyIgnored(l, root, dir)
@@ -170,8 +171,10 @@ func baseCopy(l lang.Language, root, rev string) (dir string, done func(), probl
 // the dir of root in it, and done, which removes it and its caches.
 func worktree(root, treeish string) (dir string, done func(), problem string) {
 	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	add := newFunction1(wt, treeish, root)
-	if out, err := add.CombinedOutput(); err != nil {
+	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
+	add.Dir = root
+	newVar, newVar1 := add.CombinedOutput()
+	if out, err := newVar, newVar1; err != nil {
 		_ = os.RemoveAll(wt)
 		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
 	}
@@ -182,12 +185,6 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 		git.WorktreeRemove(root, wt)
 		_ = os.RemoveAll(wt)
 	}, ""
-}
-
-func newFunction1(wt string, treeish string, root string) *exec.Cmd {
-	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
-	add.Dir = root
-	return add
 }
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
@@ -232,18 +229,11 @@ func baseGreen(l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(l, root, c.Base, lang.Production) {
 		rev := c.Base
-		head := newFunction(rev, f, root) // a new file: none
+		head := git.ShowPath(rev, f, root) // a new file: none
 		base[f] = string(head)
 	}
 	s, _ := result.State(l, c, root, base, false)
 	return s.Result == lang.Green
-}
-
-func newFunction(rev string, f string, root string) []byte {
-	show := exec.Command("git", "show", rev+":./"+filepath.ToSlash(f)) // from root, not the repo's top
-	show.Dir = root
-	head, _ := show.Output()
-	return head
 }
 
 // checkRed judges a production edit on a red or amber tree

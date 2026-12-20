@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -77,7 +78,7 @@ func TestToddignoreHides(t *testing.T) {
 		{"build/x.toy", false},  // .gitignore only, not .toddignore
 		{"calc.toy", false},     // listed by neither
 	} {
-		if got := toddignoreHides(root, c.file); got != c.want {
+		if got := git.Hides(root, c.file); got != c.want {
 			t.Errorf("toddignoreHides(%q) = %v, want %v", c.file, got, c.want)
 		}
 	}
@@ -87,7 +88,7 @@ func TestToddignoreHides(t *testing.T) {
 func TestToddignoreHidesNoTempdir(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"})
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
-	if toddignoreHides(root, "newpkg/a.toy") {
+	if git.Hides(root, "newpkg/a.toy") {
 		t.Error("with no temp dir: got hidden, want not hidden")
 	}
 }
@@ -97,7 +98,7 @@ func TestToddignoreHidesCleansUp(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"})
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
-	toddignoreHides(root, "newpkg/a.toy")
+	git.Hides(root, "newpkg/a.toy")
 	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
 		t.Errorf("toddignoreHides left %d temp entries behind", len(entries))
 	}
