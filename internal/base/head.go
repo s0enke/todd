@@ -3,11 +3,11 @@ package base
 import (
 	"bytes"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 )
-
 // maxKept is the largest content of a file that is no code the record
 // keeps (#1624); above it the record keeps only the hash.
 const maxKept = 1 << 20
@@ -29,11 +29,14 @@ func atHead(root string, r Record, files map[string]string) Record {
 			names = append(names, f)
 		}
 	}
+	slices.Sort(names)
 	at := blobs(root, r.Head, names)
 	for _, f := range names {
 		if b, ok := at[f]; !ok || b != files[f] {
 			r.Contents[r.Files[f]] = files[f]
-			r.OffHead = append(r.OffHead, r.Files[f])
+			if !slices.Contains(r.OffHead, r.Files[f]) {
+				r.OffHead = append(r.OffHead, r.Files[f])
+			}
 		}
 	}
 	return r
