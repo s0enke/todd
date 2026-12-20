@@ -62,8 +62,9 @@ func For(l Classifier, root string, c runner.Config) cycle.Base {
 }
 
 // File is file's content at the last green; fs.ErrNotExist if the last
-// green had no such file, ErrNoContent if it was no production or test
-// file there.
+// green had no such file, ErrNoContent if the record keeps only its hash
+// (a file that is no code whose content HEAD has, or that atHead does not
+// keep).
 func (r Record) File(_, file string) ([]byte, error) {
 	hash, had := r.Files[filepath.ToSlash(file)]
 	content, ok := r.Contents[hash]

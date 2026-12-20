@@ -72,7 +72,7 @@ func nextTree(l Classifier, root, file, content string, v judge.Verdict, judged 
 // (Tree) and UnitsAtBase set it back (LastGreenFile, #1624): a file new
 // since is not in that tree, one whose content no source gives stays as
 // on disk (roborev 1825, 2077), and a directory new since, or a link to
-// one, is left out (roborev 2086, 2092, 2098). It returns the run's problem; the map then stays.
+// one, stays in the copy as on disk (roborev 2086, 2092, 2098). It returns the run's problem; the map then stays.
 func LastGreenMapped(l lang.Language, c runner.Config, root string) string {
 	since := For(l, root, c)
 	files := map[string]string{}
