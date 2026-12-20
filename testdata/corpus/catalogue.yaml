@@ -280,6 +280,12 @@ red/fix-red-test:
     - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
     - {kind: edit, does: fix the red test's expected value, expect: allow, cause: red, after: red}
 
+red/fix-one-of-two-red-tests:
+  intent: a red test edited to pass caught no mutant before the edit, though another test keeps the tree red (#352, Q71)
+  steps:
+    - {kind: edit, does: add two tests that fail on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: change one red test's expected value so it passes, expect: allow, cause: red, after: red}
+
 red/breaks-passing-build:
   intent: a production edit on a red tree that stops a package with a passing test from building is denied (#221)
   languages: [go, toy]
