@@ -51,12 +51,13 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $key => $src) {
         continue; // unparsable: absent
     }
     $skeleton = $imports = $funcs = [];
-    // layout is the hash of the line of each token of node, relative to its
-    // first line, as php-parser reads them: no whitespace, no comments, no
-    // columns (#1648).
+    // layout is the hash of each token of node, as its kind and its line
+    // relative to node's first, as php-parser reads them: no whitespace, no
+    // comments, no columns (#1648). With the kind, no token can change line
+    // while each line keeps its count.
     $tokens = $parser->getTokens();
     $layout = fn(Node $node): string => hash('sha256', implode(' ', array_map(
-        fn($t) => $t->line - $node->getStartLine(),
+        fn($t) => $t->id . ':' . ($t->line - $node->getStartLine()),
         array_filter(array_slice($tokens, $node->getStartTokenPos(), $node->getEndTokenPos() - $node->getStartTokenPos() + 1), fn($t) => !$t->isIgnorable()),
     )));
     // shape sorts the statements of a namespace (prefix: its name and "\").

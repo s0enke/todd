@@ -163,9 +163,10 @@ func recvType(e ast.Expr) string {
 	}
 }
 
-// layout is the hash of the line of each token in fn, the source of a
-// function, counted from its first line as 1, as go/scanner reads them:
-// no comments, no columns (#1648).
+// layout is the hash of each token in fn, the source of a function, as
+// its kind and its line counted from fn's first line as 1, as go/scanner
+// reads them: no comments, no columns, no //line directives (#1648). With
+// the kind, no token can change line while each line keeps its count.
 func layout(fn []byte) string {
 	var s scanner.Scanner
 	fset := token.NewFileSet()
@@ -177,7 +178,7 @@ func layout(fn []byte) string {
 		if tok == token.EOF {
 			return hash(lines.Bytes())
 		}
-		lines.WriteString(strconv.Itoa(file.Line(pos)) + " ")
+		lines.WriteString(tok.String() + strconv.Itoa(file.PositionFor(pos, false).Line) + " ")
 	}
 }
 
