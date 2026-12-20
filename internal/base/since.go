@@ -82,11 +82,16 @@ func (r Record) File(root, file string) ([]byte, error) {
 	return []byte(content), nil
 }
 
-// throughLink says whether root reaches file through a link.
+// throughLink says whether root reaches file through a link: the file or a
+// directory on its path below root is one, whether or not its target is
+// there. A missing part below a link is found at the link.
 func throughLink(root, file string) bool {
-	top, _ := filepath.EvalSymlinks(root)
-	at, err := filepath.EvalSymlinks(filepath.Join(root, file))
-	return err == nil && at != filepath.Join(top, file)
+	for at := filepath.Clean(file); at != "."; at = filepath.Dir(at) {
+		if fi, err := os.Lstat(filepath.Join(root, at)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // ErrNoContent is Record.File's error for a file the last green had that
