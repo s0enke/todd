@@ -1,6 +1,9 @@
 package git
 
-import "os"
+import (
+	"os"
+	"path/filepath"
+)
 
 // Adapter is the Git adapter as one value: its methods answer the VCS
 // port's questions (internal/vcs) with git. The Configurator builds it
@@ -17,5 +20,7 @@ func (Adapter) IgnoredBy(root, patterns string) map[string]bool {
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
 	_, _ = f.WriteString(patterns)
-	return IgnoredBy(root, f.Name())
+	_ = f.Close()
+	name, _ := filepath.Abs(f.Name()) // the temp file exists: its path resolves
+	return IgnoredBy(root, name)
 }
