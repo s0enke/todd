@@ -88,16 +88,27 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 // path -> content) set or, for Removed, removed, and vendor (VendorOf) left out. The caller removes it.
 // It removes first, then writes, each in sorted order, so no step reads map
 // order: a write through a link to a removed file stays (roborev 2125),
-// and a parent sorts before its child (roborev 2113).
+// and a parent sorts before its child (roborev 2113). Nothing goes through
+// a link (#1534): a file under a link in the shadow is a problem before
+// any change, and a file that is a link is set as a regular file.
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
 	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		if dir := linkAbove(shadow, file); dir != "" {
+			_ = os.RemoveAll(shadow)
+			return "", "todd could not write the shadow copy: " + file + " is under a link (" + dir + "), and todd sets no file back through a link. Put " + dir + " back as at the last green, or replace it with the directory it points to, and repeat the edit"
+		}
+	}
 	for _, removals := range []bool{true, false} {
 		for _, file := range slices.Sorted(maps.Keys(files)) {
 			if (files[file] == Removed) != removals {
 				continue
+			}
+			if fi, err := os.Lstat(filepath.Join(shadow, file)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+				_ = os.Remove(filepath.Join(shadow, file)) // a failure fails the write right after
 			}
 			if err := WriteContent(filepath.Join(shadow, file), files[file]); err != nil {
 				_ = os.RemoveAll(shadow)
@@ -106,6 +117,17 @@ func ShadowWith(root string, files map[string]string, vendor ...string) (shadow,
 		}
 	}
 	return shadow, ""
+}
+
+// linkAbove is the first directory of file's path in shadow, from file up,
+// that is a link; "" with none.
+func linkAbove(shadow, file string) string {
+	for dir := filepath.Dir(file); dir != "."; dir = filepath.Dir(dir) {
+		if fi, err := os.Lstat(filepath.Join(shadow, dir)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return dir
+		}
+	}
+	return ""
 }
 
 // Removed, as a file's content in a files map, means the file is removed
