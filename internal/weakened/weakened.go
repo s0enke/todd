@@ -19,7 +19,8 @@ import (
 )
 
 // Of: for a test edit after which the tests are red (after), the tests
-// it changed that still pass (touched) and the confirmed lost mutants they
+// it changed that passed before and still pass (touched, #352) and the
+// confirmed lost mutants they
 // caught before that no passing test catches after it (Q71).
 func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
 	touched, _, confirmed, problem = OfLost(l, c, root, file, content, after)
@@ -132,8 +133,11 @@ func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, ch
 	var units []lang.Unit
 	for _, name := range changed {
 		_, kept := now[name]
-		passed := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Test == name && !u.Failed })
-		if passed && (after.Units[lang.UnitID{pkg, name}] || !kept) {
+		// By top-level test: a test the map holds as its data sets (#156)
+		// passed before if it ran and none of them failed.
+		ran := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && lang.TopTest(u.Test) == name })
+		failed := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && lang.TopTest(u.Test) == name && u.Failed })
+		if ran && !failed && (after.Units[lang.UnitID{pkg, name}] || !kept) {
 			touched = append(touched, name)
 			units = append(units, lang.Unit{Package: pkg, Test: name})
 		}
