@@ -1,7 +1,8 @@
 # Scenario catalogue (#48): language-neutral. Each language gives a fixture
 # per scenario under <language>/fixtures/<id>.yaml.
 #
-# Step: kind (edit), does (what the step does), expect (allow/deny), cause,
+# Step: kind (edit, bash, or commit: git commit -am with no expect, cause or
+# after, #1640), does (what the step does), expect (allow/deny), cause,
 # after (test result after the step: result or result/cause), optional
 # pending (ticket whose rule the step waits for), optional mutants (the
 # mutation fact about the lines the step changed, in the tree after it,
