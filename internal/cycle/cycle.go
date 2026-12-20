@@ -3,7 +3,6 @@ package cycle
 import (
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 
@@ -30,9 +29,8 @@ type Rev string
 // File is file as git shows it at r. "./" reads file from root, which may
 // be a subdir of the repo.
 func (r Rev) File(root, file string) ([]byte, error) {
-	show := exec.Command("git", "show", string(r)+":./"+filepath.ToSlash(file))
-	show.Dir = root
-	return show.Output()
+	rev := string(r)
+	return git.Blob(rev, file, root)
 }
 
 // Changed are the files git's diff against r names, and the untracked

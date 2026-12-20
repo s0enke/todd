@@ -2,6 +2,7 @@ package git
 
 import (
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -24,4 +25,10 @@ func ChangedNames(root, rev string, diffOpts ...string) (names []string, ok bool
 		}
 	}
 	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }), ok
+}
+
+func Blob(rev string, file string, root string) ([]byte, error) {
+	show := exec.Command("git", "show", rev+":./"+filepath.ToSlash(file))
+	show.Dir = root
+	return show.Output()
 }

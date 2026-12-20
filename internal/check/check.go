@@ -170,8 +170,7 @@ func baseCopy(l lang.Language, root, rev string) (dir string, done func(), probl
 // the dir of root in it, and done, which removes it and its caches.
 func worktree(root, treeish string) (dir string, done func(), problem string) {
 	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
-	add.Dir = root
+	add := newFunction1(wt, treeish, root)
 	if out, err := add.CombinedOutput(); err != nil {
 		_ = os.RemoveAll(wt)
 		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
@@ -183,6 +182,12 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 		git.WorktreeRemove(root, wt)
 		_ = os.RemoveAll(wt)
 	}, ""
+}
+
+func newFunction1(wt string, treeish string, root string) *exec.Cmd {
+	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
+	add.Dir = root
+	return add
 }
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
@@ -226,13 +231,19 @@ func copyIgnored(l lang.Language, root, dst string) {
 func baseGreen(l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(l, root, c.Base, lang.Production) {
-		show := exec.Command("git", "show", c.Base+":./"+filepath.ToSlash(f)) // from root, not the repo's top
-		show.Dir = root
-		head, _ := show.Output() // a new file: none
+		rev := c.Base
+		head := newFunction(rev, f, root) // a new file: none
 		base[f] = string(head)
 	}
 	s, _ := result.State(l, c, root, base, false)
 	return s.Result == lang.Green
+}
+
+func newFunction(rev string, f string, root string) []byte {
+	show := exec.Command("git", "show", rev+":./"+filepath.ToSlash(f)) // from root, not the repo's top
+	show.Dir = root
+	head, _ := show.Output()
+	return head
 }
 
 // checkRed judges a production edit on a red or amber tree
