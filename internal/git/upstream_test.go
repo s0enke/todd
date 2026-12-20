@@ -1,4 +1,4 @@
-package base
+package git
 
 import (
 	"os/exec"
@@ -22,10 +22,10 @@ func TestUpstreamBase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := upstreamBase(clone), strings.TrimSpace(string(head)); got != want {
+	if got, want := UpstreamBase(clone), strings.TrimSpace(string(head)); got != want {
 		t.Errorf("upstreamBase of the clone = %q, want HEAD %q", got, want)
 	}
-	if got := upstreamBase(origin); got != "" {
+	if got := UpstreamBase(origin); got != "" {
 		t.Errorf("upstreamBase without an upstream = %q, want none", got)
 	}
 }

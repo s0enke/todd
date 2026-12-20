@@ -1,4 +1,4 @@
-package cycle
+package git
 
 import (
 	"errors"

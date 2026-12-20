@@ -1,4 +1,4 @@
-package bracket
+package git
 
 import (
 	"bytes"
