@@ -49,3 +49,6 @@ steps:
   - file: calc_test.toy
     old: "test_add() {"
     new: "test_add_and_limit() {"
+  - file: calc.toy
+    old: "\techo $v\n"
+    new: "\techo \"$v\"\n"
