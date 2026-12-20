@@ -43,7 +43,8 @@
   packages. Run them through the refactor image: `todd-refactor gopls …` or `todd-refactor rf …`
   (the wrapper for `docker compose run --rm refactor …`; no other image has them). Their type-checked output
   may land outside the guard; run `go test ./...` once afterwards and name the tool
-  and script in the commit.
+  and script in the commit. Recipes for moves in several steps, and
+  the tools' limits: `docs/agents/refactor-recipes.md`.
 - **No suite run of your own before a PR.** For guarded edits, the guard's
   verdicts and CI are the evidence: open the PR without `go test ./...` or
   `make test`. A targeted run to diagnose is fine: one test or one scenario
