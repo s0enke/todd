@@ -50,7 +50,11 @@ func (r Row) checkLayout(l lang.Language, dir string, env []string) error {
 	if err != nil {
 		return err
 	}
-	after, err := shape("after", append(slices.Clone(r.Before), r.Step))
+	changes := slices.Clone(r.Before)
+	for ch := &r.Step; ch != nil; ch = ch.More { // a bash step's files, one call (#1545)
+		changes = append(changes, *ch)
+	}
+	after, err := shape("after", changes)
 	if err != nil {
 		return err
 	}
