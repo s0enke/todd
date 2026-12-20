@@ -296,7 +296,8 @@ func passingAtFirstBy(run func(lang.Language, runner.Config, string, map[string]
 	return passingAtBy(run, l, c, tree, moved, from, units)
 }
 
-// passingAtKeptBy is the confirmation phase's passingAtEveryBy, with
+// passingAtKeptBy is passingAtEveryBy for the confirmation phase, and for
+// the first phase when kept is not empty (passingAtFirstBy, #1632), with
 // kept, the changed files the last green's copy keeps as on disk (#1589).
 // A unit that passed while mapped and fails plainly on the copy is a
 // problem: the copy is not the last green's, and the problem names kept
