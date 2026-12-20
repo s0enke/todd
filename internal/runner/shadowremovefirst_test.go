@@ -17,7 +17,7 @@ func TestShadowWithRemovesBeforeAnyWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	shadow, problem := ShadowWith(root, map[string]string{"flag": "old\n", "z": Removed})
-	defer os.RemoveAll(shadow)
+	t.Cleanup(func() { _ = os.RemoveAll(shadow) })
 	b, err := os.ReadFile(filepath.Join(shadow, "flag"))
 	if problem != "" || err != nil || string(b) != "old\n" {
 		t.Fatalf("problem %q, flag %q, %v; want flag set back", problem, b, err)
