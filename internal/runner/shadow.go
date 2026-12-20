@@ -2,8 +2,10 @@ package runner
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/s0enke/todd/internal/toddignore"
 )
@@ -84,13 +86,16 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 
 // ShadowWith copies root to a new shadow copy, with each of files (relative
 // path -> content) set or, for Removed, removed, and vendor (VendorOf) left out. The caller removes it.
+// It sets them in sorted order, so no step reads map order: a parent sorts
+// before its child, so a file replaced by a directory is removed before
+// its child is written (roborev 2113).
 func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
 	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}
-	for file, content := range files {
-		if err := WriteContent(filepath.Join(shadow, file), content); err != nil {
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		if err := WriteContent(filepath.Join(shadow, file), files[file]); err != nil {
 			_ = os.RemoveAll(shadow)
 			return "", "todd could not write the shadow copy (" + err.Error() + ")"
 		}
