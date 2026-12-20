@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/gittest"
 )
 
 // unreadable is a fake last green that can't read its files.
@@ -17,7 +19,7 @@ func TestJudgeCantReadTheTreeBefore(t *testing.T) {
 	last := record{files: map[string]string{"a_test.go": "green"}}
 	broken := func(string) ([]byte, error) { return nil, errors.New("tree unreadable") }
 
-	got := Judge(editsTest, last, "/p", isGo, broken)
+	got := Judge(editsTest, last, "/p", gittest.IsGo, broken)
 
 	if !strings.HasPrefix(got, "todd-error: ") || !strings.Contains(got, "tree unreadable") {
 		t.Errorf("Judge = %q, want a todd-error naming the read", got)
@@ -28,7 +30,7 @@ func TestJudgeCantReadTheTreeBefore(t *testing.T) {
 func TestJudgeCantReadTheLastGreen(t *testing.T) {
 	before := tree(map[string]string{"a_test.go": "green"})
 
-	got := Judge(editsTest, unreadable{}, "/p", isGo, before)
+	got := Judge(editsTest, unreadable{}, "/p", gittest.IsGo, before)
 
 	if !strings.HasPrefix(got, "todd-error: ") || !strings.Contains(got, "record unreadable") {
 		t.Errorf("Judge = %q, want a todd-error naming the read", got)

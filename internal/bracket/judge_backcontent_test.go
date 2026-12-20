@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/gittest"
 )
 
 // A path the call changed is back only when it reads as the last green
@@ -18,7 +20,7 @@ func TestJudgeTreePutsBackAChangeChangedDoesNotList(t *testing.T) {
 	}
 	check := &treeCheck{}
 
-	got := JudgeTree(edits, last, root, isGo, tree(map[string]string{"calc.go": "red", "a_test.go": "red"}), check.check)
+	got := JudgeTree(edits, last, root, gittest.IsGo, tree(map[string]string{"calc.go": "red", "a_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" {
 		t.Errorf("JudgeTree = %q, want a put-back: calc.go differs from the last green", got)

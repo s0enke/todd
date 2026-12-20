@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/gittest"
 )
 
 // An empty code file the last green lacks is there, not missing: a call
@@ -17,7 +19,7 @@ func TestJudgeTreePutsBackAnEmptyFileTheLastGreenLacks(t *testing.T) {
 	}
 	check := &treeCheck{cause: "over-implemented", reason: "x.go is untested"}
 
-	got := JudgeTree(adds, last, root, isGo, tree(map[string]string{"a_test.go": "green"}), check.check)
+	got := JudgeTree(adds, last, root, gittest.IsGo, tree(map[string]string{"a_test.go": "green"}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 1 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want the check's put-back: x.go is new since the last green", got, len(check.calls))

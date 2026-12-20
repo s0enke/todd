@@ -25,7 +25,7 @@ func TestAFreshRepo(t *testing.T) {
 	}
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// x\n"})
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 
 	want := []Change{{Path: "a.go", Status: Modified}}
 	if err != nil || !reflect.DeepEqual(c.Changes, want) {
@@ -47,7 +47,7 @@ func TestATrackedIgnoredFileCounts(t *testing.T) {
 		}
 		gittest.Write(t, dir, map[string]string{"gen.go": content})
 
-		c, err := s.Compare(id, isGo)
+		c, err := s.Compare(id, gittest.IsGo)
 
 		want := []Change{{Path: "gen.go", Status: Modified}}
 		if err != nil || !reflect.DeepEqual(c.Changes, want) {
@@ -63,11 +63,11 @@ func TestCompareDropsTheSnapshot(t *testing.T) {
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Compare("call-1", isGo); err != nil {
+	if _, err := s.Compare("call-1", gittest.IsGo); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := s.Compare("call-1", isGo); err == nil {
+	if _, err := s.Compare("call-1", gittest.IsGo); err == nil {
 		t.Error("second compare: no error")
 	}
 }
@@ -81,7 +81,7 @@ func TestCompareIgnoresADocsOnlyChange(t *testing.T) {
 	}
 	gittest.Write(t, dir, map[string]string{"README.md": "b\n", "notes.txt": "n\n"})
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 
 	if err != nil || len(c.Changes) != 0 {
 		t.Errorf("changes %v (%v), want none", c.Changes, err)
@@ -98,7 +98,7 @@ func TestCompareInASubdirIsRelativeToIt(t *testing.T) {
 	}
 	gittest.Write(t, top, map[string]string{"p/a.go": "package a\n// x\n", "other/x.go": "package x\n// x\n"})
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 
 	want := []Change{{Path: "a.go", Status: Modified}}
 	if err != nil || !reflect.DeepEqual(c.Changes, want) {
@@ -119,7 +119,7 @@ func TestCompareNamesTheChangedCode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func TestCompareSaysWhenARefMoved(t *testing.T) {
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// x\n"})
 	gittest.GitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "stash", "-q")
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 
 	if err != nil || !c.RefsMoved {
 		t.Errorf("refs moved = %v (%v), want true: git stash wrote refs/stash", c.RefsMoved, err)
@@ -162,7 +162,7 @@ func TestCompareSaysWhenHEADMoved(t *testing.T) {
 	}
 	gittest.GitIn(t, dir, "checkout", "-q", "--detach", "HEAD~1")
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 
 	if err != nil || !c.RefsMoved {
 		t.Errorf("refs moved = %v (%v), want true: HEAD moved", c.RefsMoved, err)
@@ -182,7 +182,7 @@ func TestCompareWithTheSnapshotsObjectsGoneFails(t *testing.T) {
 	}
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
 
-	if c, err := s.Compare("call-1", isGo); err == nil {
+	if c, err := s.Compare("call-1", gittest.IsGo); err == nil {
 		t.Errorf("compare without the snapshot's objects: no error, changes %v", c.Changes)
 	}
 }
@@ -193,7 +193,7 @@ func TestCompareWithoutASnapshotFails(t *testing.T) {
 	dir := gittest.Repo(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 
-	if _, err := s.Compare("never", isGo); err == nil {
+	if _, err := s.Compare("never", gittest.IsGo); err == nil {
 		t.Error("compare without a snapshot: no error")
 	}
 }
@@ -219,7 +219,7 @@ func TestFileOfAPathTheTreeLacksIsNotExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	gittest.Write(t, dir, map[string]string{"b.go": "package a\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestFileReadsASnapshotsTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestPutBackLeavesOtherFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// x\n", "README.md": "b\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestPutBackLeavesOtherFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := read(t, dir, "README.md"); got != "b\n" {
+	if got := gittest.Read(t, dir, "README.md"); got != "b\n" {
 		t.Errorf("README.md = %q, want the call's b", got)
 	}
 }
@@ -291,7 +291,7 @@ func TestPutBackRestoresTheTreeBeforeTheCall(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +301,7 @@ func TestPutBackRestoresTheTreeBeforeTheCall(t *testing.T) {
 	}
 
 	for name, want := range map[string]string{"a.go": "package a\n\n// dirty\n", "a_test.go": "package a\n", "new_test.go": "package a\n// untracked\n"} {
-		if got := read(t, dir, name); got != want {
+		if got := gittest.Read(t, dir, name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
@@ -322,7 +322,7 @@ func TestRedoBringsBackTheCallsChanges(t *testing.T) {
 	if err := os.Chmod(dir+"/added.go", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func TestRedoBringsBackTheCallsChanges(t *testing.T) {
 	}
 
 	for name, want := range map[string]string{"a.go": "package a\n\n// by bash\n", "added.go": "package a\n"} {
-		if got := read(t, dir, name); got != want {
+		if got := gittest.Read(t, dir, name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
@@ -355,7 +355,7 @@ func TestRedoOfADeletedPathAfterAnotherSnapshotFails(t *testing.T) {
 	if err := os.Remove(dir + "/a.go"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,7 @@ func TestRedoOfADeletedPathAfterAnotherSnapshotFails(t *testing.T) {
 	if err := s.Redo(c); err == nil {
 		t.Error("Redo = nil, want an error: a deletion is no Write")
 	}
-	if got := read(t, dir, "a.go"); got != "package a\n" {
+	if got := gittest.Read(t, dir, "a.go"); got != "package a\n" {
 		t.Errorf("a.go = %q, want it as put back", got)
 	}
 }
@@ -385,7 +385,7 @@ func TestRedoOfADeletedPathFails(t *testing.T) {
 	if err := os.Remove(dir + "/a.go"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +396,7 @@ func TestRedoOfADeletedPathFails(t *testing.T) {
 	if err := s.Redo(c); err == nil {
 		t.Error("Redo = nil, want an error: a deletion is no Write")
 	}
-	if got := read(t, dir, "a.go"); got != "package a\n" {
+	if got := gittest.Read(t, dir, "a.go"); got != "package a\n" {
 		t.Errorf("a.go = %q, want it as put back", got)
 	}
 }
@@ -410,7 +410,7 @@ func TestRedoWithABadTreeAfterFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +422,7 @@ func TestRedoWithABadTreeAfterFails(t *testing.T) {
 	if err := s.Redo(c); err == nil {
 		t.Error("Redo = nil, want an error: the tree after is gone")
 	}
-	if got := read(t, dir, "a.go"); got != "package a\n" {
+	if got := gittest.Read(t, dir, "a.go"); got != "package a\n" {
 		t.Errorf("a.go = %q, want it as put back", got)
 	}
 }
@@ -456,7 +456,7 @@ func TestSnapshotWithoutAStoreDirFails(t *testing.T) {
 func TestTheAgentsIndexAndObjectsStayUnchanged(t *testing.T) {
 	dir := gittest.Repo(t, map[string]string{"a.go": "package a\n"})
 	gittest.Write(t, dir, map[string]string{"b.go": "package a\n// untracked\n"})
-	index := func() string { return read(t, dir, ".git/index") }
+	index := func() string { return gittest.Read(t, dir, ".git/index") }
 	objects := func() []string {
 		var all []string
 		_ = filepath.WalkDir(filepath.Join(dir, ".git", "objects"), func(p string, d os.DirEntry, err error) error {
@@ -472,7 +472,7 @@ func TestTheAgentsIndexAndObjectsStayUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -503,7 +503,7 @@ func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 		if err := s.Snapshot("call-1"); err != nil {
 			t.Fatal(err)
 		}
-		c, err := s.Compare("call-1", isGo)
+		c, err := s.Compare("call-1", gittest.IsGo)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -565,7 +565,7 @@ func TestWithBaseRestoresAlternatesSetBefore(t *testing.T) {
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +587,7 @@ func TestWithBaseRestoresAlternatesSetBefore(t *testing.T) {
 // objects stay unchanged.
 func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 	dir := gittest.Repo(t, map[string]string{"a.go": "package a\n"})
-	index := func() string { return read(t, dir, ".git/index") }
+	index := func() string { return gittest.Read(t, dir, ".git/index") }
 	objects := func() []string {
 		var all []string
 		_ = filepath.WalkDir(filepath.Join(dir, ".git", "objects"), func(p string, d os.DirEntry, err error) error {
@@ -604,7 +604,7 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", gittest.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/gittest"
 )
 
 // record is a fake last green: files' contents there, and the files on
@@ -40,7 +42,7 @@ var editsTest = Call{Changes: []Change{{Path: "a_test.go", Status: Modified}}}
 func TestJudgeKeepsACallWithoutCodeChanges(t *testing.T) {
 	red := record{files: map[string]string{"a.go": "green"}, changed: []string{"a.go"}}
 
-	if got := Judge(Call{}, red, "/p", isGo, tree(nil)); got != "" {
+	if got := Judge(Call{}, red, "/p", gittest.IsGo, tree(nil)); got != "" {
 		t.Errorf("Judge = %q, want it kept", got)
 	}
 }
@@ -52,7 +54,7 @@ func TestJudgePutsBackOnATreeThatIsntGreen(t *testing.T) {
 	before := tree(map[string]string{"a.go": "red", "a_test.go": "green"})
 	two := Call{Changes: []Change{{Path: "a_test.go", Status: Modified}, {Path: "b_test.go", Status: Added}}}
 
-	got := Judge(two, last, "/p", isGo, before)
+	got := Judge(two, last, "/p", gittest.IsGo, before)
 
 	for _, want := range []string{"a_test.go", "b_test.go", "Edit/Write"} {
 		if !strings.Contains(got, want) {
@@ -67,7 +69,7 @@ func TestJudgeKeepsAChangeOnAGreenTree(t *testing.T) {
 	last := record{files: map[string]string{"a.go": "green", "a_test.go": "green"}, changed: []string{"a_test.go", "README.md"}}
 	before := tree(map[string]string{"a.go": "green", "a_test.go": "green"})
 
-	if got := Judge(editsTest, last, "/p", isGo, before); got != "" {
+	if got := Judge(editsTest, last, "/p", gittest.IsGo, before); got != "" {
 		t.Errorf("Judge = %q, want it kept: the tree was green before the call", got)
 	}
 }
@@ -78,7 +80,7 @@ func TestJudgePutsBackWhenTheChangedFileWasntGreen(t *testing.T) {
 	last := record{files: map[string]string{"a_test.go": "green"}, changed: []string{"a_test.go"}}
 	before := tree(map[string]string{"a_test.go": "red"})
 
-	if got := Judge(editsTest, last, "/p", isGo, before); !strings.Contains(got, "a_test.go") {
+	if got := Judge(editsTest, last, "/p", gittest.IsGo, before); !strings.Contains(got, "a_test.go") {
 		t.Errorf("Judge = %q, want a_test.go put back", got)
 	}
 }
@@ -89,7 +91,7 @@ func TestJudgeKeepsAnAddedFileOnAGreenTree(t *testing.T) {
 	last := record{files: map[string]string{"a.go": "green"}, changed: []string{"b_test.go"}}
 	adds := Call{Changes: []Change{{Path: "b_test.go", Status: Added}}}
 
-	if got := Judge(adds, last, "/p", isGo, tree(map[string]string{"a.go": "green"})); got != "" {
+	if got := Judge(adds, last, "/p", gittest.IsGo, tree(map[string]string{"a.go": "green"})); got != "" {
 		t.Errorf("Judge = %q, want it kept", got)
 	}
 }
@@ -97,7 +99,7 @@ func TestJudgeKeepsAnAddedFileOnAGreenTree(t *testing.T) {
 // Without a last green there is nothing to judge against: put back, with
 // the first green step through Edit/Write as the way.
 func TestJudgePutsBackWithoutALastGreen(t *testing.T) {
-	got := Judge(editsTest, nil, "/p", isGo, tree(nil))
+	got := Judge(editsTest, nil, "/p", gittest.IsGo, tree(nil))
 
 	if !strings.Contains(got, "a_test.go") || !strings.Contains(got, "no last green") {
 		t.Errorf("Judge = %q, want a_test.go put back for want of a last green", got)
@@ -110,7 +112,7 @@ func TestJudgeKeepsACallThatMovedARef(t *testing.T) {
 	moved := editsTest
 	moved.RefsMoved = true
 
-	if got := Judge(moved, nil, "/p", isGo, tree(nil)); got != "" {
+	if got := Judge(moved, nil, "/p", gittest.IsGo, tree(nil)); got != "" {
 		t.Errorf("Judge = %q, want it kept", got)
 	}
 }
