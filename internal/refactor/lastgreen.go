@@ -185,8 +185,8 @@ func keptBack(l lang.Language) func(mu lang.Mutant, old, now []byte) (lang.Mutan
 // atLastGreenOf is atLastGreen with move, which moves a mutant of a
 // file now back to the file at the last green (old).
 func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-	first := func(l lang.Language, c runner.Config, tree string, _ []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
-		return passingAt(l, c, tree, moved, from, units)
+	first := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+		return passingAtFirstBy(runner.UnitsRun, kept, l, c, tree, moved, from, units)
 	}
 	return atLastGreenBy(l, c, root, sources, missed, move, keep, first, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, packages, tree, nil, moved, of)
@@ -283,7 +283,21 @@ func passingAtBy(run func(lang.Language, runner.Config, string, map[string]strin
 	return passingAtEveryBy(run, false, l, c, tree, moved, from, units)
 }
 
-// passingAtKeptBy is the confirmation phase's passingAtEveryBy, with
+// passingAtFirstBy is the first phase's passingAtBy, with kept, the
+// changed files the last green's copy keeps as on disk: with one, the copy
+// may not be the last green's, so each unit runs plainly as in the
+// confirmation phase (passingAtKeptBy), and a unit that passed while
+// mapped and fails there is #1589's problem; its mutants never count as
+// held (#1632). With none, no extra run.
+func passingAtFirstBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), kept []string, l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+	if len(kept) > 0 {
+		return passingAtKeptBy(run, kept, l, c, tree, moved, from, units)
+	}
+	return passingAtBy(run, l, c, tree, moved, from, units)
+}
+
+// passingAtKeptBy is passingAtEveryBy for the confirmation phase, and for
+// the first phase when kept is not empty (passingAtFirstBy, #1632), with
 // kept, the changed files the last green's copy keeps as on disk (#1589).
 // A unit that passed while mapped and fails plainly on the copy is a
 // problem: the copy is not the last green's, and the problem names kept
@@ -293,7 +307,7 @@ func passingAtKeptBy(run func(lang.Language, runner.Config, string, map[string]s
 	check := func(l lang.Language, c runner.Config, tree string, packages map[string]string, us []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string) {
 		r, cause, results, problem := run(l, c, tree, packages, us)
 		for _, u := range us {
-			if passed, ok := results[lang.UnitID{u.Package, u.Test}]; r == lang.Red && ok && !passed && !u.Failed { // a timeout keeps #1505's problem
+			if passed, ok := resultOf(results, lang.UnitID{u.Package, u.Test}); r == lang.Red && ok && !passed && !u.Failed { // a timeout keeps #1505's problem
 				problem = "todd could not confirm the last green's kills: its test " + u.Test + " fails in its copy with no mutant"
 				if len(kept) == 0 {
 					return r, cause, results, problem + "; repeat the edit (#1589)"
@@ -308,8 +322,9 @@ func passingAtKeptBy(run func(lang.Language, runner.Config, string, map[string]s
 
 // passingAtEveryBy is passingAtBy where, with every, each unit runs
 // plainly, also one that passed while mapped (#1589): the confirmation
-// phase's, where passingAtKeptBy makes such a unit that fails on the copy
-// a problem before the leave-out.
+// phase's, and the first phase's when the copy keeps files
+// (passingAtFirstBy, #1632), where passingAtKeptBy makes such a unit that
+// fails on the copy a problem before the leave-out.
 func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), every bool, l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	var failed []lang.Unit
 	seen := map[lang.UnitID]bool{} // once each: its map time counts once (roborev 1438)
@@ -334,8 +349,9 @@ func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]
 	var left, of []lang.Mutant
 	for i, mu := range moved {
 		units[mu] = slices.DeleteFunc(units[mu], func(u lang.Unit) bool {
-			passed, ok := results[lang.UnitID{u.Package, u.Test}]
-			return ok && !passed
+			id := lang.UnitID{u.Package, u.Test}
+			passed, ok := resultOf(results, id)
+			return seen[id] && ok && !passed // one the run did not select takes no failure of its parent (roborev 2203)
 		})
 		if len(units[mu]) > 0 {
 			left, of = append(left, mu), append(of, from[i])

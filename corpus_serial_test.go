@@ -13,7 +13,7 @@ import (
 // add skipped an object the other store held). So they run one after the
 // other, with no other scenario running, until #1571 gives git the store's
 // objects per command. TestCorpus skips them.
-var serialScenarios = []string{"bash/test-and-code-bundle", "bash/multi-file-refactor"}
+var serialScenarios = []string{"bash/test-and-code-bundle", "bash/multi-file-refactor", "commit/reader-and-data-file-changed-after-green"}
 
 func TestCorpusSerial(t *testing.T) {
 	catalogue, _ := readCatalogue(t)

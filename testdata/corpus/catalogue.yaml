@@ -1122,3 +1122,13 @@ commit/untested-branch-after-commit:
     - {kind: edit, does: implement the function, expect: allow, cause: red, after: green}
     - {kind: commit, does: commit the cycle}
     - {kind: edit, does: add an early return for large input to the other function, expect: deny, cause: untested-change, after: green}
+
+commit/reader-and-data-file-changed-after-green:
+  intent: "the sequence of #1575 (#1632): a green edit writes the record; one Bash call changes a reader, the format of the data file it reads, which the last green's reader cannot read, and a second code file, so it takes the tree route and writes no record; a commit moves HEAD; then a test rename, and a production refactor, whose allow judges the tests changed since the last green at the last green's copy (ChangedTestsSince, #1579), as #1575's edit of corpus.go did. The copy sets the data file back from the record's Head (#1624), so the renamed test's old detections are not lost there and the refactor is allowed. A copy that kept the data file as on disk would fail the test with no mutant there: a todd-error that names the data file (#1589, #1632)"
+  languages: [toy]
+  steps:
+    - {kind: edit, does: quote the sum, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: "change the reader, the format of its data file and a second code file in one call", expect: allow, cause: refactor, after: green}
+    - {kind: commit, does: commit the reader and the data file}
+    - {kind: edit, does: rename the test that reads the data file, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: quote the limit, expect: allow, cause: refactor, after: green}
