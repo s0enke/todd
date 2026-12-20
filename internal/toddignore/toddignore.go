@@ -18,9 +18,9 @@ var VCS vcs.VCS = git.Adapter{}
 // Listed are the files under root that root's .toddignore lists, as git
 // matches them (.gitignore syntax), tracked and untracked, by slash path
 // relative to root. Without .toddignore or git: none.
-func Listed(root string) map[string]bool {
+func Listed(vcs vcs.VCS, root string) map[string]bool {
 	content, _ := os.ReadFile(filepath.Join(root, ".toddignore")) // none: no patterns
-	return VCS.IgnoredBy(root, string(content))
+	return vcs.IgnoredBy(root, string(content))
 }
 
 // Lists are the files under root that .toddignore would list if it held

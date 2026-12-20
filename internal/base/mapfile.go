@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The coverage map of the last green lives beside the record: it is too
@@ -186,7 +187,7 @@ func nextRecord(l Classifier, root, file, content string, v judge.Verdict, judge
 // onDisk are root's listed files with their content (path -> content).
 func onDisk(root string, vendor ...string) map[string]string {
 	files := map[string]string{}
-	for _, name := range listed(root, vendor...) {
+	for _, name := range listed(toddignore.VCS, root, vendor...) {
 		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))); err == nil { // a tracked file that is gone is not in the tree
 			files[name] = string(b)
 		}

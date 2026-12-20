@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A vendor folder that is a link to one is no directory to skip: the walk
@@ -20,7 +21,7 @@ func TestListedWithoutGitVendorLink(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "zeta.toy"), add)
 
-	if got := listed(root, runner.VendorOf(fixture.Vendoring{})...); !slices.Equal(got, []string{"zeta.toy"}) {
+	if got := listed(toddignore.VCS, root, runner.VendorOf(fixture.Vendoring{})...); !slices.Equal(got, []string{"zeta.toy"}) {
 		t.Errorf("got %v, want zeta.toy", got)
 	}
 }

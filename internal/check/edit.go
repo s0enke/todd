@@ -80,7 +80,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 // Such an edit is denied; unlisting a file, or listing only non-code, stays an
 // allowed other edit.
 func toddignored(l lang.Language, root, content string) judge.Verdict {
-	was := toddignore.Listed(root)
+	was := toddignore.Listed(toddignore.VCS, root)
 	for _, f := range slices.Sorted(maps.Keys(toddignore.Lists(root, content))) {
 		if !was[f] && l.Classify(filepath.FromSlash(f)) != lang.Other {
 			return judge.Denied("toddignore-hides-code", ".toddignore would newly hide "+f+" from the guard, a production or test file (#1082): keep code out of .toddignore")

@@ -33,7 +33,7 @@ func ShadowCopy(root string, vendor ...string) (string, error) {
 // what src's .toddignore lists (Q78).
 func CopyTree(src, dst string, vendor ...string) error {
 	abs, _ := filepath.Abs(src) // ponytail: no working dir; the walk reports it
-	return copyFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), dst, toddignore.Listed(src), vendor...)
+	return copyFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), dst, toddignore.Listed(toddignore.VCS, src), vendor...)
 }
 
 // copyFS is CopyTree of name in fsys (#453): a seam for the read errors a

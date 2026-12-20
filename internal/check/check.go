@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Check is todd's harness-free core: may file (relative to the project
@@ -107,7 +108,7 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 // (runner.Removed, #1222).
 func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(l, root, c.Base, lang.Test)
-	names, _ := cycle.Rev(c.Base).Listed(root) // unlisted: baseCopy says so
+	names, _ := cycle.Rev(c.Base).Listed(toddignore.VCS, root) // unlisted: baseCopy says so
 	for _, f := range names {
 		if _, err := os.Stat(filepath.Join(root, f)); err != nil && l.Classify(f) == lang.Test {
 			tests[f] = runner.Removed
@@ -142,7 +143,7 @@ func testsSinceBase(l lang.Language, c runner.Config, root string) judge.Verdict
 // as git shows it at rev, and without the new ones (#562): the base, with
 // no git worktree. done removes it and its caches.
 func baseCopy(l lang.Language, root, rev string) (dir string, done func(), problem string) {
-	changed, ok := cycle.Rev(rev).Listed(root)
+	changed, ok := cycle.Rev(rev).Listed(toddignore.VCS, root)
 	if !ok {
 		return "", nil, "git could not list the changes since " + rev
 	}

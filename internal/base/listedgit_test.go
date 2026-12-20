@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Where git fails, the walk leaves git's own files out, as the shadow copy
@@ -18,10 +19,10 @@ func TestListedWithoutGitSkipsGitFiles(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sub", ".git"), "gitdir: /nowhere\n")
 	fixture.WriteFile(t, filepath.Join(root, "sub", "mul.toy"), mul)
 
-	if got := listed(root); !slices.Equal(got, []string{"calc.toy", "sub/mul.toy"}) {
+	if got := listed(toddignore.VCS, root); !slices.Equal(got, []string{"calc.toy", "sub/mul.toy"}) {
 		t.Errorf("got %v, want calc.toy and sub/mul.toy", got)
 	}
-	if gone := listed(filepath.Join(root, "gone")); len(gone) != 0 {
+	if gone := listed(toddignore.VCS, filepath.Join(root, "gone")); len(gone) != 0 {
 		t.Errorf("a root that is gone lists %v, want none", gone)
 	}
 }

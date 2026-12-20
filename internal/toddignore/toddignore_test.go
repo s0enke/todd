@@ -22,13 +22,13 @@ func TestListed(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "run.log"), "gitignored\n")
 	fixture.WriteFile(t, filepath.Join(root, "new.go"), "package calc\n")
 
-	if got, want := Listed(root), map[string]bool{"notes/old.md": true, "notes/new.md": true, "run.log": true}; !maps.Equal(got, want) {
+	if got, want := Listed(VCS, root), map[string]bool{"notes/old.md": true, "notes/new.md": true, "run.log": true}; !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	if got := Listed(fixture.Committed(t, map[string]string{"calc.go": "package calc\n"})); len(got) != 0 {
+	if got := Listed(VCS, fixture.Committed(t, map[string]string{"calc.go": "package calc\n"})); len(got) != 0 {
 		t.Errorf("without .toddignore: got %v, want none", got)
 	}
-	if got := Listed(t.TempDir()); len(got) != 0 {
+	if got := Listed(VCS, t.TempDir()); len(got) != 0 {
 		t.Errorf("without git: got %v, want none", got)
 	}
 }
@@ -48,7 +48,7 @@ func TestListedGitignoreSyntax(t *testing.T) {
 		"main.go":     "p\n",
 	})
 	want := map[string]bool{"calc.go": true, "gen/a.go": true}
-	if got := Listed(root); !maps.Equal(got, want) {
+	if got := Listed(VCS, root); !maps.Equal(got, want) {
 		t.Errorf("Listed = %v, want %v", got, want)
 	}
 	if got := Lists(root, content); !maps.Equal(got, want) {

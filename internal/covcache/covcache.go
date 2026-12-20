@@ -73,7 +73,7 @@ func Scan(root string, l Shaper) (Tree, error) {
 	if v, ok := l.(lang.Vendored); ok {
 		vendor, _ = v.Vendor()
 	}
-	listed := toddignore.Listed(root)
+	listed := toddignore.Listed(toddignore.VCS, root)
 	tree := os.DirFS(root)
 	err := fs.WalkDir(tree, ".", func(rel string, d fs.DirEntry, err error) error { // rel: slash-separated, under root
 		if err != nil {

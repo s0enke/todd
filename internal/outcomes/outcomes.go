@@ -26,7 +26,7 @@ type Tree map[string]string
 // Scan reads the tree under root, but what its .toddignore lists (Q78).
 func Scan(root string) (Tree, error) {
 	t := Tree{}
-	listed := toddignore.Listed(root)
+	listed := toddignore.Listed(toddignore.VCS, root)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

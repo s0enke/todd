@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Base is the tree the cycle's changes are found against (#558): a git
@@ -39,21 +40,21 @@ func (r Rev) File(root, file string) ([]byte, error) {
 // ones it does not ignore, .toddignore's left out (#1082); without git:
 // none; without r: only the new ones.
 func (r Rev) Changed(root string) []string {
-	names, _ := r.Listed(root)
+	names, _ := r.Listed(toddignore.VCS, root)
 	return names
 }
 
 // Listed is Changed and whether git could list them all.
-func (r Rev) Listed(root string) (names []string, ok bool) {
+func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
 	names, ok = changedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
-	return NotIgnored(root, names), ok
+	return NotIgnored(vcs, root, names), ok
 }
 
 // NotIgnored drops from names the files root's .toddignore lists (Q78), so a
 // file it excludes is neither a change nor recorded (#1082). It reads the
 // list once.
-func NotIgnored(root string, names []string) []string {
-	ignored := toddignore.Listed(root)
+func NotIgnored(vcs vcs.VCS, root string, names []string) []string {
+	ignored := toddignore.Listed(vcs, root)
 	var kept []string
 	for _, n := range names {
 		if !ignored[n] {

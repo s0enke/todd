@@ -16,6 +16,8 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Since is the base a check of the project at root finds its changes
@@ -117,7 +119,7 @@ func (e NoContentError) Is(target error) bool { return target == ErrNoContent }
 // record's that are gone (read as empty: an empty file holds no code).
 func (r Record) Changed(root string) []string {
 	names := maps.Clone(r.Files) // without git: only these
-	for _, name := range listed(root, r.Vendor...) {
+	for _, name := range listed(toddignore.VCS, root, r.Vendor...) {
 		names[name] = ""
 	}
 	var changed []string
@@ -186,7 +188,7 @@ func ProdSame(l Classifier, b cycle.Base, root string) bool {
 // (git fails): every file on disk (#560) but the adapter's vendor folder, as
 // the shadow copy leaves it out (runner.VendorOf, #1213). Other trees that are
 // not the project's go in .toddignore.
-func listed(root string, vendor ...string) []string {
+func listed(vcs vcs.VCS, root string, vendor ...string) []string {
 	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	ls.Dir = root
 	out, err := ls.Output()
@@ -205,7 +207,7 @@ func listed(root string, vendor ...string) []string {
 			}
 			return nil
 		})
-		return cycle.NotIgnored(root, all)
+		return cycle.NotIgnored(vcs, root, all)
 	}
-	return cycle.NotIgnored(root, strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }))
+	return cycle.NotIgnored(vcs, root, strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }))
 }
