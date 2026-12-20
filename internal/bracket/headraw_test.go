@@ -5,14 +5,15 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/gittest"
 )
 
 // AtHead compares the bytes (roborev 1774): a filter in .gitattributes that
 // makes other content hash as HEAD's blob does not make it equal, and in a
 // project below the repo top the path is the project's.
 func TestAtHeadComparesTheRawBytes(t *testing.T) {
-	ident := repo(t, map[string]string{".gitattributes": "a.go ident\n", "a.go": "package a\n\nconst id = \"$Id$\"\n"})
-	nested := repo(t, map[string]string{"a.go": "package top\n", "p/a.go": "package p\n"})
+	ident := gittest.Repo(t, map[string]string{".gitattributes": "a.go ident\n", "a.go": "package a\n\nconst id = \"$Id$\"\n"})
+	nested := gittest.Repo(t, map[string]string{"a.go": "package top\n", "p/a.go": "package p\n"})
 
 	for _, c := range []struct {
 		name, root, content string

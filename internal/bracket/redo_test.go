@@ -3,17 +3,19 @@ package bracket
 import (
 	"os"
 	"testing"
+
+	"github.com/s0enke/todd/internal/gittest"
 )
 
 // Redo makes a put-back call's paths what the call left (#1545): a
 // changed file's content and an added file come back, with their mode.
 func TestRedoBringsBackTheCallsChanges(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := gittest.Repo(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n", "added.go": "package a\n"})
+	gittest.Write(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n", "added.go": "package a\n"})
 	if err := os.Chmod(dir+"/added.go", 0o755); err != nil {
 		t.Fatal(err)
 	}

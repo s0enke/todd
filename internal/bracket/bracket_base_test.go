@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/gittest"
 )
 
 // A call's trees, read by the repo's own git (#1469): while f runs, the
@@ -13,7 +15,7 @@ import (
 // the tree after; then the env is as it was, and the repo's index and
 // objects stay unchanged.
 func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := gittest.Repo(t, map[string]string{"a.go": "package a\n"})
 	index := func() string { return read(t, dir, ".git/index") }
 	objects := func() []string {
 		var all []string
@@ -30,7 +32,7 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
+	gittest.Write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
 	c, err := s.Compare("call-1", isGo)
 	if err != nil {
 		t.Fatal(err)
@@ -38,8 +40,8 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 	var baseTree, after string
 
 	err = s.WithBase(c.Before, func(base string) {
-		baseTree = strings.TrimSpace(gitIn(t, dir, "rev-parse", base+"^{tree}"))
-		after = gitIn(t, dir, "show", c.After+":a.go")
+		baseTree = strings.TrimSpace(gittest.GitIn(t, dir, "rev-parse", base+"^{tree}"))
+		after = gittest.GitIn(t, dir, "show", c.After+":a.go")
 	})
 
 	if err != nil {
@@ -64,7 +66,7 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 
 // Alternates set before WithBase are set again after it.
 func TestWithBaseRestoresAlternatesSetBefore(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := gittest.Repo(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
@@ -87,7 +89,7 @@ func TestWithBaseRestoresAlternatesSetBefore(t *testing.T) {
 
 // A tree the store doesn't hold makes no base, and f doesn't run.
 func TestWithBaseOfABadTreeFails(t *testing.T) {
-	s := store(t, repo(t, map[string]string{"a.go": "package a\n"}))
+	s := store(t, gittest.Repo(t, map[string]string{"a.go": "package a\n"}))
 	ran := false
 
 	err := s.WithBase(strings.Repeat("0", 40), func(string) { ran = true })
