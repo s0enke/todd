@@ -103,7 +103,7 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if err := r.checkListing(l, dir, env); err != nil {
 		return err
 	}
-	return r.checkLayout(l, dir)
+	return r.checkLayout(l, dir, env)
 }
 
 // write writes content to path, making its dir.
