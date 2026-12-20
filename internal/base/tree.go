@@ -23,10 +23,12 @@ func Tree(root string, since cycle.Base) (string, string) {
 	return dir, problem
 }
 
-// TreeKept is Tree with the changed files left as on disk in the copy:
+// TreeKept is Tree with the changed files the copy does not set back:
 // those the last green had but neither the record nor git holds the
-// content of, or that are reached through a link now (LastGreenFile,
-// #1589, #1624).
+// content of, and those whose content atHead kept and that root reaches
+// through a link now, where the copy gives what the link's target holds
+// (LastGreenFile, #1589, #1624). Other content is still written through a
+// link until #1534 (Record.File).
 func TreeKept(root string, since cycle.Base) (string, []string, string) {
 	dir, err := runner.ShadowCopy(root)
 	back := map[string][]byte{}
