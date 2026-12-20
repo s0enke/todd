@@ -29,7 +29,8 @@ func Since(root, rev string) cycle.Base {
 
 // Of is the base a check of the project at root finds its changes against:
 // its record or, without one, T0, the tree of the first check, saved beside
-// it (Q86, #560).
+// it (Q86, #560). T0 names HEAD's commit and keeps what HEAD does not have,
+// as a record does (atHead, #1624).
 func Of(l Classifier, root string) cycle.Base {
 	if r, ok := Load(root); ok {
 		return r
@@ -37,7 +38,9 @@ func Of(l Classifier, root string) cycle.Base {
 	if t0, ok := covcache.Read[Record](root, t0File); ok {
 		return t0
 	}
-	t0, _ := Next(l, Record{}, onDisk(root, vendorOf(l)...), Step{})
+	files := onDisk(root, vendorOf(l)...)
+	t0, _ := Next(l, Record{}, files, Step{})
+	t0 = atHead(root, t0, files)
 	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
 	return t0
 }
@@ -68,7 +71,7 @@ func (r Record) File(_, file string) ([]byte, error) {
 		return nil, fs.ErrNotExist
 	}
 	if !ok {
-		return nil, NoContentError{Hash: hash}
+		return nil, NoContentError{Hash: hash, Head: r.Head, Base: r.Base}
 	}
 	return []byte(content), nil
 }
@@ -78,9 +81,10 @@ func (r Record) File(_, file string) ([]byte, error) {
 var ErrNoContent = errors.New("the record of the last green holds no content of the file")
 
 // NoContentError is ErrNoContent with the file's hash at the last green,
-// so a caller with only a cycle.Base can compare a file to it (#1589).
+// so a caller with only a cycle.Base can compare a file to it (#1589), and
+// the record's Head and Base, the commits to look in (#1624).
 type NoContentError struct {
-	Hash string
+	Hash, Head, Base string
 }
 
 func (e NoContentError) Error() string { return ErrNoContent.Error() }

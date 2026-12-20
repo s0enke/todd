@@ -12,13 +12,16 @@ import (
 
 // Record is a last green: every file's content hash by path (slash-separated,
 // relative to the project root), and each production and test file's content
-// by hash (#559), and the upstream base it was written on (#1254): "" with
-// none. Vendor is the adapter's vendor folder, which a listing outside git
-// leaves out (#1213).
+// by hash (#559), and that of each other file up to 1 MiB and valid UTF-8
+// whose blob at Head is another (#1624), and the upstream base it was written on (#1254): "" with
+// none. Head is the commit of HEAD at the green (#1624): "" with none, and
+// in a record written before #1624. Vendor is the adapter's vendor folder,
+// which a listing outside git leaves out (#1213).
 type Record struct {
 	Files    map[string]string
 	Contents map[string]string
 	Base     string   `json:",omitempty"`
+	Head     string   `json:",omitempty"`
 	Vendor   []string `json:",omitempty"`
 }
 

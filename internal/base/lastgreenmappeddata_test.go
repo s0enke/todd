@@ -22,13 +22,14 @@ func (dataDeps) ParseDeps(stdout []byte) (map[string][]string, error) {
 
 // A file that is no code, changed since the last green, stays in the
 // last green's tree as it is on disk: the record holds no content of it
-// (roborev 1825). The code files changed after it are set back.
+// (roborev 1825), nor does HEAD (#1624). The code files changed after it
+// are set back.
 func TestLastGreenMappedKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
-	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"})
+	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "0\n"})
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
