@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // For: an edit's check finds its changes since T0 without a record (#560),
@@ -27,7 +28,7 @@ func TestFor(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 			Of(toy.Toy{}, root)
 
-			if got := For(toy.Toy{}, root, runner.Config{Base: "HEAD", T0: c.t0}).Changed(root); !slices.Equal(got, c.want) {
+			if got := For(toy.Toy{}, root, runner.Config{Base: "HEAD", T0: c.t0}).ChangedBy(toddignore.VCS, root); !slices.Equal(got, c.want) {
 				t.Errorf("changed %v; want %v", got, c.want)
 			}
 		})

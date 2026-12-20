@@ -172,7 +172,7 @@ func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string
 // a Rev.
 func ChangedSince(l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
 	files := map[string]string{}
-	for _, slashed := range b.Changed(root) {
+	for _, slashed := range b.ChangedBy(toddignore.VCS, root) {
 		name := filepath.FromSlash(slashed)
 		if l.Classify(name) != kind {
 			continue

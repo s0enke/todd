@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // ownTestsFailed runs the named tests, the cycle's own that the edit of
@@ -23,7 +24,7 @@ func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string
 	files := map[string]string{file: content}
 	last, _ := since.File(root, file) // nil if none
 	others := cycle.OthersChanged(l, last, []byte(content), names)
-	changed := since.Changed(root)
+	changed := since.ChangedBy(toddignore.VCS, root)
 	for _, f := range changed {
 		if k := l.Classify(f); k != lang.Production {
 			others = others || k == lang.Test && filepath.FromSlash(f) != filepath.Clean(file)

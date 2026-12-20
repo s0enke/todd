@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A file .toddignore lists is no change, even when it is tracked and arrives
@@ -21,7 +22,7 @@ func TestRecordChangedSkipsToddignored(t *testing.T) {
 	root := fixture.Committed(t, tree)
 	r, _ := Next(toy.Toy{}, Record{}, inRecord, Step{Allowed: true, Green: true, Judged: true})
 
-	got := r.Changed(root)
+	got := r.ChangedBy(toddignore.VCS, root)
 
 	slices.Sort(got)
 	if want := []string{"new.toy"}; !slices.Equal(got, want) {

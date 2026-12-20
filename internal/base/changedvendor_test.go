@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Without a repository, a change since T0 leaves out the adapter's vendor
@@ -19,7 +20,7 @@ func TestChangedWithoutRepositoryLeavesOutVendor(t *testing.T) {
 	b := Of(fixture.Vendoring{Language: toy.Toy{}}, root)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php // updated\n")
 
-	if got := b.Changed(root); len(got) != 0 {
+	if got := b.ChangedBy(toddignore.VCS, root); len(got) != 0 {
 		t.Errorf("changed %v; want none", got)
 	}
 }

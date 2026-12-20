@@ -18,6 +18,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // lastGreenRun is how a last green judgment runs pass one: none says
@@ -72,7 +73,7 @@ func otherTestsSince(l lang.Language, mutator lastGreenRun, c runner.Config, roo
 	if v.Verdict != "allow" {
 		return v
 	}
-	for _, f := range since.Changed(root) {
+	for _, f := range since.ChangedBy(toddignore.VCS, root) {
 		if f == filepath.ToSlash(file) || l.Classify(f) != lang.Test {
 			continue
 		}

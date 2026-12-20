@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Tree copies root to a new shadow copy as it was at since (#1033): each
@@ -33,7 +34,7 @@ func TreeKept(root string, since cycle.Base) (string, []string, string) {
 	dir, err := runner.ShadowCopy(root)
 	back := map[string][]byte{}
 	var kept []string
-	for _, f := range since.Changed(root) {
+	for _, f := range since.ChangedBy(toddignore.VCS, root) {
 		if b, ferr := LastGreenFile(root, since, f); ferr == nil {
 			back[filepath.FromSlash(f)] = b
 		} else if err == nil {

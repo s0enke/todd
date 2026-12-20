@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 const (
@@ -47,7 +48,7 @@ func TestRecordChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := r.Changed(root)
+	got := r.ChangedBy(toddignore.VCS, root)
 
 	slices.Sort(got)
 	if want := []string{"calc.toy", "calc_test.toy", "new.toy"}; !slices.Equal(got, want) {

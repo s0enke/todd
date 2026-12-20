@@ -157,7 +157,7 @@ func (r Record) Restored(root, file, content string) bool {
 	if hex.EncodeToString(sum[:]) != r.Files[file] {
 		return false
 	}
-	for _, name := range r.Changed(root) {
+	for _, name := range r.ChangedBy(toddignore.VCS, root) {
 		if name != file {
 			return false
 		}
@@ -174,7 +174,7 @@ func (r Record) TestsSame(l Classifier, root string) bool {
 // TestsSame says whether root's test files are those of b, the base Since
 // picks: none of them is in b's Changed (#643).
 func TestsSame(l Classifier, b cycle.Base, root string) bool {
-	for _, name := range b.Changed(root) {
+	for _, name := range b.ChangedBy(toddignore.VCS, root) {
 		if l.Classify(name) == lang.Test {
 			return false
 		}
@@ -192,7 +192,7 @@ func (r Record) ProdSame(l Classifier, root string) bool {
 // ProdSame says whether root's production files are those of b, the base Since
 // picks: none of them is in b's Changed (#1104).
 func ProdSame(l Classifier, b cycle.Base, root string) bool {
-	for _, name := range b.Changed(root) {
+	for _, name := range b.ChangedBy(toddignore.VCS, root) {
 		if l.Classify(name) == lang.Production {
 			return false
 		}

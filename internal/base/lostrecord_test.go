@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A lost record is a first run (ADR 0011): T0 is the tree before that
@@ -24,7 +25,7 @@ func TestOfAfterLostRecordIsNewT0(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := Of(toy.Toy{}, root).Changed(root); len(got) != 0 {
+	if got := Of(toy.Toy{}, root).ChangedBy(toddignore.VCS, root); len(got) != 0 {
 		t.Errorf("changed %v; want none, T0 is the tree of this check", got)
 	}
 }

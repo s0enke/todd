@@ -22,6 +22,7 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Of judges a test edit after which the tests pass (#12): a
@@ -134,7 +135,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	}
 	// The other test files changed since then too, as they are on disk (#1192).
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
-	for _, f := range since.Changed(root) {
+	for _, f := range since.ChangedBy(toddignore.VCS, root) {
 		if _, ok := edits[f]; !ok && l.Classify(f) == lang.Test {
 			edits[f], _ = os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		}
@@ -157,7 +158,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	// judging runs on the tree with it (#1579).
 	cov := m.Map
 	kept := map[string]map[int]int{}
-	changed := since.Changed(root)
+	changed := since.ChangedBy(toddignore.VCS, root)
 	if !slices.Contains(changed, filepath.ToSlash(file)) {
 		changed = append(changed, filepath.ToSlash(file))
 	}
@@ -224,7 +225,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(l, root, c)
 	var tests []string
-	for _, f := range since.Changed(root) {
+	for _, f := range since.ChangedBy(toddignore.VCS, root) {
 		if _, err := since.File(root, f); err == nil && l.Classify(f) == lang.Test {
 			tests = append(tests, f)
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // sinceSkipBase keeps the skip base for v, the verdict of a step: a step that
@@ -44,15 +45,15 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 	if !ok {
 		return v, false
 	}
-	edited := sb.Changed(root)
+	edited := sb.ChangedBy(toddignore.VCS, root)
 	for f := range files {
 		edited = append(edited, f)
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	m, _ := base.Map(root) // none: a changed test's package is unknown
+	m, _ := base.Map(root)                                        // none: a changed test's package is unknown
 	changed := result.CodeChangedUnits(l, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
-	own := func(u lang.UnitID) bool { // a changed test's own unit; any package's when its package is unknown (#1207)
+	own := func(u lang.UnitID) bool {                             // a changed test's own unit; any package's when its package is unknown (#1207)
 		return slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })
 	}
 	removalOwn := func(u lang.UnitID) bool { // a removal's are its own, unbuilt packages too (#1000)

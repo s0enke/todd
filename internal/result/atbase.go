@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // atBase is plainCounted's at: units run plainly in a copy of root's tree
@@ -35,7 +36,7 @@ func UnitsAtBase(l lang.Language, c runner.Config, root string, since cycle.Base
 	}
 	defer func() { _ = os.RemoveAll(tree) }()
 	files := map[string]string{}
-	for _, f := range since.Changed(root) {
+	for _, f := range since.ChangedBy(toddignore.VCS, root) {
 		b, err := base.LastGreenFile(root, since, f)
 		if err == nil {
 			files[f] = string(b)

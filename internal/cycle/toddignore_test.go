@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Rev.Changed drops the files .toddignore lists, so one it excludes is no
@@ -25,7 +26,7 @@ func TestRevChangedDropsToddignored(t *testing.T) {
 		}
 	}
 
-	got := Rev("HEAD").Changed(root)
+	got := Rev("HEAD").ChangedBy(toddignore.VCS, root)
 
 	slices.Sort(got)
 	if want := []string{"new.toy"}; !slices.Equal(got, want) {

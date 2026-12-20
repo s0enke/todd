@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Touched are the files a check of root with files set touches (#561):
@@ -15,7 +16,7 @@ import (
 // that is not the version m ran, as when m is HEAD's map and b is T0.
 func Touched(root string, b cycle.Base, m covcache.Cache, files map[string]string) map[string]bool {
 	touched := map[string]bool{}
-	for _, f := range b.Changed(root) {
+	for _, f := range b.ChangedBy(toddignore.VCS, root) {
 		touched[f] = true
 	}
 	for f := range files {

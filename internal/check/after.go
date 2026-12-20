@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // listedOnce is a record whose Changed was listed once, so the facts a check
@@ -23,8 +24,8 @@ func (r listedOnce) Changed(string) []string { return r.changed }
 
 func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
-		after.ChangedSinceLastGreen = r.Changed(root)   // named on a deny that reads the last green (#1247)
-		after.UpstreamMoved = upstreamMoved(c, root, r) // named beside them (#1254)
+		after.ChangedSinceLastGreen = r.ChangedBy(toddignore.VCS, root) // named on a deny that reads the last green (#1247)
+		after.UpstreamMoved = upstreamMoved(c, root, r)                 // named beside them (#1254)
 		after.TestsAtLastGreen = base.TestsSame(l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 	}
 	o := transition(l, c, root, lang.Production, before, after)

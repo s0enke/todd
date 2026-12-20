@@ -78,7 +78,7 @@ func nextTree(l Classifier, root, file, content string, v judge.Verdict, judged 
 func LastGreenMapped(l lang.Language, c runner.Config, root string) string {
 	since := For(l, root, c)
 	files := map[string]string{}
-	for _, f := range since.Changed(root) {
+	for _, f := range since.ChangedBy(toddignore.VCS, root) {
 		b, err := LastGreenFile(root, since, f)
 		if err == nil {
 			files[f] = string(b)
