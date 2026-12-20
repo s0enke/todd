@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
@@ -48,7 +48,7 @@ func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
 		return v
 	}
 	var tests []string
-	for _, f := range bracket.OffHead(root) {
+	for _, f := range git.OffHead(root) {
 		if l.Classify(filepath.FromSlash(f)) == lang.Test {
 			tests = append(tests, f)
 		}
@@ -66,7 +66,7 @@ func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
 // .toddignore hides, keeps the deny: that guards the guard, also where the
 // deadline deny took its cause's place (roborev 1777).
 func committedOr(l lang.Language, v judge.Verdict, root, file, content string) judge.Verdict {
-	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other || !bracket.AtHead(root, file, []byte(content)) || toddignoreHides(root, file) {
+	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other || !git.AtHead(root, file, []byte(content)) || toddignoreHides(root, file) {
 		return v
 	}
 	a := judge.Allow("committed-content")

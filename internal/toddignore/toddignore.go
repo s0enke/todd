@@ -5,16 +5,16 @@ package toddignore
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // Listed are the files under root that root's .toddignore lists, as git
 // matches them (.gitignore syntax), tracked and untracked, by slash path
 // relative to root. Without .toddignore or git: none.
 func Listed(root string) map[string]bool {
-	return listed(root, filepath.Join(root, ".toddignore"))
+	return git.IgnoredBy(root, filepath.Join(root, ".toddignore"))
 }
 
 // Lists are the files under root that .toddignore would list if it held
@@ -29,16 +29,5 @@ func Lists(root, content string) map[string]bool {
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
 	_, _ = f.WriteString(content)
-	return listed(root, f.Name())
-}
-
-// listed runs git ls-files with excludeFrom as the exclude file: the real
-// .toddignore for Listed, a temp file holding a hypothetical content for Lists.
-func listed(root, excludeFrom string) map[string]bool {
-	out, _ := exec.Command("git", "-C", root, "ls-files", "-z", "-c", "-o", "-i", "--exclude-from="+excludeFrom).Output() // none or no git: no output
-	set := map[string]bool{}
-	for _, p := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {
-		set[p] = true
-	}
-	return set
+	return git.IgnoredBy(root, f.Name())
 }

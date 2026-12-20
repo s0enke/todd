@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/parsing"
@@ -34,12 +35,12 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 		stdout, _, _, err := c.Run(root, c.TestTimeout, argv)
 		return stdout, err
 	})
-	if !cycle.KnownBase(root, base) {
+	if !git.KnownBase(root, base) {
 		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
 	}
 	// A changed lock file: the mounted vendor folder may not match it (#287).
 	if v, ok := l.(lang.Vendored); ok {
-		if dir, lock := v.Vendor(); cycle.LockDiffers(root, base, lock) {
+		if dir, lock := v.Vendor(); git.LockDiffers(root, base, lock) {
 			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
 		}
 	}

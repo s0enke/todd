@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -165,7 +166,7 @@ func RemovalEndedRun(l lang.Language, c runner.Config, root, file, content strin
 func moved(l Classifier, root, file, content string, v judge.Verdict, judged bool) bool {
 	next, moves := nextRecord(l, root, file, content, v, judged)
 	if moves {
-		next.Base = upstreamBase(root)
+		next.Base = git.UpstreamBase(root)
 		_ = Save(root, next) // not saved: the next check is a first run
 	}
 	return moves

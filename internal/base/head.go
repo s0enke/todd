@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // maxKept is the largest content of a file that is no code the record
@@ -23,7 +25,7 @@ const maxKept = 1 << 20
 // Record.File gives none of it through a link (roborev 2122). Without a
 // commit no blob is HEAD's, so each such file is kept.
 func atHead(root string, r Record, files map[string]string) Record {
-	r.Head = gitOut(root, "rev-parse", "-q", "--verify", "HEAD")
+	r.Head = git.Out(root, "rev-parse", "-q", "--verify", "HEAD")
 	var names []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		h, listed := r.Files[f]
