@@ -8,8 +8,7 @@ import (
 
 // realRel is the edited file's name below root by the real path of its
 // directory, so an edit through a directory link names the file the link
-// leads to (roborev 2140 #3). t.TempDir lies under a link on macOS (/var),
-// so each case also has a root that is reached through a link.
+// leads to (roborev 2140 #3). A linked root is TestRealRelOfALinkedRoot.
 func TestRealRel(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
