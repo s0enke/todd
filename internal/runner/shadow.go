@@ -1,11 +1,13 @@
 package runner
 
 import (
+	"errors"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 
 	"github.com/s0enke/todd/internal/toddignore"
 )
@@ -99,7 +101,7 @@ func ShadowWith(root string, files map[string]string, vendor ...string) (shadow,
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		if dir := linkAbove(shadow, file); dir != "" {
 			_ = os.RemoveAll(shadow)
-			return "", "todd could not write the shadow copy: " + file + " is under a link (" + dir + "), and todd sets no file back through a link. Put " + dir + " back as at the last green, or replace it with the directory it points to, and repeat the edit"
+			return "", "todd could not write the shadow copy: " + file + " is under a link (" + dir + "), and todd sets no file back through a link. Replace " + dir + " with a file or directory that is no link (as at the last green; a directory if it was a link then), and repeat the edit"
 		}
 	}
 	for _, removals := range []bool{true, false} {
@@ -139,7 +141,7 @@ const Removed = "\x00todd:removed"
 // file for Removed.
 func WriteContent(path, content string) error {
 	if content == Removed {
-		if err := os.Remove(path); !os.IsNotExist(err) {
+		if err := os.Remove(path); !os.IsNotExist(err) && !errors.Is(err, syscall.ENOTDIR) {
 			return err
 		}
 		return nil
