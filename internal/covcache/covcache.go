@@ -450,7 +450,7 @@ func unseenChanged(was, now Tree, p string) func(line int) bool {
 	}
 	return func(line int) bool {
 		for k, f := range is.Funcs {
-			if f.From <= line && line <= f.To && ws.Funcs[k].Body != f.Body {
+			if f.From <= line && line <= f.To && (ws.Funcs[k].Body != f.Body || ws.Funcs[k].Layout != f.Layout) {
 				return true
 			}
 		}
@@ -464,6 +464,9 @@ func unseenChanged(was, now Tree, p string) func(line int) bool {
 // and by dir the lines (in now) of the consts and of the types changed in
 // a dir whose other declarations did not (Q115); all: rebuild the map.
 func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts, types map[string][]lang.Line, all bool) {
+	if preLayout(c.Tree, now) {
+		return nil, nil, nil, nil, nil, nil, true
+	}
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
@@ -509,6 +512,21 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 	return whole, dirs, changed, tests, consts, types, false
 }
 
+// preLayout says whether a function of was has no Layout where the same
+// function in now has one: a map from before Layout. Its lines may have
+// moved inside an unchanged file (a comment edit is code-unchanged), so it
+// is rebuilt whole, once (#1648).
+func preLayout(was, now Tree) bool {
+	for p, ws := range was.Shapes {
+		for k, f := range ws.Funcs {
+			if f.Layout == "" && now.Shapes[p].Funcs[k].Layout != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // testFileChanges adds to tests or whole what the change of the test file
 // p of pkg changes. Its tests alone changed (#227), or it lost only
 // removable other code (deleted, all of it): a gone test re-runs nothing,
@@ -546,7 +564,7 @@ func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, di
 		}
 	}
 	for k, f := range was.Funcs {
-		if g, ok := is.Funcs[k]; !ok || g.Body != f.Body {
+		if g, ok := is.Funcs[k]; !ok || g.Body != f.Body || g.Layout != f.Layout { // its lines moved inside it: the map's lines of it no longer hold (#1648)
 			changed = append(changed, lang.Block{File: p, From: f.From, To: f.To})
 		}
 	}
