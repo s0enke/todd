@@ -13,9 +13,11 @@ import (
 // file changed since set back, one new since left out, not emptied (an
 // empty Go file doesn't build). A changed file a record has no content of
 // (one that is no code, the same at the record's Head, above 1 MiB or not
-// valid UTF-8, or kept by atHead and reached through a link now) is
-// set back from git when its hash is the record's, else stays as on disk
-// (LastGreenFile, #1589, #1624). The caller removes it.
+// valid UTF-8) is set back from git when its hash is the record's, else
+// stays as on disk (LastGreenFile, #1589, #1624). A file whose content
+// atHead kept and that root reaches through a link now is not set back,
+// and git is not asked (Record.File): the link stays, and its target is
+// set back or left out on its own (roborev 2122). The caller removes it.
 func Tree(root string, since cycle.Base) (string, string) {
 	dir, _, problem := TreeKept(root, since)
 	return dir, problem
@@ -23,7 +25,8 @@ func Tree(root string, since cycle.Base) (string, string) {
 
 // TreeKept is Tree with the changed files left as on disk in the copy:
 // those the last green had but neither the record nor git holds the
-// content of (LastGreenFile, #1589, #1624).
+// content of, or that are reached through a link now (LastGreenFile,
+// #1589, #1624).
 func TreeKept(root string, since cycle.Base) (string, []string, string) {
 	dir, err := runner.ShadowCopy(root)
 	back := map[string][]byte{}

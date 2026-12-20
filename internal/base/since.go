@@ -67,6 +67,8 @@ func For(l Classifier, root string, c runner.Config) cycle.Base {
 // keep), and bare ErrNoContent for content atHead kept (OffHead) of a file
 // that root reaches through a link now: the copy would write it through
 // the link (roborev 2122). #1534 owns the lasting rule at the writer.
+// Known limit: the mark is by hash, so content that a code file of the
+// green holds too is given through a link, as on main (roborev 2131 #2).
 func (r Record) File(root, file string) ([]byte, error) {
 	hash, had := r.Files[filepath.ToSlash(file)]
 	content, ok := r.Contents[hash]
