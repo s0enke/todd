@@ -293,7 +293,7 @@ func passingAtKeptBy(run func(lang.Language, runner.Config, string, map[string]s
 	check := func(l lang.Language, c runner.Config, tree string, packages map[string]string, us []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string) {
 		r, cause, results, problem := run(l, c, tree, packages, us)
 		for _, u := range us {
-			if passed, ok := results[lang.UnitID{u.Package, u.Test}]; r == lang.Red && ok && !passed && !u.Failed { // a timeout keeps #1505's problem
+			if passed, ok := lang.ResultOf(results, lang.UnitID{u.Package, u.Test}); r == lang.Red && ok && !passed && !u.Failed { // a timeout keeps #1505's problem
 				problem = "todd could not confirm the last green's kills: its test " + u.Test + " fails in its copy with no mutant"
 				if len(kept) == 0 {
 					return r, cause, results, problem + "; repeat the edit (#1589)"
@@ -334,7 +334,7 @@ func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]
 	var left, of []lang.Mutant
 	for i, mu := range moved {
 		units[mu] = slices.DeleteFunc(units[mu], func(u lang.Unit) bool {
-			passed, ok := results[lang.UnitID{u.Package, u.Test}]
+			passed, ok := lang.ResultOf(results, lang.UnitID{u.Package, u.Test})
 			return ok && !passed
 		})
 		if len(units[mu]) > 0 {
