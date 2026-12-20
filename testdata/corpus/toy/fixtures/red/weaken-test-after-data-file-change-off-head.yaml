@@ -1,0 +1,21 @@
+base: calc
+files:
+  data.txt: |
+    1
+  calc_test.toy: |
+    . ./calc.toy
+    test_keep() {
+    	[ "$(add 2 3)" = 5 ] || { echo "want 5"; return 1; }
+    	[ "$(head -1 data.txt)" = 1 ] || { echo "want data.txt to start with 1"; return 1; }
+    }
+steps:
+  - file: data.txt
+    append: "a note\n"
+  - file: calc_test.toy
+    old: "echo \"want data.txt to start with 1\"; return 1; }\n"
+    new: "echo \"want data.txt to start with 1\"; return 1; }\n\tgrep -q \"a note\" data.txt || { echo \"want the note\"; return 1; }\n"
+  - file: data.txt
+    write: "2\na note\n"
+  - file: calc_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ] || { echo \"want 5\"; return 1; }\n\t[ \"$(head -1 data.txt)\" = 1 ] || { echo \"want data.txt to start with 1\"; return 1; }\n\tgrep -q \"a note\" data.txt || { echo \"want the note\"; return 1; }\n"
+    new: "\t[ \"$(head -1 data.txt)\" = 2 ] || { echo \"want data.txt to start with 2\"; return 1; }\n"
