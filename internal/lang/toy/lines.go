@@ -39,16 +39,20 @@ func funcAt(funcs map[string]lang.Func, l int) (string, bool) {
 // statement of its own, but an else belongs to its if, which decides to
 // run it. A one-line if opens nothing. A case's pattern lines, its ;;
 // lines and its esac are no statements: the trace never numbers them
-// (#874).
+// (#874), nor a comment line (#1648).
 func (Toy) StatementLines(src []byte) (map[int]int, error) {
 	shape, _ := Toy{}.Shape(src) // unparsed: the functions it closes
 	funcs := shape.Funcs
+	srcLines := strings.Split(string(src), "\n")
 	lines := map[int]int{}
 	for _, f := range funcs {
 		var ifs []int    // the lines of the ifs open here
 		var cases []bool // the cases open here: a pattern comes next
-		for i, text := range strings.Split(f.Body, "\n")[1 : f.To-f.From] {
+		for i, text := range srcLines[f.From : f.To-1] {
 			l := f.From + 1 + i
+			if comment(text) { // no statement (#1648)
+				continue
+			}
 			lines[l] = l
 			switch word := strings.TrimSpace(text); {
 			case strings.HasPrefix(word, "if ") && !strings.HasSuffix(word, "fi"):

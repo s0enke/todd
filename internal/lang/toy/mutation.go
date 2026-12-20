@@ -21,7 +21,7 @@ const report = ".todd-toy-mutation"
 // the line it removed, as it was. A mutant bash -n rejects (a removed fi,
 // a case pattern) is no mutant and leaves no record, as Go's tools drop
 // one that does not compile (Q101, #840); nor is a ;; line, which is no
-// statement (#877).
+// statement (#877), nor a comment line (#1648).
 const mutate = `r=$1 tests=$2 out=$3 d=$4
 shift 4
 p=${d#.}; p=${p:+$p/}
@@ -33,7 +33,7 @@ for f in "$p"*.toy; do
 	for l in $(awk -v want="$want" '
 		/^[A-Za-z0-9_]+\(\) \{$/ { name = substr($0, 1, index($0, "(") - 1); body = 1; next }
 		body && $0 == "}" { body = 0; next }
-		body && $0 !~ /^[ \t]*;;[ \t]*$/ && (want == "  " || index(want, " " name " ")) { print NR }' "$f.orig"); do
+		body && $0 !~ /^[ \t]*;;[ \t]*$/ && $0 !~ /^[ \t]*#/ && (want == "  " || index(want, " " name " ")) { print NR }' "$f.orig"); do
 		awk -v l="$l" 'NR == l { print ":"; next } { print }' "$f.orig" > "$f"
 		bash -n "$f" 2>/dev/null || continue
 		if toy_dir=$d bash -c "$r" bash $tests | grep -qE '^(fail|panic) '; then k=killed; else k=survived; fi
