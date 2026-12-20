@@ -88,8 +88,8 @@ type Shape struct {
 // is the adapter's value of where its code sits: the line of each token
 // relative to the function's first (comments are no tokens). The coverage
 // map's blocks of the function hold only while it is equal (#1648). It is
-// compared always: in a changed file, a function of a map from before
-// Layout (the value "") counts as moved.
+// compared always: a map from before Layout (the value "" where the tree
+// has one) is rebuilt whole, once.
 type Func struct {
 	Body     string
 	Layout   string
