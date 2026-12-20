@@ -14,12 +14,12 @@ import (
 func TestUpstreamMovedPastDirectory(t *testing.T) {
 	origin := fixture.Committed(t, map[string]string{"a": "x\n", "b.go": "package b\n"})
 	clone := filepath.Join(t.TempDir(), "clone")
-	gitIn(t, origin, "clone", "-q", origin, clone)
-	r := Record{Base: gitIn(t, clone, "rev-parse", "HEAD")}
+	fixture.Git(t, origin, "clone", "-q", origin, clone)
+	r := Record{Base: fixture.Git(t, clone, "rev-parse", "HEAD")}
 	fixture.WriteFile(t, filepath.Join(origin, "a"), "y\n")
 	fixture.WriteFile(t, filepath.Join(origin, "b.go"), "package b\n\nvar B = 1\n")
-	gitIn(t, origin, "commit", "-q", "-am", "upstream")
-	gitIn(t, clone, "pull", "-q", "--ff-only")
+	fixture.Git(t, origin, "commit", "-q", "-am", "upstream")
+	fixture.Git(t, clone, "pull", "-q", "--ff-only")
 	if err := os.Remove(filepath.Join(clone, "a")); err != nil {
 		t.Fatal(err)
 	}

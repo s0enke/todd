@@ -4,10 +4,38 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
 )
+
+// WriteFiles writes each file under dir, in dirs too.
+func WriteFiles(t testing.TB, dir string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		WriteFile(t, filepath.Join(dir, name), content)
+	}
+}
+
+// Git runs git with args in dir as the user t <t@t> and returns its
+// trimmed output.
+func Git(t testing.TB, dir string, args ...string) string {
+	t.Helper()
+	return strings.TrimSpace(GitRaw(t, dir, append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...))
+}
+
+// GitRaw runs git with args in dir and returns its output as git wrote it.
+func GitRaw(t testing.TB, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return string(out)
+}
 
 // Committed writes files into a temp dir and commits them as HEAD.
 func Committed(t testing.TB, files map[string]string) string {

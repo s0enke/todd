@@ -37,7 +37,7 @@ func TestAtHeadKeepsTheContentHeadDoesNotHave(t *testing.T) {
 			t.Errorf("%s: got %d bytes, %v; want its content kept: %v", tc.file, len(b), err, tc.err == nil)
 		}
 	}
-	if head := gitIn(t, root, "rev-parse", "HEAD"); r.Head != head {
+	if head := fixture.Git(t, root, "rev-parse", "HEAD"); r.Head != head {
 		t.Errorf("got Head %q, want %q", r.Head, head)
 	}
 }
@@ -67,12 +67,12 @@ func TestTreeSetsBackTheContentTheRecordKeeps(t *testing.T) {
 func TestLastGreenFileLooksInTheRecordsCommits(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"data.txt": "A\n"})
-	a := gitIn(t, root, "rev-parse", "HEAD")
+	a := fixture.Git(t, root, "rev-parse", "HEAD")
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "B\n")
-	gitIn(t, root, "commit", "-q", "-am", "B")
-	b := gitIn(t, root, "rev-parse", "HEAD")
+	fixture.Git(t, root, "commit", "-q", "-am", "B")
+	b := fixture.Git(t, root, "rev-parse", "HEAD")
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "C\n")
-	gitIn(t, root, "commit", "-q", "-am", "C")
+	fixture.Git(t, root, "commit", "-q", "-am", "C")
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "D\n")
 	for _, tc := range []struct {
 		name, green, head, base, want string

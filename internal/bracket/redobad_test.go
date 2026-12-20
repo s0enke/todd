@@ -1,16 +1,19 @@
 package bracket
 
-import "testing"
+import (
+	"github.com/s0enke/todd/internal/fixture"
+	"testing"
+)
 
 // Redo reads the tree after the call, never the store's index: with that
 // tree gone it fails and leaves the put-back content (roborev 1630).
 func TestRedoWithABadTreeAfterFails(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n"})
 	c, err := s.Compare("call-1", isGo)
 	if err != nil {
 		t.Fatal(err)

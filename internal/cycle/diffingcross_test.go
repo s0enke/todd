@@ -3,6 +3,7 @@ package cycle
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -17,7 +18,7 @@ func (crossDiffTool) MutationRuns(_, path string) bool { return path == "tests" 
 // package can still be picked for the run. One that is no cross tester
 // stays none.
 func TestDiffingKeepsCrossTesting(t *testing.T) {
-	root := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
+	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
 	files := map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"}
 
 	cross, _ := Diffing(crossDiffTool{}, root, Rev("HEAD"), files)

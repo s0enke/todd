@@ -3,12 +3,14 @@ package bracket
 import (
 	"os"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // Redo of a deletion fails though a later snapshot put the path in the
 // store's index: it never removes a put-back file (roborev 1636).
 func TestRedoOfADeletedPathAfterAnotherSnapshotFails(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)

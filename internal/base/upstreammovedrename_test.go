@@ -13,11 +13,11 @@ import (
 func TestUpstreamMovedRename(t *testing.T) {
 	origin := fixture.Committed(t, map[string]string{"old.go": "package a\n\nvar A = 1\n"})
 	clone := filepath.Join(t.TempDir(), "clone")
-	gitIn(t, origin, "clone", "-q", origin, clone)
-	r := Record{Base: gitIn(t, clone, "rev-parse", "HEAD")}
-	gitIn(t, origin, "mv", "old.go", "new.go")
-	gitIn(t, origin, "commit", "-q", "-m", "rename")
-	gitIn(t, clone, "pull", "-q", "--ff-only")
+	fixture.Git(t, origin, "clone", "-q", origin, clone)
+	r := Record{Base: fixture.Git(t, clone, "rev-parse", "HEAD")}
+	fixture.Git(t, origin, "mv", "old.go", "new.go")
+	fixture.Git(t, origin, "commit", "-q", "-m", "rename")
+	fixture.Git(t, clone, "pull", "-q", "--ff-only")
 
 	_, files := r.UpstreamMoved(clone)
 

@@ -11,11 +11,11 @@ import (
 func TestUpstreamMovedDeletedKeptOnDisk(t *testing.T) {
 	origin := fixture.Committed(t, map[string]string{"a.go": "package a\n", "gone.go": "package a\n\nvar G = 1\n"})
 	clone := filepath.Join(t.TempDir(), "clone")
-	gitIn(t, origin, "clone", "-q", origin, clone)
-	r := Record{Base: gitIn(t, clone, "rev-parse", "HEAD")}
-	gitIn(t, origin, "rm", "-q", "gone.go")
-	gitIn(t, origin, "commit", "-q", "-m", "delete")
-	gitIn(t, clone, "pull", "-q", "--ff-only")
+	fixture.Git(t, origin, "clone", "-q", origin, clone)
+	r := Record{Base: fixture.Git(t, clone, "rev-parse", "HEAD")}
+	fixture.Git(t, origin, "rm", "-q", "gone.go")
+	fixture.Git(t, origin, "commit", "-q", "-m", "delete")
+	fixture.Git(t, clone, "pull", "-q", "--ff-only")
 	fixture.WriteFile(t, filepath.Join(clone, "gone.go"), "package a\n\nvar G = 1\n")
 
 	if _, files := r.UpstreamMoved(clone); files != nil {

@@ -19,8 +19,8 @@ func TestLastGreenMappedKeepsATrackedDirectorySymlink(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(root, "link")); err != nil {
 		t.Fatal(err)
 	}
-	gitIn(t, root, "add", "link")
-	gitIn(t, root, "commit", "-q", "-m", "link")
+	fixture.Git(t, root, "add", "link")
+	fixture.Git(t, root, "commit", "-q", "-m", "link")
 
 	problem := LastGreenMapped(depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 

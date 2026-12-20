@@ -3,12 +3,14 @@ package bracket
 import (
 	"os"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // A deleted path is no Write: Redo of it fails, and the put-back file
 // stays (roborev 1630).
 func TestRedoOfADeletedPathFails(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
