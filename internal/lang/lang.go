@@ -87,7 +87,8 @@ type Shape struct {
 // Func is a function's lines and a hash of its signature and body. Layout
 // is the adapter's value of where its code sits: the line of each token
 // relative to the function's first (comments are no tokens). The coverage
-// map's blocks of the function hold only while it is equal (#1648).
+// map's blocks of the function hold only while it is equal (#1648). It is
+// compared always: a map from before Layout (the value "") counts as moved.
 type Func struct {
 	Body     string
 	Layout   string
