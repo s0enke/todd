@@ -21,7 +21,7 @@ func TestOfKeepsTheContentHeadDoesNotHave(t *testing.T) {
 
 	r, _ := t0.(Record)
 	b, err := r.File(root, "data.txt")
-	if head := gitIn(t, root, "rev-parse", "HEAD"); err != nil || string(b) != "2\n" || r.Head != head {
+	if head := fixture.Git(t, root, "rev-parse", "HEAD"); err != nil || string(b) != "2\n" || r.Head != head {
 		t.Errorf("got %q (%v), Head %q; want the first check's 2, Head %q", b, err, r.Head, head)
 	}
 }

@@ -4,13 +4,15 @@ import (
 	"maps"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // The changed lines need no temp file (#555; a write failed on a full disk,
 // #641): with no temp dir, the added lines still count as changed. It sets
 // TMPDIR: not parallel.
 func TestChangedLinesNeedNoTempDir(t *testing.T) {
-	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 
 	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")

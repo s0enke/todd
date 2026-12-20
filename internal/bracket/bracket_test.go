@@ -4,56 +4,22 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // isGo is the classifier the tests give the bracket: a .go file is code.
 func isGo(path string) bool { return strings.HasSuffix(path, ".go") }
 
-// repo is a temp git repo holding files, committed.
-func repo(t *testing.T, files map[string]string) string {
-	t.Helper()
-	dir := t.TempDir()
-	write(t, dir, files)
-	gitIn(t, dir, "init", "-q")
-	gitIn(t, dir, "add", ".")
-	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start")
-	return dir
-}
-
 // store is a bracket of the work tree at root, with a store dir that is
 // not there yet.
 func store(t *testing.T, root string) Store {
 	return Store{Root: root, Dir: filepath.Join(t.TempDir(), "store")}
-}
-
-func write(t *testing.T, dir string, files map[string]string) {
-	t.Helper()
-	for name, content := range files {
-		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-func gitIn(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return string(out)
 }
 
 func read(t *testing.T, dir, name string) string {
@@ -68,12 +34,12 @@ func read(t *testing.T, dir, name string) string {
 // The changed code paths between the snapshot before a call and the tree
 // after it: modified, added and deleted; a doc's change is no code.
 func TestCompareNamesTheChangedCode(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n", "a_test.go": "package a\n", "gone.go": "package a\n", "README.md": "a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n", "a_test.go": "package a\n", "gone.go": "package a\n", "README.md": "a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a_test.go": "package a\n\n// x\n", "sub/b.go": "package b\n", "README.md": "b\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a_test.go": "package a\n\n// x\n", "sub/b.go": "package b\n", "README.md": "b\n"})
 	if err := os.Remove(filepath.Join(dir, "gone.go")); err != nil {
 		t.Fatal(err)
 	}
@@ -94,12 +60,12 @@ func TestCompareNamesTheChangedCode(t *testing.T) {
 
 // A call that changes only docs changes no code.
 func TestCompareIgnoresADocsOnlyChange(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n", "README.md": "a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n", "README.md": "a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"README.md": "b\n", "notes.txt": "n\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"README.md": "b\n", "notes.txt": "n\n"})
 
 	c, err := s.Compare("call-1", isGo)
 
@@ -112,13 +78,13 @@ func TestCompareIgnoresADocsOnlyChange(t *testing.T) {
 // deleted file, and removes an added one. Content that was uncommitted
 // before the call (a dirty file, an untracked file) comes back as it was.
 func TestPutBackRestoresTheTreeBeforeTheCall(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n", "a_test.go": "package a\n"})
-	write(t, dir, map[string]string{"a.go": "package a\n\n// dirty\n", "new_test.go": "package a\n// untracked\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n", "a_test.go": "package a\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n\n// dirty\n", "new_test.go": "package a\n// untracked\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n", "added.go": "package a\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n", "added.go": "package a\n"})
 	for _, f := range []string{"a_test.go", "new_test.go"} {
 		if err := os.Remove(filepath.Join(dir, f)); err != nil {
 			t.Fatal(err)
@@ -145,12 +111,12 @@ func TestPutBackRestoresTheTreeBeforeTheCall(t *testing.T) {
 
 // Put back touches only the call's code paths: a doc it changed stays.
 func TestPutBackLeavesOtherFiles(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n", "README.md": "a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n", "README.md": "a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n// x\n", "README.md": "b\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// x\n", "README.md": "b\n"})
 	c, err := s.Compare("call-1", isGo)
 	if err != nil {
 		t.Fatal(err)
@@ -168,8 +134,8 @@ func TestPutBackLeavesOtherFiles(t *testing.T) {
 // The bracket keeps its index and objects to itself: the agent's index
 // and object store are the same before and after a whole bracket.
 func TestTheAgentsIndexAndObjectsStayUnchanged(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
-	write(t, dir, map[string]string{"b.go": "package a\n// untracked\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"b.go": "package a\n// untracked\n"})
 	index := func() string { return read(t, dir, ".git/index") }
 	objects := func() []string {
 		var all []string
@@ -185,7 +151,7 @@ func TestTheAgentsIndexAndObjectsStayUnchanged(t *testing.T) {
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
 	c, err := s.Compare("call-1", isGo)
 	if err != nil {
 		t.Fatal(err)
@@ -206,16 +172,16 @@ func TestTheAgentsIndexAndObjectsStayUnchanged(t *testing.T) {
 // A file git tracks counts though .gitignore lists it, as git counts it,
 // in the first call and in the next.
 func TestATrackedIgnoredFileCounts(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n", ".gitignore": "gen.go\n"})
-	write(t, dir, map[string]string{"gen.go": "package a\n"})
-	gitIn(t, dir, "add", "-f", "gen.go")
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n", ".gitignore": "gen.go\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"gen.go": "package a\n"})
+	fixture.GitRaw(t, dir, "add", "-f", "gen.go")
 	s := store(t, dir)
 	for i, content := range []string{"package a\n// one\n", "package a\n// two\n"} {
 		id := []string{"call-1", "call-2"}[i]
 		if err := s.Snapshot(id); err != nil {
 			t.Fatal(err)
 		}
-		write(t, dir, map[string]string{"gen.go": content})
+		fixture.WriteFiles(t, dir, map[string]string{"gen.go": content})
 
 		c, err := s.Compare(id, isGo)
 
@@ -229,13 +195,13 @@ func TestATrackedIgnoredFileCounts(t *testing.T) {
 // A repo with no commit and no index yet brackets too.
 func TestAFreshRepo(t *testing.T) {
 	dir := t.TempDir()
-	gitIn(t, dir, "init", "-q")
-	write(t, dir, map[string]string{"a.go": "package a\n"})
+	fixture.GitRaw(t, dir, "init", "-q")
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n// x\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// x\n"})
 
 	c, err := s.Compare("call-1", isGo)
 
@@ -259,9 +225,9 @@ func TestSnapshotOutsideARepoFails(t *testing.T) {
 
 // A store dir that can't be made is an error.
 func TestSnapshotWithoutAStoreDirFails(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	file := filepath.Join(t.TempDir(), "file")
-	write(t, filepath.Dir(file), map[string]string{"file": "x"})
+	fixture.WriteFiles(t, filepath.Dir(file), map[string]string{"file": "x"})
 	s := Store{Root: dir, Dir: filepath.Join(file, "store")}
 
 	if err := s.Snapshot("call-1"); err == nil {
@@ -271,8 +237,8 @@ func TestSnapshotWithoutAStoreDirFails(t *testing.T) {
 
 // A snapshot whose objects are gone can't be compared: an error.
 func TestCompareWithTheSnapshotsObjectsGoneFails(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
-	write(t, dir, map[string]string{"a.go": "package a\n// dirty\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// dirty\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
@@ -280,7 +246,7 @@ func TestCompareWithTheSnapshotsObjectsGoneFails(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(s.Dir, "objects")); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
 
 	if c, err := s.Compare("call-1", isGo); err == nil {
 		t.Errorf("compare without the snapshot's objects: no error, changes %v", c.Changes)
@@ -289,14 +255,14 @@ func TestCompareWithTheSnapshotsObjectsGoneFails(t *testing.T) {
 
 // A checkout that moves only HEAD is a moved ref too.
 func TestCompareSaysWhenHEADMoved(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
-	write(t, dir, map[string]string{"a.go": "package a\n// x\n"})
-	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "two")
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// x\n"})
+	fixture.GitRaw(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "two")
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	gitIn(t, dir, "checkout", "-q", "--detach", "HEAD~1")
+	fixture.GitRaw(t, dir, "checkout", "-q", "--detach", "HEAD~1")
 
 	c, err := s.Compare("call-1", isGo)
 
@@ -308,7 +274,7 @@ func TestCompareSaysWhenHEADMoved(t *testing.T) {
 // A compare with no snapshot for the call is an error: todd can't tell
 // what the call changed.
 func TestCompareWithoutASnapshotFails(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 
 	if _, err := s.Compare("never", isGo); err == nil {
@@ -318,7 +284,7 @@ func TestCompareWithoutASnapshotFails(t *testing.T) {
 
 // A snapshot is compared once: Compare drops it.
 func TestCompareDropsTheSnapshot(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
@@ -335,13 +301,13 @@ func TestCompareDropsTheSnapshot(t *testing.T) {
 // A call that moves a ref (a commit, a stash) is reported: the tree's
 // change may be git's, which a put-back of files would undo half.
 func TestCompareSaysWhenARefMoved(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n// x\n"})
-	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "stash", "-q")
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// x\n"})
+	fixture.GitRaw(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "stash", "-q")
 
 	c, err := s.Compare("call-1", isGo)
 
@@ -352,13 +318,13 @@ func TestCompareSaysWhenARefMoved(t *testing.T) {
 
 // In a project below the repo's top, paths are relative to the project.
 func TestCompareInASubdirIsRelativeToIt(t *testing.T) {
-	top := repo(t, map[string]string{"p/a.go": "package a\n", "other/x.go": "package x\n"})
+	top := fixture.Committed(t, map[string]string{"p/a.go": "package a\n", "other/x.go": "package x\n"})
 	dir := filepath.Join(top, "p")
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, top, map[string]string{"p/a.go": "package a\n// x\n", "other/x.go": "package x\n// x\n"})
+	fixture.WriteFiles(t, top, map[string]string{"p/a.go": "package a\n// x\n", "other/x.go": "package x\n// x\n"})
 
 	c, err := s.Compare("call-1", isGo)
 
@@ -371,13 +337,13 @@ func TestCompareInASubdirIsRelativeToIt(t *testing.T) {
 // File reads a path as a snapshot's tree holds it: a judge reads the tree
 // before the call there.
 func TestFileReadsASnapshotsTree(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
-	write(t, dir, map[string]string{"a.go": "package a\n// dirty\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// dirty\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
 	c, err := s.Compare("call-1", isGo)
 	if err != nil {
 		t.Fatal(err)
@@ -393,7 +359,7 @@ func TestFileReadsASnapshotsTree(t *testing.T) {
 // A tree git can't read is an error of its own, not a path it lacks: a
 // judge must not read it as empty.
 func TestFileOfABadTreeFails(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 
 	_, err := store(t, dir).File("no-such-tree", "a.go")
 
@@ -405,12 +371,12 @@ func TestFileOfABadTreeFails(t *testing.T) {
 // A path the tree lacks (a file the call added) is fs.ErrNotExist, as the
 // last green says of a file it lacks, so a judge reads both as empty.
 func TestFileOfAPathTheTreeLacksIsNotExist(t *testing.T) {
-	dir := repo(t, map[string]string{"a.go": "package a\n"})
+	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"b.go": "package a\n"})
+	fixture.WriteFiles(t, dir, map[string]string{"b.go": "package a\n"})
 	c, err := s.Compare("call-1", isGo)
 	if err != nil {
 		t.Fatal(err)

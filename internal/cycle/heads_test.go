@@ -4,12 +4,14 @@ import (
 	"maps"
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // Mutation in diff mode needs the HEAD version of each changed file (#361):
 // a file HEAD has comes with that version, a file HEAD lacks is added.
 func TestHeads(t *testing.T) {
-	dir := committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
+	dir := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
 
 	heads, added := Heads(dir, Rev("HEAD"), map[string]string{
 		"calc/calc.go": "package calc\n\nvar x = 1\n",

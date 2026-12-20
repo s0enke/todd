@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // Rev.Changed drops the files .toddignore lists, so one it excludes is no
@@ -12,7 +14,7 @@ import (
 // untracked toddignored file would otherwise count as new. git's own
 // --exclude-standard follows .gitignore, not .toddignore.
 func TestRevChangedDropsToddignored(t *testing.T) {
-	root := committed(t, map[string]string{".toddignore": "notes/\n", "calc.toy": "x=1\n"})
+	root := fixture.Committed(t, map[string]string{".toddignore": "notes/\n", "calc.toy": "x=1\n"})
 	for name, content := range map[string]string{"new.toy": "y=1\n", "notes/x.toy": "z=1\n"} {
 		p := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

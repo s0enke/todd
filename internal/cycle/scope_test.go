@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -88,7 +89,7 @@ func TestScopeOf(t *testing.T) {
 			map[string]Target{"calc": {Whole: true}}, map[int]bool{1: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := committed(t, map[string]string{"calc/calc.toy": calc})
+			dir := fixture.Committed(t, map[string]string{"calc/calc.toy": calc})
 
 			got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), c.file, c.content)
 
@@ -121,7 +122,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 			Target{Funcs: []string{"mul"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := committed(t, map[string]string{"calc/a.toy": a, "calc/calc.toy": calc})
+			dir := fixture.Committed(t, map[string]string{"calc/a.toy": a, "calc/calc.toy": calc})
 			if err := os.WriteFile(filepath.Join(dir, "calc", "a.toy"), []byte(c.a), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -138,7 +139,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 // With neither version readable as code, the changed lines count as they
 // are (#271): nothing tells comments from code.
 func TestScopeOfUnparseable(t *testing.T) {
-	dir := committed(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"})
+	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"})
 
 	got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n")
 
@@ -150,7 +151,7 @@ func TestScopeOfUnparseable(t *testing.T) {
 // The scope needs no temp file for its diff (#555): with no temp dir, the
 // added line still counts.
 func TestScopeOfNeedsNoTempDir(t *testing.T) {
-	dir := committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
+	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
 	got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n")
@@ -160,38 +161,11 @@ func TestScopeOfNeedsNoTempDir(t *testing.T) {
 	}
 }
 
-// committed writes files into a temp dir and commits them as HEAD.
-func committed(t *testing.T, files map[string]string) string {
-	t.Helper()
-	dir := t.TempDir()
-	for name, content := range files {
-		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, args := range [][]string{
-		{"init", "-q"},
-		{"add", "."},
-		{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start"},
-	} {
-		cmd := exec.Command("git", args...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	return dir
-}
-
 // A body change on a one-line function: the function's first and last
 // line count as its own.
 func TestScopeOfOneLineFunction(t *testing.T) {
 	calc := "mul() {\n\techo $(($1 * $2))\n}\n"
-	dir := committed(t, map[string]string{"calc/calc.toy": calc})
+	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": calc})
 
 	got := ScopeOf(toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1))
 
@@ -205,7 +179,7 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 
 // A file as it is at HEAD changes no line.
 func TestChangedLinesUnchanged(t *testing.T) {
-	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 
 	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n")
 
@@ -218,7 +192,7 @@ func TestChangedLinesUnchanged(t *testing.T) {
 // (#489): there, a linked worktree's .git names a gitdir the container does
 // not mount, and a git that discovers it exits 128.
 func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
-	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 	cwd := t.TempDir()
 	if err := os.WriteFile(filepath.Join(cwd, ".git"), []byte("gitdir: /nowhere/.git/worktrees/w\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -239,7 +213,7 @@ func TestChangedLinesNeedNoGitDiff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 	bin := t.TempDir() // a git whose diff fails
 	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nif [ \"$1\" = diff ]; then exit 128; fi\nexec "+git+" \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
@@ -288,7 +262,7 @@ func TestCodeClean(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
 			if c.git {
-				dir = committed(t, map[string]string{".gitignore": "*.log\n", "README.md": "# calc\n", "calc/calc.toy": ": calc\n", "calc/calc_test.toy": ": calc\n", "notes/.keep": ""})
+				dir = fixture.Committed(t, map[string]string{".gitignore": "*.log\n", "README.md": "# calc\n", "calc/calc.toy": ": calc\n", "calc/calc_test.toy": ": calc\n", "notes/.keep": ""})
 			}
 			if err := c.change(dir); err != nil {
 				t.Fatal(err)
@@ -306,7 +280,7 @@ func TestCodeClean(t *testing.T) {
 // ones not ignored, as on disk, whatever other files changed too, with the
 // file of the cycle as it is to be.
 func TestChangedProduction(t *testing.T) {
-	dir := committed(t, map[string]string{
+	dir := fixture.Committed(t, map[string]string{
 		"calc/calc.toy": ": calc\n", "calc/calc_test.toy": ": calc\n", "calc/sub.toy": ": calc\n",
 	})
 	for name, content := range map[string]string{

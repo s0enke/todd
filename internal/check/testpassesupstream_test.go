@@ -2,7 +2,6 @@ package check
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,18 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// upstreamGit runs git with args in dir and returns its trimmed output.
-func upstreamGit(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
 
 // When the upstream base under the last green moved (a pull), a deny that
 // names the files changed since names those upstream delivered, and the
@@ -36,15 +23,15 @@ func TestCheckTestNamesUpstreamMoved(t *testing.T) {
 	files := map[string]string{"calc.toy": calc, "calc_test.toy": green}
 	origin := fixture.Committed(t, files)
 	root := filepath.Join(t.TempDir(), "clone")
-	upstreamGit(t, origin, "clone", "-q", origin, root)
+	fixture.Git(t, origin, "clone", "-q", origin, root)
 	r, _ := base.Next(toy.Toy{}, base.Record{}, files, base.Step{Allowed: true, Green: true, Judged: true})
-	r.Base = upstreamGit(t, root, "rev-parse", "HEAD")
+	r.Base = fixture.Git(t, root, "rev-parse", "HEAD")
 	if err := base.Save(root, r); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(origin, "calc.toy"), calc+"sub() {\n\techo $(($1 - $2))\n}\n")
-	upstreamGit(t, origin, "commit", "-q", "-am", "upstream")
-	upstreamGit(t, root, "pull", "-q", "--ff-only")
+	fixture.Git(t, origin, "commit", "-q", "-am", "upstream")
+	fixture.Git(t, root, "pull", "-q", "--ff-only")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(green, "= 5", "= 9", 1))
 	content := green + "test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n"
 	conf := runner.LoadConfig()
@@ -57,7 +44,7 @@ func TestCheckTestNamesUpstreamMoved(t *testing.T) {
 		t.Errorf("got %s %q (reason %q), want test-passes ending %q", got.Verdict, got.Cause, got.Reason, want)
 	}
 	metrics, _ := os.ReadFile(conf.Metrics)
-	if line := `"msg":"last green upstream moved","old":"` + r.Base + `","new":"` + upstreamGit(t, root, "rev-parse", "HEAD") + `","files":["calc.toy"]`; !strings.Contains(string(metrics), line) {
+	if line := `"msg":"last green upstream moved","old":"` + r.Base + `","new":"` + fixture.Git(t, root, "rev-parse", "HEAD") + `","files":["calc.toy"]`; !strings.Contains(string(metrics), line) {
 		t.Errorf("metrics %s\nwant a line with %s", metrics, line)
 	}
 }

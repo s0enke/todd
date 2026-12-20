@@ -20,15 +20,15 @@ func TestJudgeAfterAmberPassesNamesUpstreamMoved(t *testing.T) {
 	committed := map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n"}
 	origin := fixture.Committed(t, committed)
 	root := filepath.Join(t.TempDir(), "clone")
-	upstreamGit(t, origin, "clone", "-q", origin, root)
+	fixture.Git(t, origin, "clone", "-q", origin, root)
 	r, _ := base.Next(toy.Toy{}, base.Record{}, committed, base.Step{Allowed: true, Green: true, Judged: true})
-	r.Base = upstreamGit(t, root, "rev-parse", "HEAD")
+	r.Base = fixture.Git(t, root, "rev-parse", "HEAD")
 	if err := base.Save(root, r); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(origin, "calc_test.toy"), committed["calc_test.toy"]+"test_more() {\n\t[ \"$(add 2 2)\" = 4 ]\n}\n")
-	upstreamGit(t, origin, "commit", "-q", "-am", "upstream")
-	upstreamGit(t, root, "pull", "-q", "--ff-only")
+	fixture.Git(t, origin, "commit", "-q", "-am", "upstream")
+	fixture.Git(t, root, "pull", "-q", "--ff-only")
 
 	v := judgeAfter(judge.State{Result: lang.Amber, Cause: "compile-error"}, judge.State{Result: lang.Green}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", committed["calc.toy"], false)
 

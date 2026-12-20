@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // Two WithBase calls in one process at once (the corpus runs scenarios in
@@ -16,7 +18,7 @@ func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 		before string
 	}
 	newCall := func() call {
-		dir := repo(t, map[string]string{"a.go": "package a\n"})
+		dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 		s := store(t, dir)
 		if err := s.Snapshot("call-1"); err != nil {
 			t.Fatal(err)
