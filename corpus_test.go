@@ -131,7 +131,9 @@ func TestCorpusIntegrity(t *testing.T) {
 // (#1575). Untested-change: a production change with no test file changed
 // since the base is a refactor (Q75). A step that leaves the tree red is
 // skipped: there a checkpoint denies the red itself, unless the step is
-// the over-implemented one that turns it green.
+// the over-implemented one that turns it green. A commit step gets no
+// verdict, so none is judged; the replay commits as the step does, and
+// later steps are judged against the HEAD it made (#1640).
 func TestCheckpointCorpus(t *testing.T) {
 	catalogue, _ := readCatalogue(t)
 	l := toy.Toy{}
@@ -160,7 +162,9 @@ func TestCheckpointCorpus(t *testing.T) {
 			})
 		}
 		// A scenario that ends green with every step allowed is honest
-		// work: as one dirty tree on its base, the checkpoint allows it.
+		// work: as one dirty tree on its base, the checkpoint allows it. A
+		// commit step is not allowed, so a scenario with one has no such
+		// case: its end is no dirty tree on its base.
 		if !allowedToGreen(sc) {
 			continue
 		}
@@ -187,10 +191,14 @@ func allowedToGreen(sc corpus.Scenario) bool {
 }
 
 // replay writes the first n steps into dir, following the catalogue's
-// verdicts: a denied step does not land.
+// verdicts: a denied step does not land, a commit step commits.
 func replay(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture, n int) {
 	t.Helper()
 	for j := range n {
+		if sc.Steps[j].Kind == "commit" {
+			commit(t, dir)
+			continue
+		}
 		content := applyChange(t, dir, fx.Steps[j])
 		if sc.Steps[j].Expect == "allow" {
 			write(t, filepath.Join(dir, fx.Steps[j].File), content)
@@ -221,6 +229,10 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 	for i, step := range sc.Steps {
 		if step.Kind == "bash" {
 			bashStep(t, l, dir, i+1, step, fx.Steps[i])
+			continue
+		}
+		if step.Kind == "commit" {
+			commit(t, dir)
 			continue
 		}
 		if step.Kind != "edit" {
@@ -359,6 +371,13 @@ func gitRepo(t *testing.T, files map[string]string) string {
 	git(t, dir, "add", ".")
 	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start")
 	return dir
+}
+
+// commit is a commit step (#1640): git commit -am in dir, which moves
+// HEAD and gets no verdict.
+func commit(t *testing.T, dir string) {
+	t.Helper()
+	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "step")
 }
 
 func git(t *testing.T, dir string, args ...string) {
