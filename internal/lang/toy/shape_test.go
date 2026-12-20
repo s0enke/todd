@@ -17,9 +17,9 @@ func TestShape(t *testing.T) {
 	got, err := Toy{}.Shape([]byte(parsed))
 
 	want := lang.Shape{Skeleton: "X=1\nY=2\n", Funcs: map[string]lang.Func{
-		"add":      {Body: "add() {\n\techo $(($1 + $2))\n}\n", From: 2, To: 4},
-		"helper":   {Body: "helper() {\n\t:\n}\n", From: 6, To: 8},
-		"test_add": {Body: "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", From: 9, To: 11},
+		"add":      {Body: "add() {\n\techo $(($1 + $2))\n}\n", Layout: "0 1 2", From: 2, To: 4},
+		"helper":   {Body: "helper() {\n\t:\n}\n", Layout: "0 1 2", From: 6, To: 8},
+		"test_add": {Body: "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", Layout: "0 1 2", From: 9, To: 11},
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v (%v), want %+v", got, err, want)

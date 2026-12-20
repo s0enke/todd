@@ -2,6 +2,7 @@ package toy
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -35,10 +36,11 @@ func (Toy) NonTests(src []byte) (string, error) {
 // "name() {" up to the next line "}"; outside functions, a line starting
 // with "#" is a comment, no code, as inside one (a "#" after blanks), except a first line "#toy:build ignore",
 // which the runner acts on (#1410). skeleton is the rest, nonTests all but
-// the test_ functions. A function with no "}" does not parse.
+// the test_ functions. A function's layout is the line of each of its code
+// lines relative to its first (#1648). A function with no "}" does not parse.
 func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, err error) {
 	funcs = map[string]lang.Func{}
-	var name, body string
+	var name, body, layout string
 	var from, n int
 	for line := range strings.Lines(string(src)) {
 		n++
@@ -47,8 +49,9 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 				continue
 			}
 			body += line
+			layout += " " + strconv.Itoa(n-from)
 			if line == "}\n" {
-				funcs[name] = lang.Func{Body: body, From: from, To: n}
+				funcs[name] = lang.Func{Body: body, Layout: layout, From: from, To: n}
 				if !isTest(name) {
 					nonTests += body
 				}
@@ -57,7 +60,7 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 			continue
 		}
 		if head, ok := strings.CutSuffix(line, "() {\n"); ok {
-			name, body, from = head, line, n
+			name, body, layout, from = head, line, "0", n
 			continue
 		}
 		if strings.HasPrefix(line, "#") && (n > 1 || line != "#toy:build ignore\n") {
