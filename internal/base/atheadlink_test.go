@@ -10,10 +10,11 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// The record keeps no content of a link (roborev 2113 #1): the copy of the
-// last green would write it through the link, into the file it points to.
-// A link stays hash-only, as before #1624.
-func TestAtHeadKeepsNoContentOfALink(t *testing.T) {
+// The record gives no content of a file that is a link at the green and
+// still is (roborev 2113 #1, 2122): atHead keeps it, and Record.File
+// withholds it, as the copy of the last green would write it through the
+// link, into the file it points to.
+func TestRecordGivesNoContentOfALink(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
 	outside := filepath.Join(t.TempDir(), "data.txt")
@@ -36,9 +37,9 @@ func TestAtHeadKeepsNoContentOfALink(t *testing.T) {
 	}
 }
 
-// Nor of a file under a link to a directory (roborev 2113 #1): git still
-// lists d/x, and the copy would write it through d.
-func TestAtHeadKeepsNoContentUnderALinkToADirectory(t *testing.T) {
+// Nor of a file under a link to a directory (roborev 2113 #1, 2122): git
+// still lists d/x, and the copy would write it through d.
+func TestRecordGivesNoContentUnderALinkToADirectory(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"d/x": "1\n"})
 	outside := t.TempDir()
