@@ -16,10 +16,9 @@ import (
 var scriptNames = []string{"d", "root", "n", "lane", "st", "i"}
 
 // A test started through the units command sees no variable that the
-// command's script sets (#1637): the guard must not change the environment
-// of a project's tests. The fake go prints each of the script's variables
-// that reaches it. The script starts without them, as a guard that sets
-// them itself may run this test.
+// command's script sets (#1637): the script exports none of them. The fake
+// go prints each of the script's variables that reaches it. The script
+// starts without them, as a guard that sets them itself may run this test.
 func TestUnitsCommandSetsNoVariableOfTheTests(t *testing.T) {
 	t.Parallel()
 	argv := Go{}.UnitsCommand(func([]lang.Unit) time.Duration { return time.Minute }, []lang.Unit{

@@ -86,7 +86,9 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 // serial run. A call xargs never started (it stops when one dies by a
 // signal) prints nothing. The exit status is non-zero if any call failed.
 // The inner shell gets the files' directory as its first argument, never
-// through the environment: the tests see no variable of the script (#1637).
+// through the environment: the script exports none of its variables
+// (#1637). A name of them that the environment already holds stays
+// exported, so the tests see it with the script's value.
 const parallelCalls = `d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; ` +
 	`while [ $# -gt 0 ]; do n=$((n+1)); printf %s "$1" >"$d/$n.run"; printf %s "$2" >"$d/$n.pkgs"; printf %s "$3" >"$d/$n.limit"; : >"$d/$n.out"; : >"$d/$n.err"; ` +
 	`case " $2 " in *" ${root:-/} "*) lane="$lane${lane:+:}$n";; *) echo $n >>"$d/items";; esac; shift 3; done; ` +
