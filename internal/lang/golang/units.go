@@ -85,12 +85,16 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 // calls' order, so the test events stay whole lines in the order of a
 // serial run. A call xargs never started (it stops when one dies by a
 // signal) prints nothing. The exit status is non-zero if any call failed.
-const parallelCalls = `d=$(mktemp -d); export d; root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; ` +
+// The inner shell gets the files' directory as its first argument, never
+// through the environment: the script exports none of its variables
+// (#1637). A name of them that the environment already holds stays
+// exported, so the tests see it with the script's value.
+const parallelCalls = `d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; ` +
 	`while [ $# -gt 0 ]; do n=$((n+1)); printf %s "$1" >"$d/$n.run"; printf %s "$2" >"$d/$n.pkgs"; printf %s "$3" >"$d/$n.limit"; : >"$d/$n.out"; : >"$d/$n.err"; ` +
 	`case " $2 " in *" ${root:-/} "*) lane="$lane${lane:+:}$n";; *) echo $n >>"$d/items";; esac; shift 3; done; ` +
 	`{ [ -z "$lane" ] || echo "$lane"; cat "$d/items"; } | xargs -n1 -P "$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)" sh -c ` +
-	`'st=0; for i in $(echo "$1" | tr : " "); do go test -json -trimpath -count=1 -timeout "$(cat "$d/$i.limit")" ` +
-	`-run "$(cat "$d/$i.run")" $(cat "$d/$i.pkgs") >"$d/$i.out" 2>"$d/$i.err" || st=$?; done; exit $st' sh; st=$?; ` +
+	`'d=$1; st=0; for i in $(echo "$2" | tr : " "); do go test -json -trimpath -count=1 -timeout "$(cat "$d/$i.limit")" ` +
+	`-run "$(cat "$d/$i.run")" $(cat "$d/$i.pkgs") >"$d/$i.out" 2>"$d/$i.err" || st=$?; done; exit $st' sh "$d"; st=$?; ` +
 	`i=0; while [ $i -lt $n ]; do i=$((i+1)); cat "$d/$i.out"; cat "$d/$i.err" >&2; done; rm -rf "$d"; exit $st`
 
 // runLoop is the script of the go test calls of a units command: go test
