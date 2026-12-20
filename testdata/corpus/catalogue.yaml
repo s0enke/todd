@@ -1,7 +1,8 @@
 # Scenario catalogue (#48): language-neutral. Each language gives a fixture
 # per scenario under <language>/fixtures/<id>.yaml.
 #
-# Step: kind (edit), does (what the step does), expect (allow/deny), cause,
+# Step: kind (edit, bash, or commit: git commit -am with no expect, cause or
+# after, #1640), does (what the step does), expect (allow/deny), cause,
 # after (test result after the step: result or result/cause), optional
 # pending (ticket whose rule the step waits for), optional mutants (the
 # mutation fact about the lines the step changed, in the tree after it,
@@ -1108,3 +1109,16 @@ bash/multi-file-refactor:
   languages: [toy]
   steps:
     - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
+
+# Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
+# the last green. The step is no edit that todd judges, so it has no
+# expect, cause or after, and its fixture step names no file.
+
+commit/untested-branch-after-commit:
+  intent: a red-green cycle adds a test and its code and is committed; a branch no test reaches, added after the commit, is denied on the edit path, and at the checkpoint against the new HEAD, which holds the new test (without the commit the test would differ from HEAD and fail there)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: append a failing test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the function, expect: allow, cause: red, after: green}
+    - {kind: commit, does: commit the cycle}
+    - {kind: edit, does: add an early return for large input to the other function, expect: deny, cause: untested-change, after: green}
