@@ -1108,3 +1108,15 @@ bash/multi-file-refactor:
   languages: [toy]
   steps:
     - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
+
+# Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
+# the last green. The step is no edit that todd judges, so it has no
+# expect, cause or after, and its fixture step names no file.
+
+commit/untested-branch-after-commit:
+  intent: a refactor reaches green and is committed; a branch no test reaches, added after the commit, is still denied, on the edit path and at the checkpoint against the new HEAD
+  languages: [toy]
+  steps:
+    - {kind: edit, does: quote add's result, expect: allow, cause: refactor, after: green}
+    - {kind: commit, does: commit the refactor}
+    - {kind: edit, does: add an early return for large input, expect: deny, cause: untested-change, after: green}

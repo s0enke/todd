@@ -1,0 +1,9 @@
+base: calc
+steps:
+  - file: calc.toy
+    old: "echo $(($1 + $2))"
+    new: "echo \"$(($1 + $2))\""
+  - {}
+  - file: calc.toy
+    old: "add() {\n"
+    new: "add() {\n\tif [ \"$1\" -gt 100 ]; then\n\t\techo 0; return\n\tfi\n"
