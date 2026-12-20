@@ -216,9 +216,27 @@ func deps(l lang.Language, c runner.Config, root string, files map[string]string
 }
 
 // Map is the coverage map of the last green; without one, HEAD's (#194).
+// A map from before Layout is none (#1648).
 func Map(root string) (covcache.Cache, bool) {
-	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok {
+	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok && !preLayout(m.Tree) {
 		return m, true
 	}
-	return covcache.LoadHead(root)
+	if m, ok := covcache.LoadHead(root); ok && !preLayout(m.Tree) {
+		return m, true
+	}
+	return covcache.Cache{}, false
+}
+
+// preLayout says whether a function of t has no Layout: t is from before
+// Layout, and its map's blocks may be off by a comment edit inside a
+// function (#1648). Each adapter gives every function a Layout.
+func preLayout(t covcache.Tree) bool {
+	for _, s := range t.Shapes {
+		for _, f := range s.Funcs {
+			if f.Layout == "" {
+				return true
+			}
+		}
+	}
+	return false
 }
