@@ -22,6 +22,7 @@ func TestResultOf(t *testing.T) {
 		{UnitID{"p", "TestA"}, false, true},
 		{UnitID{"p", "TestA/own"}, true, true},
 		{UnitID{"p", "TestA/one"}, false, true},
+		{UnitID{"p", "TestA/own/deep"}, false, false},
 		{UnitID{"p", "TestA/one/deep"}, false, true},
 		{UnitID{"p", "TestB/one/deep"}, false, true},
 		{UnitID{"p", "TestB/two"}, false, false},
