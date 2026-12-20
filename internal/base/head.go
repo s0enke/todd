@@ -2,6 +2,7 @@ package base
 
 import (
 	"bytes"
+	"maps"
 	"os/exec"
 	"slices"
 	"strconv"
@@ -24,13 +25,12 @@ const maxKept = 1 << 20
 func atHead(root string, r Record, files map[string]string) Record {
 	r.Head = gitOut(root, "rev-parse", "-q", "--verify", "HEAD")
 	var names []string
-	for f, content := range files {
+	for _, f := range slices.Sorted(maps.Keys(files)) {
 		h, listed := r.Files[f]
-		if _, kept := r.Contents[h]; listed && !kept && len(content) <= maxKept && utf8.ValidString(content) {
+		if _, kept := r.Contents[h]; listed && !kept && len(files[f]) <= maxKept && utf8.ValidString(files[f]) {
 			names = append(names, f)
 		}
 	}
-	slices.Sort(names)
 	at := blobs(root, r.Head, names)
 	for _, f := range names {
 		if b, ok := at[f]; !ok || b != files[f] {
