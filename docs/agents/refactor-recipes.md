@@ -19,7 +19,7 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 
 - Set `GOFLAGS="-buildvcs=false -tags=php"`. Without the tag, gopls says "no package metadata" for a file with `//go:build php`, and rf does not see it. (Measured.)
 - Give gopls a position as `file:line:col`. Take the line from the file at run time, not from a note: each step moves lines.
-- After each step: `go build ./...`, and look for a leftover `newFunction`. A green build with a leftover is a failed step.
+- After each step: `go build ./...`, and look for a leftover `newFunction`. gopls names every extracted function `newFunction`, so an extract and its rename count as one step here. A green build with a leftover after the rename is a failed step.
 - Keep a copy of the tree before each step. rf can leave a half-done tree.
 - Run the linter once at the end. depguard was green on the spike's last tree; step 04 alone would have failed it (an adapter importing `internal/git`).
 
@@ -34,11 +34,11 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 | Move a type | Name each method: `mv T T.A T.B … <import path>`. rf does not move the methods of a type by itself. |
 | Find what must move together | Run the `mv`. Read the names in rf's import-cycle report (`pkg.TestX -> target.T`). Add them. Run again until the report is empty. |
 | Move tests | `rf 'mv TestA TestB <import path>'`. Their helpers first: `mv helper helpers.go` (out of the `_test.go` file), `mv helper Helper`, `mv Helper <test-support package>`. |
-| Two helpers do the same | `rf 'ex { import "testing"; var t *testing.T; var m map[string]string; old(t, m) -> pkg.New(t, m) }'`, then `rf 'rm old'`. |
-| A language adapter must lose a call (the depguard rule) | Extract the call and the rest of the constructor into two functions. Rename both to exported names. `gopls codeaction -kind=refactor.inline.call` at each caller of the constructor. `rf 'rm Constructor'`. `rf ex` at the callers to the new package's function. `rf rm` the adapter's copy. The caller (`cmd/todd`) now makes the call and hands the result in. |
+| Two helpers do the same | `rf 'ex { import "testing"; import "<pkg path>"; var t *testing.T; var m map[string]string; old(t, m) -> pkg.New(t, m) }'`, with `pkg` the name of that package, then `rf 'rm old'`. |
+| A language adapter must lose a call (the depguard rule) | Extract the call and the rest of the constructor into two functions. Rename both to exported names. `gopls codeaction -kind=refactor.inline.call -exec -w f.go:L:C` at each caller of the constructor (without `-exec -w` it only lists the action). Check that no caller is left, then `rf 'rm Constructor'`. `rf ex` at the callers to the new package's function. `rf rm` the adapter's copy. The caller (`cmd/todd`) now makes the call and hands the result in. |
 | rf says "refactoring diverged" on a move of code and its tests | Two commands: `rf 'mv T T.A … <import path>'`, then `rf 'mv TestA TestB … <import path>'`. Cause: rf keeps a second snapshot when in-package tests of different packages import each other in a ring. That snapshot does not hold the tests of other packages, so one command for both fails there. |
 | Move a type that another package must not import back | First move the types of its signatures to a package that imports nothing of the source (`mv Status Change Call Call.Write <import path>`). Then move the type. |
-| Move constants of one `const (…)` group | Ungroup them first in a guarded edit (one `const X T = …` per line). rf panics on the group ("overlapping edits"). |
+| Move constants of one `const (…)` group | Ungroup them first in a guarded edit (one `const X T = …` per line). Write each value out: a constant with `iota` or with no expression of its own gets a different value once it stands alone. rf panics on the group ("overlapping edits"). |
 | Switch calls to a method of a variable | `rf 'ex { import "<pkg path>"; var root string; pkg.F(root) -> V.F(root) }'`. The block needs the `import` line, else "undefined: pkg". |
 | Pass a package variable as a parameter | `rf 'inject V caller'`. The named function keeps its signature and passes `V`. Each function between it and the user of `V` gets the parameter; rf changes all call sites, tests included. |
 | Give a method the body of a function | Write the method as a wrapper (`func (R) F(…) … { return F(…) }`), then `gopls codeaction -kind=refactor.inline.call -exec -w f.go:L:C` on the call. Run `gofmt -w` after it. |
@@ -47,7 +47,7 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 
 ## Limits (measured)
 
-- gopls does not extract a function from: an expression in an if-init, a part of an `&&` chain, a composite literal. Only a variable. Way around: `refactor.extract.variable` first, then extract the function from the new statement (see the recipe for the if-init).
+- gopls does not extract a function from: an expression in an if-init, a part of an `&&` chain, a composite literal. Only a variable. Way around: `refactor.extract.variable` first, then extract the function from the new statement (see the recipe for the if-init). The new statement runs the expression before the condition. Do this only for an expression that is safe to run every time; an operand behind a guard (`g != nil && f(g.List)`) needs the whole condition extracted, or the statement put inside the guard.
 - `refactor.inline.call` refuses a callee whose body uses an unexported field or name of another package. Export it first, or extract the body so that the unexported use stays behind.
 - `refactor.inline.variable` replaced the use and left the declaration. The build then fails ("declared and not used"). Do not use it as a last step. Way around: delete the declaration in a guarded edit right after it.
 - An inlined function of more than one statement stays as `func() T {…}()`. Way around: a guarded edit tidies it.
