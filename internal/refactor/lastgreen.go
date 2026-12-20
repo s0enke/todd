@@ -185,8 +185,8 @@ func keptBack(l lang.Language) func(mu lang.Mutant, old, now []byte) (lang.Mutan
 // atLastGreenOf is atLastGreen with move, which moves a mutant of a
 // file now back to the file at the last green (old).
 func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-	first := func(l lang.Language, c runner.Config, tree string, _ []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
-		return passingAt(l, c, tree, moved, from, units)
+	first := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+		return passingAtFirstBy(runner.UnitsRun, kept, l, c, tree, moved, from, units)
 	}
 	return atLastGreenBy(l, c, root, sources, missed, move, keep, first, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(l, c, packages, tree, nil, moved, of)
@@ -281,6 +281,19 @@ func passingAt(l lang.Language, c runner.Config, tree string, moved, from []lang
 // passingAtBy is passingAt with its plain run as run (#1517).
 func passingAtBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	return passingAtEveryBy(run, false, l, c, tree, moved, from, units)
+}
+
+// passingAtFirstBy is the first phase's passingAtBy, with kept, the
+// changed files the last green's copy keeps as on disk: with one, the copy
+// may not be the last green's, so each unit runs plainly as in the
+// confirmation phase (passingAtKeptBy), and a unit that passed while
+// mapped and fails there is #1589's problem; its mutants never count as
+// held (#1632). With none, no extra run.
+func passingAtFirstBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), kept []string, l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+	if len(kept) > 0 {
+		return passingAtKeptBy(run, kept, l, c, tree, moved, from, units)
+	}
+	return passingAtBy(run, l, c, tree, moved, from, units)
 }
 
 // passingAtKeptBy is the confirmation phase's passingAtEveryBy, with
