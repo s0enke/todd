@@ -64,8 +64,10 @@ func For(l Classifier, root string, c runner.Config) cycle.Base {
 // File is file's content at the last green; fs.ErrNotExist if the last
 // green had no such file, ErrNoContent if the record keeps only its hash
 // (a file that is no code whose content HEAD has, or that atHead does not
-// keep).
-func (r Record) File(_, file string) ([]byte, error) {
+// keep), and bare ErrNoContent for content atHead kept (OffHead) of a file
+// that root reaches through a link now: the copy would write it through
+// the link (roborev 2122). #1534 owns the lasting rule at the writer.
+func (r Record) File(root, file string) ([]byte, error) {
 	hash, had := r.Files[filepath.ToSlash(file)]
 	content, ok := r.Contents[hash]
 	if !had {
@@ -74,7 +76,17 @@ func (r Record) File(_, file string) ([]byte, error) {
 	if !ok {
 		return nil, NoContentError{Hash: hash, Head: r.Head, Base: r.Base}
 	}
+	if slices.Contains(r.OffHead, hash) && throughLink(root, file) {
+		return nil, ErrNoContent
+	}
 	return []byte(content), nil
+}
+
+// throughLink says whether root reaches file through a link.
+func throughLink(root, file string) bool {
+	top, _ := filepath.EvalSymlinks(root)
+	at, err := filepath.EvalSymlinks(filepath.Join(root, file))
+	return err == nil && at != filepath.Join(top, file)
 }
 
 // ErrNoContent is Record.File's error for a file the last green had that

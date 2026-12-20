@@ -3,7 +3,6 @@ package base
 import (
 	"bytes"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -18,18 +17,15 @@ const maxKept = 1 << 20
 // hash of and whose blob at that commit is another, up to maxKept bytes
 // and valid UTF-8 (#1624, roborev 2077): so the record gives the last
 // green's content where git can't. The record's JSON changes any other
-// byte, so other content stays hash-only. A file reached through a link
-// stays hash-only too: the copy would write it through the link (roborev
-// 2113). Without a commit no blob is HEAD's, so each such file is kept.
+// byte, so other content stays hash-only. OffHead marks what it keeps:
+// Record.File gives none of it through a link (roborev 2122). Without a
+// commit no blob is HEAD's, so each such file is kept.
 func atHead(root string, r Record, files map[string]string) Record {
 	r.Head = gitOut(root, "rev-parse", "-q", "--verify", "HEAD")
 	var names []string
-	top, _ := filepath.EvalSymlinks(root)
 	for f, content := range files {
 		h, listed := r.Files[f]
-		at, err := filepath.EvalSymlinks(filepath.Join(root, f))
-		linked := err == nil && at != filepath.Join(top, f)
-		if _, kept := r.Contents[h]; listed && !kept && len(content) <= maxKept && utf8.ValidString(content) && !linked {
+		if _, kept := r.Contents[h]; listed && !kept && len(content) <= maxKept && utf8.ValidString(content) {
 			names = append(names, f)
 		}
 	}
@@ -37,6 +33,7 @@ func atHead(root string, r Record, files map[string]string) Record {
 	for _, f := range names {
 		if b, ok := at[f]; !ok || b != files[f] {
 			r.Contents[r.Files[f]] = files[f]
+			r.OffHead = append(r.OffHead, r.Files[f])
 		}
 	}
 	return r
