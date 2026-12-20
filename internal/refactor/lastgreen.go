@@ -322,8 +322,9 @@ func passingAtKeptBy(run func(lang.Language, runner.Config, string, map[string]s
 
 // passingAtEveryBy is passingAtBy where, with every, each unit runs
 // plainly, also one that passed while mapped (#1589): the confirmation
-// phase's, where passingAtKeptBy makes such a unit that fails on the copy
-// a problem before the leave-out.
+// phase's, and the first phase's when the copy keeps files
+// (passingAtFirstBy, #1632), where passingAtKeptBy makes such a unit that
+// fails on the copy a problem before the leave-out.
 func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), every bool, l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	var failed []lang.Unit
 	seen := map[lang.UnitID]bool{} // once each: its map time counts once (roborev 1438)
