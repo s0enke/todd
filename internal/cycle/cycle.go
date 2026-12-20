@@ -22,6 +22,8 @@ type Base interface {
 	// Changed are the files under root that differ from the base or are
 	// new and not ignored, slash-separated and relative to root.
 	Changed(root string) []string
+	// ChangedBy is Changed with v for the VCS port (#1666).
+	ChangedBy(v vcs.VCS, root string) []string
 }
 
 // Rev is a git tree-ish in root's repository as a base: HEAD, or a
