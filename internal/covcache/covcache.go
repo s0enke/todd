@@ -216,7 +216,9 @@ func Write(root, name string, c any) error {
 // StaleThrough says which units of c must run again for the code in now,
 // whose files are under root, or all: rebuild the whole map. A changed
 // function body re-runs the units that ran
-// it, and so does a removed or renamed function. New code (a function or a
+// it, and so does a function whose Layout changed (its lines moved inside
+// it, #1648), and a removed or renamed function. A map from before Layout
+// is rebuilt. New code (a function or a
 // production file) re-runs nothing: no unit ran it, and its callers changed.
 // A change outside function bodies (types, vars) or a removed
 // production file re-runs every unit that ran code of that package; one
@@ -436,8 +438,8 @@ func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (
 }
 
 // unseenChanged says which lines, in now's, of the unseen file p StaleBy
-// asks standing for (#1303): those of each function whose body changed or
-// that is new; every line when p has no shape in either tree, or changed
+// asks standing for (#1303): those of each function whose body or Layout
+// changed or that is new; every line when p has no shape in either tree, or changed
 // outside the bodies (its skeleton or imports), or lost a function.
 func unseenChanged(was, now Tree, p string) func(line int) bool {
 	ws, ok := was.Shapes[p]
