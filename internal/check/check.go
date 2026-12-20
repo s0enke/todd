@@ -3,7 +3,6 @@ package check
 import (
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -86,7 +85,7 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 	// tree as the project names it: in the worktree, HEAD is the base. One it
 	// does not know reads as "", which read-tree refuses.
 	id := git.TreeID(root, tree)
-	newVar, newVar1 := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput()
+	newVar, newVar1 := git.ReadTree(dir, id)
 	if out, err := newVar, newVar1; err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
@@ -171,9 +170,7 @@ func baseCopy(l lang.Language, root, rev string) (dir string, done func(), probl
 // the dir of root in it, and done, which removes it and its caches.
 func worktree(root, treeish string) (dir string, done func(), problem string) {
 	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
-	add.Dir = root
-	newVar, newVar1 := add.CombinedOutput()
+	newVar, newVar1 := git.WorktreeAdd(wt, treeish, root)
 	if out, err := newVar, newVar1; err != nil {
 		_ = os.RemoveAll(wt)
 		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
