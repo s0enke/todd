@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 )
+
 // maxKept is the largest content of a file that is no code the record
 // keeps (#1624); above it the record keeps only the hash.
 const maxKept = 1 << 20
