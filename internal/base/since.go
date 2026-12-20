@@ -133,6 +133,23 @@ func (r Record) Changed(root string) []string {
 	return changed
 }
 
+// ChangedBy is Changed with v for the port (#1666).
+func (r Record) ChangedBy(v vcs.VCS, root string) []string {
+	names := maps.Clone(r.Files) // without git: only these
+	for _, name := range listed(v, root, r.Vendor...) {
+		names[name] = ""
+	}
+	var changed []string
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		b, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		sum := sha256.Sum256(b)
+		if hex.EncodeToString(sum[:]) != r.Files[name] {
+			changed = append(changed, name)
+		}
+	}
+	return changed
+}
+
 // Restored says whether root's tree, with file set to content, is the
 // record's: no file differs from it, as Changed counts them (#957).
 func (r Record) Restored(root, file, content string) bool {

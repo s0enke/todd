@@ -44,6 +44,12 @@ func (r Rev) Changed(root string) []string {
 	return names
 }
 
+// ChangedBy is Changed with v for the port (#1666).
+func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
+	names, _ := r.Listed(v, root)
+	return names
+}
+
 // Listed is Changed and whether git could list them all.
 func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
 	names, ok = changedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
