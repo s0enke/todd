@@ -3,7 +3,6 @@ package cycle
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/s0enke/todd/internal/git"
@@ -25,10 +24,8 @@ func CodeUnchangedSince(l lang.Language, root, base string) bool {
 		if l.Classify(f) == lang.Other || Unbuilt(l, f) {
 			return false
 		}
-		now, _ := os.ReadFile(filepath.Join(root, f))        // deleted: none
-		show := exec.Command("git", "show", base+":./"+name) // from root, not the repo's top
-		show.Dir = root
-		head, _ := show.Output() // a new file: none
+		now, _ := os.ReadFile(filepath.Join(root, f)) // deleted: none
+		head := git.Show(base, name, root)            // a new file: none
 		if !SameCode(l, head, now) {
 			return false
 		}

@@ -85,7 +85,7 @@ func CheckTreeOf(l lang.Language, c runner.Config, root, base, tree string) judg
 	defer done()
 	// tree as the project names it: in the worktree, HEAD is the base. One it
 	// does not know reads as "", which read-tree refuses.
-	id, _ := exec.Command("git", "-C", root, "rev-parse", "--verify", tree+"^{tree}").Output()
+	id := git.TreeID(root, tree)
 	if out, err := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput(); err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
@@ -176,11 +176,11 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 		_ = os.RemoveAll(wt)
 		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
 	}
-	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output() // the worktree add ran: git knows root
+	rel := git.Prefix(root) // the worktree add ran: git knows root
 	dir = filepath.Join(wt, strings.TrimSpace(string(rel)))
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
-		_ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run()
+		git.WorktreeRemove(root, wt)
 		_ = os.RemoveAll(wt)
 	}, ""
 }
@@ -210,7 +210,7 @@ func headMap(l lang.Language, c runner.Config, root string) {
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder.
 func copyIgnored(l lang.Language, root, dst string) {
-	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
+	ignored := git.Ignored(root)
 	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			_ = runner.CopyTree(filepath.Join(root, p), filepath.Join(dst, p))
