@@ -57,7 +57,15 @@ func (PHP) Fingerprint() []string {
 // ignored paths. ponytail: a todd.yaml override comes with #13.
 func New(root string) PHP {
 	out, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
-	return PHP{ignored: strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })}
+	return Ignoring(strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }))
+}
+
+// Ignoring is the adapter for a project whose untracked ignored paths are
+// these, relative to its root: a directory with a trailing "/". The
+// Configurator asks the VCS for them; none (no repository) is no ignored
+// path. ponytail: a todd.yaml override comes with #13.
+func Ignoring(ignored []string) PHP {
+	return PHP{ignored: ignored}
 }
 
 // Classify: everything under tests/ is test code, helpers and fixtures
