@@ -128,7 +128,7 @@ func OldTestsKept(l lang.Language, root, file, content string) (kept bool, probl
 // else in it, or makes a new file, and adds at least one test (Q58, #97).
 func AddsTests(l lang.Language, root, file, content string) bool {
 	old, err := os.ReadFile(filepath.Join(root, file))
-	kept, _ := OldTestsKept(l, root, file, content) // a problem: each caller checked OldTestsKept already
+	kept, _ := OldTestsKept(l, root, file, content) // a problem is not kept: no added tests, unless the file is new
 	was, _ := l.Tests(old)
 	now, _ := l.Tests([]byte(content))
 	return (kept || errors.Is(err, os.ErrNotExist)) && len(now) > len(was)
