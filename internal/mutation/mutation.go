@@ -947,7 +947,7 @@ func SurvivingAllTests(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
 func DetectedBy(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
-	cov, problem := testrun.UnitsMap(mapsfor.With(vcs).For(l, c), root, files)
+	cov, problem := testrun.UnitsMap(mapsfor.For(l, c), root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}

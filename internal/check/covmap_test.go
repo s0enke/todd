@@ -29,10 +29,10 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := toy.Toy{}, runner.LoadConfig()
-	if _, problem := testrun.UnitsMap(base.MapsFor.With(git.Adapter{}).For(l, c), root, nil); problem != "" {
+	if _, problem := testrun.UnitsMap(base.MapsFor.For(l, c), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	if _, problem := testrun.UnitsMap(base.MapsFor.With(git.Adapter{}).For(l, c), root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
+	if _, problem := testrun.UnitsMap(base.MapsFor.For(l, c), root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
 		t.Fatal(problem)
 	}
 

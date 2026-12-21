@@ -33,7 +33,7 @@ func main() {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v = check.Check(base.MapsFor, base.Kept, vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			v = check.Check(mapsBroker(), base.Kept, vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
@@ -42,9 +42,9 @@ func main() {
 		l, _ := languageAt(".")
 		var v judge.Verdict
 		if len(os.Args) == 4 { // a tree-ish, e.g. the staged tree (#280)
-			v = check.CheckTreeOf(base.MapsFor, base.Kept, vcsPort(), l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
+			v = check.CheckTreeOf(mapsBroker(), base.Kept, vcsPort(), l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
 		} else {
-			v = check.CheckTree(base.MapsFor, base.Kept, vcsPort(), l, runner.LoadConfig(), ".", os.Args[2])
+			v = check.CheckTree(mapsBroker(), base.Kept, vcsPort(), l, runner.LoadConfig(), ".", os.Args[2])
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
@@ -58,7 +58,7 @@ func main() {
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
 	case "hook post":
-		hookPost(base.MapsFor, base.Kept, vcsPort())
+		hookPost(mapsBroker(), base.Kept, vcsPort())
 		return
 	case "hook stop":
 		return // no rules yet: allow
@@ -118,7 +118,7 @@ func hookPre(vcs vcs.VCS) bool {
 	defer func() { _ = os.Remove(logFile.Name()) }()
 	c := runner.LoadConfig().LogTo(logFile.Name())
 	c.Done = hookGone() // the client gone, the check stops (#934)
-	v := check.Check(base.MapsFor, base.Kept, vcs, language, c, root, rel, after)
+	v := check.Check(mapsBroker(), base.Kept, vcs, language, c, root, rel, after)
 	log, _ := os.ReadFile(logFile.Name())
 	if v.Verdict == "deny" {
 		deny(v.Cause, v.Reason, string(log))

@@ -85,7 +85,7 @@ func judgeBash(vcs vcs.VCS, s bracket.Store, language lang.Language, cfg runner.
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
-	b := check.JudgeBash(base.MapsFor, base.Kept, vcs, language, cfg, s, id)
+	b := check.JudgeBash(mapsBroker(), base.Kept, vcs, language, cfg, s, id)
 	switch {
 	case b.Reason != "":
 		return bashAnswer{reason: b.Reason}

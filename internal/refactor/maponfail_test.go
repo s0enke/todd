@@ -6,7 +6,6 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -23,7 +22,7 @@ func TestOfMissedMutantWithoutAMap(t *testing.T) {
 
 	got := Of(k, c, root, "calc_test.toy", toyReworded)
 
-	_, problem := testrun.UnitsMap(base.MapsFor.With(git.Adapter{}).For(k, c), root, nil)
+	_, problem := testrun.UnitsMap(base.MapsFor.For(k, c), root, nil)
 	if got.Verdict != "deny" || got.Cause != "todd-error" || problem == "" || got.Reason != problem {
 		t.Errorf("got %s %q (%s), want deny todd-error: %s", got.Verdict, got.Cause, got.Reason, problem)
 	}
