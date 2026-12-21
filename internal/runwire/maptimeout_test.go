@@ -10,6 +10,9 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runport/plain"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A coverage map run killed at its limit is a problem, also when what it
@@ -22,7 +25,23 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 
 	_, timedOut, problem := func() (m lang.CoverageMap, timedOut bool, problem string) {
 		m, _, timedOut, problem = func() (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-			a := wiredMaps{git.Adapter{}, emptyOnTimeout{}, c}.Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: nil}, Also: nil, All: false})
+			a := func() runport.MapA {
+				w := wiredMaps{git.Adapter{}, emptyOnTimeout{}, c}
+				cp := &plain.Copies{VCS: w.vcs, L: w.l}
+				defer cp.Remove()
+				return cached.Maps{Inner: plain.PassesStored{Inner: plain.PlainMaps{L: w.l, C: w.c, Copies: cp}, VCS: w.vcs, C: w.c}, Kept: cached.Files{}, Scan: func(t runport.Tree) (cached.Scanned, string) {
+					dir, problem := cp.Of(t)
+					if problem != "" {
+						return cached.Scanned{}, problem
+					}
+					now, err := staleness.Scan(w.vcs, dir, w.l)
+					if err != nil {
+						return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
+					}
+					now.Toolchain = runner.MapToolchain(w.l, w.c, t.Root)
+					return cached.Scanned{Now: now, Dir: dir, Standing: runner.Standing(w.vcs, w.l, w.c, t.Root, t.Files), Conversions: runner.Conversions(w.vcs, w.l, w.c, t.Root, t.Files)}, ""
+				}, Log: w.c.LogLine}.Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: nil}, Also: nil, All: false})
+			}()
 			return a.Map, a.Ran, a.TimedOut, a.Problem
 		}()
 		return m, timedOut, problem
