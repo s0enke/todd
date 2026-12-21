@@ -16,6 +16,7 @@ import (
 // files. Every other dir with a built file is production.
 func (Toy) ParseTestPackages(stdout []byte) ([]string, error) {
 	var built []string
+	inDir := map[string][]string{} // a dir is a package: its files go production together
 	marked := map[string]bool{}
 	sources := map[string][]string{}
 	for line := range strings.Lines(string(stdout)) {
@@ -32,6 +33,7 @@ func (Toy) ParseTestPackages(stdout []byte) ([]string, error) {
 	production := map[string]bool{}
 	var todo []string
 	for _, f := range built {
+		inDir[filepath.Dir(f)] = append(inDir[filepath.Dir(f)], f)
 		if !marked[filepath.Dir(f)] {
 			todo = append(todo, f)
 		}
@@ -41,7 +43,7 @@ func (Toy) ParseTestPackages(stdout []byte) ([]string, error) {
 		todo = todo[1:]
 		if !production[f] {
 			production[f] = true
-			todo = append(todo, sources[f]...)
+			todo = append(append(todo, sources[f]...), inDir[filepath.Dir(f)]...)
 		}
 	}
 	for f := range production {
