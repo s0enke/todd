@@ -79,7 +79,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 				{Package: "p", Test: "test_p", Elapsed: 2 * time.Millisecond},
 				{Package: "q", Test: "test_q", Elapsed: time.Millisecond},
 			}}
-			if err := base.Kept.SaveLastGreen(root, covermap.Cache{Map: m}); err != nil {
+			if err := base.Kept.SaveLastGreen(root, covermap.Taken{Map: m}); err != nil {
 				t.Fatal(err)
 			}
 			k := firstPassing{pass: tc.pass, ran: filepath.Join(t.TempDir(), "ran")}

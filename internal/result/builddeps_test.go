@@ -85,7 +85,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = base.Kept.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+			err = base.Kept.SaveHead(root, covermap.Taken{Of: head, Map: lang.CoverageMap{
 				Units: []lang.Unit{
 					{Package: "app", Test: "TestApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},
 					{Package: "web", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},

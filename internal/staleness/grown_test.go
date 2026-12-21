@@ -42,8 +42,8 @@ func TestGrownProductionFileDecls(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			was := keptOfCalc()
-			was.Tree.Decls = map[string][]lang.Decl{"calc.go": old}
-			now := keptOfCalc().Tree
+			was.Of.Decls = map[string][]lang.Decl{"calc.go": old}
+			now := keptOfCalc().Of
 			funcs := maps.Clone(now.Shapes["calc.go"].Funcs)
 			funcs["Rev.File"] = lang.Func{Body: "f1", From: 11, To: 11, Implicit: true} // new: a method may run through an interface
 			if c.addBody {

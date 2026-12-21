@@ -36,8 +36,8 @@ func TestLastGreenDeletedTestFileReachesHelperUsers(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{
-		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(round), "a_test.toy": hash(a), "b_test.toy": hash(b), "c_test.toy": hash(c)}},
+	if err := base.Kept.SaveHead(root, covermap.Taken{
+		Of: covermap.Tree{Files: map[string]string{"round.toy": hash(round), "a_test.toy": hash(a), "b_test.toy": hash(b), "c_test.toy": hash(c)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_noop"},
 			{Package: ".", Test: "test_b"},

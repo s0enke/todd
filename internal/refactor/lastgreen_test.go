@@ -77,8 +77,8 @@ func TestLastGreen(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.ran != nil {
-				if err := base.Kept.SaveHead(root, covermap.Cache{
-					Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(tc.mapOf), "keep.toy": hash(keep), "round_test.toy": hash(test), "other_test.toy": hash(other)}},
+				if err := base.Kept.SaveHead(root, covermap.Taken{
+					Of: covermap.Tree{Files: map[string]string{"round.toy": hash(tc.mapOf), "keep.toy": hash(keep), "round_test.toy": hash(test), "other_test.toy": hash(other)}},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_round", Ran: tc.ran},
 						{Package: ".", Test: "test_other"},

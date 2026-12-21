@@ -36,7 +36,7 @@ func TestTouched(t *testing.T) {
 			root := t.TempDir()
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 			b, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": tc.base}, Step{})
-			m := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"calc.toy": hash(tc.mapAt)}}, Map: ran}
+			m := covermap.Taken{Of: covermap.Tree{Files: map[string]string{"calc.toy": hash(tc.mapAt)}}, Map: ran}
 
 			if got := Touched(git.Adapter{}, root, b, m, tc.files); !maps.Equal(got, tc.want) {
 				t.Errorf("Touched = %v, want %v", got, tc.want)

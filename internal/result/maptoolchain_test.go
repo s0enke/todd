@@ -34,7 +34,7 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 		t.Fatal(err)
 	}
 	head.Toolchain = "result toolchain\n"
-	if err := base.Kept.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := base.Kept.SaveHead(root, covermap.Taken{Of: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

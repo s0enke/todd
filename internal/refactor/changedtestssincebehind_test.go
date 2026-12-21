@@ -28,7 +28,7 @@ func behindRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Tree.Tests["calc_test.toy"] = covermap.TestFile{Tests: older}
+	m.Of.Tests["calc_test.toy"] = covermap.TestFile{Tests: older}
 	if err := base.Kept.SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
@@ -48,8 +48,8 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 		t.Errorf("got %+v, want allow", got)
 	}
 	m, _ := base.Kept.LastGreen(root)
-	if want, _ := (toy.Toy{}).Tests([]byte(sinceTests)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
-		t.Errorf("last green's map holds %v, want the record's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
+	if want, _ := (toy.Toy{}).Tests([]byte(sinceTests)); !reflect.DeepEqual(m.Of.Tests["calc_test.toy"].Tests, want) {
+		t.Errorf("last green's map holds %v, want the record's %v", m.Of.Tests["calc_test.toy"].Tests, want)
 	}
 }
 

@@ -130,7 +130,7 @@ func unchangedSince(mapsfor base.MapsBuilder, kept_ testrun.KeptMaps, vcs vcs.VC
 		for _, b := range u.Ran {
 			// A green test edit moves the record, not the map (base.TestEdited);
 			// a file git does not list (gitignored) is in the map only.
-			if h, listed := r.Files[b.File]; listed && l.Classify(b.File) == lang.Production && m.Tree.Files[b.File] != h {
+			if h, listed := r.Files[b.File]; listed && l.Classify(b.File) == lang.Production && m.Of.Files[b.File] != h {
 				return judge.Denied("todd-error", "the last green's map is of another version of "+b.File+" (#1187)")
 			}
 		}
@@ -145,7 +145,7 @@ func unchangedSince(mapsfor base.MapsBuilder, kept_ testrun.KeptMaps, vcs vcs.VC
 		for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
 			// A test of the last green changed or removed is judged on the map's
 			// coverage of it: none (no map) or an older one's is not the last green's.
-			if is[name] != named[name] && m.Tree.Tests[f].Tests[name] != named[name] {
+			if is[name] != named[name] && m.Of.Tests[f].Tests[name] != named[name] {
 				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)")
 			}
 		}
@@ -249,7 +249,7 @@ func ChangedTestsSince(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.
 		was, _ := since.File(root, f)
 		named, _ := l.Tests(was)
 		for name, src := range named {
-			if m.Tree.Tests[f].Tests[name] != src {
+			if m.Of.Tests[f].Tests[name] != src {
 				behind = true
 			}
 		}

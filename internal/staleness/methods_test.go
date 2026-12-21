@@ -34,10 +34,10 @@ func TestStaleAddedMethods(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			was := keptOfCalc()
-			f := was.Tree.Tests["calc_test.go"]
+			f := was.Of.Tests["calc_test.go"]
 			f.Decls = old
-			was.Tree.Tests["calc_test.go"] = f
-			now := keptOfCalc().Tree
+			was.Of.Tests["calc_test.go"] = f
+			now := keptOfCalc().Of
 			if c.now != nil {
 				now.Files["calc_test.go"] = "t2"
 				now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1", "TestMore": "tm"}, Decls: c.now}

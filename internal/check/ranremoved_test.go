@@ -27,8 +27,8 @@ func (d fileDeleter) Deleted(old, new []byte) (map[int]bool, bool) {
 // the last green's map that ran one of the deleted lines; else none.
 func TestRanRemoved(t *testing.T) {
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-	m := covermap.Cache{
-		Tree: covermap.Tree{Files: map[string]string{"a.go": hash("a old"), "b.go": hash("b old")}},
+	m := covermap.Taken{
+		Of: covermap.Tree{Files: map[string]string{"a.go": hash("a old"), "b.go": hash("b old")}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "p", Test: "TestA", Ran: []lang.Block{{File: "a.go", From: 2, To: 3}}},
 			{Package: "p", Test: "TestB", Ran: []lang.Block{{File: "b.go", From: 5, To: 5}}},

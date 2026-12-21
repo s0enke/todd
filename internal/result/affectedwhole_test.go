@@ -66,7 +66,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 		t.Fatal(err)
 	}
 	head.Toolchain = runner.MapToolchain(l, config(), root)
-	if err := base.Kept.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := base.Kept.SaveHead(root, covermap.Taken{Of: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

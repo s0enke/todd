@@ -71,7 +71,7 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := base.Kept.SaveHead(root, covermap.Taken{Of: head, Map: lang.CoverageMap{
 		Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},

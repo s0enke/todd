@@ -26,8 +26,8 @@ func TestLastGreenMapReadsAnUnchangedTestOfAnotherFileVersion(t *testing.T) {
 	}
 	calc := sha256.Sum256([]byte(toyCalc))
 	tests := sha256.Sum256([]byte("# before the test edit\n" + toyTests))
-	head := covermap.Cache{
-		Tree: covermap.Tree{
+	head := covermap.Taken{
+		Of: covermap.Tree{
 			Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "calc_test.toy": hex.EncodeToString(tests[:])},
 			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: shapes}},
 		},

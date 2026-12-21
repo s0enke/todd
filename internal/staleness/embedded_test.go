@@ -36,7 +36,7 @@ func TestStaleEmbeddedFile(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			was := keptOfCalc()
 			was.Map.Unseen = c.embedded
-			now := keptOfCalc().Tree
+			now := keptOfCalc().Of
 			now.Files["README"] = "r2"
 
 			stale, all := StaleThrough(was, now, root, standing)

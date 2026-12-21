@@ -29,8 +29,8 @@ func TestImportsChangedByNewFile(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := keptOfCalc()
-			old.Tree.Decls = c.old
-			now := keptOfCalc().Tree
+			old.Of.Decls = c.old
+			now := keptOfCalc().Of
 			if _, ok := now.Shapes[c.file]; !ok {
 				now.Files[c.file] = "x1"
 				now.Shapes[c.file] = lang.Shape{Skeleton: "s9", Imports: "i9"}

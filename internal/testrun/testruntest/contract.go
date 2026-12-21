@@ -11,8 +11,8 @@ import (
 // KeptMapsContract is the contract of a map store: each adapter of
 // testrun.KeptMaps runs it in its own test and answers alike.
 func KeptMapsContract(t *testing.T, s testrun.KeptMaps) {
-	of := func(test string, files map[string]string) covermap.Cache {
-		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
+	of := func(test string, files map[string]string) covermap.Taken {
+		return covermap.Taken{Of: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
 	}
 	root := t.TempDir()
 	nearest := func(root string, files map[string]string) string {
@@ -26,7 +26,7 @@ func KeptMapsContract(t *testing.T, s testrun.KeptMaps) {
 		t.Fatalf("before a save: %q, want none", got)
 	}
 	ones, twos := map[string]string{"a.go": "1", "b.go": "1"}, map[string]string{"a.go": "2", "b.go": "2"}
-	for _, c := range []covermap.Cache{of("TestOnes", ones), of("TestTwos", twos)} {
+	for _, c := range []covermap.Taken{of("TestOnes", ones), of("TestTwos", twos)} {
 		if err := s.Save(root, c); err != nil {
 			t.Fatal(err)
 		}

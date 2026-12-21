@@ -24,7 +24,7 @@ func TestSaveLoad(t *testing.T) {
 	}
 	got, ok := Load(a)
 	if !ok || !slices.EqualFunc(got.Map.Units, savedCalc().Map.Units, func(x, y lang.Unit) bool { return x.Test == y.Test && slices.Equal(x.Ran, y.Ran) }) ||
-		got.Tree.Shapes["calc.go"].Funcs["Sub"] != savedCalc().Tree.Shapes["calc.go"].Funcs["Sub"] || got.Tree.Files["README"] != "r1" {
+		got.Of.Shapes["calc.go"].Funcs["Sub"] != savedCalc().Of.Shapes["calc.go"].Funcs["Sub"] || got.Of.Files["README"] != "r1" {
 		t.Errorf("loaded %+v (ok %v), want what was saved", got, ok)
 	}
 	if _, ok := Load(b); ok {
@@ -96,9 +96,9 @@ func TestSaveCacheDirMode(t *testing.T) {
 }
 
 // savedCalc is the kept map the store's tests save: their own copy.
-func savedCalc() covermap.Cache {
-	return covermap.Cache{
-		Tree: covermap.Tree{
+func savedCalc() covermap.Taken {
+	return covermap.Taken{
+		Of: covermap.Tree{
 			Files: map[string]string{"calc.go": "h1", "calc_test.go": "t1", "README": "r1", "sub/sub_test.go": "u1"},
 			Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s1", Funcs: map[string]lang.Func{
 				"Add": {Body: "add1", From: 3, To: 5},

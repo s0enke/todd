@@ -34,8 +34,8 @@ func TestRemovalSoFar(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{
-		Tree: covermap.Tree{Files: map[string]string{"a.toy": hash(a), "b.toy": hash(b)}},
+	if err := base.Kept.SaveHead(root, covermap.Taken{
+		Of: covermap.Tree{Files: map[string]string{"a.toy": hash(a), "b.toy": hash(b)}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: []lang.Block{{File: "a.toy", From: 3, To: 3}}},
 			{Package: ".", Test: "test_b", Ran: []lang.Block{{File: "b.toy", From: 3, To: 3}}},

@@ -36,12 +36,12 @@ func TestStaleImportSwap(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			was := keptOfCalc()
-			was.Tree.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}, Decls: []lang.Decl{pkg, imp("os"), helper}}
-			was.Tree.Files["other_test.go"] = "o1"
-			was.Tree.Tests["other_test.go"] = covermap.TestFile{NonTests: "o1", Tests: map[string]string{}, Decls: []lang.Decl{pkg, imp("os"), imp("strings")}}
-			now := keptOfCalc().Tree
+			was.Of.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}, Decls: []lang.Decl{pkg, imp("os"), helper}}
+			was.Of.Files["other_test.go"] = "o1"
+			was.Of.Tests["other_test.go"] = covermap.TestFile{NonTests: "o1", Tests: map[string]string{}, Decls: []lang.Decl{pkg, imp("os"), imp("strings")}}
+			now := keptOfCalc().Of
 			now.Files["other_test.go"] = "o1"
-			now.Tests["other_test.go"] = was.Tree.Tests["other_test.go"]
+			now.Tests["other_test.go"] = was.Of.Tests["other_test.go"]
 			now.Files["calc_test.go"] = "t2"
 			now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1"}, Decls: c.now}
 			if c.prod != nil {

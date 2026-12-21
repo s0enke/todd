@@ -16,7 +16,7 @@ import (
 func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
 	head, _ := base.Kept.Head(root)
-	if err := base.Kept.SaveHead(root, covermap.Cache{}); err != nil {
+	if err := base.Kept.SaveHead(root, covermap.Taken{}); err != nil {
 		t.Fatal(err)
 	}
 	c := config()

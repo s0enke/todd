@@ -15,9 +15,9 @@ import (
 
 // keptOfCalc: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
 // TestSub ran Sub, both in calc_test.go. Package calc/sub lives in sub.
-func keptOfCalc() covermap.Cache {
-	return covermap.Cache{
-		Tree: covermap.Tree{
+func keptOfCalc() covermap.Taken {
+	return covermap.Taken{
+		Of: covermap.Tree{
 			Files: map[string]string{"calc.go": "h1", "calc_test.go": "t1", "README": "r1", "sub/sub_test.go": "u1"},
 			Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s1", Funcs: map[string]lang.Func{
 				"Add": {Body: "add1", From: 3, To: 5},
@@ -133,7 +133,7 @@ func TestStale(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := keptOfCalc()
-			now := keptOfCalc().Tree
+			now := keptOfCalc().Of
 			c.change(&now)
 			stale, all := StaleThrough(old, now, "", nil)
 			var got []string
@@ -151,9 +151,9 @@ func TestStale(t *testing.T) {
 // (Q90): neither file re-runs the package.
 func TestStaleTestMoved(t *testing.T) {
 	old := keptOfCalc()
-	old.Tree.Files["more_test.go"] = "m1"
-	old.Tree.Tests["more_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{}}
-	now := keptOfCalc().Tree
+	old.Of.Files["more_test.go"] = "m1"
+	old.Of.Tests["more_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{}}
+	now := keptOfCalc().Of
 	now.Files["calc_test.go"] = "t2"
 	delete(now.Tests["calc_test.go"].Tests, "TestSub")
 	now.Files["more_test.go"] = "m2"
@@ -192,7 +192,7 @@ func TestGone(t *testing.T) {
 		}, []string{"calc:TestSub"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			now := keptOfCalc().Tree
+			now := keptOfCalc().Of
 			c.change(&now)
 			var got []string
 			for _, u := range Gone(keptOfCalc(), now) {
@@ -237,10 +237,10 @@ func TestStaleDecls(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := keptOfCalc()
-			f := old.Tree.Tests["calc_test.go"]
+			f := old.Of.Tests["calc_test.go"]
 			f.Decls = c.old
-			old.Tree.Tests["calc_test.go"] = f
-			now := keptOfCalc().Tree
+			old.Of.Tests["calc_test.go"] = f
+			now := keptOfCalc().Of
 			now.Files["calc_test.go"] = "t2"
 			g := now.Tests["calc_test.go"]
 			delete(g.Tests, "TestSub")
@@ -274,7 +274,7 @@ func TestStaleDecls(t *testing.T) {
 func TestStaleTestWithDataSets(t *testing.T) {
 	old := keptOfCalc()
 	old.Map.Units[0].Test = "TestAdd/one"
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["calc_test.go"] = "t2"
 	now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 
@@ -304,7 +304,7 @@ func TestStaleDataSetThatRanChangedCode(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			old := keptOfCalc()
 			old.Map.Units[0].Test = "TestAdd/one" // ran Add
-			now := keptOfCalc().Tree
+			now := keptOfCalc().Of
 			now.Files["calc.go"] = "h2"
 			now.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add2", From: 3, To: 5}
 			now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 9}
@@ -338,7 +338,7 @@ func changeHelpers(n *covermap.Tree, p string) {
 // A change the map cannot answer names its package: its importers' tests
 // run (Q66).
 func TestFallback(t *testing.T) {
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: now.Shapes["calc.go"].Funcs}
 	if got := Fallback(keptOfCalc(), now); !slices.Equal(got, []string{"calc"}) {
@@ -349,7 +349,7 @@ func TestFallback(t *testing.T) {
 func TestStaleFileInNoPackage(t *testing.T) {
 	old := keptOfCalc()
 	old.Map.Packages = map[string]string{"calc/sub": "sub"}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["README"] = "r2"
 
 	if _, all := StaleThrough(old, now, "", nil); !all {
@@ -362,7 +362,7 @@ func TestStaleFileInNoPackage(t *testing.T) {
 func TestStalePackageOfFile(t *testing.T) {
 	old := keptOfCalc()
 	old.Map.Packages = map[string]string{"CalcTest": "calc_test.go"}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	changeHelpers(&now, "calc_test.go")
 
 	stale, all := StaleThrough(old, now, "", nil)
@@ -378,7 +378,7 @@ func TestStalePackageOfFile(t *testing.T) {
 func TestStaleTestFileThatNamesChangedClass(t *testing.T) {
 	old := keptOfCalc()
 	old.Map.Packages = map[string]string{"calc": ".", "SubTest": "sub/sub_test.go"}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
 	now.Tests["sub/sub_test.go"] = covermap.TestFile{Names: []string{`Kata\Calc`}}
@@ -398,9 +398,9 @@ func TestStaleTestFileThatNamesChangedClass(t *testing.T) {
 // code may read the constant (#286).
 func TestStaleUnitThatRanFileThatNamesChangedClass(t *testing.T) {
 	old := keptOfCalc()
-	old.Tree.Files["sub/use.go"] = "s1"
+	old.Of.Files["sub/use.go"] = "s1"
 	old.Map.Units = append(old.Map.Units, lang.Unit{Package: "calc/sub", Test: "TestUse", Ran: []lang.Block{{File: "sub/use.go", From: 3, To: 3}}})
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["sub/use.go"] = "s1"
 	now.Shapes["sub/use.go"] = lang.Shape{Names: []string{`Kata\Calc`}}
 	now.Files["calc.go"] = "h2"
@@ -421,7 +421,7 @@ func TestStaleUnitThatRanFileThatNamesChangedClass(t *testing.T) {
 func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 	old := keptOfCalc()
 	old.Map.Packages = map[string]string{"other": "sub"}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["mul/mul.go"] = "m1"
 	now.Shapes["mul/mul.go"] = lang.Shape{}
 
@@ -440,7 +440,7 @@ func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 func TestAffected(t *testing.T) {
 	// calc/app (dir app) imports calc and calc/sub; its TestCLI ran app's
 	// code, and so did calc's TestRunsApp (app as a child, #194).
-	base := func() covermap.Cache {
+	base := func() covermap.Taken {
 		c := keptOfCalc()
 		c.Map.Packages["calc/app"] = "app"
 		c.Map.Units = append(c.Map.Units,
@@ -460,33 +460,33 @@ func TestAffected(t *testing.T) {
 	headDeps := base().Deps
 	for _, c := range []struct {
 		name   string
-		cache  func(*covermap.Cache)
+		cache  func(*covermap.Taken)
 		change func(*covermap.Tree)
 		deps   map[string][]string // the listed dependency tree; nil: cannot be listed
 		want   []string            // nil: all
 		listed bool                // the dependency tree was listed
 	}{
-		{"nothing changed", func(*covermap.Cache) {}, func(*covermap.Tree) {}, headDeps, []string{}, false},
-		{"Sub's body", func(*covermap.Cache) {}, func(n *covermap.Tree) {
+		{"nothing changed", func(*covermap.Taken) {}, func(*covermap.Tree) {}, headDeps, []string{}, false},
+		{"Sub's body", func(*covermap.Taken) {}, func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, headDeps, []string{"calc:TestSub"}, false},
-		{"a failed unit runs again", func(c *covermap.Cache) { c.Map.Units[0].Failed = true }, func(*covermap.Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
-		{"no units in the map", func(c *covermap.Cache) { c.Map.Units = nil }, func(*covermap.Tree) {}, headDeps, nil, false},
-		{"the map is rebuilt", func(c *covermap.Cache) { delete(c.Map.Packages, "calc") }, func(n *covermap.Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
-		{"fallback: its importers whole and the other units that ran them", func(*covermap.Cache) {}, skeleton, headDeps,
+		{"a failed unit runs again", func(c *covermap.Taken) { c.Map.Units[0].Failed = true }, func(*covermap.Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
+		{"no units in the map", func(c *covermap.Taken) { c.Map.Units = nil }, func(*covermap.Tree) {}, headDeps, nil, false},
+		{"the map is rebuilt", func(c *covermap.Taken) { delete(c.Map.Packages, "calc") }, func(n *covermap.Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
+		{"fallback: its importers whole and the other units that ran them", func(*covermap.Taken) {}, skeleton, headDeps,
 			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc:TestRunsApp"}, true},
-		{"imports changed, same links", func(*covermap.Cache) {}, imports, headDeps, []string{}, true},
-		{"imports changed, same links in another order", func(*covermap.Cache) {}, imports,
+		{"imports changed, same links", func(*covermap.Taken) {}, imports, headDeps, []string{}, true},
+		{"imports changed, same links in another order", func(*covermap.Taken) {}, imports,
 			map[string][]string{"calc": nil, "calc/app": {"calc/sub", "calc", "calc"}, "calc/sub": nil}, []string{}, true},
-		{"relinked: its tests whole and the other units that ran it", func(*covermap.Cache) {}, imports,
+		{"relinked: its tests whole and the other units that ran it", func(*covermap.Taken) {}, imports,
 			map[string][]string{"calc": nil, "calc/app": {"calc"}, "calc/sub": nil}, []string{"calc/app:", "calc:TestRunsApp"}, true},
-		{"the dependency tree cannot be listed", func(*covermap.Cache) {}, imports, nil, nil, true},
+		{"the dependency tree cannot be listed", func(*covermap.Taken) {}, imports, nil, nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := base()
 			c.cache(&old)
-			now := base().Tree
+			now := base().Of
 			c.change(&now)
 			listed := false
 
@@ -689,9 +689,9 @@ func TestMoved(t *testing.T) {
 	is := covermap.Tree{Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s2", Funcs: map[string]lang.Func{
 		"Add": {Body: "add1", From: 4, To: 6},
 		"Sub": {Body: "sub1", From: 8, To: 10},
-	}}}, Tests: c.Tree.Tests}
+	}}}, Tests: c.Of.Tests}
 
-	got := Moved(c.Map, c.Tree, is)
+	got := Moved(c.Map, c.Of, is)
 
 	ran := map[string][]lang.Block{}
 	for _, u := range got.Units {
@@ -711,7 +711,7 @@ func TestMoved(t *testing.T) {
 
 	// A removed function's blocks stay: its units re-run anyway.
 	delete(is.Shapes["calc.go"].Funcs, "Add")
-	if got := Moved(c.Map, c.Tree, is); !slices.Equal(got.Units[0].Ran, c.Map.Units[0].Ran) {
+	if got := Moved(c.Map, c.Of, is); !slices.Equal(got.Units[0].Ran, c.Map.Units[0].Ran) {
 		t.Errorf("Add removed: TestAdd ran %v, want %v", got.Units[0].Ran, c.Map.Units[0].Ran)
 	}
 }
@@ -720,10 +720,10 @@ func TestMoved(t *testing.T) {
 func TestMovedForgetsGoneTests(t *testing.T) {
 	c := keptOfCalc()
 	c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc", Test: "TestSub/one"})
-	is := keptOfCalc().Tree
+	is := keptOfCalc().Of
 	delete(is.Tests["calc_test.go"].Tests, "TestSub")
 
-	got := Moved(c.Map, c.Tree, is)
+	got := Moved(c.Map, c.Of, is)
 
 	if len(got.Units) != 1 || got.Units[0].Test != "TestAdd" {
 		t.Errorf("got %v, want TestAdd alone", got.Units)
@@ -783,7 +783,7 @@ func TestStaleRanWithin(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			old := keptOfCalc()
 			old.Map.Units = []lang.Unit{{Package: "calc", Test: "TestX", Ran: []lang.Block{c.ran}}}
-			now := keptOfCalc().Tree
+			now := keptOfCalc().Of
 			now.Files["calc.go"] = "h2"
 			now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 9}
 
@@ -798,12 +798,12 @@ func TestStaleRanWithin(t *testing.T) {
 
 // Fallback names its packages in order, however many there are.
 func TestFallbackInOrder(t *testing.T) {
-	old := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}, Map: lang.CoverageMap{Packages: map[string]string{}}}
+	old := covermap.Taken{Of: covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}, Map: lang.CoverageMap{Packages: map[string]string{}}}
 	now := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}
 	var want []string
 	for i := range 20 {
 		dir := string(rune('a' + i))
-		old.Tree.Files[dir+"/x.go"], old.Tree.Shapes[dir+"/x.go"] = "h1", lang.Shape{Skeleton: "s1"}
+		old.Of.Files[dir+"/x.go"], old.Of.Shapes[dir+"/x.go"] = "h1", lang.Shape{Skeleton: "s1"}
 		now.Files[dir+"/x.go"], now.Shapes[dir+"/x.go"] = "h2", lang.Shape{Skeleton: "s2"}
 		old.Map.Packages["calc/"+dir] = dir
 		want = append(want, "calc/"+dir)

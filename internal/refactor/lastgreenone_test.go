@@ -31,7 +31,7 @@ func lastGreenOfOne(t *testing.T, test string) (bool, string) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := base.Kept.SaveHead(root, covermap.Taken{Of: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_a", Failed: true, Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},
 	}}}); err != nil {
 		t.Fatal(err)

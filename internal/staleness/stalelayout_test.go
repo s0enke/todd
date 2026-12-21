@@ -9,10 +9,10 @@ import (
 )
 
 // laidOut is cached() with a Layout on each function.
-func laidOut() covermap.Cache {
+func laidOut() covermap.Taken {
 	c := keptOfCalc()
-	c.Tree.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add1", Layout: "al1", From: 3, To: 5}
-	c.Tree.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub1", Layout: "sl1", From: 7, To: 9}
+	c.Of.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add1", Layout: "al1", From: 3, To: 5}
+	c.Of.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub1", Layout: "sl1", From: 7, To: 9}
 	return c
 }
 
@@ -24,7 +24,7 @@ func laidOut() covermap.Cache {
 func TestStaleLayout(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		old   covermap.Cache
+		old   covermap.Taken
 		sub   lang.Func // Sub now
 		stale []string
 		all   bool // rebuild the map
@@ -36,7 +36,7 @@ func TestStaleLayout(t *testing.T) {
 		{"a map without Layout", keptOfCalc(), lang.Func{Body: "sub1", Layout: "sl1", From: 7, To: 9}, nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			now := laidOut().Tree
+			now := laidOut().Of
 			now.Files["calc.go"] = "h2"
 			now.Shapes["calc.go"].Funcs["Sub"] = c.sub
 
@@ -59,12 +59,12 @@ func TestStaleLayout(t *testing.T) {
 func TestMovedAfterLayoutKeepsBlocksInTheirFunction(t *testing.T) {
 	old := laidOut()
 	old.Map.Units[1].Ran = []lang.Block{{File: "calc.go", From: 8, To: 9}}
-	now := laidOut().Tree
+	now := laidOut().Of
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub1", Layout: "sl3", From: 7, To: 8}
 
 	stale, _ := StaleThrough(old, now, "", nil)
-	m := Moved(covermap.Forget(old.Map, stale), old.Tree, now)
+	m := Moved(covermap.Forget(old.Map, stale), old.Of, now)
 
 	for _, u := range m.Units {
 		for _, b := range u.Ran {

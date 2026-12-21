@@ -12,8 +12,8 @@ import (
 func TestStaleRemovedFileWithEmptyHash(t *testing.T) {
 	t.Parallel()
 	c := keptOfCalc()
-	c.Tree.Files["README"] = ""
-	now := keptOfCalc().Tree
+	c.Of.Files["README"] = ""
+	now := keptOfCalc().Of
 	delete(now.Files, "README")
 
 	stale, all := StaleThrough(c, now, "", nil)

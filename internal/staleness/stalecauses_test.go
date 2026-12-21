@@ -65,7 +65,7 @@ func TestStaleByCause(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			was := keptOfCalc()
 			was.Map.Unseen = []string{"README"}
-			now := keptOfCalc().Tree
+			now := keptOfCalc().Of
 			for _, f := range c.change {
 				f(&now)
 			}

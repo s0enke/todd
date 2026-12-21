@@ -56,7 +56,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				}
 				head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 				if err == nil {
-					err = base.Kept.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+					err = base.Kept.SaveHead(root, covermap.Taken{Of: head, Map: lang.CoverageMap{
 						Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 						Packages: map[string]string{".": "."},
 					}})

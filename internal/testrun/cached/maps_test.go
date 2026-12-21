@@ -63,7 +63,7 @@ func TestMapsWithoutKeptMapAsksEveryUnit(t *testing.T) {
 	if want := []testrun.MapQ{{Tree: testrun.Tree{Root: k.root}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
-	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Map, both) || !reflect.DeepEqual(latest.Tree.Files, calc.Files) {
+	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Map, both) || !reflect.DeepEqual(latest.Of.Files, calc.Files) {
 		t.Errorf("latest map = %v, %v", latest, ok)
 	}
 	if len(k.lines) != 1 || !slices.Contains(k.lines[0], any("full")) {
@@ -75,7 +75,7 @@ func TestMapsWithoutKeptMapAsksEveryUnit(t *testing.T) {
 // asked, no line.
 func TestMapsWithoutStaleUnitAsksNothing(t *testing.T) {
 	k := keeping(t, calc, testrun.MapA{})
-	if err := k.store.Save(k.root, covermap.Cache{Tree: calc, Map: both}); err != nil {
+	if err := k.store.Save(k.root, covermap.Taken{Of: calc, Map: both}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of()
@@ -91,7 +91,7 @@ func TestMapsWithoutStaleUnitAsksNothing(t *testing.T) {
 // asked for those only, and the kept map keeps the others.
 func TestMapsAsksOnlyTheUnitsAskedBesideIt(t *testing.T) {
 	k := keeping(t, calc, testrun.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}}, Ran: []lang.Unit{add}})
-	if err := k.store.Save(k.root, covermap.Cache{Tree: calc, Map: both}); err != nil {
+	if err := k.store.Save(k.root, covermap.Taken{Of: calc, Map: both}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of(add)
@@ -111,7 +111,7 @@ func TestMapsAsksOnlyTheStaleUnits(t *testing.T) {
 	was.Packages = map[string]string{"p": "."}
 	now := withTest("t2", "2")
 	k := keeping(t, now, testrun.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: was.Packages}, Ran: []lang.Unit{add}})
-	if err := k.store.Save(k.root, covermap.Cache{Tree: withTest("t1", "1"), Map: was}); err != nil {
+	if err := k.store.Save(k.root, covermap.Taken{Of: withTest("t1", "1"), Map: was}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of()
@@ -121,7 +121,7 @@ func TestMapsAsksOnlyTheStaleUnits(t *testing.T) {
 	if want := []testrun.MapQ{{Tree: testrun.Tree{Root: k.root}, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
-	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Tree.Files, now.Files) || len(latest.Map.Units) != 2 {
+	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Of.Files, now.Files) || len(latest.Map.Units) != 2 {
 		t.Errorf("latest map = %v, %v", latest, ok)
 	}
 	if len(k.lines) != 1 || !slices.Contains(k.lines[0], any("stale")) || !slices.Contains(k.lines[0], any("by_test")) {
@@ -161,15 +161,15 @@ func TestMapsOfTheTreeAskedLastIsLatest(t *testing.T) {
 			t.Fatal(a.Problem)
 		}
 	}
-	if latest, _ := k.store.Latest(k.root); !reflect.DeepEqual(latest.Tree.Files, other.Files) {
-		t.Fatalf("latest map is of %v, want %v", latest.Tree.Files, other.Files)
+	if latest, _ := k.store.Latest(k.root); !reflect.DeepEqual(latest.Of.Files, other.Files) {
+		t.Fatalf("latest map is of %v, want %v", latest.Of.Files, other.Files)
 	}
 	scans(calc)
 	if a := k.of(); a.Problem != "" || len(k.inner.Asked) != 2 {
 		t.Fatalf("problem = %q, asked = %v", a.Problem, k.inner.Asked)
 	}
-	if latest, _ := k.store.Latest(k.root); !reflect.DeepEqual(latest.Tree.Files, calc.Files) {
-		t.Errorf("latest map is of %v, want %v", latest.Tree.Files, calc.Files)
+	if latest, _ := k.store.Latest(k.root); !reflect.DeepEqual(latest.Of.Files, calc.Files) {
+		t.Errorf("latest map is of %v, want %v", latest.Of.Files, calc.Files)
 	}
 }
 

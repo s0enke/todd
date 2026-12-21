@@ -31,7 +31,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 				t.Fatal(problem)
 			}
 			saved, _ := cached.Load(root)
-			saved.Tree.Toolchain = tc.saved
+			saved.Of.Toolchain = tc.saved
 			if err := cached.Save(root, saved); err != nil {
 				t.Fatal(err)
 			}

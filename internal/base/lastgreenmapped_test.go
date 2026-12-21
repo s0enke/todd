@@ -46,10 +46,10 @@ func TestLastGreenMappedMapsTheLastGreensTree(t *testing.T) {
 		t.Fatalf("problem %q, want none", problem)
 	}
 	m, _ := Map(Kept, root)
-	if want, _ := (toy.Toy{}).Tests([]byte(green)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
-		t.Errorf("map's tests %v, want the last green's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
+	if want, _ := (toy.Toy{}).Tests([]byte(green)); !reflect.DeepEqual(m.Of.Tests["calc_test.toy"].Tests, want) {
+		t.Errorf("map's tests %v, want the last green's %v", m.Of.Tests["calc_test.toy"].Tests, want)
 	}
-	if _, ok := m.Tree.Tests["more_test.toy"]; ok {
+	if _, ok := m.Of.Tests["more_test.toy"]; ok {
 		t.Errorf("map's tests hold more_test.toy, new since the last green")
 	}
 	if !slices.ContainsFunc(m.Map.Units, func(u lang.Unit) bool { return u.Test == "test_sub" && len(u.Ran) > 0 }) {

@@ -15,13 +15,13 @@ import (
 // a lang.Deleter or a map of another version of the file judges nothing,
 // so the verdict is as before (#1002); an edit that does more is judged no
 // deletion.
-func removal(l lang.Language, m covermap.Cache, file string, old, new []byte, after judge.State) judge.State {
+func removal(l lang.Language, m covermap.Taken, file string, old, new []byte, after judge.State) judge.State {
 	d, ok := l.(lang.Deleter)
 	sum := sha256.Sum256(old)
 	if !ok {
 		return after
 	}
-	if m.Tree.Files[file] != hex.EncodeToString(sum[:]) { // the deny says so (#1297)
+	if m.Of.Files[file] != hex.EncodeToString(sum[:]) { // the deny says so (#1297)
 		after.RemovalStale = file
 		return after
 	}

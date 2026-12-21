@@ -42,8 +42,8 @@ func TestOfWithRemovalLastGreensTree(t *testing.T) {
 			if err := base.Save(root, record); err != nil {
 				t.Fatal(err)
 			}
-			if err := base.Kept.SaveHead(root, covermap.Cache{
-				Tree: covermap.Tree{Files: record.Files},
+			if err := base.Kept.SaveHead(root, covermap.Taken{
+				Of: covermap.Tree{Files: record.Files},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
 					{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: tc.subRan, To: tc.subRan}}},

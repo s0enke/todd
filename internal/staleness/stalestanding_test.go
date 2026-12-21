@@ -32,7 +32,7 @@ func TestStaleThroughUnseen(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			was := keptOfCalc()
 			was.Map.Unseen = []string{"README"}
-			now := keptOfCalc().Tree
+			now := keptOfCalc().Of
 			now.Files["README"] = "r2"
 
 			stale, all := StaleThrough(was, now, root, c.standing)
@@ -53,7 +53,7 @@ func TestStaleThroughAsksEachLine(t *testing.T) {
 	}
 	was := keptOfCalc()
 	was.Map.Unseen = []string{"README"}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["README"] = "r2"
 	var asked []lang.Line
 	standing := func(lines []lang.Line) (map[lang.Line]lang.Stand, error) {
@@ -84,7 +84,7 @@ func TestStaleThroughUnchangedUnseen(t *testing.T) {
 		return nil, nil
 	}
 
-	if stale, all := StaleThrough(was, keptOfCalc().Tree, root, standing); len(stale) != 0 || all {
+	if stale, all := StaleThrough(was, keptOfCalc().Of, root, standing); len(stale) != 0 || all {
 		t.Errorf("stale %v, all %v; want nothing", stale, all)
 	}
 }
@@ -98,7 +98,7 @@ func TestAffectedThroughUnseen(t *testing.T) {
 	}
 	was := keptOfCalc()
 	was.Map.Unseen = []string{"README"}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["README"] = "r2"
 	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 		return map[lang.Line]lang.Stand{{File: "README", Line: 1}: {Lines: []lang.Line{{File: "calc.go", Line: 8}}}}, nil
@@ -116,7 +116,7 @@ func TestAffectedThroughUnseen(t *testing.T) {
 func TestStaleThroughGoneUnseen(t *testing.T) {
 	was := keptOfCalc()
 	was.Map.Unseen = []string{"README"}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	delete(now.Files, "README")
 
 	stale, all := StaleThrough(was, now, t.TempDir(), nil)

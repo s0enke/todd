@@ -60,7 +60,7 @@ func TestPackageTestIDsTakeTestOnlyCode(t *testing.T) {
 		"helper/h.toy":      "helped() {\n\techo 1\n}\n",
 		"helper/h_test.toy": "test_helped() {\n\thelped\n}\n",
 	})
-	if err := base.Kept.SaveHead(root, covermap.Cache{TestPackages: []string{"helper"}}); err != nil {
+	if err := base.Kept.SaveHead(root, covermap.Taken{TestPackages: []string{"helper"}}); err != nil {
 		t.Fatal(err)
 	}
 	want, err := ided{}.Shape([]byte(edited))

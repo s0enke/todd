@@ -106,7 +106,7 @@ func Scan(vcs vcs.VCS, root string, l Shaper) (covermap.Tree, error) {
 // standing gives for them (#696, #920, Q105); with none, nothing. Without
 // a standing answer the map is rebuilt, as it is when another toolchain
 // built it (#967).
-func StaleThrough(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
+func StaleThrough(c covermap.Taken, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
 	stale, _, all = StaleBy(c, now, root, standing)
 	return stale, all
 }
@@ -117,7 +117,7 @@ func StaleThrough(c covermap.Cache, now covermap.Tree, root string, standing fun
 // (by_test), an unseen file through standing lines (by_unseen), a changed
 // const through standing lines (by_decl, Q115), its package run whole
 // (whole_pkgs, one entry each).
-func StaleBy(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
+func StaleBy(c covermap.Taken, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
 	return StaleWith(c, now, root, standing, nil)
 }
 
@@ -126,7 +126,7 @@ func StaleBy(c covermap.Cache, now covermap.Tree, root string, standing func([]l
 // (#1443): a changed type makes stale the units covering its uses
 // (by_decl) and those lines (by_conv). With no conversion answer its
 // package re-runs as before (Q66).
-func StaleWith(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, all bool) {
+func StaleWith(c covermap.Taken, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, all bool) {
 	stale, by, _, all = staleIn(c, now, root, standing, conversions)
 	return stale, by, all
 }
@@ -134,9 +134,9 @@ func StaleWith(c covermap.Cache, now covermap.Tree, root string, standing func([
 // staleIn is StaleWith with the package dirs changed in a way the map
 // cannot answer (ADR 0007, Q66): those changed outside function bodies,
 // and those whose changed consts or types got no answer.
-func staleIn(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
+func staleIn(c covermap.Taken, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
 	whole, dirs, changed, tests, consts, types, all := changes(c, now)
-	if all || c.Tree.Toolchain != now.Toolchain {
+	if all || c.Of.Toolchain != now.Toolchain {
 		return nil, nil, nil, true
 	}
 	users := constUsers(c, now, consts, standing, dirs)
@@ -202,12 +202,12 @@ func staleIn(c covermap.Cache, now covermap.Tree, root string, standing func([]l
 
 // unseenLines are the lines StaleBy asks standing for of each changed
 // file under root a copy may run unseen (#1303).
-func unseenLines(c covermap.Cache, now covermap.Tree, root string) []lang.Line {
+func unseenLines(c covermap.Taken, now covermap.Tree, root string) []lang.Line {
 	var lines []lang.Line
 	for _, p := range c.Map.Unseen {
-		if now.Files[p] != c.Tree.Files[p] {
+		if now.Files[p] != c.Of.Files[p] {
 			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
-			in := unseenChanged(c.Tree, now, p)
+			in := unseenChanged(c.Of, now, p)
 			n := 0
 			for range strings.Lines(string(src)) {
 				n++
@@ -223,12 +223,12 @@ func unseenLines(c covermap.Cache, now covermap.Tree, root string) []lang.Line {
 // constUsers are the units of c's map covering the lines of the changed
 // consts, by dir (Q115); with no standing answer, none, and their dirs
 // go to dirs: their packages re-run as before (Q66).
-func constUsers(c covermap.Cache, now covermap.Tree, consts map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), dirs map[string]bool) []lang.Unit {
+func constUsers(c covermap.Taken, now covermap.Tree, consts map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), dirs map[string]bool) []lang.Unit {
 	var lines []lang.Line
 	for _, dir := range slices.Sorted(maps.Keys(consts)) {
 		lines = append(lines, consts[dir]...)
 	}
-	users, err := usersOf(Moved(c.Map, c.Tree, now), lines, standing)
+	users, err := usersOf(Moved(c.Map, c.Of, now), lines, standing)
 	if err != nil {
 		for dir := range consts {
 			dirs[dir] = true
@@ -243,7 +243,7 @@ func constUsers(c covermap.Cache, now covermap.Tree, consts map[string][]lang.Li
 // (#1443); with no answer of either, none, and their dirs go to dirs: their
 // packages re-run as before (Q66). Neither is asked when no type changed:
 // a call runs a helper.
-func typeUsers(c covermap.Cache, now covermap.Tree, types map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), dirs map[string]bool) (uses, converts []lang.Unit) {
+func typeUsers(c covermap.Taken, now covermap.Tree, types map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), dirs map[string]bool) (uses, converts []lang.Unit) {
 	var lines []lang.Line
 	for _, dir := range slices.Sorted(maps.Keys(types)) {
 		lines = append(lines, types[dir]...)
@@ -251,7 +251,7 @@ func typeUsers(c covermap.Cache, now covermap.Tree, types map[string][]lang.Line
 	if len(lines) == 0 {
 		return nil, nil
 	}
-	m := Moved(c.Map, c.Tree, now)
+	m := Moved(c.Map, c.Of, now)
 	at, err := convertedAt(lines, conversions)
 	if err == nil {
 		uses, err = usersOf(m, lines, standing)
@@ -335,27 +335,27 @@ func unseenChanged(was, now covermap.Tree, p string) func(line int) bool {
 // (in the cached tree's lines), the changed tests by package and name,
 // and by dir the lines (in now) of the consts and of the types changed in
 // a dir whose other declarations did not (Q115); all: rebuild the map.
-func changes(c covermap.Cache, now covermap.Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts, types map[string][]lang.Line, all bool) {
-	if preLayout(c.Tree, now) {
+func changes(c covermap.Taken, now covermap.Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts, types map[string][]lang.Line, all bool) {
+	if preLayout(c.Of, now) {
 		return nil, nil, nil, nil, nil, nil, true
 	}
 	paths := map[string]bool{}
 	for p := range now.Files {
 		paths[p] = true
 	}
-	for p := range c.Tree.Files {
+	for p := range c.Of.Files {
 		paths[p] = true
 	}
 	whole, dirs, tests, consts, types = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}, map[string][]lang.Line{}, map[string][]lang.Line{}
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
-		old, inOld := c.Tree.Files[p]
+		old, inOld := c.Of.Files[p]
 		h, inNow := now.Files[p]
 		// a file not in the old tree reads as "", and a Files value is
 		// always a sha256 hex: the two never match
 		if inNow && old == h {
 			continue
 		}
-		was, ok := c.Tree.Shapes[p]
+		was, ok := c.Of.Shapes[p]
 		is, ok2 := now.Shapes[p]
 		switch {
 		case inNow && slices.Contains(c.Map.Unseen, p): // StaleThrough re-runs the units covering its lines (#920)
@@ -405,14 +405,14 @@ func preLayout(was, now covermap.Tree) bool {
 // Moved forgets it (Q90); or it is new or gained only addable code (Q95)
 // and kept its tests: no old test runs that. A dir the map has no package
 // of may be a new one: its package runs whole
-func testFileChanges(c covermap.Cache, p string, now covermap.Tree, inNow bool, pkg string, inOld bool, tests map[lang.UnitID]bool, whole map[string]bool) {
-	wt, ok := c.Tree.Tests[p]
+func testFileChanges(c covermap.Taken, p string, now covermap.Tree, inNow bool, pkg string, inOld bool, tests map[lang.UnitID]bool, whole map[string]bool) {
+	wt, ok := c.Of.Tests[p]
 	nt, parsed := now.Tests[p]
 	wd, nd := wt.Decls, nt.Decls
-	if maps.Equal(Linked(c.Tree, path.Dir(p)), Linked(now, path.Dir(p))) { // its imports link nothing new (#731)
+	if maps.Equal(Linked(c.Of, path.Dir(p)), Linked(now, path.Dir(p))) { // its imports link nothing new (#731)
 		wd, nd = WithoutImports(wd), WithoutImports(nd)
 	}
-	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && RemovedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && covermap.AddedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
+	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && RemovedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && covermap.AddedOnly(wd, nd, !inOld, imported(c.Of.Tests, p)) {
 		for name, src := range nt.Tests {
 			if wt.Tests[name] != src {
 				tests[lang.UnitID{pkg, name}] = true
@@ -425,11 +425,11 @@ func testFileChanges(c covermap.Cache, p string, now covermap.Tree, inNow bool, 
 
 // shapeChanges adds to dirs, whole, consts, types and changed what the
 // change of the production file p from was to is changes.
-func shapeChanges(c covermap.Cache, p string, now covermap.Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, consts, types map[string][]lang.Line, changed []lang.Block) []lang.Block {
-	adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
+func shapeChanges(c covermap.Taken, p string, now covermap.Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, consts, types map[string][]lang.Line, changed []lang.Block) []lang.Block {
+	adds := grewOnly(c.Of.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
 	if was.Skeleton != is.Skeleton && !adds {
 		// a map or an adapter without declarations can't tell
-		if cl, tl, ok := answeredChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
+		if cl, tl, ok := answeredChanged(c.Of, now, path.Dir(p)); ok && c.Of.Decls[p] != nil {
 			consts[path.Dir(p)], types[path.Dir(p)] = cl, tl // only the units covering them re-run (Q115)
 		} else {
 			skeletonChanged(c, p, now, is, dirs, whole)
@@ -450,7 +450,7 @@ func shapeChanges(c covermap.Cache, p string, now covermap.Tree, was lang.Shape,
 
 // skeletonChanged adds to dirs and whole what a change outside the
 // function bodies of the production file p, now is, changes (Q66).
-func skeletonChanged(c covermap.Cache, p string, now covermap.Tree, is lang.Shape, dirs map[string]bool, whole map[string]bool) {
+func skeletonChanged(c covermap.Taken, p string, now covermap.Tree, is lang.Shape, dirs map[string]bool, whole map[string]bool) {
 	dirs[path.Dir(p)] = true
 	for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
 		for q, tf := range now.Tests {
@@ -513,7 +513,7 @@ func imported(files map[string]covermap.TestFile, p string) map[string]bool {
 // Gone are the tests of c's tree that their package no longer has in now
 // (Q90): a test moved to another file of its package is not gone.
 // ponytail: a file in no package names package "": StaleThrough rebuilds the map.
-func Gone(c covermap.Cache, now covermap.Tree) []lang.Unit {
+func Gone(c covermap.Taken, now covermap.Tree) []lang.Unit {
 	has := map[lang.UnitID]bool{}
 	for p, f := range now.Tests {
 		pkg, _ := covermap.PackageOf(c.Map.Packages, p)
@@ -522,7 +522,7 @@ func Gone(c covermap.Cache, now covermap.Tree) []lang.Unit {
 		}
 	}
 	var gone []lang.Unit
-	for p, f := range c.Tree.Tests {
+	for p, f := range c.Of.Tests {
 		pkg, _ := covermap.PackageOf(c.Map.Packages, p)
 		for name := range f.Tests {
 			if !has[lang.UnitID{pkg, name}] {
@@ -538,7 +538,7 @@ func Gone(c covermap.Cache, now covermap.Tree) []lang.Unit {
 // (ADR 0007, Q66), but not a file that only grew addable code (#764).
 // Their importers' tests are affected. A changed const or type counts:
 // without a standing answer nothing tells who uses it (Q115).
-func Fallback(c covermap.Cache, now covermap.Tree) []string {
+func Fallback(c covermap.Taken, now covermap.Tree) []string {
 	_, dirs, _, _, consts, types, _ := changes(c, now)
 	for _, changed := range []map[string][]lang.Line{consts, types} {
 		for dir, lines := range changed {
@@ -566,10 +566,10 @@ func packagesIn(pkgs map[string]string, dirs map[string]bool) []string {
 // imports, or a new one imports a path no old production file of its dir
 // does (#720): whether that links new code is the dependency tree's
 // question (Q66).
-func ImportsChanged(c covermap.Cache, now covermap.Tree) bool {
+func ImportsChanged(c covermap.Taken, now covermap.Tree) bool {
 	for p, is := range now.Shapes {
-		was, ok := c.Tree.Shapes[p]
-		if ok && was.Imports != is.Imports || !ok && importsNew(c.Tree.Decls, p, now.Decls[p]) {
+		was, ok := c.Of.Shapes[p]
+		if ok && was.Imports != is.Imports || !ok && importsNew(c.Of.Decls, p, now.Decls[p]) {
 			return true
 		}
 	}
@@ -609,13 +609,13 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // package list. A test gone from its package is none of them, with its data
 // sets (Q90, #619): if it alone was affected, none is. A changed const the
 // standing answer answers for is one the map can answer (Q115).
-func AffectedThrough(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
+func AffectedThrough(c covermap.Taken, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
 	return AffectedWith(c, now, root, standing, nil, deps)
 }
 
 // AffectedWith is AffectedThrough with conversions, as StaleWith: a
 // changed type both answers answer for is one the map can answer (#1443).
-func AffectedWith(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), deps func() (test, build map[string][]string)) []lang.Unit {
+func AffectedWith(c covermap.Taken, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
@@ -719,7 +719,7 @@ func NewPackage(pkgs map[string]string, dir string) (string, bool) {
 // a removed function stays; its units re-run anyway. A test gone from its
 // package leaves, with its data sets (Q90).
 func Moved(m lang.CoverageMap, was, is covermap.Tree) lang.CoverageMap {
-	m = covermap.Forget(m, Gone(covermap.Cache{Tree: was, Map: m}, is))
+	m = covermap.Forget(m, Gone(covermap.Taken{Of: was, Map: m}, is))
 	out := m
 	out.Units = nil
 	for _, u := range m.Units {

@@ -371,7 +371,7 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	head, _ := base.Kept.Head(root)
-	if err := base.Kept.Save(root, covermap.Cache{Tree: edited, Map: head.Map}); err != nil {
+	if err := base.Kept.Save(root, covermap.Taken{Of: edited, Map: head.Map}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(log); err != nil {

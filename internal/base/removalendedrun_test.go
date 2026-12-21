@@ -31,7 +31,7 @@ const (
 // feeStarted is a root at a last green of feeGuarded and feeTests, with
 // its map, after the removal's production step; and that map's units
 // moved through the step's deletion: they ran none of the guard's lines.
-func feeStarted(t *testing.T) (root string, last covermap.Cache, moved lang.CoverageMap) {
+func feeStarted(t *testing.T) (root string, last covermap.Taken, moved lang.CoverageMap) {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -45,7 +45,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Cache, moved lang.Cove
 		t.Fatal(err)
 	}
 	guard := []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 3, To: 3}, {File: "fee.toy", From: 4, To: 4}}
-	last = covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	last = covermap.Taken{Of: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_fee", Ran: guard},
 		{Package: ".", Test: "test_fee_cap", Ran: guard},
 		{Package: ".", Test: "test_fee_free", Ran: guard},
@@ -60,7 +60,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Cache, moved lang.Cove
 
 // feeEnded is root after the removal end of feeStarted: the map beside
 // the record, and the tree with the end on disk.
-func feeEnded(t *testing.T, root string) (covermap.Cache, covermap.Tree) {
+func feeEnded(t *testing.T, root string) (covermap.Taken, covermap.Tree) {
 	t.Helper()
 	saved, _ := Kept.LastGreen(root)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
@@ -115,7 +115,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	}
 	tree.Toolchain = runner.MapToolchain(toy.Toy{}, runner.LoadConfig(), root)
 	line2 := []lang.Block{{File: "fee.toy", From: 2, To: 2}}
-	if err := Kept.Save(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
+	if err := Kept.Save(root, covermap.Taken{Of: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -138,8 +138,8 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	if !slices.Equal(tests, []string{"test_fee", "test_fee_cap"}) {
 		t.Errorf("units %v, want test_fee's and test_fee_cap's", tests)
 	}
-	if !reflect.DeepEqual(saved.Tree.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests) {
-		t.Errorf("map's tests %v, want the tree's %v", saved.Tree.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests)
+	if !reflect.DeepEqual(saved.Of.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests) {
+		t.Errorf("map's tests %v, want the tree's %v", saved.Of.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests)
 	}
 	if stale, all := staleness.StaleThrough(saved, now, root, noStanding); all || len(stale) > 0 {
 		t.Errorf("stale %v (all %v), want none", stale, all)

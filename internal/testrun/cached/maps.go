@@ -44,8 +44,8 @@ func (c Maps) Map(q testrun.MapQ) testrun.MapA {
 		}
 	}
 	if !all && len(only) == 0 {
-		m := staleness.Moved(kept.Map, kept.Tree, now)
-		_ = c.Kept.Save(q.Root, covermap.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
+		m := staleness.Moved(kept.Map, kept.Of, now)
+		_ = c.Kept.Save(q.Root, covermap.Taken{Of: now, Map: m}) // the map of now: of HEAD if clean (#194)
 		return testrun.MapA{Map: m}
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
@@ -69,9 +69,9 @@ func (c Maps) Map(q testrun.MapQ) testrun.MapA {
 				whole = append(whole, u.Package)
 			}
 		}
-		cov = covermap.Merge(staleness.Moved(covermap.Forget(kept.Map, only), kept.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
+		cov = covermap.Merge(staleness.Moved(covermap.Forget(kept.Map, only), kept.Of, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
-	_ = c.Kept.Save(q.Root, covermap.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
+	_ = c.Kept.Save(q.Root, covermap.Taken{Of: now, Map: cov}) // no cache: the next map is built in full
 	c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
 	return testrun.MapA{Map: cov, Ran: a.Ran}
 }
@@ -88,6 +88,6 @@ type Scanned struct {
 // Store is where the adapter keeps its maps, by root: in files, or in
 // memory in a unit test.
 type Store interface {
-	Nearest(root string, now covermap.Tree) (covermap.Cache, bool)
-	Save(root string, c covermap.Cache) error
+	Nearest(root string, now covermap.Tree) (covermap.Taken, bool)
+	Save(root string, c covermap.Taken) error
 }

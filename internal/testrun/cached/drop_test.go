@@ -13,7 +13,7 @@ func TestDrop(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	root, other := t.TempDir(), t.TempDir()
 	for _, r := range []string{root, other} {
-		if err := Save(r, covermap.Cache{}); err != nil {
+		if err := Save(r, covermap.Taken{}); err != nil {
 			t.Fatal(err)
 		}
 	}

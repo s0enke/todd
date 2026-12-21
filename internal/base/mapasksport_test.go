@@ -12,15 +12,15 @@ import (
 // store the root is no directory and no file is read. The last green's
 // map comes before HEAD's; one from before Layout is none (#1648).
 func TestMapAsksThePortItIsHanded(t *testing.T) {
-	of := func(test, layout string) covermap.Cache {
-		return covermap.Cache{
-			Tree: covermap.Tree{Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{"Add": {Layout: layout}}}}},
+	of := func(test, layout string) covermap.Taken {
+		return covermap.Taken{
+			Of: covermap.Tree{Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{"Add": {Layout: layout}}}}},
 			Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
 		}
 	}
 	const root = "/no/such/project"
 	for name, tc := range map[string]struct {
-		last, head *covermap.Cache
+		last, head *covermap.Taken
 		want       string
 	}{
 		"nothing kept":                         {},

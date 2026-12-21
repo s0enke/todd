@@ -9,15 +9,15 @@ import (
 // so checks of a dirty tree compare with HEAD.
 type KeptMaps interface {
 	// Latest is the map of root saved last.
-	Latest(root string) (covermap.Cache, bool)
+	Latest(root string) (covermap.Taken, bool)
 	// Nearest is the kept map of root whose tree differs least from now.
-	Nearest(root string, now covermap.Tree) (covermap.Cache, bool)
-	Save(root string, c covermap.Cache) error
-	Head(root string) (covermap.Cache, bool)
-	SaveHead(root string, c covermap.Cache) error
+	Nearest(root string, now covermap.Tree) (covermap.Taken, bool)
+	Save(root string, c covermap.Taken) error
+	Head(root string) (covermap.Taken, bool)
+	SaveHead(root string, c covermap.Taken) error
 	// LastGreen is the map of root's last green tree, kept apart too.
-	LastGreen(root string) (covermap.Cache, bool)
-	SaveLastGreen(root string, c covermap.Cache) error
+	LastGreen(root string) (covermap.Taken, bool)
+	SaveLastGreen(root string, c covermap.Taken) error
 }
 
 // CopyHead keeps root's map of HEAD as dir's too.

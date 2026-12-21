@@ -50,17 +50,17 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 		}
 		for _, m := range []struct {
 			name, helpers string
-			save          func(covermap.Cache) error
+			save          func(covermap.Taken) error
 		}{
-			{"HEAD's", helpersFile, func(c covermap.Cache) error { return base.Kept.SaveHead(root, c) }},
-			{"the record's", helpersThree, func(c covermap.Cache) error { return base.Kept.SaveLastGreen(root, c) }},
+			{"HEAD's", helpersFile, func(c covermap.Taken) error { return base.Kept.SaveHead(root, c) }},
+			{"the record's", helpersThree, func(c covermap.Taken) error { return base.Kept.SaveLastGreen(root, c) }},
 		} {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)
 			fixture.WriteFile(t, filepath.Join(tree, "other_test.toy"), otherFile)
 			scanned, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 			if err == nil {
-				err = m.save(covermap.Cache{Tree: scanned, Map: units})
+				err = m.save(covermap.Taken{Of: scanned, Map: units})
 			}
 			if err != nil {
 				t.Fatalf("%s map: %v", m.name, err)

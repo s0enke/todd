@@ -13,12 +13,12 @@ import (
 
 // treeOf is a tree of one file with this content hash, and its map: one
 // unit named after it.
-func treeOf(h string) covermap.Cache {
-	return covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
+func treeOf(h string) covermap.Taken {
+	return covermap.Taken{Of: covermap.Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
 }
 
 // test is the one unit of a map, or "" for none.
-func test(c covermap.Cache, ok bool) string {
+func test(c covermap.Taken, ok bool) string {
 	if !ok || len(c.Map.Units) != 1 {
 		return ""
 	}
@@ -32,7 +32,7 @@ func test(c covermap.Cache, ok bool) string {
 func TestMapSet(t *testing.T) {
 	a, b, c, d := treeOf("a"), treeOf("b"), treeOf("c"), treeOf("d")
 	ab := treeOf("ab") // a with a file more
-	ab.Tree.Files = map[string]string{"calc.go": "a", "new.go": "b"}
+	ab.Of.Files = map[string]string{"calc.go": "a", "new.go": "b"}
 	for _, tc := range []struct {
 		name          string
 		set           func(root string) error
@@ -40,12 +40,12 @@ func TestMapSet(t *testing.T) {
 		nearest, load string
 		maps          int // in the index
 	}{
-		{"the tree before a deny", func(root string) error { return saves(root, a, b) }, a.Tree, "Testa", "Testb", 2},
-		{"beyond three", func(root string) error { return saves(root, a, b, c, d) }, a.Tree, "Testd", "Testd", 3},
-		{"a file more than the latest", func(root string) error { return saves(root, ab, a) }, ab.Tree, "Testab", "Testa", 2},
-		{"a tree saved again", func(root string) error { return saves(root, a, a) }, a.Tree, "Testa", "Testa", 1},
-		{"older versions' map", func(root string) error { return cachedir.Write(root, "coverage-map.json", a) }, b.Tree, "Testa", "Testa", 0},
-		{"a broken index", func(root string) error { return cachedir.Write(root, "maps.json", "no index") }, a.Tree, "", "", 0},
+		{"the tree before a deny", func(root string) error { return saves(root, a, b) }, a.Of, "Testa", "Testb", 2},
+		{"beyond three", func(root string) error { return saves(root, a, b, c, d) }, a.Of, "Testd", "Testd", 3},
+		{"a file more than the latest", func(root string) error { return saves(root, ab, a) }, ab.Of, "Testab", "Testa", 2},
+		{"a tree saved again", func(root string) error { return saves(root, a, a) }, a.Of, "Testa", "Testa", 1},
+		{"older versions' map", func(root string) error { return cachedir.Write(root, "coverage-map.json", a) }, b.Of, "Testa", "Testa", 0},
+		{"a broken index", func(root string) error { return cachedir.Write(root, "maps.json", "no index") }, a.Of, "", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -87,7 +87,7 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 	}
 }
 
-func saves(root string, cs ...covermap.Cache) error {
+func saves(root string, cs ...covermap.Taken) error {
 	for _, c := range cs {
 		if err := Save(root, c); err != nil {
 			return err

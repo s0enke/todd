@@ -6,7 +6,7 @@ import "testing"
 // its Shape (Q85): no skeleton, function body or import changed, so no
 // unit ran changed code and none is stale (#1006).
 func TestStaleCommentOnly(t *testing.T) {
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["calc.go"] = "h2" // new content, the same shape
 
 	stale, all := StaleThrough(keptOfCalc(), now, "", nil)

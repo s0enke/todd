@@ -41,7 +41,7 @@ func TestProductionEditAfterTheMapWasLeftBehindRecordsTheMapOfItsTree(t *testing
 
 	sum := sha256.Sum256([]byte(edit))
 	want := hex.EncodeToString(sum[:])
-	if m, _ := base.Map(base.Kept, root); m.Tree.Files["calc.toy"] != want {
-		t.Errorf("the record's map holds calc.toy %s; want the edit's %s", m.Tree.Files["calc.toy"], want)
+	if m, _ := base.Map(base.Kept, root); m.Of.Files["calc.toy"] != want {
+		t.Errorf("the record's map holds calc.toy %s; want the edit's %s", m.Of.Files["calc.toy"], want)
 	}
 }

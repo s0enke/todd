@@ -129,7 +129,7 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
-	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain}
+	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Of.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Of.Toolchain}
 	for f, tf := range now.Tests {
 		pkg, _ := covermap.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {
@@ -144,7 +144,7 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 			}
 		}
 	}
-	for f, h := range m.Tree.Files {
+	for f, h := range m.Of.Files {
 		if l.Classify(f) != lang.Production {
 			tree.Files[f] = h
 		}
@@ -155,7 +155,7 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 		}
 	}
 	m.Map = covermap.Merge(covermap.Forget(cov, read), lang.CoverageMap{Unseen: cov.Unseen, Packages: cov.Packages, Units: ran}) // a deleted test ran a deleted line: read forgets it
-	m.Tree = tree
+	m.Of = tree
 	_ = kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
 	return v
 }
@@ -218,14 +218,14 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 
 // Map is the coverage map of the last green; without one, HEAD's (#194).
 // A map from before Layout is none (#1648).
-func Map(kept testrun.KeptMaps, root string) (covermap.Cache, bool) {
-	if m, ok := kept.LastGreen(root); ok && !preLayout(m.Tree) {
+func Map(kept testrun.KeptMaps, root string) (covermap.Taken, bool) {
+	if m, ok := kept.LastGreen(root); ok && !preLayout(m.Of) {
 		return m, true
 	}
-	if m, ok := kept.Head(root); ok && !preLayout(m.Tree) {
+	if m, ok := kept.Head(root); ok && !preLayout(m.Of) {
 		return m, true
 	}
-	return covermap.Cache{}, false
+	return covermap.Taken{}, false
 }
 
 // preLayout says whether a function of t has no Layout: t is from before

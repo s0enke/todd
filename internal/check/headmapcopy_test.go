@@ -33,7 +33,7 @@ func TestHeadMapNeedsNoWorktree(t *testing.T) {
 
 	head, ok := base.Kept.Head(root)
 	sum := sha256.Sum256([]byte(calc))
-	if !ok || head.Tree.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
-		t.Errorf("map of HEAD has calc.toy %q (found %v), want HEAD's", head.Tree.Files["calc.toy"], ok)
+	if !ok || head.Of.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
+		t.Errorf("map of HEAD has calc.toy %q (found %v), want HEAD's", head.Of.Files["calc.toy"], ok)
 	}
 }

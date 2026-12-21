@@ -44,7 +44,7 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 	m, _ := base.Map(base.Kept, root)
 	sum := sha256.Sum256([]byte(removed))
 	h := hex.EncodeToString(sum[:])
-	if v.Verdict != "allow" || r.Files["fee.toy"] != h || m.Tree.Files["fee.toy"] != h {
-		t.Errorf("got %+v, record's fee.toy %s, map's %s; want an allow, both %s", v, r.Files["fee.toy"], m.Tree.Files["fee.toy"], h)
+	if v.Verdict != "allow" || r.Files["fee.toy"] != h || m.Of.Files["fee.toy"] != h {
+		t.Errorf("got %+v, record's fee.toy %s, map's %s; want an allow, both %s", v, r.Files["fee.toy"], m.Of.Files["fee.toy"], h)
 	}
 }

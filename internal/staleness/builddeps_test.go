@@ -21,7 +21,7 @@ func TestAffectedByBuildDeps(t *testing.T) {
 		lang.Unit{Package: "calc", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.go", From: 5, To: 5}}},
 		lang.Unit{Package: "calc", Test: "TestRunsWeb", Ran: []lang.Block{{File: "web/main.go", From: 5, To: 5}}})
 	old.Deps = map[string][]string{"calc": nil, "calc/app": {"calc", "calc/sub"}, "calc/sub": nil, "calc/web": {"calc"}}
-	now := keptOfCalc().Tree
+	now := keptOfCalc().Of
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: now.Shapes["calc.go"].Funcs} // calc is fallback
 	for _, c := range []struct {

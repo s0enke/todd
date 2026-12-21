@@ -404,7 +404,7 @@ func LastGreenMap(kept_ testrun.KeptMaps, vcs vcs.VCS, l lang.Language, root str
 	for _, f := range slices.Sorted(maps.Keys(ran)) {
 		was, err := since.File(root, f)
 		sum := sha256.Sum256(was)
-		if err == nil && m.Tree.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
+		if err == nil && m.Of.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
 			return lang.CoverageMap{}, "the last green's map is of another version of " + f
 		}
 	}
@@ -413,15 +413,15 @@ func LastGreenMap(kept_ testrun.KeptMaps, vcs vcs.VCS, l lang.Language, root str
 	// changed since the last green (#1382).
 	changed := cycle.ChangedSince(vcs, l, root, since, lang.Production)
 	read := readTests(m, changed)
-	for _, f := range slices.Sorted(maps.Keys(m.Tree.Files)) {
+	for _, f := range slices.Sorted(maps.Keys(m.Of.Files)) {
 		was, _ := since.File(root, f)
 		sum := sha256.Sum256(was)
-		if m.Tree.Files[f] == hex.EncodeToString(sum[:]) {
+		if m.Of.Files[f] == hex.EncodeToString(sum[:]) {
 			continue
 		}
 		named, _ := l.Tests(was)
 		for _, name := range slices.Sorted(maps.Keys(named)) {
-			if read[name] && named[name] != m.Tree.Tests[f].Tests[name] {
+			if read[name] && named[name] != m.Of.Tests[f].Tests[name] {
 				return lang.CoverageMap{}, "todd has no map of the last green's " + name + " to judge it against (#1315)"
 			}
 		}
@@ -429,7 +429,7 @@ func LastGreenMap(kept_ testrun.KeptMaps, vcs vcs.VCS, l lang.Language, root str
 	for f, now := range changed {
 		was, _ := since.File(root, f) // a new file: none, of no hash the map has
 		sum := sha256.Sum256(was)
-		if m.Tree.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
+		if m.Of.Files[filepath.ToSlash(f)] != hex.EncodeToString(sum[:]) {
 			return lang.CoverageMap{}, "the last green's map is of another version of " + f
 		}
 		kept, ok := k.Kept(was, []byte(now))
@@ -443,7 +443,7 @@ func LastGreenMap(kept_ testrun.KeptMaps, vcs vcs.VCS, l lang.Language, root str
 
 // readTests are the tests of m with a unit that ran one of the changed
 // files: those whose units the judgement reads (#1382).
-func readTests(m covermap.Cache, changed map[string]string) map[string]bool {
+func readTests(m covermap.Taken, changed map[string]string) map[string]bool {
 	read := map[string]bool{}
 	for _, u := range m.Map.Units {
 		for _, b := range u.Ran {

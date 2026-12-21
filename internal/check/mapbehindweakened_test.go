@@ -37,7 +37,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 	m, ok := base.Map(base.Kept, root)
 	was, _ := before.File(root, "calc_test.toy")
 	named, _ := toy.Toy{}.Tests(was)
-	if mapped := m.Tree.Tests["calc_test.toy"].Tests["test_sub"]; !ok || mapped == "" || mapped == named["test_sub"] {
+	if mapped := m.Of.Tests["calc_test.toy"].Tests["test_sub"]; !ok || mapped == "" || mapped == named["test_sub"] {
 		t.Fatalf("the map holds the record's test_sub, want it left behind")
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_sub() {\n\t:\n}\n")

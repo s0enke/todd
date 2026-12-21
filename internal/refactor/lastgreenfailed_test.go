@@ -32,8 +32,8 @@ func TestAtLastGreenOfSkipsFailed(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{
-		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
+	if err := base.Kept.SaveHead(root, covermap.Taken{
+		Of: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_good", Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},
 			{Package: ".", Test: "test_bad", Failed: true, Ran: []lang.Block{{File: "keep.toy", From: 2, To: 3}}},

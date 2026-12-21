@@ -32,8 +32,8 @@ func TestEndsRemovalOfASubtest(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{
-		Tree: covermap.Tree{Files: map[string]string{"fee.toy": hash(fee)}},
+	if err := base.Kept.SaveHead(root, covermap.Taken{
+		Of: covermap.Tree{Files: map[string]string{"fee.toy": hash(fee)}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_fee", Ran: []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 6, To: 6}}},
 			{Package: ".", Test: "test_fee_free_above_100/case", Ran: []lang.Block{{File: "fee.toy", From: 3, To: 4}}},

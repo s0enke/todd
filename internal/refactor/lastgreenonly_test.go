@@ -46,8 +46,8 @@ func TestLastGreenJudgesOnlyOtherTestFilesOfLastGreen(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{
-		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(was), "a_test.toy": hash(test)}},
+	if err := base.Kept.SaveHead(root, covermap.Taken{
+		Of: covermap.Tree{Files: map[string]string{"round.toy": hash(was), "a_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
 		}},

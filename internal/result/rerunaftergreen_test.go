@@ -25,8 +25,8 @@ func TestAfterGreenRerunsPreexistingPackage(t *testing.T) {
 	tests := toyFailing + "test_zero() {\n\t[ \"$(zero)\" = 0 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": ". ./zero.toy\n" + tests})
 	calc, zero := sha256.Sum256([]byte(toyCalc)), sha256.Sum256([]byte(toyZero))
-	head := covermap.Cache{
-		Tree: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "zero.toy": hex.EncodeToString(zero[:])}},
+	head := covermap.Taken{
+		Of: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "zero.toy": hex.EncodeToString(zero[:])}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 			{Package: ".", Test: "test_zero", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}},

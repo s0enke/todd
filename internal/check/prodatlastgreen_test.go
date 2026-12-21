@@ -42,8 +42,8 @@ func TestCheckTestSetsProdAtLastGreen(t *testing.T) {
 				if err := base.Save(root, r); err != nil {
 					t.Fatal(err)
 				}
-				if err := base.Kept.SaveHead(root, covermap.Cache{ // test_add ran add, test_sub ran sub
-					Tree: covermap.Tree{Files: r.Files},
+				if err := base.Kept.SaveHead(root, covermap.Taken{ // test_add ran add, test_sub ran sub
+					Of: covermap.Tree{Files: r.Files},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
 						{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 5, To: 5}}},

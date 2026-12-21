@@ -61,8 +61,8 @@ func TestOfGatedMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := base.Kept.SaveHead(root, covermap.Cache{
-		Tree: covermap.Tree{
+	if err := base.Kept.SaveHead(root, covermap.Taken{
+		Of: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(b)},
 			Tests: map[string]covermap.TestFile{"b_test.toy": {Tests: tests}},
 		},
