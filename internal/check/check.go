@@ -85,8 +85,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	defer done()
 	// tree as the project names it: in the worktree, HEAD is the base. One it
 	// does not know reads as "", which read-tree refuses.
-	newVar, newVar1 := git.ReadTree(root, tree, dir)
-	if out, err := newVar, newVar1; err != nil {
+	if out, err := git.ReadTree(root, tree, dir); err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
 	copyIgnored(vcs, l, root, dir)
@@ -170,8 +169,7 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 // the dir of root in it, and done, which removes it and its caches.
 func worktree(root, treeish string) (dir string, done func(), problem string) {
 	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	newVar, newVar1 := git.AddWorktree(wt, treeish, root)
-	if out, err := newVar, newVar1; err != nil {
+	if out, err := git.AddWorktree(wt, treeish, root); err != nil {
 		_ = os.RemoveAll(wt)
 		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
 	}
@@ -209,8 +207,7 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder.
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
-	newVar := git.IgnoredPaths(root)
-	for _, p := range newVar {
+	for _, p := range git.IgnoredPaths(root) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			_ = runner.CopyTree(vcs, filepath.Join(root, p), filepath.Join(dst, p))
 		}
@@ -225,9 +222,7 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
 func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production) {
-		newVar2 := c.Base
-		newVar, newVar1 := git.Show(newVar2, f, root)
-		head, _ := newVar, newVar1 // a new file: none
+		head, _ := git.Show(c.Base, f, root) // a new file: none
 		base[f] = string(head)
 	}
 	s, _ := result.State(vcs, l, c, root, base, false)
