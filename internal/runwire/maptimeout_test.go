@@ -22,7 +22,7 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 
 	_, timedOut, problem := func() (m lang.CoverageMap, timedOut bool, problem string) {
 		m, _, timedOut, problem = func() (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-			a := runport.Maps(wiredMaps{git.Adapter{}, emptyOnTimeout{}, c}).Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: nil}, Also: nil, All: false})
+			a := wiredMaps{git.Adapter{}, emptyOnTimeout{}, c}.Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: nil}, Also: nil, All: false})
 			return a.Map, a.Ran, a.TimedOut, a.Problem
 		}()
 		return m, timedOut, problem
