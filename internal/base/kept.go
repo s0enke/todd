@@ -11,20 +11,16 @@ import (
 // Kept is the port to the kept maps this package asks.
 var Kept testrun.KeptMaps = runwire.Kept()
 
-// MapsBuilder builds the port to the coverage maps a run with c asks.
-type MapsBuilder func(vcs vcs.VCS, l lang.Language, c runner.Config) testrun.Maps
-
-// MapsFor is the builder this package asks.
-var MapsFor MapsBuilder = runwire.Maps
-
-// With is the broker of b's maps for vcs: an expand step, until the broker
-// holds its VCS itself.
-func (b MapsBuilder) With(v vcs.VCS) boundMaps { return boundMaps{b, v} }
-
-type boundMaps struct {
-	b MapsBuilder
-	v vcs.VCS
+// MapsBuilder is the broker of the coverage maps port (Cockburn's repository
+// broker, dependency lookup): the configuration root sets it, the core asks
+// it which maps a run asks.
+type MapsBuilder interface {
+	// With is the broker for vcs: an expand step, until the broker holds
+	// its VCS itself.
+	With(v vcs.VCS) MapsBuilder
+	// For is the coverage maps port a run of l with c asks.
+	For(l lang.Language, c runner.Config) testrun.Maps
 }
 
-// For is the coverage maps port a run of l with c asks.
-func (m boundMaps) For(l lang.Language, c runner.Config) testrun.Maps { return m.b(m.v, l, c) }
+// MapsFor is the broker this package asks.
+var MapsFor MapsBuilder = runwire.Broker{}
