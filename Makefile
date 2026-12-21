@@ -40,7 +40,7 @@ vuln: volume
 # the service sets the tag (#1683).
 refactor-tools: volume
 	$(COMPOSE) refactor sh -c 'gopls version && command -v rf'
-	$(COMPOSE) -w /w/internal/lang/php refactor sh -c "rf -diff 'mv PHP PHPx' | grep -q '^+++ new/internal/lang/php/fingerprint_test.go$$'"
+	$(COMPOSE) -w /w/internal/lang/php refactor sh -c "rf -diff 'mv PHP PHPx' > /tmp/rf.diff && grep -q '^+++ new/internal/lang/php/fingerprint_test.go$$' /tmp/rf.diff"
 
 check: lint vuln test corpus-php refactor-tools
 
