@@ -6,7 +6,6 @@ import (
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -18,7 +17,7 @@ import (
 // of the Go or toy project at cwd. A snapshot that fails denies the call,
 // as todd could not judge it after.
 func bashPre(id, cwd string) {
-	s, _, ok, err := bashStore(cwd)
+	_, s, _, ok, err := bashStore(cwd)
 	if !ok {
 		return
 	}
@@ -70,11 +69,11 @@ type bashAnswer struct{ reason, context, log string }
 // "" when they stay; a failure is a todd-error. A call that changed code
 // writes one metrics line.
 func bashPost(vcs vcs.VCS, id, cwd string) bashAnswer {
-	s, language, ok, err := bashStore(cwd)
+	root, s, language, ok, err := bashStore(cwd)
 	if !ok {
 		return bashAnswer{}
 	}
-	return judgeBash(vcs, s.Root, s, language, runner.LoadConfig(), id, err)
+	return judgeBash(vcs, root, s, language, runner.LoadConfig(), id, err)
 }
 
 // judgeBash is bashPost on store s of the project at root in language,
@@ -96,18 +95,19 @@ func judgeBash(vcs vcs.VCS, root string, s vcs.Store, language lang.Language, cf
 	return bashAnswer{}
 }
 
-// bashStore is the bracket of the Go or toy project at cwd, with its store
-// beside the project's cache; ok false elsewhere. err says the store has
-// no place (no cache dir), which the bracket can't do without.
-func bashStore(cwd string) (s git.Store, language lang.Language, ok bool, err error) {
-	language, root := languageAt(cwd)
+// bashStore is the bracket of the Go or toy project at root, found from
+// cwd, with the Configurator's store beside the project's cache; ok false
+// elsewhere. err says the store has no place (no cache dir), which the
+// bracket can't do without.
+func bashStore(cwd string) (root string, s vcs.Store, language lang.Language, ok bool, err error) {
+	language, root = languageAt(cwd)
 	switch language.(type) {
 	case golang.Go, toy.Toy:
 	default:
-		return s, nil, false, nil
+		return "", nil, nil, false, nil
 	}
 	dir, err := covcache.Path(root, "bracket")
-	return git.Store{Root: root, Dir: dir}, language, true, err
+	return root, bracketStore(root, dir), language, true, err
 }
 
 // answerPost writes the answer to a post hook: PostToolUse blocks with
