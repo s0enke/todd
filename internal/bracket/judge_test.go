@@ -37,13 +37,13 @@ func tree(files map[string]string) func(string) ([]byte, error) {
 	}
 }
 
-var editsTest = Call{Changes: []Change{{Path: "a_test.go", Status: Modified}}}
+var editsTest = vcs.Call{Changes: []vcs.Change{{Path: "a_test.go", Status: vcs.Modified}}}
 
 // A call that changed no code stays, whatever the tree was.
 func TestJudgeKeepsACallWithoutCodeChanges(t *testing.T) {
 	red := record{files: map[string]string{"a.go": "green"}, changed: []string{"a.go"}}
 
-	if got := Judge(git.Adapter{}, Call{}, red, "/p", isGo, tree(nil)); got != "" {
+	if got := Judge(git.Adapter{}, vcs.Call{}, red, "/p", isGo, tree(nil)); got != "" {
 		t.Errorf("Judge = %q, want it kept", got)
 	}
 }
@@ -53,7 +53,7 @@ func TestJudgeKeepsACallWithoutCodeChanges(t *testing.T) {
 func TestJudgePutsBackOnATreeThatIsntGreen(t *testing.T) {
 	last := record{files: map[string]string{"a.go": "green", "a_test.go": "green"}, changed: []string{"a.go", "a_test.go"}}
 	before := tree(map[string]string{"a.go": "red", "a_test.go": "green"})
-	two := Call{Changes: []Change{{Path: "a_test.go", Status: Modified}, {Path: "b_test.go", Status: Added}}}
+	two := vcs.Call{Changes: []vcs.Change{{Path: "a_test.go", Status: vcs.Modified}, {Path: "b_test.go", Status: vcs.Added}}}
 
 	got := Judge(git.Adapter{}, two, last, "/p", isGo, before)
 
@@ -90,7 +90,7 @@ func TestJudgePutsBackWhenTheChangedFileWasntGreen(t *testing.T) {
 // was green without it.
 func TestJudgeKeepsAnAddedFileOnAGreenTree(t *testing.T) {
 	last := record{files: map[string]string{"a.go": "green"}, changed: []string{"b_test.go"}}
-	adds := Call{Changes: []Change{{Path: "b_test.go", Status: Added}}}
+	adds := vcs.Call{Changes: []vcs.Change{{Path: "b_test.go", Status: vcs.Added}}}
 
 	if got := Judge(git.Adapter{}, adds, last, "/p", isGo, tree(map[string]string{"a.go": "green"})); got != "" {
 		t.Errorf("Judge = %q, want it kept", got)

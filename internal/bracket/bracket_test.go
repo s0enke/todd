@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // isGo is the classifier the tests give the bracket: a .go file is code.
@@ -49,7 +50,7 @@ func TestCompareNamesTheChangedCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Change{{Path: "a_test.go", Status: Modified}, {Path: "gone.go", Status: Deleted}, {Path: "sub/b.go", Status: Added}}
+	want := []vcs.Change{{Path: "a_test.go", Status: vcs.Modified}, {Path: "gone.go", Status: vcs.Deleted}, {Path: "sub/b.go", Status: vcs.Added}}
 	if !reflect.DeepEqual(c.Changes, want) {
 		t.Errorf("changes %v, want %v", c.Changes, want)
 	}
@@ -185,7 +186,7 @@ func TestATrackedIgnoredFileCounts(t *testing.T) {
 
 		c, err := s.Compare(id, isGo)
 
-		want := []Change{{Path: "gen.go", Status: Modified}}
+		want := []vcs.Change{{Path: "gen.go", Status: vcs.Modified}}
 		if err != nil || !reflect.DeepEqual(c.Changes, want) {
 			t.Errorf("%s: changes %v (%v), want %v", id, c.Changes, err, want)
 		}
@@ -205,7 +206,7 @@ func TestAFreshRepo(t *testing.T) {
 
 	c, err := s.Compare("call-1", isGo)
 
-	want := []Change{{Path: "a.go", Status: Modified}}
+	want := []vcs.Change{{Path: "a.go", Status: vcs.Modified}}
 	if err != nil || !reflect.DeepEqual(c.Changes, want) {
 		t.Errorf("changes %v (%v), want %v", c.Changes, err, want)
 	}
@@ -328,7 +329,7 @@ func TestCompareInASubdirIsRelativeToIt(t *testing.T) {
 
 	c, err := s.Compare("call-1", isGo)
 
-	want := []Change{{Path: "a.go", Status: Modified}}
+	want := []vcs.Change{{Path: "a.go", Status: vcs.Modified}}
 	if err != nil || !reflect.DeepEqual(c.Changes, want) {
 		t.Errorf("changes %v (%v), want %v", c.Changes, err, want)
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // A code file a call turned into a symlink is no step back to the last
@@ -14,7 +15,7 @@ import (
 // followed (#1493, roborev 1501).
 func TestJudgeTreeChecksACallThatLinksAFile(t *testing.T) {
 	last := record{files: map[string]string{"a_test.go": "green", "x.go": "green"}}
-	links := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "x.go", Status: Modified}}}
+	links := vcs.Call{Before: "t1", After: "t2", Changes: []vcs.Change{{Path: "x.go", Status: vcs.Modified}}}
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "y.txt"), []byte("green"), 0o644); err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // A regular file todd can't read is no step back to the last green, even
@@ -15,7 +16,7 @@ func TestJudgeTreeChecksAFileItCantRead(t *testing.T) {
 		t.Skip("needs /proc/self/mem")
 	}
 	last := record{files: map[string]string{"a_test.go": "green", "mem": ""}}
-	edits := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "mem", Status: Modified}}}
+	edits := vcs.Call{Before: "t1", After: "t2", Changes: []vcs.Change{{Path: "mem", Status: vcs.Modified}}}
 	check := &treeCheck{cause: "over-implemented", reason: "mem is unread"}
 
 	got := JudgeTree(git.Adapter{}, edits, last, "/proc/self", isGo, tree(map[string]string{"a_test.go": "green", "mem": ""}), check.check)

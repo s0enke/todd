@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // treeCheck is a fake tree check: it records the trees it was asked about
@@ -26,7 +27,7 @@ func (f *treeCheck) check(before, after string) (string, string, error) {
 var (
 	greenLast = record{files: map[string]string{"a_test.go": "green"}, changed: []string{"a_test.go"}}
 	greenTree = tree(map[string]string{"a_test.go": "green"})
-	onGreen   = Call{Before: "t1", After: "t2", Changes: []Change{{Path: "a_test.go", Status: Modified}}}
+	onGreen   = vcs.Call{Before: "t1", After: "t2", Changes: []vcs.Change{{Path: "a_test.go", Status: vcs.Modified}}}
 )
 
 // On a green tree, the tree check judges the tree after against the tree
@@ -85,7 +86,7 @@ func TestJudgeTreePutsBackWhenTheTreeCheckFails(t *testing.T) {
 func TestJudgeTreeDoesNotCheckACallItKeepsUnjudged(t *testing.T) {
 	moved := onGreen
 	moved.RefsMoved = true
-	for name, c := range map[string]Call{"no code changes": {Before: "t1", After: "t2"}, "refs moved": moved} {
+	for name, c := range map[string]vcs.Call{"no code changes": {Before: "t1", After: "t2"}, "refs moved": moved} {
 		check := &treeCheck{cause: "test-weakened"}
 
 		got := JudgeTree(git.Adapter{}, c, greenLast, "/p", isGo, greenTree, check.check)

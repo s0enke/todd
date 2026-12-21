@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
+	vcspkg "github.com/s0enke/todd/internal/vcs"
 )
 
 // Bash is the bracket's judgment of a Bash call (#1468, #1545).
@@ -46,7 +47,7 @@ func JudgeBash(vcs vcs.VCS, l lang.Language, cfg runner.Config, s bracket.Store,
 		cause, reason, err = treeVerdict(b.Verdict)
 		return cause, reason, errors.Join(baseErr, err)
 	}
-	write := func(ch bracket.Change) string {
+	write := func(ch vcspkg.Change) string {
 		b.Route = "write"
 		// The check's metrics lines go to the user too, as an Edit's do.
 		logFile, err := os.CreateTemp("", "todd-log-")

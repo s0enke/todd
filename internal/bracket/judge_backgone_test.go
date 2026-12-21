@@ -2,6 +2,7 @@ package bracket
 
 import (
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 	"testing"
 )
 
@@ -9,7 +10,7 @@ import (
 // deletes it: that call is no step back to the last green (#1493).
 func TestJudgeTreePutsBackADeletedEmptyFileTheLastGreenHolds(t *testing.T) {
 	last := record{files: map[string]string{"a_test.go": "green", "x.go": ""}}
-	deletes := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "x.go", Status: Deleted}}}
+	deletes := vcs.Call{Before: "t1", After: "t2", Changes: []vcs.Change{{Path: "x.go", Status: vcs.Deleted}}}
 	check := &treeCheck{cause: "over-implemented", reason: "x.go went"}
 
 	got := JudgeTree(git.Adapter{}, deletes, last, t.TempDir(), isGo, tree(map[string]string{"a_test.go": "green", "x.go": ""}), check.check)
