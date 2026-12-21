@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An extract in two production edits passes through broken code (#643):
@@ -39,12 +40,12 @@ func TestExtractThroughBrokenCode(t *testing.T) {
 			}
 			conf := runner.LoadConfig()
 
-			first := Check(toy.Toy{}, conf, root, "calc.toy", call)
+			first := Check(toddignore.VCS, toy.Toy{}, conf, root, "calc.toy", call)
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), call)
 			if tc.test != "" {
 				fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tc.test)
 			}
-			second := Check(toy.Toy{}, conf, root, "calc.toy", extracted)
+			second := Check(toddignore.VCS, toy.Toy{}, conf, root, "calc.toy", extracted)
 
 			if first.Verdict != "allow" || first.Cause != "amber" || second.Cause != tc.cause {
 				t.Errorf("got %s %q, then %s %q (%s); want allow amber, then %q", first.Verdict, first.Cause, second.Verdict, second.Cause, second.Reason, tc.cause)

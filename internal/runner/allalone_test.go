@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A run of all tests runs alone (#865): one already uses every core, so
@@ -19,7 +20,7 @@ func TestAllTestsRunAlone(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(k, LoadConfig(), root, nil, nil)
+		UnitsOutcome(toddignore.VCS, k, LoadConfig(), root, nil, nil)
 	}()
 
 	select {

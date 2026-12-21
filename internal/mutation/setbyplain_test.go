@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // setByPlain is toy without TestsMutation, keeping whether its own
@@ -35,7 +36,7 @@ func TestSetByRunsAPlainLanguagesOwnRun(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	s := NewSelection(l, c, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}}})
 
-	if _, problem := SetBy(l, s, c, l.ParseSurvivors, root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, s, c, l.ParseSurvivors, root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 

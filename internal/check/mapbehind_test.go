@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A green production edit moves the record and the map; a green test edit
@@ -23,27 +24,27 @@ func TestProductionEditAfterAGreenTestEditLeftTheMapBehindIsAllowed(t *testing.T
 	head := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n\t[ \"$(sub 2 2)\" = 0 ] || return 1\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": add + "sub() {\n\techo 1\n}\n", "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"})
 	c := runner.LoadConfig()
-	if got := Check(toy.Toy{}, c, root, "calc_test.toy", head+"}\n"); got.Verdict != "allow" {
+	if got := Check(toddignore.VCS, toy.Toy{}, c, root, "calc_test.toy", head+"}\n"); got.Verdict != "allow" {
 		t.Fatalf("the new test: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), head+"}\n")
-	if got := Check(toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo 0\n}\n"); got.Verdict != "allow" {
+	if got := Check(toddignore.VCS, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo 0\n}\n"); got.Verdict != "allow" {
 		t.Fatalf("the green production edit: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+"sub() {\n\techo 0\n}\n")
 	refactored := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n\t[ \"$(sub 3 3)\" = 0 ] || return 1\n"
-	if got := Check(toy.Toy{}, c, root, "calc_test.toy", refactored+"}\n"); got.Verdict != "allow" {
+	if got := Check(toddignore.VCS, toy.Toy{}, c, root, "calc_test.toy", refactored+"}\n"); got.Verdict != "allow" {
 		t.Fatalf("the green test edit: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), refactored+"}\n")
 	red := refactored + "\t[ \"$(sub 3 2)\" = 1 ] || { echo \"want 1\"; return 1; }\n}\n"
-	if got := Check(toy.Toy{}, c, root, "calc_test.toy", red); got.Verdict != "allow" {
+	if got := Check(toddignore.VCS, toy.Toy{}, c, root, "calc_test.toy", red); got.Verdict != "allow" {
 		t.Fatalf("the red test edit: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), red)
 	before, _ := base.Load(root)
 
-	got := Check(toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := Check(toddignore.VCS, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)

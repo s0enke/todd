@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A production edit on a red tree whose build fails ends at the dirty run
@@ -30,7 +31,7 @@ func TestStateUnless(t *testing.T) {
 			root, log := toyProject(t)
 			var given *judge.State
 
-			s, problem := StateUnless(toyCanned{dirty: c.dirty, all: toyRed, log: log}, config(), root, map[string]string{"calc.toy": c.edit}, func(s judge.State) bool {
+			s, problem := StateUnless(toddignore.VCS, toyCanned{dirty: c.dirty, all: toyRed, log: log}, config(), root, map[string]string{"calc.toy": c.edit}, func(s judge.State) bool {
 				given = &s
 				return c.stop
 			})

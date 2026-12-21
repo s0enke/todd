@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // todd reads its time settings from the process env, as durations (#523).
@@ -51,7 +52,7 @@ func TestHookPreShowsCheckLog(t *testing.T) {
 	os.Stdin, os.Stdout = in, out
 	defer func() { os.Stdin, os.Stdout = was, wasOut }()
 
-	hookPre()
+	hookPre(toddignore.VCS)
 
 	b, _ := os.ReadFile(stdout)
 	var got struct{ SystemMessage string }
@@ -97,7 +98,7 @@ func TestHookPreAllowShowsCheckLog(t *testing.T) {
 	os.Stdin, os.Stdout = in, out
 	defer func() { os.Stdin, os.Stdout = was, wasOut }()
 
-	hookPre()
+	hookPre(toddignore.VCS)
 
 	b, _ := os.ReadFile(stdout)
 	var got struct{ SystemMessage string }

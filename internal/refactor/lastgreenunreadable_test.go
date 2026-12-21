@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test file of the last green that is there but can't be read is no
@@ -54,7 +55,7 @@ func TestLastGreenUnreadableTestFileIsNotDeleted(t *testing.T) {
 		return selectionRun{mutation.NewSelection(emptyEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(emptyEditErrs{}, c, root, "a_test.toy", a, none)
+	got := lastGreenRunBy(toddignore.VCS, emptyEditErrs{}, c, root, "a_test.toy", a, none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want todd-error naming round.toy", got)

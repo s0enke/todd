@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test edit after which the tree is the last green again is allowed at
@@ -27,7 +28,7 @@ func TestTestEditRestoringTheLastGreenRunsNothing(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := checkTest(toy.Toy{}, conf, root, "calc_test.toy", tests)
+	got := checkTest(toddignore.VCS, toy.Toy{}, conf, root, "calc_test.toy", tests)
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)

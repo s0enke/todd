@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // setByLister is a selection's language that runs only some tests and
@@ -31,7 +32,7 @@ func TestSetByHelperTakesTheSelectionsListing(t *testing.T) {
 	var _ lang.TestsMutator = sl
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 
-	if _, problem := SetBy(l, NewSelection(sl, c, root, SelectionFacts{}), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, NewSelection(sl, c, root, SelectionFacts{}), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 

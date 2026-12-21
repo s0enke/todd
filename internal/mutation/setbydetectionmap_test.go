@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // mappedByStarted is a root of add and sub with two tests, mapped's run of
@@ -43,7 +44,7 @@ func TestPassOneMappedByAsksEachKeyOnce(t *testing.T) {
 	root, k, cfg, _, _ := mappedByStarted(t)
 	asked := 0
 
-	_, problem := PassOneMappedBy(map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(counted{k, &asked}, cfg, root), cfg, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	_, problem := PassOneMappedBy(toddignore.VCS, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(counted{k, &asked}, cfg, root), cfg, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	if problem != "" || asked != 2 {
 		t.Errorf("asked %d keys, problem %q; want 2, one per function", asked, problem)
@@ -67,12 +68,12 @@ func TestPassOneMappedByRunIsNoOtherRunsAnswer(t *testing.T) {
 			root, k, cfg, add, sub := mappedByStarted(t)
 			targets := map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}
 			all := func(lang.Mutant) bool { return true }
-			if _, problem := PassOneMappedBy(targets, k, plainSelection(tc.first(k), cfg, root), cfg, root, map[string]string{}, all); problem != "" {
+			if _, problem := PassOneMappedBy(toddignore.VCS, targets, k, plainSelection(tc.first(k), cfg, root), cfg, root, map[string]string{}, all); problem != "" {
 				t.Fatal(problem)
 			}
 			cfg.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
-			left, problem := PassOneMappedBy(targets, k, plainSelection(tc.second(k), cfg, root), cfg, root, map[string]string{}, all)
+			left, problem := PassOneMappedBy(toddignore.VCS, targets, k, plainSelection(tc.second(k), cfg, root), cfg, root, map[string]string{}, all)
 
 			slices.SortFunc(left, func(a, b lang.Mutant) int { return cmp.Compare(a.Line, b.Line) })
 			b, _ := os.ReadFile(k.log)

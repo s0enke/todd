@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Covered mutates the whole package (nil), with no coverage run, for an
@@ -29,7 +30,7 @@ func TestCoveredWholePackage(t *testing.T) {
 			root := t.TempDir()
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), old)
 
-			funcs, problem := Covered(textOnly{toy.Toy{}}, runner.Config{}, root, ".", c.file, c.content)
+			funcs, problem := Covered(toddignore.VCS, textOnly{toy.Toy{}}, runner.Config{}, root, ".", c.file, c.content)
 
 			if funcs != nil || problem != "" {
 				t.Errorf("got %v, problem %q; want nil, the whole package", funcs, problem)
@@ -74,7 +75,7 @@ func TestCoveredAddedHelper(t *testing.T) {
 	edit := ". ./calc.toy\nsum() {\n\techo \"sum $1\"\n}\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ] || sum \"$(add 1 2)\"\n}\n" + sub
 	var ran []string
 
-	funcs, problem := Covered(toyCovering{mapFails: true, ran: &ran}, runner.LoadConfig(), root, ".", "calc_test.toy", edit)
+	funcs, problem := Covered(toddignore.VCS, toyCovering{mapFails: true, ran: &ran}, runner.LoadConfig(), root, ".", "calc_test.toy", edit)
 
 	if problem != "" || funcs == nil || !slices.Equal(ran, []string{"test_add"}) {
 		t.Errorf("got %v, ran %v, problem %q; want the coverage of test_add, the changed test", funcs, ran, problem)
@@ -96,10 +97,10 @@ func TestCoveredChangedHelper(t *testing.T) {
 
 	// Without the map todd can't tell which tests reach eq: a problem, not
 	// a scope without them. First, before a map is stored.
-	if funcs, problem := Covered(toyCovering{toyEdit: toyEdit{e: eq}, mapFails: true, ran: &ran}, runner.LoadConfig(), root, ".", "helpers_test.toy", weak); problem == "" {
+	if funcs, problem := Covered(toddignore.VCS, toyCovering{toyEdit: toyEdit{e: eq}, mapFails: true, ran: &ran}, runner.LoadConfig(), root, ".", "helpers_test.toy", weak); problem == "" {
 		t.Errorf("got %v and no problem; want one: the coverage map failed", funcs)
 	}
-	funcs, problem := Covered(toyCovering{toyEdit: toyEdit{e: eq}, ran: &ran}, runner.LoadConfig(), root, ".", "helpers_test.toy", weak)
+	funcs, problem := Covered(toddignore.VCS, toyCovering{toyEdit: toyEdit{e: eq}, ran: &ran}, runner.LoadConfig(), root, ".", "helpers_test.toy", weak)
 
 	if problem != "" || funcs == nil || !slices.Equal(ran, []string{"test_add"}) {
 		t.Errorf("got %v, ran %v, problem %q; want the coverage of test_add, which ran eq", funcs, ran, problem)
@@ -123,7 +124,7 @@ func TestCoveredTimeout(t *testing.T) {
 	c := runner.Config{TestTimeout: 4 * time.Minute}
 	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
 
-	_, problem := Covered(slowCoverage{}, c, root, ".", "calc_test.toy", ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n")
+	_, problem := Covered(toddignore.VCS, slowCoverage{}, c, root, ".", "calc_test.toy", ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n")
 
 	if want := "the coverage run took longer than TODD_TEST_TIMEOUT (4m0s)"; problem != want {
 		t.Errorf("got %q, want %q", problem, want)
@@ -158,7 +159,7 @@ func TestCoveredChangedConst(t *testing.T) {
 			})
 			k := toyCovering{toyEdit: toyEdit{e: lang.TestFileEdit{Decls: []string{"slack"}}, named: []string{"test_add"}, helpers: map[string]map[int]bool{"calc_test.toy": {3: true, 4: true, 5: true}}, whole: c.whole}, ran: new([]string)}
 
-			funcs, problem := Covered(k, runner.LoadConfig(), root, ".", "slack_test.toy", slackTest("100", "want zero"))
+			funcs, problem := Covered(toddignore.VCS, k, runner.LoadConfig(), root, ".", "slack_test.toy", slackTest("100", "want zero"))
 
 			if problem != "" || (funcs == nil) != (c.want == nil) || !slices.Equal(*k.ran, c.want) {
 				t.Errorf("got %v, ran %v, problem %q; want the coverage of %v", funcs, *k.ran, problem, c.want)
@@ -174,7 +175,7 @@ func TestCoveredNone(t *testing.T) {
 		"calc_test.toy": "test_add() {\n\t:\n}\n",
 	})
 
-	funcs, problem := Covered(toy.Toy{}, runner.LoadConfig(), root, ".", "calc_test.toy", "test_add() {\n\ttrue\n}\n")
+	funcs, problem := Covered(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, ".", "calc_test.toy", "test_add() {\n\ttrue\n}\n")
 
 	if problem != "" || funcs == nil || len(funcs) != 0 {
 		t.Errorf("got %#v, problem %q; want none, not nil", funcs, problem)
@@ -192,7 +193,7 @@ func TestCoveredSortsTests(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc_test.toy": old})
 	var tests []string
 
-	_, problem := Covered(toyCovering{ran: &tests}, runner.LoadConfig(), root, ".", "calc_test.toy", edit)
+	_, problem := Covered(toddignore.VCS, toyCovering{ran: &tests}, runner.LoadConfig(), root, ".", "calc_test.toy", edit)
 
 	if want := []string{"test_a", "test_b", "test_c", "test_d", "test_e"}; problem != "" || !slices.Equal(tests, want) {
 		t.Errorf("ran %v, problem %q; want %v", tests, problem, want)
@@ -212,7 +213,7 @@ func TestCoveredChangedOneLineHelper(t *testing.T) {
 	})
 	var ran []string
 
-	_, problem := Covered(toyCovering{toyEdit: toyEdit{e: lang.TestFileEdit{Helpers: map[int]bool{3: true}}}, ran: &ran}, runner.LoadConfig(), root, ".", "calc_test.toy", tests("$((1 + 1))"))
+	_, problem := Covered(toddignore.VCS, toyCovering{toyEdit: toyEdit{e: lang.TestFileEdit{Helpers: map[int]bool{3: true}}}, ran: &ran}, runner.LoadConfig(), root, ".", "calc_test.toy", tests("$((1 + 1))"))
 
 	if problem != "" || !slices.Equal(ran, []string{"test_sub"}) {
 		t.Errorf("ran %v, problem %q; want [test_sub]", ran, problem)

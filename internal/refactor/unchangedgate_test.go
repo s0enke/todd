@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Production changed since the last green is the cycle-end gate's, not
@@ -53,7 +54,7 @@ func TestOfGatedLeavesChangedProductionToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(toddignore.VCS, toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "over-implemented" {
 		t.Errorf("got %+v, want the gate's over-implemented", got)

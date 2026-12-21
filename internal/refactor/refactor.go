@@ -23,6 +23,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Of judges a test edit after which the tests pass (#12): a
@@ -34,46 +35,46 @@ func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verd
 }
 
 // beforeResult is the tests' result before a test edit in package pkg.
-func beforeResult(l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
+func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
 	before := lang.Green
 	var cause, problem string
-	since := base.For(l, root, c) // the last green (Q86, #559), else T0 (#560)
-	if result.TestOnly(l, root, since, nil) {
+	since := base.For(vcs, l, root, c) // the last green (Q86, #559), else T0 (#560)
+	if result.TestOnly(vcs, l, root, since, nil) {
 		// The package's tests, old version: they include the dirty tests and
 		// are what the mutants run, so they also time the per-mutant timeout.
 		var names []string
 		names, problem = packageTests(l, root, pkg)
-		names = append(names, result.DirtyTests(l, root, since, nil)...)
+		names = append(names, result.DirtyTests(vcs, l, root, since, nil)...)
 		switch {
 		case problem != "":
 		case len(names) == 0: // no affected test: green without a run
 		default:
-			before, cause, problem = namedResult(l, c, root, names)
+			before, cause, problem = namedResult(vcs, l, c, root, names)
 		}
 	} else {
-		before, cause, problem = result.Of(l, c, root, nil)
+		before, cause, problem = result.Of(vcs, l, c, root, nil)
 	}
 	return before, cause, problem
 }
 
 // OfGated is OfWith with gate, the cycle-end gate the caller runs when the
 // test edit leaves the verdict to it (#1147).
-func OfGated(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
-	return ofWith(l, c, root, file, content, after, gate)
+func OfGated(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
+	return ofWith(vcs, l, c, root, file, content, after, gate)
 }
 
 // OfWith is Of with the tests' state after the edit, its facts included
 // (#1001).
 func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	return ofWith(l, c, root, file, content, after, nil)
+	return ofWith(toddignore.VCS, l, c, root, file, content, after, nil)
 }
 
 // removalStep judges a removal's test deletions, at each step, against the
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
-func removalStep(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+func removalStep(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
 	selOf := passingSelectionOf(l, c, root, after)
-	v := lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
+	v := lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
@@ -119,8 +120,8 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // also in steps todd did not judge (amber), against it (#1187): on the
 // lines of production unchanged since then, moved back there by todd's line
 // diff (#1194, #555).
-func unchangedSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	since := base.For(l, root, c)
+func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	since := base.For(vcs, l, root, c)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
 	m, _ := base.Map(root)
 	r, _ := base.Load(root) // TestsBackToLastGreen had it
@@ -135,7 +136,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	}
 	// The other test files changed since then too, as they are on disk (#1192).
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
-	for _, f := range since.ChangedBy(toddignore.VCS, root) {
+	for _, f := range since.ChangedBy(vcs, root) {
 		if _, ok := edits[f]; !ok && l.Classify(f) == lang.Test {
 			edits[f], _ = os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		}
@@ -158,7 +159,7 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 	// judging runs on the tree with it (#1579).
 	cov := m.Map
 	kept := map[string]map[int]int{}
-	changed := since.ChangedBy(toddignore.VCS, root)
+	changed := since.ChangedBy(vcs, root)
 	if !slices.Contains(changed, filepath.ToSlash(file)) {
 		changed = append(changed, filepath.ToSlash(file))
 	}
@@ -194,25 +195,25 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 			}
 			unchanged = append(unchanged, mu)
 		}
-		return atLastGreenOf(l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
+		return atLastGreenOf(vcs, l, c, root, sources, unchanged, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
 	// Only what pass two leaves is confirmed at the last green, up to the
 	// first that stands (#1504).
 	confirm := func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string) {
-		return confirmedAtLastGreenOf(l, c, root, sources, lost, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
+		return confirmedAtLastGreenOf(vcs, l, c, root, sources, lost, func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return back[mu], true }, keep)
 	}
 	// Pass one runs each mutant against the tests that ran its function in
 	// the map of the tree with the edit, as the gate does (Q82, Q126,
 	// #1604); pass two reads the same map. With none, every test of its
 	// package, and the selection line says why.
-	now, problem := runner.UnitsMap(l, c, root, map[string]string{file: content})
+	now, problem := runner.UnitsMap(vcs, l, c, root, map[string]string{file: content})
 	chosen := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem})}
 	// A production edit (#1579): only the test files changed since.
 	v := judge.Allow("refactor")
 	if l.Classify(file) == lang.Test {
-		v = lostSince(l, chosen, c, root, file, old, content, cov, was, confirm)
+		v = lostSince(vcs, l, chosen, c, root, file, old, content, cov, was, confirm)
 	}
-	return otherTestsSince(l, chosen, c, root, file, content, since, cov, was, v, confirm)
+	return otherTestsSince(vcs, l, chosen, c, root, file, content, since, cov, was, v, confirm)
 }
 
 // ChangedTestsSince judges an edit of file to content, before its green
@@ -222,10 +223,10 @@ func unchangedSince(l lang.Language, c runner.Config, root, file, content string
 // edit, file is judged from its content there to content (lostSince). One
 // new since has nothing that was green. None changed: no run. A judging
 // logs one "changed tests since" line, unless the map run has a problem.
-func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	since := base.For(l, root, c)
+func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	since := base.For(vcs, l, root, c)
 	var tests []string
-	for _, f := range since.ChangedBy(toddignore.VCS, root) {
+	for _, f := range since.ChangedBy(vcs, root) {
 		if _, err := since.File(root, f); err == nil && l.Classify(f) == lang.Test {
 			tests = append(tests, f)
 		}
@@ -251,13 +252,13 @@ func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content str
 	var mapMs int64
 	if behind {
 		mapped := time.Now()
-		problem := base.LastGreenMapped(l, c, root)
+		problem := base.LastGreenMapped(vcs, l, c, root)
 		mapMs = time.Since(mapped).Milliseconds()
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
 	}
-	v := unchangedSince(l, c, root, file, content)
+	v := unchangedSince(vcs, l, c, root, file, content)
 	if v.Cause == "test-weakened" {
 		v.Reason += " (the tests changed since the last green, in " + strings.Join(tests, ", ") + "): put the tests back there, or go back to the last commit for the production code too"
 	}
@@ -265,12 +266,12 @@ func ChangedTestsSince(l lang.Language, c runner.Config, root, file, content str
 	return v
 }
 
-func ofWith(l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
+func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
 	if after.RemovalTests {
-		return removalStep(l, c, root, file, content, after)
+		return removalStep(vcs, l, c, root, file, content, after)
 	}
 	pkg := filepath.Dir(file)
-	before, cause, problem := beforeResult(l, c, root, pkg)
+	before, cause, problem := beforeResult(vcs, l, c, root, pkg)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -283,11 +284,11 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
 		selOf := passingSelectionOf(l, c, root, after)
-		return lastGreenRunBy(l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
+		return lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
 	case judge.OwnTestsAtLastGreen:
 		// The cycle's own tests face the gates below once each fails
 		// before the edit and at the last green (#1403).
-		if own := ownTestsFailed(l, c, root, file, content, after.OwnTests); own.Next == judge.Final {
+		if own := ownTestsFailed(vcs, l, c, root, file, content, after.OwnTests); own.Next == judge.Final {
 			return own.Verdict
 		}
 		fallthrough
@@ -295,7 +296,7 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		// The tests the edit touches are the last green's again: the cycle's
 		// production faces the cycle-end gates (#1147), after the tests
 		// changed since the last green face it (#1187).
-		if v := unchangedSince(l, c, root, file, content); v.Verdict != "allow" {
+		if v := unchangedSince(vcs, l, c, root, file, content); v.Verdict != "allow" {
 			return v
 		}
 		return gate()
@@ -312,25 +313,25 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
 	}
 	if !production {
-		return testOnlyRefactor(l, c, root, file, content)
+		return testOnlyRefactor(vcs, l, c, root, file, content)
 	}
 	if !tested {
 		// No tests before the edit: they detected no mutant, none is lost.
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	funcs, problem := testedit.Covered(l, c, root, pkg, file, content)
+	funcs, problem := testedit.Covered(vcs, l, c, root, pkg, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	if funcs != nil && len(funcs) == 0 {
-		return testOnlyRefactor(l, c, root, file, content) // what they ran is elsewhere (#484)
+		return testOnlyRefactor(vcs, l, c, root, file, content) // what they ran is elsewhere (#484)
 	}
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so only the rest, if any, run before it, each alone (#960).
 	// A run of the whole package (nil funcs) goes through it too: it logs why (#1330).
-	cov, mapProblem := runner.UnitsMap(l, c, root, nil)
+	cov, mapProblem := runner.UnitsMap(vcs, l, c, root, nil)
 	sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content, MapProblem: mapProblem})
-	missed, problem := mutation.SetBy(l, sel, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
+	missed, problem := mutation.SetBy(vcs, l, sel, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -342,7 +343,7 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 	// todd can't build the map, as rerunLost does. ponytail: those lines
 	// could go through their standing lines (Q102).
 	if len(missed) > 0 {
-		if cov, problem := runner.UnitsMap(l, c, root, nil); problem == "" {
+		if cov, problem := runner.UnitsMap(vcs, l, c, root, nil); problem == "" {
 			in, tests := testedit.EditedTests(cov, file, root, l, content)
 			ran := covcache.RanBy(cov.Units, in, tests)
 			for m := range missed {
@@ -356,7 +357,7 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 		}
 	}
 	// The declarations the edited tests reach (#855): lost ones deny alone.
-	gone, caught, problem := declarationsIn(l, c, root, file, content, []string{pkg})
+	gone, caught, problem := declarationsIn(vcs, l, c, root, file, content, []string{pkg})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -366,7 +367,7 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 	if len(missed) == 0 {
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	was, problem := rerunLost(l, c, root, pkg, missed, missed) // each alone, before the edit (Q89, #960)
+	was, problem := rerunLost(vcs, l, c, root, pkg, missed, missed) // each alone, before the edit (Q89, #960)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -377,8 +378,8 @@ func ofWith(l lang.Language, c runner.Config, root, file, content string, after 
 // (#180): its mutants are in the code the edited tests ran, in other
 // packages. A mutant is lost if a test detected it before the edit and none
 // does after it.
-func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	cov, problem := runner.UnitsMap(l, c, root, nil)
+func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	cov, problem := runner.UnitsMap(vcs, l, c, root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	ran := covcache.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
@@ -389,7 +390,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 		sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content}) // the map above, not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
 		// tests are not the edited ones.
-		missed, problem = mutation.PassOneMappedBy(targets, l, sel, c, root, after, func(m lang.Mutant) bool {
+		missed, problem = mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, after, func(m lang.Mutant) bool {
 			f := filepath.Clean(m.File)
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
@@ -397,7 +398,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 	var by map[lang.Mutant]lang.UnitID
 	var before lang.CoverageMap
 	if problem == "" {
-		before, problem = runner.UnitsMap(l, c, root, sources)
+		before, problem = runner.UnitsMap(vcs, l, c, root, sources)
 	}
 	var detected, kept []lang.Mutant
 	if problem == "" {
@@ -412,7 +413,7 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 		// The tests before the edit first, then pass two on what they
 		// detected only (Q125, #1273).
 		detected, problem = detectedFirst(missed, func(missed []lang.Mutant) ([]lang.Mutant, string) {
-			left, at, problem := mutation.DetectedIn(l, c, root, sources, missed, before)
+			left, at, problem := mutation.DetectedIn(vcs, l, c, root, sources, missed, before)
 			by = at
 			var held []lang.Mutant
 			for _, m := range missed {
@@ -422,18 +423,18 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 			}
 			return held, problem
 		}, func(held []lang.Mutant) ([]lang.Mutant, string) {
-			return mutation.PassTwo(held, l, c, root, after)
+			return mutation.PassTwo(vcs, held, l, c, root, after)
 		})
 	}
 	// A catch before the edit counts only once the unit that caught it,
 	// run alone, catches it again (#549, Q89).
 	if problem == "" {
-		kept, problem = mutation.ConfirmLost(l, c, root, sources, detected, mutation.UnitOf(by))
+		kept, problem = mutation.ConfirmLost(vcs, l, c, root, sources, detected, mutation.UnitOf(by))
 	}
 	// The declarations the edited tests reach there (#855): lost ones deny alone.
 	var declGone, declWas map[lang.Mutant]bool
 	if problem == "" {
-		declGone, declWas, problem = declarationsIn(l, c, root, file, content, slices.Sorted(maps.Keys(targets)))
+		declGone, declWas, problem = declarationsIn(vcs, l, c, root, file, content, slices.Sorted(maps.Keys(targets)))
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -449,13 +450,13 @@ func testOnlyRefactor(l lang.Language, c runner.Config, root, file, content stri
 // the map, and mutation.ConfirmLost reruns them, as mutago counts a timeout
 // as a kill. A map todd can't build is its problem: with no tests to run,
 // every mutant would stay lost (#960).
-func rerunLost(l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
-	cov, problem := runner.UnitsMap(l, c, root, nil)
+func rerunLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
+	cov, problem := runner.UnitsMap(vcs, l, c, root, nil)
 	if problem != "" {
 		return nil, problem
 	}
 	gone, units := lost.Gone(missed, was, cov, pkg)
-	confirmed, problem := mutation.ConfirmLost(l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
+	confirmed, problem := mutation.ConfirmLost(vcs, l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
 	kept := map[lang.Mutant]bool{}
 	for _, m := range confirmed {
 		kept[m] = true
@@ -490,6 +491,6 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 
 // namedResult runs only the tests of these names in a shadow copy of root,
 // through the per-tree store (Q88, #1040).
-func namedResult(l lang.Language, c runner.Config, root string, names []string) (r lang.Result, cause, problem string) {
-	return runner.NamedResult(l, c, root, nil, names)
+func namedResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, names []string) (r lang.Result, cause, problem string) {
+	return runner.NamedResult(vcs, l, c, root, nil, names)
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An edit that only adds an import to a Go test file that was not at the
@@ -53,7 +54,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 		return selectionRun{mutation.NewSelection(golang.Go{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(golang.Go{}, c, root, "new_test.go", after, none)
+	got := lastGreenRunBy(toddignore.VCS, golang.Go{}, c, root, "new_test.go", after, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test-only checkpoint judges every changed test file, the later ones on
@@ -24,7 +25,7 @@ func TestTestOnlyCheckpointJudgesTheLaterFiles(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" -eq 5 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "sub_test.toy"), ". ./calc.toy\ntest_sub() {\n\tsub 3 2 >/dev/null\n}\n")
 
-	got := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	got := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)

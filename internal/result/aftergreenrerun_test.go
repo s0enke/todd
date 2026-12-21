@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // AfterGreen is green when a unit fails under coverage but passes plainly
@@ -21,7 +22,7 @@ func TestAfterGreenRerunsFailedUnitPlainly(t *testing.T) {
 		log:   log,
 	}
 
-	s, problem := AfterGreen(l, config(), root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(toddignore.VCS, l, config(), root, map[string]string{"calc.toy": toySub})
 
 	got := runs(t, log)
 	if problem != "" || s.Result != lang.Green || !slices.Contains(got, "units") || slices.Contains(got, "all") {

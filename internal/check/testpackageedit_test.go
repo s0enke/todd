@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An edit to a testing helper's code is judged as a test edit (#629): one
@@ -25,7 +26,7 @@ func TestEditToTestPackageIsATestEdit(t *testing.T) {
 	}
 	l := testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}
 
-	v := checkEdit(l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
+	v := checkEdit(toddignore.VCS, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

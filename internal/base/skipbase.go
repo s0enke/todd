@@ -2,6 +2,7 @@ package base
 
 import (
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // The skip base lives beside the record (#606): the tree before the first
@@ -16,11 +17,11 @@ func SkipBase(root string) (Record, bool) {
 
 // Skipped writes root's tree as its skip base, unless it has one: a step
 // ended at its dirty run. An error says the skip base could not be written.
-func Skipped(l Classifier, root string) error {
+func Skipped(vcs vcs.VCS, l Classifier, root string) error {
 	if _, ok := SkipBase(root); ok {
 		return nil
 	}
-	r, _ := Next(l, Record{}, onDisk(root, vendorOf(l)...), Step{})
+	r, _ := Next(l, Record{}, onDisk(vcs, root, vendorOf(l)...), Step{})
 	return covcache.Write(root, skipBaseFile, r)
 }
 

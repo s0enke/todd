@@ -37,7 +37,7 @@ func TestRecordWriteSkipsToddignored(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{".toddignore": "notes/\n", "calc.toy": add, "notes/old.toy": sub})
 
-	moved(toy.Toy{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
+	moved(toddignore.VCS, toy.Toy{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
 
 	r, ok := Load(root)
 	if _, recorded := r.Files["notes/old.toy"]; !ok || recorded {

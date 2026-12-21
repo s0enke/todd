@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // resultPrinted is toy with a toolchain fingerprint.
@@ -26,7 +27,7 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 		}
 	}
 	l := resultPrinted{}
-	head, err := covcache.Scan(root, l)
+	head, err := covcache.Scan(toddignore.VCS, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	units := affectedUnits(l, config(), root, shadow)
+	units := affectedUnits(toddignore.VCS, l, config(), root, shadow)
 
 	if units == nil || len(units) != 0 {
 		t.Errorf("got %v (all: %v), want none", units, units == nil)

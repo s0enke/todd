@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A record written in a repo with an upstream carries the merge base of
@@ -30,7 +31,7 @@ func TestRecordCarriesUpstreamBase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	TestEdited(toy.Toy{}, clone, "calc_test.toy", tested+"test_more() {\n\t:\n}\n", judge.Allowed("refactor", judge.State{Result: lang.Green}))
+	TestEdited(toddignore.VCS, toy.Toy{}, clone, "calc_test.toy", tested+"test_more() {\n\t:\n}\n", judge.Allowed("refactor", judge.State{Result: lang.Green}))
 
 	if r, _ := Load(clone); r.Base != strings.TrimSpace(string(head)) {
 		t.Errorf("record base %q, want HEAD %q", r.Base, strings.TrimSpace(string(head)))

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // namesStored is namesSeen with a fingerprint, so a check stores its runs.
@@ -23,10 +24,10 @@ func TestDirtyRunStored(t *testing.T) {
 		after func(lang.Language, runner.Config, string, map[string]string) (judge.State, string)
 	}{
 		{"State", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-			return State(l, c, root, files, false)
+			return State(toddignore.VCS, l, c, root, files, false)
 		}},
 		{"AfterGreen", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-			return AfterGreen(l, c, root, files)
+			return AfterGreen(toddignore.VCS, l, c, root, files)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

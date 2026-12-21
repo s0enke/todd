@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A mutant's full plan is the units that would meet it: those that ran
@@ -21,7 +22,7 @@ func TestFullPlans(t *testing.T) {
 	k := standsFor{log: filepath.Join(t.TempDir(), "asked.log"), answer: map[lang.Line]lang.Stand{{File: "calc.toy", Line: 5}: {Lines: []lang.Line{{File: "calc.toy", Line: 9}}}}}
 	cov := lang.CoverageMap{Units: []lang.Unit{add, use}, Packages: map[string]string{".": "."}}
 
-	plans, problem := FullPlans(k, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{ran, stands}, cov)
+	plans, problem := FullPlans(toddignore.VCS, k, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{ran, stands}, cov)
 
 	if problem != "" || len(plans) != 2 || len(plans[0].Among) != 1 || plans[0].Among[0].Test != "test_add" || len(plans[1].Among) != 1 || plans[1].Among[0].Test != "test_use" || plans[0].Alone != nil {
 		t.Errorf("plans %+v, problem %q; want test_add for %s, test_use for %s, no killer first", plans, problem, ran.ID, stands.ID)

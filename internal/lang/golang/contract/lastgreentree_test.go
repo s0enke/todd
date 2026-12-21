@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A removal's missed mutant is confirmed in a Go copy of the last green
@@ -33,7 +34,7 @@ func TestRemovalConfirmsInTheLastGreensTree(t *testing.T) {
 	}
 	write(t, filepath.Join(root, "fee.go"), strings.Replace(fee, "\tif n > 100 {\n\t\tf = 0\n\t}\n", "", 1))
 	write(t, filepath.Join(root, "fee100_test.go"), "package fee\n\nimport \"testing\"\n\nfunc TestFeeTen(t *testing.T) {\n\tif Fee(100) != 10 {\n\t\tt.Fatal(\"want 10\")\n\t}\n}\n")
-	tree, problem := base.Tree(root, base.Since(root, ""))
+	tree, problem := base.Tree(toddignore.VCS, root, base.Since(root, ""))
 	if problem != "" {
 		t.Fatal(problem)
 	}
@@ -41,7 +42,7 @@ func TestRemovalConfirmsInTheLastGreensTree(t *testing.T) {
 	rate := lang.Mutant{File: "fee.go", Line: 12, Mutator: "numbers/incrementer", Diff: "@@ -12 +12 @@\n-\treturn 7\n+\treturn 8\n"}
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
-	caught, problem := mutation.Confirming(golang.Go{}, c, tree, nil)([]lang.Mutant{rate}, func(lang.Mutant) []lang.Unit {
+	caught, problem := mutation.Confirming(toddignore.VCS, golang.Go{}, c, tree, nil)([]lang.Mutant{rate}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: "example.com/fee", Test: "TestFeeFree"}}
 	})
 

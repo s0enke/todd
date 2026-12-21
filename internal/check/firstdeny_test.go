@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A checkpoint of a change to tests only is denied at the first changed
@@ -27,7 +28,7 @@ func TestCheckTreeDeniesAtFirstDeniedTestFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "sub_test.toy"), test("test_sub", "sub 5 4", "1"))
 
-	got := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	got := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)

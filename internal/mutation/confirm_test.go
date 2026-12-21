@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // chance is toy with a fingerprint whose run with the add mutant fails
@@ -48,9 +49,9 @@ func TestCaughtConfirmRunsPastTheStore(t *testing.T) {
 	add := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	units := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: ".", Test: "test_add"}} }
 
-	first, _ := Caught(k, c, nil, root, nil, []lang.Mutant{add}, units)
+	first, _ := Caught(toddignore.VCS, k, c, nil, root, nil, []lang.Mutant{add}, units)
 	c.Confirm = true
-	confirmed, _ := Caught(k, c, nil, root, nil, []lang.Mutant{add}, units)
+	confirmed, _ := Caught(toddignore.VCS, k, c, nil, root, nil, []lang.Mutant{add}, units)
 
 	if len(first) != 1 || !first[0] || len(confirmed) != 1 || confirmed[0] {
 		t.Errorf("caught %v, then confirmed %v; want caught by chance, then not", first, confirmed)
@@ -70,8 +71,8 @@ func TestConfirming(t *testing.T) {
 	add := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	units := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: ".", Test: "test_add"}} }
 
-	first, _ := Caught(k, c, nil, root, nil, []lang.Mutant{add}, units)
-	confirmed, _ := Confirming(k, c, root, nil)([]lang.Mutant{add}, units)
+	first, _ := Caught(toddignore.VCS, k, c, nil, root, nil, []lang.Mutant{add}, units)
+	confirmed, _ := Confirming(toddignore.VCS, k, c, root, nil)([]lang.Mutant{add}, units)
 
 	if len(first) != 1 || !first[0] || len(confirmed) != 1 || confirmed[0] {
 		t.Errorf("caught %v, then confirmed %v; want caught by chance, then not", first, confirmed)

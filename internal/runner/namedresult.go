@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // NamedResult runs the tests of names in a shadow copy of root with files set,
@@ -11,15 +12,15 @@ import (
 // each name's stored result and runs only the names without one. A green or red
 // run stores each name's result; an amber run (a timeout) stores nothing. A run
 // that cannot start, or a shadow that cannot be made, is a problem.
-func NamedResult(l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause, problem string) {
-	r, cause, _, problem = NamedUnits(l, c, root, files, names)
+func NamedResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause, problem string) {
+	r, cause, _, problem = NamedUnits(vcs, l, c, root, files, names)
 	return r, cause, problem
 }
 
 // NamedUnits is NamedResult with each unit's result, run or stored (#1403).
-func NamedUnits(l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, problem string) {
-	r, cause, units = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
-		shadow, prob := ShadowWith(root, files, VendorOf(l)...)
+func NamedUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, problem string) {
+	r, cause, units = runNamed(vcs, c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
+		shadow, prob := ShadowWith(vcs, root, files, VendorOf(l)...)
 		if prob != "" {
 			problem = prob
 			return lang.Amber, "shadow", nil

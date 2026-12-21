@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An edit that gives a code file its content in HEAD is judged as any
@@ -36,7 +37,7 @@ func TestCommittedContentIsAllowedWithoutACheck(t *testing.T) {
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := Check(toy.Toy{}, conf, root, file, committed[file])
+			got := Check(toddignore.VCS, toy.Toy{}, conf, root, file, committed[file])
 
 			if got.Verdict != "allow" || got.Cause != want {
 				t.Errorf("got %s %q (reason %q), want allow %s", got.Verdict, got.Cause, got.Reason, want)

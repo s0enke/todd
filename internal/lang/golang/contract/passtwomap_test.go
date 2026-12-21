@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Two cuts in a row of a test-only package, on the same production code
@@ -38,7 +39,7 @@ func TestSecondCutRunsOnlyTheCutTestInPassTwo(t *testing.T) {
 	check := func(content string) (verdict string, units []int) {
 		t.Helper()
 		from := len(passTwoUnits(t, metrics))
-		got := check.Check(golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content)
+		got := check.Check(toddignore.VCS, golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content)
 		return got.Verdict + " " + got.Cause, passTwoUnits(t, metrics)[from:]
 	}
 	first, before := check(e2e("the sum"))

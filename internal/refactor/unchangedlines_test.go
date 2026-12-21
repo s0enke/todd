@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test weakened in amber on a line the cycle left alone in a production
@@ -58,7 +59,7 @@ func TestOfGatedJudgesUnchangedLinesOfChangedFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(round 14)\" = 10 ]", "round 14 >/dev/null", 1))
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(toddignore.VCS, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "round.toy:5") {
 		t.Errorf("got %+v, want test-weakened naming round.toy:5", got)

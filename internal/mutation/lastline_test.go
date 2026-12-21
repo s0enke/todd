@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 var lastMutant = lang.Mutant{File: "calc.toy", Line: 4, Mutator: "numbers/incrementer", ID: "last"} // on the file's last line
@@ -38,7 +39,7 @@ func TestDeclarationOnTheLastLine(t *testing.T) {
 	cov := lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc_test.toy", From: 3, To: 3}, {File: "calc.toy", From: 2, To: 2}}}}}
 	listed := 0
 
-	got, problem := DeclarationMutants(lastLine{declToy{listed: &listed}}, runner.LoadConfig(), root, cov, []string{"."}, ".", []string{"test_add"})
+	got, problem := DeclarationMutants(toddignore.VCS, lastLine{declToy{listed: &listed}}, runner.LoadConfig(), root, cov, []string{"."}, ".", []string{"test_add"})
 
 	if problem != "" || !slices.Equal(got, []lang.Mutant{lastMutant}) {
 		t.Errorf("got %v (%q); want %v", got, problem, lastMutant)

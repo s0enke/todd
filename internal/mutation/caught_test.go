@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A mutant is caught by the tests chosen for it when one of them fails with
@@ -21,7 +22,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 	})
 	l, c := toy.Toy{}, runner.LoadConfig()
 
-	mutants, problem := List(l, c, root, nil, ".", []string{"add"})
+	mutants, problem := List(toddignore.VCS, l, c, root, nil, ".", []string{"add"})
 	if problem != "" || len(mutants) == 0 {
 		t.Fatalf("listMutants: %d mutants, problem %q", len(mutants), problem)
 	}
@@ -41,7 +42,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 		{"test_weak", nil, false},
 		{"test_weak", strong, true},
 	} {
-		got, problem := Caught(l, c, nil, root, tc.files, mutants, func(lang.Mutant) []lang.Unit {
+		got, problem := Caught(toddignore.VCS, l, c, nil, root, tc.files, mutants, func(lang.Mutant) []lang.Unit {
 			return []lang.Unit{{Package: ".", Test: tc.test}}
 		})
 		if problem != "" {
@@ -53,7 +54,7 @@ func TestCaughtByChosenTests(t *testing.T) {
 	}
 
 	bad := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -99 +99 @@\n-\techo $(($1 + $2))\n+:\n"} // past the end of calc.toy
-	if _, problem := Caught(l, c, nil, root, nil, []lang.Mutant{bad}, func(lang.Mutant) []lang.Unit { return nil }); problem == "" {
+	if _, problem := Caught(toddignore.VCS, l, c, nil, root, nil, []lang.Mutant{bad}, func(lang.Mutant) []lang.Unit { return nil }); problem == "" {
 		t.Error("a mutant that does not apply: want a problem")
 	}
 }
@@ -66,7 +67,7 @@ func TestCaughtShadowCopyFails(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 
-	got, problem := Caught(toy.Toy{}, runner.LoadConfig(), nil, root, map[string]string{"calc.toy/x.toy": "x() {\n\t:\n}\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	got, problem := Caught(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), nil, root, map[string]string{"calc.toy/x.toy": "x() {\n\t:\n}\n"}, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 
@@ -85,13 +86,13 @@ func TestCaughtPastDeadlineRunsNothing(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := toy.Toy{}, runner.LoadConfig()
-	mutants, problem := List(l, c, root, nil, ".", []string{"add"})
+	mutants, problem := List(toddignore.VCS, l, c, root, nil, ".", []string{"add"})
 	if problem != "" || len(mutants) == 0 {
 		t.Fatalf("listMutants: %d mutants, problem %q", len(mutants), problem)
 	}
 	c.Until = time.Now().Add(-time.Second)
 
-	got, problem := Caught(l, c, nil, root, nil, mutants, func(lang.Mutant) []lang.Unit {
+	got, problem := Caught(toddignore.VCS, l, c, nil, root, nil, mutants, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 
@@ -122,7 +123,7 @@ func TestCaughtStoresMutantRuns(t *testing.T) {
 	check := func() { // a new check's Q71 run of m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		got, problem := Caught(l, c, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+		got, problem := Caught(toddignore.VCS, l, c, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 			return []lang.Unit{{Package: ".", Test: "test_add"}}
 		})
 		if problem != "" || !slices.Equal(got, []bool{true}) {

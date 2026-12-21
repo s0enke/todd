@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // emptyOnTimeout is toy whose coverage map run sleeps past any limit and
@@ -29,7 +30,7 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 	c := LoadConfig()
 	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
 
-	_, timedOut, problem := CoverageMap(emptyOnTimeout{}, c, root, nil)
+	_, timedOut, problem := CoverageMap(toddignore.VCS, emptyOnTimeout{}, c, root, nil)
 
 	if !timedOut || problem == "" {
 		t.Errorf("timed out %v, problem %q; want a timeout and a problem", timedOut, problem)

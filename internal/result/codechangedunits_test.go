@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The code-changed units are the dirty units less the tests of a test file
@@ -41,7 +42,7 @@ func TestCodeChangedUnits(t *testing.T) {
 			}
 			m := lang.CoverageMap{Packages: map[string]string{".": "."}}
 
-			got := CodeChangedUnits(toy.Toy{}, root, cycle.Rev("HEAD"), tc.files, m)
+			got := CodeChangedUnits(toddignore.VCS, toy.Toy{}, root, cycle.Rev("HEAD"), tc.files, m)
 
 			if slices.SortFunc(got, func(a, b lang.UnitID) int { return slices.Compare(a[:], b[:]) }); !slices.Equal(got, tc.want) {
 				t.Errorf("got %v, want %v", got, tc.want)

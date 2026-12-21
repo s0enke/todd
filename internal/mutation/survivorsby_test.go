@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // survivorsBySeen is toy, keeping the tests of each run that names them.
@@ -38,7 +39,7 @@ func TestSurvivorsByRunsTheChoice(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	SurvivorsBy(l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, root, map[string]string{}, map[string]string{}, targets, func(lang.Mutant) bool { return true })
+	SurvivorsBy(toddignore.VCS, l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, root, map[string]string{}, map[string]string{}, targets, func(lang.Mutant) bool { return true })
 
 	if len(runs) == 0 || !slices.Equal(runs[0], []string{"test_add"}) {
 		t.Errorf("runs of %q, want the first of test_add", runs)

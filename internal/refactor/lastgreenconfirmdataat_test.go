@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // confirmedWithChangedDataAt is confirmedAtLastGreenOf of the mutant of
@@ -45,7 +46,7 @@ func confirmedWithChangedDataAt(t *testing.T, head, check string) ([]lang.Mutant
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "2\n")
 	m := lang.Mutant{File: "keep.toy", Line: 2, Mutator: "statement/remove", ID: "keep.toy:2", Diff: "@@ -2 +2 @@\n-\techo kept\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
-	return confirmedAtLastGreenOf(toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
+	return confirmedAtLastGreenOf(toddignore.VCS, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
 }
 
 // When HEAD lacks the last green's data.txt, the copy keeps it as on disk,

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // counting is toy that counts its timing runs (UnitsCommand, before a
@@ -50,7 +51,7 @@ func TestConfirmingTimesEachUnitSetOnce(t *testing.T) {
 	same := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: ".", Test: "test_x"}} }
 	other := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: ".", Test: "test_y"}} }
 
-	confirm := Confirming(k, c, root, nil)
+	confirm := Confirming(toddignore.VCS, k, c, root, nil)
 	for _, m := range []lang.Mutant{m1, m2, m3} {
 		if _, problem := confirm([]lang.Mutant{m}, same); problem != "" {
 			t.Fatalf("confirm %v: %s", m, problem)

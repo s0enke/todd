@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The committed-content fallback (#1575) has two limits: it is for code
@@ -36,7 +37,7 @@ func TestCommittedContentKeepsTheDenyOutsideItsLimits(t *testing.T) {
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 			conf.Deadline = tc.deadline
 
-			got := Check(toy.Toy{}, conf, root, tc.file, tc.content)
+			got := Check(toddignore.VCS, toy.Toy{}, conf, root, tc.file, tc.content)
 
 			if got.Verdict != "deny" || got.Cause != tc.cause {
 				t.Errorf("got %s %q (reason %q), want deny %s", got.Verdict, got.Cause, got.Reason, tc.cause)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // unbuiltTestPackaged is testPackaged whose listing says no test build
@@ -39,7 +40,7 @@ func TestEditToTestPackageIsBuilt(t *testing.T) {
 	}
 	l := unbuiltTestPackaged{testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}}
 
-	v := checkEdit(l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
+	v := checkEdit(toddignore.VCS, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

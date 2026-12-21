@@ -16,6 +16,8 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Of: for a test edit after which the tests are red (after), the tests
@@ -23,7 +25,7 @@ import (
 // confirmed lost mutants they
 // caught before that no passing test catches after it (Q71).
 func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
-	touched, _, confirmed, problem = OfLost(l, c, root, file, content, after)
+	touched, _, confirmed, problem = OfLost(toddignore.VCS, l, c, root, file, content, after)
 	return touched, confirmed, problem
 }
 
@@ -33,15 +35,15 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 // repeats the catch of (Q89, #549). Only the code the changed tests ran before
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
 // line.
-func OfLost(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
+func OfLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
 	now, changed, helpers, maybe := maybeChanged(root, file, l, content, after)
 	if !maybe {
 		return nil, nil, nil, ""
 	}
-	before, timedOut, problem := runner.CoverageMap(l, c, root, nil)
+	before, timedOut, problem := runner.CoverageMap(vcs, l, c, root, nil)
 	if problem != "" && !timedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
-		if prev, _ := result.State(l, c, root, nil, false); prev.Cause == "compile-error" {
+		if prev, _ := result.State(vcs, l, c, root, nil, false); prev.Cause == "compile-error" {
 			return nil, nil, nil, ""
 		}
 	}
@@ -49,8 +51,8 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 	if len(touched) == 0 {
 		return nil, nil, nil, problem
 	}
-	problem, candidates := candidateMutants(l, root, before, file, content, pkg, touched, problem, c, units)
-	files, problem, run, covering, gone, first, packages := coveringRuns(file, content, problem, l, c, root, candidates, gone, units, after)
+	problem, candidates := candidateMutants(vcs, l, root, before, file, content, pkg, touched, problem, c, units)
+	files, problem, run, covering, gone, first, packages := coveringRuns(vcs, file, content, problem, l, c, root, candidates, gone, units, after)
 	if problem != "" {
 		return touched, nil, nil, problem
 	}
@@ -60,7 +62,7 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 			missed = append(missed, m)
 		}
 	}
-	is, problem := mutation.Caught(l, c, packages, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
+	is, problem := mutation.Caught(vcs, l, c, packages, root, files, missed, func(m lang.Mutant) []lang.Unit { return covering[m] })
 	if problem != "" {
 		return touched, nil, nil, problem
 	}
@@ -71,7 +73,7 @@ func OfLost(l lang.Language, c runner.Config, root, file, content string, after 
 	}
 	// Each lost mutant's catch before the edit counts only once a run alone
 	// repeats it (#549, Q89): under load a test can fail by chance.
-	confirmed, confirming := mutation.ConfirmLost(l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
+	confirmed, confirming := mutation.ConfirmLost(vcs, l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
 	return touched, gone, confirmed, cmp.Or(problem, confirming)
 }
 
@@ -148,7 +150,7 @@ func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, ch
 // candidateMutants lists the mutants on the lines the touched tests ran (#493)
 // and the declarations they reach (#855), and keeps the ones the touched tests
 // caught before the edit (candidates).
-func candidateMutants(l lang.Language, root string, before lang.CoverageMap, file string, content string, pkg string, touched []string, problem string, c runner.Config, units []lang.Unit) (string, []lang.Mutant) {
+func candidateMutants(vcs vcs.VCS, l lang.Language, root string, before lang.CoverageMap, file string, content string, pkg string, touched []string, problem string, c runner.Config, units []lang.Unit) (string, []lang.Mutant) {
 	targets, _ := testedit.RanTargets(l, root, before, file, content)
 	ran := covcache.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
 	var mutants []lang.Mutant
@@ -157,7 +159,7 @@ func candidateMutants(l lang.Language, root string, before lang.CoverageMap, fil
 		dirs = append(dirs, dir)
 		var ms []lang.Mutant
 		if problem == "" {
-			ms, problem = mutation.List(l, c, root, nil, dir, t.Funcs)
+			ms, problem = mutation.List(vcs, l, c, root, nil, dir, t.Funcs)
 		}
 		for _, m := range ms {
 			src, _ := os.ReadFile(filepath.Join(root, m.File)) // a production file: unreadable, it does not build either
@@ -167,12 +169,12 @@ func candidateMutants(l lang.Language, root string, before lang.CoverageMap, fil
 		}
 	}
 	// And the declarations the touched tests reach (#855).
-	decls, listing := mutation.DeclarationMutants(l, c, root, before, dirs, pkg, touched)
+	decls, listing := mutation.DeclarationMutants(vcs, l, c, root, before, dirs, pkg, touched)
 	mutants = append(mutants, decls...)
 	problem = cmp.Or(problem, listing)
 	var hit []bool
 	if problem == "" {
-		hit, problem = mutation.Caught(l, c, before.Packages, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
+		hit, problem = mutation.Caught(vcs, l, c, before.Packages, root, nil, mutants, func(lang.Mutant) []lang.Unit { return units })
 	}
 	var candidates []lang.Mutant
 	for i, m := range mutants {
@@ -188,11 +190,11 @@ func candidateMutants(l lang.Language, root string, before lang.CoverageMap, fil
 // the rest (run) it returns the covering tests (covering) and whether a
 // still-passing touched test catches each first (#334), with the packages of
 // the map after the edit (#1148).
-func coveringRuns(file string, content string, problem string, l lang.Language, c runner.Config, root string, candidates []lang.Mutant, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
+func coveringRuns(vcs vcs.VCS, file string, content string, problem string, l lang.Language, c runner.Config, root string, candidates []lang.Mutant, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
-		cov, problem = runner.UnitsMap(l, c, root, files)
+		cov, problem = runner.UnitsMap(vcs, l, c, root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
 	lines := make([]lang.Line, len(candidates))                                                       // before the runs: parses are not safe for parallel use
@@ -203,7 +205,7 @@ func coveringRuns(file string, content string, problem string, l lang.Language, 
 	}
 	// A declaration's line through the lines standing for it (Q102, #855);
 	// any other line, as before, by the passing tests that ran it.
-	covered, _, err := covcache.CoveringTests(lang.CoverageMap{Units: passing}, lines, runner.Standing(l, c, root, files))
+	covered, _, err := covcache.CoveringTests(lang.CoverageMap{Units: passing}, lines, runner.Standing(vcs, l, c, root, files))
 	if err != nil {
 		problem = cmp.Or(problem, "todd could not tell which lines stand for the declarations the touched tests reach ("+err.Error()+")")
 	}
@@ -227,7 +229,7 @@ func coveringRuns(file string, content string, problem string, l lang.Language, 
 	}
 	first := make([]bool, len(run))
 	if problem == "" && len(alive) > 0 { // none left: no units would run every test
-		first, problem = mutation.Caught(l, c, cov.Packages, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
+		first, problem = mutation.Caught(vcs, l, c, cov.Packages, root, files, run, func(lang.Mutant) []lang.Unit { return alive })
 	}
 	return files, problem, run, covering, gone, first, cov.Packages
 }

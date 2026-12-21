@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestSetStoresOnlyReadReports through SetBy (#1362): a mutation-tool call
@@ -32,7 +33,7 @@ func TestSetByStoresOnlyReadReports(t *testing.T) {
 			m := scripted{script: "echo run >> " + runs + "; " + tc.script}
 			for range 2 { // two checks
 				c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-				if _, problem := SetBy(l, plainSelection(m, c, root), c, unreadable, root, ".", nil, nil); !strings.HasPrefix(problem, tc.want) {
+				if _, problem := SetBy(toddignore.VCS, l, plainSelection(m, c, root), c, unreadable, root, ".", nil, nil); !strings.HasPrefix(problem, tc.want) {
 					t.Fatalf("problem %q, want %q", problem, tc.want)
 				}
 			}

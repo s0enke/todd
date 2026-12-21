@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // byName is an adapter whose units run says by their names how it ends:
@@ -81,7 +82,7 @@ func TestZeroTestsRunCatchesNothing(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cfg := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 
-			survived, _, problem := runMutant(byName{}, cfg, root, map[string]string{"calc.go": src}, m, c.plan, c.plan)
+			survived, _, problem := runMutant(toddignore.VCS, byName{}, cfg, root, map[string]string{"calc.go": src}, m, c.plan, c.plan)
 
 			if survived != c.survived || problem != "" {
 				t.Errorf("survived %v, problem %q; want %v", survived, problem, c.survived)
@@ -106,7 +107,7 @@ func TestZeroTestsMutantRunNotCaught(t *testing.T) {
 		t.Run(c.test, func(t *testing.T) {
 			cfg := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 
-			got, problem := Caught(byName{}, cfg, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+			got, problem := Caught(toddignore.VCS, byName{}, cfg, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 				return []lang.Unit{{Package: "example.com/calc", Test: c.test}}
 			})
 

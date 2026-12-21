@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // After a removal since the last green, a test edit that deletes a test it
@@ -54,7 +55,7 @@ func TestEndsRemoval(t *testing.T) {
 		"a test it left alone": {strings.Replace(tests, "test_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n", "", 1), false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := endsRemoval(toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
+			if got := endsRemoval(toddignore.VCS, toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

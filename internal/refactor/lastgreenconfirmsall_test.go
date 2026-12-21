@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Every kill at the last green is reported, not only the first (#1496):
@@ -43,7 +44,7 @@ func TestAtLastGreenOfReportsAll(t *testing.T) {
 	second := lang.Mutant{File: "keep.toy", Line: 3, Mutator: "statement/remove", ID: "keep.toy:3", Diff: "@@ -3 +3 @@\n-\techo more\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
 
-	was, problem := atLastGreenOf(toy.Toy{}, headConfig(), root, files, []lang.Mutant{first, second}, same, func(lang.Unit) bool { return true })
+	was, problem := atLastGreenOf(toddignore.VCS, toy.Toy{}, headConfig(), root, files, []lang.Mutant{first, second}, same, func(lang.Unit) bool { return true })
 
 	if problem != "" || !was[first] || !was[second] {
 		t.Errorf("was %v, problem %q; want both mutants detected", was, problem)

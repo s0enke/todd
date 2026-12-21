@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A report with no unconfirmed mutant reruns nothing, so its package does
@@ -21,7 +22,7 @@ func TestResolvedWithNothingToRerunKeepsItsSlot(t *testing.T) {
 	}
 	done := make(chan string, 1)
 	go func() {
-		_, problem := resolved(l, resolveRun{}, c, root, ".", nil, nil, []byte("k k1\ne e1\n"), nil)
+		_, problem := resolved(toddignore.VCS, l, resolveRun{}, c, root, ".", nil, nil, []byte("k k1\ne e1\n"), nil)
 		done <- problem
 	}()
 

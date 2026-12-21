@@ -16,6 +16,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Tree is every file under a project root by path (slash-separated,
@@ -24,9 +25,9 @@ import (
 type Tree map[string]string
 
 // Scan reads the tree under root, but what its .toddignore lists (Q78).
-func Scan(root string) (Tree, error) {
+func Scan(vcs vcs.VCS, root string) (Tree, error) {
 	t := Tree{}
-	listed := toddignore.Listed(toddignore.VCS, root)
+	listed := toddignore.Listed(vcs, root)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

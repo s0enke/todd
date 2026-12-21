@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A production edit with only production and new test files changed since
@@ -29,7 +30,7 @@ func TestChangedTestsSinceSkipsProductionAndNewTestFiles(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "more_test.toy"), sinceAdd)
 
-	got := ChangedTestsSince(toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(toddignore.VCS, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)

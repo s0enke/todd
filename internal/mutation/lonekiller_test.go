@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // namedUnits is toy whose runs run no test: a units run fails each unit
@@ -51,7 +52,7 @@ func TestRunMutantAfterPassingKiller(t *testing.T) {
 	} {
 		p := covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{killer.Package, killer.Test})
 
-		survived, _, problem := runMutant(namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{}))
+		survived, _, problem := runMutant(toddignore.VCS, namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{}))
 
 		if survived != c.survived || problem != "" {
 			t.Errorf("%s: survived %v, problem %q; want %v", c.name, survived, problem, c.survived)

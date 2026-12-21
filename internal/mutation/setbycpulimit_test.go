@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // SetBy sends the helper the CPU limit of the selection's choice beside its
@@ -27,7 +28,7 @@ func TestSetBySendsTheChoicesCPULimit(t *testing.T) {
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 
-	if _, problem := SetBy(l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 

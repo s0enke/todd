@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Beside a mutant no kept unit ran at the last green, one a kept unit ran
@@ -42,7 +43,7 @@ func TestAtLastGreenOfKeepsSome(t *testing.T) {
 	kept := lang.Mutant{File: "keep.toy", Line: 3, Mutator: "statement/remove", ID: "keep.toy:3", Diff: "@@ -3 +3 @@\n-\techo more\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
 
-	was, problem := atLastGreenOf(toy.Toy{}, headConfig(), root, files, []lang.Mutant{unkept, kept}, same, func(u lang.Unit) bool { return u.Test == "test_b" })
+	was, problem := atLastGreenOf(toddignore.VCS, toy.Toy{}, headConfig(), root, files, []lang.Mutant{unkept, kept}, same, func(u lang.Unit) bool { return u.Test == "test_b" })
 
 	if problem != "" || was[unkept] || !was[kept] {
 		t.Errorf("was %v, problem %q; want only line 3's mutant detected", was, problem)

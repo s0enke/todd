@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // checkTest sets after.ProdAtLastGreen from the saved record's ProdSame, so a
@@ -54,7 +55,7 @@ func TestCheckTestSetsProdAtLastGreen(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken)
 			conf := runner.LoadConfig()
 
-			got := checkTest(toy.Toy{}, conf, root, "calc_test.toy", content)
+			got := checkTest(toddignore.VCS, toy.Toy{}, conf, root, "calc_test.toy", content)
 
 			if got.Verdict != "deny" || got.Cause != tc.cause {
 				t.Errorf("got %s %q (reason %q), want deny %s", got.Verdict, got.Cause, got.Reason, tc.cause)

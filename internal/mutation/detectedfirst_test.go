@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // addCaught is passTwoUnits whose runs fail while add's line is mutated:
@@ -53,7 +54,7 @@ func TestPassTwoRecordsSurvivorsAfterADetectedMutant(t *testing.T) {
 	pass := func(files map[string]string, mutants ...lang.Mutant) {
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		if _, _, problem := DetectedIn(k, c, root, files, mutants, cov); problem != "" {
+		if _, _, problem := DetectedIn(toddignore.VCS, k, c, root, files, mutants, cov); problem != "" {
 			t.Fatal(problem)
 		}
 	}

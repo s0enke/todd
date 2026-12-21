@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test of another test file changed since the last green is judged on
@@ -60,7 +61,7 @@ func TestOfGatedWithMapOfOlderOtherChangedTest(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), older)
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(toddignore.VCS, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "test_round") {
 		t.Errorf("got %+v, want a todd-error naming test_round", got)

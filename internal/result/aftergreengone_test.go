@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // When the affected tests are all gone, AfterGreen runs every test plainly
@@ -14,7 +15,7 @@ import (
 // it, and a test it fails is named.
 func TestAfterGreenGoneNamesFailedTests(t *testing.T) {
 	root, log := toyProject(t)
-	if s, problem := BeforeOf(toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+	if s, problem := BeforeOf(toddignore.VCS, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 		t.Fatalf("before: %v %q", s.Result, problem)
 	}
 	if err := os.Remove(log); err != nil {
@@ -22,7 +23,7 @@ func TestAfterGreenGoneNamesFailedTests(t *testing.T) {
 	}
 
 	l := toyCanned{dirty: toyNone, all: "fail test_broken\n", cov: "pass test_add other\n", log: log}
-	s, problem := AfterGreen(l, config(), root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(toddignore.VCS, l, config(), root, map[string]string{"calc.toy": toySub})
 
 	key := lang.UnitID{".", "test_broken"}
 	if v, ok := s.Units[key]; problem != "" || s.Result != lang.Red || !ok || v {

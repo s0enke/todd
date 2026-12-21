@@ -28,6 +28,6 @@ func Listed(vcs vcs.VCS, root string) map[string]bool {
 // lands. It asks the same question as Listed, so the two read .gitignore
 // syntax the same way (a trailing space trimmed, a # comment, a blank
 // line).
-func Lists(root, content string) map[string]bool {
-	return VCS.IgnoredBy(root, content)
+func Lists(vcs vcs.VCS, root, content string) map[string]bool {
+	return vcs.IgnoredBy(root, content)
 }

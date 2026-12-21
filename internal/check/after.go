@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -23,13 +22,13 @@ type listedOnce struct {
 
 func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 
-func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
+func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
-		after.ChangedSinceLastGreen = r.ChangedBy(toddignore.VCS, root) // named on a deny that reads the last green (#1247)
-		after.UpstreamMoved = upstreamMoved(c, root, r)                 // named beside them (#1254)
-		after.TestsAtLastGreen = base.TestsSame(l, listedOnce{r, after.ChangedSinceLastGreen}, root)
+		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
+		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
+		after.TestsAtLastGreen = base.TestsSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 	}
-	o := transition(l, c, root, lang.Production, before, after)
+	o := transition(vcs, l, c, root, lang.Production, before, after)
 	if o.Next == judge.Final {
 		return o.Verdict
 	}
@@ -38,28 +37,28 @@ func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
-	v := gateOf(l, c, root, file, content, cycle.ChangedProduction(l, root, base.For(l, root, c), file, content), green)
+	v := gateOf(vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	if v.Verdict == "allow" {
-		if w := refactor.ChangedTestsSince(l, c, root, file, content); w.Verdict != "allow" {
+		if w := refactor.ChangedTestsSince(vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
 	}
-	return base.Recorded(l, c, root, file, content, v)
+	return base.Recorded(vcs, l, c, root, file, content, v)
 }
 
 // gate is gateOf, whose allow moves the record.
-func gate(l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	return base.Recorded(l, c, root, file, content, gateOf(l, c, root, file, content, files, green))
+func gate(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+	return base.Recorded(vcs, l, c, root, file, content, gateOf(vcs, l, c, root, file, content, files, green))
 }
 
 // gateOf is the cycle-end gate (Q57) on files, the production changed since
 // the last green, after the edit of file to content: every changed line
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
-func gateOf(l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	since := base.For(l, root, c)
+func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+	since := base.For(vcs, l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
 	scope := cycle.ScopeOfFiles(l, root, since, files)
@@ -69,11 +68,11 @@ func gateOf(l lang.Language, c runner.Config, root string, file string, content 
 	tree[file] = content
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
-	cov, problem := runner.UnitsMap(l, c, root, tree)
+	cov, problem := runner.UnitsMap(vcs, l, c, root, tree)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	unrun, problem := cycle.UnrunThrough(l, scope, cov, tree, runner.Standing(l, c, root, tree)) // a declaration too (#853)
+	unrun, problem := cycle.UnrunThrough(l, scope, cov, tree, runner.Standing(vcs, l, c, root, tree)) // a declaration too (#853)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -85,7 +84,7 @@ func gateOf(l lang.Language, c runner.Config, root string, file string, content 
 	dl, mutated := cycle.Diffing(l, root, since, files)
 	mutated[file] = content
 	sel := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content})
-	left, problem := mutation.SurvivorsBy(l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
+	left, problem := mutation.SurvivorsBy(vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -100,23 +99,23 @@ func gateOf(l lang.Language, c runner.Config, root string, file string, content 
 // transition is judge.Transition for an edit of this kind, with the units
 // RunBeforeFailed names rerun on the tree before (Q67); a problem there is
 // a final todd-error.
-func transition(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
-	o, _ := transitionReran(l, c, root, kind, before, after)
+func transition(vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
+	o, _ := transitionReran(vcs, l, c, root, kind, before, after)
 	return o
 }
 
 // transitionReran is transition, with before as it judged it: with the
 // results of the rerun on the tree before, so a later transition need not
 // run them again (#1132).
-func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
+func transitionReran(vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
 	o := judge.Transition(kind, before, after)
 	if o.Next == judge.RunBeforeFailed {
 		m, _ := base.Map(root) // no map: no test of a package known, it runs
-		results, rest := runner.PackagesPassed(c, nil, judge.RerunBefore(before, after), m.Map)
+		results, rest := runner.PackagesPassed(vcs, c, nil, judge.RerunBefore(before, after), m.Map)
 		if plain, first := runner.FirstPassOrder(rest, m.Map); first != nil {
 			var reached judge.State
 			var problem string
-			o, reached, rest, problem = firstPass(l, c, root, kind, before, after, results, plain, first)
+			o, reached, rest, problem = firstPass(vcs, l, c, root, kind, before, after, results, plain, first)
 			if problem != "" {
 				return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}, before
 			}
@@ -125,7 +124,7 @@ func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Ki
 			}
 		}
 		if len(rest) > 0 { // none: an empty units run would still run
-			_, ran, problem := runner.UnitsResult(l, c, root, nil, rest)
+			_, ran, problem := runner.UnitsResult(vcs, l, c, root, nil, rest)
 			if problem != "" {
 				return judge.Outcome{Verdict: judge.Denied("todd-error", problem)}, before
 			}
@@ -143,9 +142,9 @@ func transitionReran(l lang.Language, c runner.Config, root string, kind lang.Ki
 // if the transition still needs them, they rerun plainly (the fallback). A
 // metrics line says how many it reached and whether the transition still
 // asks for a rerun; with none unreached, no fallback runs.
-func firstPass(l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State, results map[lang.UnitID]bool, plain, first []lang.Unit) (o judge.Outcome, reached judge.State, unreached []lang.Unit, problem string) {
+func firstPass(vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State, results map[lang.UnitID]bool, plain, first []lang.Unit) (o judge.Outcome, reached judge.State, unreached []lang.Unit, problem string) {
 	c.FirstPass = first
-	_, ran, problem := runner.UnitsResult(l, c, root, nil, plain)
+	_, ran, problem := runner.UnitsResult(vcs, l, c, root, nil, plain)
 	if problem != "" {
 		return o, before, nil, problem
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // deferringPassOne is a pass-one helper whose run lists t1 as timed out
@@ -67,7 +68,7 @@ func TestSetByRerunsTimedOutAlone(t *testing.T) {
 	l := deferringPassOne{preparingPassOne{preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}, nil}, &runs}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	set, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	set, problem := SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 	if problem != "" {
 		t.Fatal(problem)
 	}

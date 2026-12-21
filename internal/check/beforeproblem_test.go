@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A production edit whose tree before it cannot be judged is todd's error
@@ -35,11 +36,11 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 		return strings.Count(string(b), "\n")
 	}
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	_, problem := result.BeforeOf(toy.Toy{}, c, root, nil)
+	_, problem := result.BeforeOf(toddignore.VCS, toy.Toy{}, c, root, nil)
 	before := runs()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 
-	got := checkEdit(toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := checkEdit(toddignore.VCS, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if want := judge.Denied("todd-error", problem); got != want || problem == "" || runs() != before {
 		t.Errorf("got %+v after its runs, want %+v after Before's %d", got, want, before)

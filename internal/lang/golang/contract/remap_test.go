@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Adding a test right after another test edit, with no production edit
@@ -41,7 +42,7 @@ func TestSecondAddTakesPassOneFromTheMap(t *testing.T) {
 	add := func(content string) {
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: root}
-		if _, problem := added.Of(golang.Go{}, c, root, "e2e/e2e_test.go", content); problem != "" {
+		if _, problem := added.Of(toddignore.VCS, golang.Go{}, c, root, "e2e/e2e_test.go", content); problem != "" {
 			t.Fatal(problem)
 		}
 	}

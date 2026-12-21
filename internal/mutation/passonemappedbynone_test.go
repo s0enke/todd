@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestPassOneMappedSelectingNoTestRunsNone through PassOneMappedBy
@@ -28,7 +29,7 @@ func TestPassOneMappedByPassingNoneRunsNone(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := NewSelection(l, c, root, SelectionFacts{Passing: []lang.UnitID{}})
 
-	left, problem := PassOneMappedBy(targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	left, problem := PassOneMappedBy(toddignore.VCS, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	_, err := os.Stat(ran)
 	if lines := lineNumbers(left); problem != "" || !os.IsNotExist(err) || !slices.Equal(lines, []int{2}) {

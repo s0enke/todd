@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // failedUnderCoverage is a project whose test_add passes plainly, but
@@ -20,7 +21,7 @@ func failedUnderCoverage(t *testing.T) string {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest})
 	saveFailedHead(t, root, "zero.toy", toyZero)
-	base.Of(toy.Toy{}, root) // todd's first check: T0
+	base.Of(toddignore.VCS, toy.Toy{}, root) // todd's first check: T0
 	return root
 }
 
@@ -46,7 +47,7 @@ func TestAfterGreenFailedOnlyUnderCoverage(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := AfterGreen(toy.Toy{}, c, root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(toddignore.VCS, toy.Toy{}, c, root, map[string]string{"calc.toy": toySub})
 
 	if problem != "" || s.Result != lang.Red {
 		t.Errorf("got %v %q, units %v; want red: test_add passes plainly at the base and fails after the edit", s.Result, problem, s.Units)

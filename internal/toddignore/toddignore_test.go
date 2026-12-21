@@ -51,7 +51,7 @@ func TestListedGitignoreSyntax(t *testing.T) {
 	if got := Listed(VCS, root); !maps.Equal(got, want) {
 		t.Errorf("Listed = %v, want %v", got, want)
 	}
-	if got := Lists(root, content); !maps.Equal(got, want) {
+	if got := Lists(VCS, root, content); !maps.Equal(got, want) {
 		t.Errorf("Lists = %v, want %v", got, want)
 	}
 }
@@ -61,7 +61,7 @@ func TestListedGitignoreSyntax(t *testing.T) {
 func TestListsBadTempdir(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.go": "p\n"})
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
-	if got := Lists(root, "calc.go\n"); len(got) != 0 {
+	if got := Lists(VCS, root, "calc.go\n"); len(got) != 0 {
 		t.Errorf("with no temp dir: got %v, want none", got)
 	}
 }
@@ -71,7 +71,7 @@ func TestListsCleansUp(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.go": "p\n"})
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
-	Lists(root, "calc.go\n")
+	Lists(VCS, root, "calc.go\n")
 	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
 		t.Errorf("Lists left %d temp entries behind", len(entries))
 	}

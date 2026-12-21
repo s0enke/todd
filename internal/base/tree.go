@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Tree copies root to a new shadow copy as it was at since (#1033): each
@@ -19,8 +19,8 @@ import (
 // atHead kept and that root reaches through a link now is not set back,
 // and git is not asked (Record.File): the link stays, and its target is
 // set back or left out on its own (roborev 2122). The caller removes it.
-func Tree(root string, since cycle.Base) (string, string) {
-	dir, _, problem := TreeKept(root, since)
+func Tree(vcs vcs.VCS, root string, since cycle.Base) (string, string) {
+	dir, _, problem := TreeKept(vcs, root, since)
 	return dir, problem
 }
 
@@ -30,11 +30,11 @@ func Tree(root string, since cycle.Base) (string, string) {
 // through a link now, where the copy gives what the link's target holds
 // (LastGreenFile, #1589, #1624). Other content is still written through a
 // link until #1534 (Record.File).
-func TreeKept(root string, since cycle.Base) (string, []string, string) {
-	dir, err := runner.ShadowCopy(root)
+func TreeKept(vcs vcs.VCS, root string, since cycle.Base) (string, []string, string) {
+	dir, err := runner.ShadowCopy(vcs, root)
 	back := map[string][]byte{}
 	var kept []string
-	for _, f := range since.ChangedBy(toddignore.VCS, root) {
+	for _, f := range since.ChangedBy(vcs, root) {
 		if b, ferr := LastGreenFile(root, since, f); ferr == nil {
 			back[filepath.FromSlash(f)] = b
 		} else if err == nil {

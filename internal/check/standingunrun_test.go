@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // standingToy is toy with a canned standing answer (lang.Standing): its
@@ -47,7 +48,7 @@ func TestUnrunChangedDeclarationDenied(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, head)
 
-			got := Check(c.l, runner.LoadConfig(), root, "calc.toy", edit)
+			got := Check(toddignore.VCS, c.l, runner.LoadConfig(), root, "calc.toy", edit)
 
 			if string(got.Verdict) != c.verdict || got.Cause != c.cause || c.reason != "" && got.Reason != c.reason {
 				t.Errorf("got %+v, want %s %s %q", got, c.verdict, c.cause, c.reason)

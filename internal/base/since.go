@@ -33,14 +33,14 @@ func Since(root, rev string) cycle.Base {
 // its record or, without one, T0, the tree of the first check, saved beside
 // it (Q86, #560). T0 names HEAD's commit and keeps what HEAD does not have,
 // as a record does (atHead, #1624).
-func Of(l Classifier, root string) cycle.Base {
+func Of(vcs vcs.VCS, l Classifier, root string) cycle.Base {
 	if r, ok := Load(root); ok {
 		return r
 	}
 	if t0, ok := covcache.Read[Record](root, t0File); ok {
 		return t0
 	}
-	files := onDisk(root, vendorOf(l)...)
+	files := onDisk(vcs, root, vendorOf(l)...)
 	t0, _ := Next(l, Record{}, files, Step{})
 	t0 = atHead(root, t0, files)
 	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
@@ -56,9 +56,9 @@ func vendorOf(l Classifier) []string {
 
 // For is the base of a check with c: Of for an edit's check (c.T0, #560),
 // else Since c.Base, a checkpoint's (#562).
-func For(l Classifier, root string, c runner.Config) cycle.Base {
+func For(vcs vcs.VCS, l Classifier, root string, c runner.Config) cycle.Base {
 	if c.T0 {
-		return Of(l, root)
+		return Of(vcs, l, root)
 	}
 	return Since(root, c.Base)
 }
@@ -136,12 +136,12 @@ func (r Record) ChangedBy(v vcs.VCS, root string) []string {
 
 // Restored says whether root's tree, with file set to content, is the
 // record's: no file differs from it, as Changed counts them (#957).
-func (r Record) Restored(root, file, content string) bool {
+func (r Record) Restored(vcs vcs.VCS, root, file, content string) bool {
 	sum := sha256.Sum256([]byte(content))
 	if hex.EncodeToString(sum[:]) != r.Files[file] {
 		return false
 	}
-	for _, name := range r.ChangedBy(toddignore.VCS, root) {
+	for _, name := range r.ChangedBy(vcs, root) {
 		if name != file {
 			return false
 		}
@@ -152,13 +152,13 @@ func (r Record) Restored(root, file, content string) bool {
 // TestsSame says whether root's test files are the record's: none of them
 // differs from it, as Changed counts them (#643).
 func (r Record) TestsSame(l Classifier, root string) bool {
-	return TestsSame(l, r, root)
+	return TestsSame(toddignore.VCS, l, r, root)
 }
 
 // TestsSame says whether root's test files are those of b, the base Since
 // picks: none of them is in b's Changed (#643).
-func TestsSame(l Classifier, b cycle.Base, root string) bool {
-	for _, name := range b.ChangedBy(toddignore.VCS, root) {
+func TestsSame(vcs vcs.VCS, l Classifier, b cycle.Base, root string) bool {
+	for _, name := range b.ChangedBy(vcs, root) {
 		if l.Classify(name) == lang.Test {
 			return false
 		}
@@ -170,13 +170,13 @@ func TestsSame(l Classifier, b cycle.Base, root string) bool {
 // differs from it, as Changed counts them (#1104). It is the production side of
 // TestsSame.
 func (r Record) ProdSame(l Classifier, root string) bool {
-	return ProdSame(l, r, root)
+	return ProdSame(toddignore.VCS, l, r, root)
 }
 
 // ProdSame says whether root's production files are those of b, the base Since
 // picks: none of them is in b's Changed (#1104).
-func ProdSame(l Classifier, b cycle.Base, root string) bool {
-	for _, name := range b.ChangedBy(toddignore.VCS, root) {
+func ProdSame(vcs vcs.VCS, l Classifier, b cycle.Base, root string) bool {
+	for _, name := range b.ChangedBy(vcs, root) {
 		if l.Classify(name) == lang.Production {
 			return false
 		}

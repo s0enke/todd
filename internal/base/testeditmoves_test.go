@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestEditMoves says whether TestEdited would move the record, and writes
@@ -38,7 +39,7 @@ func TestTestEditMoves(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), tc.prod)
 
-			moves := TestEditMoves(toy.Toy{}, root, "calc_test.toy", edit, tc.v)
+			moves := TestEditMoves(toddignore.VCS, toy.Toy{}, root, "calc_test.toy", edit, tc.v)
 
 			if got, _ := Load(root); moves != tc.moves || !reflect.DeepEqual(got, was) {
 				t.Errorf("got %v, record %v; want %v, record %v", moves, got, tc.moves, was)

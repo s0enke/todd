@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A green test edit moves the record and not the map (#1315), so a test
@@ -38,7 +39,7 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, problem := LastGreenMap(toy.Toy{}, root, base.Of(toy.Toy{}, root))
+	_, problem := LastGreenMap(toddignore.VCS, toy.Toy{}, root, base.Of(toddignore.VCS, toy.Toy{}, root))
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: only production files must match the record", problem)

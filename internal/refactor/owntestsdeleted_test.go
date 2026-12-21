@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // deletedToy is toy whose named run does not build while calc_test.toy
@@ -43,7 +44,7 @@ func TestOwnTestsFailedTestDeletedBeside(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := ownTestsFailed(deletedToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := ownTestsFailed(toddignore.VCS, deletedToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if got.Verdict.Cause != "test-passes" {
 		t.Errorf("got %+v, want test-passes", got)
@@ -83,7 +84,7 @@ func TestOwnTestsFailedOtherTestBreaksTheRunBefore(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := ownTestsFailed(goneToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := ownTestsFailed(toddignore.VCS, goneToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if got.Verdict.Cause != "test-passes" {
 		t.Errorf("got %+v, want test-passes", got)

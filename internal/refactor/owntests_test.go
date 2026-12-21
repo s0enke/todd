@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // ownToy is toy whose named run fails each test while calc_test.toy holds
@@ -67,7 +68,7 @@ func TestOwnTestsFailed(t *testing.T) {
 				c.Done = done
 			}
 
-			got := ownTestsFailed(ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+			got := ownTestsFailed(toddignore.VCS, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 			if tc.problem {
 				tc.want = "todd-error"

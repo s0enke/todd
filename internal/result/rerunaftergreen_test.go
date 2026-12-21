@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // AfterGreen's coverage run, red only from a pre-existing failure, runs the
@@ -34,12 +35,12 @@ func TestAfterGreenRerunsPreexistingPackage(t *testing.T) {
 	if err := covcache.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	base.Of(toy.Toy{}, root) // todd's first check: T0
+	base.Of(toddignore.VCS, toy.Toy{}, root) // todd's first check: T0
 	log := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := config().LogTo(log)
 	c.T0 = true
 
-	s, problem := AfterGreen(toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"})
+	s, problem := AfterGreen(toddignore.VCS, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"})
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_zero passes again without test_add", s.Result, problem, s.Units)

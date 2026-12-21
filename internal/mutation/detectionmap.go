@@ -17,6 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // testIDer is a language adapter that gives each test an id for the
@@ -46,9 +47,9 @@ type detection struct {
 // package whose choice runs no test (#1236): nothing runs to store. The
 // packages run in pass one's slots (#1427), their mutants kept in package
 // order.
-func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
-	return passOneMappedIn(targets, l, slots, c, root, mutated, mappedRuns{
+	return passOneMappedIn(vcs, targets, l, slots, c, root, mutated, mappedRuns{
 		none:  s.choosesNone,
 		reach: s.reachDirs,
 		built: s.f.Built,
@@ -60,12 +61,12 @@ func PassOneMappedBy(targets map[string]cycle.Target, l lang.Language, s Selecti
 				},
 				survivors: s.l.ParseSurvivors,
 				setReport: func(parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, []byte, string) {
-					return setByHelperReport(l, s, c, parse, root, pkg, mutated, miss)
+					return setByHelperReport(vcs, l, s, c, parse, root, pkg, mutated, miss)
 				},
 			})
 		},
 		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
-			return PassOneBy(map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
+			return PassOneBy(vcs, map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
 		},
 	})
 }
@@ -85,10 +86,10 @@ type mappedRuns struct {
 
 // passOneMappedIn is PassOneMappedBy with r's runs of each package, each
 // run in one of slots (#1427).
-func passOneMappedIn(targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
+func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
-	oc := c.Outcomes.Start(c).Production(test)
+	oc := c.Outcomes.Start(vcs, c).Production(test)
 	production := maps.Clone(mutated)
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
 	pkgs := slices.Sorted(maps.Keys(targets))

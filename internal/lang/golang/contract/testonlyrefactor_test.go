@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test edit in a package without production code mutates only the code
@@ -36,7 +37,7 @@ func TestTestOnlyRefactorMutatesOnlyTheLinesItsTestsRan(t *testing.T) {
 		"e2e/neg_test.go": e2e("TestAbsNeg", "-2", "2"),
 	})
 
-	got := check.Check(golang.Go{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "GOFLAGS="}), dir, "e2e/abs_test.go", e2e("TestAbsFromOutside", "2", "2"))
+	got := check.Check(toddignore.VCS, golang.Go{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "GOFLAGS="}), dir, "e2e/abs_test.go", e2e("TestAbsFromOutside", "2", "2"))
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Fatalf("got %+v, want allow refactor", got)

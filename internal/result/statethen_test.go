@@ -1,6 +1,9 @@
 package result
 
-import "testing"
+import (
+	"github.com/s0enke/todd/internal/toddignore"
+	"testing"
+)
 
 // StateThen calls then once after a dirty run that is not amber, before the
 // later runs, and not after one that is (#621, Q103).
@@ -17,7 +20,7 @@ func TestStateThenCallsThenUnlessAmber(t *testing.T) {
 			root, log := toyProject(t)
 			calls := 0
 
-			_, _ = StateThen(toyCanned{dirty: tc.dirty, all: toyGreen, log: log}, config(), root, map[string]string{"calc.toy": toySub}, false, func() { calls++ })
+			_, _ = StateThen(toddignore.VCS, toyCanned{dirty: tc.dirty, all: toyGreen, log: log}, config(), root, map[string]string{"calc.toy": toySub}, false, func() { calls++ })
 
 			if calls != tc.calls {
 				t.Errorf("then called %d times, want %d", calls, tc.calls)

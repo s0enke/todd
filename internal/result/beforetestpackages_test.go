@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // toyTestPackaged is toyCanned whose package list names one test package,
@@ -40,7 +41,7 @@ func TestBeforeHeadMapTestPackages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root, log := toyProject(t)
 
-			if _, problem := BeforeOf(toyTestPackaged{toyCanned{dirty: toyGreen, cov: toyCovMap, depsFail: tc.depsFail, log: log}}, config(), root, nil); problem != "" {
+			if _, problem := BeforeOf(toddignore.VCS, toyTestPackaged{toyCanned{dirty: toyGreen, cov: toyCovMap, depsFail: tc.depsFail, log: log}}, config(), root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 

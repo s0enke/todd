@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 var (
@@ -63,7 +64,7 @@ func TestStandingCoversProviderLines(t *testing.T) {
 	c := runner.Config{Exec: runner.Exec{ExecPrefix: "ln -s /opt/todd-php/vendor vendor &&"}, TestTimeout: time.Minute}
 	line := lang.Line{File: "src/Calc.php", Line: 18}
 
-	covering, _, err := covcache.CoveringTests(cov, []lang.Line{line}, runner.Standing(php.PHP{}, c, dir, nil))
+	covering, _, err := covcache.CoveringTests(cov, []lang.Line{line}, runner.Standing(toddignore.VCS, php.PHP{}, c, dir, nil))
 
 	var names []lang.Unit
 	for _, u := range covering[line] {

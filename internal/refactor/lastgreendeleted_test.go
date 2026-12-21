@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // emptyEditErrs is toy whose test file edit fails on an empty new file, as
@@ -92,7 +93,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov, Passing: tc.passing})}
 			}
 
-			got := lastGreenRunBy(tc.l, c, root, "a_test.toy", a, selected)
+			got := lastGreenRunBy(toddignore.VCS, tc.l, c, root, "a_test.toy", a, selected)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

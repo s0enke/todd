@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Each coverage map run logs one "coverage map" line (#532): the call's
@@ -37,7 +38,7 @@ func TestCoverageMapLogsItsRun(t *testing.T) {
 	} {
 		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-		_, _, problem := CoverageMap(l, c, root, step.files)
+		_, _, problem := CoverageMap(toddignore.VCS, l, c, root, step.files)
 
 		var lines []map[string]any
 		for _, r := range records(t, c.Metrics) {

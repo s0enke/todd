@@ -17,7 +17,7 @@ func TestChangedWithoutRepositoryLeavesOutVendor(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php\n")
 
-	b := Of(fixture.Vendoring{Language: toy.Toy{}}, root)
+	b := Of(toddignore.VCS, fixture.Vendoring{Language: toy.Toy{}}, root)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php // updated\n")
 
 	if got := b.ChangedBy(toddignore.VCS, root); len(got) != 0 {

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test edit that reaches green from a red tree and touches only the
@@ -45,7 +46,7 @@ func TestOfGatedOwnTests(t *testing.T) {
 			c := headConfig()
 			c.T0 = true // the record is the last green
 
-			got := OfGated(ownToy{}, c, root, "calc_test.toy", toyTests, after, gate)
+			got := OfGated(toddignore.VCS, ownToy{}, c, root, "calc_test.toy", toyTests, after, gate)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want cause %s", got, tc.cause)

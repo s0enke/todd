@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A removal that deletes every test of package a while b's tests still
@@ -31,7 +32,7 @@ func TestLostSinceOfOtherPackagesPassingIsNoNoneDeny(t *testing.T) {
 		return map[lang.Mutant]bool{}, ""
 	}
 
-	got := lostSinceOf(toy.Toy{}, selectionRun{s}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
+	got := lostSinceOf(toddignore.VCS, toy.Toy{}, selectionRun{s}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
 		return l, ""
 	})
 

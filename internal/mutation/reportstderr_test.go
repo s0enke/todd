@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A mutation tool that fails after printing names the tail of its stderr
@@ -16,7 +17,7 @@ func TestReportToolFailsAfterPrinting(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	_, problem := Report(toy.Toy{}, scripted{script: "echo out; echo boom >&2; exit 1"}, c, root, ".", nil, nil)
+	_, problem := Report(toddignore.VCS, toy.Toy{}, scripted{script: "echo out; echo boom >&2; exit 1"}, c, root, ".", nil, nil)
 
 	if want := "the mutation tool failed (exit 1): boom"; problem != want {
 		t.Errorf("problem %q, want %q", problem, want)

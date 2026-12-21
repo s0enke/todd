@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test edit that makes an amber tree red is allowed, also when a test it
@@ -24,7 +25,7 @@ func TestTestEditFromAmberToRedAllowed(t *testing.T) {
 	})
 	fixture.WriteFile(t, root+"/calc_test.toy", amber)
 
-	got := Check(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", strings.Replace(amber, "\tif [", "\t[", 1))
+	got := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", strings.Replace(amber, "\tif [", "\t[", 1))
 
 	if got.Verdict != "allow" || got.Cause != "red" {
 		t.Errorf("got %+v, want allow red", got)
@@ -63,7 +64,7 @@ func TestTestEditFromTimeoutToRedSkipsRerun(t *testing.T) {
 	// HEAD is saved first (#259), which would hang as well.
 	fixture.WriteFile(t, filepath.Join(root, "other_test.toy"), "test_other() {\n\t:\n}\n")
 
-	got := Check(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\n"+strings.Replace(add, "= 5 ]", "-eq 5 ]", 1)+"test_red() {\n\tfalse\n}\n")
+	got := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\n"+strings.Replace(add, "= 5 ]", "-eq 5 ]", 1)+"test_red() {\n\tfalse\n}\n")
 
 	runs, _ := os.ReadFile(log) // no log: no run
 	if got.Verdict != "deny" || got.Cause != "todd-error" || len(runs) > 0 {

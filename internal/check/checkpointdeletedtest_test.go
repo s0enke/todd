@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test-only checkpoint judges a test file deleted since the base (#1222):
@@ -39,7 +40,7 @@ func TestTestOnlyCheckpointJudgesADeletedTestFile(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != tc.verdict || (tc.cause != "" && got.Cause != tc.cause) {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

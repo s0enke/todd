@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // coverPrinted is toy with a toolchain fingerprint.
@@ -30,7 +31,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 				"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 			})
 			l, c := coverPrinted{}, LoadConfig()
-			if _, _, problem := CoverageMap(l, c, root, nil); problem != "" {
+			if _, _, problem := CoverageMap(toddignore.VCS, l, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 			saved, _ := covcache.Load(root)
@@ -39,7 +40,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			_, ran, _, problem := CoverageRun(l, c, root, nil, nil, false)
+			_, ran, _, problem := CoverageRun(toddignore.VCS, l, c, root, nil, nil, false)
 
 			if (len(ran) > 0) != tc.runs || problem != "" {
 				t.Errorf("ran %v, problem %q; want units run: %v", ran, problem, tc.runs)

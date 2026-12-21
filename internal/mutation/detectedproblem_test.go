@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A problem on one mutant keeps what the others found (#1271): mutants 1
@@ -31,7 +32,7 @@ func TestDetectedKeepsResultsPastAProblem(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 	cov := lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 6}}}}, Packages: map[string]string{".": "."}}
 
-	_, _, problem := detectedIn(k, c, root, map[string]string{}, []lang.Mutant{caught, broken, survivor}, func(int) lang.CoverageMap { return cov })
+	_, _, problem := detectedIn(toddignore.VCS, k, c, root, map[string]string{}, []lang.Mutant{caught, broken, survivor}, func(int) lang.CoverageMap { return cov })
 
 	var logged []string
 	for _, m := range metricsNamed(t, c.Metrics, "pass 2 mutant") {

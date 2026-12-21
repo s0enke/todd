@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An edit of a file that is no code is allowed as other, and one of a file
@@ -15,8 +16,8 @@ func TestCheckEditOfOtherOrOutsideFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2")})
 
-	other := Check(toy.Toy{}, runner.LoadConfig(), root, "README.md", "# calc\n")
-	outside := Check(toy.Toy{}, runner.LoadConfig(), root, "../x.toy", toyTreeAdd("$1 + $2"))
+	other := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "README.md", "# calc\n")
+	outside := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "../x.toy", toyTreeAdd("$1 + $2"))
 
 	if other.Verdict != "allow" || other.Cause != "other" {
 		t.Errorf("README.md: got %+v, want allow other", other)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // lockedRuns is deferringPassOne whose runs a test may read while the
@@ -42,7 +43,7 @@ func TestTimedOutAloneWaitsForTheOtherPackages(t *testing.T) {
 	}
 	done := make(chan string)
 	go func() {
-		_, problem := timedOutAlone(l, l, c, root, ".", nil, nil, lang.PassOneRun{}, []lang.Mutant{{ID: "t1"}})
+		_, problem := timedOutAlone(toddignore.VCS, l, l, c, root, ".", nil, nil, lang.PassOneRun{}, []lang.Mutant{{ID: "t1"}})
 		done <- problem
 	}()
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Target is what to mutate in one package: these functions, or the whole
@@ -37,7 +38,7 @@ func (s Scope) Changed(m lang.Mutant) bool {
 // ScopeOf is the scope of the cycle's production changes since b, with
 // file set to content. Files count in path order.
 func ScopeOf(l lang.Language, root string, b Base, file string, content string) Scope {
-	return ScopeOfFiles(l, root, b, ChangedProduction(l, root, b, file, content))
+	return ScopeOfFiles(l, root, b, ChangedProduction(toddignore.VCS, l, root, b, file, content))
 }
 
 // ScopeOfFiles is the scope of files (path -> content), the cycle's

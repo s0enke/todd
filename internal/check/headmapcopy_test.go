@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A checkpoint builds the map of HEAD without a git worktree of it (#562):
@@ -28,7 +29,7 @@ func TestHeadMapNeedsNoWorktree(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 
-	headMap(toy.Toy{}, c, root)
+	headMap(toddignore.VCS, toy.Toy{}, c, root)
 
 	head, ok := covcache.LoadHead(root)
 	sum := sha256.Sum256([]byte(calc))

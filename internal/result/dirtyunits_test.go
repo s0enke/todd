@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The dirty units pair each dirty test with its file's package (#1207): a
@@ -23,7 +24,7 @@ func TestDirtyUnits(t *testing.T) {
 	}
 	m := lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub", "Class": "cls/class_test.toy"}}
 
-	got := DirtyUnits(toy.Toy{}, root, cycle.Rev("HEAD"), files, m)
+	got := DirtyUnits(toddignore.VCS, toy.Toy{}, root, cycle.Rev("HEAD"), files, m)
 
 	want := []lang.UnitID{{"", "test_new"}, {".", "test_same"}, {"Class", "test_class"}, {"sub", "test_same"}}
 	if slices.SortFunc(got, func(a, b lang.UnitID) int { return slices.Compare(a[:], b[:]) }); !slices.Equal(got, want) {

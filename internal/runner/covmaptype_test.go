@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // typed is consts whose other lines are types, which no line uses, with a
@@ -44,10 +45,10 @@ func TestCoverageMapLineCountsConversions(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := typed{}, LoadConfig()
-	_, _, _ = CoverageMap(l, c, root, nil)
+	_, _, _ = CoverageMap(toddignore.VCS, l, c, root, nil)
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	_, _, _ = CoverageMap(l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
+	_, _, _ = CoverageMap(toddignore.VCS, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
 
 	var line map[string]any
 	for _, r := range records(t, c.Metrics) {

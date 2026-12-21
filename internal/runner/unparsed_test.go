@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // loggedUnits is toy whose units run only appends to log.
@@ -29,7 +30,7 @@ func TestCoverageMapUnparsedFile(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n"})
 	k := loggedUnits{log: filepath.Join(t.TempDir(), "runs")}
 
-	_, _, problem := CoverageMap(k, ConfigFrom(nil), root, nil)
+	_, _, problem := CoverageMap(toddignore.VCS, k, ConfigFrom(nil), root, nil)
 
 	ran, _ := os.ReadFile(k.log) // no log: no run
 	if !strings.Contains(problem, "todd could not read the shadow copy (") || len(ran) > 0 {

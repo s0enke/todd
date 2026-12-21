@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A base copy holds the files as git shows them at the base, also in a
@@ -26,7 +27,7 @@ func TestBaseCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dir, done, problem := baseCopy(toy.Toy{}, root, "HEAD")
+	dir, done, problem := baseCopy(toddignore.VCS, toy.Toy{}, root, "HEAD")
 
 	if problem != "" {
 		t.Fatalf("problem %q", problem)
@@ -47,7 +48,7 @@ func TestBaseCopy(t *testing.T) {
 	}
 
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) // git lists the changes, the copy fails
-	if _, _, problem := baseCopy(toy.Toy{}, root, "HEAD"); !strings.HasPrefix(problem, "todd could not copy the project (") {
+	if _, _, problem := baseCopy(toddignore.VCS, toy.Toy{}, root, "HEAD"); !strings.HasPrefix(problem, "todd could not copy the project (") {
 		t.Errorf("a project that cannot be copied: problem %q, want the copy's", problem)
 	}
 }

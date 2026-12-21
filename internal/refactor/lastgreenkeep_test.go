@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // At the last green only the units keep keeps run a mutant (Q125, #1267):
@@ -51,7 +52,7 @@ func TestAtLastGreenOfKeeps(t *testing.T) {
 		{"test_b", func(u lang.Unit) bool { return u.Test == "test_b" }, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was, problem := atLastGreenOf(toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, c.keep)
+			was, problem := atLastGreenOf(toddignore.VCS, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, c.keep)
 			if problem != "" || was[m] != c.want {
 				t.Errorf("was %v, problem %q; want detected %v", was, problem, c.want)
 			}

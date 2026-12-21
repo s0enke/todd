@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A removal goes on through red (#1003): the second file's deletion breaks
@@ -30,14 +31,14 @@ func TestRemovalGoesOnThroughRed(t *testing.T) {
 	})
 	c := runner.LoadConfig()
 	first := "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\n"
-	if v := Check(toy.Toy{}, c, root, "fee.toy", first); v.Verdict != "allow" || v.Cause != "removal" {
+	if v := Check(toddignore.VCS, toy.Toy{}, c, root, "fee.toy", first); v.Verdict != "allow" || v.Cause != "removal" {
 		t.Fatalf("first deletion: got %+v, want allow removal", v)
 	}
 	if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(first), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	got := Check(toy.Toy{}, c, root, "label.toy", "label() {\n\tlocal s=fee\n\techo $s\n}\n")
+	got := Check(toddignore.VCS, toy.Toy{}, c, root, "label.toy", "label() {\n\tlocal s=fee\n\techo $s\n}\n")
 
 	if got.Verdict != "allow" || got.Cause != "removal" {
 		t.Errorf("got %+v, want allow removal", got)

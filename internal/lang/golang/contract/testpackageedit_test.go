@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A testing helper, a package whose code imports testing, is test code
@@ -34,12 +35,12 @@ func TestTestPackageEditIsATestEditUntilProductionImportsIt(t *testing.T) {
 				"calc_test.go":       "package calc\n\nimport (\n\t\"testing\"\n\n\t\"example.com/calc/fixture\"\n)\n\nfunc TestAdd(t *testing.T) {\n\tif Add(fixture.Two(t), 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n",
 				"fixture/fixture.go": two,
 			})
-			if _, problem := result.BeforeOf(golang.Go{}, c, dir, nil); problem != "" { // HEAD's map, with its test packages
+			if _, problem := result.BeforeOf(toddignore.VCS, golang.Go{}, c, dir, nil); problem != "" { // HEAD's map, with its test packages
 				t.Fatal(problem)
 			}
 			fixture.WriteFile(t, filepath.Join(dir, "calc.go"), tc.calc)
 
-			got := check.Check(golang.Go{}, c, dir, "fixture/fixture.go", two+"\nfunc Three() int { return 3 }\n")
+			got := check.Check(toddignore.VCS, golang.Go{}, c, dir, "fixture/fixture.go", two+"\nfunc Three() int { return 3 }\n")
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

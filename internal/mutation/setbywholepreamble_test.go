@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestSetPreambleOfWholePackage through SetBy (#1362): the whole package is
@@ -21,7 +22,7 @@ func TestSetByPreambleOfWholePackage(t *testing.T) {
 	tool := resolveRun{script: "echo 'e e1' > report"}
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	if _, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil); problem != "" {
 		t.Fatal(problem)
 	}
 

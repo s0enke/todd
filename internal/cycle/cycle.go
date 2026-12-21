@@ -157,15 +157,15 @@ func CodeClean(l lang.Language, root, base string) bool {
 // ChangedFiles maps each file of this kind that differs from base or is new
 // and not ignored (as on disk; without git: none; without a base: only the
 // new ones) to its content.
-func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string]string {
-	return ChangedSince(l, root, Rev(base), kind)
+func ChangedFiles(vcs vcs.VCS, l lang.Language, root, base string, kind lang.Kind) map[string]string {
+	return ChangedSince(vcs, l, root, Rev(base), kind)
 }
 
 // ChangedSince is ChangedFiles against b: the record of the last green, or
 // a Rev.
-func ChangedSince(l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
+func ChangedSince(vcs vcs.VCS, l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
 	files := map[string]string{}
-	for _, slashed := range b.ChangedBy(toddignore.VCS, root) {
+	for _, slashed := range b.ChangedBy(vcs, root) {
 		name := filepath.FromSlash(slashed)
 		if l.Classify(name) != kind {
 			continue
@@ -180,8 +180,8 @@ func ChangedSince(l lang.Language, root string, b Base, kind lang.Kind) map[stri
 // ChangedProduction maps each production file that differs from b or is
 // new and not ignored (as on disk) to its content, and file to the new
 // content.
-func ChangedProduction(l lang.Language, root string, b Base, file string, content string) map[string]string {
-	files := ChangedSince(l, root, b, lang.Production)
+func ChangedProduction(vcs vcs.VCS, l lang.Language, root string, b Base, file string, content string) map[string]string {
+	files := ChangedSince(vcs, l, root, b, lang.Production)
 	files[filepath.Clean(file)] = content
 	return files
 }

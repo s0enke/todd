@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // toyChancy is toyScripted whose run with the toyAdd mutant, before the
@@ -45,8 +46,8 @@ func TestRerunLostTakesNoStoredRun(t *testing.T) {
 	cfg.Cache, cfg.Outcomes = t.TempDir(), &runner.OutcomeCache{Lang: k, Root: root}
 	missed, was := map[lang.Mutant]bool{toyAdd: true}, map[lang.Mutant]bool{toyAdd: true}
 
-	first, _ := rerunLost(k, cfg, root, ".", missed, was)
-	next, _ := rerunLost(k, cfg, root, ".", missed, was)
+	first, _ := rerunLost(toddignore.VCS, k, cfg, root, ".", missed, was)
+	next, _ := rerunLost(toddignore.VCS, k, cfg, root, ".", missed, was)
 
 	if !first[toyAdd] || next[toyAdd] {
 		t.Errorf("kept %v, then %v; want toyAdd by chance, then not", first, next)

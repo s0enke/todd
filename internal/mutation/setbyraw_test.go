@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestSetByHelperReportGivesItBesideAFailingRerunAlone (#1605): the
@@ -22,7 +23,7 @@ func TestSetByHelperReportGivesItBesideAFailingRerunAlone(t *testing.T) {
 	l := failingAlone{deferringPassOne{preparingPassOne{preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}, nil}, &runs}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	_, raw, problem := setByHelperReport(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	_, raw, problem := setByHelperReport(toddignore.VCS, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if problem == "" {
 		t.Fatal("no problem; want the failing rerun alone's")

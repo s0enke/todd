@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // commanded is toy whose every test run is argv. Its fingerprint lets a
@@ -94,7 +95,7 @@ func TestUnitsResult(t *testing.T) {
 	c := LoadConfig()
 	c.TestTimeout = time.Minute
 
-	r, results, problem := UnitsResult(toy.Toy{}, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}})
+	r, results, problem := UnitsResult(toddignore.VCS, toy.Toy{}, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}})
 
 	if r != lang.Green || !results[lang.UnitID{".", "test_add"}] || problem != "" {
 		t.Errorf("got %v, units %v, problem %q; want green, test_add passed", r, results, problem)
@@ -110,10 +111,10 @@ func TestStoredUnitsLogsHit(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	units := []lang.Unit{{Package: ".", Test: "test_p"}}
-	UnitsOutcome(l, c, root, nil, units)                    // stores its outcome
+	UnitsOutcome(toddignore.VCS, l, c, root, nil, units)    // stores its outcome
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl") // the hit's lines only
 
-	_, ok := StoredUnits(l, c, nil, units)
+	_, ok := StoredUnits(toddignore.VCS, l, c, nil, units)
 
 	b, _ := os.ReadFile(c.Metrics) // no file: no line
 	var msgs []string

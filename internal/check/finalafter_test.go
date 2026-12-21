@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A production edit whose transition is final gets that verdict, with no
@@ -17,7 +18,7 @@ func TestJudgeAfterTakesAFinalTransition(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 	red := judge.State{Result: lang.Red}
 
-	v := judgeAfter(red, red, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", false)
+	v := judgeAfter(toddignore.VCS, red, red, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", false)
 
 	if v.Verdict != "allow" || v.Cause != "red" {
 		t.Errorf("got %v, want allow red", v)

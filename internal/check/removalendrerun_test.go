@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A kept test that ran only the guard a removal deleted runs base after
@@ -30,14 +31,14 @@ func TestRemovalEndRunsTheKeptTestsAgain(t *testing.T) {
 	}
 	c := runner.LoadConfig()
 	removed := "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 10))\n}\n"
-	if v := Check(toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
+	if v := Check(toddignore.VCS, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
 		t.Fatalf("deletion: got %+v, want allow removal", v)
 	}
 	if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(removed), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	v := checkTest(toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\n")
+	v := checkTest(toddignore.VCS, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\n")
 
 	m, _ := base.Map(root)
 	i := slices.IndexFunc(m.Map.Units, func(u lang.Unit) bool { return u.Test == "test_fee" })

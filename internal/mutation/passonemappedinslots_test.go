@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // passOneMappedIn runs each package in one of its slots (#1427): while a
@@ -36,7 +37,7 @@ func TestPassOneMappedInWaitsForASlot(t *testing.T) {
 		}
 		done := make(chan []lang.Mutant)
 		go func() {
-			left, _ := passOneMappedIn(map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, runner.Config{}, root, nil, r)
+			left, _ := passOneMappedIn(toddignore.VCS, map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, runner.Config{}, root, nil, r)
 			done <- left
 		}()
 

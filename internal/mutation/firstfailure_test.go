@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // firstFailures is toy with a run of units that stops at the first failing
@@ -40,12 +41,12 @@ func TestMutantRunsStopAtFirstFailure(t *testing.T) {
 	m := lang.Mutant{ID: "add-gone", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	l, c := firstFailures{n: &atomic.Int32{}}, runner.LoadConfig()
 
-	left, problem := SurvivingAllTests(l, c, root, map[string]string{}, []lang.Mutant{m})
+	left, problem := SurvivingAllTests(toddignore.VCS, l, c, root, map[string]string{}, []lang.Mutant{m})
 	if problem != "" || len(left) != 0 || l.n.Load() == 0 {
 		t.Errorf("pass 2: survivors %v, problem %q, %d runs that stop at the first failure; want none, some", left, problem, l.n.Load())
 	}
 	l.n.Store(0)
-	caught, problem := Caught(l, c, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	caught, problem := Caught(toddignore.VCS, l, c, nil, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_add"}}
 	})
 	if problem != "" || !slices.Equal(caught, []bool{true}) || l.n.Load() == 0 {

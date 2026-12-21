@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestSetPassOneSendsTheLimit through SetBy (#1362): a run without a
@@ -26,7 +27,7 @@ func TestSetByPassOneSendsTheLimit(t *testing.T) {
 	l := limitCapturingPassOne{preparingPassOne{base, resolveRun{script: "printf 'e e1\\n' > report"}}, &got}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	if _, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -46,7 +47,7 @@ func TestSetByPassOneLimitIsOfTheTimedRun(t *testing.T) {
 	l := timedApartPassOne{limitCapturingPassOne{preparingPassOne{base, resolveRun{script: "printf 'e e1\\n' > report"}}, &got}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	if _, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -63,7 +64,7 @@ func TestSetByPassOneSendsMutatedFiles(t *testing.T) {
 	l := newListedPassOne(t, "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n", &got)
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	if _, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -80,7 +81,7 @@ func TestSetByPassOneReportsAnUnappliableDiff(t *testing.T) {
 	l := newListedPassOne(t, "@@ -2 +2 @@\n-\tno such line\n+:\n", &got)
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	_, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	_, problem := SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if !strings.HasPrefix(problem, "todd could not apply the mutant calc.toy:2 statement/remove") {
 		t.Errorf("problem %q; want the diff that does not apply", problem)
@@ -102,7 +103,7 @@ func TestSetByPassOneStoresOnlyReadReports(t *testing.T) {
 	unparsable := func([]byte) ([]lang.Mutant, error) { return nil, errors.New("unparsable report") }
 
 	for pass := 0; pass < 2; pass++ {
-		SetBy(l, plainSelection(l, c, root), c, unparsable, root, ".", nil, []string{"A"})
+		SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, unparsable, root, ".", nil, []string{"A"})
 	}
 
 	if b, err := os.ReadFile(runs); err != nil || strings.Count(string(b), "x") != 2 {
@@ -122,7 +123,7 @@ func TestSetByPassOneLogsVet(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	if _, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 

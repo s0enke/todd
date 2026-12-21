@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // gateSeen is toy, keeping the tests each of its mutation runs gets.
@@ -36,7 +37,7 @@ func TestGateRunsTheSelectionsTests(t *testing.T) {
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var tests [][]string
 
-	Check(gateSeen{tests: &tests}, conf, root, "calc.toy", "base=0\nadd() {\n\techo $(($2 + $1 + base))\n}\n")
+	Check(toddignore.VCS, gateSeen{tests: &tests}, conf, root, "calc.toy", "base=0\nadd() {\n\techo $(($2 + $1 + base))\n}\n")
 
 	if !slices.ContainsFunc(tests, func(ts []string) bool { return slices.Equal(ts, []string{"test_add"}) }) {
 		t.Errorf("mutation runs of tests %q, want one of test_add", tests)

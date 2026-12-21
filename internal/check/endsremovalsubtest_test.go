@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A removal broke a test whose units the map holds as subtests (#1279):
@@ -46,7 +47,7 @@ func TestEndsRemovalOfASubtest(t *testing.T) {
 	}
 
 	content := strings.Replace(tests, "test_fee_free_above_100() {\n\t[ \"$(fee 200)\" = 0 ]\n}\n", "", 1)
-	if !endsRemoval(toy.Toy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content) {
+	if !endsRemoval(toddignore.VCS, toy.Toy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content) {
 		t.Error("deleting the broken test's top-level function does not end the removal")
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A production edit's judging of the test files changed since the last
@@ -57,7 +58,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
+	got := ChangedTestsSince(toddignore.VCS, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

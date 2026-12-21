@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A package where no unit passes runs no test in PassOneBy, and its
@@ -27,7 +28,7 @@ func TestPassOneByPassingNoneRunsNone(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{Passing: []lang.UnitID{}})
 
-	left, problem := PassOneBy(targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+	left, problem := PassOneBy(toddignore.VCS, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	_, err := os.Stat(ran)
 	if lines := lineNumbers(left); problem != "" || !os.IsNotExist(err) || !slices.Equal(lines, []int{2}) {

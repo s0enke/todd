@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The units that failed after an edit with no result before it rerun on
@@ -38,7 +39,7 @@ func TestTransitionRerunsBefore(t *testing.T) {
 				root = filepath.Join(t.TempDir(), "gone")
 			}
 
-			o := transition(toy.Toy{}, runner.LoadConfig(), root, lang.Test, judge.State{}, after)
+			o := transition(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, lang.Test, judge.State{}, after)
 
 			if o.Next != judge.Final || o.Verdict.Cause != tc.cause {
 				t.Errorf("got %v, want a final %s", o, tc.cause)

@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test file of the last green deleted in amber steps whose deletion the
@@ -54,7 +55,7 @@ func TestLastGreenDeletedTestFileReachesHelperUsers(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, cfg, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(toy.Toy{}, cfg, root, "a_test.toy", a, none)
+	got := lastGreenRunBy(toddignore.VCS, toy.Toy{}, cfg, root, "a_test.toy", a, none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want todd-error naming round.toy", got)
