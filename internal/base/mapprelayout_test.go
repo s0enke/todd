@@ -12,8 +12,8 @@ import (
 // tagged by test so two maps tell apart.
 func laidOutMap(test string, funcs map[string]lang.Func) covermap.Taken {
 	return covermap.Taken{
-		Of: covermap.Tree{Files: map[string]string{"calc.go": "h1"}, Shapes: map[string]lang.Shape{"calc.go": {Funcs: funcs}}},
-		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
+		Of:  covermap.Tree{Files: map[string]string{"calc.go": "h1"}, Shapes: map[string]lang.Shape{"calc.go": {Funcs: funcs}}},
+		Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
 	}
 }
 

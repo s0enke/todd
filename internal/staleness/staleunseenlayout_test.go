@@ -25,8 +25,8 @@ func TestStaleUnseenLayout(t *testing.T) {
 		return lang.Shape{Skeleton: "s1", Imports: "i1", Funcs: map[string]lang.Func{"B": {Body: "b1", Layout: layout, From: 7, To: 9}}}
 	}
 	cached := covermap.Taken{
-		Of: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl1")}},
-		Map:  lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{{Package: "calc", Test: "TestB", Ran: []lang.Block{{File: "calc.go", From: 7, To: 9}}}}},
+		Of:  covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl1")}},
+		Map: lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{{Package: "calc", Test: "TestB", Ran: []lang.Block{{File: "calc.go", From: 7, To: 9}}}}},
 	}
 	now := covermap.Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl2")}}
 

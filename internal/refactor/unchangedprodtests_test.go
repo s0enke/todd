@@ -35,8 +35,8 @@ func TestOfGatedLeavesChangedProductionTestsToTheGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := base.Kept.SaveHead(root, covermap.Taken{
-		Of: covermap.Tree{Files: map[string]string{"util.toy": hash(util), "a_test.toy": hash(a)}},
-		Map:  lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_noop"}}},
+		Of:  covermap.Tree{Files: map[string]string{"util.toy": hash(util), "a_test.toy": hash(a)}},
+		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_noop"}}},
 	}); err != nil {
 		t.Fatal(err)
 	}

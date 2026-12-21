@@ -32,8 +32,8 @@ func saveFailedHead(t *testing.T, root, file, content string) {
 	sum := sha256.Sum256([]byte(content))
 	ran := []lang.Block{{File: file, From: 1, To: 3}}
 	err := base.Kept.SaveHead(root, covermap.Taken{
-		Of: covermap.Tree{Files: map[string]string{file: hex.EncodeToString(sum[:])}},
-		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: ran}}},
+		Of:  covermap.Tree{Files: map[string]string{file: hex.EncodeToString(sum[:])}},
+		Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: ran}}},
 	})
 	if err != nil {
 		t.Fatal(err)

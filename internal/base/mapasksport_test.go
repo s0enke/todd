@@ -14,8 +14,8 @@ import (
 func TestMapAsksThePortItIsHanded(t *testing.T) {
 	of := func(test, layout string) covermap.Taken {
 		return covermap.Taken{
-			Of: covermap.Tree{Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{"Add": {Layout: layout}}}}},
-			Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
+			Of:  covermap.Tree{Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{"Add": {Layout: layout}}}}},
+			Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
 		}
 	}
 	const root = "/no/such/project"

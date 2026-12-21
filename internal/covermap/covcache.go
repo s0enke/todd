@@ -45,7 +45,7 @@ type Tree struct {
 
 // Taken is a coverage map and the tree it was built from.
 type Taken struct {
-	Of Tree
+	Of   Tree
 	Map  lang.CoverageMap
 	Deps map[string][]string // the adapter's ParseDeps of Tree, in the HEAD slot (Q66)
 	// TestPackages: a lang.TestPackager's ParseTestPackages of Tree (#629).

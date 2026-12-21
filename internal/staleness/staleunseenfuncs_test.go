@@ -52,8 +52,8 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 		{"no shape before", func(s *lang.Shape) { s.Skeleton, s.Imports = "", "" }, true, false, every},
 	} {
 		cached := covermap.Taken{
-			Of: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
-			Map:  lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{unit("TestA", 3, 5), unit("TestB", 7, 9), unit("TestC", 11, 13), unit("TestD", 15, 17)}},
+			Of:  covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
+			Map: lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{unit("TestA", 3, 5), unit("TestB", 7, 9), unit("TestC", 11, 13), unit("TestD", 15, 17)}},
 		}
 		if !c.noWas {
 			cached.Of.Shapes["helper.go"] = shape()

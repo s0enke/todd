@@ -22,8 +22,8 @@ func TestLastGreenMapOfAnotherVersionThanT0(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	sum := sha256.Sum256([]byte(toyCalc))
 	head := covermap.Taken{
-		Of: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(sum[:])}},
-		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}}}},
+		Of:  covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(sum[:])}},
+		Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}}}},
 	}
 	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)

@@ -11,9 +11,9 @@ import "github.com/s0enke/todd/internal/lang"
 type MapQ struct {
 	Root  string            // the project's root
 	Files map[string]string // files set over the root's
-	Only []lang.Unit
-	Also []lang.Unit
-	All  bool
+	Only  []lang.Unit
+	Also  []lang.Unit
+	All   bool
 }
 
 // MapA is the answer to MapQ. Ran are the units the run gave results for:

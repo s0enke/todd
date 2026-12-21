@@ -15,8 +15,8 @@ func TestStalePreLayoutMapOfAnUnchangedFile(t *testing.T) {
 		return lang.Shape{Skeleton: "s1", Funcs: map[string]lang.Func{"F": {Body: "f1", Layout: layout, From: 3, To: 5}}}
 	}
 	old := covermap.Taken{
-		Of: covermap.Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("")}},
-		Map:  lang.CoverageMap{Packages: map[string]string{"p": "."}, Units: []lang.Unit{{Package: "p", Test: "TestF", Ran: []lang.Block{{File: "f.go", From: 4, To: 4}}}}},
+		Of:  covermap.Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("")}},
+		Map: lang.CoverageMap{Packages: map[string]string{"p": "."}, Units: []lang.Unit{{Package: "p", Test: "TestF", Ran: []lang.Block{{File: "f.go", From: 4, To: 4}}}}},
 	}
 	now := covermap.Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("fl1")}}
 
