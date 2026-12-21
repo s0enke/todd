@@ -14,7 +14,12 @@ import (
 // tree with file set to content (#1390, #1389); nil if l has no such
 // listing.
 func ListReach(l lang.Language, c runner.Config, root, file, content string, dirs []string) map[string]map[string]bool {
-	reach, _ := ListReachBuilt(l, c, root, file, content, dirs)
+	return ListReachBy(git.Adapter{}, l, c, root, file, content, dirs)
+}
+
+// ListReachBy is ListReach with vcs, the port that lists the ignored files.
+func ListReachBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) map[string]map[string]bool {
+	reach, _ := ListReachBuiltBy(vcs, l, c, root, file, content, dirs)
 	return reach
 }
 
