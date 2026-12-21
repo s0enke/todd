@@ -9,16 +9,16 @@ import (
 )
 
 // ReadTree checks out tree, as the repo at root names it, into the
-// worktree dir: dir's files become tree's (#1663).
+// worktree dir: dir's files become tree's (#1663). HEAD names another
+// commit in dir, so a name read in dir gives the wrong files.
 func TestReadTreeChecksOutTheTreeIntoDir(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "b\n")
-	fixture.Git(t, root, "add", "a.txt")
-	tree := fixture.Git(t, root, "write-tree")
+	fixture.Git(t, root, "commit", "-qam", "b")
 	dir := filepath.Join(t.TempDir(), "wt")
-	fixture.Git(t, root, "worktree", "add", "--detach", dir, "HEAD")
+	fixture.Git(t, root, "worktree", "add", "--detach", dir, "HEAD^")
 
-	if out, err := ReadTree(root, tree, dir); err != nil {
+	if out, err := ReadTree(root, "HEAD", dir); err != nil {
 		t.Fatalf("ReadTree: %v\n%s", err, out)
 	}
 
