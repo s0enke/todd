@@ -2,7 +2,9 @@
 // its units must run again after the code changed (#145).
 package covermap
 
-import "path"
+import (
+	"path"
+)
 
 // PackageOf is the package that is file (a PHP test class, #286) or whose
 // dir (in pkgs: package -> dir) holds file, or the nearest dir above it.
