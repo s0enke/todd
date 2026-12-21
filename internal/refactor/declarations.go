@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -27,14 +28,14 @@ func declarationsIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	if runner.Standing(vcs, l, c, root, nil) == nil {
 		return nil, nil, "" // no answer: no declaration to judge, no run
 	}
-	before, mapBefore := runner.UnitsMap(vcs, l, c, root, nil)
+	before, mapBefore := runport.UnitsMap(runner.Maps(vcs, l, c), root, nil)
 	pkg, tests := testedit.EditedTests(before, file, root, l, content)
 	decls, listing := mutation.DeclarationMutants(vcs, l, c, root, before, dirs, pkg, tests)
 	if len(decls) == 0 {
 		return nil, nil, cmp.Or(mapBefore, listing) // none to judge: no map after (#911)
 	}
 	files := map[string]string{file: content}
-	after, mapAfter := runner.UnitsMap(vcs, l, c, root, files)
+	after, mapAfter := runport.UnitsMap(runner.Maps(vcs, l, c), root, files)
 	lines := make([]lang.Line, len(decls))
 	for i, m := range decls {
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: it does not build either

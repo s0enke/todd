@@ -22,6 +22,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -202,7 +203,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// the map of the tree with the edit, as the gate does (Q82, Q126,
 	// #1604); pass two reads the same map. With none, every test of its
 	// package, and the selection line says why.
-	now, problem := runner.UnitsMap(vcs, l, c, root, map[string]string{file: content})
+	now, problem := runport.UnitsMap(runner.Maps(vcs, l, c), root, map[string]string{file: content})
 	chosen := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem})}
 	// A production edit (#1579): only the test files changed since.
 	v := judge.Allow("refactor")
@@ -333,7 +334,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so only the rest, if any, run before it, each alone (#960).
 	// A run of the whole package (nil funcs) goes through it too: it logs why (#1330).
-	cov, mapProblem := runner.UnitsMap(vcs, l, c, root, nil)
+	cov, mapProblem := runport.UnitsMap(runner.Maps(vcs, l, c), root, nil)
 	sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content, MapProblem: mapProblem})
 	missed, problem := mutation.SetBy(vcs, l, sel, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
 	if problem != "" {
@@ -347,7 +348,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	// todd can't build the map, as rerunLost does. ponytail: those lines
 	// could go through their standing lines (Q102).
 	if len(missed) > 0 {
-		if cov, problem := runner.UnitsMap(vcs, l, c, root, nil); problem == "" {
+		if cov, problem := runport.UnitsMap(runner.Maps(vcs, l, c), root, nil); problem == "" {
 			in, tests := testedit.EditedTests(cov, file, root, l, content)
 			ran := covcache.RanBy(cov.Units, in, tests)
 			for m := range missed {
@@ -383,7 +384,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 // packages. A mutant is lost if a test detected it before the edit and none
 // does after it.
 func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	cov, problem := runner.UnitsMap(vcs, l, c, root, nil)
+	cov, problem := runport.UnitsMap(runner.Maps(vcs, l, c), root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	ran := covcache.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
@@ -402,7 +403,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	var by map[lang.Mutant]lang.UnitID
 	var before lang.CoverageMap
 	if problem == "" {
-		before, problem = runner.UnitsMap(vcs, l, c, root, sources)
+		before, problem = runport.UnitsMap(runner.Maps(vcs, l, c), root, sources)
 	}
 	var detected, kept []lang.Mutant
 	if problem == "" {
@@ -455,7 +456,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 // as a kill. A map todd can't build is its problem: with no tests to run,
 // every mutant would stay lost (#960).
 func rerunLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
-	cov, problem := runner.UnitsMap(vcs, l, c, root, nil)
+	cov, problem := runport.UnitsMap(runner.Maps(vcs, l, c), root, nil)
 	if problem != "" {
 		return nil, problem
 	}
