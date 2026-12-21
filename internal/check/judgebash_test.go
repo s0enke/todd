@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -17,7 +16,7 @@ import (
 
 // judgeBashRun is a green toy project with a last green and its store, the
 // snapshot of call "call" taken, then change run as the call's command.
-func judgeBashRun(t *testing.T, change func(root string)) bracket.Store {
+func judgeBashRun(t *testing.T, change func(root string)) git.Store {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -27,7 +26,7 @@ func judgeBashRun(t *testing.T, change func(root string)) bracket.Store {
 	if err := base.Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	s := bracket.Store{Root: root, Dir: t.TempDir()}
+	s := git.Store{Root: root, Dir: t.TempDir()}
 	if err := s.Snapshot("call"); err != nil {
 		t.Fatal(err)
 	}

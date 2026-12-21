@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -25,7 +26,7 @@ type Bash struct {
 // JudgeBash judges Bash call id of the project in language l, from its
 // snapshot in store s, with config cfg. A call that changed code writes
 // one metrics line.
-func JudgeBash(vcs vcs.VCS, l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
+func JudgeBash(vcs vcs.VCS, l lang.Language, cfg runner.Config, s git.Store, id string) Bash {
 	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)

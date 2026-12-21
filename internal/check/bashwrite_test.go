@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -23,7 +22,7 @@ var bashWriteFiles = map[string]string{
 
 // bashWriteCall is a green toy project's store and the call that wrote
 // content to file in it, as Bash would, compared.
-func bashWriteCall(t *testing.T, file, content string) (bracket.Store, vcs.Call) {
+func bashWriteCall(t *testing.T, file, content string) (git.Store, vcs.Call) {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -33,7 +32,7 @@ func bashWriteCall(t *testing.T, file, content string) (bracket.Store, vcs.Call)
 	if err := base.Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	s := bracket.Store{Root: root, Dir: t.TempDir()}
+	s := git.Store{Root: root, Dir: t.TempDir()}
 	if err := s.Snapshot("call"); err != nil {
 		t.Fatal(err)
 	}

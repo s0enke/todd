@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // Two WithBase calls in one process at once (the corpus runs scenarios in
@@ -14,7 +15,7 @@ import (
 // as long as it runs, also once the other call is done (#1545, CI of #1568).
 func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 	type call struct {
-		s      Store
+		s      git.Store
 		before string
 	}
 	newCall := func() call {
