@@ -11,7 +11,6 @@ import (
 	"errors"
 	"io"
 	"maps"
-	"os/exec"
 	"path"
 	"regexp"
 	"slices"
@@ -52,12 +51,12 @@ func (PHP) Fingerprint() []string {
 	return []string{"sh", "-c", "php -v && php -m"}
 }
 
-// New is the adapter for the project at root. Git is the oracle for what is
-// no code of the project (vendor/, caches): no git, no repository, no
-// ignored paths. ponytail: a todd.yaml override comes with #13.
-func New(root string) PHP {
-	out, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
-	return PHP{ignored: strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })}
+// Ignoring is the adapter for a project whose untracked ignored paths are
+// these, relative to its root: a directory with a trailing "/". The
+// Configurator asks the VCS for them; none (no repository) is no ignored
+// path. ponytail: a todd.yaml override comes with #13.
+func Ignoring(ignored []string) PHP {
+	return PHP{ignored: ignored}
 }
 
 // Classify: everything under tests/ is test code, helpers and fixtures

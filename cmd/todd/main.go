@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
-	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -154,20 +153,6 @@ func deny(cause, prose string, log ...string) {
 		fmt.Fprintln(os.Stderr, reason)
 		exit(2)
 	}
-}
-
-// languages builds each adapter for the project root it finds (#388).
-var languages = []struct {
-	manifest string
-	language func(root string) lang.Language
-}{
-	{"go.mod", func(string) lang.Language { return golang.Go{} }},
-	{"toy.mod", func(string) lang.Language { return toy.Toy{} }},
-	{"composer.json", func(root string) lang.Language {
-		p := php.New(root)
-		p.Suites = os.Getenv("TODD_PHP_SUITES")
-		return p
-	}},
 }
 
 func languageAt(dir string) (lang.Language, string) {

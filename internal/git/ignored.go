@@ -2,7 +2,7 @@
 // that starts git. Each function asks git one question about the project at
 // root and gives its answer; Out, which runs any args, is an interim export
 // (#1671). Known gap: until the later steps of #1659 move their calls here,
-// bracket and the PHP adapter still start git themselves.
+// bracket still starts git itself.
 package git
 
 import (
