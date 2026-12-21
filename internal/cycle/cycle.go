@@ -19,10 +19,9 @@ type Base interface {
 	// File is file, relative to root, as it is at the base; an error if
 	// the base has no such file.
 	File(root, file string) ([]byte, error)
-	// Changed are the files under root that differ from the base or are
-	// new and not ignored, slash-separated and relative to root.
-	Changed(root string) []string
-	// ChangedBy is Changed with v for the VCS port (#1666).
+	// ChangedBy are the files under root that differ from the base or are
+	// new and not ignored, slash-separated and relative to root; v says
+	// which .toddignore lists (#1666).
 	ChangedBy(v vcs.VCS, root string) []string
 }
 
@@ -36,14 +35,6 @@ func (r Rev) File(root, file string) ([]byte, error) {
 	show := exec.Command("git", "show", string(r)+":./"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
-}
-
-// Changed are the files git's diff against r names, and the untracked
-// ones it does not ignore, .toddignore's left out (#1082); without git:
-// none; without r: only the new ones.
-func (r Rev) Changed(root string) []string {
-	names, _ := r.Listed(toddignore.VCS, root)
-	return names
 }
 
 // ChangedBy is Changed with v for the port (#1666).

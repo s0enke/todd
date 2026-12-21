@@ -114,25 +114,6 @@ func (e NoContentError) Error() string { return ErrNoContent.Error() }
 // Is makes errors.Is(err, ErrNoContent) hold for it.
 func (e NoContentError) Is(target error) bool { return target == ErrNoContent }
 
-// Changed are the files whose content differs from the record's: git's
-// tracked files and the untracked ones it does not ignore, and the
-// record's that are gone (read as empty: an empty file holds no code).
-func (r Record) Changed(root string) []string {
-	names := maps.Clone(r.Files) // without git: only these
-	for _, name := range listed(toddignore.VCS, root, r.Vendor...) {
-		names[name] = ""
-	}
-	var changed []string
-	for _, name := range slices.Sorted(maps.Keys(names)) {
-		b, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
-		sum := sha256.Sum256(b)
-		if hex.EncodeToString(sum[:]) != r.Files[name] {
-			changed = append(changed, name)
-		}
-	}
-	return changed
-}
-
 // ChangedBy is Changed with v for the port (#1666).
 func (r Record) ChangedBy(v vcs.VCS, root string) []string {
 	names := maps.Clone(r.Files) // without git: only these

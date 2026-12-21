@@ -16,8 +16,6 @@ import (
 // a file's content there, and the files on disk now that differ from it.
 type Green interface {
 	File(root, file string) ([]byte, error)
-	Changed(root string) []string
-	// ChangedBy is Changed with v for the VCS port (#1666).
 	ChangedBy(v vcs.VCS, root string) []string
 }
 
