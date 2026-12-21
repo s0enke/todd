@@ -1,0 +1,14 @@
+// Package vcs is the VCS port (#1659, #1666): the questions the core asks
+// of the version control system, as one interface the core owns. The Git
+// adapter (internal/git) implements it, and so does the in-memory adapter
+// of the tests (internal/vcs/vcstest). It imports nothing else of todd.
+package vcs
+
+// VCS answers the core's questions about a project in a repository. Each
+// method is one question; none passes a command line through.
+type VCS interface {
+	// IgnoredBy are the files under root that patterns, in .gitignore
+	// syntax, match, tracked and untracked, by slash path relative to
+	// root. Outside a repo: none.
+	IgnoredBy(root, patterns string) map[string]bool
+}

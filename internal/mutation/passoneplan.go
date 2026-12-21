@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // passOnePlan plans each of listed for the pass-one helper run of package dir
@@ -15,9 +16,9 @@ import (
 // limit of their times (Q84); zero when one is untimed: the run's limit. A
 // mutant no such test covers is left: it survives pass one without a run.
 // One whose line nothing uses is in neither (#852).
-func passOnePlan(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, listed []lang.Mutant, cov lang.CoverageMap) (run []lang.PassOneMutant, left []lang.Mutant, problem string) {
+func passOnePlan(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, pkg string, listed []lang.Mutant, cov lang.CoverageMap) (run []lang.PassOneMutant, left []lang.Mutant, problem string) {
 	runs := func(p string) bool { return cov.Packages[p] == filepath.ToSlash(pkg) } // Go: only its own
-	_, fulls, dropped, problem := plansOf(l, c, root, files, listed, func(int) lang.CoverageMap { return cov }, nil)
+	_, fulls, dropped, problem := plansOf(vcs, l, c, root, files, listed, func(int) lang.CoverageMap { return cov }, nil)
 	if problem != "" {
 		return nil, nil, problem
 	}
@@ -50,8 +51,8 @@ func passOnePlan(l lang.Language, c runner.Config, root string, files map[string
 // passOnePlan plans against its own covering tests, and each it leaves
 // against tests at the run's limit, as without a map, so the stored report
 // holds its verdict too.
-func passOneMutants(l lang.Language, c runner.Config, root string, files map[string]string, pkg string, listed []lang.Mutant, cov lang.CoverageMap, tests []string) ([]lang.PassOneMutant, string) {
-	run, left, problem := passOnePlan(l, c, root, files, pkg, listed, cov)
+func passOneMutants(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, pkg string, listed []lang.Mutant, cov lang.CoverageMap, tests []string) ([]lang.PassOneMutant, string) {
+	run, left, problem := passOnePlan(vcs, l, c, root, files, pkg, listed, cov)
 	for _, m := range left {
 		run = append(run, lang.PassOneMutant{Mutant: m, Tests: tests})
 	}

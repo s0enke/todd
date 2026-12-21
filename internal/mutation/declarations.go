@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // DeclarationMutants are the mutants of dirs, listed whole, that a test
@@ -18,8 +19,8 @@ import (
 // is left to the edit's own mutation run. The lines of dirs' files are
 // asked first, so only a dir holding a line they reach is listed (#911).
 // No standing answer: none, and nothing listed.
-func DeclarationMutants(l lang.Language, c runner.Config, root string, cov lang.CoverageMap, dirs []string, pkg string, tests []string) ([]lang.Mutant, string) {
-	standing := runner.Standing(l, c, root, nil)
+func DeclarationMutants(vcs vcs.VCS, l lang.Language, c runner.Config, root string, cov lang.CoverageMap, dirs []string, pkg string, tests []string) ([]lang.Mutant, string) {
+	standing := runner.Standing(vcs, l, c, root, nil)
 	if standing == nil {
 		return nil, ""
 	}
@@ -56,7 +57,7 @@ func DeclarationMutants(l lang.Language, c runner.Config, root string, cov lang.
 	var out []lang.Mutant
 	for _, dir := range dirs {
 		if held[dir] {
-			ms, problem := List(l, c, root, nil, dir, nil)
+			ms, problem := List(vcs, l, c, root, nil, dir, nil)
 			if problem != "" {
 				return nil, problem
 			}

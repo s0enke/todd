@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // ownTestsFailed runs the named tests, the cycle's own that the edit of
@@ -18,12 +19,12 @@ import (
 // that can't start is a todd-error. Another test changed since the last
 // green goes with both runs: in another test file, or in the edited file
 // as the run reads it (before the edit, one the edit deletes too).
-func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string, names []string) judge.Outcome {
-	since := base.For(l, root, c)
+func ownTestsFailed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, names []string) judge.Outcome {
+	since := base.For(vcs, l, root, c)
 	files := map[string]string{file: content}
 	last, _ := since.File(root, file) // nil if none
 	others := cycle.OthersChanged(l, last, []byte(content), names)
-	changed := since.Changed(root)
+	changed := since.ChangedBy(vcs, root)
 	for _, f := range changed {
 		if k := l.Classify(f); k != lang.Production {
 			others = others || k == lang.Test && filepath.FromSlash(f) != filepath.Clean(file)
@@ -35,9 +36,9 @@ func ownTestsFailed(l lang.Language, c runner.Config, root, file, content string
 		}
 	}
 	onDisk, _ := os.ReadFile(filepath.Join(root, file))
-	r, cause, units, problem := runner.NamedUnits(l, c, root, nil, names)
+	r, cause, units, problem := runner.NamedUnits(vcs, l, c, root, nil, names)
 	before := judge.State{Result: r, Cause: cause, Units: units, OtherTestsChanged: others || cycle.OthersChanged(l, last, onDisk, names)}
-	r, cause, units, atLastGreen := runner.NamedUnits(l, c, root, files, names)
+	r, cause, units, atLastGreen := runner.NamedUnits(vcs, l, c, root, files, names)
 	if problem := cmp.Or(problem, atLastGreen); problem != "" {
 		return judge.Outcome{Next: judge.Final, Verdict: judge.Denied("todd-error", problem)}
 	}

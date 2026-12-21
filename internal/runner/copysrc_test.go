@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // CopyTree copies a src that is a file as that file (copyIgnored's case),
@@ -22,10 +24,10 @@ func TestCopyTreeOfAFileOrALink(t *testing.T) {
 	}
 	dst := t.TempDir()
 
-	if err := CopyTree(file, filepath.Join(dst, ".env")); err != nil {
+	if err := CopyTree(git.Adapter{}, file, filepath.Join(dst, ".env")); err != nil {
 		t.Fatal(err)
 	}
-	if err := CopyTree(filepath.Join(dir, "link"), filepath.Join(dst, "link")); err != nil {
+	if err := CopyTree(git.Adapter{}, filepath.Join(dir, "link"), filepath.Join(dst, "link")); err != nil {
 		t.Fatal(err)
 	}
 

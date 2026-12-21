@@ -5,6 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // treeThen is a base where a.txt was "then" and new.txt wasn't there.
@@ -16,7 +19,7 @@ func (treeThen) File(_, f string) ([]byte, error) {
 	}
 	return nil, fs.ErrNotExist
 }
-func (treeThen) Changed(string) []string { return []string{"a.txt", "new.txt"} }
+func (treeThen) ChangedBy(vcs.VCS, string) []string { return []string{"a.txt", "new.txt"} }
 
 // The last green's copy has each changed file as it was then, and none
 // new since (#1033).
@@ -28,7 +31,7 @@ func TestTreeSetsTheLastGreenBack(t *testing.T) {
 		}
 	}
 
-	dir, problem := Tree(root, treeThen{})
+	dir, problem := Tree(git.Adapter{}, root, treeThen{})
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	a, err := os.ReadFile(filepath.Join(dir, "a.txt"))

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -23,7 +24,7 @@ func TestTestEditMovesTakesTheEditsContent(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+mul)
 
-	if !TestEditMoves(toy.Toy{}, root, "calc.toy", add, judge.Allowed("refactor", judge.State{Result: lang.Green})) {
+	if !TestEditMoves(git.Adapter{}, toy.Toy{}, root, "calc.toy", add, judge.Allowed("refactor", judge.State{Result: lang.Green})) {
 		t.Error("got no move; want a move: the edit's content is the record's")
 	}
 }

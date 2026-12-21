@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // Every file that differs from the last green counts, not the last one
@@ -16,7 +18,7 @@ func TestJudgeTreePutsBackWhenACodeFileDiffersBeforeADoc(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := JudgeTree(onGreen, last, root, isGo, tree(map[string]string{"a.go": "red", "a_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, onGreen, last, root, isGo, tree(map[string]string{"a.go": "red", "a_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" {
 		t.Errorf("JudgeTree = %q, want a put-back: a.go differs from the last green", got)

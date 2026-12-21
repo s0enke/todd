@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -33,12 +34,12 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 	if err := covcache.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	base.Of(toy.Toy{}, root) // todd's first check: T0
+	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0
 	log := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := config().LogTo(log)
 	c.T0 = true
 
-	s, problem := State(toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
+	s, problem := State(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_zero passes again without test_add", s.Result, problem, s.Units)

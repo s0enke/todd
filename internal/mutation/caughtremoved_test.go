@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -28,7 +29,7 @@ func TestCaughtInTypeCheckRemoved(t *testing.T) {
 	c.PassOne = true
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got, problem := Caught(removedPassOne{newCaughtPassOne("printf 'k m1\\n' > report")}, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m2"), caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return weak })
+	got, problem := Caught(git.Adapter{}, removedPassOne{newCaughtPassOne("printf 'k m1\\n' > report")}, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m2"), caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return weak })
 
 	if problem != "" || !slices.Equal(got, []bool{true, true}) {
 		t.Errorf("caught %v, problem %q; want [true true], m2 caught as removed", got, problem)

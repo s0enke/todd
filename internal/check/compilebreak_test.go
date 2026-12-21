@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -60,7 +61,7 @@ func TestRedEditThatStopsTheBuildDeniesAtTheDirtyRun(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
-	got := checkRed(runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := checkRed(git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))
@@ -84,7 +85,7 @@ func TestRedEditThatStopsTheBuildOfFailingTestsRunsOn(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
-	got := checkRed(runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := checkRed(git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))

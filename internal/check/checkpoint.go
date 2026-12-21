@@ -12,12 +12,13 @@ import (
 	"github.com/s0enke/todd/internal/parsing"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
+func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
@@ -47,30 +48,30 @@ func CheckTree(l lang.Language, c runner.Config, root, base string) (verdict jud
 	if cycle.CodeUnchangedSince(l, root, c.Base) {
 		return judge.Allow("code-unchanged")
 	}
-	headMap(l, c, root)
-	r, _, problem := result.Of(l, c, root, nil)
+	headMap(vcs, l, c, root)
+	r, _, problem := result.Of(vcs, l, c, root, nil)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	if r != lang.Green {
 		return judge.Denied(r.String(), "a checkpoint needs a green tree: make the tests pass, then check again")
 	}
-	files := cycle.ChangedFiles(l, root, c.Base, lang.Production)
+	files := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production)
 	if len(files) == 0 {
-		return testsSinceBase(l, c, root)
+		return testsSinceBase(vcs, l, c, root)
 	}
 	// The base is HEAD until #280. From red, the whole change since the
 	// base meets the over-implemented rule. With no test changed, or changed
 	// tests that pass on the base's production code, it is a refactor and
 	// meets the untested-change rule (Q75).
-	before := baseState(l, c, root)
+	before := baseState(vcs, l, c, root)
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(l, c, root, file, files[file], before)
+	return checkRed(vcs, l, c, root, file, files[file], before)
 }
 
-func baseState(l lang.Language, c runner.Config, root string) judge.State {
+func baseState(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.State {
 	before := judge.State{Result: lang.Red}
-	if len(cycle.ChangedFiles(l, root, c.Base, lang.Test)) == 0 || baseGreen(l, c, root) {
+	if len(cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)) == 0 || baseGreen(vcs, l, c, root) {
 		before.Result = lang.Green
 	}
 	return before

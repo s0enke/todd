@@ -3,6 +3,7 @@ package mutation
 import (
 	"os"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -24,7 +25,7 @@ func ListReachBuilt(l lang.Language, c runner.Config, root, file, content string
 	if !ok {
 		return nil, nil // no listing: the reach is unknown
 	}
-	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(git.Adapter{}, root, map[string]string{file: content}, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, nil // no tree with the edit to list: unknown
 	}

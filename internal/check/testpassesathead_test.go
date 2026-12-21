@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -27,7 +28,7 @@ func TestTestPassesAtHeadNamesNoWayBack(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
+	got := Check(git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
 	if got.Cause != "test-passes" || strings.Contains(got.Reason, "git checkout HEAD") {
 		t.Errorf("got %s %q (reason %q), want test-passes without a way back to HEAD", got.Verdict, got.Cause, got.Reason)

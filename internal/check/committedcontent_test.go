@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -36,7 +37,7 @@ func TestCommittedContentIsAllowedWithoutACheck(t *testing.T) {
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := Check(toy.Toy{}, conf, root, file, committed[file])
+			got := Check(git.Adapter{}, toy.Toy{}, conf, root, file, committed[file])
 
 			if got.Verdict != "allow" || got.Cause != want {
 				t.Errorf("got %s %q (reason %q), want allow %s", got.Verdict, got.Cause, got.Reason, want)

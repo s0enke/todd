@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -32,7 +33,7 @@ func TestSetByShardsFunctions(t *testing.T) {
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 
-		survived, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs)
+		survived, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs)
 
 		if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "D"}) {
 			t.Errorf("check %d: survived %q, problem %q; want A, B, C, D", check, got, problem)
@@ -61,13 +62,13 @@ func TestSetByShardsFunctions(t *testing.T) {
 
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	unreadable := func([]byte) ([]lang.Mutant, error) { return nil, fmt.Errorf("unreadable") }
-	if _, problem := SetBy(l, plainSelection(tool, c, root), c, unreadable, root, ".", nil, funcs); problem != "todd could not read the mutation report (unreadable)" {
+	if _, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, unreadable, root, ".", nil, funcs); problem != "todd could not read the mutation report (unreadable)" {
 		t.Errorf("a stored report that does not read: problem %q", problem)
 	}
 
 	one := filepath.Join(t.TempDir(), "runs")
 	c.Outcomes = nil
-	if _, problem := SetBy(fingerprinted{}, plainSelection(funcsRun{runs: one}, c, root), c, func([]byte) ([]lang.Mutant, error) { return nil, nil }, root, ".", nil, funcs); problem != "" {
+	if _, problem := SetBy(git.Adapter{}, fingerprinted{}, plainSelection(funcsRun{runs: one}, c, root), c, func([]byte) ([]lang.Mutant, error) { return nil, nil }, root, ".", nil, funcs); problem != "" {
 		t.Fatal(problem)
 	}
 	if b, _ := os.ReadFile(one); strings.TrimSpace(string(b)) != "A,B,C,D,U" {

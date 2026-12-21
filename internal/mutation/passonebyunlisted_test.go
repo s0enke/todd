@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -41,7 +42,7 @@ func TestPassOneByChosenTestsAskNoListing(t *testing.T) {
 				problem = "panic: " + r.(string)
 			}
 		}()
-		left, problem = PassOneBy(targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+		left, problem = PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 	}()
 
 	if lines := lineNumbers(left); problem != "" || !slices.Equal(lines, nil) {

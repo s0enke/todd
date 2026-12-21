@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -16,7 +17,7 @@ func TestListedWithoutGitLeavesOutVendor(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php\n")
 
-	if got := listed(root, runner.VendorOf(fixture.Vendoring{})...); !slices.Equal(got, []string{"calc.toy"}) {
+	if got := listed(git.Adapter{}, root, runner.VendorOf(fixture.Vendoring{})...); !slices.Equal(got, []string{"calc.toy"}) {
 		t.Errorf("got %v, want calc.toy alone", got)
 	}
 }

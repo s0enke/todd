@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -27,7 +28,7 @@ func TestConstMutantBySetByMeetsTheTestNamingIt(t *testing.T) {
 	l := golang.Go{}
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
 	s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{})
-	survivors, problem := mutation.SetBy(l, s, c, l.ParseSurvivors, root, "calc", map[string]string{}, nil)
+	survivors, problem := mutation.SetBy(git.Adapter{}, l, s, c, l.ParseSurvivors, root, "calc", map[string]string{}, nil)
 	if problem != "" {
 		t.Fatal(problem)
 	}
@@ -41,7 +42,7 @@ func TestConstMutantBySetByMeetsTheTestNamingIt(t *testing.T) {
 		t.Fatalf("no mutant of MaxListed survives pass one: %v", survivors)
 	}
 
-	left, by, problem := mutation.DetectedBy(l, c, root, map[string]string{}, mutants)
+	left, by, problem := mutation.DetectedBy(git.Adapter{}, l, c, root, map[string]string{}, mutants)
 
 	if problem != "" || len(left) != 0 {
 		t.Fatalf("left %v (%s), want each detected", left, problem)

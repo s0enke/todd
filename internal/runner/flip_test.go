@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -40,12 +41,12 @@ func TestFlipRunsTheAnswer(t *testing.T) {
 	root := t.TempDir()
 	c := ConfigFrom(nil)
 
-	got, err := Flip(flipper{}, c, root, nil)("pkg", map[string][]string{"box": {"Greet"}})
+	got, err := Flip(git.Adapter{}, flipper{}, c, root, nil)("pkg", map[string][]string{"box": {"Greet"}})
 
 	if err != nil || !maps.Equal(got, map[string]bool{"box": true}) {
 		t.Errorf("got %v (%v), want {box:true}", got, err)
 	}
-	if Flip(toy.Toy{}, c, root, nil) != nil {
+	if Flip(git.Adapter{}, toy.Toy{}, c, root, nil) != nil {
 		t.Error("toy has no flip answer, want no flip func")
 	}
 }
@@ -69,7 +70,7 @@ func TestFlipFails(t *testing.T) {
 		"no root":             {flipper{}, filepath.Join(t.TempDir(), "missing")},
 		"command won't start": {flipperbad{}, t.TempDir()},
 	} {
-		if got, err := Flip(run.l, c, run.root, nil)("pkg", map[string][]string{"box": {"Greet"}}); err == nil {
+		if got, err := Flip(git.Adapter{}, run.l, c, run.root, nil)("pkg", map[string][]string{"box": {"Greet"}}); err == nil {
 			t.Errorf("%s: got %v, want an error", name, got)
 		}
 	}

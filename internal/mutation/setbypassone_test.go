@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -22,7 +23,7 @@ func TestSetByPassOnePathWrapper(t *testing.T) {
 	l := resolving{fingerprinted: fingerprinted{}}
 	tool := funcsRun{runs: filepath.Join(t.TempDir(), "runs")}
 
-	if _, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -43,7 +44,7 @@ func TestSetByPassOneRunsTheHelper(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	set, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "B"})
+	set, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "B"})
 
 	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
 		t.Errorf("set %v, problem %q; want the helper's survivor e1", setIDs(set), problem)
@@ -63,7 +64,7 @@ func TestSetByPassOneHelperProblem(t *testing.T) {
 	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	_, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	_, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if !strings.Contains(problem, "exit 3") {
 		t.Errorf("problem %q; want the helper's own failure", problem)
@@ -82,7 +83,7 @@ func TestSetByPassOneOffUsesWrapper(t *testing.T) {
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 	tool := funcsRun{runs: filepath.Join(dir, "runs")}
 
-	_, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	_, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if lines := preambleRunLines(t, c.Metrics); problem != "" || len(lines) == 0 || lines[0]["path"] != "wrapper" {
 		t.Errorf("path %v, problem %q; want wrapper, the helper not run", lines, problem)
@@ -101,12 +102,12 @@ func TestSetByPassOneAllStoredUsesWrapper(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+	c.Outcomes.Start(git.Adapter{}, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := l.Mutation(".", []string{"A"})
 		return append(argv, "pass-one helper fp")
 	}, []byte("e e1\nk k1\n"))
 
-	set, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	set, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	lines := preambleRunLines(t, c.Metrics)
 	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) || len(lines) == 0 || lines[0]["path"] != "wrapper" {
@@ -125,7 +126,7 @@ func TestSetByPassOneGateNeedsPassOne(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute} // PassOne off
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if lines := preambleRunLines(t, c.Metrics); len(lines) == 0 || lines[0]["path"] != "wrapper" {
 		t.Errorf("path %v; want wrapper, PassOne off keeps even a passOner on the wrapper", lines)
@@ -142,7 +143,7 @@ func TestSetByPassOneGateNeedsPassOner(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if lines := preambleRunLines(t, c.Metrics); len(lines) == 0 || lines[0]["path"] != "wrapper" {
 		t.Errorf("path %v; want wrapper, a non-passOner stays on the wrapper with PassOne on", lines)
@@ -158,7 +159,7 @@ func TestSetByPassOneResolvesErrored(t *testing.T) {
 	l := preparingPassOneResolver{base, resolveRun{script: "printf 'u u1\\nk k1\\n' > report"}, "echo 1 > pre"}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	survived, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	survived, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if problem != "" || !slices.Equal(setIDs(survived), []string{"u1"}) {
 		t.Errorf("survived %q, problem %q; want u1, the helper's errored mutant resolved by its rerun", setIDs(survived), problem)
@@ -180,11 +181,11 @@ func TestSetByPassOneStoresTheReport(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 
 	for pass := 0; pass < 2; pass++ { // one package, twice: the second is a store hit
-		if _, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "B"}); problem != "" {
+		if _, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "B"}); problem != "" {
 			t.Fatal(problem)
 		}
 	}
-	if _, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, "sub", nil, []string{"A", "B"}); problem != "" {
+	if _, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, "sub", nil, []string{"A", "B"}); problem != "" {
 		t.Fatal(problem) // a second package: its own key, so its own run
 	}
 
@@ -206,12 +207,12 @@ func TestSetByPassOneKeyHasFingerprint(t *testing.T) {
 	l := fingerprintingPassOne{preparingPassOne{base, resolveRun{script: "exit 3"}}, "fp7"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+	c.Outcomes.Start(git.Adapter{}, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := l.Mutation(".", []string{"A"})
 		return append(argv, "pass-one helper fp7")
 	}, []byte("e e1\nk k1\n"))
 
-	set, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	set, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if problem != "" || !slices.Equal(setIDs(set), []string{"e1"}) {
 		t.Errorf("set %v, problem %q; want e1 from the store, the helper not run", setIDs(set), problem)
@@ -227,7 +228,7 @@ func TestSetByPassOneNonPassOnerUsesWrapper(t *testing.T) {
 	l := resolving{fingerprinted: fingerprinted{}} // not a passOner
 	tool := funcsRun{runs: filepath.Join(t.TempDir(), "runs")}
 
-	_, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	_, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if lines := preambleRunLines(t, c.Metrics); problem != "" || len(lines) == 0 || lines[0]["path"] != "wrapper" {
 		t.Errorf("path %v, problem %q; want wrapper for a non-passOner language", lines, problem)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -38,7 +39,7 @@ func TestPassTwoRunsUnitsOfEmbeddedFiles(t *testing.T) {
 		Unseen:   []string{"calc.toy"},
 	}
 
-	if _, _, problem := DetectedIn(k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
+	if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
 		t.Fatal(problem)
 	}
 

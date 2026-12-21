@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -19,7 +20,7 @@ func TestFullPlansStatementFromDisk(t *testing.T) {
 	unit := lang.Unit{Package: ".", Test: "test_pick", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}}
 	cov := lang.CoverageMap{Units: []lang.Unit{unit}, Packages: map[string]string{".": "."}}
 
-	plans, problem := FullPlans(toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m}, cov)
+	plans, problem := FullPlans(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m}, cov)
 
 	if problem != "" || len(plans) != 1 || len(plans[0].Among) != 1 || plans[0].Among[0].Test != "test_pick" {
 		t.Errorf("plans %+v, problem %q; want test_pick, which ran the if of the else in %s", plans, problem, m.ID)

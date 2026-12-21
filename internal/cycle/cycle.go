@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Base is the tree the cycle's changes are found against (#558): a git
@@ -18,9 +19,10 @@ type Base interface {
 	// File is file, relative to root, as it is at the base; an error if
 	// the base has no such file.
 	File(root, file string) ([]byte, error)
-	// Changed are the files under root that differ from the base or are
-	// new and not ignored, slash-separated and relative to root.
-	Changed(root string) []string
+	// ChangedBy are the files under root that differ from the base or are
+	// new and not ignored, slash-separated and relative to root; v says
+	// which .toddignore lists (#1666).
+	ChangedBy(v vcs.VCS, root string) []string
 }
 
 // Rev is a git tree-ish in root's repository as a base: HEAD, or a
@@ -35,25 +37,25 @@ func (r Rev) File(root, file string) ([]byte, error) {
 	return show.Output()
 }
 
-// Changed are the files git's diff against r names, and the untracked
-// ones it does not ignore, .toddignore's left out (#1082); without git:
-// none; without r: only the new ones.
-func (r Rev) Changed(root string) []string {
-	names, _ := r.Listed(root)
+// ChangedBy are the files git's diff against r names, and the untracked
+// ones it does not ignore, .toddignore's left out by v (#1082, #1666);
+// without git: none; without r: only the new ones.
+func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
+	names, _ := r.Listed(v, root)
 	return names
 }
 
-// Listed is Changed and whether git could list them all.
-func (r Rev) Listed(root string) (names []string, ok bool) {
+// Listed is ChangedBy and whether git could list them all.
+func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
 	names, ok = changedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
-	return NotIgnored(root, names), ok
+	return NotIgnored(vcs, root, names), ok
 }
 
 // NotIgnored drops from names the files root's .toddignore lists (Q78), so a
 // file it excludes is neither a change nor recorded (#1082). It reads the
 // list once.
-func NotIgnored(root string, names []string) []string {
-	ignored := toddignore.Listed(root)
+func NotIgnored(vcs vcs.VCS, root string, names []string) []string {
+	ignored := toddignore.Listed(vcs, root)
 	var kept []string
 	for _, n := range names {
 		if !ignored[n] {
@@ -155,15 +157,15 @@ func CodeClean(l lang.Language, root, base string) bool {
 // ChangedFiles maps each file of this kind that differs from base or is new
 // and not ignored (as on disk; without git: none; without a base: only the
 // new ones) to its content.
-func ChangedFiles(l lang.Language, root, base string, kind lang.Kind) map[string]string {
-	return ChangedSince(l, root, Rev(base), kind)
+func ChangedFiles(vcs vcs.VCS, l lang.Language, root, base string, kind lang.Kind) map[string]string {
+	return ChangedSince(vcs, l, root, Rev(base), kind)
 }
 
 // ChangedSince is ChangedFiles against b: the record of the last green, or
 // a Rev.
-func ChangedSince(l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
+func ChangedSince(vcs vcs.VCS, l lang.Language, root string, b Base, kind lang.Kind) map[string]string {
 	files := map[string]string{}
-	for _, slashed := range b.Changed(root) {
+	for _, slashed := range b.ChangedBy(vcs, root) {
 		name := filepath.FromSlash(slashed)
 		if l.Classify(name) != kind {
 			continue
@@ -178,8 +180,8 @@ func ChangedSince(l lang.Language, root string, b Base, kind lang.Kind) map[stri
 // ChangedProduction maps each production file that differs from b or is
 // new and not ignored (as on disk) to its content, and file to the new
 // content.
-func ChangedProduction(l lang.Language, root string, b Base, file string, content string) map[string]string {
-	files := ChangedSince(l, root, b, lang.Production)
+func ChangedProduction(vcs vcs.VCS, l lang.Language, root string, b Base, file string, content string) map[string]string {
+	files := ChangedSince(vcs, l, root, b, lang.Production)
 	files[filepath.Clean(file)] = content
 	return files
 }

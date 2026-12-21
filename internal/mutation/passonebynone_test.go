@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -27,7 +28,7 @@ func TestPassOneByPassingNoneRunsNone(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{Passing: []lang.UnitID{}})
 
-	left, problem := PassOneBy(targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+	left, problem := PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	_, err := os.Stat(ran)
 	if lines := lineNumbers(left); problem != "" || !os.IsNotExist(err) || !slices.Equal(lines, []int{2}) {

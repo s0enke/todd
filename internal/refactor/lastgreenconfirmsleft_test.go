@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -51,7 +52,7 @@ func TestLastGreenConfirmsLeftUpToFirst(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	got := lastGreenRunBy(toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)
+	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A coverage run reads the kept map nearest the tree, not the latest
@@ -18,13 +19,13 @@ func TestCoverageRunReadsTheNearestMap(t *testing.T) {
 	var asked [][]string
 	l, c := echoUnits{asked: &asked}, LoadConfig()
 	for _, files := range []map[string]string{nil, {"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t:\n}\ntest_sub() {\n\ttrue\n}\n"}} { // the tree, then a denied edit's
-		if _, _, problem := CoverageMap(l, c, root, files); problem != "" {
+		if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, files); problem != "" {
 			t.Fatal(problem)
 		}
 	}
 	asked = nil
 
-	_, _, _, problem := CoverageRun(l, c, root, nil, nil, false)
+	_, _, _, problem := CoverageRun(git.Adapter{}, l, c, root, nil, nil, false)
 
 	if problem != "" || len(asked) > 0 {
 		t.Errorf("asked %v, problem %q; want no run", asked, problem)

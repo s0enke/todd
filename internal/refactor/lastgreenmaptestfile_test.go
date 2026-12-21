@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -38,7 +39,7 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, problem := LastGreenMap(toy.Toy{}, root, base.Of(toy.Toy{}, root))
+	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: only production files must match the record", problem)

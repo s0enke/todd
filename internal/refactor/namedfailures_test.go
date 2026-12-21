@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -27,7 +28,7 @@ func TestNamedResultLogsItsFailures(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 
-	_, _, _ = namedResult(failedNamed{toyScripted{named: toyRed, log: filepath.Join(t.TempDir(), "runs")}}, c, root, []string{"test_add"})
+	_, _, _ = namedResult(git.Adapter{}, failedNamed{toyScripted{named: toyRed, log: filepath.Join(t.TempDir(), "runs")}}, c, root, []string{"test_add"})
 
 	b, err := os.ReadFile(c.Log)
 	if err != nil && !os.IsNotExist(err) {

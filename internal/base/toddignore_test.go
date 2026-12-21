@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -21,7 +22,7 @@ func TestRecordChangedSkipsToddignored(t *testing.T) {
 	root := fixture.Committed(t, tree)
 	r, _ := Next(toy.Toy{}, Record{}, inRecord, Step{Allowed: true, Green: true, Judged: true})
 
-	got := r.Changed(root)
+	got := r.ChangedBy(git.Adapter{}, root)
 
 	slices.Sort(got)
 	if want := []string{"new.toy"}; !slices.Equal(got, want) {
@@ -36,7 +37,7 @@ func TestRecordWriteSkipsToddignored(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{".toddignore": "notes/\n", "calc.toy": add, "notes/old.toy": sub})
 
-	moved(toy.Toy{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
+	moved(git.Adapter{}, toy.Toy{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
 
 	r, ok := Load(root)
 	if _, recorded := r.Files["notes/old.toy"]; !ok || recorded {

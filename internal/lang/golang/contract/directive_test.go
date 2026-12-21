@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -26,7 +27,7 @@ func TestDirectiveStandsForItsVarsUses(t *testing.T) {
 	edit := map[string]string{"greeting.go": "package ledger\n\nimport _ \"embed\"\n\n//go:embed bye.txt\nvar greeting string\n\nfunc Greeting() string { return greeting }\n"}
 	directive := lang.Line{File: "greeting.go", Line: 5}
 
-	got, err := runner.Standing(golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, edit)([]lang.Line{directive})
+	got, err := runner.Standing(git.Adapter{}, golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, edit)([]lang.Line{directive})
 
 	if want := map[lang.Line]lang.Stand{directive: {Lines: []lang.Line{{File: "greeting.go", Line: 8}}}}; err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -20,7 +21,7 @@ func TestDeclarationMutantsNoStandingFailedTest(t *testing.T) {
 	cov := lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true}}}
 	listed := 0
 
-	got, problem := DeclarationMutants(declToy{listed: &listed}, runner.LoadConfig(), root, cov, []string{"."}, ".", []string{"test_add"})
+	got, problem := DeclarationMutants(git.Adapter{}, declToy{listed: &listed}, runner.LoadConfig(), root, cov, []string{"."}, ".", []string{"test_add"})
 
 	if got != nil || problem != "" || listed != 0 {
 		t.Errorf("got %v (%q), listed %d times; want none, not listed", got, problem, listed)

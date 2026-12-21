@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -23,9 +24,11 @@ func TestDirtyRunStored(t *testing.T) {
 		after func(lang.Language, runner.Config, string, map[string]string) (judge.State, string)
 	}{
 		{"State", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-			return State(l, c, root, files, false)
+			return State(git.Adapter{}, l, c, root, files, false)
 		}},
-		{"AfterGreen", AfterGreen},
+		{"AfterGreen", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
+			return AfterGreen(git.Adapter{}, l, c, root, files)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, _ := toyProject(t)

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -64,7 +65,7 @@ func TestChangedTestsSinceJudgesTestFilesForProductionEdit(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceAdd)
 	edit := strings.Replace(sinceCalc, "\techo $(($1 + $2))\n", "\tx=$(($2 + $1))\n\techo $x\n", 1)
 
-	got := ChangedTestsSince(toy.Toy{}, headConfig(), root, "calc.toy", edit)
+	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", edit)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:6") || !strings.Contains(got.Reason, "calc_test.toy") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:6 and calc_test.toy", got)
@@ -79,7 +80,7 @@ func TestChangedTestsSinceRunsNothingWithoutChangedTests(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
+	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil && !os.IsNotExist(err) {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -51,7 +52,7 @@ func TestRunMutantAfterPassingKiller(t *testing.T) {
 	} {
 		p := covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{killer.Package, killer.Test})
 
-		survived, _, problem := runMutant(namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{}))
+		survived, _, problem := runMutant(git.Adapter{}, namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{}))
 
 		if survived != c.survived || problem != "" {
 			t.Errorf("%s: survived %v, problem %q; want %v", c.name, survived, problem, c.survived)

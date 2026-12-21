@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -64,7 +65,7 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 		}
 	}
 	l := converting{}
-	head, err := covcache.Scan(root, l)
+	head, err := covcache.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 	}
 
 	var got []string
-	for _, u := range affectedUnits(l, config(), root, shadow) {
+	for _, u := range affectedUnits(git.Adapter{}, l, config(), root, shadow) {
 		got = append(got, u.Package+" "+u.Test)
 	}
 

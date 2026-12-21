@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -57,7 +58,7 @@ func TestRemovalSoFar(t *testing.T) {
 		"a changed token":   {"b() {\n\techo 5\n\techo 4\n}\n", false, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := removalSoFar(toy.Toy{}, c, root, "b.toy", tc.content, judge.State{Result: lang.Red})
+			got := removalSoFar(git.Adapter{}, toy.Toy{}, c, root, "b.toy", tc.content, judge.State{Result: lang.Red})
 
 			if got.Result != lang.Red || got.Deletion != tc.deletion || !maps.Equal(got.RanDeleted, tc.ran) {
 				t.Errorf("got %+v, want deletion %v, ran %v", got, tc.deletion, tc.ran)

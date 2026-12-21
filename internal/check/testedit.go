@@ -14,26 +14,27 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/weakened"
 )
 
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
-func checkTest(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	if r, ok := base.Load(root); ok && r.Restored(root, file, content) {
+func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	if r, ok := base.Load(root); ok && r.Restored(vcs, root, file, content) {
 		return judge.Allow("code-unchanged") // the last green again: nothing to judge (#957)
 	}
 	refresh := func() {
 		if cycle.CodeClean(l, root, c.Base) {
-			_, _ = result.BeforeOf(l, c, root, nil) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
+			_, _ = result.BeforeOf(vcs, l, c, root, nil) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
 		}
 	}
-	after, problem := result.StateThen(l, c, root, map[string]string{file: content}, false, refresh)
+	after, problem := result.StateThen(vcs, l, c, root, map[string]string{file: content}, false, refresh)
 	var touched []string
 	var candidates, lost []lang.Mutant
 	if after.Result == lang.Red { // a problem leaves no red result
-		touched, candidates, lost, problem = weakened.OfLost(l, c, root, file, content, after)
+		touched, candidates, lost, problem = weakened.OfLost(vcs, l, c, root, file, content, after)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -41,46 +42,46 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 	if len(lost) > 0 {
 		return judge.WeakenedLost(touched, candidates, lost)
 	}
-	after.RemovalTests = endsRemoval(l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
-	if r, ok := base.Load(root); ok {                           // production is the tree's: a test edit does not touch it (#1104)
-		after.ChangedSinceLastGreen = r.Changed(root)   // named on a deny that reads the last green (#1246)
-		after.UpstreamMoved = upstreamMoved(c, root, r) // named beside them (#1254)
-		after.ProdAtLastGreen = base.ProdSame(l, listedOnce{r, after.ChangedSinceLastGreen}, root)
+	after.RemovalTests = endsRemoval(vcs, l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
+	if r, ok := base.Load(root); ok {                                // production is the tree's: a test edit does not touch it (#1104)
+		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1246)
+		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
+		after.ProdAtLastGreen = base.ProdSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 		last, _ := r.File(root, file) // not there at the last green: none
 		old, _ := os.ReadFile(filepath.Join(root, file))
 		after.TestsBackToLastGreen = cycle.BackTo(l, last, old, []byte(content)) // the cycle's own tests taken back (#1147)
 		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content))      // the cycle's own tests changed (#1403)
 	}
-	if o := transition(l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
+	if o := transition(vcs, l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
-	v := refactor.OfGated(l, c, root, file, content, after, func() judge.Verdict {
-		return gate(l, c, root, file, content, cycle.ChangedSince(l, root, base.For(l, root, c), lang.Production), false)
+	v := refactor.OfGated(vcs, l, c, root, file, content, after, func() judge.Verdict {
+		return gate(vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
 	})
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
-		since := base.For(l, root, c)
-		if cov, p := refactor.LastGreenMap(l, root, since); p == "" {
-			return base.RemovalEndedRun(l, c, root, file, content, v, cov, cycle.ChangedSince(l, root, since, lang.Production))
+		since := base.For(vcs, l, root, c)
+		if cov, p := refactor.LastGreenMap(vcs, l, root, since); p == "" {
+			return base.RemovalEndedRun(vcs, l, c, root, file, content, v, cov, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 		}
 	}
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
-		return testEdited(l, c, root, file, content, v)
+		return testEdited(vcs, l, c, root, file, content, v)
 	}
-	kills, problem := added.Of(l, c, root, file, content)
-	return testEdited(l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
+	kills, problem := added.Of(vcs, l, c, root, file, content)
+	return testEdited(vcs, l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
 }
 
 // testEdited is base.TestEdited for v, a test edit's verdict, after the
 // test files changed since the last green are judged when v moves the
 // last green (#1579). Their deny stands in its place, and the last green
 // stays.
-func testEdited(l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
-	if base.TestEditMoves(l, root, file, content, v) {
-		if w := refactor.ChangedTestsSince(l, c, root, file, content); w.Verdict != "allow" {
+func testEdited(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+	if base.TestEditMoves(vcs, l, root, file, content, v) {
+		if w := refactor.ChangedTestsSince(vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
 	}
-	return base.TestEdited(l, root, file, content, v)
+	return base.TestEdited(vcs, l, root, file, content, v)
 }
 
 // upstreamMoved are the files upstream delivered when its base under the
@@ -97,9 +98,9 @@ func upstreamMoved(c runner.Config, root string, r base.Record) []string {
 // inside the tests the removal since the last green broke (#1001): the
 // production files changed since then and the last green's map tell
 // which.
-func endsRemoval(l lang.Language, c runner.Config, root, file, content string) bool {
-	since := base.For(l, root, c) // the last green (Q86), else T0 (#560)
-	ran, _ := removedSince(l, root, since, cycle.ChangedSince(l, root, since, lang.Production))
+func endsRemoval(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
+	since := base.For(vcs, l, root, c) // the last green (Q86), else T0 (#560)
+	ran, _ := removedSince(l, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 	broken := map[string]bool{}
 	for u := range ran {
 		broken[lang.TopTest(u[1])] = true // a subtest breaks its top-level test (#1279)

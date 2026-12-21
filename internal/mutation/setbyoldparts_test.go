@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -26,13 +27,13 @@ func TestSetByOldPartsMissByKey(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	n := runtime.GOMAXPROCS(0)
 	for k := range n {
-		c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+		c.Outcomes.Start(git.Adapter{}, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 			argv, _ := tool.Mutation(".", nil)
 			return append(argv, fmt.Sprintf("part %d/%d", k, n))
 		}, nil) // an old part that ran none
 	}
 
-	survived, problem := SetBy(l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
+	survived, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
 
 	if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "V"}) {
 		t.Errorf("survived %q, problem %q; want A, B, C, V, the old parts not reused", got, problem)

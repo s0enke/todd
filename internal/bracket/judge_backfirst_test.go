@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A call is back only when every path it changed is: one that differs
@@ -20,7 +22,7 @@ func TestJudgeTreeChecksACallWhoseFirstPathDiffers(t *testing.T) {
 	}
 	check := &treeCheck{cause: "over-implemented", reason: "calc.go is untested"}
 
-	got := JudgeTree(edits, last, root, isGo, tree(map[string]string{"a_test.go": "green", "calc.go": "green"}), check.check)
+	got := JudgeTree(git.Adapter{}, edits, last, root, isGo, tree(map[string]string{"a_test.go": "green", "calc.go": "green"}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 1 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want the check's put-back: calc.go differs from the last green", got, len(check.calls))

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -34,7 +35,7 @@ func TestScanLeavesOutVendor(t *testing.T) {
 			}
 			_ = os.WriteFile(filepath.Join(root, "vendor", "bin", "codecept"), []byte("x"), 0o644) // only into the dir
 
-			got, err := Scan(root, vendoredToy{})
+			got, err := Scan(git.Adapter{}, root, vendoredToy{})
 
 			if err != nil {
 				t.Fatal(err)

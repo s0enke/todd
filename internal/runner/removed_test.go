@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -15,7 +16,7 @@ import (
 func TestShadowWithRemoved(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "wrong_test.toy": "test_wrong() {\n\tfalse\n}\n"})
 
-	shadow, problem := ShadowWith(root, map[string]string{"wrong_test.toy": Removed})
+	shadow, problem := ShadowWith(git.Adapter{}, root, map[string]string{"wrong_test.toy": Removed})
 	defer func() { _ = os.RemoveAll(shadow) }()
 
 	if _, err := os.Lstat(filepath.Join(shadow, "wrong_test.toy")); problem != "" || !os.IsNotExist(err) {
@@ -35,7 +36,7 @@ func TestUnitsResultRemoved(t *testing.T) {
 	c := LoadConfig()
 	c.TestTimeout = time.Minute
 
-	r, results, problem := UnitsResult(toy.Toy{}, c, root, map[string]string{"wrong_test.toy": Removed}, nil)
+	r, results, problem := UnitsResult(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"wrong_test.toy": Removed}, nil)
 
 	if _, ran := results[lang.UnitID{".", "test_wrong"}]; r != lang.Green || ran || !results[lang.UnitID{".", "test_gone"}] || problem != "" {
 		t.Errorf("got %v, units %v, problem %q; want green, test_gone passed, no test_wrong", r, results, problem)

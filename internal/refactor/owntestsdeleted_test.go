@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -43,7 +44,7 @@ func TestOwnTestsFailedTestDeletedBeside(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := ownTestsFailed(deletedToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := ownTestsFailed(git.Adapter{}, deletedToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if got.Verdict.Cause != "test-passes" {
 		t.Errorf("got %+v, want test-passes", got)
@@ -83,7 +84,7 @@ func TestOwnTestsFailedOtherTestBreaksTheRunBefore(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := ownTestsFailed(goneToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := ownTestsFailed(git.Adapter{}, goneToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if got.Verdict.Cause != "test-passes" {
 		t.Errorf("got %+v, want test-passes", got)

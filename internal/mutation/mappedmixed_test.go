@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -57,8 +58,8 @@ func TestMappedPackageOfLeavesOutAFunctionWithAVerdictAndAnUnsureMutant(t *testi
 			report := []byte(full["add"] + "killed calc.toy 5 \tx=$(($1 * $2))\n" + kind + " calc.toy 6 \techo $x\n")
 			funcs := []string{"add", "mul"}
 
-			mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, mixedRun(l, full, &runs, report, "cut off"))
-			left, _ := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, mixedRun(l, full, &runs, nil, ""))
+			mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, mixedRun(l, full, &runs, report, "cut off"))
+			left, _ := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, mixedRun(l, full, &runs, nil, ""))
 
 			var lines []int
 			for _, m := range left {

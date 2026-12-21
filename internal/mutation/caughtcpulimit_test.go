@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -29,7 +30,7 @@ func TestCaughtPassOneCPULimit(t *testing.T) {
 		l := newCaughtPassOne("printf 'k m1\\ns m2\\n' > report")
 		of := func(m lang.Mutant) []lang.Unit { return tc.units[m.ID] }
 
-		Caught(l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, of)
+		Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, of)
 
 		if len(*l.runs) != 1 || (*l.runs)[0].CPULimit != tc.want {
 			t.Errorf("%s: runs %+v; want one at CPU limit %s", tc.name, *l.runs, tc.want)

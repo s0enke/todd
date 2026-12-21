@@ -13,11 +13,13 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // lastGreenRun is how a last green judgment runs pass one: none says
@@ -40,9 +42,9 @@ type lastGreenRun interface {
 // after the edit: a broken test fails on every mutant, so it would seem to
 // detect them all. A run where no unit passes: none detects a mutant of
 // the code the deleted tests ran.
-func lastGreenRunBy(l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
-	since := base.For(l, root, c)
-	cov, problem := LastGreenMap(l, root, since)
+func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
+	since := base.For(vcs, l, root, c)
+	cov, problem := LastGreenMap(vcs, l, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -56,23 +58,23 @@ func lastGreenRunBy(l lang.Language, c runner.Config, root, file, content string
 		old, _ = os.ReadFile(filepath.Join(root, file))
 	}
 	was := func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-		return atLastGreen(l, c, root, sources, missed, keep)
+		return atLastGreen(vcs, l, c, root, sources, missed, keep)
 	}
 	confirm := func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string) {
-		return confirmedAtLastGreen(l, c, root, sources, lost, keep)
+		return confirmedAtLastGreen(vcs, l, c, root, sources, lost, keep)
 	}
-	return otherTestsSince(l, mutator, c, root, file, content, since, cov, was, lostSince(l, mutator, c, root, file, old, content, cov, was, confirm), confirm)
+	return otherTestsSince(vcs, l, mutator, c, root, file, content, since, cov, was, lostSince(vcs, l, mutator, c, root, file, old, content, cov, was, confirm), confirm)
 }
 
 // otherTestsSince is v, the verdict on the edit of file to content,
 // unless it allows and a test file other than file changed since the last
 // green, judged as an edit from it to disk on the tree with the edit, is
 // denied: amber steps were not judged (#1192).
-func otherTestsSince(l lang.Language, mutator lastGreenRun, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), v judge.Verdict, confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
+func otherTestsSince(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runner.Config, root, file, content string, since cycle.Base, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), v judge.Verdict, confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
 	if v.Verdict != "allow" {
 		return v
 	}
-	for _, f := range since.Changed(root) {
+	for _, f := range since.ChangedBy(vcs, root) {
 		if f == filepath.ToSlash(file) || l.Classify(f) != lang.Test {
 			continue
 		}
@@ -86,7 +88,7 @@ func otherTestsSince(l lang.Language, mutator lastGreenRun, c runner.Config, roo
 			named, _ := l.Tests(old)
 			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
 		}
-		if w := lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm); w.Verdict != "allow" {
+		if w := lostSinceOf(vcs, l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm); w.Verdict != "allow" {
 			return w
 		}
 	}
@@ -97,15 +99,15 @@ func otherTestsSince(l lang.Language, mutator lastGreenRun, c runner.Config, roo
 // the last green: a mutant of a line the edited tests ran there that the
 // tests after it miss, in its package and then in all (pass two), is lost
 // if was says the edited tests detect it there (Q125, #1267).
-func lostSince(l lang.Language, mutator lastGreenRun, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
+func lostSince(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
 	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
-	return lostSinceOf(l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm)
+	return lostSinceOf(vcs, l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm)
 }
 
 // lostSinceOf is lostSince of the tests of pkg (nil: all of pkg's; empty:
 // none, #1158), on the tree with edited set. was runs only the units of
 // those tests at the last green, which keep keeps (Q125, #1267).
-func lostSinceOf(l lang.Language, mutator lastGreenRun, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
+func lostSinceOf(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
 	targets, sources := testedit.RanTargetsIn(l, root, cov, pkg, tests, edited) // cov is of the tree with edited set
 	if mutator.none(targets) && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
@@ -131,7 +133,7 @@ func lostSinceOf(l lang.Language, mutator lastGreenRun, c runner.Config, root st
 		c.LogLine("lost since held", "missed", len(missed), "held", held) // the ones pass two runs on (#1277)
 		return at, problem
 	}, func(missed []lang.Mutant) ([]lang.Mutant, string) {
-		return passTwo(l, c, root, after, missed)
+		return passTwo(vcs, l, c, root, after, missed)
 	}, func(lost []lang.Mutant) ([]lang.Mutant, string) {
 		return confirm(sources, lost, editedBy(pkg, tests))
 	})
@@ -140,8 +142,8 @@ func lostSinceOf(l lang.Language, mutator lastGreenRun, c runner.Config, root st
 // passTwo keeps the mutants of missed that no test passing on the tree
 // after the edit (after set) detects either (#1028), as mutation.PassTwo
 // does but for the failing ones: a broken test fails on every mutant.
-func passTwo(l lang.Language, c runner.Config, root string, after map[string]string, missed []lang.Mutant) ([]lang.Mutant, string) {
-	now, _ := runner.UnitsMap(l, c, root, after) // none: no unit, so all are left for the last green
+func passTwo(vcs vcs.VCS, l lang.Language, c runner.Config, root string, after map[string]string, missed []lang.Mutant) ([]lang.Mutant, string) {
+	now, _ := runner.UnitsMap(vcs, l, c, root, after) // none: no unit, so all are left for the last green
 	var passing []lang.Unit
 	for _, u := range now.Units {
 		if !u.Failed {
@@ -149,7 +151,7 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 		}
 	}
 	now.Units = passing
-	left, _, problem := mutation.DetectedIn(l, c, root, after, missed, now)
+	left, _, problem := mutation.DetectedIn(vcs, l, c, root, after, missed, now)
 	return left, problem
 }
 
@@ -161,15 +163,15 @@ func passTwo(l lang.Language, c runner.Config, root string, after map[string]str
 // through pass one by the last green map's packages (#1148). A kill there
 // counts only once a run alone repeats it (Q89), which
 // confirmedAtLastGreen runs on what pass two leaves (#1504).
-func atLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-	return atLastGreenOf(l, c, root, sources, missed, keptBack(l), keep)
+func atLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
+	return atLastGreenOf(vcs, l, c, root, sources, missed, keptBack(l), keep)
 }
 
 // confirmedAtLastGreen is the first mutant of lost, as atLastGreen moves
 // it back, whose kill at the last green a run alone repeats (Q89), or none:
 // one standing loss denies, so the rest never run (#549, #1504).
-func confirmedAtLastGreen(l lang.Language, c runner.Config, root string, sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string) {
-	return confirmedAtLastGreenOf(l, c, root, sources, lost, keptBack(l), keep)
+func confirmedAtLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string) {
+	return confirmedAtLastGreenOf(vcs, l, c, root, sources, lost, keptBack(l), keep)
 }
 
 // keptBack moves a mutant of a file now back to the file at the last green
@@ -184,12 +186,12 @@ func keptBack(l lang.Language) func(mu lang.Mutant, old, now []byte) (lang.Mutan
 
 // atLastGreenOf is atLastGreen with move, which moves a mutant of a
 // file now back to the file at the last green (old).
-func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
+func atLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 	first := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 		return passingAtFirstBy(runner.UnitsRun, kept, l, c, tree, moved, from, units)
 	}
-	return atLastGreenBy(l, c, root, sources, missed, move, keep, first, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		return mutation.Caught(l, c, packages, tree, nil, moved, of)
+	return atLastGreenBy(vcs, l, c, root, sources, missed, move, keep, first, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		return mutation.Caught(vcs, l, c, packages, tree, nil, moved, of)
 	})
 }
 
@@ -198,12 +200,12 @@ func atLastGreenOf(l lang.Language, c runner.Config, root string, sources map[st
 // it runs only when pass two leaves a mutant. Each unit runs plainly on
 // the copy first; one that passed while mapped and fails there is a
 // problem that names the files the copy kept as on disk (#1589).
-func confirmedAtLastGreenOf(l lang.Language, c runner.Config, root string, sources map[string]string, lost []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) ([]lang.Mutant, string) {
+func confirmedAtLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, lost []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) ([]lang.Mutant, string) {
 	every := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 		return passingAtKeptBy(runner.UnitsRun, kept, l, c, tree, moved, from, units)
 	}
-	was, problem := atLastGreenBy(l, c, root, sources, lost, move, keep, every, func(tree string, _ map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
-		confirmed, problem := mutation.ConfirmLost(l, c, tree, nil, moved, of)
+	was, problem := atLastGreenBy(vcs, l, c, root, sources, lost, move, keep, every, func(tree string, _ map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
+		confirmed, problem := mutation.ConfirmLost(vcs, l, c, tree, nil, moved, of)
 		out := make([]bool, len(moved))
 		for i, m := range moved {
 			out[i] = slices.Contains(confirmed, m)
@@ -224,8 +226,8 @@ func confirmedAtLastGreenOf(l lang.Language, c runner.Config, root string, sourc
 // given the changed files the copy kept as on disk (base.TreeKept), and
 // run, which tells for each mutant of moved, of tree, whether its units
 // (of) detect it there.
-func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool, passing func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string), run func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
-	since := base.For(l, root, c)
+func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool, passing func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string), run func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
+	since := base.For(vcs, l, root, c)
 	m, _ := base.Map(root) // LastGreenMap had it
 	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
@@ -249,7 +251,7 @@ func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[st
 	if len(moved) > 0 {
 		var tree string
 		var kept []string
-		tree, kept, problem = base.TreeKept(root, since)
+		tree, kept, problem = base.TreeKept(vcs, root, since)
 		defer func() { _ = os.RemoveAll(tree) }()
 		of := func(m lang.Mutant) []lang.Unit { return units[m] }
 		if problem == "" {
@@ -368,12 +370,12 @@ func (r selectionRun) none(map[string]cycle.Target) bool {
 }
 
 func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return mutation.PassOneMappedBy(targets, l, r.s, c, root, after, keep)
+	return mutation.PassOneMappedBy(git.Adapter{}, targets, l, r.s, c, root, after, keep)
 }
 
 // LastGreenMap is the last green's map moved to the tree as it is (#1026),
 // through each production file changed since, which must only delete.
-func LastGreenMap(l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
+func LastGreenMap(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
 	m, ok := base.Map(root)
 	k, keeper := l.(lang.Keeper)
 	if !ok || !keeper {
@@ -402,7 +404,7 @@ func LastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 	// A test file may be of another version, but none of its tests whose
 	// units the judgement reads (#1315): those that ran a production file
 	// changed since the last green (#1382).
-	changed := cycle.ChangedSince(l, root, since, lang.Production)
+	changed := cycle.ChangedSince(vcs, l, root, since, lang.Production)
 	read := readTests(m, changed)
 	for _, f := range slices.Sorted(maps.Keys(m.Tree.Files)) {
 		was, _ := since.File(root, f)

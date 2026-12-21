@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -60,7 +61,7 @@ func TestCoverageRunRunsGivenUnits(t *testing.T) {
 			})
 			var asked [][]string
 			l, c := echoUnits{asked: &asked}, LoadConfig()
-			if _, _, problem := CoverageMap(l, c, root, nil); !tc.fresh && problem != "" { // the map: nothing stale after it
+			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); !tc.fresh && problem != "" { // the map: nothing stale after it
 				t.Fatal(problem)
 			}
 			if tc.fresh {
@@ -68,7 +69,7 @@ func TestCoverageRunRunsGivenUnits(t *testing.T) {
 			}
 			asked = nil
 
-			m, ran, timedOut, problem := CoverageRun(l, c, root, nil, tc.units, tc.every)
+			m, ran, timedOut, problem := CoverageRun(git.Adapter{}, l, c, root, nil, tc.units, tc.every)
 
 			var names []string
 			for _, u := range ran {

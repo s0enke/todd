@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -53,7 +54,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 		return selectionRun{mutation.NewSelection(golang.Go{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(golang.Go{}, c, root, "new_test.go", after, none)
+	got := lastGreenRunBy(git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

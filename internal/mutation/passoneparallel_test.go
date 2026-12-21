@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/outcomes"
@@ -66,7 +67,7 @@ func TestPassOneMappedRunsTwoPackagesAtOnce(t *testing.T) {
 	}
 
 	_, slots := slotsOf(parallelResolver{}, runner.Config{})
-	left, problem := passOneMappedIn(targets, parallelResolver{}, slots, runner.Config{}, t.TempDir(), nil, r)
+	left, problem := passOneMappedIn(git.Adapter{}, targets, parallelResolver{}, slots, runner.Config{}, t.TempDir(), nil, r)
 
 	if problem != "" {
 		t.Fatal(problem)

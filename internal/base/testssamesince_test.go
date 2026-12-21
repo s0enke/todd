@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -24,7 +25,7 @@ func TestTestsSameAtHEAD(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 			fixture.WriteFile(t, filepath.Join(root, tc.file), tc.content)
 
-			if got := TestsSame(toy.Toy{}, Since(root, "HEAD"), root); got != tc.want {
+			if got := TestsSame(git.Adapter{}, toy.Toy{}, Since(root, "HEAD"), root); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

@@ -15,19 +15,20 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
-func checkEdit(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
-	raw := l.Classify(file)                   // the adapter's own kind, before #629 reclassification
-	l = classified(l, c, root, file, content) // a testing helper's code is test code (#629)
+	raw := l.Classify(file)                        // the adapter's own kind, before #629 reclassification
+	l = classified(vcs, l, c, root, file, content) // a testing helper's code is test code (#629)
 	kind := l.Classify(file)
 	if kind == lang.Other {
 		if filepath.Clean(file) == ".toddignore" {
-			return toddignored(l, root, content)
+			return toddignored(vcs, l, root, content)
 		}
 		return judge.Allow("other")
 	}
@@ -43,15 +44,15 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		// names (#1052) or a method the flip analysis proves adds no interface
 		// (#1054) runs nothing. A test package (#629, raw Production reclassified)
 		// is imported from other dirs, so it keeps the judged path.
-		if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(l, c, root, file, content)) {
+		if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(vcs, l, c, root, file, content)) {
 			return judge.Allow("unused-addition")
 		}
-		if raw == lang.Test && testNotBuilt(l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
+		if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
 			return judge.Allow("test-not-built")
 		}
-		return checkTest(l, c, root, file, content)
+		return checkTest(vcs, l, c, root, file, content)
 	}
-	before, problem := result.BeforeOf(l, c, root, map[string]string{file: content})
+	before, problem := result.BeforeOf(vcs, l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -59,7 +60,7 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		return o.Verdict
 	}
 	if before.Result == lang.Green { // one run for the verdict and the map (Q91, #548)
-		after, problem := result.AfterGreen(l, c, root, map[string]string{file: content})
+		after, problem := result.AfterGreen(vcs, l, c, root, map[string]string{file: content})
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
@@ -67,11 +68,11 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 		// the lines the edit deletes. A new file has none to delete.
 		m, _ := base.Map(root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		v := judgeAfter(before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		v := judgeAfter(vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 		base.Checked(root) // a green tree ends the skip base (#606)
-		return sinceSkipBase(l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
+		return sinceSkipBase(vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
 	}
-	return checkRed(l, c, root, file, content, before)
+	return checkRed(vcs, l, c, root, file, content, before)
 }
 
 // toddignored guards an edit to .toddignore. Since #1082 the base honors it,
@@ -79,9 +80,9 @@ func checkEdit(l lang.Language, c runner.Config, root, file, content string) jud
 // that file from the guard: no coverage, no mutants, allowed unjudged (#1085).
 // Such an edit is denied; unlisting a file, or listing only non-code, stays an
 // allowed other edit.
-func toddignored(l lang.Language, root, content string) judge.Verdict {
-	was := toddignore.Listed(root)
-	for _, f := range slices.Sorted(maps.Keys(toddignore.Lists(root, content))) {
+func toddignored(vcs vcs.VCS, l lang.Language, root, content string) judge.Verdict {
+	was := toddignore.Listed(vcs, root)
+	for _, f := range slices.Sorted(maps.Keys(toddignore.Lists(vcs, root, content))) {
 		if !was[f] && l.Classify(filepath.FromSlash(f)) != lang.Other {
 			return judge.Denied("toddignore-hides-code", ".toddignore would newly hide "+f+" from the guard, a production or test file (#1082): keep code out of .toddignore")
 		}
@@ -109,8 +110,8 @@ func toddignoreHides(root, file string) bool {
 // proves gain no interface; a language without the analysis folds nothing. An
 // analysis that cannot run leaves the types out of noflip, which FlipUnused
 // treats as flips, the fail-safe (#1054).
-func flipUnused(l lang.Language, c runner.Config, root, file, content string) bool {
-	flip := runner.Flip(l, c, root, map[string]string{file: content})
+func flipUnused(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
+	flip := runner.Flip(vcs, l, c, root, map[string]string{file: content})
 	if flip == nil {
 		return false
 	}

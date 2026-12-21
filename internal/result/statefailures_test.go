@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -44,7 +45,7 @@ func TestStateLogsTheDirtyRunsFailures(t *testing.T) {
 	c := config()
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 
-	_, _ = State(failedDirty{toyCanned{dirty: toyRed, all: toyGreen, log: log}}, c, root, map[string]string{"calc.toy": toySub}, false)
+	_, _ = State(git.Adapter{}, failedDirty{toyCanned{dirty: toyRed, all: toyGreen, log: log}}, c, root, map[string]string{"calc.toy": toySub}, false)
 
 	if got := failingOutputs(t, c.Log); len(got) != 1 || got[0] != toyRed {
 		t.Errorf("failing test outputs %q, want the dirty run's %q once", got, toyRed)

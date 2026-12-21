@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -25,7 +26,7 @@ func TestSurvivorsByGivesPassOnesProblem(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	left, problem := SurvivorsBy(l, NewSelection(l, c, root, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool { return true })
+	left, problem := SurvivorsBy(git.Adapter{}, l, NewSelection(l, c, root, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool { return true })
 
 	if problem == "" || left != nil {
 		t.Errorf("survivors %v, problem %q; want pass one's problem", left, problem)

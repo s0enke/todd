@@ -7,9 +7,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 )
 
-// Rev.Changed drops the files .toddignore lists, so one it excludes is no
+// Rev.ChangedBy drops the files .toddignore lists, so one it excludes is no
 // change even without a record (#1082): the base is then a Rev, and an
 // untracked toddignored file would otherwise count as new. git's own
 // --exclude-standard follows .gitignore, not .toddignore.
@@ -25,7 +26,7 @@ func TestRevChangedDropsToddignored(t *testing.T) {
 		}
 	}
 
-	got := Rev("HEAD").Changed(root)
+	got := Rev("HEAD").ChangedBy(git.Adapter{}, root)
 
 	slices.Sort(got)
 	if want := []string{"new.toy"}; !slices.Equal(got, want) {

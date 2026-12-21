@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -22,7 +23,7 @@ func TestAtBaseKeysANoContentFileAsOnDisk(t *testing.T) {
 	root := fixture.Committed(t, files)
 	files["a.txt"] = "0\n" // the last green's, not HEAD's
 	recordTree(t, root, files)
-	since := base.Of(toy.Toy{}, root)
+	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	var names [][]string
 	l := atBaseNames{namesStored{namesSeen{names: &names}}}
 	c := config()
@@ -31,7 +32,7 @@ func TestAtBaseKeysANoContentFileAsOnDisk(t *testing.T) {
 	for _, content := range []string{"2\n", "3\n"} {
 		fixture.WriteFile(t, filepath.Join(root, "a.txt"), content)
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // each check scans the tree anew
-		if _, problem := atBase(l, c, root, since)(units); problem != "" {
+		if _, problem := atBase(git.Adapter{}, l, c, root, since)(units); problem != "" {
 			t.Fatal(problem)
 		}
 	}

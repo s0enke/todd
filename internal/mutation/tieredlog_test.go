@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -35,7 +36,7 @@ func TestRunMutantLogsTiers(t *testing.T) {
 		cfg.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 		p := covcache.PlanAgainst(c.units, lang.UnitID{})
 
-		runMutant(k, cfg, root, files, m, p, p)
+		runMutant(git.Adapter{}, k, cfg, root, files, m, p, p)
 
 		var got []map[string]any
 		for _, l := range metricsNamed(t, cfg.Metrics, "pass 2 tiers") {

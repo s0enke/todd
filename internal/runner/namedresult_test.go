@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -58,14 +59,14 @@ func TestNamedResultTakesStoredResults(t *testing.T) {
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-			if _, _, problem := NamedResult(k, c, root, nil, tc.first); problem != "" {
+			if _, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, tc.first); problem != "" {
 				t.Fatal(problem)
 			}
 			before := askedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			r, _, problem := NamedResult(k, c, root, nil, tc.second)
+			r, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, tc.second)
 
 			asked := askedLines(t, k.asked)[len(before):]
 			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" })
@@ -85,7 +86,7 @@ func TestNamedResultTimeoutAndStartFailure(t *testing.T) {
 	k := askedNamed{asked: filepath.Join(t.TempDir(), "asked")}
 	c := LoadConfig()
 	c.TestTimeout = time.Second
-	r, cause, problem := NamedResult(k, c, root, nil, []string{"slow_a"})
+	r, cause, problem := NamedResult(git.Adapter{}, k, c, root, nil, []string{"slow_a"})
 	if r != lang.Amber || cause != "timeout" || problem != "" {
 		t.Errorf("timeout: got %v %q (problem %q), want amber timeout", r, cause, problem)
 	}
@@ -94,12 +95,12 @@ func TestNamedResultTimeoutAndStartFailure(t *testing.T) {
 	close(done)
 	cancelled := LoadConfig()
 	cancelled.Done = done
-	if _, _, problem = NamedResult(k, cancelled, root, nil, []string{"a"}); problem == "" {
+	if _, _, problem = NamedResult(git.Adapter{}, k, cancelled, root, nil, []string{"a"}); problem == "" {
 		t.Error("a run stopped before it started: want a problem")
 	}
 
 	missing := filepath.Join(t.TempDir(), "gone")
-	if _, _, problem = NamedResult(k, LoadConfig(), missing, nil, []string{"a"}); problem == "" {
+	if _, _, problem = NamedResult(git.Adapter{}, k, LoadConfig(), missing, nil, []string{"a"}); problem == "" {
 		t.Error("a root that cannot be copied: want a problem")
 	}
 }
@@ -112,7 +113,7 @@ func TestNamedResultLogsItsFailures(t *testing.T) {
 	c := LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	if _, _, problem := NamedResult(k, c, root, nil, []string{"stop_a"}); problem != "" {
+	if _, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, []string{"stop_a"}); problem != "" {
 		t.Fatal(problem)
 	}
 

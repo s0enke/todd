@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -43,7 +44,7 @@ func TestReportProblems(t *testing.T) {
 				t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 			}
 
-			_, problem := Report(toy.Toy{}, reportAt{argv: tc.argv, report: tc.report}, c, root, ".", nil, nil)
+			_, problem := Report(git.Adapter{}, toy.Toy{}, reportAt{argv: tc.argv, report: tc.report}, c, root, ".", nil, nil)
 
 			if !strings.Contains(problem, tc.want) {
 				t.Errorf("problem %q, want %q", problem, tc.want)

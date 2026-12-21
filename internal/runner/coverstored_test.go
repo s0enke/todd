@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -24,7 +25,7 @@ func TestCoverageRunStoresItsResults(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	if _, _, _, problem := CoverageRun(k, c, root, nil, nil, true); problem != "" {
+	if _, _, _, problem := CoverageRun(git.Adapter{}, k, c, root, nil, nil, true); problem != "" {
 		t.Fatal(problem)
 	}
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check

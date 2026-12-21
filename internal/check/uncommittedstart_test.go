@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -49,7 +50,7 @@ func TestUncommittedStartCleanPanicUnseen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := Check(toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
+		got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
 		says := step.After
 		if step.Says != "" {
 			says = step.Says

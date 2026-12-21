@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -94,7 +95,7 @@ func TestLastGreen(t *testing.T) {
 				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov})}
 			}
 
-			got := lastGreenRunBy(tc.l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
+			got := lastGreenRunBy(git.Adapter{}, tc.l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

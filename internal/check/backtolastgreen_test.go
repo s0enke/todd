@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -41,7 +42,7 @@ func TestCheckTestBackToLastGreen(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub) // the cycle's production
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tc.red)
 
-			got := checkTest(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", tc.edit)
+			got := checkTest(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", tc.edit)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %s %q (reason %q), want %s %s", got.Verdict, got.Cause, got.Reason, tc.verdict, tc.cause)

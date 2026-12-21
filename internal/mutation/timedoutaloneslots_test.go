@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -42,7 +43,7 @@ func TestTimedOutAloneWaitsForTheOtherPackages(t *testing.T) {
 	}
 	done := make(chan string)
 	go func() {
-		_, problem := timedOutAlone(l, l, c, root, ".", nil, nil, lang.PassOneRun{}, []lang.Mutant{{ID: "t1"}})
+		_, problem := timedOutAlone(git.Adapter{}, l, l, c, root, ".", nil, nil, lang.PassOneRun{}, []lang.Mutant{{ID: "t1"}})
 		done <- problem
 	}()
 

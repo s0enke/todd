@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -56,7 +57,7 @@ func TestLastGreenAsksOnlyEditedTests(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_idle"}}})}
 	}
 
-	got := lastGreenRunBy(toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle)
+	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow: the edited test_idle detected nothing at the last green", got)

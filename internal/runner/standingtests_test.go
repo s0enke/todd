@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -25,7 +26,7 @@ func (testsAnswer) ParseStanding(stdout []byte) (map[lang.Line]lang.Stand, error
 func TestStandingGivesTheTests(t *testing.T) {
 	t.Parallel()
 
-	got, err := Standing(testsAnswer{}, ConfigFrom(nil), t.TempDir(), nil)([]lang.Line{{File: "decl.toy", Line: 3}})
+	got, err := Standing(git.Adapter{}, testsAnswer{}, ConfigFrom(nil), t.TempDir(), nil)([]lang.Line{{File: "decl.toy", Line: 3}})
 
 	want := []lang.Unit{{Package: "p", Test: "TestProvided"}}
 	if err != nil || !slices.EqualFunc(got[lang.Line{File: "asked"}].Tests, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {

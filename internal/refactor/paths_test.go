@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -35,7 +36,7 @@ func TestPackageTests(t *testing.T) {
 func TestNamedResult(t *testing.T) {
 	t.Parallel()
 	log := filepath.Join(t.TempDir(), "runs")
-	if _, _, problem := namedResult(toyScripted{named: toyGreen, log: log}, runner.LoadConfig(), filepath.Join(t.TempDir(), "missing"), []string{"test_add"}); problem == "" {
+	if _, _, problem := namedResult(git.Adapter{}, toyScripted{named: toyGreen, log: log}, runner.LoadConfig(), filepath.Join(t.TempDir(), "missing"), []string{"test_add"}); problem == "" {
 		t.Error("no shadow copy: want a problem")
 	}
 	if _, err := os.Stat(log); err == nil {
@@ -45,7 +46,7 @@ func TestNamedResult(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Until = 100*time.Millisecond, time.Now().Add(time.Second) // the deadline cuts the watchdog's grace
 
-	r, cause, problem := namedResult(toyScripted{namedHangs: true, log: log}, c, root, []string{"test_add"})
+	r, cause, problem := namedResult(git.Adapter{}, toyScripted{namedHangs: true, log: log}, c, root, []string{"test_add"})
 
 	if r != lang.Amber || cause != "timeout" || problem != "" {
 		t.Errorf("got %v %q, problem %q; want amber timeout", r, cause, problem)

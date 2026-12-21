@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -23,7 +24,7 @@ func TestNamedUnits(t *testing.T) {
 	want := map[lang.UnitID]bool{{".", "a"}: true, {".", "stop_b"}: false}
 	for _, run := range []string{"run", "stored"} {
 		c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-		r, _, units, problem := NamedUnits(k, c, root, nil, []string{"a", "stop_b"})
+		r, _, units, problem := NamedUnits(git.Adapter{}, k, c, root, nil, []string{"a", "stop_b"})
 		if problem != "" || r != lang.Red || !maps.Equal(units, want) {
 			t.Errorf("%s: got %v %v (problem %q), want red %v", run, r, units, problem, want)
 		}

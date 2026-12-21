@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -30,7 +31,7 @@ func TestSetByResolvesUnconfirmed(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, Cache: t.TempDir()}
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		survived, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil)
+		survived, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil)
 		if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"e1", "slow"}) {
 			t.Errorf("check %d: survived %q, problem %q; want e1 and slow", check, got, problem)
 		}
@@ -48,7 +49,7 @@ func TestSetByResolvesUnconfirmed(t *testing.T) {
 		tool := resolveRun{script: fmt.Sprintf("printf '%s' > report", strings.ReplaceAll(tc.report, "\n", "\\n"))}
 		c := runner.Config{MutationTimeout: time.Minute}
 
-		_, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil)
+		_, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil)
 
 		if problem != tc.want {
 			t.Errorf("%s: problem %q, want %q", tc.name, problem, tc.want)

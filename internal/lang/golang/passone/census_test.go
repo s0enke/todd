@@ -28,6 +28,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -100,7 +101,7 @@ func TestCensus(t *testing.T) {
 	perPkg := map[string]pc{}
 
 	for _, pkg := range pkgs {
-		listing, problem := mutation.List(golang.Go{}, cfg, root, nil, pkg, nil)
+		listing, problem := mutation.List(git.Adapter{}, golang.Go{}, cfg, root, nil, pkg, nil)
 		if problem != "" {
 			fmt.Printf("SKIP %-45s %s\n", pkg, firstLine(problem))
 			continue

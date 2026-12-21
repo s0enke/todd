@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -20,7 +21,7 @@ func TestCheckAppendsMetricsLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	Check(nil, c, t.TempDir(), "calc.go", "")
+	Check(git.Adapter{}, nil, c, t.TempDir(), "calc.go", "")
 
 	data, _ := os.ReadFile(path)
 	var rec struct {
@@ -37,7 +38,7 @@ func TestCheckAppendsMetricsLine(t *testing.T) {
 func TestCheckAppendsToLogFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "log.jsonl")
 
-	Check(nil, runner.ConfigFrom(nil).LogTo(path), t.TempDir(), "calc.go", "")
+	Check(git.Adapter{}, nil, runner.ConfigFrom(nil).LogTo(path), t.TempDir(), "calc.go", "")
 
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), `"msg":"check","file":"calc.go","verdict":"deny","cause":"todd-error"`) {
@@ -50,7 +51,7 @@ func TestCheckTreeAppendsMetricsLine(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_METRICS=" + path})
 
-	CheckTree(nil, c, t.TempDir(), "HEAD")
+	CheckTree(git.Adapter{}, nil, c, t.TempDir(), "HEAD")
 
 	data, _ := os.ReadFile(path)
 	var rec struct {
@@ -67,7 +68,7 @@ func TestCheckTreeAppendsMetricsLine(t *testing.T) {
 func TestBadDeadlineDenied(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_DEADLINE=soon"})
 
-	v := Check(toy.Toy{}, c, t.TempDir(), "notes.txt", "")
+	v := Check(git.Adapter{}, toy.Toy{}, c, t.TempDir(), "notes.txt", "")
 
 	_, bad := time.ParseDuration("soon")
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "TODD_DEADLINE") || !strings.Contains(v.Reason, bad.Error()) {
@@ -81,7 +82,7 @@ func TestBadTimeoutsDenied(t *testing.T) {
 	for _, name := range []string{"TODD_TEST_TIMEOUT", "TODD_MUTATION_TIMEOUT"} {
 		c := runner.ConfigFrom([]string{name + "=soon"})
 
-		v := Check(toy.Toy{}, c, t.TempDir(), "notes.txt", "")
+		v := Check(git.Adapter{}, toy.Toy{}, c, t.TempDir(), "notes.txt", "")
 
 		_, bad := time.ParseDuration("soon")
 		if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, name) || !strings.Contains(v.Reason, bad.Error()) {
@@ -95,7 +96,7 @@ func TestBadTimeoutsDenied(t *testing.T) {
 func TestBadTimeSettingDeniesCheckpoint(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"go.mod": "module example.com/calc\n\ngo 1.24\n", "calc.go": "package calc\n"})
 
-	v := CheckTree(toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), root, "HEAD")
+	v := CheckTree(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), root, "HEAD")
 
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "TODD_TEST_TIMEOUT") {
 		t.Errorf("got %+v, want deny todd-error naming TODD_TEST_TIMEOUT", v)
@@ -108,8 +109,8 @@ func TestNoLanguageDenied(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.go": "package calc\n"})
 
 	for name, v := range map[string]judge.Verdict{
-		"check":      Check(nil, runner.LoadConfig(), root, "calc.go", "package calc\n\nvar x = 1\n"),
-		"check-tree": CheckTree(nil, runner.LoadConfig(), root, "HEAD"),
+		"check":      Check(git.Adapter{}, nil, runner.LoadConfig(), root, "calc.go", "package calc\n\nvar x = 1\n"),
+		"check-tree": CheckTree(git.Adapter{}, nil, runner.LoadConfig(), root, "HEAD"),
 	} {
 		if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "project root") {
 			t.Errorf("%s: got %+v, want deny todd-error naming the project root", name, v)

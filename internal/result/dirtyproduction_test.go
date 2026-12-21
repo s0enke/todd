@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -13,7 +14,7 @@ import (
 func TestDirtyTestsLeaveProductionOut(t *testing.T) {
 	root, _ := toyProject(t)
 
-	got := DirtyTests(toy.Toy{}, root, cycle.Rev("HEAD"), map[string]string{"calc.toy": toyCalc + "test_helper() {\n\t:\n}\n"})
+	got := DirtyTests(git.Adapter{}, toy.Toy{}, root, cycle.Rev("HEAD"), map[string]string{"calc.toy": toyCalc + "test_helper() {\n\t:\n}\n"})
 
 	if len(got) != 0 {
 		t.Errorf("got %v, want no dirty tests", got)

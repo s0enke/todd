@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -14,7 +15,7 @@ func TestScanLeavesOutToddignored(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{".toddignore": "notes/\n", "notes/old.md": "tracked\n", "calc.toy": "x=1\n"})
 	fixture.WriteFile(t, filepath.Join(root, "notes/new.md"), "untracked\n")
 
-	tree, err := Scan(root, toy.Toy{})
+	tree, err := Scan(git.Adapter{}, root, toy.Toy{})
 
 	_, old := tree.Files["notes/old.md"]
 	_, fresh := tree.Files["notes/new.md"]

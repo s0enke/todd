@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A test edit to more than its tests mutates the whole package, through
@@ -18,7 +19,7 @@ func TestOfTestEditOfMoreThanTestsLogsTheWholePackage(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	k := toyScripted{named: toyGreen, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}
-	base.Of(k, root) // todd's first check saw the commit: T0 (#560)
+	base.Of(git.Adapter{}, k, root) // todd's first check saw the commit: T0 (#560)
 	conf := headConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 

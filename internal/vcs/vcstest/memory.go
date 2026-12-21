@@ -1,0 +1,63 @@
+package vcstest
+
+import (
+	"path"
+	"strings"
+	"testing"
+)
+
+// Memory is the in-memory adapter of the VCS port: a repository as data.
+// It starts no process and reads no disk. It answers only for the pattern
+// forms that a contract row pins against git (Rows): a name, which matches
+// a file of that name in any dir, and a path, which matches that file from
+// the repo top. Any other form fails the test T, so no copy of git's rules
+// grows past what git was asked.
+type Memory struct {
+	T      testing.TB
+	Top    string   // the repo top's dir
+	Files  []string // the repo's files, tracked and untracked, by slash path from Top
+	NoRepo bool     // no repo holds Files
+}
+
+// IgnoredBy are the Files under root that patterns match, by slash path
+// relative to root. A root outside Top fails T.
+func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
+	under, ok := strings.CutPrefix(root+"/", m.Top+"/")
+	if !ok {
+		m.T.Fatalf("vcstest: root %s is outside the repo top %s", root, m.Top)
+		return nil
+	}
+	set := map[string]bool{}
+	if m.NoRepo {
+		return set
+	}
+	for line := range strings.SplitSeq(patterns, "\n") {
+		if line == "" {
+			continue
+		}
+		if !m.pinned(line) {
+			m.T.Fatalf("vcstest: no contract row pins the pattern %q against git; add a row first", line)
+			return nil
+		}
+		for _, f := range m.Files {
+			if (f == line || path.Base(f) == line) && strings.HasPrefix(f, under) {
+				set[strings.TrimPrefix(f, under)] = true
+			}
+		}
+	}
+	return set
+}
+
+// pinned says line is a name or a path of a file in Files, with no
+// character that git reads as more than itself.
+func (m Memory) pinned(line string) bool {
+	if line != path.Clean(line) || strings.HasPrefix(line, ".") || strings.HasPrefix(line, "/") || strings.ContainsAny(line, "*?[\\!# ") {
+		return false
+	}
+	for _, f := range m.Files {
+		if strings.Contains("/"+f, "/"+line+"/") {
+			return false // a dir
+		}
+	}
+	return true
+}

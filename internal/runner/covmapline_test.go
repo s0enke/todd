@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -37,7 +38,7 @@ func TestCoverageMapLogsItsRun(t *testing.T) {
 	} {
 		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-		_, _, problem := CoverageMap(l, c, root, step.files)
+		_, _, problem := CoverageMap(git.Adapter{}, l, c, root, step.files)
 
 		var lines []map[string]any
 		for _, r := range records(t, c.Metrics) {

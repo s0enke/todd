@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -29,12 +30,12 @@ func TestSkipBaseJudgesATestOfACodeUnchangedFile(t *testing.T) {
 		}
 	}
 	put(test)
-	if err := base.Skipped(toy.Toy{}, root); err != nil {
+	if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
 		t.Fatal(err)
 	}
 	put("# note\n" + test)
 
-	v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
 
 	want := "test_add passed before the edits to calc.toy, calc_test.toy: if intended, change test_add first so it expects the new behaviour"
 	if !ok || v.Cause != "breaks-passing-test" || v.Reason != want {

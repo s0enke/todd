@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -39,7 +40,7 @@ func TestEditToTestPackageIsBuilt(t *testing.T) {
 	}
 	l := unbuiltTestPackaged{testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}}
 
-	v := checkEdit(l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
+	v := checkEdit(git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

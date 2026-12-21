@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -58,7 +59,7 @@ func TestCheckTreeParsesThroughExecPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := CheckTree(l, runner.ConfigFrom([]string{"TODD_EXEC=" + prefix, "TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	got := CheckTree(git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_EXEC=" + prefix, "TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 	stdin, _ := os.ReadFile(l.log) // no file: no parse there
 	if got.Verdict != "allow" || len(stdin) == 0 {

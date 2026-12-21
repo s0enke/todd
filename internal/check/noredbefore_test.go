@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
@@ -63,10 +64,10 @@ func TestCheckEditNoRedBeforeRunsNothingMore(t *testing.T) {
 		_ = os.Remove(l.log)
 		return strings.Count(string(b), "\n")
 	}
-	state, _ := result.BeforeOf(l, c, root, nil)
+	state, _ := result.BeforeOf(git.Adapter{}, l, c, root, nil)
 	before := runs()
 
-	got := checkEdit(l, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n")
+	got := checkEdit(git.Adapter{}, l, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n")
 
 	if got.Verdict != "deny" || got.Cause != "amber/zero-tests" || state.Cause != "zero-tests" || runs() != before {
 		t.Errorf("got %+v after its runs, want deny amber/zero-tests after the %d runs of the tree before", got, before)

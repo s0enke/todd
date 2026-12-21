@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -37,7 +38,7 @@ func TestSecondCutCallsNoMutago(t *testing.T) {
 	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + prefix, "TODD_CACHE=" + t.TempDir(), "GOFLAGS="}
 	check := func(content string) {
 		t.Helper()
-		if got := check.Check(golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content); got.Verdict != "allow" || got.Cause != "refactor" {
+		if got := check.Check(git.Adapter{}, golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content); got.Verdict != "allow" || got.Cause != "refactor" {
 			t.Fatalf("got %+v, want allow refactor", got)
 		}
 	}

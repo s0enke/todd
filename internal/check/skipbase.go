@@ -11,15 +11,16 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // sinceSkipBase keeps the skip base for v, the verdict of a step: a step that
 // skipped its affected run writes it, unless there is one; an allowed step
 // that ran them is denied for a test broken since the skip base, or drops it
 // (#606, Q119).
-func sinceSkipBase(l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
+func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
 	if skipped {
-		if err := base.Skipped(l, root); err != nil {
+		if err := base.Skipped(vcs, l, root); err != nil {
 			return judge.Denied("todd-error", "todd could not write the skip base, the tree before this step ("+err.Error()+")")
 		}
 		return v
@@ -27,7 +28,7 @@ func sinceSkipBase(l lang.Language, c runner.Config, root string, files map[stri
 	if v.Verdict != "allow" {
 		return v
 	}
-	if broke, ok := brokenSinceSkipBase(l, c, root, files, after); ok {
+	if broke, ok := brokenSinceSkipBase(vcs, l, c, root, files, after); ok {
 		return broke
 	}
 	base.Checked(root)
@@ -39,20 +40,20 @@ func sinceSkipBase(l lang.Language, c runner.Config, root string, files map[stri
 // skip base and whose test is unchanged since was broken by the edits since.
 // The units with no stored result at the skip base (Q88) run in its tree. ok
 // is false when none broke.
-func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
+func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
 	sb, ok := base.SkipBase(root)
 	if !ok {
 		return v, false
 	}
-	edited := sb.Changed(root)
+	edited := sb.ChangedBy(vcs, root)
 	for f := range files {
 		edited = append(edited, f)
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	m, _ := base.Map(root) // none: a changed test's package is unknown
-	changed := result.CodeChangedUnits(l, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
-	own := func(u lang.UnitID) bool { // a changed test's own unit; any package's when its package is unknown (#1207)
+	m, _ := base.Map(root)                                             // none: a changed test's package is unknown
+	changed := result.CodeChangedUnits(vcs, l, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
+	own := func(u lang.UnitID) bool {                                  // a changed test's own unit; any package's when its package is unknown (#1207)
 		return slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })
 	}
 	removalOwn := func(u lang.UnitID) bool { // a removal's are its own, unbuilt packages too (#1000)
@@ -68,7 +69,7 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 		return v, false
 	}
 	start := time.Now()
-	results, problem := result.UnitsAtBase(l, c, root, sb, failing)
+	results, problem := result.UnitsAtBase(vcs, l, c, root, sb, failing)
 	c.LogLine("skip base run", "units", len(failing), "ms", time.Since(start).Milliseconds())
 	if problem != "" {
 		return judge.Denied("todd-error", problem), true

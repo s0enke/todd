@@ -7,13 +7,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Green is the last green tree a call is judged against (todd's record):
 // a file's content there, and the files on disk now that differ from it.
 type Green interface {
 	File(root, file string) ([]byte, error)
-	Changed(root string) []string
+	ChangedBy(v vcs.VCS, root string) []string
 }
 
 // Judge says what becomes of call c, compared in root: "" keeps it, else
@@ -22,14 +24,14 @@ type Green interface {
 // call stays too, unjudged for now (#1468). Any other goes back, also one
 // with no last green (last nil), and one todd can't judge (a todd-error).
 // code says what is code; before reads a file of the tree before the call.
-func Judge(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error)) string {
+func Judge(vcs vcs.VCS, c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error)) string {
 	switch {
 	case len(c.Changes) == 0 || c.RefsMoved:
 		return ""
 	case last == nil:
 		return "bash-put-back: " + putBack(c, "no last green yet: make the first green step with Edit/Write")
 	}
-	green, err := greenBefore(c, last, root, code, before)
+	green, err := greenBefore(vcs, c, last, root, code, before)
 	switch {
 	case err != nil:
 		return "todd-error: " + putBack(c, "todd could not tell whether the tree was green ("+err.Error()+")")
@@ -46,11 +48,11 @@ func Judge(c Call, last Green, root string, code func(path string) bool, before 
 // red or amber. A check that fails puts it back as a todd-error. A call
 // after which no code file differs from last stays unchecked: that tree
 // was judged green already (#1493).
-func JudgeTree(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), check func(before, after string) (cause, reason string, err error)) string {
-	if backToLastGreen(c, last, root, code) {
+func JudgeTree(vcs vcs.VCS, c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), check func(before, after string) (cause, reason string, err error)) string {
+	if backToLastGreen(vcs, c, last, root, code) {
 		return ""
 	}
-	if verdict := Judge(c, last, root, code, before); verdict != "" || len(c.Changes) == 0 || c.RefsMoved {
+	if verdict := Judge(vcs, c, last, root, code, before); verdict != "" || len(c.Changes) == 0 || c.RefsMoved {
 		return verdict
 	}
 	cause, reason, err := check(c.Before, c.After)
@@ -68,12 +70,12 @@ func JudgeTree(c Call, last Green, root string, code func(path string) bool, bef
 // JudgeCall is JudgeTree with write judging a call that adds or changes
 // exactly one code file (#1545), as a Write of it, on any tree: its answer
 // is write's. A call that moved a ref or is back at last stays unjudged.
-func JudgeCall(c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), write func(Change) string, check func(before, after string) (cause, reason string, err error)) string {
+func JudgeCall(vcs vcs.VCS, c Call, last Green, root string, code func(path string) bool, before func(path string) ([]byte, error), write func(Change) string, check func(before, after string) (cause, reason string, err error)) string {
 	ch, ok := c.Write()
 	switch {
 	case !ok:
-		return JudgeTree(c, last, root, code, before, check) // keeps those calls itself
-	case c.RefsMoved || backToLastGreen(c, last, root, code):
+		return JudgeTree(vcs, c, last, root, code, before, check) // keeps those calls itself
+	case c.RefsMoved || backToLastGreen(vcs, c, last, root, code):
 		return ""
 	}
 	return write(ch)
@@ -82,13 +84,13 @@ func JudgeCall(c Call, last Green, root string, code func(path string) bool, bef
 // backToLastGreen says whether no code file differs from last after call
 // c (#1493): every path it changed is on disk as last holds it, a deleted
 // one missing on both, and no other code file differs.
-func backToLastGreen(c Call, last Green, root string, code func(path string) bool) bool {
+func backToLastGreen(vcs vcs.VCS, c Call, last Green, root string, code func(path string) bool) bool {
 	back := last != nil
 	if back {
-		for _, path := range last.Changed(root) {
+		for _, path := range last.ChangedBy(vcs, root) {
 			back = back && !code(path)
 		}
-		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: Changed hides what .toddignore lists
+		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: ChangedBy hides what .toddignore lists
 			green, err := last.File(root, ch.Path)
 			path := filepath.Join(root, filepath.FromSlash(ch.Path))
 			info, statErr := os.Lstat(path) // no link followed, no FIFO read
@@ -109,7 +111,7 @@ func backToLastGreen(c Call, last Green, root string, code func(path string) boo
 // A file the call did not change is on disk now as it was; one it changed
 // is read from the tree before. A file missing on one side reads as empty,
 // as the record counts it; any other failed read is an error.
-func greenBefore(c Call, last Green, root string, code func(string) bool, before func(string) ([]byte, error)) (bool, error) {
+func greenBefore(vcs vcs.VCS, c Call, last Green, root string, code func(string) bool, before func(string) ([]byte, error)) (bool, error) {
 	called := map[string]bool{}
 	for _, ch := range c.Changes {
 		called[ch.Path] = true
@@ -122,7 +124,7 @@ func greenBefore(c Call, last Green, root string, code func(string) bool, before
 			return false, nil
 		}
 	}
-	for _, path := range last.Changed(root) {
+	for _, path := range last.ChangedBy(vcs, root) {
 		if code(path) && !called[path] {
 			return false, nil
 		}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -91,7 +92,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			before := judge.State{Result: lang.Red}
 			after := judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}}
 
-			o := transition(k, c, root, lang.Production, before, after)
+			o := transition(git.Adapter{}, k, c, root, lang.Production, before, after)
 
 			ran := ranLines(t, k.ran)
 			reached, fallback := firstPassLogged(t, c.Metrics)

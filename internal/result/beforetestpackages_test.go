@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -40,7 +41,7 @@ func TestBeforeHeadMapTestPackages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root, log := toyProject(t)
 
-			if _, problem := BeforeOf(toyTestPackaged{toyCanned{dirty: toyGreen, cov: toyCovMap, depsFail: tc.depsFail, log: log}}, config(), root, nil); problem != "" {
+			if _, problem := BeforeOf(git.Adapter{}, toyTestPackaged{toyCanned{dirty: toyGreen, cov: toyCovMap, depsFail: tc.depsFail, log: log}}, config(), root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 

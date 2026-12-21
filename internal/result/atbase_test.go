@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -31,14 +32,14 @@ func (k atBaseNames) UnitsCommand(limit func([]lang.Unit) time.Duration, units [
 func TestAtBase(t *testing.T) {
 	root, _ := toyProject(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), toySub)
-	since := base.Of(toy.Toy{}, root)
+	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	var names [][]string
 	l := atBaseNames{namesStored{namesSeen{names: &names}}}
 	c := config()
 	c.Cache = t.TempDir()
 	for range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // a check
-		results, problem := atBase(l, c, root, since)([]lang.Unit{{Package: ".", Test: "test_add"}})
+		results, problem := atBase(git.Adapter{}, l, c, root, since)([]lang.Unit{{Package: ".", Test: "test_add"}})
 		if problem != "" {
 			t.Fatal(problem)
 		}

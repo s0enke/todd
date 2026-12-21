@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -37,7 +38,7 @@ func TestPassOneDiffBySetByMatchesTheWrapper(t *testing.T) {
 			{Package: "example.com/calc/calc", Test: "TestCalc", Elapsed: 25 * time.Second, Ran: []lang.Block{{File: "calc/calc.go", From: 3, To: 12}}},
 		}}
 		s := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov})
-		out, problem := mutation.SetBy(l, s, c, parse, root, "calc", mutated, []string{"Calc"}) // Calc: TestCalc ran it, so the run is of TestCalc alone
+		out, problem := mutation.SetBy(git.Adapter{}, l, s, c, parse, root, "calc", mutated, []string{"Calc"}) // Calc: TestCalc ran it, so the run is of TestCalc alone
 		if problem != "" {
 			t.Fatal(problem)
 		}

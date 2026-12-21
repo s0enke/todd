@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -46,7 +47,7 @@ func TestDetectedInPlansThroughStandingLines(t *testing.T) {
 		Packages: map[string]string{".": "."},
 	}
 
-	left, by, problem := DetectedIn(k, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{used, unused}, cov)
+	left, by, problem := DetectedIn(git.Adapter{}, k, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{used, unused}, cov)
 
 	if problem != "" || len(left) != 0 || by[used] != (lang.UnitID{".", "test_add"}) {
 		t.Errorf("survivors %v, detected by %v, problem %q; want %s detected by test_add, %s dropped", left, by, problem, used.ID, unused.ID)

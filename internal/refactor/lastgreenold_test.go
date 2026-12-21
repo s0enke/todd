@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -51,7 +52,7 @@ func TestLastGreenComparesLastGreenFile(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	got := lastGreenRunBy(toy.Toy{}, c, root, "round_test.toy", weakened, every)
+	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "round_test.toy", weakened, every)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

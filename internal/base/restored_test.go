@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -41,7 +42,7 @@ func TestRecordRestored(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), amber)
 			tc.disk(t, root)
 
-			if got := r.Restored(root, "calc_test.toy", tc.content); got != tc.want {
+			if got := r.Restored(git.Adapter{}, root, "calc_test.toy", tc.content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

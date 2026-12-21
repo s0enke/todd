@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -19,7 +20,7 @@ func TestAllTestsRunAlone(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(k, LoadConfig(), root, nil, nil)
+		UnitsOutcome(git.Adapter{}, k, LoadConfig(), root, nil, nil)
 	}()
 
 	select {

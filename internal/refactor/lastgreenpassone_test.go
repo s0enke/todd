@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -78,7 +79,7 @@ func TestLastGreenTakesPassOne(t *testing.T) {
 		return selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	lastGreenRunBy(l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
+	lastGreenRunBy(git.Adapter{}, l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 	if *l.runs == 0 {
 		t.Error("no pass-one run at the last green; want the moved-back mutants through pass one")

@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -57,7 +58,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
+	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

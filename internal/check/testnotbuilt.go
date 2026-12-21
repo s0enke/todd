@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // testNotBuilt says whether no test build compiles the test file, before
@@ -15,12 +16,12 @@ import (
 // The listing with the edit runs first; the one before it only for a file
 // on disk the edit leaves unbuilt. An adapter that can't say, or a listing
 // that fails or does not parse, is unknown: false, today's path.
-func testNotBuilt(l lang.Language, c runner.Config, root, file, content string) bool {
+func testNotBuilt(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
 	b, ok := l.(lang.BuiltTestFileser)
 	if !ok {
 		return false
 	}
-	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(vcs, root, map[string]string{file: content}, runner.VendorOf(l)...)
 	if problem != "" {
 		return false
 	}

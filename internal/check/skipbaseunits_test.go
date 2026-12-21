@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -35,7 +36,7 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 				"other_test.toy":    "test_other() {\n\t:\n}\n",
 				"sub/calc_test.toy": "test_add() {\n\t:\n}\n",
 			})
-			if err := base.Skipped(toy.Toy{}, root); err != nil {
+			if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
 				t.Fatal(err)
 			}
 			if tc.mapped {
@@ -46,7 +47,7 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 			files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{tc.failing: false}}
 
-			v, ok := brokenSinceSkipBase(toy.Toy{}, skipBaseConfig(), root, files, after)
+			v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 			if ok != tc.broken || ok && v.Cause != "breaks-passing-test" {
 				t.Errorf("got %+v, %v; want broken %v", v, ok, tc.broken)

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A code file the last green does not hold (one .toddignore hides, which
@@ -21,7 +23,7 @@ func TestJudgeTreePutsBackACallToAFileTheLastGreenLacks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := JudgeTree(hidden, last, root, isGo, tree(map[string]string{"research/x.go": "old"}), check.check)
+	got := JudgeTree(git.Adapter{}, hidden, last, root, isGo, tree(map[string]string{"research/x.go": "old"}), check.check)
 
 	if cause(got) != "bash-put-back" {
 		t.Errorf("JudgeTree = %q, want a put-back: the last green has no research/x.go", got)

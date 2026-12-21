@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -18,7 +19,7 @@ func TestOfRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := Of(toy.Toy{}, root).Changed(root); !slices.Equal(got, []string{"calc.toy"}) {
+	if got := Of(git.Adapter{}, toy.Toy{}, root).ChangedBy(git.Adapter{}, root); !slices.Equal(got, []string{"calc.toy"}) {
 		t.Errorf("changed %v; want calc.toy, changed since the record", got)
 	}
 }
@@ -30,12 +31,12 @@ func TestOfWithoutRepository(t *testing.T) {
 	root := t.TempDir()
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 
-	b := Of(toy.Toy{}, root)
+	b := Of(git.Adapter{}, toy.Toy{}, root)
 
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 	fixture.WriteFile(t, filepath.Join(root, "lib", "new.toy"), mul)
 	was, err := b.File(root, "calc.toy")
-	if got := b.Changed(root); !slices.Equal(got, []string{"calc.toy", "lib/new.toy"}) || string(was) != add || err != nil {
+	if got := b.ChangedBy(git.Adapter{}, root); !slices.Equal(got, []string{"calc.toy", "lib/new.toy"}) || string(was) != add || err != nil {
 		t.Errorf("changed %v, calc.toy was %q (%v); want calc.toy and lib/new.toy changed, calc.toy from add", got, was, err)
 	}
 }
@@ -58,13 +59,13 @@ func TestOfWithoutRecordIsT0(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := start(t)
 
-			Of(toy.Toy{}, root)
+			Of(git.Adapter{}, toy.Toy{}, root)
 
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
-			b := Of(toy.Toy{}, root) // the next check: T0 is kept
+			b := Of(git.Adapter{}, toy.Toy{}, root) // the next check: T0 is kept
 			was, err := b.File(root, "calc.toy")
 			_, green := Load(root)
-			if got := b.Changed(root); !slices.Equal(got, []string{"calc.toy"}) || string(was) != add || err != nil || green {
+			if got := b.ChangedBy(git.Adapter{}, root); !slices.Equal(got, []string{"calc.toy"}) || string(was) != add || err != nil || green {
 				t.Errorf("changed %v, calc.toy was %q (%v), a last green %v; want calc.toy changed from add, T0 kept, no last green", got, was, err, green)
 			}
 		})

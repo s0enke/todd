@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -82,7 +83,7 @@ func TestPassOneListsEveryEnabledMutator(t *testing.T) {
 		"calc/calc.go":      calc,
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestCalc(t *testing.T) {\n\tif Calc(2, 3, 1, true, true) != 23 {\n\t\tt.Fatal(\"Calc\")\n\t}\n}\n",
 	})
-	listing, problem := mutation.List(golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, nil, "calc", nil)
+	listing, problem := mutation.List(git.Adapter{}, golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, nil, "calc", nil)
 	if problem != "" {
 		t.Fatal(problem)
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -28,7 +29,7 @@ func TestResultGreen(t *testing.T) {
 	os.Stdout = out
 	defer func() { os.Stdout = stdout }()
 
-	if problem := Result(toy.Toy{}, runner.LoadConfig(), root); problem != "" {
+	if problem := Result(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -72,7 +73,7 @@ func TestTestEditAddingATest(t *testing.T) {
 			// saved first (#259), which the prefix would fail as well.
 			fixture.WriteFile(t, filepath.Join(root, "other_test.toy"), "")
 
-			got := Check(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", old+sub)
+			got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", old+sub)
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)

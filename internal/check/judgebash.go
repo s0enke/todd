@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Bash is the bracket's judgment of a Bash call (#1468, #1545).
@@ -23,7 +24,7 @@ type Bash struct {
 // JudgeBash judges Bash call id of the project in language l, from its
 // snapshot in store s, with config cfg. A call that changed code writes
 // one metrics line.
-func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
+func JudgeBash(vcs vcs.VCS, l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
 	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)
@@ -41,7 +42,7 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 	checked := false // the tree check ran: the tree was green before
 	tree := func(before, after string) (cause, reason string, err error) {
 		checked = true
-		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(l, cfg, s.Root, base, after) })
+		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(vcs, l, cfg, s.Root, base, after) })
 		cause, reason, err = treeVerdict(b.Verdict)
 		return cause, reason, errors.Join(baseErr, err)
 	}
@@ -54,14 +55,14 @@ func JudgeBash(l lang.Language, cfg runner.Config, s bracket.Store, id string) B
 		}
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
-		b.Verdict = BashWrite(l, cfg.LogTo(logFile.Name()), s, c)
+		b.Verdict = BashWrite(vcs, l, cfg.LogTo(logFile.Name()), s, c)
 		if b.Verdict.Verdict != "allow" {
 			return b.Verdict.Cause + ": " + ch.Path + " put back: " + b.Verdict.Reason
 		}
 		b.Log, _ = os.ReadFile(logFile.Name())
 		return ""
 	}
-	b.Reason = bracket.JudgeCall(c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
+	b.Reason = bracket.JudgeCall(vcs, c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
 	putBack := b.Reason != ""
 	if putBack {
 		b.Reason = putBackReason(b.Reason, s.PutBack(c))

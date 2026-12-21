@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -31,13 +32,13 @@ func TestSetByRunsOnePreamble(t *testing.T) {
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 
-		survived, problem := SetBy(l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs)
+		survived, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs)
 
 		if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "D"}) {
 			t.Errorf("check %d: survived %q, problem %q; want A, B, C, D", check, got, problem)
 		}
 	}
-	if _, problem := List(l, c, root, nil, ".", nil); problem != "" {
+	if _, problem := List(git.Adapter{}, l, c, root, nil, ".", nil); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -80,7 +81,7 @@ func TestSetByRunsOnePreamble(t *testing.T) {
 	} {
 		c.Outcomes = nil
 		broken := preparing{l.shardResolving, log, c2.script}
-		if _, problem := SetBy(broken, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs); !strings.HasPrefix(problem, c2.want) {
+		if _, problem := SetBy(git.Adapter{}, broken, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs); !strings.HasPrefix(problem, c2.want) {
 			t.Errorf("preamble %q: problem %q, want %q…", c2.script, problem, c2.want)
 		}
 	}

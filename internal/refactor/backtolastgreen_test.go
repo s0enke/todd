@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -42,7 +43,7 @@ func TestOfGatedBackToLastGreen(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken) // a red tree before the edit
 
-			got := OfGated(toy.Toy{}, headConfig(), root, "calc_test.toy", toyTests, tc.after, gate)
+			got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", toyTests, tc.after, gate)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want cause %s", got, tc.cause)

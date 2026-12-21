@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -25,7 +26,7 @@ func TestSetByPassOneKeyIsTheRunsArgv(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 
-	if _, problem := SetBy(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem) // the plain run stores "e plain" under l's own argv
 	}
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
@@ -33,7 +34,7 @@ func TestSetByPassOneKeyIsTheRunsArgv(t *testing.T) {
 	}}
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 
-	set, problem := SetBy(l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"})
+	set, problem := SetBy(git.Adapter{}, l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"})
 
 	if problem != "" || !slices.Equal(setIDs(set), []string{"TestX-12s"}) {
 		t.Errorf("set %v, problem %q; want TestX's run, the choosing run missing the plain run's report", setIDs(set), problem)

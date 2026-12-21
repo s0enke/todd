@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -54,7 +55,7 @@ func TestEndsRemoval(t *testing.T) {
 		"a test it left alone": {strings.Replace(tests, "test_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n", "", 1), false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := endsRemoval(toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
+			if got := endsRemoval(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

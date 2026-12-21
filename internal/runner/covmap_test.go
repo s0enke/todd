@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -20,7 +21,7 @@ func TestCoverageMapCache(t *testing.T) {
 		"calc_test.toy": test,
 	})
 	l, c := toy.Toy{}, LoadConfig()
-	if _, _, problem := CoverageMap(l, c, root, nil); problem != "" {
+	if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 	for _, tc := range []struct {
@@ -37,7 +38,7 @@ func TestCoverageMapCache(t *testing.T) {
 			c := c
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			m, _, problem := CoverageMap(l, c, root, tc.files)
+			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, tc.files)
 
 			if ran := len(records(t, c.Metrics)) > 0; ran != tc.runs {
 				t.Errorf("tool runs: %v, want %v", ran, tc.runs)

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -16,7 +17,7 @@ func TestSkippedWithoutRepositoryLeavesOutVendor(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php\n")
 
-	if err := Skipped(fixture.Vendoring{Language: toy.Toy{}}, root); err != nil {
+	if err := Skipped(git.Adapter{}, fixture.Vendoring{Language: toy.Toy{}}, root); err != nil {
 		t.Fatal(err)
 	}
 	r, _ := SkipBase(root)

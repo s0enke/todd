@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -19,7 +20,7 @@ func TestListLogsPathListing(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	if _, problem := List(toy.Toy{}, c, root, nil, ".", []string{"add"}); problem != "" {
+	if _, problem := List(git.Adapter{}, toy.Toy{}, c, root, nil, ".", []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 	lines := preambleRunLines(t, c.Metrics)

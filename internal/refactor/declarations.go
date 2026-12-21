@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // declarationsIn judges the declarations of dirs that a green test edit's
@@ -22,32 +23,32 @@ import (
 // the map's packages, #1350), was those the
 // edited tests detect before it, run alone (Q89). A step that fails leaves
 // the rest with nothing to judge, and its problem.
-func declarationsIn(l lang.Language, c runner.Config, root, file, content string, dirs []string) (missed, was map[lang.Mutant]bool, problem string) {
-	if runner.Standing(l, c, root, nil) == nil {
+func declarationsIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) (missed, was map[lang.Mutant]bool, problem string) {
+	if runner.Standing(vcs, l, c, root, nil) == nil {
 		return nil, nil, "" // no answer: no declaration to judge, no run
 	}
-	before, mapBefore := runner.UnitsMap(l, c, root, nil)
+	before, mapBefore := runner.UnitsMap(vcs, l, c, root, nil)
 	pkg, tests := testedit.EditedTests(before, file, root, l, content)
-	decls, listing := mutation.DeclarationMutants(l, c, root, before, dirs, pkg, tests)
+	decls, listing := mutation.DeclarationMutants(vcs, l, c, root, before, dirs, pkg, tests)
 	if len(decls) == 0 {
 		return nil, nil, cmp.Or(mapBefore, listing) // none to judge: no map after (#911)
 	}
 	files := map[string]string{file: content}
-	after, mapAfter := runner.UnitsMap(l, c, root, files)
+	after, mapAfter := runner.UnitsMap(vcs, l, c, root, files)
 	lines := make([]lang.Line, len(decls))
 	for i, m := range decls {
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: it does not build either
 		at := mutation.AtStatement(l, src, m)
 		lines[i] = lang.Line{File: filepath.Clean(at.File), Line: at.Line}
 	}
-	covering, _, err := covcache.CoveringTests(after, lines, runner.Standing(l, c, root, files))
+	covering, _, err := covcache.CoveringTests(after, lines, runner.Standing(vcs, l, c, root, files))
 	var answer string
 	if err != nil {
 		answer = "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"
 	}
 	missed, was = map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
 	start := time.Now()
-	hit, settled, caughtAfter := mutation.CaughtSettled(l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
+	hit, settled, caughtAfter := mutation.CaughtSettled(vcs, l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
 		return covering[lines[slices.Index(decls, m)]] // none: no run, missed
 	})
 	c.LogLine("declarations", "mutants", len(decls), "settled", settled, "runs", len(decls)-settled, "ms", time.Since(start).Milliseconds())
@@ -61,7 +62,7 @@ func declarationsIn(l lang.Language, c runner.Config, root, file, content string
 		edited[i] = lang.Unit{Package: pkg, Test: name}
 	}
 	lost := slices.Collect(maps.Keys(missed))
-	caught, caughtBefore := mutation.Confirming(l, c, root, nil)(lost, func(lang.Mutant) []lang.Unit { return edited })
+	caught, caughtBefore := mutation.Confirming(vcs, l, c, root, nil)(lost, func(lang.Mutant) []lang.Unit { return edited })
 	for i, m := range lost[:len(caught)] { // none on a problem
 		was[m] = caught[i]
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -26,7 +27,7 @@ func TestPassOneMappedByMissesAreLogged(t *testing.T) {
 	for range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
-		if _, problem := PassOneMappedBy(map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(k, c, root), c, root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(k, c, root), c, root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 

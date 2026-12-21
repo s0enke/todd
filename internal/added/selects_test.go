@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -40,7 +41,7 @@ func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 	var runs [][]string
 	l := selected{mu: &sync.Mutex{}, tests: &runs}
 
-	_, problem := Of(l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	_, problem := Of(git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	if problem != "" || len(runs) == 0 {
 		t.Fatalf("runs %v, problem %q; want mutation runs of only some tests", runs, problem)

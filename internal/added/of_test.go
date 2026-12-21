@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -40,7 +41,7 @@ func TestOfRunsAddedTestsAlone(t *testing.T) {
 	var runs [][]lang.Unit
 	l := recorded{mu: &sync.Mutex{}, runs: &runs}
 
-	kills, problem := Of(l, runner.LoadConfig(), root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
+	kills, problem := Of(git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
 
 	if problem != "" || len(kills) == 0 {
 		t.Fatalf("kills %v, problem %q; want test_twice's kills", kills, problem)
@@ -58,7 +59,7 @@ func TestOfCoverageMapFails(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "double() {\n"})
 
-	kills, problem := Of(toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_new() {\n\t:\n}\n")
+	kills, problem := Of(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_new() {\n\t:\n}\n")
 
 	if problem == "" {
 		t.Errorf("kills %v; want a problem: no coverage map of a project that does not build", kills)

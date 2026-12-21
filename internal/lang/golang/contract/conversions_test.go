@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -26,7 +27,7 @@ func TestConversionsAnswer(t *testing.T) {
 			"func ShowBox(b Box) string { return fmt.Sprint(b) }\n\n" +
 			"func Sum(h Hidden) int { return h.N }\n",
 	})
-	conversions := runner.Conversions(golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, nil)
+	conversions := runner.Conversions(git.Adapter{}, golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, nil)
 	for _, c := range []struct {
 		name string
 		line int

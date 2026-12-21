@@ -7,8 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // baseFails is toy with a units run that cannot run in a tree without the
@@ -51,9 +53,9 @@ func TestBaseRunProblem(t *testing.T) {
 
 			var problem string
 			if tc.afterOnly {
-				_, problem = AfterGreen(l, c, root, files)
+				_, problem = AfterGreen(git.Adapter{}, l, c, root, files)
 			} else {
-				_, problem = State(l, c, root, files, tc.affected)
+				_, problem = State(git.Adapter{}, l, c, root, files, tc.affected)
 			}
 
 			if problem == "" {
@@ -77,9 +79,9 @@ func TestBaseRunProblemDirty(t *testing.T) {
 
 		var problem string
 		if after {
-			_, problem = AfterGreen(l, c, root, files)
+			_, problem = AfterGreen(git.Adapter{}, l, c, root, files)
 		} else {
-			_, problem = State(l, c, root, files, true)
+			_, problem = State(git.Adapter{}, l, c, root, files, true)
 		}
 
 		if problem == "" {
@@ -93,13 +95,13 @@ func TestBaseRunProblemDirty(t *testing.T) {
 type goneBase struct{}
 
 func (goneBase) File(string, string) ([]byte, error) { return nil, os.ErrNotExist }
-func (goneBase) Changed(string) []string             { return []string{"gone.toy"} }
+func (goneBase) ChangedBy(vcs.VCS, string) []string  { return []string{"gone.toy"} }
 
 // A base whose tree todd cannot copy is atBase's problem; no unit runs.
 func TestAtBaseTreeProblem(t *testing.T) {
 	root, _ := toyProject(t)
 
-	results, problem := atBase(toy.Toy{}, config(), root, goneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
+	results, problem := atBase(git.Adapter{}, toy.Toy{}, config(), root, goneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
 
 	if problem == "" || results != nil {
 		t.Errorf("got %v %q; want a problem and no results", results, problem)
@@ -110,7 +112,7 @@ func TestAtBaseTreeProblem(t *testing.T) {
 type noneBase struct{}
 
 func (noneBase) File(string, string) ([]byte, error) { return nil, errors.New("none") }
-func (noneBase) Changed(string) []string             { return nil }
+func (noneBase) ChangedBy(vcs.VCS, string) []string  { return nil }
 
 // atBase removes the copy of the base's tree after its run.
 func TestAtBaseRemovesTree(t *testing.T) {
@@ -118,7 +120,7 @@ func TestAtBaseRemovesTree(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 
-	_, problem := atBase(toy.Toy{}, config(), root, noneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
+	_, problem := atBase(git.Adapter{}, toy.Toy{}, config(), root, noneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
 
 	left, _ := filepath.Glob(filepath.Join(tmp, "todd-shadow-*"))
 	if problem != "" || len(left) > 0 {

@@ -5,17 +5,18 @@ import (
 	"os"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Conversions is l's conversion answer for covcache.StaleWith (#1443), run
 // in a shadow copy of root with files set; nil if l has none.
-func Conversions(l lang.Language, c Config, root string, files map[string]string) func([]lang.Line) ([]lang.Line, error) {
+func Conversions(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) func([]lang.Line) ([]lang.Line, error) {
 	cv, ok := l.(lang.Converting)
 	if !ok {
 		return nil
 	}
 	return func(lines []lang.Line) ([]lang.Line, error) {
-		shadow, problem := ShadowWith(root, files, VendorOf(l)...)
+		shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
 		if problem != "" {
 			return nil, errors.New(problem)
 		}

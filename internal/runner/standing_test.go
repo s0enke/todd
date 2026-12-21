@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -39,13 +40,13 @@ func TestStandingRunsTheAnswer(t *testing.T) {
 	fixture.WriteFile(t, root+"/calc.toy", "old\n")
 	c := ConfigFrom(nil)
 
-	got, err := Standing(answers{}, c, root, map[string]string{"calc.toy": "edited\n"})([]lang.Line{{File: "decl.toy", Line: 3}})
+	got, err := Standing(git.Adapter{}, answers{}, c, root, map[string]string{"calc.toy": "edited\n"})([]lang.Line{{File: "decl.toy", Line: 3}})
 
 	want := []lang.Line{{File: "decl.toy"}, {File: "edited"}}
 	if err != nil || !slices.Equal(got[lang.Line{File: "asked"}].Lines, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
-	if Standing(toy.Toy{}, c, root, nil) != nil {
+	if Standing(git.Adapter{}, toy.Toy{}, c, root, nil) != nil {
 		t.Error("toy has no standing answer, want no standing func")
 	}
 }

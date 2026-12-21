@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -43,7 +44,7 @@ func TestMutantResultOffRootSkipsStore(t *testing.T) {
 				}
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root} // a check of root
 				problems := make([]string, 1)
-				MutantResult(problems, 0, k, c, in, map[string]string{}, func(lang.Mutant) []lang.Unit { return []lang.Unit{unit} }, add)
+				MutantResult(git.Adapter{}, problems, 0, k, c, in, map[string]string{}, func(lang.Mutant) []lang.Unit { return []lang.Unit{unit} }, add)
 				if problems[0] != "" {
 					t.Fatal(problems[0])
 				}

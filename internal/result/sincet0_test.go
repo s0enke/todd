@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -15,12 +16,12 @@ func TestStateSinceT0(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), toyMore)
-	base.Of(toy.Toy{}, root) // todd's first check: T0 has toyMore
+	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0 has toyMore
 	c := config()
 	c.T0 = true
 	var names [][]string
 
-	_, problem := State(namesSeen{names: &names}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
+	_, problem := State(git.Adapter{}, namesSeen{names: &names}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
 
 	if problem != "" || len(names) == 0 || len(names[0]) != 0 {
 		t.Errorf("dirty runs %v, %q; want the first to name no test", names, problem)

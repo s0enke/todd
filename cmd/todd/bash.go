@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // bashPre brackets Bash call id before it (#1468): it snapshots the tree
@@ -34,7 +35,7 @@ func bashPre(id, cwd string) {
 // check allows is answered as an allowed Write: the hint as context, the
 // check's log as systemMessage (#1545). A change the tree check keeps
 // gets its cause as context, with no log.
-func hookPost() {
+func hookPost(vcs vcs.VCS) {
 	var in struct {
 		HookEventName string `json:"hook_event_name"`
 		ToolName      string `json:"tool_name"`
@@ -45,7 +46,7 @@ func hookPost() {
 	if in.ToolName != "Bash" {
 		return
 	}
-	a := bashPost(in.ToolUseID, in.Cwd)
+	a := bashPost(vcs, in.ToolUseID, in.Cwd)
 	switch {
 	case a.reason != "":
 		answerPost(in.HookEventName, a.reason)
@@ -68,21 +69,21 @@ type bashAnswer struct{ reason, context, log string }
 // against the tree before (#1469). Its reason says why they went back,
 // "" when they stay; a failure is a todd-error. A call that changed code
 // writes one metrics line.
-func bashPost(id, cwd string) bashAnswer {
+func bashPost(vcs vcs.VCS, id, cwd string) bashAnswer {
 	s, language, ok, err := bashStore(cwd)
 	if !ok {
 		return bashAnswer{}
 	}
-	return judgeBash(s, language, runner.LoadConfig(), id, err)
+	return judgeBash(vcs, s, language, runner.LoadConfig(), id, err)
 }
 
 // judgeBash is bashPost on store s of a project in language, with config
 // cfg; err says s has no place. check.JudgeBash judges the call (#1545).
-func judgeBash(s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
+func judgeBash(vcs vcs.VCS, s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
-	b := check.JudgeBash(language, cfg, s, id)
+	b := check.JudgeBash(vcs, language, cfg, s, id)
 	switch {
 	case b.Reason != "":
 		return bashAnswer{reason: b.Reason}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -47,7 +48,7 @@ func TestTimedOutAloneFails(t *testing.T) {
 	l := failingAlone{deferringPassOne{runs: &runs}}
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	_, problem := timedOutAlone(l, l, c, root, ".", nil, nil, lang.PassOneRun{}, []lang.Mutant{{ID: "t1"}})
+	_, problem := timedOutAlone(git.Adapter{}, l, l, c, root, ".", nil, nil, lang.PassOneRun{}, []lang.Mutant{{ID: "t1"}})
 
 	if !strings.Contains(problem, "broken") {
 		t.Errorf("problem = %q; want the alone run's failure", problem)

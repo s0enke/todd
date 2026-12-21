@@ -124,6 +124,18 @@ An interface that the core owns for one thing it asks of the outside: a language
 `internal/lang`: what core and a language adapter share. No logic: interfaces and boundary data only. An adapter imports nothing else of todd's, and core reaches an adapter only through it.
 _Avoid_: the Port (that word is the kind, not this one port)
 
+**VCS port**:
+`internal/vcs`: the questions the core asks of the version control system, as one interface (`vcs.VCS`), one method per question. Its first question: which paths a pattern text lists (`IgnoredBy`). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
+_Avoid_: git wrapper, git helpers (those are the Git adapter's insides)
+
+**Git adapter**:
+`git.Adapter`: the VCS port answered by git. The only place that runs git for the port's questions. Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
+_Avoid_: git client, VCS adapter (the port can get other adapters)
+
+**Configurator**:
+`cmd/todd/configurator.go`: the one place that builds the adapters and hands them to the core. A compile-time check there (`var _ vcs.VCS = git.Adapter{}`) pins that an adapter implements its port.
+_Avoid_: container, wiring, main (main calls it)
+
 **Language contract**:
 The language-neutral facts the core reads from a language adapter, each with the reason the core needs it: the test result after a step, which mutants the tests detect, which files a test's build reads. A language adapter gives each fact or falls back; a fallback counts as "unknown", and the core then takes its most cautious path. The toy adapter gives every fact, so scenarios reach every path of the core.
 _Avoid_: adapter API, capability list

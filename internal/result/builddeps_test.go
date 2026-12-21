@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -78,7 +79,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 			root, shadow := t.TempDir(), t.TempDir()
 			write(root, "lib 1")
 			write(shadow, "lib 2") // lib's skeleton changed: the map cannot answer for it
-			head, err := covcache.Scan(root, c.l.(covcache.Shaper))
+			head, err := covcache.Scan(git.Adapter{}, root, c.l.(covcache.Shaper))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -93,7 +94,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			units := affectedUnits(c.l, config(), root, shadow)
+			units := affectedUnits(git.Adapter{}, c.l, config(), root, shadow)
 
 			got := []string{}
 			for _, u := range units {

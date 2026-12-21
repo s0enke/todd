@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Covered names the functions of package pkg that the tests of file the
@@ -16,7 +17,7 @@ import (
 // only other packages' code (#484), or nil for the whole package: a new
 // file, an edit to more than its tests (helpers other tests may use), or no
 // tests in it, or a deleted file (#1222).
-func Covered(l lang.Language, c runner.Config, root, pkg, file, content string) (funcs []string, problem string) {
+func Covered(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) || content == runner.Removed {
 		return nil, ""
@@ -43,7 +44,7 @@ func Covered(l lang.Language, c runner.Config, root, pkg, file, content string) 
 		}
 	}
 	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
-		cov, problem := runner.UnitsMap(l, c, root, nil)
+		cov, problem := runner.UnitsMap(vcs, l, c, root, nil)
 		if problem != "" {
 			return nil, problem
 		}
@@ -58,7 +59,7 @@ func Covered(l lang.Language, c runner.Config, root, pkg, file, content string) 
 		}
 	}
 	sort.Strings(names)
-	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(vcs, root, nil, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}

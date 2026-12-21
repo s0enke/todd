@@ -12,6 +12,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -98,7 +99,7 @@ func TestPassOneMappedBy(t *testing.T) {
 				if c.uncached {
 					cfg.Outcomes = nil
 				}
-				left, problem := PassOneMappedBy(targets, l, plainSelection(l, cfg, root), cfg, root, mutated, keep)
+				left, problem := PassOneMappedBy(git.Adapter{}, targets, l, plainSelection(l, cfg, root), cfg, root, mutated, keep)
 				b, err := os.ReadFile(k.log)
 				if err != nil && !os.IsNotExist(err) {
 					t.Fatal(err)

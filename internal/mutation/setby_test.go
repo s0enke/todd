@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -37,7 +38,7 @@ func TestSetByRunsTheChoice(t *testing.T) {
 	l := setBySeen{tests: &tests, limit: &limit}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 
-	SetBy(l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, l.ParseSurvivors, root, ".", nil, []string{"add"})
+	SetBy(git.Adapter{}, l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, l.ParseSurvivors, root, ".", nil, []string{"add"})
 
 	if !slices.Equal(tests, []string{"test_add"}) || limit != runner.Limit(time.Second) {
 		t.Errorf("run of %q under %s, want test_add under %s", tests, limit, runner.Limit(time.Second))

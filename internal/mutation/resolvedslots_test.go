@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -23,7 +24,7 @@ func TestResolvedWaitsForTheOtherPackages(t *testing.T) {
 	}
 	done := make(chan string)
 	go func() {
-		_, problem := resolved(l, resolveRun{}, c, root, ".", nil, nil, []byte("k k1\nu u1\n"), nil)
+		_, problem := resolved(git.Adapter{}, l, resolveRun{}, c, root, ".", nil, nil, []byte("k k1\nu u1\n"), nil)
 		done <- problem
 	}()
 

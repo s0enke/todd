@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -42,12 +43,12 @@ func TestSkipBaseNamesOnlyTheFailingUnits(t *testing.T) {
 				"other_test.toy": "test_other() {\n\t:\n}\n",
 				"more.toy":       "mul() {\n\techo $(($1 * $2))\n}\n",
 			})
-			if err := base.Skipped(toy.Toy{}, root); err != nil {
+			if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
 				t.Fatal(err)
 			}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_add"}: false, {".", "test_other"}: true}}
 
-			v, ok := brokenSinceSkipBase(allUnits{}, skipBaseConfig(), root, tc.edit, after)
+			v, ok := brokenSinceSkipBase(git.Adapter{}, allUnits{}, skipBaseConfig(), root, tc.edit, after)
 
 			if tc.want == "" {
 				if ok {

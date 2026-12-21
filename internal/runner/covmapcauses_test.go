@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -34,7 +35,7 @@ func TestCoverageMapLineCountsCauses(t *testing.T) {
 	} {
 		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-		_, _, _ = CoverageMap(l, c, root, step.files)
+		_, _, _ = CoverageMap(git.Adapter{}, l, c, root, step.files)
 
 		var line map[string]any
 		for _, r := range records(t, c.Metrics) {

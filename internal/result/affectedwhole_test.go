@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -33,14 +34,14 @@ func TestCoverageResultWholePackageUnit(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			files := map[string]string{"calc.toy": toySub}
-			shadow, problem := runner.ShadowWith(root, files)
+			shadow, problem := runner.ShadowWith(git.Adapter{}, root, files)
 			if problem != "" {
 				t.Fatal(problem)
 			}
 			defer func() { _ = os.RemoveAll(shadow) }()
 			l := toyCanned{all: toyGreen, cov: c.cov, units: c.rerun, log: log}
 
-			r, _, _, problem := coverageResult(l, config(), root, files, shadow, c.units)
+			r, _, _, problem := coverageResult(git.Adapter{}, l, config(), root, files, shadow, c.units)
 
 			if got := runs(t, log); problem != "" || r != lang.Green || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q, runs %v; want green, runs %v", r, problem, got, c.runs)
@@ -58,7 +59,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 	root, log := toyProject(t)
 	l := toyCanned{dirty: toyNone, all: toyGreen, cov: "pass test_add\n", log: log}
 
-	head, err := covcache.Scan(root, l)
+	head, err := covcache.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, problem := AfterGreen(l, config(), root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
 
 	if got := runs(t, log); problem != "" || s.Result != lang.Green || slices.Contains(got, "all") {
 		t.Errorf("got %v %q, runs %v; want green with no full fallback run", s.Result, problem, got)

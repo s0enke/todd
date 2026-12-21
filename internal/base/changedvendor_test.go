@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -16,10 +17,10 @@ func TestChangedWithoutRepositoryLeavesOutVendor(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php\n")
 
-	b := Of(fixture.Vendoring{Language: toy.Toy{}}, root)
+	b := Of(git.Adapter{}, fixture.Vendoring{Language: toy.Toy{}}, root)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php // updated\n")
 
-	if got := b.Changed(root); len(got) != 0 {
+	if got := b.ChangedBy(git.Adapter{}, root); len(got) != 0 {
 		t.Errorf("changed %v; want none", got)
 	}
 }

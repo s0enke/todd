@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/git"
 )
 
 // The shadow copy leaves out .git, a directory in a main checkout and a
@@ -31,7 +33,7 @@ func TestShadowCopyLeavesOutGit(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module m\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			shadow, err := ShadowCopy(root)
+			shadow, err := ShadowCopy(git.Adapter{}, root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,7 +53,7 @@ func TestShadowCopyFailsClean(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 
-	if _, err := ShadowCopy(filepath.Join(tmp, "gone")); err == nil {
+	if _, err := ShadowCopy(git.Adapter{}, filepath.Join(tmp, "gone")); err == nil {
 		t.Fatal("got no error for a root that is not there")
 	}
 	if left, _ := filepath.Glob(filepath.Join(tmp, "todd-shadow-*")); len(left) > 0 {
@@ -81,7 +83,7 @@ func TestShadowCopyLeavesOutVendor(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "C.php"), []byte("<?php\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			shadow, err := ShadowCopy(root, c.vendor...)
+			shadow, err := ShadowCopy(git.Adapter{}, root, c.vendor...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -104,7 +106,7 @@ func TestShadowCopyDirMode(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(root, "ro"), 0o500); err != nil {
 		t.Fatal(err)
 	}
-	shadow, err := ShadowCopy(root)
+	shadow, err := ShadowCopy(git.Adapter{}, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +125,7 @@ func TestShadowCopyWithoutTempDir(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("TMPDIR", filepath.Join(root, "gone"))
 
-	if shadow, err := ShadowCopy(root); err == nil {
+	if shadow, err := ShadowCopy(git.Adapter{}, root); err == nil {
 		t.Errorf("got %q, want an error", shadow)
 	}
 }
@@ -167,7 +169,7 @@ func TestShadowWith(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	shadow, problem := ShadowWith(root, map[string]string{"a.go": "new", "sub/b.go": "b"})
+	shadow, problem := ShadowWith(git.Adapter{}, root, map[string]string{"a.go": "new", "sub/b.go": "b"})
 
 	if problem != "" {
 		t.Fatal(problem)
@@ -196,7 +198,7 @@ func TestShadowWithFails(t *testing.T) {
 		"a root that is not there": {filepath.Join(root, "gone"), nil},
 		"a file under a file":      {root, map[string]string{"a/b": "x"}},
 	} {
-		if shadow, problem := ShadowWith(c.root, c.files); shadow != "" || problem == "" {
+		if shadow, problem := ShadowWith(git.Adapter{}, c.root, c.files); shadow != "" || problem == "" {
 			t.Errorf("%s: got %q, problem %q; want no copy and a problem", name, shadow, problem)
 		}
 	}
@@ -235,7 +237,7 @@ func TestShadowCopyKeepsSymlinks(t *testing.T) {
 	if err := os.Symlink("lib", filepath.Join(root, "lib64")); err != nil {
 		t.Fatal(err)
 	}
-	shadow, err := ShadowCopy(root)
+	shadow, err := ShadowCopy(git.Adapter{}, root)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -31,7 +32,7 @@ func TestTestPassesNamesTheWayBackToHead(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
+	got := Check(git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
 	want := ". Or go back to the last commit: git checkout HEAD -- calc_test.toy; a Write of a file's content in HEAD is allowed (#1575)"
 	if got.Cause != "test-passes" || !strings.HasPrefix(got.Reason, "test passes without new code") || !strings.HasSuffix(got.Reason, want) {

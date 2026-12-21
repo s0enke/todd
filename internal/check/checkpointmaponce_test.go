@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -39,7 +40,7 @@ func TestTestOnlyCheckpointMapsOnce(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
-	v := CheckTree(toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	b, _ := os.ReadFile(log)
 	if n := strings.Count(string(b), "full\n"); v.Verdict != "allow" || n != 1 {

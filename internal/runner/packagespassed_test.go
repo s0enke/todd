@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -36,13 +37,13 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root}
-			putResults(c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
-			putResults(c, nil, tc.stored, "")
+			putResults(git.Adapter{}, c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
+			putResults(git.Adapter{}, c, nil, tc.stored, "")
 			c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root} // the next check
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			passed, rest := PackagesPassed(c, nil, []lang.Unit{whole, named}, cov)
+			passed, rest := PackagesPassed(git.Adapter{}, c, nil, []lang.Unit{whole, named}, cov)
 
 			wantPassed, want := map[lang.UnitID]bool{}, []lang.Unit{whole, named}
 			if tc.passed {

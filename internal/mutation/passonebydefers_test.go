@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -20,7 +21,7 @@ func TestPassOneByDefersTimeouts(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"A"}}}
 
-	_, problem := PassOneBy(targets, l, plainSelection(l, c, root), c, root, nil, func(lang.Mutant) bool { return true })
+	_, problem := PassOneBy(git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, nil, func(lang.Mutant) bool { return true })
 
 	if problem != "" {
 		t.Fatal(problem)

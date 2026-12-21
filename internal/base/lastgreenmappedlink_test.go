@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -22,7 +23,7 @@ func TestLastGreenMappedKeepsATrackedDirectorySymlink(t *testing.T) {
 	fixture.Git(t, root, "add", "link")
 	fixture.Git(t, root, "commit", "-q", "-m", "link")
 
-	problem := LastGreenMapped(depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"f\n"}}) {
@@ -43,7 +44,7 @@ func TestLastGreenMappedKeepsALinkThatReplacedADirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	problem := LastGreenMapped(depsOf{argv: []string{"sh", "-c", "cat fixtures/input.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat fixtures/input.txt || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"i\n"}}) {

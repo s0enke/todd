@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -51,7 +52,7 @@ func TestHookPreShowsCheckLog(t *testing.T) {
 	os.Stdin, os.Stdout = in, out
 	defer func() { os.Stdin, os.Stdout = was, wasOut }()
 
-	hookPre()
+	hookPre(git.Adapter{})
 
 	b, _ := os.ReadFile(stdout)
 	var got struct{ SystemMessage string }
@@ -97,7 +98,7 @@ func TestHookPreAllowShowsCheckLog(t *testing.T) {
 	os.Stdin, os.Stdout = in, out
 	defer func() { os.Stdin, os.Stdout = was, wasOut }()
 
-	hookPre()
+	hookPre(git.Adapter{})
 
 	b, _ := os.ReadFile(stdout)
 	var got struct{ SystemMessage string }

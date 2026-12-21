@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -20,7 +21,7 @@ func TestListedWithoutGitVendorLink(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "zeta.toy"), add)
 
-	if got := listed(root, runner.VendorOf(fixture.Vendoring{})...); !slices.Equal(got, []string{"zeta.toy"}) {
+	if got := listed(git.Adapter{}, root, runner.VendorOf(fixture.Vendoring{})...); !slices.Equal(got, []string{"zeta.toy"}) {
 		t.Errorf("got %v, want zeta.toy", got)
 	}
 }
