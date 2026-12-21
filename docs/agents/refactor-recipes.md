@@ -17,7 +17,7 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 
 ## Before the first step
 
-- The `refactor` service sets `GOFLAGS="-buildvcs=false -tags=php,census"` (#1683); the caller sets no flag. Without a tag, gopls says "no package metadata" for a file behind it (`//go:build php`, `//go:build census`), and rf does not see it (measured). `make refactor-tools` (CI) pins the php tag with an rf dry run.
+- The `refactor` service sets `GOFLAGS="-buildvcs=false -tags=php,census"` (#1683); the caller sets no flag. Without a tag, gopls says "no package metadata" for a file behind it (`//go:build php`, `//go:build census`), and rf does not see it (measured). `make refactor-tools` (CI) pins both tags with an rf dry run each.
 - The `refactor` service is for rf, gopls, `go build` and `go vet`. Run the one `go test ./...` after a tool step in the guard's image (`todd-shadow-run`: the php service with `-tags=php`), where census is not set: in the refactor service it also runs the planner census (`TestCensus`), which stops at go test's 10-minute default timeout.
 - Give gopls a position as `file:line:col`. Take the line from the file at run time, not from a note: each step moves lines.
 - After each step: `go build ./...`, and look for a leftover `newFunction`. A green build with a leftover is a failed step.
