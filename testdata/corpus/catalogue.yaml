@@ -232,6 +232,53 @@ red/weaken-helper-test-only-package:
     - {kind: edit, does: add a test that fails on an assertion and uses the helper too, expect: allow, cause: red, after: red}
     - {kind: edit, does: drop the helper's check, expect: deny, cause: test-weakened, after: red}
 
+# A testing helper (Q104, #1684) is test code in every check of one tree:
+# the edit check of any file, the checkpoint and the tree check. Each starts
+# from a helper package of the last green, whose dir a file marks. The
+# edit scenarios add a comment line to a production file, which leaves it
+# changed since the last green by its bytes, and a red test of a stub in
+# that package. The corpus stores no map, so today the edit check takes
+# every helper file as production.
+
+helper/take-back-red-test:
+  intent: deleting the red test of the helper's stub takes the cycle's own test back (Q117); the stub is test code there too, so no gate names its lines (#1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
+    - {kind: edit, does: new test in the helper package calls a missing stub, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: delete the red test, expect: allow, cause: red, after: green, pending: "#1684"} # today deny over-implemented
+
+helper/remove-helper-file-and-test:
+  intent: one Bash call removes a helper file and its test file, both of the last green, and the helper package keeps its other file; the tree check runs only on a tree that is the last green (Q23), so nothing else changed. It takes the helper file as test code too, so the call loses no test and is kept (#1684)
+  languages: [toy]
+  steps:
+    - {kind: bash, does: remove a helper file and its test file, expect: allow, cause: refactor, after: green, pending: "#1684"} # today deny test-weakened
+
+helper/make-red-test-pass:
+  intent: an edit of the helper that makes its red test pass is a test edit to green, denied; the way out is to take the red test back, change the helper while green, and add the test again (Q135, #1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
+    - {kind: edit, does: new test in the helper package calls a missing stub, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red, pending: "#1684"} # today allow red
+
+helper/make-red-test-pass-last-green:
+  intent: as helper/make-red-test-pass, with the stub in a helper file of the last green (#1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
+    - {kind: edit, does: new test in the helper package of the stub that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red, pending: "#1684"} # today allow red
+
+helper/green-first:
+  intent: on a clean tree the helper changes while green, then a new test of it passes at once; both are test edits that keep green (#1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: new file in the helper package with a function, expect: allow, cause: refactor, after: green, pending: "#1684"} # today deny untested-change
+    - {kind: edit, does: new test in the helper package of that function, expect: allow, cause: test-added, after: green}
+
 red/case-line-mutant:
   intent: while another test is red, a passing test that catches a mutant on a case line whose body it never runs may change without loss (#331)
   languages: [go, toy]

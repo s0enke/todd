@@ -1,0 +1,22 @@
+base: calc
+files:
+  fake/other.toy: |
+    #toy:testing
+    fake_name() {
+    	echo fake
+    }
+  fake/fake.toy: |
+    fake_sum() {
+    	echo $(($1 + $2))
+    }
+  fake/fake_test.toy: |
+    . ./fake/fake.toy
+    test_fake_sum() {
+    	[ "$(fake_sum 2 3)" = 5 ] || { echo "want 5"; return 1; }
+    }
+steps:
+  - file: fake/fake.toy
+    remove: true
+    more:
+      file: fake/fake_test.toy
+      remove: true
