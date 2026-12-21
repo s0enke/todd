@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/toddignore"
 )
 
-// Rev.Changed drops the files .toddignore lists, so one it excludes is no
+// Rev.ChangedBy drops the files .toddignore lists, so one it excludes is no
 // change even without a record (#1082): the base is then a Rev, and an
 // untracked toddignored file would otherwise count as new. git's own
 // --exclude-standard follows .gitignore, not .toddignore.
