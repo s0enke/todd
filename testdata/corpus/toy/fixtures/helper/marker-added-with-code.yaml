@@ -1,0 +1,16 @@
+base: calc
+files:
+  fake/fake.toy: |
+    fake_name() {
+    	echo fake
+    }
+steps:
+  - file: fake/fake.toy
+    write: |
+      #toy:testing
+      fake_name() {
+      	echo fake
+      }
+      fake_sum() {
+      	echo $(($1 + $2))
+      }

@@ -40,6 +40,7 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 	_, problem := result.BeforeOf(git.Adapter{}, toy.Toy{}, c, root, nil)
 	before := runs()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	fixture.WriteFile(t, prefix, "#!/bin/sh\necho >> "+log+"\n[ \"$(wc -l < "+log+")\" -gt 1 ] && exit 3\nexit 0\n") // the listing, the first run, lists nothing
 
 	got := checkEdit(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 

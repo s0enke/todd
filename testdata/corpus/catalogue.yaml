@@ -254,7 +254,13 @@ helper/remove-helper-file-and-test:
   intent: one Bash call removes a helper file and its test file, both of the last green, and the helper package keeps its other file; the tree check runs only on a tree that is the last green (Q23), so nothing else changed. It takes the helper file as test code too, so the call loses no test and is kept (#1684)
   languages: [toy]
   steps:
-    - {kind: bash, does: remove a helper file and its test file, expect: allow, cause: refactor, after: green, pending: "#1676"} # with the tree check's listing: deny test-passes; the files are judged one at a time (#1676)
+    - {kind: bash, does: remove a helper file and its test file, expect: allow, cause: refactor, after: green, pending: "#1676"}
+
+helper/marker-added-with-code:
+  intent: one edit marks a dir that was production at the last green as a testing helper and adds code no test runs; a file is test code only if the last green marks its dir too, so the edit meets the production gate (Q104, #1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: mark a production dir as a testing helper and add an untested function, expect: deny, cause: untested-change, after: green} # with the tree check's listing: deny test-passes; the files are judged one at a time (#1676)
 
 helper/make-red-test-pass:
   intent: an edit of the helper that makes its red test pass is a test edit to green, denied; the way out is to take the red test back, change the helper while green, and add the test again (Q135, #1684)

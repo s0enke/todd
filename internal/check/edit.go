@@ -47,7 +47,14 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
 		return judge.Allow("test-not-built")
 	}
-	l = judgedTree(vcs, l, c, root, map[string]string{file: content}) // a testing helper's code is test code (#629), by the judged tree's listing (#1684)
+	// A testing helper's code is test code (#629) where the judged tree's
+	// listing and the last green both mark its dir (#1684).
+	l, problem := judgedKinds(vcs, l, c, root, map[string]string{file: content}, func() ([]string, string) {
+		return lastGreenTestPackages(vcs, l, l.(lang.TestPackager), c, root)
+	})
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
 	if l.Classify(file) == lang.Test {
 		return checkTest(vcs, l, c, root, file, content)
 	}

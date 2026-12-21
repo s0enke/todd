@@ -42,8 +42,8 @@ func TestCheckpointTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 
 			got := CheckTree(git.Adapter{}, l, runner.LoadConfig(), root, "HEAD")
 
-			if got.Verdict != "allow" {
-				t.Errorf("got %+v, want allow", got)
+			if got.Verdict != "allow" || got.Cause != "refactor" {
+				t.Errorf("got %+v, want allow refactor", got)
 			}
 		})
 	}
