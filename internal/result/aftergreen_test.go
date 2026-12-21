@@ -40,7 +40,7 @@ func TestAfterGreen(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if s, problem := BeforeOf(Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %v %q", s.Result, problem)
 			}
 			if err := os.Remove(log); err != nil {
@@ -62,7 +62,7 @@ func TestAfterGreen(t *testing.T) {
 				}
 			}
 
-			s, problem := AfterGreen(Kept, git.Adapter{}, l, conf, root, map[string]string{c.file: c.content})
+			s, problem := AfterGreen(git.Adapter{}, l, conf, root, map[string]string{c.file: c.content})
 
 			if got := runs(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q %q, runs %v; want %v %q, runs %v", s.Result, s.Cause, problem, got, c.result, c.cause, c.runs)
@@ -84,7 +84,7 @@ func TestAfterGreenProblems(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if _, problem := BeforeOf(Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" {
+			if _, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 			if err := os.Remove(log); err != nil {
@@ -92,7 +92,7 @@ func TestAfterGreenProblems(t *testing.T) {
 			}
 			c.setup(t)
 
-			_, problem := AfterGreen(Kept, git.Adapter{}, toyCanned{dirty: toyNone, cov: toyNoMap, log: log}, config(), root, map[string]string{"calc.toy": toySwap})
+			_, problem := AfterGreen(git.Adapter{}, toyCanned{dirty: toyNone, cov: toyNoMap, log: log}, config(), root, map[string]string{"calc.toy": toySwap})
 
 			if got := runs(t, log); problem == "" || !slices.Equal(got, c.runs) {
 				t.Errorf("problem %q, runs %v; want a problem, runs %v", problem, got, c.runs)

@@ -14,8 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/result"
 )
 
 // A green test edit that strengthened test_round moved the record and left
@@ -60,7 +58,7 @@ func TestOfGatedWithMapOfOlderChangedTest(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(result.Kept, mutation.Kept, Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", older, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", older, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "test_round") {
 		t.Errorf("got %+v, want a todd-error naming test_round", got)

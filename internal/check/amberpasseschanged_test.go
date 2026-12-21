@@ -11,8 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -29,7 +27,7 @@ func TestJudgeAfterAmberPassesNamesChangedSinceLastGreen(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), committed["calc_test.toy"]+"test_more() {\n\t[ \"$(add 2 2)\" = 4 ]\n}\n")
 
-	v := judgeAfter(mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, judge.State{Result: lang.Amber, Cause: "compile-error"}, judge.State{Result: lang.Green}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", committed["calc.toy"], false)
+	v := judgeAfter(git.Adapter{}, judge.State{Result: lang.Amber, Cause: "compile-error"}, judge.State{Result: lang.Green}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", committed["calc.toy"], false)
 
 	want := judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass. Changed since the last green (also by git: merge, checkout): calc_test.toy")
 	if !reflect.DeepEqual(v, want) {

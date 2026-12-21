@@ -62,7 +62,7 @@ func editedSinceSkipBase(t *testing.T, root string) {
 func TestNothingBrokenSinceSkipBaseWhenAllPass(t *testing.T) {
 	root := withSkipBase(t)
 
-	if v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addPasses); ok {
+	if v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addPasses); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
@@ -71,7 +71,7 @@ func TestNothingBrokenSinceSkipBaseWhenAllPass(t *testing.T) {
 func TestSkipBaseRunThatCannotStartIsAToddError(t *testing.T) {
 	root := withSkipBase(t)
 
-	v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, unrunnable{}, skipBaseConfig(), root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(git.Adapter{}, unrunnable{}, skipBaseConfig(), root, subtracts, addFails)
 	if !ok || v.Cause != "todd-error" {
 		t.Errorf("got %+v, %v; want a todd-error", v, ok)
 	}
@@ -84,7 +84,7 @@ func TestSkipBaseTreeThatCannotBeCopiedIsAToddError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
 	if !ok || v.Cause != "todd-error" {
 		t.Errorf("got %+v, %v; want a todd-error", v, ok)
 	}
@@ -99,7 +99,7 @@ func TestBrokenSinceSkipBaseNamesTheEdits(t *testing.T) {
 	c := skipBaseConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, c, root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, c, root, subtracts, addFails)
 
 	if !ok || v.Cause != "breaks-passing-test" || v.Reason != wantBroken {
 		t.Errorf("got %+v, %v; want breaks-passing-test: %s", v, ok, wantBroken)
@@ -115,7 +115,7 @@ func TestBrokenSinceSkipBaseNamesTheStepsFile(t *testing.T) {
 	root := withSkipBase(t)
 	fixture.WriteFile(t, filepath.Join(root, "more.toy"), "mul() {\n\techo $(($1 / $2))\n}\n")
 
-	v, _ := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
+	v, _ := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
 
 	if v.Reason != wantBroken {
 		t.Errorf("got %+v; want %s", v, wantBroken)
@@ -143,7 +143,7 @@ func TestSkipBaseRunsTheUnitInItsPackage(t *testing.T) {
 	root := withSkipBase(t)
 	k := unitsSeen{seen: filepath.Join(t.TempDir(), "seen")}
 
-	brokenSinceSkipBase(Kept, git.Adapter{}, k, skipBaseConfig(), root, subtracts, addFails)
+	brokenSinceSkipBase(git.Adapter{}, k, skipBaseConfig(), root, subtracts, addFails)
 
 	if b, _ := os.ReadFile(k.seen); string(b) != "." {
 		t.Errorf("ran units of packages %q; want .", b)
@@ -176,7 +176,7 @@ func TestChangedTestIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
 
-	if v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, addFails); ok {
+	if v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, addFails); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
@@ -194,7 +194,7 @@ func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 	c := skipBaseConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
-	if _, ok := brokenSinceSkipBase(Kept, git.Adapter{}, storedToy{}, c, root, subtracts, addFails); !ok {
+	if _, ok := brokenSinceSkipBase(git.Adapter{}, storedToy{}, c, root, subtracts, addFails); !ok {
 		t.Fatal("test_add not broken since the skip base")
 	}
 
@@ -211,7 +211,7 @@ func TestRemovalsUnitIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	if v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
+	if v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
@@ -222,7 +222,7 @@ func TestRanChangedLinesWithoutRemovalIsJudgedSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	edit := judge.State{Result: lang.Red, Units: addFails.Units, RanDeleted: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	if _, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, edit); !ok {
+	if _, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, edit); !ok {
 		t.Error("test_add not broken since the skip base")
 	}
 }
@@ -233,7 +233,7 @@ func TestRemovalBreakingAnotherUnitIsJudgedSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: addFails.Units, Deletion: true, RanDeleted: map[lang.UnitID]bool{}}
 
-	if _, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, removal); !ok {
+	if _, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, removal); !ok {
 		t.Error("test_add not broken since the skip base")
 	}
 }
@@ -244,7 +244,7 @@ func TestRemovalsUnbuiltPackageIsNotBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	removal := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", ""}: false}, Deletion: true, RanDeleted: map[lang.UnitID]bool{}}
 
-	if v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
+	if v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, removal); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
@@ -260,7 +260,7 @@ func TestFailingAtSkipBaseIsNotBrokenSinceSkipBase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails); ok {
+	if v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails); ok {
 		t.Errorf("got %+v; want none broken", v)
 	}
 }
@@ -272,7 +272,7 @@ func TestSkippedStepWritesSkipBase(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": subtracts["calc.toy"]})
 	amber := judge.Allowed("amber", judge.State{Result: lang.Amber, Cause: "compile-error"})
 
-	got := sinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, judge.State{}, true, amber)
+	got := sinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, judge.State{}, true, amber)
 
 	if _, ok := base.SkipBase(root); got != amber || !ok {
 		t.Errorf("got %+v, skip base %v; want the step's allow and a skip base", got, ok)
@@ -288,7 +288,7 @@ func TestSkippedStepThatCannotWriteSkipBaseIsAToddError(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": subtracts["calc.toy"]})
 	amber := judge.Allowed("amber", judge.State{Result: lang.Amber, Cause: "compile-error"})
 
-	if got := sinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, judge.State{}, true, amber); got.Cause != "todd-error" {
+	if got := sinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, judge.State{}, true, amber); got.Cause != "todd-error" {
 		t.Errorf("got %+v; want a todd-error", got)
 	}
 }
@@ -299,7 +299,7 @@ func TestSkippedStepJudgesNothingSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	amber := judge.Allowed("amber", addFails)
 
-	if got := sinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, true, amber); got != amber {
+	if got := sinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, true, amber); got != amber {
 		t.Errorf("got %+v; want the step's allow", got)
 	}
 }
@@ -309,7 +309,7 @@ func TestSkippedStepJudgesNothingSinceSkipBase(t *testing.T) {
 func TestAllowedStepDeniedForATestBrokenSinceSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 
-	got := sinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, false, judge.Allowed("red", addFails))
+	got := sinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, false, judge.Allowed("red", addFails))
 
 	if got.Cause != "breaks-passing-test" {
 		t.Errorf("got %+v; want breaks-passing-test", got)
@@ -321,7 +321,7 @@ func TestDeniedStepKeepsSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	denied := judge.Denied("weakened", "a test lost a mutant")
 
-	got := sinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, false, denied)
+	got := sinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails, false, denied)
 
 	if _, ok := base.SkipBase(root); got != denied || !ok {
 		t.Errorf("got %+v, skip base %v; want the step's deny and the skip base kept", got, ok)
@@ -333,7 +333,7 @@ func TestCheckedStepDropsSkipBase(t *testing.T) {
 	root := withSkipBase(t)
 	allowed := judge.Allowed("green", addPasses)
 
-	got := sinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addPasses, false, allowed)
+	got := sinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addPasses, false, allowed)
 
 	if _, ok := base.SkipBase(root); got != allowed || ok {
 		t.Errorf("got %+v, skip base %v; want the step's allow and no skip base", got, ok)

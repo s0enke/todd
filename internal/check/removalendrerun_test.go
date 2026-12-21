@@ -11,9 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
-	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -41,7 +38,7 @@ func TestRemovalEndRunsTheKeptTestsAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v := checkTest(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\n")
+	v := checkTest(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\n")
 
 	m, _ := base.Map(Kept, root)
 	i := slices.IndexFunc(m.Map.Units, func(u lang.Unit) bool { return u.Test == "test_fee" })

@@ -65,7 +65,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				}
 			}
 
-			s, problem := State(Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
+			s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
 
 			dirty := map[lang.UnitID]bool{{".", "test_two"}: true}
 			if problem != "" || s.Result != tc.result || !maps.Equal(s.Units, tc.units) || !maps.Equal(s.Dirty, dirty) {
@@ -93,7 +93,7 @@ func TestStateRunsOnlyTheHelpersPackage(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"helpers_test.toy": helpersFile, "other_test.toy": otherFile})
 	var runs [][]lang.Unit
 
-	_, problem := State(Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
+	_, problem := State(git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
 
 	ok := len(runs) > 0
 	for _, units := range runs {

@@ -29,7 +29,7 @@ func TestLastGreenMappedSetsBackAFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "3\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(Kept, git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(Kept, root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"2\n"}}) {

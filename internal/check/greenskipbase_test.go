@@ -8,9 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
-	"github.com/s0enke/todd/internal/result"
 )
 
 const greenAdd = "add() {\n\techo $(($1 + $2))\n}\n"
@@ -42,7 +39,7 @@ func skipBaseCalc(t *testing.T, root string) (string, bool) {
 func TestGreenEditThatDoesNotBuildWritesSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
+	v := checkEdit(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
 	if got, ok := skipBaseCalc(t, root); v.Cause != "amber" || !ok || got != greenAdd {
 		t.Errorf("got %+v, the skip base's calc.toy %q, %v; want amber and the green calc.toy", v, got, ok)
@@ -53,7 +50,7 @@ func TestGreenEditThatDoesNotBuildWritesSkipBase(t *testing.T) {
 func TestGreenEditThatBuildsWritesNoSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	v := checkEdit(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if _, ok := base.SkipBase(root); v.Verdict != "allow" || ok {
 		t.Errorf("got %+v, a skip base %v; want allowed and none", v, ok)
@@ -70,7 +67,7 @@ func TestGreenTreeEndsAnOlderSkipBase(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), greenAdd)
 
-	checkEdit(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
+	checkEdit(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
 	if got, _ := skipBaseCalc(t, root); got != greenAdd {
 		t.Errorf("the skip base's calc.toy %q; want the green tree's", got)

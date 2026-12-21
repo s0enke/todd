@@ -57,7 +57,7 @@ func TestLastGreenAsksOnlyEditedTests(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_idle"}}})}
 	}
 
-	got := lastGreenRunBy(mutation.Kept, Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle)
+	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow: the edited test_idle detected nothing at the last green", got)

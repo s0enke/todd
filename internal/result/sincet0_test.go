@@ -21,7 +21,7 @@ func TestStateSinceT0(t *testing.T) {
 	c.T0 = true
 	var names [][]string
 
-	_, problem := State(Kept, git.Adapter{}, namesSeen{names: &names}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
+	_, problem := State(git.Adapter{}, namesSeen{names: &names}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
 
 	if problem != "" || len(names) == 0 || len(names[0]) != 0 {
 		t.Errorf("dirty runs %v, %q; want the first to name no test", names, problem)

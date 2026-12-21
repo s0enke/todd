@@ -74,7 +74,7 @@ func TestPackageTestIDsTakeTestOnlyCode(t *testing.T) {
 	}{ids, onlyReach{ids}} {
 		got = nil
 
-		_, ok := packageTestIDs(Kept, l, l, root, ".", map[string]string{"helper/h.toy": edited})
+		_, ok := packageTestIDs(l, l, root, ".", map[string]string{"helper/h.toy": edited})
 
 		if !ok || !reflect.DeepEqual(got, []lang.Shape{want}) {
 			t.Errorf("%T: test-only shapes %v, ok %v; want helper/h.toy's as edited, %v", l, got, ok, want)

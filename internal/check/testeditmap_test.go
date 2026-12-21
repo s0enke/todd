@@ -6,13 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
-	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -52,7 +48,7 @@ func TestTestEditAmberBuildsNoMap(t *testing.T) {
 				"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 			})
 
-			v := checkTest(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tc.edit)
+			v := checkTest(git.Adapter{}, toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tc.edit)
 
 			b, _ := os.ReadFile(log) // none: no map run
 			if ran := strings.Contains(string(b), "map"); v.Verdict != "allow" || ran != tc.maps {

@@ -10,9 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
-	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -31,7 +28,7 @@ func TestCheckTestLogsNoUpstreamMove(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	checkTest(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
+	checkTest(git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
 	if metrics, _ := os.ReadFile(conf.Metrics); strings.Contains(string(metrics), "last green upstream moved") {
 		t.Errorf("metrics %s\nwant no upstream move", metrics)

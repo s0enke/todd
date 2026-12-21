@@ -40,7 +40,7 @@ func TestLastGreenMappedMapsTheLastGreensTree(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "more_test.toy"), ". ./calc.toy\ntest_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(Kept, git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
 
 	if problem != "" {
 		t.Fatalf("problem %q, want none", problem)
@@ -66,7 +66,7 @@ func TestLastGreenMappedReturnsTheRunsProblem(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "gone") // cannot be copied
 
-	problem := LastGreenMapped(Kept, git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
 
 	if problem == "" {
 		t.Error("no problem, want the run's")

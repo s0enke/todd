@@ -53,7 +53,7 @@ func TestLastGreenEditedFileDenyFirst(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(mutation.Kept, Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_noop() {\n\t:\n}\n", none)
+	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_noop() {\n\t:\n}\n", none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "keep.toy") || strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want the edited file's todd-error naming keep.toy only", got)

@@ -9,9 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
-	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -33,7 +30,7 @@ func TestCheckTestTestPassesNamesChangedSinceLastGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(green, "= 5", "= 9", 1))
 	content := green + "test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n"
 
-	got := checkTest(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", content)
+	got := checkTest(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", content)
 
 	want := ". Changed since the last green (also by git: merge, checkout): calc.toy, calc_test.toy"
 	if got.Cause != "test-passes" || !strings.HasSuffix(got.Reason, want) {

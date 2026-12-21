@@ -27,7 +27,7 @@ func TestPassOneMappedByMissesAreLogged(t *testing.T) {
 	for range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
-		if _, problem := PassOneMappedBy(Kept, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(k, c, root), c, root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(k, c, root), c, root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 

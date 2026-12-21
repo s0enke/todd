@@ -67,7 +67,7 @@ func TestPassOneMappedRunsTwoPackagesAtOnce(t *testing.T) {
 	}
 
 	_, slots := slotsOf(parallelResolver{}, runner.Config{})
-	left, problem := passOneMappedIn(Kept, git.Adapter{}, targets, parallelResolver{}, slots, runner.Config{}, t.TempDir(), nil, r)
+	left, problem := passOneMappedIn(git.Adapter{}, targets, parallelResolver{}, slots, runner.Config{}, t.TempDir(), nil, r)
 
 	if problem != "" {
 		t.Fatal(problem)

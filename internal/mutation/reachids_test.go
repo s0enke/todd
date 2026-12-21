@@ -32,7 +32,7 @@ func TestPackageTestIDsByReach(t *testing.T) {
 	var srcs map[string]string
 	r := reached{srcs: &srcs}
 
-	ids, ok := packageTestIDs(Kept, r, r, root, ".", map[string]string{"calc_test.toy": edited})
+	ids, ok := packageTestIDs(r, r, root, ".", map[string]string{"calc_test.toy": edited})
 
 	if want := map[string]string{"test_add": "reached"}; !ok || !maps.Equal(ids, want) {
 		t.Errorf("ids %v, ok %v; want %v, ok", ids, ok, want)

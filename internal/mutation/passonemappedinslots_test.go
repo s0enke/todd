@@ -37,7 +37,7 @@ func TestPassOneMappedInWaitsForASlot(t *testing.T) {
 		}
 		done := make(chan []lang.Mutant)
 		go func() {
-			left, _ := passOneMappedIn(Kept, git.Adapter{}, map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, runner.Config{}, root, nil, r)
+			left, _ := passOneMappedIn(git.Adapter{}, map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, runner.Config{}, root, nil, r)
 			done <- left
 		}()
 

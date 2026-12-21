@@ -99,7 +99,7 @@ func TestPassOneMappedBy(t *testing.T) {
 				if c.uncached {
 					cfg.Outcomes = nil
 				}
-				left, problem := PassOneMappedBy(Kept, git.Adapter{}, targets, l, plainSelection(l, cfg, root), cfg, root, mutated, keep)
+				left, problem := PassOneMappedBy(git.Adapter{}, targets, l, plainSelection(l, cfg, root), cfg, root, mutated, keep)
 				b, err := os.ReadFile(k.log)
 				if err != nil && !os.IsNotExist(err) {
 					t.Fatal(err)

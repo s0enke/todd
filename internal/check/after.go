@@ -23,13 +23,13 @@ type listedOnce struct {
 
 func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 
-func judgeAfter(kept___ runport.KeptMaps, kept__ runport.KeptMaps, kept_ runport.KeptMaps, kept runport.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
+func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
 		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
 		after.TestsAtLastGreen = base.TestsSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 	}
-	o := transition(kept_, vcs, l, c, root, lang.Production, before, after)
+	o := transition(vcs, l, c, root, lang.Production, before, after)
 	if o.Next == judge.Final {
 		return o.Verdict
 	}
@@ -38,27 +38,27 @@ func judgeAfter(kept___ runport.KeptMaps, kept__ runport.KeptMaps, kept_ runport
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
-	v := gateOf(kept___, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
+	v := gateOf(vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	if v.Verdict == "allow" {
-		if w := refactor.ChangedTestsSince(kept___, kept__, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
+		if w := refactor.ChangedTestsSince(vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
 	}
-	return base.Recorded(kept, vcs, l, c, root, file, content, v)
+	return base.Recorded(vcs, l, c, root, file, content, v)
 }
 
 // gate is gateOf, whose allow moves the record.
-func gate(kept_ runport.KeptMaps, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(kept_, vcs, l, c, root, file, content, files, green))
+func gate(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+	return base.Recorded(vcs, l, c, root, file, content, gateOf(vcs, l, c, root, file, content, files, green))
 }
 
 // gateOf is the cycle-end gate (Q57) on files, the production changed since
 // the last green, after the edit of file to content: every changed line
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
-func gateOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
@@ -85,7 +85,7 @@ func gateOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	dl, mutated := cycle.Diffing(l, root, since, files)
 	mutated[file] = content
 	sel := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content})
-	left, problem := mutation.SurvivorsBy(kept, vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
+	left, problem := mutation.SurvivorsBy(vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -100,18 +100,18 @@ func gateOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 // transition is judge.Transition for an edit of this kind, with the units
 // RunBeforeFailed names rerun on the tree before (Q67); a problem there is
 // a final todd-error.
-func transition(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
-	o, _ := transitionReran(kept, vcs, l, c, root, kind, before, after)
+func transition(vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
+	o, _ := transitionReran(vcs, l, c, root, kind, before, after)
 	return o
 }
 
 // transitionReran is transition, with before as it judged it: with the
 // results of the rerun on the tree before, so a later transition need not
 // run them again (#1132).
-func transitionReran(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
+func transitionReran(vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
 	o := judge.Transition(kind, before, after)
 	if o.Next == judge.RunBeforeFailed {
-		m, _ := base.Map(kept, root) // no map: no test of a package known, it runs
+		m, _ := base.Map(Kept, root) // no map: no test of a package known, it runs
 		results, rest := runner.PackagesPassed(vcs, c, nil, judge.RerunBefore(before, after), m.Map)
 		if plain, first := runner.FirstPassOrder(rest, m.Map); first != nil {
 			var reached judge.State

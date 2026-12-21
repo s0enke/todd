@@ -16,7 +16,7 @@ import (
 // test edit that only adds tests and an added test detects after
 // it (Q58, #97, #623), in the code the added tests ran (for a new file: all
 // the package's tests).
-func Of(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
+func Of(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
 	cov, problem := runport.UnitsMap(runner.Maps(vcs, l, c), root, after)
 	targets, sources := testedit.AddedTargets(l, root, cov, file, content)
@@ -33,7 +33,7 @@ func Of(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, ro
 		sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: before, File: file, Content: content, MapProblem: mapProblem})
 		// Pass one through the detection map (#660): the old tests' answers
 		// hold while only test code elsewhere changed.
-		was, problem = mutation.PassOneMappedBy(kept, vcs, targets, l, sel, c, root, sources, func(lang.Mutant) bool { return true })
+		was, problem = mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, sources, func(lang.Mutant) bool { return true })
 	}
 	if problem != "" {
 		return nil, problem

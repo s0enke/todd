@@ -48,7 +48,7 @@ func TestRecordedTestPackages(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			Recorded(Kept, git.Adapter{}, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
+			Recorded(git.Adapter{}, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			m, _ := Kept.LastGreen(root)
 			if !slices.Equal(m.TestPackages, tc.want) {

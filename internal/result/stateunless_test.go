@@ -31,7 +31,7 @@ func TestStateUnless(t *testing.T) {
 			root, log := toyProject(t)
 			var given *judge.State
 
-			s, problem := StateUnless(Kept, git.Adapter{}, toyCanned{dirty: c.dirty, all: toyRed, log: log}, config(), root, map[string]string{"calc.toy": c.edit}, func(s judge.State) bool {
+			s, problem := StateUnless(git.Adapter{}, toyCanned{dirty: c.dirty, all: toyRed, log: log}, config(), root, map[string]string{"calc.toy": c.edit}, func(s judge.State) bool {
 				given = &s
 				return c.stop
 			})

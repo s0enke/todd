@@ -16,7 +16,7 @@ func TestStateProductionEditLeavesOtherPackagesDirtyFailureOut(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := StateUnless(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{
+	s, problem := StateUnless(git.Adapter{}, toy.Toy{}, c, root, map[string]string{
 		"calc.toy":      toyCalc + "\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n",
 	}, nil)

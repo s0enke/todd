@@ -43,7 +43,7 @@ func TestSkipBaseLeavesOutAFailingPackagesChangedTest(t *testing.T) {
 			}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", ""}: false}}
 
-			v, ok := brokenSinceSkipBase(Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
+			v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 			if tc.want == "" {
 				if ok {

@@ -35,7 +35,7 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	if _, problem := result.BeforeOf(result.Kept, git.Adapter{}, l, c, root, nil); problem != "" {
+	if _, problem := result.BeforeOf(git.Adapter{}, l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -108,7 +108,7 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 
-	headMap(result.Kept, Kept, git.Adapter{}, toy.Toy{}, c, root)
+	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
 	if head, ok := Kept.Head(root); !ok || head.Tree.Files[".env"] == "" {
 		t.Errorf("map of HEAD (found %v) has files %v, want .env among them", ok, head.Tree.Files)
@@ -127,7 +127,7 @@ func TestCheckpointKeepsHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	headMap(result.Kept, Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root)
+	headMap(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root)
 
 	if head, _ := Kept.Head(root); head.Tree.Files["kept"] != "x" {
 		t.Errorf("map of HEAD has files %v, want the one saved before", head.Tree.Files)

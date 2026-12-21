@@ -43,7 +43,7 @@ func TestLastGreenMapLacksAChangedTest(t *testing.T) {
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(Kept, git.Adapter{}, toy.Toy{}, root, since)
+	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, since)
 
 	if want := "todd has no map of the last green's test_add to judge it against (#1315)"; problem != want {
 		t.Errorf("problem = %q, want %q", problem, want)

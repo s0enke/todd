@@ -26,7 +26,7 @@ import (
 // confirmed lost mutants they
 // caught before that no passing test catches after it (Q71).
 func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
-	touched, _, confirmed, problem = OfLost(result.Kept, git.Adapter{}, l, c, root, file, content, after)
+	touched, _, confirmed, problem = OfLost(git.Adapter{}, l, c, root, file, content, after)
 	return touched, confirmed, problem
 }
 
@@ -36,7 +36,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 // repeats the catch of (Q89, #549). Only the code the changed tests ran before
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
 // line.
-func OfLost(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
+func OfLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
 	now, changed, helpers, maybe := maybeChanged(root, file, l, content, after)
 	if !maybe {
 		return nil, nil, nil, ""
@@ -44,7 +44,7 @@ func OfLost(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	before, timedOut, problem := runner.CoverageMap(vcs, l, c, root, nil)
 	if problem != "" && !timedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
-		if prev, _ := result.State(kept, vcs, l, c, root, nil, false); prev.Cause == "compile-error" {
+		if prev, _ := result.State(vcs, l, c, root, nil, false); prev.Cause == "compile-error" {
 			return nil, nil, nil, ""
 		}
 	}

@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -144,7 +143,7 @@ func TestOf(t *testing.T) {
 			}
 			k.list = map[string]string{"": toyListed(toyAdd, toySub), "bad": toyListed(toyBad)}[k.list]
 
-			touched, cands, lost, problem := OfLost(result.Kept, git.Adapter{}, k, cfg, root, "calc_test.toy", c.content, judge.State{Result: lang.Red, Units: c.after})
+			touched, cands, lost, problem := OfLost(git.Adapter{}, k, cfg, root, "calc_test.toy", c.content, judge.State{Result: lang.Red, Units: c.after})
 
 			slices.Sort(touched)
 			ran := runs(t, log)

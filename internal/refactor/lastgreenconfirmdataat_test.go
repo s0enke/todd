@@ -46,7 +46,7 @@ func confirmedWithChangedDataAt(t *testing.T, head, check string) ([]lang.Mutant
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "2\n")
 	m := lang.Mutant{File: "keep.toy", Line: 2, Mutator: "statement/remove", ID: "keep.toy:2", Diff: "@@ -2 +2 @@\n-\techo kept\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
-	return confirmedAtLastGreenOf(Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
+	return confirmedAtLastGreenOf(git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
 }
 
 // When HEAD lacks the last green's data.txt, the copy keeps it as on disk,

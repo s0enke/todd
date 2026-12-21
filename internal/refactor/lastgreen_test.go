@@ -95,7 +95,7 @@ func TestLastGreen(t *testing.T) {
 				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov})}
 			}
 
-			got := lastGreenRunBy(mutation.Kept, Kept, git.Adapter{}, tc.l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
+			got := lastGreenRunBy(git.Adapter{}, tc.l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

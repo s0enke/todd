@@ -53,7 +53,7 @@ func TestDetectedByForgetsKillerOfSurvivor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	left, _, problem := DetectedBy(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
+	left, _, problem := DetectedBy(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
 
 	if killer, ok := cachedir.LoadKillers(root)["sub"]; problem != "" || len(left) != 1 || ok {
 		t.Errorf("survivors %v, problem %q, stored killer %v; want sub surviving and no killer", left, problem, killer)

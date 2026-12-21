@@ -55,7 +55,7 @@ func TestEndsRemoval(t *testing.T) {
 		"a test it left alone": {strings.Replace(tests, "test_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n", "", 1), false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := endsRemoval(Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
+			if got := endsRemoval(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

@@ -7,11 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
 )
 
 // A production edit with a test file changed since the last green logs one
@@ -33,7 +31,7 @@ func TestChangedTestsSinceMetricsLine(t *testing.T) {
 			c := headConfig()
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			ChangedTestsSince(mutation.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+			ChangedTestsSince(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
 			b, _ := os.ReadFile(c.Metrics)
 			var got []map[string]any

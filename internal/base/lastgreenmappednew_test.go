@@ -16,7 +16,7 @@ func TestLastGreenMappedLeavesOutACodeFileNewSince(t *testing.T) {
 	root := lastGreenOf(t, nil)
 	fixture.WriteFile(t, filepath.Join(root, "new.toy"), "new\n")
 
-	problem := LastGreenMapped(Kept, git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat new.toy || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat new.toy || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(Kept, root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {

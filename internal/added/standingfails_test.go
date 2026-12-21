@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -47,7 +46,7 @@ func TestOfSaysWhenStandingFails(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = time.Minute
 
-	kills, problem := Of(mutation.Kept, git.Adapter{}, standingFails{}, c, root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
+	kills, problem := Of(git.Adapter{}, standingFails{}, c, root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
 
 	if problem == "" {
 		t.Errorf("kills %v, no problem; want todd to say it can't tell the lines standing for line 3", kills)

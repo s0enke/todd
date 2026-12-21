@@ -7,13 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -69,12 +66,12 @@ func TestCheckRedOnGreenTreeJudgesTheEditsState(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = 10 * time.Second
 	c.Base = "HEAD"
-	before, problem := result.State(result.Kept, git.Adapter{}, toy.Toy{}, c, root, nil, false)
+	before, problem := result.State(git.Adapter{}, toy.Toy{}, c, root, nil, false)
 	if problem != "" || before.Result != lang.Green {
 		t.Fatalf("before: %+v %q, want green", before, problem)
 	}
 
-	got := checkRed(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before)
+	got := checkRed(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before)
 
 	if got.Verdict != "deny" || got.Cause != "refactor-breaks-tests" {
 		t.Errorf("got %s %q (%s), want deny refactor-breaks-tests", got.Verdict, got.Cause, got.Reason)

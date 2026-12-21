@@ -39,7 +39,7 @@ func TestPassTwoRunsUnitsOfEmbeddedFiles(t *testing.T) {
 		Unseen:   []string{"calc.toy"},
 	}
 
-	if _, _, problem := DetectedIn(Kept, git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
+	if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
 		t.Fatal(problem)
 	}
 

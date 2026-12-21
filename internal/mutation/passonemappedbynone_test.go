@@ -29,7 +29,7 @@ func TestPassOneMappedByPassingNoneRunsNone(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := NewSelection(l, c, root, SelectionFacts{Passing: []lang.UnitID{}})
 
-	left, problem := PassOneMappedBy(Kept, git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	left, problem := PassOneMappedBy(git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	_, err := os.Stat(ran)
 	if lines := lineNumbers(left); problem != "" || !os.IsNotExist(err) || !slices.Equal(lines, []int{2}) {

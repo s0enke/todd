@@ -61,7 +61,7 @@ func TestTransitionTakesAStoredPackagePass(t *testing.T) {
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_new"}: false}}
 	after := judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{".", ""}: false}}
 
-	o := transition(Kept, git.Adapter{}, passing{ran: ran}, c, root, lang.Production, before, after)
+	o := transition(git.Adapter{}, passing{ran: ran}, c, root, lang.Production, before, after)
 
 	b, _ := os.ReadFile(ran)
 	if runs := strings.Count(string(b), "run"); o.Next != judge.Final || o.Verdict.Cause != "breaks-build" || runs != 1 {
