@@ -1,4 +1,4 @@
-package bracket
+package git
 
 import (
 	"os"
@@ -7,9 +7,9 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 )
 
-// A deleted path is no Write: Redo of it fails, and the put-back file
-// stays (roborev 1630).
-func TestRedoOfADeletedPathFails(t *testing.T) {
+// Redo of a deletion fails though a later snapshot put the path in the
+// store's index: it never removes a put-back file (roborev 1636).
+func TestRedoOfADeletedPathAfterAnotherSnapshotFails(t *testing.T) {
 	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 	if err := s.Snapshot("call-1"); err != nil {
@@ -23,6 +23,9 @@ func TestRedoOfADeletedPathFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.PutBack(c); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Snapshot("call-2"); err != nil {
 		t.Fatal(err)
 	}
 

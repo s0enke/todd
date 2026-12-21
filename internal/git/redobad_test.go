@@ -1,8 +1,9 @@
-package bracket
+package git
 
 import (
-	"github.com/s0enke/todd/internal/fixture"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // Redo reads the tree after the call, never the store's index: with that

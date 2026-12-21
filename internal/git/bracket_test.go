@@ -1,4 +1,4 @@
-package bracket
+package git
 
 import (
 	"errors"
@@ -11,14 +11,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 // store is a bracket of the work tree at root, with a store dir that is
 // not there yet.
-func store(t *testing.T, root string) git.Store {
-	return git.Store{Root: root, Dir: filepath.Join(t.TempDir(), "store")}
+func store(t *testing.T, root string) Store {
+	return Store{Root: root, Dir: filepath.Join(t.TempDir(), "store")}
 }
 
 func read(t *testing.T, dir, name string) string {
@@ -227,7 +226,7 @@ func TestSnapshotWithoutAStoreDirFails(t *testing.T) {
 	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	file := filepath.Join(t.TempDir(), "file")
 	fixture.WriteFiles(t, filepath.Dir(file), map[string]string{"file": "x"})
-	s := git.Store{Root: dir, Dir: filepath.Join(file, "store")}
+	s := Store{Root: dir, Dir: filepath.Join(file, "store")}
 
 	if err := s.Snapshot("call-1"); err == nil {
 		t.Error("snapshot into a store below a file: no error")
