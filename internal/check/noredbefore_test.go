@@ -68,7 +68,7 @@ func TestCheckEditNoRedBeforeRunsNothingMore(t *testing.T) {
 	state, _ := result.BeforeOf(base.Kept, git.Adapter{}, l, c, root, nil)
 	before := runs()
 
-	got := checkEdit(base.MapsFor, base.Kept, git.Adapter{}, l, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n")
+	got := checkEdit(base.Broker, base.Kept, git.Adapter{}, l, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n")
 
 	if got.Verdict != "deny" || got.Cause != "amber/zero-tests" || state.Cause != "zero-tests" || runs() != before {
 		t.Errorf("got %+v after its runs, want deny amber/zero-tests after the %d runs of the tree before", got, before)

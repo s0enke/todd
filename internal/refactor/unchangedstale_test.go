@@ -47,7 +47,7 @@ func TestOfGatedWithStaleLastGreenMap(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken) // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want a todd-error naming round.toy", got)

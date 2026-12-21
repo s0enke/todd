@@ -52,7 +52,7 @@ func TestLastGreenComparesLastGreenFile(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	got := lastGreenRunBy(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "round_test.toy", weakened, every)
+	got := lastGreenRunBy(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "round_test.toy", weakened, every)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

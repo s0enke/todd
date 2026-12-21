@@ -17,4 +17,4 @@ func vcsPort() vcs.VCS { return git.Adapter{} }
 
 // mapsBroker is the broker of the coverage maps port that main gives the
 // core: the wiring's, over the VCS port's adapter.
-func mapsBroker() base.MapsBuilder { return runwire.Broker{VCS: vcsPort()} }
+func mapsBroker() base.MapsBroker { return runwire.Broker{VCS: vcsPort()} }

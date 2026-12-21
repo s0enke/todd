@@ -38,7 +38,7 @@ func TestGateRunsTheSelectionsTests(t *testing.T) {
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var tests [][]string
 
-	Check(base.MapsFor, base.Kept, git.Adapter{}, gateSeen{tests: &tests}, conf, root, "calc.toy", "base=0\nadd() {\n\techo $(($2 + $1 + base))\n}\n")
+	Check(base.Broker, base.Kept, git.Adapter{}, gateSeen{tests: &tests}, conf, root, "calc.toy", "base=0\nadd() {\n\techo $(($2 + $1 + base))\n}\n")
 
 	if !slices.ContainsFunc(tests, func(ts []string) bool { return slices.Equal(ts, []string{"test_add"}) }) {
 		t.Errorf("mutation runs of tests %q, want one of test_add", tests)

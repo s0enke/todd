@@ -51,7 +51,7 @@ func TestUncommittedStartCleanPanicUnseen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
+		got := Check(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
 		says := step.After
 		if step.Says != "" {
 			says = step.Says

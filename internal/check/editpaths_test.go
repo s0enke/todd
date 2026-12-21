@@ -17,8 +17,8 @@ func TestCheckEditOfOtherOrOutsideFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2")})
 
-	other := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "README.md", "# calc\n")
-	outside := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "../x.toy", toyTreeAdd("$1 + $2"))
+	other := Check(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "README.md", "# calc\n")
+	outside := Check(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "../x.toy", toyTreeAdd("$1 + $2"))
 
 	if other.Verdict != "allow" || other.Cause != "other" {
 		t.Errorf("README.md: got %+v, want allow other", other)

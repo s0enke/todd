@@ -43,7 +43,7 @@ func TestSecondAddTakesPassOneFromTheMap(t *testing.T) {
 	add := func(content string) {
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: root}
-		if _, problem := added.Of(base.MapsFor, base.Kept, git.Adapter{}, golang.Go{}, c, root, "e2e/e2e_test.go", content); problem != "" {
+		if _, problem := added.Of(base.Broker, base.Kept, git.Adapter{}, golang.Go{}, c, root, "e2e/e2e_test.go", content); problem != "" {
 			t.Fatal(problem)
 		}
 	}

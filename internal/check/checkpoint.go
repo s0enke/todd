@@ -20,7 +20,7 @@ import (
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
+func CheckTree(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())

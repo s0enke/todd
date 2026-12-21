@@ -81,7 +81,7 @@ func TestOfGatedMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T) {
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 	var funcs []string
 
-	got := OfGated(base.MapsFor, base.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(base.Broker, base.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "refactor" || !slices.Contains(funcs, "keep") || slices.Contains(funcs, "round") || slices.Contains(funcs, "half") {
 		t.Errorf("got %+v, mutated %v; want the gate's allow, keep mutated and no function of round.toy", got, funcs)

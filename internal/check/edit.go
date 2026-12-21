@@ -19,7 +19,7 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-func checkEdit(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkEdit(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)

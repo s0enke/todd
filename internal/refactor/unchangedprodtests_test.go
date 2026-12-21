@@ -44,7 +44,7 @@ func TestOfGatedLeavesChangedProductionTestsToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), "test_noop() {\n\tfalse\n}\n")              // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "over-implemented" {
 		t.Errorf("got %+v, want the gate's over-implemented", got)

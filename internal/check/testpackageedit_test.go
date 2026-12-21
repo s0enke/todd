@@ -27,7 +27,7 @@ func TestEditToTestPackageIsATestEdit(t *testing.T) {
 	}
 	l := testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}
 
-	v := checkEdit(base.MapsFor, base.Kept, git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
+	v := checkEdit(base.Broker, base.Kept, git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

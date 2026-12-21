@@ -41,7 +41,7 @@ func TestTestOnlyCheckpointJudgesADeletedTestFile(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != tc.verdict || (tc.cause != "" && got.Cause != tc.cause) {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

@@ -32,7 +32,7 @@ func TestGreenTestEditMovesTheRecord(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			v := checkTest(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", tc.edit)
+			v := checkTest(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", tc.edit)
 
 			got, _ := base.Load(root)
 			sum := sha256.Sum256([]byte(tc.edit))

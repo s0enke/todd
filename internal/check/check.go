@@ -26,7 +26,7 @@ import (
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
 // timeout lets the edit through unjudged (#82). A deny of the file's
 // content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
-func Check(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
+func Check(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
@@ -80,7 +80,7 @@ func committedOr(l lang.Language, v judge.Verdict, root, file, content string) j
 // CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
 // (git write-tree), against base (#280): in a git worktree of base that holds
 // tree's files. The project at root is never changed.
-func CheckTreeOf(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
+func CheckTreeOf(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
 	dir, done, problem := worktree(root, base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -104,7 +104,7 @@ func CheckTreeOf(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
-func testsSinceBase(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
+func testsSinceBase(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, _ := cycle.Rev(c.Base).Listed(vcs, root) // unlisted: baseCopy says so
 	for _, f := range names {
@@ -234,7 +234,7 @@ func baseGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	files := map[string]string{file: content}
 	var after judge.State

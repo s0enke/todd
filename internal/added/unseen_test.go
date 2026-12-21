@@ -48,7 +48,7 @@ func TestOfCountsAMutantOnlyACopyRuns(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = time.Minute
 
-	kills, problem := Of(base.MapsFor, base.Kept, git.Adapter{}, copyRun{}, c, root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
+	kills, problem := Of(base.Broker, base.Kept, git.Adapter{}, copyRun{}, c, root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
 
 	if problem != "" || !slices.ContainsFunc(kills, func(m lang.Mutant) bool { return m.Line == 3 }) {
 		t.Errorf("kills %v, problem %q; want test_twice's kill of a line-3 mutant", kills, problem)

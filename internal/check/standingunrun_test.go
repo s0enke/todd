@@ -49,7 +49,7 @@ func TestUnrunChangedDeclarationDenied(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, head)
 
-			got := Check(base.MapsFor, base.Kept, git.Adapter{}, c.l, runner.LoadConfig(), root, "calc.toy", edit)
+			got := Check(base.Broker, base.Kept, git.Adapter{}, c.l, runner.LoadConfig(), root, "calc.toy", edit)
 
 			if string(got.Verdict) != c.verdict || got.Cause != c.cause || c.reason != "" && got.Reason != c.reason {
 				t.Errorf("got %+v, want %s %s %q", got, c.verdict, c.cause, c.reason)

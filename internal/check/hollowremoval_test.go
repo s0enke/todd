@@ -36,14 +36,14 @@ func TestHollowBrokenTestDeletion(t *testing.T) {
 			root := fixture.Committed(t, tc.files)
 			c := runner.LoadConfig()
 			removed := "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\nrate() {\n\techo 7\n}\n"
-			if v := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
+			if v := Check(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
 				t.Fatalf("the removal: got %+v, want allow removal", v)
 			}
 			if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(removed), 0o644); err != nil {
 				t.Fatal(err)
 			}
 
-			got := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", strings.Replace(tests, hollow, "", 1))
+			got := Check(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", strings.Replace(tests, hollow, "", 1))
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "fee.toy:6") {
 				t.Errorf("got %+v, want test-weakened naming rate's mutant at fee.toy:6", got)

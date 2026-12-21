@@ -17,7 +17,7 @@ import (
 // test edit that only adds tests and an added test detects after
 // it (Q58, #97, #623), in the code the added tests ran (for a new file: all
 // the package's tests).
-func Of(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
+func Of(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
 	cov, problem := testrun.UnitsMap(mapsfor.For(l, c), root, after)
 	targets, sources := testedit.AddedTargets(l, root, cov, file, content)

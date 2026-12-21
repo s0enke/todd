@@ -11,13 +11,13 @@ import (
 // Kept is the port to the kept maps this package asks.
 var Kept testrun.KeptMaps = runwire.Kept()
 
-// MapsBuilder is the broker of the coverage maps port (Cockburn's repository
+// MapsBroker is the broker of the coverage maps port (Cockburn's repository
 // broker, dependency lookup): the configuration root sets it, the core asks
 // it which maps a run asks.
-type MapsBuilder interface {
+type MapsBroker interface {
 	// For is the coverage maps port a run of l with c asks.
 	For(l lang.Language, c runner.Config) testrun.Maps
 }
 
-// MapsFor is the broker this package asks.
-var MapsFor MapsBuilder = runwire.Broker{VCS: git.Adapter{}}
+// Broker is the broker this package asks.
+var Broker MapsBroker = runwire.Broker{VCS: git.Adapter{}}

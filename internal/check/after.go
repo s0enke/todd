@@ -23,7 +23,7 @@ type listedOnce struct {
 
 func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 
-func judgeAfter(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
+func judgeAfter(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
 		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
@@ -50,7 +50,7 @@ func judgeAfter(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, be
 }
 
 // gate is gateOf, whose allow moves the record.
-func gate(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gate(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(mapsfor, kept, vcs, l, c, root, file, content, files, green))
 }
 
@@ -58,7 +58,7 @@ func gate(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.L
 // the last green, after the edit of file to content: every changed line
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
-func gateOf(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gateOf(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).

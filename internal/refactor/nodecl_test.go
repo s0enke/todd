@@ -42,7 +42,7 @@ func TestNoDeclarationNoMapAfter(t *testing.T) {
 	})
 	maps := 0
 
-	missed, was, problem := declarationsIn(base.MapsFor, git.Adapter{}, undeclaring{maps: &maps}, headConfig(), root, "calc_test.toy", tests(`[ "$(add 3 2)" = 5 ]`), []string{"."})
+	missed, was, problem := declarationsIn(base.Broker, git.Adapter{}, undeclaring{maps: &maps}, headConfig(), root, "calc_test.toy", tests(`[ "$(add 3 2)" = 5 ]`), []string{"."})
 
 	if len(missed) != 0 || len(was) != 0 || problem != "" || maps != 1 {
 		t.Errorf("got %v %v %q, %d maps; want none, none, no problem, 1 map", missed, was, problem, maps)

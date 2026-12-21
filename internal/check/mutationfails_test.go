@@ -23,7 +23,7 @@ func TestProdEditMutationRunFails(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 
-	got := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 + $2))\n}\n")
+	got := Check(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 + $2))\n}\n")
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "TODD_MUTATION_TIMEOUT") {
 		t.Errorf("got %+v, want deny todd-error naming TODD_MUTATION_TIMEOUT", got)

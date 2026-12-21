@@ -39,7 +39,7 @@ func TestConstMutantBySetByMeetsItsUsesTest(t *testing.T) {
 		t.Fatalf("no mutant of MaxListed survives pass one: %v", survivors)
 	}
 
-	left, by, problem := mutation.DetectedBy(base.MapsFor, base.Kept, git.Adapter{}, l, c, root, map[string]string{}, mutants)
+	left, by, problem := mutation.DetectedBy(base.Broker, base.Kept, git.Adapter{}, l, c, root, map[string]string{}, mutants)
 
 	if problem != "" || len(left) != 0 {
 		t.Fatalf("left %v (%s), want each detected", left, problem)

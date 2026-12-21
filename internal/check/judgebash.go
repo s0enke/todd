@@ -25,7 +25,7 @@ type Bash struct {
 // JudgeBash judges Bash call id of the project in language l, from its
 // snapshot in store s, with config cfg. A call that changed code writes
 // one metrics line.
-func JudgeBash(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
+func JudgeBash(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
 	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)

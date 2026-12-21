@@ -29,7 +29,7 @@ func TestCheckpointCorpusBashEnd(t *testing.T) {
 			dir, fx := scenarioRepo(t, "toy", id, sc)
 			replayCalls(t, dir, sc, fx, len(sc.Steps))
 
-			got := check.CheckTree(base.MapsFor, base.Kept, gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
+			got := check.CheckTree(base.Broker, base.Kept, gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
 			if got.Verdict != "allow" {
 				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
 			}

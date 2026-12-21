@@ -42,7 +42,7 @@ func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 	var runs [][]string
 	l := selected{mu: &sync.Mutex{}, tests: &runs}
 
-	_, problem := Of(base.MapsFor, base.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	_, problem := Of(base.Broker, base.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	if problem != "" || len(runs) == 0 {
 		t.Fatalf("runs %v, problem %q; want mutation runs of only some tests", runs, problem)

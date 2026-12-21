@@ -22,7 +22,7 @@ import (
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
-func checkTest(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkTest(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	if r, ok := base.Load(root); ok && r.Restored(vcs, root, file, content) {
 		return judge.Allow("code-unchanged") // the last green again: nothing to judge (#957)
 	}
@@ -76,7 +76,7 @@ func checkTest(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l l
 // test files changed since the last green are judged when v moves the
 // last green (#1579). Their deny stands in its place, and the last green
 // stays.
-func testEdited(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+func testEdited(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if base.TestEditMoves(vcs, l, root, file, content, v) {
 		if w := refactor.ChangedTestsSince(mapsfor, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w

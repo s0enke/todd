@@ -50,7 +50,7 @@ func TestBashWriteAllowsARedTestAndKeepsIt(t *testing.T) {
 	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
 	s, c := bashWriteCall(t, "calc_test.toy", red)
 
-	got := BashWrite(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
+	got := BashWrite(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "allow" || got.Cause != "red" {
 		t.Errorf("got %s %q (reason %q), want allow red", got.Verdict, got.Cause, got.Reason)
@@ -65,7 +65,7 @@ func TestBashWriteAllowsARedTestAndKeepsIt(t *testing.T) {
 func TestBashWriteDeniesAndPutsBack(t *testing.T) {
 	s, c := bashWriteCall(t, "calc.toy", bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
 
-	got := BashWrite(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
+	got := BashWrite(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause == "todd-error" {
 		t.Errorf("got %s %q (reason %q), want the check's deny", got.Verdict, got.Cause, got.Reason)
@@ -80,7 +80,7 @@ func TestBashWriteOfAnUnreadableCallIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "calc_test.toy", "changed\n")
 	c.Before, c.After = "no-such-tree", "no-such-tree"
 
-	got := BashWrite(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
+	got := BashWrite(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "Bash") {
 		t.Errorf("got %s %q (reason %q), want a todd-error naming the Bash call", got.Verdict, got.Cause, got.Reason)
@@ -94,7 +94,7 @@ func TestBashWriteOfACallThatIsNoWriteIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "calc_test.toy", red)
 	c.Changes = append(c.Changes, bracket.Change{Path: "calc.toy", Status: bracket.Modified})
 
-	got := BashWrite(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
+	got := BashWrite(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "one code file") {
 		t.Errorf("got %s %q (reason %q), want a todd-error that the call is no Write of one code file", got.Verdict, got.Cause, got.Reason)
@@ -111,7 +111,7 @@ func TestBashWriteThatComesBackOtherThanJudgedIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "calc_test.toy", bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(s.Root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"test_mul() {\n\t[ \"$(add 2 2)\" = 5 ]\n}\n")
 
-	got := BashWrite(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
+	got := BashWrite(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "as judged") {
 		t.Errorf("got %s %q (reason %q), want a todd-error that the write came back other than judged", got.Verdict, got.Cause, got.Reason)
@@ -128,7 +128,7 @@ func TestBashWriteThatCantBeBroughtBackIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "calc_test.toy", bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
 	c.After = "no-such-tree"
 
-	got := BashWrite(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
+	got := BashWrite(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "bring back") {
 		t.Errorf("got %s %q (reason %q), want a todd-error that the write can't be brought back", got.Verdict, got.Cause, got.Reason)
@@ -141,7 +141,7 @@ func TestBashWriteOfAnEmptyFileThatCantBeBroughtBackIsAToddError(t *testing.T) {
 	s, c := bashWriteCall(t, "empty_test.toy", "")
 	c.After = "no-such-tree"
 
-	got := BashWrite(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
+	got := BashWrite(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, c)
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "bring back") {
 		t.Errorf("got %s %q (reason %q), want a todd-error that the write can't be brought back", got.Verdict, got.Cause, got.Reason)

@@ -49,7 +49,7 @@ func TestGreenProdEditRunsTestsOnce(t *testing.T) {
 	})
 	var maps, units int
 
-	got := Check(base.MapsFor, base.Kept, git.Adapter{}, counting{maps: &maps, units: &units}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	got := Check(base.Broker, base.Kept, git.Adapter{}, counting{maps: &maps, units: &units}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if got.Verdict != "allow" || got.Cause != "refactor" || maps != 2 || units != 0 {
 		t.Errorf("got %s %q (%s), %d map runs, %d unit runs; want allow refactor, 2 map runs, none of units", got.Verdict, got.Cause, got.Reason, maps, units)
@@ -80,7 +80,7 @@ func TestGreenProdEditRunFails(t *testing.T) {
 	})
 	var maps int
 
-	got := Check(base.MapsFor, base.Kept, git.Adapter{}, brokenAfter{maps: &maps}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	got := Check(base.Broker, base.Kept, git.Adapter{}, brokenAfter{maps: &maps}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || maps != 2 {
 		t.Errorf("got %s %q (%s) after %d map runs; want deny todd-error after 2", got.Verdict, got.Cause, got.Reason, maps)

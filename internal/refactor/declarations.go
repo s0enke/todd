@@ -25,7 +25,7 @@ import (
 // the map's packages, #1350), was those the
 // edited tests detect before it, run alone (Q89). A step that fails leaves
 // the rest with nothing to judge, and its problem.
-func declarationsIn(mapsfor base.MapsBuilder, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) (missed, was map[lang.Mutant]bool, problem string) {
+func declarationsIn(mapsfor base.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) (missed, was map[lang.Mutant]bool, problem string) {
 	if runner.Standing(vcs, l, c, root, nil) == nil {
 		return nil, nil, "" // no answer: no declaration to judge, no run
 	}

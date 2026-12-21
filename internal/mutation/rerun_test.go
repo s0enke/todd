@@ -117,7 +117,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	l := hangs{mu: &sync.Mutex{}, limits: &[]time.Duration{}}
 	check := func() []lang.Mutant {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // each check starts its own
-		left, problem := SurvivingAllTests(base.MapsFor, base.Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": hangCalc["calc.toy"]}, []lang.Mutant{hang})
+		left, problem := SurvivingAllTests(base.Broker, base.Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": hangCalc["calc.toy"]}, []lang.Mutant{hang})
 		if problem != "" {
 			t.Fatal(problem)
 		}
@@ -149,7 +149,7 @@ func TestPass2HangStopsAtItsTestsTime(t *testing.T) {
 	var limits []time.Duration
 	l := hangs{mu: &sync.Mutex{}, limits: &limits}
 
-	left, problem := SurvivingAllTests(base.MapsFor, base.Kept, git.Adapter{}, l, c, root, map[string]string{}, []lang.Mutant{hang})
+	left, problem := SurvivingAllTests(base.Broker, base.Kept, git.Adapter{}, l, c, root, map[string]string{}, []lang.Mutant{hang})
 
 	if problem != "" || len(left) != 0 {
 		t.Fatalf("survivors %v, problem %q; want none: a hanging mutant counts as detected", left, problem)

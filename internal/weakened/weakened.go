@@ -28,7 +28,7 @@ import (
 // confirmed lost mutants they
 // caught before that no passing test catches after it (Q71).
 func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
-	touched, _, confirmed, problem = OfLost(base.MapsFor, base.Kept, git.Adapter{}, l, c, root, file, content, after)
+	touched, _, confirmed, problem = OfLost(base.Broker, base.Kept, git.Adapter{}, l, c, root, file, content, after)
 	return touched, confirmed, problem
 }
 
@@ -38,7 +38,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 // repeats the catch of (Q89, #549). Only the code the changed tests ran before
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
 // line.
-func OfLost(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
+func OfLost(mapsfor base.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
 	now, changed, helpers, maybe := maybeChanged(root, file, l, content, after)
 	if !maybe {
 		return nil, nil, nil, ""
@@ -193,7 +193,7 @@ func candidateMutants(vcs vcs.VCS, l lang.Language, root string, before lang.Cov
 // the rest (run) it returns the covering tests (covering) and whether a
 // still-passing touched test catches each first (#334), with the packages of
 // the map after the edit (#1148).
-func coveringRuns(mapsfor base.MapsBuilder, vcs vcs.VCS, file string, content string, problem string, l lang.Language, c runner.Config, root string, candidates []lang.Mutant, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
+func coveringRuns(mapsfor base.MapsBroker, vcs vcs.VCS, file string, content string, problem string, l lang.Language, c runner.Config, root string, candidates []lang.Mutant, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {

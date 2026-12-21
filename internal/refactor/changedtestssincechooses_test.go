@@ -38,7 +38,7 @@ func TestChangedTestsSinceChoosesCoveringTests(t *testing.T) {
 			var runs [][]string
 			l := selectionRunSeen{runs: &runs}
 
-			ChangedTestsSince(base.MapsFor, base.Kept, git.Adapter{}, l, headConfig(), root, edit.file, edit.content)
+			ChangedTestsSince(base.Broker, base.Kept, git.Adapter{}, l, headConfig(), root, edit.file, edit.content)
 
 			if len(runs) == 0 || slices.ContainsFunc(runs, func(tests []string) bool { return !slices.Equal(tests, []string{"test_sub"}) }) {
 				t.Errorf("mutation runs of %q, want each of test_sub alone", runs)
@@ -64,7 +64,7 @@ func TestChangedTestsSinceWithoutMapRunsWholePackage(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	ChangedTestsSince(base.MapsFor, base.Kept, git.Adapter{}, sinceUnmapped{}, c, root, "calc.toy", sinceCalc)
+	ChangedTestsSince(base.Broker, base.Kept, git.Adapter{}, sinceUnmapped{}, c, root, "calc.toy", sinceCalc)
 
 	b, _ := os.ReadFile(c.Metrics)
 	var whole []string

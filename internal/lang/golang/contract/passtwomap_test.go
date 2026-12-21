@@ -40,7 +40,7 @@ func TestSecondCutRunsOnlyTheCutTestInPassTwo(t *testing.T) {
 	check := func(content string) (verdict string, units []int) {
 		t.Helper()
 		from := len(passTwoUnits(t, metrics))
-		got := check.Check(base.MapsFor, base.Kept, git.Adapter{}, golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content)
+		got := check.Check(base.Broker, base.Kept, git.Adapter{}, golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content)
 		return got.Verdict + " " + got.Cause, passTwoUnits(t, metrics)[from:]
 	}
 	first, before := check(e2e("the sum"))

@@ -42,7 +42,7 @@ func toyFixture(t *testing.T, files map[string]string) string {
 func toyCheck(t *testing.T, root, file, content string, env []string) string {
 	t.Helper()
 	c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=2s"}, env...))
-	b, err := json.Marshal(check.Check(base.MapsFor, base.Kept, gitAdapter, toy.Toy{}, c, root, file, content))
+	b, err := json.Marshal(check.Check(base.Broker, base.Kept, gitAdapter, toy.Toy{}, c, root, file, content))
 	if err != nil {
 		t.Fatal(err)
 	}

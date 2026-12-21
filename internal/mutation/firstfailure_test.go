@@ -42,7 +42,7 @@ func TestMutantRunsStopAtFirstFailure(t *testing.T) {
 	m := lang.Mutant{ID: "add-gone", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	l, c := firstFailures{n: &atomic.Int32{}}, runner.LoadConfig()
 
-	left, problem := SurvivingAllTests(base.MapsFor, base.Kept, git.Adapter{}, l, c, root, map[string]string{}, []lang.Mutant{m})
+	left, problem := SurvivingAllTests(base.Broker, base.Kept, git.Adapter{}, l, c, root, map[string]string{}, []lang.Mutant{m})
 	if problem != "" || len(left) != 0 || l.n.Load() == 0 {
 		t.Errorf("pass 2: survivors %v, problem %q, %d runs that stop at the first failure; want none, some", left, problem, l.n.Load())
 	}

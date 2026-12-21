@@ -32,7 +32,7 @@ func TestChangedTestsSinceMetricsLine(t *testing.T) {
 			c := headConfig()
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			ChangedTestsSince(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+			ChangedTestsSince(base.Broker, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
 			b, _ := os.ReadFile(c.Metrics)
 			var got []map[string]any
