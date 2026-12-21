@@ -8,12 +8,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // With a coverage map beside the record of the last green, that map, not

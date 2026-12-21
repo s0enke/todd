@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // When HEAD lacks the last green's data.txt, the copy keeps it as on disk,

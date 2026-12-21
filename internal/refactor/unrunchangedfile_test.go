@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // funcsMutated is toy, noting the functions each mutation run mutates.

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // toyTestPackaged is toyCanned whose package list names one test package,

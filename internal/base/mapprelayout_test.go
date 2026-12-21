@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // laidOutMap is a map whose tree has calc.go with the functions funcs,

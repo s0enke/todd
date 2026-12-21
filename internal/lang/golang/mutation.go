@@ -382,7 +382,7 @@ func (Go) Resolve(data []byte, reruns map[string][]byte) ([]byte, error) {
 		return nil, err
 	}
 	var lists struct{ Killed, Escaped, Errored, TimedOut []json.RawMessage }
-	_ = json.Unmarshal(data, &lists) // it read as doc
+	_ = json.Unmarshal(data, &lists)                         // it read as doc
 	lists.Errored = append(lists.Errored, lists.TimedOut...) // a deferring helper's wall timeouts, rerun alone the same way (#1427)
 	delete(doc, "timedOut")
 	has := func(es []entry, id string) bool {

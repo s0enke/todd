@@ -49,13 +49,13 @@ func main() {
 
 // listed is the part of go list's JSON the helper reads.
 type listed struct {
-	ImportPath string
-	Dir        string
-	GoFiles    []string
-	EmbedFiles []string
+	ImportPath                string
+	Dir                       string
+	GoFiles                   []string
+	EmbedFiles                []string
 	TestGoFiles, XTestGoFiles []string
-	Export     string
-	Module     *struct{ Main bool }
+	Export                    string
+	Module                    *struct{ Main bool }
 }
 
 // decls is what the module declares and where it is used.

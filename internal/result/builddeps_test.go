@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // plain is an adapter whose .x files are production code, shaped by their

@@ -6,9 +6,9 @@ import (
 	"os"
 	"slices"
 
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 

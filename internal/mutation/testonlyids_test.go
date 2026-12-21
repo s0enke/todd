@@ -6,10 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // onlyIDs is ided that keeps the test-only shapes it is given in got. As a
