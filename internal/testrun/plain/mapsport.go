@@ -56,7 +56,6 @@ func (p PlainMaps) Units(root string, files map[string]string, only []lang.Unit)
 // tree's too (Q98); a failure may be a panic, which a units run tells.
 type PassesStored struct {
 	Inner interface {
-		Map(q testrun.MapQ) testrun.MapA
 		Units(root string, files map[string]string, only []lang.Unit) testrun.MapA
 	}
 	VCS vcs.VCS
