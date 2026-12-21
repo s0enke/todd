@@ -8,6 +8,9 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/refactor"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -28,7 +31,7 @@ func TestTestEditRestoringTheLastGreenRunsNothing(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", tests)
+	got := checkTest(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", tests)
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)

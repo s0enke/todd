@@ -27,7 +27,7 @@ func TestDetectedByFreesSlots(t *testing.T) {
 	add := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	sub := lang.Mutant{File: "calc.toy", Line: 5, Mutator: "statement/remove", Diff: "@@ -5 +5 @@\n-\techo $(($1 - $2))\n+:\n"}
 
-	left, by, problem := DetectedBy(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{add, sub})
+	left, by, problem := DetectedBy(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{add, sub})
 
 	if problem != "" || !slices.Equal(left, []lang.Mutant{sub}) || len(by) != 1 {
 		t.Errorf("survivors %v, detected by %v, problem %q; want sub, and add detected", left, by, problem)

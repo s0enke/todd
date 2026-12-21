@@ -54,7 +54,7 @@ func TestAtLastGreenUnchangedFile(t *testing.T) {
 	}
 	m := lang.Mutant{File: "keep.toy", Line: 3, Mutator: "statement/remove", ID: "keep.toy:3", Diff: "@@ -2,2 +2 @@\n-\t# c\n-\techo kept\n+:\n"}
 
-	was, problem := atLastGreen(git.Adapter{}, commentsUnkept{}, headConfig(), root, files, []lang.Mutant{m}, func(lang.Unit) bool { return true })
+	was, problem := atLastGreen(Kept, git.Adapter{}, commentsUnkept{}, headConfig(), root, files, []lang.Mutant{m}, func(lang.Unit) bool { return true })
 
 	if problem != "" || !was[m] {
 		t.Errorf("was %v, problem %q; want detected at the last green", was, problem)

@@ -45,7 +45,7 @@ func TestStateSinceTheRecord(t *testing.T) {
 		recordTree(t, root, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyMore})
 		var names [][]string
 
-		_, problem := State(git.Adapter{}, namesSeen{names: &names}, config(), root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
+		_, problem := State(Kept, git.Adapter{}, namesSeen{names: &names}, config(), root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
 
 		if problem != "" || len(names) == 0 || len(names[0]) != 0 {
 			t.Errorf("dirty runs %v, %q; want the first to name no test", names, problem)
@@ -57,7 +57,7 @@ func TestStateSinceTheRecord(t *testing.T) {
 		recordTree(t, root, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyMore})
 		var names [][]string
 
-		_, problem := AfterGreen(git.Adapter{}, namesSeen{names: &names}, config(), root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"})
+		_, problem := AfterGreen(Kept, git.Adapter{}, namesSeen{names: &names}, config(), root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"})
 
 		if problem != "" || len(names) == 0 || len(names[0]) != 0 {
 			t.Errorf("dirty runs %v, %q; want the first to name no test", names, problem)
@@ -69,7 +69,7 @@ func TestStateSinceTheRecord(t *testing.T) {
 		recordTree(t, root, map[string]string{"calc.toy": toySwap, "zero.toy": toyZero, "calc_test.toy": toyTest})
 		l := toyCanned{dirty: toyGreen, all: toyGreen, log: log}
 
-		s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"calc_test.toy": toyMore}, false)
+		s, problem := State(Kept, git.Adapter{}, l, config(), root, map[string]string{"calc_test.toy": toyMore}, false)
 
 		if got := runs(t, log); problem != "" || s.Result != lang.Green || !slices.Equal(got, []string{"dirty"}) {
 			t.Errorf("got %v %q, runs %v; want green, runs [dirty]", s.Result, problem, got)
@@ -83,7 +83,7 @@ func TestStateSinceTheRecord(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "other_test.toy"), six)
 		recordTree(t, root, map[string]string{"helpers_test.toy": helpersThree, "other_test.toy": six})
 
-		s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersFile}, false)
+		s, problem := State(Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersFile}, false)
 
 		units := map[lang.UnitID]bool{{".", "test_two"}: true, {".", "test_four"}: false}
 		dirty := map[lang.UnitID]bool{{".", "test_two"}: true}

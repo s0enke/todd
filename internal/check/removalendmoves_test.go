@@ -11,6 +11,9 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/refactor"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -38,7 +41,7 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
+	v := checkTest(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
 
 	r, _ := base.Load(root)
 	m, _ := base.Map(Kept, root)

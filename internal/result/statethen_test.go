@@ -20,7 +20,7 @@ func TestStateThenCallsThenUnlessAmber(t *testing.T) {
 			root, log := toyProject(t)
 			calls := 0
 
-			_, _ = StateThen(git.Adapter{}, toyCanned{dirty: tc.dirty, all: toyGreen, log: log}, config(), root, map[string]string{"calc.toy": toySub}, false, func() { calls++ })
+			_, _ = StateThen(Kept, git.Adapter{}, toyCanned{dirty: tc.dirty, all: toyGreen, log: log}, config(), root, map[string]string{"calc.toy": toySub}, false, func() { calls++ })
 
 			if calls != tc.calls {
 				t.Errorf("then called %d times, want %d", calls, tc.calls)

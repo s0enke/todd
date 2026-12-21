@@ -38,6 +38,6 @@ func lastGreenOfOne(t *testing.T, test string) (bool, string) {
 	}
 	m := lang.Mutant{File: "keep.toy", Line: 2, Mutator: "statement/remove", ID: "keep.toy:2", Diff: "@@ -2 +2 @@\n-\techo kept\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
-	was, problem := atLastGreenOf(git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
+	was, problem := atLastGreenOf(Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
 	return was[m], problem
 }

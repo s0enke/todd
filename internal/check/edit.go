@@ -19,13 +19,13 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-func checkEdit(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkEdit(kept____ runport.KeptMaps, kept___ runport.KeptMaps, kept__ runport.KeptMaps, kept_ runport.KeptMaps, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
-	raw := l.Classify(file)                        // the adapter's own kind, before #629 reclassification
-	l = classified(vcs, l, c, root, file, content) // a testing helper's code is test code (#629)
+	raw := l.Classify(file)                               // the adapter's own kind, before #629 reclassification
+	l = classified(kept_, vcs, l, c, root, file, content) // a testing helper's code is test code (#629)
 	kind := l.Classify(file)
 	if kind == lang.Other {
 		if filepath.Clean(file) == ".toddignore" {
@@ -51,9 +51,9 @@ func checkEdit(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 		if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
 			return judge.Allow("test-not-built")
 		}
-		return checkTest(kept, vcs, l, c, root, file, content)
+		return checkTest(kept____, kept___, kept__, kept_, kept, vcs, l, c, root, file, content)
 	}
-	before, problem := result.BeforeOf(vcs, l, c, root, map[string]string{file: content})
+	before, problem := result.BeforeOf(kept____, vcs, l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -61,19 +61,19 @@ func checkEdit(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 		return o.Verdict
 	}
 	if before.Result == lang.Green { // one run for the verdict and the map (Q91, #548)
-		after, problem := result.AfterGreen(vcs, l, c, root, map[string]string{file: content})
+		after, problem := result.AfterGreen(kept____, vcs, l, c, root, map[string]string{file: content})
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
 		// A removal (#1000): the last green's map says which tests ran
 		// the lines the edit deletes. A new file has none to delete.
-		m, _ := base.Map(Kept, root)
+		m, _ := base.Map(kept_, root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		v := judgeAfter(kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		v := judgeAfter(kept___, kept__, kept_, kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 		base.Checked(root) // a green tree ends the skip base (#606)
-		return sinceSkipBase(vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
+		return sinceSkipBase(kept_, vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
 	}
-	return checkRed(kept, vcs, l, c, root, file, content, before)
+	return checkRed(kept____, kept___, kept__, kept_, kept, vcs, l, c, root, file, content, before)
 }
 
 // toddignored guards an edit to .toddignore. Since #1082 the base honors it,

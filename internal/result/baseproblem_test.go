@@ -53,9 +53,9 @@ func TestBaseRunProblem(t *testing.T) {
 
 			var problem string
 			if tc.afterOnly {
-				_, problem = AfterGreen(git.Adapter{}, l, c, root, files)
+				_, problem = AfterGreen(Kept, git.Adapter{}, l, c, root, files)
 			} else {
-				_, problem = State(git.Adapter{}, l, c, root, files, tc.affected)
+				_, problem = State(Kept, git.Adapter{}, l, c, root, files, tc.affected)
 			}
 
 			if problem == "" {
@@ -79,9 +79,9 @@ func TestBaseRunProblemDirty(t *testing.T) {
 
 		var problem string
 		if after {
-			_, problem = AfterGreen(git.Adapter{}, l, c, root, files)
+			_, problem = AfterGreen(Kept, git.Adapter{}, l, c, root, files)
 		} else {
-			_, problem = State(git.Adapter{}, l, c, root, files, true)
+			_, problem = State(Kept, git.Adapter{}, l, c, root, files, true)
 		}
 
 		if problem == "" {

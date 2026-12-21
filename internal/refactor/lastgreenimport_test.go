@@ -54,7 +54,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 		return selectionRun{mutation.NewSelection(golang.Go{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none)
+	got := lastGreenRunBy(mutation.Kept, Kept, git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

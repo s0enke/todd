@@ -52,7 +52,7 @@ func TestAtLastGreenOfKeeps(t *testing.T) {
 		{"test_b", func(u lang.Unit) bool { return u.Test == "test_b" }, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was, problem := atLastGreenOf(git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, c.keep)
+			was, problem := atLastGreenOf(Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, c.keep)
 			if problem != "" || was[m] != c.want {
 				t.Errorf("was %v, problem %q; want detected %v", was, problem, c.want)
 			}

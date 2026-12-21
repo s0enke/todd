@@ -42,7 +42,7 @@ func TestPassOneMappedByRunsTheChoice(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	PassOneMappedBy(git.Adapter{}, targets, l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	PassOneMappedBy(Kept, git.Adapter{}, targets, l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	if !slices.Equal(tests, []string{"test_add"}) || limit != runner.Limit(time.Second) {
 		t.Errorf("run of %q under %s, want test_add under %s", tests, limit, runner.Limit(time.Second))

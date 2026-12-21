@@ -41,7 +41,7 @@ func TestStatePreexistingFailure(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := State(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
+	s, problem := State(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
@@ -55,7 +55,7 @@ func TestStateTouchedPreexistingFailure(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := State(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": "add() {\n\techo $(($2 + $1))\n}\n"}, false)
+	s, problem := State(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": "add() {\n\techo $(($2 + $1))\n}\n"}, false)
 
 	if problem != "" || s.Result != lang.Red {
 		t.Errorf("got %v %q, units %v; want red: the edit changes calc.toy, which test_add ran", s.Result, problem, s.Units)
@@ -69,7 +69,7 @@ func TestStateAffectedPreexistingFailure(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := State(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, true)
+	s, problem := State(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, true)
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
@@ -84,7 +84,7 @@ func TestStateHelpersPreexistingFailure(t *testing.T) {
 	c.T0 = true
 	helper := ". ./zero.toy\nhelp() {\n\ttrue\n}\ntest_zero() {\n\thelp\n\t[ \"$(zero)\" = 0 ]\n}\n"
 
-	s, problem := State(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero_test.toy": helper}, false)
+	s, problem := State(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero_test.toy": helper}, false)
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero_test.toy", s.Result, problem, s.Units)
@@ -98,7 +98,7 @@ func TestAfterGreenPreexistingFailure(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := AfterGreen(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"})
+	s, problem := AfterGreen(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"})
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
@@ -112,7 +112,7 @@ func TestBeforeOfTouchedPreexistingFailure(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := BeforeOf(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": "add() {\n\techo $(($2 + $1))\n}\n"})
+	s, problem := BeforeOf(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": "add() {\n\techo $(($2 + $1))\n}\n"})
 
 	if problem != "" || s.Result != lang.Red {
 		t.Errorf("got %v %q, units %v; want red: the edit changes calc.toy, which test_add ran", s.Result, problem, s.Units)

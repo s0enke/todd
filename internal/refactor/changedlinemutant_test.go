@@ -14,6 +14,8 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/result"
 )
 
 // A mutant whose diff touches a line the cycle changed sits on a statement
@@ -58,7 +60,7 @@ func TestOfGatedLeavesMutantSpanningChangedLineToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(sign 1)\" = pos ]", "sign 1 >/dev/null", 1))
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(result.Kept, mutation.Kept, Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want the gate's allow", got)

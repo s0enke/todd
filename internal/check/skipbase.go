@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -18,7 +19,7 @@ import (
 // skipped its affected run writes it, unless there is one; an allowed step
 // that ran them is denied for a test broken since the skip base, or drops it
 // (#606, Q119).
-func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
+func sinceSkipBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
 	if skipped {
 		if err := base.Skipped(vcs, l, root); err != nil {
 			return judge.Denied("todd-error", "todd could not write the skip base, the tree before this step ("+err.Error()+")")
@@ -28,7 +29,7 @@ func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	if v.Verdict != "allow" {
 		return v
 	}
-	if broke, ok := brokenSinceSkipBase(vcs, l, c, root, files, after); ok {
+	if broke, ok := brokenSinceSkipBase(kept, vcs, l, c, root, files, after); ok {
 		return broke
 	}
 	base.Checked(root)
@@ -40,7 +41,7 @@ func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 // skip base and whose test is unchanged since was broken by the edits since.
 // The units with no stored result at the skip base (Q88) run in its tree. ok
 // is false when none broke.
-func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
+func brokenSinceSkipBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
 	sb, ok := base.SkipBase(root)
 	if !ok {
 		return v, false
@@ -51,7 +52,7 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	m, _ := base.Map(Kept, root)                                       // none: a changed test's package is unknown
+	m, _ := base.Map(kept, root)                                       // none: a changed test's package is unknown
 	changed := result.CodeChangedUnits(vcs, l, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
 	own := func(u lang.UnitID) bool {                                  // a changed test's own unit; any package's when its package is unknown (#1207)
 		return slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })

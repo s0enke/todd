@@ -21,7 +21,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 	t.Run("affected tests", func(t *testing.T) {
 		root, log := toyProject(t)
 		l := toyCanned{dirty: toyGreen, all: toyGreen, units: toyRed, cov: toyCovMap, log: log}
-		if s, problem := BeforeOf(git.Adapter{}, l, config(), root, nil); problem != "" || s.Result != lang.Green {
+		if s, problem := BeforeOf(Kept, git.Adapter{}, l, config(), root, nil); problem != "" || s.Result != lang.Green {
 			t.Fatalf("before: %v %q", s.Result, problem)
 		}
 		if err := os.Remove(log); err != nil {
@@ -34,7 +34,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, false)
+		s, problem := State(Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, false)
 
 		if got := runs(t, log); problem != "" || s.Result != lang.Green || !slices.Equal(got, []string{"dirty"}) {
 			t.Errorf("got %v %q, runs %v; want green, runs [dirty]: no test of the record's map ran calc.toy", s.Result, problem, got)
@@ -66,7 +66,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			}
 		}
 
-		s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
+		s, problem := State(Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
 
 		want := map[lang.UnitID]bool{{".", "test_two"}: true}
 		if problem != "" || s.Result != lang.Green || !maps.Equal(s.Units, want) {

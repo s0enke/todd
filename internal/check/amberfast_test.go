@@ -13,6 +13,9 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/refactor"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -30,7 +33,7 @@ func TestAmberEditWithCompileErrorIsAllowedAtTheDirtyRun(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Amber, Cause: "compile-error"}
 
-	got := checkRed(base.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := checkRed(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))

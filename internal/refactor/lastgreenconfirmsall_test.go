@@ -44,7 +44,7 @@ func TestAtLastGreenOfReportsAll(t *testing.T) {
 	second := lang.Mutant{File: "keep.toy", Line: 3, Mutator: "statement/remove", ID: "keep.toy:3", Diff: "@@ -3 +3 @@\n-\techo more\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
 
-	was, problem := atLastGreenOf(git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{first, second}, same, func(lang.Unit) bool { return true })
+	was, problem := atLastGreenOf(Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{first, second}, same, func(lang.Unit) bool { return true })
 
 	if problem != "" || !was[first] || !was[second] {
 		t.Errorf("was %v, problem %q; want both mutants detected", was, problem)

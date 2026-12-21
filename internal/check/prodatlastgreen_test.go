@@ -11,6 +11,9 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/refactor"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -55,7 +58,7 @@ func TestCheckTestSetsProdAtLastGreen(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken)
 			conf := runner.LoadConfig()
 
-			got := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
+			got := checkTest(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
 
 			if got.Verdict != "deny" || got.Cause != tc.cause {
 				t.Errorf("got %s %q (reason %q), want deny %s", got.Verdict, got.Cause, got.Reason, tc.cause)

@@ -47,7 +47,7 @@ func TestAfterGreenFailedOnlyUnderCoverage(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := AfterGreen(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": toySub})
 
 	if problem != "" || s.Result != lang.Red {
 		t.Errorf("got %v %q, units %v; want red: test_add passes plainly at the base and fails after the edit", s.Result, problem, s.Units)

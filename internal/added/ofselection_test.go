@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -41,7 +42,7 @@ func TestOfRunsTheSelectionsTests(t *testing.T) {
 	var runs [][]string
 	l := selectionSeen{mu: &sync.Mutex{}, tests: &runs}
 
-	_, problem := Of(git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	_, problem := Of(mutation.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	if problem != "" || !slices.ContainsFunc(runs, func(ts []string) bool { return slices.Equal(ts, []string{"test_add", "test_add_again"}) }) {
 		t.Errorf("runs %v, problem %q; want a mutation run of only test_add and test_add_again", runs, problem)

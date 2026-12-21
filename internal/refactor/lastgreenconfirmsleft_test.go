@@ -52,7 +52,7 @@ func TestLastGreenConfirmsLeftUpToFirst(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)
+	got := lastGreenRunBy(mutation.Kept, Kept, git.Adapter{}, toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

@@ -50,7 +50,7 @@ func TestDetectedInReadsTestIDsOncePerPackage(t *testing.T) {
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 			}
 
-			if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
+			if _, _, problem := DetectedIn(Kept, git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
 				t.Fatal(problem)
 			}
 

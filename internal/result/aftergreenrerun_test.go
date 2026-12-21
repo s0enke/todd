@@ -22,7 +22,7 @@ func TestAfterGreenRerunsFailedUnitPlainly(t *testing.T) {
 		log:   log,
 	}
 
-	s, problem := AfterGreen(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
 
 	got := runs(t, log)
 	if problem != "" || s.Result != lang.Green || !slices.Contains(got, "units") || slices.Contains(got, "all") {

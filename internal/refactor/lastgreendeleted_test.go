@@ -93,7 +93,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov, Passing: tc.passing})}
 			}
 
-			got := lastGreenRunBy(git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected)
+			got := lastGreenRunBy(mutation.Kept, Kept, git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

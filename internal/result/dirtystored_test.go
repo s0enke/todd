@@ -24,10 +24,10 @@ func TestDirtyRunStored(t *testing.T) {
 		after func(lang.Language, runner.Config, string, map[string]string) (judge.State, string)
 	}{
 		{"State", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-			return State(git.Adapter{}, l, c, root, files, false)
+			return State(Kept, git.Adapter{}, l, c, root, files, false)
 		}},
 		{"AfterGreen", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-			return AfterGreen(git.Adapter{}, l, c, root, files)
+			return AfterGreen(Kept, git.Adapter{}, l, c, root, files)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

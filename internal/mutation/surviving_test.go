@@ -47,7 +47,7 @@ func TestSurvivingAllTestsMutantInUnchangedFile(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 
-	left, problem := SurvivingAllTests(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
+	left, problem := SurvivingAllTests(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
 
 	if problem != "" || len(left) != 0 {
 		t.Errorf("survivors %v, problem %q; want none: test_add catches it", left, problem)
@@ -68,7 +68,7 @@ func TestDetectedBy(t *testing.T) {
 	add := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	sub := lang.Mutant{File: "calc.toy", Line: 5, Mutator: "statement/remove", Diff: "@@ -5 +5 @@\n-\techo $(($1 - $2))\n+:\n"}
 
-	left, by, problem := DetectedBy(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{add, sub})
+	left, by, problem := DetectedBy(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{add, sub})
 
 	if problem != "" || !slices.Equal(left, []lang.Mutant{sub}) || len(by) != 1 || by[add] != (lang.UnitID{".", "test_add"}) {
 		t.Errorf("survivors %v, detected by %v, problem %q; want sub, and add by test_add", left, by, problem)
@@ -87,7 +87,7 @@ func TestDetectedByMapFails(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 
-	left, by, problem := DetectedBy(git.Adapter{}, noMap{}, runner.LoadConfig(), root, nil, []lang.Mutant{{File: "calc.toy", Line: 2}})
+	left, by, problem := DetectedBy(Kept, git.Adapter{}, noMap{}, runner.LoadConfig(), root, nil, []lang.Mutant{{File: "calc.toy", Line: 2}})
 
 	if problem == "" || left != nil || by != nil {
 		t.Errorf("survivors %v, detected by %v, problem %q; want a problem and nothing judged", left, by, problem)
@@ -106,7 +106,7 @@ func TestDetectedByMutantRunProblem(t *testing.T) {
 	})
 	astray := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 * $2))\n+:\n"}
 
-	left, by, problem := DetectedBy(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{astray})
+	left, by, problem := DetectedBy(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{astray})
 
 	if problem == "" || left != nil || by != nil {
 		t.Errorf("survivors %v, detected by %v, problem %q; want a problem and nothing judged", left, by, problem)
@@ -157,7 +157,7 @@ func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 		c := runner.LoadConfig()
 		c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, store, filepath.Join(t.TempDir(), "metrics.jsonl")
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		left, problem := SurvivingAllTests(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc}, []lang.Mutant{m})
+		left, problem := SurvivingAllTests(Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none: test_b detects the mutant", left, problem)
 		}
@@ -228,7 +228,7 @@ func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 	check := func() [][]string {
 		t.Helper()
 		runs = nil
-		left, problem := SurvivingAllTests(git.Adapter{}, l, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
+		left, problem := SurvivingAllTests(Kept, git.Adapter{}, l, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none", left, problem)
 		}

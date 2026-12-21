@@ -15,6 +15,8 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
@@ -37,7 +39,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
 	c = runner.ForEdit(c, l, root)
-	v := checkEdit(base.Kept, vcs, l, c, root, file, content)
+	v := checkEdit(result.Kept, mutation.Kept, refactor.Kept, Kept, base.Kept, vcs, l, c, root, file, content)
 	if time.Now().After(c.Until) {
 		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
@@ -104,7 +106,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
-func testsSinceBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
+func testsSinceBase(kept____ runport.KeptMaps, kept___ runport.KeptMaps, kept__ runport.KeptMaps, kept_ runport.KeptMaps, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, _ := cycle.Rev(c.Base).Listed(vcs, root) // unlisted: baseCopy says so
 	for _, f := range names {
@@ -122,10 +124,10 @@ func testsSinceBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 	defer done()
 	// The map of the base is the one headMap built of it (#562): the
 	// latest map of the base's copy, so its tests do not map it again.
-	runport.HeadAsLatest(Kept, root, base)
+	runport.HeadAsLatest(kept_, root, base)
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
-		if verdict = checkTest(kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
+		if verdict = checkTest(kept____, kept___, kept__, kept_, kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
 		// ponytail: the copy is ours; a failed write leaves the base's
@@ -187,8 +189,8 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 // in a copy of HEAD with no git (#562), as on a clean tree. A problem leaves it out:
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
-func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
-	if _, ok := Kept.Head(root); ok {
+func headMap(kept_ runport.KeptMaps, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
+	if _, ok := kept.Head(root); ok {
 		return
 	}
 	// The copy holds the files git ignores (.env, caches), as the tree a
@@ -198,8 +200,8 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 		return
 	}
 	defer done()
-	_, _ = result.HeadMap(vcs, l, c, base)
-	runport.CopyHead(Kept, base, root)
+	_, _ = result.HeadMap(kept_, vcs, l, c, base)
+	runport.CopyHead(kept, base, root)
 }
 
 // copyIgnored copies the files git ignores in root to dst, all but l's
@@ -218,7 +220,7 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
 // checks after it report it. ponytail: a new production file is emptied, not
 // removed; an empty file that builds reads as absent, one that does not is
 // red, as a test of missing code is.
-func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
+func baseGreen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production) {
 		show := exec.Command("git", "show", c.Base+":./"+filepath.ToSlash(f)) // from root, not the repo's top
@@ -226,7 +228,7 @@ func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool 
 		head, _ := show.Output() // a new file: none
 		base[f] = string(head)
 	}
-	s, _ := result.State(vcs, l, c, root, base, false)
+	s, _ := result.State(kept, vcs, l, c, root, base, false)
 	return s.Result == lang.Green
 }
 
@@ -234,7 +236,7 @@ func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool 
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(kept____ runport.KeptMaps, kept___ runport.KeptMaps, kept__ runport.KeptMaps, kept_ runport.KeptMaps, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	files := map[string]string{file: content}
 	var after judge.State
@@ -245,9 +247,9 @@ func checkRed(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Conf
 		// A build the edit fails that stops a test building which passed
 		// before (Q67) is denied at the dirty run: no affected run can undo
 		// it (#1132).
-		after, problem = result.StateUnless(vcs, l, c, root, files, func(s judge.State) bool {
+		after, problem = result.StateUnless(kept____, vcs, l, c, root, files, func(s judge.State) bool {
 			var o judge.Outcome
-			o, before = transitionReran(vcs, l, c, root, lang.Production, before, removalSoFar(vcs, l, c, root, file, content, s))
+			o, before = transitionReran(kept_, vcs, l, c, root, lang.Production, before, removalSoFar(kept_, vcs, l, c, root, file, content, s))
 			broke = o.Verdict
 			return broke.Cause == "breaks-build"
 		})
@@ -255,12 +257,12 @@ func checkRed(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Conf
 		// On an amber tree, whatever made it amber, a dirty run that does
 		// not build ends the check (#606): a test broken meanwhile is found
 		// at the next step that builds.
-		after, problem = result.StateUnless(vcs, l, c, root, files, func(judge.State) bool {
+		after, problem = result.StateUnless(kept____, vcs, l, c, root, files, func(judge.State) bool {
 			skipped = true
 			return true
 		})
 	} else {
-		after, problem = result.State(vcs, l, c, root, files, !green)
+		after, problem = result.State(kept____, vcs, l, c, root, files, !green)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -269,10 +271,10 @@ func checkRed(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Conf
 		return broke
 	}
 	if skipped { // the rerun of the tree before waits for the skip base (Q119)
-		return sinceSkipBase(vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
+		return sinceSkipBase(kept_, vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
-	after = removalSoFar(vcs, l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceSkipBase(vcs, l, c, root, files, after, false, judgeAfter(kept, vcs, before, after, l, c, root, file, content, green))
+	after = removalSoFar(kept_, vcs, l, c, root, file, content, after) // a removal goes on (#1003)
+	return sinceSkipBase(kept_, vcs, l, c, root, files, after, false, judgeAfter(kept___, kept__, kept_, kept, vcs, before, after, l, c, root, file, content, green))
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

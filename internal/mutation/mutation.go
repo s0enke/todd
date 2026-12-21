@@ -848,19 +848,19 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 // then the tests that ran their lines, with l. The choice wraps l for pass
 // one only; a wrapper hides l's optional interfaces, so pass 2 runs l
 // (Q80).
-func SurvivorsBy(vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func SurvivorsBy(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	left, problem := PassOneBy(vcs, targets, l, s, c, root, mutated, keep)
 	if problem != "" {
 		return nil, problem
 	}
-	return PassTwo(vcs, left, l, c, root, files)
+	return PassTwo(kept, vcs, left, l, c, root, files)
 }
 
 // PassTwo keeps the mutants of pass one's survivors left that the
 // project's tests do not detect either (SurvivingAllTests), with files in
 // place.
-func PassTwo(vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
-	left, problem := SurvivingAllTests(vcs, l, c, root, files, left)
+func PassTwo(kept runport.KeptMaps, vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
+	left, problem := SurvivingAllTests(kept, vcs, l, c, root, files, left)
 	if problem != "" {
 		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
 	}
@@ -938,19 +938,19 @@ func passOneIn(targets map[string]cycle.Target, slots *semaphore.Weighted, keep 
 // Each mutant meets only the tests that ran its statement, or a line
 // standing for it (Q102, Q105); a statement no test ran survives without a
 // run. At most GOMAXPROCS runs at a time (default: one per CPU).
-func SurvivingAllTests(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
-	left, _, problem := DetectedBy(vcs, l, c, root, files, mutants)
+func SurvivingAllTests(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	left, _, problem := DetectedBy(kept, vcs, l, c, root, files, mutants)
 	return left, problem
 }
 
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
-func DetectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
+func DetectedBy(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	cov, problem := runport.UnitsMap(runner.Maps(vcs, l, c), root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}
-	return DetectedIn(vcs, l, c, root, files, mutants, cov)
+	return DetectedIn(kept, vcs, l, c, root, files, mutants, cov)
 }
 
 // DetectedIn is DetectedBy with the coverage map cov: each mutant meets
@@ -959,7 +959,7 @@ func DetectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 // code and test id. A mutant that survives a run records every unit that
 // ran it; a run that detects it or times out records nothing. A
 // confirmation run (Q89) reads nothing.
-func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
+func DetectedIn(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(vcs, c).Production(test)
@@ -968,7 +968,7 @@ func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	}
 	production := maps.Clone(files)
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
-	idOf := unitIDs(l, ider, root, cov, files)
+	idOf := unitIDs(kept, l, ider, root, cov, files)
 	command := func(m lang.Mutant) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
 			return []string{"detection map, pass two", m.File, m.ID}
@@ -1008,13 +1008,13 @@ func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 // unitIDs gives each unit of cov its test id (#656), by its top-level test
 // in its package dir with files in place; "" if the package's test files
 // do not parse.
-func unitIDs(l lang.Language, ider testIDer, root string, cov lang.CoverageMap, files map[string]string) func(lang.Unit) string {
+func unitIDs(kept runport.KeptMaps, l lang.Language, ider testIDer, root string, cov lang.CoverageMap, files map[string]string) func(lang.Unit) string {
 	byDir := map[string]map[string]string{}
 	return func(u lang.Unit) string {
 		dir := filepath.FromSlash(cov.Packages[u.Package])
 		ids, ok := byDir[dir]
 		if !ok {
-			ids, _ = packageTestIDs(l, ider, root, dir, files)
+			ids, _ = packageTestIDs(kept, l, ider, root, dir, files)
 			byDir[dir] = ids
 		}
 		return ids[lang.TopTest(u.Test)]

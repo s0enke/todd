@@ -15,7 +15,7 @@ import (
 // it, and a test it fails is named.
 func TestAfterGreenGoneNamesFailedTests(t *testing.T) {
 	root, log := toyProject(t)
-	if s, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+	if s, problem := BeforeOf(Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 		t.Fatalf("before: %v %q", s.Result, problem)
 	}
 	if err := os.Remove(log); err != nil {
@@ -23,7 +23,7 @@ func TestAfterGreenGoneNamesFailedTests(t *testing.T) {
 	}
 
 	l := toyCanned{dirty: toyNone, all: "fail test_broken\n", cov: "pass test_add other\n", log: log}
-	s, problem := AfterGreen(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
 
 	key := lang.UnitID{".", "test_broken"}
 	if v, ok := s.Units[key]; problem != "" || s.Result != lang.Red || !ok || v {

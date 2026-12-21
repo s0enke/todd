@@ -23,7 +23,7 @@ func TestSurvivorsByPass2RunsTheAdapterNotTheMutationWrapper(t *testing.T) {
 	})
 	l, c := firstFailures{n: &atomic.Int32{}}, runner.LoadConfig()
 
-	_, problem := SurvivorsBy(git.Adapter{}, l, plainSelection(hiding{l}, c, root), c, root, map[string]string{}, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool { return true })
+	_, problem := SurvivorsBy(Kept, git.Adapter{}, l, plainSelection(hiding{l}, c, root), c, root, map[string]string{}, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool { return true })
 
 	if problem != "" || l.n.Load() == 0 {
 		t.Errorf("problem %q, %d pass 2 runs that stop at the first failure; want some", problem, l.n.Load())
@@ -51,7 +51,7 @@ func TestSurvivorsByPassFails(t *testing.T) {
 			})
 			c := runner.LoadConfig()
 
-			left, problem := SurvivorsBy(git.Adapter{}, toy.Toy{}, plainSelection(tc.mutator, c, root), c, root, nil, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool { return true })
+			left, problem := SurvivorsBy(Kept, git.Adapter{}, toy.Toy{}, plainSelection(tc.mutator, c, root), c, root, nil, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool { return true })
 
 			if problem == "" {
 				t.Errorf("survivors %v; want a problem", left)

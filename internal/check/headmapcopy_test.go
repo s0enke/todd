@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -28,7 +29,7 @@ func TestHeadMapNeedsNoWorktree(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 
-	headMap(git.Adapter{}, toy.Toy{}, c, root)
+	headMap(result.Kept, Kept, git.Adapter{}, toy.Toy{}, c, root)
 
 	head, ok := Kept.Head(root)
 	sum := sha256.Sum256([]byte(calc))

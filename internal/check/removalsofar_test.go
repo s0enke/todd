@@ -58,7 +58,7 @@ func TestRemovalSoFar(t *testing.T) {
 		"a changed token":   {"b() {\n\techo 5\n\techo 4\n}\n", false, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := removalSoFar(git.Adapter{}, toy.Toy{}, c, root, "b.toy", tc.content, judge.State{Result: lang.Red})
+			got := removalSoFar(Kept, git.Adapter{}, toy.Toy{}, c, root, "b.toy", tc.content, judge.State{Result: lang.Red})
 
 			if got.Result != lang.Red || got.Deletion != tc.deletion || !maps.Equal(got.RanDeleted, tc.ran) {
 				t.Errorf("got %+v, want deletion %v, ran %v", got, tc.deletion, tc.ran)

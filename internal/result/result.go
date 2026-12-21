@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/staleness"
 
 	"github.com/s0enke/todd/internal/testedit"
@@ -26,11 +27,11 @@ import (
 // failed unit, it is green without a run (#193). The before-state touches
 // files as the after-state does, so a pre-existing failure the edit touches
 // counts on both sides of its transition (#561).
-func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
+func BeforeOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
 	// HEAD, not c.Base: the map a clean tree saves is HEAD's (#557), until
 	// the last green's record replaces it (#554).
 	if cycle.CodeClean(l, root, "HEAD") {
-		m, timedOut := HeadMap(vcs, l, c, root)
+		m, timedOut := HeadMap(kept, vcs, l, c, root)
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
@@ -38,22 +39,22 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 			return judge.State{Result: lang.Green}, ""
 		}
 	}
-	return stateTouching(vcs, l, c, root, nil, files, false, nil, nil)
+	return stateTouching(kept, vcs, l, c, root, nil, files, false, nil, nil)
 }
 
 // HeadMap builds the coverage map of root's tree and saves it as the map of
 // HEAD, the tree root holds. A problem comes with an empty map, none saved.
-func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang.CoverageMap, timedOut bool) {
+func HeadMap(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang.CoverageMap, timedOut bool) {
 	m, timedOut, problem := runner.CoverageMap(vcs, l, c, root, nil)
 	if timedOut {
 		return m, true
 	}
-	if keptMap, ok := Kept.Latest(root); ok && problem == "" {
+	if keptMap, ok := kept.Latest(root); ok && problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
 			keptMap.Deps, keptMap.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
-		_ = Kept.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
+		_ = kept.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
 	}
 	return m, false
 }
@@ -61,8 +62,8 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 // State is Of with whether each unit that ran passed. With
 // affected, red dirty tests do not end the runs: the affected tests run
 // too, so a production edit on red sees each test it breaks (Q67).
-func State(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
-	return StateThen(vcs, l, c, root, files, affected, nil)
+func State(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, affected bool) (s judge.State, problem string) {
+	return StateThen(kept, vcs, l, c, root, files, affected, nil)
 }
 
 // StateThen is State that calls then, if not nil, after a dirty run that
@@ -70,24 +71,24 @@ func State(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map
 // edit's refresh of HEAD's map (#621, Q103). ponytail: a dirty run amber
 // from a panic or timeout skips it even if the affected run then settles
 // red or green; the next check on a clean tree refreshes it.
-func StateThen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func()) (s judge.State, problem string) {
-	return stateThen(vcs, l, c, root, files, affected, then, nil)
+func StateThen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func()) (s judge.State, problem string) {
+	return stateThen(kept, vcs, l, c, root, files, affected, then, nil)
 }
 
 // StateUnless is State of a production edit on a red or amber tree,
 // affected tests included, that ends at a dirty run whose build failed when
 // stop, given that state, says so (#1132, #606).
-func StateUnless(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, stop func(judge.State) bool) (judge.State, string) {
-	return stateThen(vcs, l, c, root, files, true, nil, stop)
+func StateUnless(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, stop func(judge.State) bool) (judge.State, string) {
+	return stateThen(kept, vcs, l, c, root, files, true, nil, stop)
 }
 
-func stateThen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
-	return stateTouching(vcs, l, c, root, files, nil, affected, then, stop)
+func stateThen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
+	return stateTouching(kept, vcs, l, c, root, files, nil, affected, then, stop)
 }
 
 // stateTouching is stateThen whose check touches the files of touch too,
 // without them in the tree it runs: the edit a before-state is of (#561).
-func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files, touch map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
+func stateTouching(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files, touch map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
@@ -102,7 +103,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	// the map then leaves, less those that pass plainly at the base (#1514);
 	// a problem there is the check's problem.
 	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
-		m, _ := base.Map(Kept, root) // none: every failure counts
+		m, _ := base.Map(kept, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, edit), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var stdout []byte
@@ -117,7 +118,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	}
 	var counting string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(vcs, l, root, since, files) {
-		s, problem = helpersRun(vcs, l, c, root, since, files, shadow, s)
+		s, problem = helpersRun(kept, vcs, l, c, root, since, files, shadow, s)
 		if s.Result, s.Cause, counting = count(s.Result, s.Cause, s.Units); counting != "" { // the dirty run's units are dirty: they count
 			return s, counting
 		}
@@ -137,7 +138,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 			return s, ""
 		}
 	}
-	units := affectedUnits(vcs, l, c, root, shadow)
+	units := affectedUnits(kept, vcs, l, c, root, shadow)
 	switch {
 	case units != nil && len(units) == 0:
 		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
@@ -219,8 +220,8 @@ func settle(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 // Of runs the tests in a shadow copy of root, with files (relative
 // path -> content) set. The project is never changed. Only green needs every
 // test (Q59): red from the dirty tests is the answer.
-func Of(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (r lang.Result, cause, problem string) {
-	s, problem := State(vcs, l, c, root, files, false)
+func Of(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (r lang.Result, cause, problem string) {
+	s, problem := State(kept, vcs, l, c, root, files, false)
 	return s.Result, s.Cause, problem
 }
 
@@ -269,8 +270,8 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 // map of root's last green, else HEAD's (base.Map: ADR 0007, Q66, #559);
 // empty for none, nil for all: no map, shadow unreadable, or no usable map
 // or package list.
-func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
-	if keptMap, ok := base.Map(Kept, root); ok {
+func affectedUnits(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
+	if keptMap, ok := base.Map(kept, root); ok {
 		if now, err := mapTree(vcs, l, c, root, shadow); err == nil {
 			return staleness.AffectedWith(keptMap, now, shadow, runner.Standing(vcs, l, c, shadow, nil), runner.Conversions(vcs, l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
 		}
@@ -329,14 +330,14 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // the packages of the dirty tests if an edited file's other declarations
 // differ from b, the base the dirty tests are found against. A red dirty
 // run stays red. s for an edit that is no test edit.
-func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
+func helpersRun(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
 			return s, ""
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := base.Map(Kept, root)            // none: StaleThrough says all
+	head, _ := base.Map(kept, root)            // none: StaleThrough says all
 	now, _ := mapTree(vcs, l, c, root, shadow) // ShadowWith just read each file of it
 	// an unseen file through standing lines (#920)
 	stale, all := staleness.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))

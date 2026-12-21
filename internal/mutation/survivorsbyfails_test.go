@@ -26,7 +26,7 @@ func TestSurvivorsByGivesPassOnesProblem(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	left, problem := SurvivorsBy(git.Adapter{}, l, NewSelection(l, c, root, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool { return true })
+	left, problem := SurvivorsBy(Kept, git.Adapter{}, l, NewSelection(l, c, root, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool { return true })
 
 	if problem == "" || left != nil {
 		t.Errorf("survivors %v, problem %q; want pass one's problem", left, problem)
