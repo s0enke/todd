@@ -177,19 +177,34 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 // the dir of root in it, and done, which removes it and its caches.
 func worktree(root, treeish string) (dir string, done func(), problem string) {
 	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
-	add.Dir = root
-	if out, err := add.CombinedOutput(); err != nil {
+	newVar, newVar1 := AddWorktree(wt, treeish, root)
+	if out, err := newVar, newVar1; err != nil {
 		_ = os.RemoveAll(wt)
 		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
 	}
-	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output() // the worktree add ran: git knows root
+	rel := Prefix(root) // the worktree add ran: git knows root
 	dir = filepath.Join(wt, strings.TrimSpace(string(rel)))
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
-		_ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run()
+		RemoveWorktree(root, wt)
 		_ = os.RemoveAll(wt)
 	}, ""
+}
+
+func AddWorktree(wt string, treeish string, root string) ([]byte, error) {
+	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
+	add.Dir = root
+	newVar, newVar1 := add.CombinedOutput()
+	return newVar, newVar1
+}
+
+func Prefix(root string) []byte {
+	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output()
+	return rel
+}
+
+func RemoveWorktree(root string, wt string) {
+	_ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run()
 }
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
