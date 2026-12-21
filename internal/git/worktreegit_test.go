@@ -42,7 +42,7 @@ func TestAddWorktreeOfAnUnknownTreeishFails(t *testing.T) {
 }
 
 // Prefix is root's path in its repo, as git rev-parse --show-prefix gives
-// it: with a trailing slash and newline; empty at the repo's top.
+// it: with a trailing slash and newline; only the newline at the repo's top.
 func TestPrefixIsRootsPathInTheRepo(t *testing.T) {
 	top := fixture.Committed(t, map[string]string{"sub/dir/a.txt": "a\n"})
 
