@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -41,7 +40,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			if tc.last != nil {
-				if err := cachedir.Write(root, mapFile, *tc.last); err != nil {
+				if err := runner.Kept().SaveLastGreen(root, *tc.last); err != nil {
 					t.Fatal(err)
 				}
 			}

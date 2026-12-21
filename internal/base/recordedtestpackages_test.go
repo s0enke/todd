@@ -5,7 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -51,7 +50,7 @@ func TestRecordedTestPackages(t *testing.T) {
 
 			Recorded(git.Adapter{}, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
 
-			m, _ := cachedir.Read[covermap.Cache](root, "last-green-map.json")
+			m, _ := runner.Kept().LastGreen(root)
 			if !slices.Equal(m.TestPackages, tc.want) {
 				t.Errorf("got test packages %q, want %q", m.TestPackages, tc.want)
 			}

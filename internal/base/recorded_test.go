@@ -82,7 +82,7 @@ func TestRecorded(t *testing.T) {
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 			want = atHead(root, want, files) // the record names HEAD's commit (#1624)
-			m, mapFile := cachedir.Read[covermap.Cache](root, "last-green-map.json")
+			m, mapFile := runner.Kept().LastGreen(root)
 			wantMap := latest
 			wantMap.Deps = tc.deps
 			if v != tc.v || ok != tc.moves || tc.moves && !reflect.DeepEqual(got, want) || mapFile != tc.mapFile || mapFile && !reflect.DeepEqual(m, wantMap) {

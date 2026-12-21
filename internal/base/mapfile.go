@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -34,7 +33,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 	r, _ := Load(root) // the record moved just now
 	if m, ok := runner.Kept().Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = cachedir.Write(root, mapFile, m) // not saved: HEAD's map, or every test
+		_ = runner.Kept().SaveLastGreen(root, m) // not saved: HEAD's map, or every test
 	}
 	return v
 }
@@ -93,7 +92,7 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 	}
 	m, _ := runner.Kept().Latest(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
-	_ = cachedir.Write(root, mapFile, m) // not saved: the map stays behind
+	_ = runner.Kept().SaveLastGreen(root, m) // not saved: the map stays behind
 	return ""
 }
 
@@ -159,7 +158,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	m.Map = covermap.Merge(covermap.Forget(cov, read), lang.CoverageMap{Unseen: cov.Unseen, Packages: cov.Packages, Units: ran}) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
-	_ = cachedir.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
+	_ = runner.Kept().SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
 	return v
 }
 
@@ -222,7 +221,7 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 // Map is the coverage map of the last green; without one, HEAD's (#194).
 // A map from before Layout is none (#1648).
 func Map(root string) (covermap.Cache, bool) {
-	if m, ok := cachedir.Read[covermap.Cache](root, mapFile); ok && !preLayout(m.Tree) {
+	if m, ok := runner.Kept().LastGreen(root); ok && !preLayout(m.Tree) {
 		return m, true
 	}
 	if m, ok := runner.Kept().Head(root); ok && !preLayout(m.Tree) {
