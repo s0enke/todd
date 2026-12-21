@@ -7,13 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// VCS answers toddignore's question. Interim (#1666): the callers pass the
-// port in its place in a later step, and then it goes.
-var VCS vcs.VCS = git.Adapter{}
 
 // Listed are the files under root that root's .toddignore lists, as git
 // matches them (.gitignore syntax), tracked and untracked, by slash path
