@@ -11,12 +11,12 @@ import (
 // The core asks the port, not an adapter: an in-memory adapter answers
 // here, and no tool runs.
 func TestPassingNowKeepsOnlyThePassingUnits(t *testing.T) {
-	green, red := lang.Unit{Name: "TestGreen"}, lang.Unit{Name: "TestRed", Failed: true}
+	green, red := lang.Unit{Test: "TestGreen"}, lang.Unit{Test: "TestRed", Failed: true}
 	maps := &fake.Maps{A: runport.MapA{Map: lang.CoverageMap{Units: []lang.Unit{green, red}}}}
 
 	now := passingNow(maps, "/root", map[string]string{"a.go": "package a"})
 
-	if len(now.Units) != 1 || now.Units[0].Name != "TestGreen" {
+	if len(now.Units) != 1 || now.Units[0].Test != "TestGreen" {
 		t.Errorf("units = %v, want only TestGreen", now.Units)
 	}
 	if len(maps.Asked) != 1 || maps.Asked[0].Root != "/root" || maps.Asked[0].Files["a.go"] != "package a" {
