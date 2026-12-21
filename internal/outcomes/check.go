@@ -25,7 +25,8 @@ func Fingerprinted(adapter any, run func(argv []string) (stdout []byte, exit int
 
 // StartWith opens the store in Dir(cache) for a check: base holds the
 // project root, the exec prefix and the env; StartWith adds the root's
-// tree, which vcs lists, and the adapter's toolchain fingerprint, already
+// tree (Scan: without .git and the files .toddignore excludes, which vcs
+// matches), and the adapter's toolchain fingerprint, already
 // run: its stdout, and whether the run succeeded (#967). nil, so the check
 // runs uncached, when it didn't or the tree can't be read.
 func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool) *Check {

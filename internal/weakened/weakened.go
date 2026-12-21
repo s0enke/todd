@@ -20,7 +20,8 @@ import (
 )
 
 // OfLost: for a test edit after which the tests are red (after), the tests
-// it changed that passed before and still pass (touched, #352), and the lost
+// it changed or whose helper it changed that passed before and still pass or
+// were deleted (touched, #352, #224), and the lost
 // candidates before confirmation (gone) as well as the confirmed ones (Q71):
 // the mutants the changed tests caught before that no
 // passing test catches after the edit, and, of those, the ones a run alone
