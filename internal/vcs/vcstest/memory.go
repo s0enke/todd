@@ -33,9 +33,6 @@ func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
 		under = filepath.ToSlash(rel) + "/"
 	}
 	set := map[string]bool{}
-	if m.NoRepo {
-		return set
-	}
 	for line := range strings.SplitSeq(patterns, "\n") {
 		if line == "" {
 			continue
@@ -43,6 +40,9 @@ func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
 		if !m.pinned(line) {
 			m.T.Fatalf("vcstest: no contract row pins the pattern %q against git; add a row first", line)
 			return nil
+		}
+		if m.NoRepo {
+			continue
 		}
 		for _, f := range m.Files {
 			if (f == line || path.Base(f) == line) && strings.HasPrefix(f, under) {
