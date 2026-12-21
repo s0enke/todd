@@ -61,7 +61,8 @@ func answer() ([]byte, error) {
 // becomes an interface: an explicit conversion's own line, else the line of
 // the instruction that uses the value.
 func conversions(root string, asked []line) ([]line, error) {
-	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadSyntax, Dir: root, Tests: true}, "./...")
+	env := append(os.Environ(), "GOFLAGS="+uncovered(os.Getenv("GOFLAGS")))
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadSyntax, Dir: root, Tests: true, Env: env}, "./...")
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +94,13 @@ func conversions(root string, asked []line) ([]line, error) {
 	}
 	slices.SortFunc(found, func(a, b line) int { return cmp.Or(strings.Compare(a.File, b.File), a.Line-b.Line) })
 	return slices.Compact(found), nil
+}
+
+// uncovered is goflags without -cover (#1634, as #1312 in passone): todd's
+// coverage map run adds it, and under it go fails to build a test main
+// that the load asks for.
+func uncovered(goflags string) string {
+	return strings.Join(slices.DeleteFunc(strings.Fields(goflags), func(flag string) bool { return flag == "-cover" }), " ")
 }
 
 // declared are the named types declared on the asked lines.
