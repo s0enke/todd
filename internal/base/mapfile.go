@@ -16,10 +16,6 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// The coverage map of the last green lives beside the record: it is too
-// big to read on every check that only needs the record.
-const mapFile = "last-green-map.json"
-
 // Recorded writes the record of root's tree, with file set to content,
 // after v, a verdict of the green gate, which judged every production
 // change since the record: an allow moves the record there (Next), and

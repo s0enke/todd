@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -48,7 +47,7 @@ func TestTransitionTakesAStoredPackagePass(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"other_test.toy": "test_other() {\n\t:\n}\n"})
-	if err := cachedir.Write(root, "last-green-map.json", covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_other"}}}}); err != nil {
+	if err := runner.Kept().SaveLastGreen(root, covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_other"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	ran := filepath.Join(t.TempDir(), "ran")

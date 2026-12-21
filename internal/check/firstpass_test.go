@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -79,7 +78,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 				{Package: "p", Test: "test_p", Elapsed: 2 * time.Millisecond},
 				{Package: "q", Test: "test_q", Elapsed: time.Millisecond},
 			}}
-			if err := cachedir.Write(root, "last-green-map.json", covermap.Cache{Map: m}); err != nil {
+			if err := runner.Kept().SaveLastGreen(root, covermap.Cache{Map: m}); err != nil {
 				t.Fatal(err)
 			}
 			k := firstPassing{pass: tc.pass, ran: filepath.Join(t.TempDir(), "ran")}
