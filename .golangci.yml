@@ -5,6 +5,7 @@ version: "2"
 linters:
   enable:
     - depguard
+    - forbidigo
     - dupl
     - gocognit
     - gocyclo
@@ -13,6 +14,15 @@ linters:
   # imports nothing of todd's but the Language port and packages under it, and only
   # cmd/todd wires an adapter in. Tests are exempt.
   settings:
+    # The core walks no directory and resolves no path on disk: path/filepath's
+    # pure functions (Join, Base, Rel) stay, its disk functions are an
+    # adapter's (#1592, #1060). Type-checked, so an import alias changes nothing.
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^filepath\.(Walk|WalkDir|Glob|EvalSymlinks|Abs)$
+          pkg: ^path/filepath$
+          msg: the core touches no disk; ask a port
     depguard:
       rules:
         adapters:
@@ -150,6 +160,12 @@ linters:
               desc: the core reads and writes no file; ask a port
             - pkg: github.com/s0enke/todd/internal/cachedir
               desc: the core keeps nothing in the cache directory itself; ask a port
+  exclusions:
+    rules:
+      # forbidigo's rule is the core's: adapters, the wiring, cmd and tests are exempt.
+      - path: (_test\.go$|internal/(lang|testrun|vcs|git|runner|runwire|cachedir|fixture|corpus)/|cmd/)
+        linters:
+          - forbidigo
 issues:
   new-from-merge-base: origin/main
 formatters:
