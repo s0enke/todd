@@ -38,7 +38,7 @@ linters:
               desc: only cmd/todd wires an adapter
         # Run ports (#1592, Q137): internal/testrun holds the ports; each
         # package under it is an adapter (testrun/cached) or the tests' fakes
-        # (testrun/fake). Production code names neither: it asks the port.
+        # (testrun/testruntest). Production code names neither: it asks the port.
         # Only the wiring does (internal/runwire).
         run-wiring:
           files:
@@ -58,7 +58,7 @@ linters:
             - "!**/internal/runwire/**"
           deny:
             - pkg: github.com/s0enke/todd/internal/testrun/cached
-              desc: a test of the core sets up the fakes (internal/testrun/fake)
+              desc: a test of the core sets up the fakes (internal/testrun/testruntest)
         # Only cmd/todd names the wiring: the core is handed its ports.
         run-locator:
           files:
