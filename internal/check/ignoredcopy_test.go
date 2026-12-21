@@ -18,7 +18,7 @@ import (
 // A tree that differs from its base keeps the files git ignores too (#280):
 // the commit refactors add, and a test reads an ignored file.
 func TestCheckTreeOfChangedTreeKeepsIgnoredFiles(t *testing.T) {
-	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_limit() {\n\t[ \"$(cat limit.txt)\" = 5 ]\n}\n"
+	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ] && [ \"$(cat limit.txt)\" = 5 ]\n}\n"
 	root := treeOfProject(t, map[string]string{"calc_test.toy": test, ".gitignore": "limit.txt\n"})
 	fixture.WriteFile(t, filepath.Join(root, "limit.txt"), "5")
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
