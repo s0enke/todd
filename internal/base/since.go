@@ -14,7 +14,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -149,12 +148,6 @@ func (r Record) Restored(vcs vcs.VCS, root, file, content string) bool {
 	return true
 }
 
-// TestsSame says whether root's test files are the record's: none of them
-// differs from it, as Changed counts them (#643).
-func (r Record) TestsSame(l Classifier, root string) bool {
-	return TestsSame(git.Adapter{}, l, r, root)
-}
-
 // TestsSame says whether root's test files are those of b, the base Since
 // picks: none of them is in b's Changed (#643).
 func TestsSame(vcs vcs.VCS, l Classifier, b cycle.Base, root string) bool {
@@ -164,13 +157,6 @@ func TestsSame(vcs vcs.VCS, l Classifier, b cycle.Base, root string) bool {
 		}
 	}
 	return true
-}
-
-// ProdSame says whether root's production files are the record's: none of them
-// differs from it, as Changed counts them (#1104). It is the production side of
-// TestsSame.
-func (r Record) ProdSame(l Classifier, root string) bool {
-	return ProdSame(git.Adapter{}, l, r, root)
 }
 
 // ProdSame says whether root's production files are those of b, the base Since
