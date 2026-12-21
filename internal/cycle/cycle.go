@@ -3,7 +3,6 @@ package cycle
 import (
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 
@@ -33,13 +32,7 @@ type Rev string
 // be a subdir of the repo.
 func (r Rev) File(root, file string) ([]byte, error) {
 	rev := string(r)
-	return Show(rev, file, root)
-}
-
-func Show(rev string, file string, root string) ([]byte, error) {
-	show := exec.Command("git", "show", rev+":./"+filepath.ToSlash(file))
-	show.Dir = root
-	return show.Output()
+	return git.Show(rev, file, root)
 }
 
 // ChangedBy are the files git's diff against r names, and the untracked
