@@ -8,6 +8,8 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
+// KeptMapsContract is the contract of a map store: each adapter of
+// testrun.KeptMaps runs it in its own test and answers alike.
 func KeptMapsContract(t *testing.T, s testrun.KeptMaps) {
 	of := func(test string, files map[string]string) covermap.Cache {
 		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
