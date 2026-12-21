@@ -108,11 +108,11 @@ func identity(d lang.Decl) lang.Decl {
 	return d
 }
 
-// addedOnly says whether is keeps each declaration of was and adds only
+// AddedOnly says whether is keeps each declaration of was and adds only
 // addable ones, each copy counted, an import only of a path in used, a
 // method only on a type it adds (Q95). fresh: the file is new, was is
 // nothing. A cache or an adapter without declarations can't tell.
-func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
+func AddedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	if is == nil || was == nil && !fresh {
 		return false
 	}
@@ -146,7 +146,7 @@ func addedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 // NewOnlyAdds says whether is, a new file's declarations, only adds what
 // no old test can use, an import only of a path in used (Q95, #165).
 func NewOnlyAdds(is []lang.Decl, used map[string]bool) bool {
-	return addedOnly(nil, is, true, used)
+	return AddedOnly(nil, is, true, used)
 }
 
 // importsOf are the paths decls import: for a new production file, whether
@@ -183,5 +183,5 @@ func grewOnly(was, is []lang.Decl) bool {
 	both := func(d lang.Decl) bool { return wk[d.Func] && ik[d.Func] }
 	was = slices.DeleteFunc(slices.Clone(was), both)
 	is = slices.DeleteFunc(slices.Clone(is), both)
-	return addedOnly(was, is, false, importsOf(is))
+	return AddedOnly(was, is, false, importsOf(is))
 }

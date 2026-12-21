@@ -423,7 +423,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 					return nil, nil, nil, nil, nil, nil, true
 				}
 				whole[pkg] = true
-			} else if now.Decls[p] != nil && !addedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
+			} else if now.Decls[p] != nil && !AddedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
 				dirs[dir] = true // what runs with no call that names it may change old code (#720)
 			}
 		case !ok2: // a production file gone
@@ -463,7 +463,7 @@ func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld 
 	if maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports link nothing new (#731)
 		wd, nd = withoutImports(wd), withoutImports(nd)
 	}
-	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
+	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && AddedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
 		for name, src := range nt.Tests {
 			if wt.Tests[name] != src {
 				tests[lang.UnitID{pkg, name}] = true
