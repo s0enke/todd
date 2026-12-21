@@ -232,7 +232,7 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder.
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
-	newVar := IgnoredDirs(root)
+	newVar := IgnoredPaths(root)
 	for _, p := range newVar {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			_ = runner.CopyTree(vcs, filepath.Join(root, p), filepath.Join(dst, p))
@@ -240,7 +240,7 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
 	}
 }
 
-func IgnoredDirs(root string) []string {
+func IgnoredPaths(root string) []string {
 	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
 	newVar := strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 })
 	return newVar
