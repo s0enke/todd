@@ -38,11 +38,28 @@ func (p PlainMaps) Map(q testrun.MapQ) testrun.MapA {
 	return testrun.MapA{Map: cov, Ran: cov.Units}
 }
 
+// Units is the coverage of only in the tree of root with files set, of
+// every unit if only is nil.
+func (p PlainMaps) Units(root string, files map[string]string, only []lang.Unit) testrun.MapA {
+	dir, problem := p.Copies.Of(testrun.MapQ{Root: root, Files: files})
+	if problem != "" {
+		return testrun.MapA{Problem: problem}
+	}
+	werr, timedOut, err, cov, perr := runner.CoverageUnits(p.L, p.C, only, dir)
+	if err := errors.Join(werr, err, perr); err != nil || timedOut {
+		return testrun.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")"}
+	}
+	return testrun.MapA{Map: cov, Ran: cov.Units}
+}
+
 // PassesStored is inner with the passes of each run stored: a pass is the
 // tree's too (Q98); a failure may be a panic, which a units run tells.
 type PassesStored struct {
-	Inner testrun.Maps
-	VCS   vcs.VCS
+	Inner interface {
+		Map(q testrun.MapQ) testrun.MapA
+		Units(root string, files map[string]string, only []lang.Unit) testrun.MapA
+	}
+	VCS vcs.VCS
 	C     runner.Config
 }
 
@@ -58,6 +75,21 @@ func (p PassesStored) Map(q testrun.MapQ) testrun.MapA {
 		}
 	}
 	runner.PutResults(p.VCS, p.C, q.Files, passed, "")
+	return a
+}
+
+func (p PassesStored) Units(root string, files map[string]string, only []lang.Unit) testrun.MapA {
+	a := p.Inner.Units(root, files, only)
+	if a.Problem != "" {
+		return a
+	}
+	passed := map[lang.UnitID]bool{}
+	for _, u := range a.Ran {
+		if !u.Failed {
+			passed[lang.UnitID{u.Package, u.Test}] = true
+		}
+	}
+	runner.PutResults(p.VCS, p.C, files, passed, "")
 	return a
 }
 

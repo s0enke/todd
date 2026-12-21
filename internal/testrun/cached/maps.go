@@ -85,6 +85,12 @@ type Scanned struct {
 	Conversions func([]lang.Line) ([]lang.Line, error)
 }
 
+// Runs is the coverage run the adapter asks: the coverage of only in the
+// tree of root with files set, of every unit if only is nil.
+type Runs interface {
+	Units(root string, files map[string]string, only []lang.Unit) testrun.MapA
+}
+
 // Store is where the adapter keeps its maps, by root: in files, or in
 // memory in a unit test.
 type Store interface {
