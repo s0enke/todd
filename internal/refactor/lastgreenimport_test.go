@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -39,7 +39,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := cached.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: map[string]string{"calc.go": hash(calc), "calc_test.go": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{"calc": "."}, Units: []lang.Unit{
 			{Package: "calc", Test: "TestDouble", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},

@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -32,7 +32,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := covcache.Nearest(root, covermap.Tree{Files: r.Files}); ok {
+	if m, ok := cached.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 		_ = cachedir.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
@@ -91,7 +91,7 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 	if _, _, problem := runner.CoverageMap(vcs, l, c, root, files); problem != "" {
 		return problem
 	}
-	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
+	m, _ := cached.Load(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
 	_ = cachedir.Write(root, mapFile, m) // not saved: the map stays behind
 	return ""
@@ -125,7 +125,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 		return TestEdited(vcs, l, root, file, content, v)
 	}
 	moved(vcs, l, root, file, content, v, true) // an allowed green judged step: it moves
-	now, _ := covcache.Scan(vcs, root, l)       // an unreadable file: missing, of no version the record has, so no removal moves this map
+	now, _ := cached.Scan(vcs, root, l)       // an unreadable file: missing, of no version the record has, so no removal moves this map
 	tests, _ := l.Tests([]byte(content))
 	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covermap.TestFile{Tests: tests}
 	fresh := map[lang.UnitID]bool{}
@@ -225,7 +225,7 @@ func Map(root string) (covermap.Cache, bool) {
 	if m, ok := cachedir.Read[covermap.Cache](root, mapFile); ok && !preLayout(m.Tree) {
 		return m, true
 	}
-	if m, ok := covcache.LoadHead(root); ok && !preLayout(m.Tree) {
+	if m, ok := cached.LoadHead(root); ok && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Cache{}, false

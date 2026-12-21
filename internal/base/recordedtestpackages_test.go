@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -46,7 +46,7 @@ func TestRecordedTestPackages(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
-			if err := covcache.Save(root, covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}); err != nil {
+			if err := cached.Save(root, covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}); err != nil {
 				t.Fatal(err)
 			}
 

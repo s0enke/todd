@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -67,7 +67,7 @@ func TestCoverageMapForgetsGoneTest(t *testing.T) {
 
 			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc(tc.add), "calc_test.toy": tests("test_add")})
 
-			saved, _ := covcache.Load(root)
+			saved, _ := cached.Load(root)
 			for _, got := range []lang.CoverageMap{m, saved.Map} {
 				if problem != "" || len(got.Units) != 1 || got.Units[0].Test != "test_add" || !slices.Equal(asked, tc.asked) {
 					t.Errorf("map %v, problem %q, asked %v; want test_add alone, asked %v", got.Units, problem, asked, tc.asked)

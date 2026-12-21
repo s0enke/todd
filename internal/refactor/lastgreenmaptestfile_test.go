@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -36,7 +36,7 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 			{File: "calc_test.toy", From: 1, To: 1},
 		}}}},
 	}
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := cached.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 

@@ -1,6 +1,6 @@
 // Package covcache keeps the coverage map between checks and says which of
 // its units must run again after the code changed (#145).
-package covcache
+package cached
 
 import (
 	"errors"

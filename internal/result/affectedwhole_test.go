@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -60,12 +60,12 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 	root, log := toyProject(t)
 	l := toyCanned{dirty: toyNone, all: toyGreen, cov: "pass test_add\n", log: log}
 
-	head, err := covcache.Scan(git.Adapter{}, root, l)
+	head, err := cached.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
 	head.Toolchain = runner.MapToolchain(l, config(), root)
-	if err := covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := cached.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

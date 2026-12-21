@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -41,7 +41,7 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.mapped {
-				if err := covcache.SaveHead(root, covermap.Cache{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
+				if err := cached.SaveHead(root, covermap.Cache{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
 					t.Fatal(err)
 				}
 			}

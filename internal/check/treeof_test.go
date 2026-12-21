@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -48,17 +48,17 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 
 	CheckTreeOf(git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
-	head, ok := covcache.LoadHead(root)
+	head, ok := cached.LoadHead(root)
 	if !ok {
 		t.Fatal("the project has no map of HEAD")
 	}
 	head.Deps = map[string][]string{"taken": nil} // read only on import changes
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := cached.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	CheckTreeOf(git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
 
-	again, _ := covcache.LoadHead(root)
+	again, _ := cached.LoadHead(root)
 	if _, taken := again.Deps["taken"]; !taken {
 		t.Errorf("deps %v: the map of HEAD was built again", again.Deps)
 	}

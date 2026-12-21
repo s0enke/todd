@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
@@ -276,7 +276,7 @@ func TestBeforeMapFailsOverOlderMap(t *testing.T) {
 // headOf says whether root has a map of HEAD, and whether with its package
 // list.
 func headOf(root string) string {
-	head, ok := covcache.LoadHead(root)
+	head, ok := cached.LoadHead(root)
 	switch {
 	case !ok:
 		return "none"
@@ -366,12 +366,12 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	edited, err := covcache.Scan(git.Adapter{}, shadow, l)
+	edited, err := cached.Scan(git.Adapter{}, shadow, l)
 	if err != nil {
 		t.Fatal(err)
 	}
-	head, _ := covcache.LoadHead(root)
-	if err := covcache.Save(root, covermap.Cache{Tree: edited, Map: head.Map}); err != nil {
+	head, _ := cached.LoadHead(root)
+	if err := cached.Save(root, covermap.Cache{Tree: edited, Map: head.Map}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(log); err != nil {

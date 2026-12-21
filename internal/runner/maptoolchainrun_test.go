@@ -3,7 +3,7 @@ package runner
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -34,9 +34,9 @@ func TestCoverageRunToolchain(t *testing.T) {
 			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
-			saved, _ := covcache.Load(root)
+			saved, _ := cached.Load(root)
 			saved.Tree.Toolchain = tc.saved
-			if err := covcache.Save(root, saved); err != nil {
+			if err := cached.Save(root, saved); err != nil {
 				t.Fatal(err)
 			}
 

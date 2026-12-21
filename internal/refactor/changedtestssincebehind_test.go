@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -24,13 +24,13 @@ const sinceStrengthened = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\
 func behindRoot(t *testing.T) string {
 	t.Helper()
 	root := sinceRoot(t)
-	m, _ := covcache.LoadHead(root)
+	m, _ := cached.LoadHead(root)
 	older, err := toy.Toy{}.Tests([]byte(strings.Replace(sinceTests, "sub 3 2", "sub 2 1", 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m.Tree.Tests["calc_test.toy"] = covermap.TestFile{Tests: older}
-	if err := covcache.SaveHead(root, m); err != nil {
+	if err := cached.SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
 	return root

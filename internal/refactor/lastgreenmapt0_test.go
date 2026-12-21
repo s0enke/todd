@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -26,7 +26,7 @@ func TestLastGreenMapOfAnotherVersionThanT0(t *testing.T) {
 		Tree: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}}}},
 	}
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := cached.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# moved\n"+toyCalc)

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -43,7 +43,7 @@ func TestCheckTestSetsProdAtLastGreen(t *testing.T) {
 				if err := base.Save(root, r); err != nil {
 					t.Fatal(err)
 				}
-				if err := covcache.SaveHead(root, covermap.Cache{ // test_add ran add, test_sub ran sub
+				if err := cached.SaveHead(root, covermap.Cache{ // test_add ran add, test_sub ran sub
 					Tree: covermap.Tree{Files: r.Files},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -80,11 +80,11 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 			root, shadow := t.TempDir(), t.TempDir()
 			write(root, "lib 1")
 			write(shadow, "lib 2") // lib's skeleton changed: the map cannot answer for it
-			head, err := covcache.Scan(git.Adapter{}, root, c.l.(covcache.Shaper))
+			head, err := cached.Scan(git.Adapter{}, root, c.l.(cached.Shaper))
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+			err = cached.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 				Units: []lang.Unit{
 					{Package: "app", Test: "TestApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},
 					{Package: "web", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},

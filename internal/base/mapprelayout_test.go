@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -46,7 +46,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 				}
 			}
 			if tc.head != nil {
-				if err := covcache.SaveHead(root, *tc.head); err != nil {
+				if err := cached.SaveHead(root, *tc.head); err != nil {
 					t.Fatal(err)
 				}
 			}

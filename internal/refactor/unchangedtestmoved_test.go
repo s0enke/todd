@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -44,7 +44,7 @@ func TestOfGatedJudgesOnMapOfOlderTestFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := cached.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test), "two_test.toy": hash("an older two_test.toy")},
 			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},

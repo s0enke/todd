@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -29,7 +29,7 @@ func preexistingInSub(t *testing.T) string {
 			Units:    []lang.Unit{{Package: "sub", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "sub/calc_test.toy", From: 1, To: 3}}}},
 		},
 	}
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := cached.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0

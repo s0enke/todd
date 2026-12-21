@@ -6,7 +6,7 @@ import (
 	"os"
 	"slices"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/vcs"
@@ -27,20 +27,20 @@ type wiredMaps struct {
 func (w wiredMaps) Map(q runport.MapQ) runport.MapA {
 	cp := &copies{vcs: w.vcs, l: w.l}
 	defer cp.remove()
-	return covcache.Maps{
+	return cached.Maps{
 		Inner: passesStored{plainMaps{w.l, w.c, cp}, w.vcs, w.c},
-		Kept:  covcache.Files{},
-		Scan: func(t runport.Tree) (covcache.Scanned, string) {
+		Kept:  cached.Files{},
+		Scan: func(t runport.Tree) (cached.Scanned, string) {
 			dir, problem := cp.of(t)
 			if problem != "" {
-				return covcache.Scanned{}, problem
+				return cached.Scanned{}, problem
 			}
-			now, err := covcache.Scan(w.vcs, dir, w.l)
+			now, err := cached.Scan(w.vcs, dir, w.l)
 			if err != nil {
-				return covcache.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
+				return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
 			}
 			now.Toolchain = MapToolchain(w.l, w.c, t.Root) // another toolchain's map is stale (#967)
-			return covcache.Scanned{Now: now, Dir: dir, Standing: Standing(w.vcs, w.l, w.c, t.Root, t.Files), Conversions: Conversions(w.vcs, w.l, w.c, t.Root, t.Files)}, ""
+			return cached.Scanned{Now: now, Dir: dir, Standing: Standing(w.vcs, w.l, w.c, t.Root, t.Files), Conversions: Conversions(w.vcs, w.l, w.c, t.Root, t.Files)}, ""
 		},
 		Log: w.c.LogLine,
 	}.Map(q)

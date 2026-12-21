@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -31,7 +31,7 @@ func TestHeadMapNeedsNoWorktree(t *testing.T) {
 
 	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
-	head, ok := covcache.LoadHead(root)
+	head, ok := cached.LoadHead(root)
 	sum := sha256.Sum256([]byte(calc))
 	if !ok || head.Tree.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
 		t.Errorf("map of HEAD has calc.toy %q (found %v), want HEAD's", head.Tree.Files["calc.toy"], ok)

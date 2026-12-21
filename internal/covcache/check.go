@@ -1,4 +1,4 @@
-package covcache
+package cached
 
 func CopyHead(root string, dir string) {
 	if head, ok := LoadHead(root); ok {

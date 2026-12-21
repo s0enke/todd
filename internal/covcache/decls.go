@@ -1,4 +1,4 @@
-package covcache
+package cached
 
 import (
 	"maps"

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -66,11 +66,11 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 		}
 	}
 	l := converting{}
-	head, err := covcache.Scan(git.Adapter{}, root, l)
+	head, err := cached.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := cached.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 		Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},

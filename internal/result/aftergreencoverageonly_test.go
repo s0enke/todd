@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -32,7 +32,7 @@ func saveFailedHead(t *testing.T, root, file, content string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(content))
 	ran := []lang.Block{{File: file, From: 1, To: 3}}
-	err := covcache.SaveHead(root, covermap.Cache{
+	err := cached.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: map[string]string{file: hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: ran}}},
 	})

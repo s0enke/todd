@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -73,7 +73,7 @@ func TestRecorded(t *testing.T) {
 				files = map[string]string{"calc.toy": tc.edit}
 			}
 			if tc.mapped {
-				if err := covcache.Save(root, latest); err != nil {
+				if err := cached.Save(root, latest); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -119,7 +119,7 @@ func TestMap(t *testing.T) {
 				}
 			}
 			if tc.head {
-				if err := covcache.SaveHead(root, head); err != nil {
+				if err := cached.SaveHead(root, head); err != nil {
 					t.Fatal(err)
 				}
 			}
