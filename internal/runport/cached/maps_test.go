@@ -12,19 +12,21 @@ import (
 )
 
 // kept is a caching adapter over an in-memory one, with an empty map
-// store: its tree scans as now, and lines are the lines it logged.
+// store in memory: its tree scans as now, and lines are the lines it
+// logged. Nothing here reads or writes a file.
 type kept struct {
 	Maps
 	inner *fake.Maps
+	store *covcache.Memory
 	root  string
 	lines [][]any
 }
 
 func keeping(t *testing.T, now covcache.Tree, a runport.MapA) *kept {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	k := &kept{inner: &fake.Maps{A: a}, root: t.TempDir()}
+	k := &kept{inner: &fake.Maps{A: a}, store: &covcache.Memory{}, root: "/root"}
 	k.Maps = Maps{
 		Inner: k.inner,
+		Kept:  k.store,
 		Scan:  func(runport.Tree) (Scanned, string) { return Scanned{Now: now}, "" },
 		Log:   func(msg string, args ...any) { k.lines = append(k.lines, append([]any{msg}, args...)) },
 	}
@@ -53,7 +55,7 @@ func TestMapsWithoutKeptMapAsksEveryUnit(t *testing.T) {
 	if want := []runport.MapQ{{Tree: runport.Tree{Root: k.root}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
-	if latest, ok := covcache.Load(k.root); !ok || !reflect.DeepEqual(latest.Map, both) || !reflect.DeepEqual(latest.Tree.Files, calc.Files) {
+	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Map, both) || !reflect.DeepEqual(latest.Tree.Files, calc.Files) {
 		t.Errorf("latest map = %v, %v", latest, ok)
 	}
 	if len(k.lines) != 1 || !slices.Contains(k.lines[0], any("full")) {
@@ -65,7 +67,7 @@ func TestMapsWithoutKeptMapAsksEveryUnit(t *testing.T) {
 // asked, no line.
 func TestMapsWithoutStaleUnitAsksNothing(t *testing.T) {
 	k := keeping(t, calc, runport.MapA{})
-	if err := covcache.Save(k.root, covcache.Cache{Tree: calc, Map: both}); err != nil {
+	if err := k.store.Save(k.root, covcache.Cache{Tree: calc, Map: both}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of()
@@ -81,7 +83,7 @@ func TestMapsWithoutStaleUnitAsksNothing(t *testing.T) {
 // asked for those only, and the kept map keeps the others.
 func TestMapsAsksOnlyTheUnitsAskedBesideIt(t *testing.T) {
 	k := keeping(t, calc, runport.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}}, Ran: []lang.Unit{add}})
-	if err := covcache.Save(k.root, covcache.Cache{Tree: calc, Map: both}); err != nil {
+	if err := k.store.Save(k.root, covcache.Cache{Tree: calc, Map: both}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of(add)
@@ -109,7 +111,7 @@ func TestMapsAsksOnlyTheStaleUnits(t *testing.T) {
 	was.Packages = map[string]string{"p": "."}
 	now := withTest("t2", "2")
 	k := keeping(t, now, runport.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: was.Packages}, Ran: []lang.Unit{add}})
-	if err := covcache.Save(k.root, covcache.Cache{Tree: withTest("t1", "1"), Map: was}); err != nil {
+	if err := k.store.Save(k.root, covcache.Cache{Tree: withTest("t1", "1"), Map: was}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of()
@@ -119,7 +121,7 @@ func TestMapsAsksOnlyTheStaleUnits(t *testing.T) {
 	if want := []runport.MapQ{{Tree: runport.Tree{Root: k.root}, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
-	if latest, ok := covcache.Load(k.root); !ok || !reflect.DeepEqual(latest.Tree.Files, now.Files) || len(latest.Map.Units) != 2 {
+	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Tree.Files, now.Files) || len(latest.Map.Units) != 2 {
 		t.Errorf("latest map = %v, %v", latest, ok)
 	}
 	if len(k.lines) != 1 || !slices.Contains(k.lines[0], any("stale")) || !slices.Contains(k.lines[0], any("by_test")) {
@@ -136,7 +138,7 @@ func TestMapsInnerProblemSavesNoMap(t *testing.T) {
 		if a.Problem != "no map" || a.TimedOut != timedOut || len(a.Map.Units) != 0 || a.Ran != nil {
 			t.Fatalf("answer = %+v", a)
 		}
-		if _, ok := covcache.Load(k.root); ok {
+		if _, ok := k.store.Latest(k.root); ok {
 			t.Error("a map was saved")
 		}
 		if len(k.lines) != 1 || !slices.Contains(k.lines[0], any("no map")) {
@@ -159,14 +161,14 @@ func TestMapsOfTheTreeAskedLastIsLatest(t *testing.T) {
 			t.Fatal(a.Problem)
 		}
 	}
-	if latest, _ := covcache.Load(k.root); !reflect.DeepEqual(latest.Tree.Files, other.Files) {
+	if latest, _ := k.store.Latest(k.root); !reflect.DeepEqual(latest.Tree.Files, other.Files) {
 		t.Fatalf("latest map is of %v, want %v", latest.Tree.Files, other.Files)
 	}
 	scans(calc)
 	if a := k.of(); a.Problem != "" || len(k.inner.Asked) != 2 {
 		t.Fatalf("problem = %q, asked = %v", a.Problem, k.inner.Asked)
 	}
-	if latest, _ := covcache.Load(k.root); !reflect.DeepEqual(latest.Tree.Files, calc.Files) {
+	if latest, _ := k.store.Latest(k.root); !reflect.DeepEqual(latest.Tree.Files, calc.Files) {
 		t.Errorf("latest map is of %v, want %v", latest.Tree.Files, calc.Files)
 	}
 }
@@ -188,7 +190,7 @@ func TestMapsOfSomeUnitsGoesThrough(t *testing.T) {
 	if a := k.Map(q); len(a.Map.Units) != 1 || !reflect.DeepEqual(k.inner.Asked, []runport.MapQ{q}) {
 		t.Errorf("answer = %+v, asked = %+v", a, k.inner.Asked)
 	}
-	if _, ok := covcache.Load(k.root); ok {
+	if _, ok := k.store.Latest(k.root); ok {
 		t.Error("a map was saved")
 	}
 }
