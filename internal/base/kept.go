@@ -17,7 +17,9 @@ var Kept testrun.KeptMaps = runwire.Kept()
 type MapsBuilder interface {
 	// With is the broker for vcs: an expand step, until the broker holds
 	// its VCS itself.
-	With(v vcs.VCS) MapsBuilder
+	With(v vcs.VCS) interface {
+		For(l lang.Language, c runner.Config) testrun.Maps
+	}
 	// For is the coverage maps port a run of l with c asks.
 	For(l lang.Language, c runner.Config) testrun.Maps
 }
