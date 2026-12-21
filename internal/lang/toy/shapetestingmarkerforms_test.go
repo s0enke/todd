@@ -13,7 +13,7 @@ func TestShapeKeepsEachFormOfTheTestingMarker(t *testing.T) {
 		{"a last line without a newline", "seed() {\n\techo 1\n}\n", "seed() {\n\techo 1\n}\n#toy:testing", true},
 		{"in a function", "seed() {\n\techo 1\n}\n", "seed() {\n#toy:testing\n\techo 1\n}\n", true},
 		{"in a function a later one of its name overwrites", "seed() {\n\techo 1\n}\n", "seed() {\n#toy:testing\n}\nseed() {\n\techo 1\n}\n", true}, // roborev 2692
-		{"another comment in a function","seed() {\n\techo 1\n}\n", "seed() {\n#toy:test\n\techo 1\n}\n", false},
+		{"another comment in a function", "seed() {\n\techo 1\n}\n", "seed() {\n#toy:test\n\techo 1\n}\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			was, err1 := Toy{}.Shape([]byte(tc.src))
