@@ -17,7 +17,7 @@ import (
 type mapsOverFake struct {
 	Maps
 	inner *fake.Maps
-	store *Memory
+	store *fake.KeptMaps
 	root  string
 	lines [][]any
 }
@@ -28,7 +28,7 @@ func (k *mapsOverFake) of(also ...lang.Unit) runport.MapA {
 }
 
 func keeping(t *testing.T, now covermap.Tree, a runport.MapA) *mapsOverFake {
-	k := &mapsOverFake{inner: &fake.Maps{A: a}, store: &Memory{}, root: "/root"}
+	k := &mapsOverFake{inner: &fake.Maps{A: a}, store: &fake.KeptMaps{}, root: "/root"}
 	k.Maps = Maps{
 		Inner: k.inner,
 		Kept:  k.store,

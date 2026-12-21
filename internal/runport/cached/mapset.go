@@ -49,25 +49,9 @@ func Load(root string) (c covermap.Cache, ok bool) {
 // is sound; the nearest has the fewest units to run again.
 func Nearest(root string, now covermap.Tree) (c covermap.Cache, ok bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
-		return cmp.Compare(differing(a.Files, now.Files), differing(b.Files, now.Files))
+		return cmp.Compare(covermap.Differing(a.Files, now.Files), covermap.Differing(b.Files, now.Files))
 	})
 	return cachedir.Read[covermap.Cache](root, best.File)
-}
-
-// differing counts the paths whose hash differs between a and b, or that
-// one of them lacks.
-func differing(a, b map[string]string) (n int) {
-	for p, h := range a {
-		if b[p] != h {
-			n++
-		}
-	}
-	for p := range b {
-		if _, ok := a[p]; !ok {
-			n++
-		}
-	}
-	return n
 }
 
 // Save writes c as the latest map of the project at root, keeping the
