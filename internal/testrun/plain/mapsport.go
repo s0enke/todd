@@ -60,22 +60,7 @@ type PassesStored struct {
 		Units(root string, files map[string]string, only []lang.Unit) testrun.MapA
 	}
 	VCS vcs.VCS
-	C     runner.Config
-}
-
-func (p PassesStored) Map(q testrun.MapQ) testrun.MapA {
-	a := p.Inner.Map(q)
-	if a.Problem != "" {
-		return a
-	}
-	passed := map[lang.UnitID]bool{}
-	for _, u := range a.Ran {
-		if !u.Failed {
-			passed[lang.UnitID{u.Package, u.Test}] = true
-		}
-	}
-	runner.PutResults(p.VCS, p.C, q.Files, passed, "")
-	return a
+	C   runner.Config
 }
 
 func (p PassesStored) Units(root string, files map[string]string, only []lang.Unit) testrun.MapA {
