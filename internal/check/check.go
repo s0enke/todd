@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
@@ -36,7 +37,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
 	c = runner.ForEdit(c, l, root)
-	v := checkEdit(vcs, l, c, root, file, content)
+	v := checkEdit(base.Kept, vcs, l, c, root, file, content)
 	if time.Now().After(c.Until) {
 		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
@@ -103,7 +104,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
-func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
+func testsSinceBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, _ := cycle.Rev(c.Base).Listed(vcs, root) // unlisted: baseCopy says so
 	for _, f := range names {
@@ -124,7 +125,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	runport.HeadAsLatest(Kept, root, base)
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
-		if verdict = checkTest(vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
+		if verdict = checkTest(kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
 		// ponytail: the copy is ours; a failed write leaves the base's
@@ -233,7 +234,7 @@ func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool 
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	files := map[string]string{file: content}
 	var after judge.State
@@ -271,7 +272,7 @@ func checkRed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return sinceSkipBase(vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
 	after = removalSoFar(vcs, l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceSkipBase(vcs, l, c, root, files, after, false, judgeAfter(vcs, before, after, l, c, root, file, content, green))
+	return sinceSkipBase(vcs, l, c, root, files, after, false, judgeAfter(kept, vcs, before, after, l, c, root, file, content, green))
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

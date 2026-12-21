@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -71,7 +72,7 @@ func TestCheckRedOnGreenTreeJudgesTheEditsState(t *testing.T) {
 		t.Fatalf("before: %+v %q, want green", before, problem)
 	}
 
-	got := checkRed(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before)
+	got := checkRed(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before)
 
 	if got.Verdict != "deny" || got.Cause != "refactor-breaks-tests" {
 		t.Errorf("got %s %q (%s), want deny refactor-breaks-tests", got.Verdict, got.Cause, got.Reason)

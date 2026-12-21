@@ -13,12 +13,13 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkEdit(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
@@ -50,7 +51,7 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
 			return judge.Allow("test-not-built")
 		}
-		return checkTest(vcs, l, c, root, file, content)
+		return checkTest(kept, vcs, l, c, root, file, content)
 	}
 	before, problem := result.BeforeOf(vcs, l, c, root, map[string]string{file: content})
 	if problem != "" {
@@ -68,11 +69,11 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		// the lines the edit deletes. A new file has none to delete.
 		m, _ := base.Map(Kept, root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		v := judgeAfter(vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		v := judgeAfter(kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 		base.Checked(root) // a green tree ends the skip base (#606)
 		return sinceSkipBase(vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
 	}
-	return checkRed(vcs, l, c, root, file, content, before)
+	return checkRed(kept, vcs, l, c, root, file, content, before)
 }
 
 // toddignored guards an edit to .toddignore. Since #1082 the base honors it,

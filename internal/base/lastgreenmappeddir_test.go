@@ -30,7 +30,7 @@ func TestLastGreenMappedLeavesOutADirectory(t *testing.T) {
 	fixture.Git(t, filepath.Join(root, "sub"), "init", "-q")
 	fixture.WriteFile(t, filepath.Join(root, "zz.toy"), "new\n") // after "sub/": still left out
 
-	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat zz.toy || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(Kept, git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat zz.toy || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(Kept, root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {

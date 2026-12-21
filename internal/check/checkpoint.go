@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	basepkg "github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -58,7 +59,7 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	}
 	files := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production)
 	if len(files) == 0 {
-		return testsSinceBase(vcs, l, c, root)
+		return testsSinceBase(basepkg.Kept, vcs, l, c, root)
 	}
 	// The base is HEAD until #280. From red, the whole change since the
 	// base meets the over-implemented rule. With no test changed, or changed
@@ -66,7 +67,7 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	// meets the untested-change rule (Q75).
 	before := baseState(vcs, l, c, root)
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(vcs, l, c, root, file, files[file], before)
+	return checkRed(basepkg.Kept, vcs, l, c, root, file, files[file], before)
 }
 
 func baseState(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.State {

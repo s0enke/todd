@@ -28,7 +28,7 @@ func TestCheckTestLogsNoUpstreamMove(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	checkTest(git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
+	checkTest(base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
 	if metrics, _ := os.ReadFile(conf.Metrics); strings.Contains(string(metrics), "last green upstream moved") {
 		t.Errorf("metrics %s\nwant no upstream move", metrics)

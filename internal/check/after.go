@@ -23,7 +23,7 @@ type listedOnce struct {
 
 func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 
-func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
+func judgeAfter(kept runport.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
 		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
@@ -42,16 +42,16 @@ func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Langu
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	if v.Verdict == "allow" {
-		if w := refactor.ChangedTestsSince(vcs, l, c, root, file, content); w.Verdict != "allow" {
+		if w := refactor.ChangedTestsSince(kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
 	}
-	return base.Recorded(vcs, l, c, root, file, content, v)
+	return base.Recorded(kept, vcs, l, c, root, file, content, v)
 }
 
 // gate is gateOf, whose allow moves the record.
-func gate(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	return base.Recorded(vcs, l, c, root, file, content, gateOf(vcs, l, c, root, file, content, files, green))
+func gate(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(vcs, l, c, root, file, content, files, green))
 }
 
 // gateOf is the cycle-end gate (Q57) on files, the production changed since

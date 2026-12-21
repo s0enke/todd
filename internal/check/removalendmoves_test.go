@@ -38,7 +38,7 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v := checkTest(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
+	v := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
 
 	r, _ := base.Load(root)
 	m, _ := base.Map(Kept, root)

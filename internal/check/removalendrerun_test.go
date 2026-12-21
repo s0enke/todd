@@ -38,7 +38,7 @@ func TestRemovalEndRunsTheKeptTestsAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v := checkTest(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\n")
+	v := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\n")
 
 	m, _ := base.Map(Kept, root)
 	i := slices.IndexFunc(m.Map.Units, func(u lang.Unit) bool { return u.Test == "test_fee" })

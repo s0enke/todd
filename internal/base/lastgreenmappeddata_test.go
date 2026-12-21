@@ -38,7 +38,7 @@ func TestLastGreenMappedKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(Kept, git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(Kept, root)
 	want, _ := toy.Toy{}.Tests([]byte(tests))
@@ -62,7 +62,7 @@ func TestLastGreenMappedSetsBackAChangedProductionFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(Kept, git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(Kept, root)
 	if problem != "" || m.Tree.Files["calc.toy"] != r.Files["calc.toy"] {

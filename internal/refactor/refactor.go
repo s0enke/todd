@@ -228,7 +228,7 @@ func addChangedTests(since cycle.Base, vcs vcs.VCS, root string, edits map[strin
 // edit, file is judged from its content there to content (lostSince). One
 // new since has nothing that was green. None changed: no run. A judging
 // logs one "changed tests since" line, unless the map run has a problem.
-func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func ChangedTestsSince(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	var tests []string
 	for _, f := range since.ChangedBy(vcs, root) {
@@ -257,7 +257,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	var mapMs int64
 	if behind {
 		mapped := time.Now()
-		problem := base.LastGreenMapped(vcs, l, c, root)
+		problem := base.LastGreenMapped(kept, vcs, l, c, root)
 		mapMs = time.Since(mapped).Milliseconds()
 		if problem != "" {
 			return judge.Denied("todd-error", problem)

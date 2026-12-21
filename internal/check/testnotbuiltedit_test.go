@@ -32,7 +32,7 @@ func TestEditToUnbuiltTestFile(t *testing.T) {
 	}
 	l := noTestBuilt{}
 
-	v := checkEdit(git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tfalse\n}\n")
+	v := checkEdit(base.Kept, git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tfalse\n}\n")
 
 	if v.Verdict != "allow" || v.Cause != "test-not-built" {
 		t.Errorf("got %+v, want allow test-not-built", v)
