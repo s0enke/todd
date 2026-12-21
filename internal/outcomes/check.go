@@ -23,9 +23,11 @@ func Fingerprinted(adapter any, run func(argv []string) (stdout []byte, exit int
 	return fingerprint, err == nil && exit == 0 && !timedOut
 }
 
-// StartWith is Start with the fingerprint already run: its stdout, and
-// whether the run succeeded (#967). nil when it didn't or the tree can't
-// be read.
+// StartWith opens the store in Dir(cache) for a check: base holds the
+// project root, the exec prefix and the env; StartWith adds the root's
+// tree, which vcs lists, and the adapter's toolchain fingerprint, already
+// run: its stdout, and whether the run succeeded (#967). nil, so the check
+// runs uncached, when it didn't or the tree can't be read.
 func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool) *Check {
 	tree, scanErr := Scan(vcs, base.Root)
 	dir, dirErr := Dir(cache)

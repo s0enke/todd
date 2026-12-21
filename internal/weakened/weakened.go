@@ -19,8 +19,10 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// OfLost is Of with the lost candidates before confirmation (gone) as well as
-// the confirmed ones: the mutants the changed tests caught before that no
+// OfLost: for a test edit after which the tests are red (after), the tests
+// it changed that passed before and still pass (touched, #352), and the lost
+// candidates before confirmation (gone) as well as the confirmed ones (Q71):
+// the mutants the changed tests caught before that no
 // passing test catches after the edit, and, of those, the ones a run alone
 // repeats the catch of (Q89, #549). Only the code the changed tests ran before
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
