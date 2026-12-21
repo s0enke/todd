@@ -25,11 +25,14 @@ func TestAdapterIgnoredByRelativeTempDir(t *testing.T) {
 // descriptor open (roborev 2344).
 func TestAdapterIgnoredByClosesTempFile(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.go": "p\n"})
-	before, _ := os.ReadDir("/dev/fd")
+	before, err := os.ReadDir("/dev/fd")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for range 5 {
 		(Adapter{}).IgnoredBy(root, "calc.go\n")
 	}
-	if after, _ := os.ReadDir("/dev/fd"); len(after) != len(before) {
-		t.Errorf("open descriptors: %d before, %d after five queries", len(before), len(after))
+	if after, err := os.ReadDir("/dev/fd"); err != nil || len(after) != len(before) {
+		t.Errorf("open descriptors: %d before, %d after five queries (%v)", len(before), len(after), err)
 	}
 }
