@@ -124,7 +124,7 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
-	m, _ := base.Map(Kept, root)
+	m, _ := base.Map(base.Kept, root)
 	r, _ := base.Load(root) // TestsBackToLastGreen had it
 	for _, u := range m.Map.Units {
 		for _, b := range u.Ran {
@@ -243,7 +243,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	// A green test edit moves the record and leaves the map behind
 	// (base.TestEdited): a test of the last green the map lacks is mapped
 	// there first (roborev 1810).
-	m, _ := base.Map(Kept, root)
+	m, _ := base.Map(base.Kept, root)
 	behind := false
 	for _, f := range tests {
 		was, _ := since.File(root, f)

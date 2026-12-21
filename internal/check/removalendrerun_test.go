@@ -40,7 +40,7 @@ func TestRemovalEndRunsTheKeptTestsAgain(t *testing.T) {
 
 	v := checkTest(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\n")
 
-	m, _ := base.Map(Kept, root)
+	m, _ := base.Map(base.Kept, root)
 	i := slices.IndexFunc(m.Map.Units, func(u lang.Unit) bool { return u.Test == "test_fee" })
 	if v.Verdict != "allow" || i < 0 || !slices.Contains(m.Map.Units[i].Ran, lang.Block{File: "fee.toy", From: 5, To: 5}) {
 		t.Errorf("got %+v, map %+v; want an allow, test_fee running fee.toy:5", v, m.Map.Units)

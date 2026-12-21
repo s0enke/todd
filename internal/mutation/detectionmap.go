@@ -401,7 +401,7 @@ func testOnlyShapes(l lang.Language, root string, files map[string]string) []lan
 	if t, ok := l.(lang.TestPackager); ok {
 		l = t.WithTestPackages(nil) // an edit to one classified its code as test code
 	}
-	m, _ := base.Map(Kept, root) // no map: no test-only package known
+	m, _ := base.Map(base.Kept, root) // no map: no test-only package known
 	var shapes []lang.Shape
 	for _, dir := range m.TestPackages {
 		srcs := sources(root, dir, files)

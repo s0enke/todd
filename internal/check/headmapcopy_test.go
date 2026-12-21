@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -30,7 +31,7 @@ func TestHeadMapNeedsNoWorktree(t *testing.T) {
 
 	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
-	head, ok := Kept.Head(root)
+	head, ok := base.Kept.Head(root)
 	sum := sha256.Sum256([]byte(calc))
 	if !ok || head.Tree.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
 		t.Errorf("map of HEAD has calc.toy %q (found %v), want HEAD's", head.Tree.Files["calc.toy"], ok)

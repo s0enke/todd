@@ -276,7 +276,7 @@ func TestBeforeMapFailsOverOlderMap(t *testing.T) {
 // headOf says whether root has a map of HEAD, and whether with its package
 // list.
 func headOf(root string) string {
-	head, ok := Kept.Head(root)
+	head, ok := base.Kept.Head(root)
 	switch {
 	case !ok:
 		return "none"
@@ -370,8 +370,8 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head, _ := Kept.Head(root)
-	if err := Kept.Save(root, covermap.Cache{Tree: edited, Map: head.Map}); err != nil {
+	head, _ := base.Kept.Head(root)
+	if err := base.Kept.Save(root, covermap.Cache{Tree: edited, Map: head.Map}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(log); err != nil {

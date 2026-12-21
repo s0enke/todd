@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -39,7 +40,7 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	head, ok := Kept.Head(root)
+	head, ok := base.Kept.Head(root)
 	sum := sha256.Sum256([]byte(calc("$1 * $2")))
 	if !ok || head.Tree.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
 		t.Errorf("map of HEAD has calc.toy %q (found %v), want the clean tree's", head.Tree.Files["calc.toy"], ok)
@@ -63,7 +64,7 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 	if v.Verdict != "allow" {
 		t.Fatalf("test edit: %+v", v)
 	}
-	if _, ok := Kept.Head(root); !ok {
+	if _, ok := base.Kept.Head(root); !ok {
 		t.Error("no map of HEAD after a test edit on a clean tree")
 	}
 }
@@ -110,7 +111,7 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 
 	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
-	if head, ok := Kept.Head(root); !ok || head.Tree.Files[".env"] == "" {
+	if head, ok := base.Kept.Head(root); !ok || head.Tree.Files[".env"] == "" {
 		t.Errorf("map of HEAD (found %v) has files %v, want .env among them", ok, head.Tree.Files)
 	}
 }
@@ -123,13 +124,13 @@ func TestCheckpointKeepsHeadMap(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	if err := Kept.SaveHead(root, covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
+	if err := base.Kept.SaveHead(root, covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
 		t.Fatal(err)
 	}
 
 	headMap(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root)
 
-	if head, _ := Kept.Head(root); head.Tree.Files["kept"] != "x" {
+	if head, _ := base.Kept.Head(root); head.Tree.Files["kept"] != "x" {
 		t.Errorf("map of HEAD has files %v, want the one saved before", head.Tree.Files)
 	}
 }

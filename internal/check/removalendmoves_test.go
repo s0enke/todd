@@ -41,7 +41,7 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 	v := checkTest(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
 
 	r, _ := base.Load(root)
-	m, _ := base.Map(Kept, root)
+	m, _ := base.Map(base.Kept, root)
 	sum := sha256.Sum256([]byte(removed))
 	h := hex.EncodeToString(sum[:])
 	if v.Verdict != "allow" || r.Files["fee.toy"] != h || m.Tree.Files["fee.toy"] != h {

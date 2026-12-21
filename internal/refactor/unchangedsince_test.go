@@ -40,7 +40,7 @@ func TestOfGatedJudgesUnchangedSinceLastGreen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Kept.SaveHead(root, covermap.Cache{
+	if err := base.Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test)},
 			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},

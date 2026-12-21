@@ -35,7 +35,7 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 			{File: "calc_test.toy", From: 1, To: 1},
 		}}}},
 	}
-	if err := Kept.SaveHead(root, head); err != nil {
+	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 

@@ -37,7 +37,7 @@ func TestLastGreenMapLacksAChangedTest(t *testing.T) {
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},
 		}},
 	}
-	if err := Kept.SaveHead(root, head); err != nil {
+	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)

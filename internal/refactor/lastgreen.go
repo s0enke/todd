@@ -235,7 +235,7 @@ func confirmedAtLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root 
 // (of) detect it there.
 func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool, passing func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string), run func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
 	since := base.For(vcs, l, root, c)
-	m, _ := base.Map(Kept, root) // LastGreenMap had it
+	m, _ := base.Map(base.Kept, root) // LastGreenMap had it
 	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved, from []lang.Mutant
@@ -383,7 +383,7 @@ func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, 
 // LastGreenMap is the last green's map moved to the tree as it is (#1026),
 // through each production file changed since, which must only delete.
 func LastGreenMap(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
-	m, ok := base.Map(Kept, root)
+	m, ok := base.Map(base.Kept, root)
 	k, keeper := l.(lang.Keeper)
 	if !ok || !keeper {
 		return lang.CoverageMap{}, "todd has no map of the last green that it can move through this removal"

@@ -31,7 +31,7 @@ func TestOfWithRemovalPassTwoBrokenTest(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := Kept.SaveHead(root, covermap.Cache{
+	if err := base.Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: record.Files},
 		Map: lang.CoverageMap{Packages: map[string]string{".": ".", "e2e": "e2e"}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

@@ -31,7 +31,7 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 			{Package: ".", Test: "test_zero", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}},
 		}},
 	}
-	if err := Kept.SaveHead(root, head); err != nil {
+	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0

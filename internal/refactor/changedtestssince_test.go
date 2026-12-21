@@ -40,7 +40,7 @@ func sinceRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Kept.SaveHead(root, covermap.Cache{
+	if err := base.Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": hash(sinceCalc), "calc_test.toy": hash(sinceTests)},
 			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}},

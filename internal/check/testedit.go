@@ -118,6 +118,6 @@ func removedSince(l lang.Language, root string, since cycle.Base, now map[string
 		b, _ := since.File(root, f) // a new file: none
 		was[f] = string(b)
 	}
-	m, _ := base.Map(Kept, root)
+	m, _ := base.Map(base.Kept, root)
 	return ranRemoved(l, m, was, now)
 }

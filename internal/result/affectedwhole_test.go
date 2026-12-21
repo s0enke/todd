@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -65,7 +66,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 		t.Fatal(err)
 	}
 	head.Toolchain = runner.MapToolchain(l, config(), root)
-	if err := Kept.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := base.Kept.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

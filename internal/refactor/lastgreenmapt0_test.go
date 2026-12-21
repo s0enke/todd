@@ -25,7 +25,7 @@ func TestLastGreenMapOfAnotherVersionThanT0(t *testing.T) {
 		Tree: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}}}},
 	}
-	if err := Kept.SaveHead(root, head); err != nil {
+	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# moved\n"+toyCalc)

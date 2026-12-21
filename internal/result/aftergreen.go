@@ -33,7 +33,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	// Those that pass plainly at the base count (#1514); a problem there is
 	// the check's problem.
 	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
-		m, _ := base.Map(Kept, root) // none: every failure counts
+		m, _ := base.Map(base.Kept, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, files), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var dirtyRan map[lang.UnitID]bool

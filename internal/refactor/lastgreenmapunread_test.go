@@ -47,7 +47,7 @@ func unreadHead(t *testing.T, root string) {
 			{Package: ".", Test: "test_mul", Ran: []lang.Block{{File: "other.toy", From: 2, To: 2}}},
 		}},
 	}
-	if err := Kept.SaveHead(root, head); err != nil {
+	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 }

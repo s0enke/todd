@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -47,17 +48,17 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 
 	CheckTreeOf(git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
-	head, ok := Kept.Head(root)
+	head, ok := base.Kept.Head(root)
 	if !ok {
 		t.Fatal("the project has no map of HEAD")
 	}
 	head.Deps = map[string][]string{"taken": nil} // read only on import changes
-	if err := Kept.SaveHead(root, head); err != nil {
+	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	CheckTreeOf(git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
 
-	again, _ := Kept.Head(root)
+	again, _ := base.Kept.Head(root)
 	if _, taken := again.Deps["taken"]; !taken {
 		t.Errorf("deps %v: the map of HEAD was built again", again.Deps)
 	}

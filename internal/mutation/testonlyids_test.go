@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
@@ -59,7 +60,7 @@ func TestPackageTestIDsTakeTestOnlyCode(t *testing.T) {
 		"helper/h.toy":      "helped() {\n\techo 1\n}\n",
 		"helper/h_test.toy": "test_helped() {\n\thelped\n}\n",
 	})
-	if err := Kept.SaveHead(root, covermap.Cache{TestPackages: []string{"helper"}}); err != nil {
+	if err := base.Kept.SaveHead(root, covermap.Cache{TestPackages: []string{"helper"}}); err != nil {
 		t.Fatal(err)
 	}
 	want, err := ided{}.Shape([]byte(edited))
