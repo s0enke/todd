@@ -32,7 +32,12 @@ type Rev string
 // File is file as git shows it at r. "./" reads file from root, which may
 // be a subdir of the repo.
 func (r Rev) File(root, file string) ([]byte, error) {
-	show := exec.Command("git", "show", string(r)+":./"+filepath.ToSlash(file))
+	rev := string(r)
+	return Show(rev, file, root)
+}
+
+func Show(rev string, file string, root string) ([]byte, error) {
+	show := exec.Command("git", "show", rev+":./"+filepath.ToSlash(file))
 	show.Dir = root
 	return show.Output()
 }
