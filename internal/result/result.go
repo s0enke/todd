@@ -48,12 +48,12 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 	if timedOut {
 		return m, true
 	}
-	if cached, ok := covcache.Load(root); ok && problem == "" {
+	if keptMap, ok := covcache.Load(root); ok && problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
-			cached.Deps, cached.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
+			keptMap.Deps, keptMap.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
-		_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
+		_ = covcache.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
 	}
 	return m, false
 }
