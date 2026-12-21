@@ -9,10 +9,10 @@ import (
 // (#823): go test fails on a package that is gone, and the map may be one
 // from before it went.
 func TestStaleLeavesOutAGonePackage(t *testing.T) {
-	was := cached()
+	was := keptOfCalc()
 	was.Map.Unseen = []string{"README"} // with no standing answer, its change re-runs nothing (#920)
 	was.Map.Packages["calc/gone"] = "gone"
-	now := cached().Tree
+	now := keptOfCalc().Tree
 	now.Files["README"] = "r2"
 	now.Files["gone/deep/notes.txt"] = "n1" // a file below the gone dir: calc/gone re-runs whole by the nearest-dir rule
 

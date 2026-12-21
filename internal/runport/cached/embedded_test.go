@@ -34,9 +34,9 @@ func TestStaleEmbeddedFile(t *testing.T) {
 		{"not listed", []string{"web/page.html"}, []string{"calc:"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was := cached()
+			was := keptOfCalc()
 			was.Map.Unseen = c.embedded
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			now.Files["README"] = "r2"
 
 			stale, all := StaleThrough(was, now, root, standing)

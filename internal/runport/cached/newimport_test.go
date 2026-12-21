@@ -28,9 +28,9 @@ func TestImportsChangedByNewFile(t *testing.T) {
 		{"an old file, its imports as before", map[string][]lang.Decl{"calc.go": {strings}}, "calc.go", []lang.Decl{{Source: "import \"net/http\"", Addable: true, Import: "net/http"}}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			old := cached()
+			old := keptOfCalc()
 			old.Tree.Decls = c.old
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			if _, ok := now.Shapes[c.file]; !ok {
 				now.Files[c.file] = "x1"
 				now.Shapes[c.file] = lang.Shape{Skeleton: "s9", Imports: "i9"}

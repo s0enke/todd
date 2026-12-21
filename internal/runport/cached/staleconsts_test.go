@@ -14,11 +14,11 @@ import (
 // and the tree now with them declaring is: both files changed outside
 // their functions.
 func constTrees(was, is map[string][]lang.Decl) (covermap.Cache, covermap.Tree) {
-	c := cached()
+	c := keptOfCalc()
 	c.Tree.Files["other.go"] = "o1"
 	c.Tree.Shapes["other.go"] = lang.Shape{Skeleton: "o1"}
 	c.Tree.Decls = was
-	now := cached().Tree
+	now := keptOfCalc().Tree
 	now.Files["calc.go"], now.Files["other.go"] = "h2", "o2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: now.Shapes["calc.go"].Funcs}
 	now.Shapes["other.go"] = lang.Shape{Skeleton: "o2"}

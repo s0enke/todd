@@ -33,11 +33,11 @@ func TestStaleAddedMethods(t *testing.T) {
 		{name: "a method on an alias of a new type", now: plus(fake, lang.Decl{Source: "type alias = fake", Removable: true, Addable: true}, lang.Decl{Source: "func (alias) Value() {}", Receiver: "alias"}), stale: []string{"calc:"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was := cached()
+			was := keptOfCalc()
 			f := was.Tree.Tests["calc_test.go"]
 			f.Decls = old
 			was.Tree.Tests["calc_test.go"] = f
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			if c.now != nil {
 				now.Files["calc_test.go"] = "t2"
 				now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1", "TestMore": "tm"}, Decls: c.now}

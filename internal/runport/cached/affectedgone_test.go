@@ -25,10 +25,10 @@ func TestAffectedLeavesOutGoneTests(t *testing.T) {
 		{"the map had only it", func(c *covermap.Cache) { c.Map.Units = c.Map.Units[1:]; c.Map.Units[0].Failed = true }, func(*covermap.Tree) {}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			old := cached()
+			old := keptOfCalc()
 			old.Map.Units = append(old.Map.Units, lang.Unit{Package: "calc", Test: "TestSub/small", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}})
 			c.cache(&old)
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			now.Files["calc_test.go"] = "t2"
 			now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1"}}
 			c.change(&now)

@@ -35,13 +35,13 @@ func TestNewProductionFileDecls(t *testing.T) {
 		{"an import too", []lang.Decl{clause, {Source: "import \"net/http\"", Addable: true, Import: "net/http"}, {Source: "func Mul(a, b int) int { return a * b }", Addable: true}}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			now.Files["extra.go"] = "x1"
 			now.Shapes["extra.go"] = lang.Shape{Skeleton: "s9"}
 			now.Decls = map[string][]lang.Decl{"extra.go": c.decls}
 
-			stale, all := StaleThrough(cached(), now, "", nil)
-			fallback := Fallback(cached(), now)
+			stale, all := StaleThrough(keptOfCalc(), now, "", nil)
+			fallback := Fallback(keptOfCalc(), now)
 
 			var got []string
 			for _, u := range stale {

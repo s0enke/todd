@@ -63,9 +63,9 @@ func TestStaleByCause(t *testing.T) {
 		{"an entry stale twice counts under its first cause", []func(*covermap.Tree){add, readme}, map[string]int{"by_func": 1}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was := cached()
+			was := keptOfCalc()
 			was.Map.Unseen = []string{"README"}
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			for _, f := range c.change {
 				f(&now)
 			}

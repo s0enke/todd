@@ -11,9 +11,9 @@ import (
 // too: its package re-runs whole.
 func TestStaleRemovedFileWithEmptyHash(t *testing.T) {
 	t.Parallel()
-	c := cached()
+	c := keptOfCalc()
 	c.Tree.Files["README"] = ""
-	now := cached().Tree
+	now := keptOfCalc().Tree
 	delete(now.Files, "README")
 
 	stale, all := StaleThrough(c, now, "", nil)

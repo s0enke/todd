@@ -58,7 +58,7 @@ func TestStaleAddedOnly(t *testing.T) {
 		{name: "a new file in a dir the map has no package of", fresh: []lang.Decl{pkg, more}, dir: "only", stale: []string{"calc:"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was := cached()
+			was := keptOfCalc()
 			f := was.Tree.Tests["calc_test.go"]
 			if !c.cacheless {
 				f.Decls = old
@@ -95,7 +95,7 @@ func addedNow(c struct {
 	sub       []lang.Decl
 	stale     []string
 }, old []lang.Decl) covermap.Tree {
-	now := cached().Tree
+	now := keptOfCalc().Tree
 	if c.now != nil {
 		now.Files["calc_test.go"] = "t2"
 		now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1", "TestMore": "tm"}, Decls: c.now}

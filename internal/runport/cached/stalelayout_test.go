@@ -10,7 +10,7 @@ import (
 
 // laidOut is cached() with a Layout on each function.
 func laidOut() covermap.Cache {
-	c := cached()
+	c := keptOfCalc()
 	c.Tree.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add1", Layout: "al1", From: 3, To: 5}
 	c.Tree.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub1", Layout: "sl1", From: 7, To: 9}
 	return c
@@ -33,7 +33,7 @@ func TestStaleLayout(t *testing.T) {
 		{"a blank line removed inside", laidOut(), lang.Func{Body: "sub1", Layout: "sl3", From: 7, To: 8}, []string{"calc:TestSub"}, false},
 		{"both, the same span", laidOut(), lang.Func{Body: "sub1", Layout: "sl4", From: 7, To: 9}, []string{"calc:TestSub"}, false},
 		{"a line above", laidOut(), lang.Func{Body: "sub1", Layout: "sl1", From: 8, To: 10}, nil, false},
-		{"a map without Layout", cached(), lang.Func{Body: "sub1", Layout: "sl1", From: 7, To: 9}, nil, true},
+		{"a map without Layout", keptOfCalc(), lang.Func{Body: "sub1", Layout: "sl1", From: 7, To: 9}, nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			now := laidOut().Tree

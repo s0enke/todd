@@ -41,9 +41,9 @@ func TestGrownProductionFileDecls(t *testing.T) {
 		{"an old type changed", []lang.Decl{clause, {Source: "type C struct{ n int }", Addable: true, Type: "C"}, add, sub, str}, false, []string{"TestAdd", "TestSub"}, []string{"calc"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was := cached()
+			was := keptOfCalc()
 			was.Tree.Decls = map[string][]lang.Decl{"calc.go": old}
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			funcs := maps.Clone(now.Shapes["calc.go"].Funcs)
 			funcs["Rev.File"] = lang.Func{Body: "f1", From: 11, To: 11, Implicit: true} // new: a method may run through an interface
 			if c.addBody {

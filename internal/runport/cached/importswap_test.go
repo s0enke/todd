@@ -35,11 +35,11 @@ func TestStaleImportSwap(t *testing.T) {
 		{"its path imported again while calc.go imports a new one", []lang.Decl{pkg, imp("os"), {Source: `o "os"`, Removable: true, Addable: true, Import: "os"}, helper}, []lang.Decl{imp("time")}, []string{"calc:TestAdd"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was := cached()
+			was := keptOfCalc()
 			was.Tree.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}, Decls: []lang.Decl{pkg, imp("os"), helper}}
 			was.Tree.Files["other_test.go"] = "o1"
 			was.Tree.Tests["other_test.go"] = covermap.TestFile{NonTests: "o1", Tests: map[string]string{}, Decls: []lang.Decl{pkg, imp("os"), imp("strings")}}
-			now := cached().Tree
+			now := keptOfCalc().Tree
 			now.Files["other_test.go"] = "o1"
 			now.Tests["other_test.go"] = was.Tree.Tests["other_test.go"]
 			now.Files["calc_test.go"] = "t2"

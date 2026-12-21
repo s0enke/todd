@@ -14,14 +14,14 @@ import (
 func TestAffectedByBuildDeps(t *testing.T) {
 	// calc/app's and calc/web's tests link calc; calc's TestRunsApp ran
 	// app's code, its TestRunsWeb web's.
-	old := cached()
+	old := keptOfCalc()
 	old.Map.Packages["calc/app"] = "app"
 	old.Map.Packages["calc/web"] = "web"
 	old.Map.Units = append(old.Map.Units,
 		lang.Unit{Package: "calc", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.go", From: 5, To: 5}}},
 		lang.Unit{Package: "calc", Test: "TestRunsWeb", Ran: []lang.Block{{File: "web/main.go", From: 5, To: 5}}})
 	old.Deps = map[string][]string{"calc": nil, "calc/app": {"calc", "calc/sub"}, "calc/sub": nil, "calc/web": {"calc"}}
-	now := cached().Tree
+	now := keptOfCalc().Tree
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: now.Shapes["calc.go"].Funcs} // calc is fallback
 	for _, c := range []struct {
