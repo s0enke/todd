@@ -35,9 +35,12 @@ vuln: volume
 
 # The refactoring tools CLAUDE.md names are in the refactor image: gopls
 # runs and answers its version, rf is on the PATH. CI runs it, so a broken
-# pin or image shows in a PR, not at a builder's rename (#1630).
+# pin or image shows in a PR, not at a builder's rename (#1630). rf's dry
+# run of a rename changes a php-tagged file with no flag from the caller:
+# the service sets the tag (#1683).
 refactor-tools: volume
 	$(COMPOSE) refactor sh -c 'gopls version && command -v rf'
+	$(COMPOSE) -w /w/internal/lang/php refactor sh -c "rf -diff 'mv PHP PHPx' | grep -q '^+++ new/internal/lang/php/fingerprint_test.go$$'"
 
 check: lint vuln test corpus-php refactor-tools
 

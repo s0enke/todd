@@ -8,7 +8,7 @@ x-go: &go
   volumes:
     - .:/w
     - todd-go:/go
-  environment:
+  environment: &goenv
     GOTOOLCHAIN: auto
     GOCACHE: /go/cache
 
@@ -22,10 +22,15 @@ services:
   # Deterministic refactoring tools for todd's own code (CLAUDE.md):
   # gopls (pinned release) and rf (pinned commit, no releases), installed
   # outside /go so the shared volume doesn't hide them. Go 1.27: gopls
-  # v0.24.0 needs it to build.
+  # v0.24.0 needs it to build. GOFLAGS: the tools see the php-tagged files
+  # with no flag from the caller (#1683); census stays out, so a go test
+  # ./... here does not run the planner census.
   refactor:
     <<: *go
     image: todd-refactor
+    environment:
+      <<: *goenv
+      GOFLAGS: -buildvcs=false -tags=php
     build:
       dockerfile_inline: |
         FROM golang:1.27-bookworm
