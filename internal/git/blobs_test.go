@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 )
 
-// blobs gives git's blob at rev of each name it has one of, byte for byte,
+// Blobs gives git's blob at rev of each name it has one of, byte for byte,
 // and none of a dir, a name it lacks (with spaces too) or a name with a
 // newline, which the batch can't ask for (#1624).
 func TestBlobs(t *testing.T) {
@@ -23,7 +23,7 @@ func TestBlobs(t *testing.T) {
 	}
 }
 
-// Without a commit there is no rev, and blobs gives none: the index's
+// Without a commit there is no rev, and Blobs gives none: the index's
 // blob is no commit's (#1624).
 func TestBlobsWithoutARev(t *testing.T) {
 	root := t.TempDir()

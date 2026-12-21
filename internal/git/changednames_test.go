@@ -17,7 +17,7 @@ func changedNamesRepo(t *testing.T) string {
 	return root
 }
 
-// changedNames are git's changed files against rev and the untracked ones
+// ChangedNames are git's changed files against rev and the untracked ones
 // it does not ignore (#1664).
 func TestChangedNamesAreDiffAndUntracked(t *testing.T) {
 	names, ok := ChangedNames(changedNamesRepo(t), "HEAD")
