@@ -92,14 +92,22 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	}
 	copyIgnored(vcs, l, root, dir)
 	// The map of HEAD is the project's, not the worktree's: built once.
+	newFunction3(root, dir)
+	v := CheckTree(vcs, l, runner.WithRoot(c, root), dir, "HEAD")
+	newFunction2(dir, root)
+	return v
+}
+
+func newFunction3(root string, dir string) {
 	if head, ok := covcache.LoadHead(root); ok {
 		_ = covcache.SaveHead(dir, head)
 	}
-	v := CheckTree(vcs, l, runner.WithRoot(c, root), dir, "HEAD")
+}
+
+func newFunction2(dir string, root string) {
 	if head, ok := covcache.LoadHead(dir); ok {
 		_ = covcache.SaveHead(root, head)
 	}
-	return v
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
@@ -124,9 +132,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	defer done()
 	// The map of the base is the one headMap built of it (#562): the
 	// latest map of the base's copy, so its tests do not map it again.
-	if head, ok := covcache.LoadHead(root); ok {
-		_ = covcache.Save(base, head)
-	}
+	newFunction1(root, base)
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		if verdict = checkTest(vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
@@ -137,6 +143,12 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 		_ = runner.WriteContent(filepath.Join(base, f), tests[f])
 	}
 	return verdict
+}
+
+func newFunction1(root string, base string) {
+	if head, ok := covcache.LoadHead(root); ok {
+		_ = covcache.Save(base, head)
+	}
 }
 
 // baseCopy is a shadow copy of root with each file that differs from rev
@@ -203,6 +215,10 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	}
 	defer done()
 	_, _ = result.HeadMap(vcs, l, c, base)
+	newFunction(base, root)
+}
+
+func newFunction(base string, root string) {
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)
 	}
