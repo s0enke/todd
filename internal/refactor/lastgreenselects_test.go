@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -72,7 +73,7 @@ func TestOfWithProdAtLastGreenSelectsTests(t *testing.T) {
 	l := lastGreenSelected{mu: &sync.Mutex{}, tests: &runs, plain: new(int)}
 	after := judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	got := OfWith(l, headConfig(), root, "calc_test.toy", content, after)
+	got := OfGated(git.Adapter{}, l, headConfig(), root, "calc_test.toy", content, after, nil)
 
 	if len(runs) == 0 || *l.plain != 0 {
 		t.Errorf("got %+v, selected runs %v, runs of all tests %d; want only selected runs", got, runs, *l.plain)

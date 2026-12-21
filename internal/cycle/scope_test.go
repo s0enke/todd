@@ -92,7 +92,7 @@ func TestScopeOf(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := fixture.Committed(t, map[string]string{"calc/calc.toy": calc})
 
-			got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), c.file, c.content)
+			got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), c.file, c.content))
 
 			if !maps.EqualFunc(got.Packages, c.want, func(a, b Target) bool {
 				return a.Whole == b.Whole && strings.Join(a.Funcs, ",") == strings.Join(b.Funcs, ",")
@@ -128,7 +128,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc)
+			got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc))
 
 			if g := got.Packages["calc"]; g.Whole != c.want.Whole || strings.Join(g.Funcs, ",") != strings.Join(c.want.Funcs, ",") {
 				t.Errorf("got %+v, want %+v", g, c.want)
@@ -142,7 +142,7 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 func TestScopeOfUnparseable(t *testing.T) {
 	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"})
 
-	got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n")
+	got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n"))
 
 	if lines := got.Lines["calc/calc.toy"]; !maps.Equal(lines, map[int]bool{2: true}) {
 		t.Errorf("lines: got %v, want map[2:true]", lines)
@@ -155,7 +155,7 @@ func TestScopeOfNeedsNoTempDir(t *testing.T) {
 	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
-	got := ScopeOf(toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n")
+	got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n"))
 
 	if !maps.Equal(got.Lines["calc/calc.toy"], map[int]bool{2: true}) {
 		t.Errorf("got %v; want line 2 changed", got.Lines)
@@ -168,7 +168,7 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 	calc := "mul() {\n\techo $(($1 * $2))\n}\n"
 	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": calc})
 
-	got := ScopeOf(toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1))
+	got := ScopeOfFiles(toyOneLine{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1)))
 
 	if lines := got.Lines["calc/calc.toy"]; !maps.Equal(lines, map[int]bool{2: true}) {
 		t.Errorf("lines: got %v, want map[2:true]", lines)

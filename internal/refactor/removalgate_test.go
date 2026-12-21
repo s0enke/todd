@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -56,7 +57,7 @@ func TestOfWithRemovalAgainstLastGreen(t *testing.T) {
 				}
 			}
 
-			got := OfWith(toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: tc.after, RemovalTests: true})
+			got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: tc.after, RemovalTests: true}, nil)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause || tc.cause == "todd-error" && !strings.Contains(got.Reason, "map of the last green") {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

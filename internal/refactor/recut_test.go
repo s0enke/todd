@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -78,7 +80,7 @@ func TestTestOnlyRefactorSecondCutTakesPassOneFromTheMap(t *testing.T) {
 	cfg.Base = "HEAD"
 	cfg.Cache = t.TempDir()
 	cfg.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-	first := Of(k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded)
+	first := OfGated(git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
 	ran := runs(t, k.log)
 	if first.Verdict != "allow" || first.Cause != "refactor" || !slices.Contains(ran, "tests-mutation-after+add") {
 		t.Fatalf("first cut: got %s %q (%s), runs %v; want allow refactor after a mutation run of add", first.Verdict, first.Cause, first.Reason, ran)
@@ -86,7 +88,7 @@ func TestTestOnlyRefactorSecondCutTakesPassOneFromTheMap(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "e2e/e2e_test.toy"), toyE2EWorded)
 	cfg.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
-	got := Of(k, cfg, root, "e2e/e2e_test.toy", second)
+	got := OfGated(git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", second, judge.State{Result: lang.Green}, nil)
 
 	again := runs(t, k.log)[len(ran):]
 	if got.Verdict != "deny" || got.Cause != "test-weakened" || slices.ContainsFunc(again, func(r string) bool { return strings.Contains(r, "mutation-") }) {

@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // toyPicked is toyScripted that keeps the tests of each mutation run of
@@ -40,7 +43,7 @@ func TestOfTestOnlyPackageMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 	var runs [][]string
 	k := toyPicked{toyScripted{named: toyGreen, cov: cov, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}, &sync.Mutex{}, &runs}
 
-	v := Of(k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1))
+	v := OfGated(git.Adapter{}, k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1), judge.State{Result: lang.Green}, nil)
 
 	if v.Cause == "todd-error" || len(runs) == 0 {
 		t.Fatalf("verdict %v, runs %v; want mutation runs of only some tests", v, runs)

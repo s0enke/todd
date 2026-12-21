@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -45,7 +46,7 @@ func TestOfWithRemovalRunsEachDirsPassingUnits(t *testing.T) {
 		{".", "test_add"}: true, {"sub", "test_add"}: false, {"sub", "test_other"}: true,
 	}}
 
-	got := OfWith(toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after)
+	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after, nil)
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want test-weakened", got)

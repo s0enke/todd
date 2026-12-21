@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -42,7 +43,7 @@ func TestOfWithRemovalRunsUnitsOutsideTheDirtyRun(t *testing.T) {
 	}
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{}}
 
-	got := OfWith(toy.Toy{}, headConfig(), root, "calc_test.toy", content, after)
+	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor: test_add detects add's mutant", got)

@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -19,15 +18,6 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// Of: for a test edit after which the tests are red (after), the tests
-// it changed that passed before and still pass (touched, #352) and the
-// confirmed lost mutants they
-// caught before that no passing test catches after it (Q71).
-func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
-	touched, _, confirmed, problem = OfLost(git.Adapter{}, l, c, root, file, content, after)
-	return touched, confirmed, problem
-}
 
 // OfLost is Of with the lost candidates before confirmation (gone) as well as
 // the confirmed ones: the mutants the changed tests caught before that no

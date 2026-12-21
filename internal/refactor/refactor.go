@@ -15,7 +15,6 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
@@ -25,14 +24,6 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// Of judges a test edit after which the tests pass (#12): a
-// refactor step if they passed before too and still detect every mutant
-// they detected before (production files of the test file's package; in a
-// package without any, the code its tests ran, #180).
-func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	return OfWith(l, c, root, file, content, judge.State{Result: lang.Green})
-}
 
 // beforeResult is the tests' result before a test edit in package pkg.
 func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
@@ -61,12 +52,6 @@ func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg strin
 // test edit leaves the verdict to it (#1147).
 func OfGated(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
 	return ofWith(vcs, l, c, root, file, content, after, gate)
-}
-
-// OfWith is Of with the tests' state after the edit, its facts included
-// (#1001).
-func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	return ofWith(git.Adapter{}, l, c, root, file, content, after, nil)
 }
 
 // removalStep judges a removal's test deletions, at each step, against the
