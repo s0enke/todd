@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/vcs"
-	vcspkg "github.com/s0enke/todd/internal/vcs"
 )
 
 // Green is the last green tree a call is judged against (todd's record):
@@ -85,17 +84,17 @@ func JudgeCall(vcs vcs.VCS, c vcs.Call, last Green, root string, code func(path 
 // backToLastGreen says whether no code file differs from last after call
 // c (#1493): every path it changed is on disk as last holds it, a deleted
 // one missing on both, and no other code file differs.
-func backToLastGreen(vcs vcs.VCS, c vcs.Call, last Green, root string, code func(path string) bool) bool {
+func backToLastGreen(v vcs.VCS, c vcs.Call, last Green, root string, code func(path string) bool) bool {
 	back := last != nil
 	if back {
-		for _, path := range last.ChangedBy(vcs, root) {
+		for _, path := range last.ChangedBy(v, root) {
 			back = back && !code(path)
 		}
 		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: ChangedBy hides what .toddignore lists
 			green, err := last.File(root, ch.Path)
 			path := filepath.Join(root, filepath.FromSlash(ch.Path))
 			info, statErr := os.Lstat(path) // no link followed, no FIFO read
-			if ch.Status == vcspkg.Deleted {
+			if ch.Status == vcs.Deleted {
 				back = back && errors.Is(err, fs.ErrNotExist) && errors.Is(statErr, fs.ErrNotExist)
 				continue
 			}

@@ -7,7 +7,7 @@ import (
 )
 
 // serialScenarios are the scenarios whose Bash steps take the tree route,
-// where bracket.Store.WithBase sets GIT_ALTERNATE_OBJECT_DIRECTORIES for
+// where git.Store.WithBase sets GIT_ALTERNATE_OBJECT_DIRECTORIES for
 // the whole process. In production a hook is one process per call; here a
 // parallel scenario's git would see the foreign alternates (#1568: its git
 // add skipped an object the other store held). So they run one after the
