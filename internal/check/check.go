@@ -86,8 +86,8 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	defer done()
 	// tree as the project names it: in the worktree, HEAD is the base. One it
 	// does not know reads as "", which read-tree refuses.
-	id, _ := exec.Command("git", "-C", root, "rev-parse", "--verify", tree+"^{tree}").Output()
-	if out, err := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput(); err != nil {
+	newVar, newVar1 := ReadTree(root, tree, dir)
+	if out, err := newVar, newVar1; err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
 	copyIgnored(vcs, l, root, dir)
@@ -100,6 +100,12 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		_ = covcache.SaveHead(root, head)
 	}
 	return v
+}
+
+func ReadTree(root string, tree string, dir string) ([]byte, error) {
+	id, _ := exec.Command("git", "-C", root, "rev-parse", "--verify", tree+"^{tree}").Output()
+	newVar, newVar1 := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput()
+	return newVar, newVar1
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
