@@ -62,6 +62,7 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 - `rf inject` resolves a root only in a package the cwd imports ("rf: result not found"). Run it from a package that imports the root's package.
 - `gopls rename` of an interface method renames its implementations and the callers, but not a second interface with the same method. The implementation then no longer satisfies that interface (measured with `-d`, #1666).
 - `rf 'rm F TestF'` can diverge on the test ring (see "refactoring diverged" above). Way around: `rm TestF` first, then `rm F`. A file that keeps only its package line is left behind; `git rm` it.
+- `rf 'rm New'` also dropped the blank `_ "embed"` import of the file, so its `//go:embed` no longer builds (measured, #1665). A guarded edit that puts the import back is denied `amber-passes`. Way around: in a file with a `//go:embed`, undo the rm (`git checkout HEAD -- <file>`) and delete the function and the imports only it used in one guarded edit (one Write of the file).
 - rf breaks a one-line import (`import "x"`) when it adds an import to that file: the file no longer parses ("expected declaration", measured in `rf inject`, #1666). Way around: put the import in the block form (`import ( "x" )`) in a guarded edit first.
 - An extracted function has no doc comment. The first file that rf moves keeps the old package comment. Way around: a guarded edit writes both.
 
