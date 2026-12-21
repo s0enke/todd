@@ -2,6 +2,7 @@ package vcstest
 
 import (
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,12 +21,16 @@ type Memory struct {
 }
 
 // IgnoredBy are the Files under root that patterns match, by slash path
-// relative to root. A root outside Top fails T.
+// relative to root. A root outside Top, by its path relative to Top, fails T.
 func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
-	under, ok := strings.CutPrefix(root+"/", m.Top+"/")
-	if !ok {
+	rel, _ := filepath.Rel(m.Top, root)
+	if !filepath.IsLocal(rel) {
 		m.T.Fatalf("vcstest: root %s is outside the repo top %s", root, m.Top)
 		return nil
+	}
+	under := ""
+	if rel != "." {
+		under = filepath.ToSlash(rel) + "/"
 	}
 	set := map[string]bool{}
 	if m.NoRepo {
@@ -51,7 +56,7 @@ func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
 // pinned says line is a name or a path of a file in Files, with no
 // character that git reads as more than itself.
 func (m Memory) pinned(line string) bool {
-	if line != path.Clean(line) || strings.HasPrefix(line, ".") || strings.HasPrefix(line, "/") || strings.ContainsAny(line, "*?[\\!# ") {
+	if line != path.Clean(line) || strings.HasPrefix(line, ".") || strings.HasPrefix(line, "/") || strings.ContainsAny(line, "*?[\\!# \r\xef\xbb\xbf") {
 		return false
 	}
 	for _, f := range m.Files {
