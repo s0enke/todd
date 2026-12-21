@@ -48,12 +48,12 @@ func answeredChanged(was, now Tree, dir string) (consts, types []lang.Line, ok b
 	left := map[lang.Decl]int{}
 	for _, x := range wd {
 		if !nk[x.decl.Func] {
-			left[identity(x.decl)]++
+			left[DeclIdentity(x.decl)]++
 		}
 	}
 	lines := map[string][]lang.Line{} // by kind
 	for _, x := range nd {
-		k := identity(x.decl)
+		k := DeclIdentity(x.decl)
 		switch {
 		case wk[x.decl.Func]: // its body is Shape's question
 		case left[k] > 0:
@@ -67,7 +67,7 @@ func answeredChanged(was, now Tree, dir string) (consts, types []lang.Line, ok b
 		}
 	}
 	for _, x := range wd { // what is left of was differs: gone or changed
-		if left[identity(x.decl)] > 0 && !answered[x.decl.Kind] {
+		if left[DeclIdentity(x.decl)] > 0 && !answered[x.decl.Kind] {
 			return nil, nil, false
 		}
 	}
@@ -83,10 +83,10 @@ func removedOnly(was, is []lang.Decl) bool {
 	}
 	left := map[lang.Decl]int{}
 	for _, d := range was {
-		left[identity(d)]++
+		left[DeclIdentity(d)]++
 	}
 	for _, d := range is {
-		k := identity(d)
+		k := DeclIdentity(d)
 		if left[k] == 0 {
 			return false // new, or one more copy
 		}
@@ -100,10 +100,10 @@ func removedOnly(was, is []lang.Decl) bool {
 	return true
 }
 
-// identity is a declaration's identity: everything but where it is and its
+// DeclIdentity is a declaration's DeclIdentity: everything but where it is and its
 // kind. A moved declaration keeps it, and so does one a stored map from
 // before #1441 has without kind and lines.
-func identity(d lang.Decl) lang.Decl {
+func DeclIdentity(d lang.Decl) lang.Decl {
 	d.Kind, d.Lines = "", [2]int{}
 	return d
 }
@@ -118,12 +118,12 @@ func AddedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	}
 	left := map[lang.Decl]int{}
 	for _, d := range was {
-		left[identity(d)]++
+		left[DeclIdentity(d)]++
 	}
 	var added []lang.Decl
 	types := map[string]bool{} // the added ones
 	for _, d := range is {
-		if k := identity(d); left[k] > 0 {
+		if k := DeclIdentity(d); left[k] > 0 {
 			left[k]--
 			continue
 		}
