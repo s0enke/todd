@@ -55,7 +55,7 @@ func TestCoverageMapWholePackageDropsGoneDataSets(t *testing.T) {
 func TestCoverageMapWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 
-	_, _, problem := CoverageMap(git.Adapter{}, commanded{argv: []string{"true"}}, ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
+	_, _, problem := CoverageMap(git.Adapter{}, Commanded{Argv: []string{"true"}}, ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
 
 	if !strings.Contains(problem, "could not copy the project") {
 		t.Errorf("problem %q, want the copy's", problem)

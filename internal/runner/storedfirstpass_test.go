@@ -12,7 +12,7 @@ import (
 
 // askedFirstPass is askedUnits with a run that stops at the first passing
 // package (lang.FirstPass): it asks for first_<package> after its units.
-type askedFirstPass struct{ askedUnits }
+type askedFirstPass struct{ AskedUnits }
 
 func (k askedFirstPass) FirstPassCommand(limit func([]lang.Unit) time.Duration, units, first []lang.Unit) []string {
 	argv := k.UnitsCommand(limit, units)
@@ -26,7 +26,7 @@ func (k askedFirstPass) FirstPassCommand(limit func([]lang.Unit) time.Duration, 
 // FirstPass packages (#418): the store holds no result for them.
 func TestUnitsRunStoredRunsFirstPass(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-	k := askedFirstPass{askedUnits{asked: filepath.Join(t.TempDir(), "asked")}}
+	k := askedFirstPass{AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}}
 	ab := []lang.Unit{{Package: ".", Test: "a"}, {Package: ".", Test: "b"}}
 	c := LoadConfig()
 	c.Cache = t.TempDir()
@@ -34,13 +34,13 @@ func TestUnitsRunStoredRunsFirstPass(t *testing.T) {
 	if _, _, _, problem := UnitsRun(k, c, root, nil, ab); problem != "" {
 		t.Fatal(problem)
 	}
-	before := askedLines(t, k.asked)
+	before := AskedLines(t, k.Asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 	c.FirstPass = []lang.Unit{{Package: "q"}}
 
 	_, _, _, problem := UnitsRun(k, c, root, nil, ab)
 
-	if asked := askedLines(t, k.asked)[len(before):]; problem != "" || !slices.Equal(asked, []string{"first_q"}) {
+	if asked := AskedLines(t, k.Asked)[len(before):]; problem != "" || !slices.Equal(asked, []string{"first_q"}) {
 		t.Errorf("asked %q, problem %q; want first_q asked", asked, problem)
 	}
 }

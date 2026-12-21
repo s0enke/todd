@@ -42,7 +42,7 @@ func TestLogFailuresKeepsEachFailedUnitsLastLines(t *testing.T) {
 			LogFailures(c.l, Exec{Log: log, CheckID: "c1"}, []byte("stdout"))
 
 			var got []string
-			for _, r := range records(t, log) {
+			for _, r := range Records(t, log) {
 				if r["msg"] == "failing test" {
 					got = append(got, fmt.Sprint(r["package"], " ", r["test"], " ", r["output"], " ", r["truncated"], " ", r["check_id"]))
 				}

@@ -40,7 +40,7 @@ func TestCoverageMapCache(t *testing.T) {
 
 			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, tc.files)
 
-			if ran := len(records(t, c.Metrics)) > 0; ran != tc.runs {
+			if ran := len(Records(t, c.Metrics)) > 0; ran != tc.runs {
 				t.Errorf("tool runs: %v, want %v", ran, tc.runs)
 			}
 			if (problem != "") != tc.problem || !tc.problem && len(m.Units) == 0 {

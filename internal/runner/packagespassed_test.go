@@ -36,10 +36,10 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 			c := LoadConfig()
 			c.Cache = t.TempDir()
-			c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root}
+			c.Outcomes = &OutcomeCache{Lang: AskedUnits{}, Root: root}
 			putResults(git.Adapter{}, c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
 			putResults(git.Adapter{}, c, nil, tc.stored, "")
-			c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root} // the next check
+			c.Outcomes = &OutcomeCache{Lang: AskedUnits{}, Root: root} // the next check
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
@@ -49,7 +49,7 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			if tc.passed {
 				wantPassed, want = map[lang.UnitID]bool{{"p", "a/sub"}: true}, []lang.Unit{named}
 			}
-			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "package pass" })
+			hit := slices.ContainsFunc(Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "package pass" })
 			if !maps.Equal(passed, wantPassed) || !slices.EqualFunc(rest, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) || hit != tc.passed {
 				t.Errorf("passed %v, rest %v, store hit %v; want p passed %v, rest %v", passed, rest, hit, tc.passed, want)
 			}

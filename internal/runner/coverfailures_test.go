@@ -31,7 +31,7 @@ func TestCoverageRunLogsItsFailures(t *testing.T) {
 	_, _, _, _ = CoverageRun(git.Adapter{}, failedMapRun{}, c, root, nil, nil, true)
 
 	var got []any
-	for _, r := range records(t, c.Log) {
+	for _, r := range Records(t, c.Log) {
 		if r["msg"] == "failing test" {
 			got = append(got, r["test"])
 		}

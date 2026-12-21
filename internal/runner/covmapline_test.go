@@ -41,7 +41,7 @@ func TestCoverageMapLogsItsRun(t *testing.T) {
 		_, _, problem := CoverageMap(git.Adapter{}, l, c, root, step.files)
 
 		var lines []map[string]any
-		for _, r := range records(t, c.Metrics) {
+		for _, r := range Records(t, c.Metrics) {
 			if r["msg"] == "coverage map" {
 				lines = append(lines, r)
 			}
