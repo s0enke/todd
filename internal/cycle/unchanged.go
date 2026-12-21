@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -14,7 +15,7 @@ import (
 // on one side: then the checkpoint runs as before.
 func CodeUnchangedSince(l lang.Language, root, base string) bool {
 	// --no-renames: a file moved away is a delete, with no shape on one side.
-	changed, _ := changedNames(root, base, "--relative", "--no-renames")
+	changed, _ := git.ChangedNames(root, base, "--relative", "--no-renames")
 	if len(changed) == 0 {
 		return false
 	}

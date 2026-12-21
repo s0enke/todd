@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
@@ -47,7 +47,7 @@ func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
 
 // Listed is ChangedBy and whether git could list them all.
 func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
-	names, ok = changedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
+	names, ok = git.ChangedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
 	return NotIgnored(vcs, root, names), ok
 }
 
@@ -117,32 +117,11 @@ func Kept(old, new []byte) map[int]int {
 	return kept
 }
 
-// changedNames are the files git's diff against rev names (with diffOpts),
-// and the untracked ones it does not ignore, slash-separated and relative to
-// root; ok is false when a git command failed, and its names are left out.
-func changedNames(root, rev string, diffOpts ...string) (names []string, ok bool) {
-	ok = true
-	var out []byte
-	for _, args := range [][]string{
-		append(append([]string{"diff", "--name-only", "-z"}, diffOpts...), rev),
-		{"ls-files", "--others", "--exclude-standard", "-z"},
-	} {
-		git := exec.Command("git", args...)
-		git.Dir = root
-		if b, err := git.Output(); err == nil {
-			out = append(out, b...)
-		} else {
-			ok = false
-		}
-	}
-	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }), ok
-}
-
 // CodeClean says the code files of root are base's, with no new code file
 // that is not ignored: other files (docs, notes, config) may differ (#294).
 // Without git or a base it is not clean.
 func CodeClean(l lang.Language, root, base string) bool {
-	names, ok := changedNames(root, base)
+	names, ok := git.ChangedNames(root, base)
 	if !ok {
 		return false
 	}
