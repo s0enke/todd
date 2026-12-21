@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Green is the last green tree a call is judged against (todd's record):
@@ -14,6 +16,8 @@ import (
 type Green interface {
 	File(root, file string) ([]byte, error)
 	Changed(root string) []string
+	// ChangedBy is Changed with v for the VCS port (#1666).
+	ChangedBy(v vcs.VCS, root string) []string
 }
 
 // Judge says what becomes of call c, compared in root: "" keeps it, else
