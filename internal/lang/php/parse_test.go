@@ -22,7 +22,7 @@ func shaper(t *testing.T) lang.Language {
 	if err := os.Symlink("/opt/todd-php/vendor", dir+"/vendor"); err != nil {
 		t.Fatal(err)
 	}
-	return parsing.Wrap(New(dir), dir, func(stdin []byte, argv []string) ([]byte, error) {
+	return parsing.Wrap(PHP{}, dir, func(stdin []byte, argv []string) ([]byte, error) {
 		cmd := exec.Command(argv[0], argv[1:]...)
 		cmd.Dir, cmd.Stdin = dir, bytes.NewReader(stdin)
 		return cmd.Output()
