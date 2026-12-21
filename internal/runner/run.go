@@ -13,7 +13,6 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/vcs"
@@ -301,12 +300,8 @@ func UnitsResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	return r, results, problem
 }
 
-// UnitsRun is UnitsResult with why a result is amber.
-func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
-	return UnitsRunBy(git.Adapter{}, l, c, root, files, units)
-}
-
-// UnitsRunBy is UnitsRun with vcs, the port that lists the ignored files.
+// UnitsRunBy is UnitsResult with why a result is amber; vcs is the port
+// that lists the ignored files.
 func UnitsRunBy(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"

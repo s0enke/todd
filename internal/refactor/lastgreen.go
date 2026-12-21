@@ -187,7 +187,7 @@ func keptBack(l lang.Language) func(mu lang.Mutant, old, now []byte) (lang.Mutan
 // file now back to the file at the last green (old).
 func atLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 	first := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
-		return passingAtFirstBy(runner.UnitsRun, kept, l, c, tree, moved, from, units)
+		return passingAtFirstBy(plainRun(vcs), kept, l, c, tree, moved, from, units)
 	}
 	return atLastGreenBy(vcs, l, c, root, sources, missed, move, keep, first, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(vcs, l, c, packages, tree, nil, moved, of)
@@ -201,7 +201,7 @@ func atLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, s
 // problem that names the files the copy kept as on disk (#1589).
 func confirmedAtLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, lost []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) ([]lang.Mutant, string) {
 	every := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
-		return passingAtKeptBy(runner.UnitsRun, kept, l, c, tree, moved, from, units)
+		return passingAtKeptBy(plainRun(vcs), kept, l, c, tree, moved, from, units)
 	}
 	was, problem := atLastGreenBy(vcs, l, c, root, sources, lost, move, keep, every, func(tree string, _ map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		confirmed, problem := mutation.ConfirmLost(vcs, l, c, tree, nil, moved, of)
@@ -267,19 +267,23 @@ func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, s
 	return was, problem
 }
 
-// passingAt leaves out of each mutant's units those that failed while
-// mapped and fail plainly in tree, the last green's copy, too: a failing
-// test fails on every mutant, so it confirms no kill (#1505). One that
-// failed only under coverage and passes plainly (#118) stays (roborev
-// 1429). A mutant left with no unit is not detected, so it leaves moved
-// and from with its mutant there: no units would run all. The plain run
-// runs only when a unit failed while mapped; one that ends neither green
-// nor red, as on a timeout, is a problem.
-func passingAt(l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
-	return passingAtBy(runner.UnitsRun, l, c, tree, moved, from, units)
+// plainRun is the plain run of units in a tree that passingAtFirstBy and
+// passingAtKeptBy take: runner.UnitsRunBy with vcs, the port that lists the
+// ignored files.
+func plainRun(vcs vcs.VCS) func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string) {
+	return func(l lang.Language, c runner.Config, tree string, files map[string]string, units []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string) {
+		return runner.UnitsRunBy(vcs, l, c, tree, files, units)
+	}
 }
 
-// passingAtBy is passingAt with its plain run as run (#1517).
+// passingAtBy leaves out of each mutant's units those that failed while
+// mapped and fail plainly in tree, the last green's copy, too, by run, its
+// plain run (#1517): a failing test fails on every mutant, so it confirms
+// no kill (#1505). One that failed only under coverage and passes plainly
+// (#118) stays (roborev 1429). A mutant left with no unit is not detected,
+// so it leaves moved and from with its mutant there: no units would run
+// all. The plain run runs only when a unit failed while mapped; one that
+// ends neither green nor red, as on a timeout, is a problem.
 func passingAtBy(run func(lang.Language, runner.Config, string, map[string]string, []lang.Unit) (lang.Result, string, map[lang.UnitID]bool, string), l lang.Language, c runner.Config, tree string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
 	return passingAtEveryBy(run, false, l, c, tree, moved, from, units)
 }

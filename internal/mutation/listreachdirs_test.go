@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -44,7 +45,7 @@ func TestListReachIsByDir(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc_test.toy": ". ./calc.toy\n"})
 	c := runner.Config{TestTimeout: time.Minute}
 
-	reach := ListReach(dirReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."})
+	reach := ListReachBy(git.Adapter{}, dirReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."})
 
 	if want := map[string]bool{".": true, "internal/lib": true}; !maps.Equal(reach["."], want) {
 		t.Errorf("reach %v, want . reaching %v", reach, want)

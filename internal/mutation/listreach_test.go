@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -43,7 +44,7 @@ func TestListReachHoldsANewImport(t *testing.T) {
 	})
 	c := runner.Config{TestTimeout: time.Minute}
 
-	reach := ListReach(reachLister{}, c, root, "calc_test.toy", "# uses lib\n. ./calc.toy\n", []string{"."})
+	reach := ListReachBy(git.Adapter{}, reachLister{}, c, root, "calc_test.toy", "# uses lib\n. ./calc.toy\n", []string{"."})
 
 	if want := map[string]bool{".": true, "lib": true}; !maps.Equal(reach["."], want) {
 		t.Errorf("reach %v, want . reaching %v", reach, want)

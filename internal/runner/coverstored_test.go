@@ -30,7 +30,7 @@ func TestCoverageRunStoresItsResults(t *testing.T) {
 	}
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 
-	r, _, results, problem := UnitsRun(k, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_sub"}})
+	r, _, results, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_sub"}})
 
 	if asked := askedLines(t, k.asked); problem != "" || !slices.Equal(asked, []string{"test_sub"}) || r != lang.Green || len(results) != 2 {
 		t.Errorf("asked %q, result %v, results %v, problem %q; want test_sub asked, green", asked, r, results, problem)
@@ -58,12 +58,12 @@ func TestAmberRunStoresNothing(t *testing.T) {
 	c.Cache = t.TempDir()
 	units := []lang.Unit{{Package: ".", Test: "a"}, {Package: ".", Test: "broken_b"}}
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	if _, _, _, problem := UnitsRun(k, c, root, nil, units); problem != "" {
+	if _, _, _, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, units); problem != "" {
 		t.Fatal(problem)
 	}
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 
-	r, cause, _, problem := UnitsRun(k, c, root, nil, units)
+	r, cause, _, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, units)
 
 	if asked := askedLines(t, k.asked); problem != "" || !slices.Equal(asked, []string{"a broken_b", "a broken_b"}) || r != lang.Amber || cause != "compile-error" {
 		t.Errorf("asked %q, result %v %q, problem %q; want both runs asked for both, amber compile-error", asked, r, cause, problem)

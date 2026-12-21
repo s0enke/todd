@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -24,7 +25,7 @@ func TestListReachOfAnAdapterWithoutAListingIsNone(t *testing.T) {
 	panicked := true
 	func() {
 		defer func() { _ = recover() }()
-		reach = ListReach(noListing{toy.Toy{}}, c, root, "calc.toy", "", []string{"."})
+		reach = ListReachBy(git.Adapter{}, noListing{toy.Toy{}}, c, root, "calc.toy", "", []string{"."})
 		panicked = false
 	}()
 

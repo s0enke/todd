@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -43,7 +44,7 @@ func TestUnitsRunOffRootSkipsStore(t *testing.T) {
 			}
 			for _, off := range []bool{tc.first, tc.second} {
 				c.Outcomes = &OutcomeCache{Lang: k, Root: root} // a check of root
-				if _, _, _, problem := UnitsRun(k, c, in(off), nil, ab); problem != "" {
+				if _, _, _, problem := UnitsRunBy(git.Adapter{}, k, c, in(off), nil, ab); problem != "" {
 					t.Fatal(problem)
 				}
 			}

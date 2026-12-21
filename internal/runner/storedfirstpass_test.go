@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -31,14 +32,14 @@ func TestUnitsRunStoredRunsFirstPass(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	if _, _, _, problem := UnitsRun(k, c, root, nil, ab); problem != "" {
+	if _, _, _, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, ab); problem != "" {
 		t.Fatal(problem)
 	}
 	before := askedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 	c.FirstPass = []lang.Unit{{Package: "q"}}
 
-	_, _, _, problem := UnitsRun(k, c, root, nil, ab)
+	_, _, _, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, ab)
 
 	if asked := askedLines(t, k.asked)[len(before):]; problem != "" || !slices.Equal(asked, []string{"first_q"}) {
 		t.Errorf("asked %q, problem %q; want first_q asked", asked, problem)

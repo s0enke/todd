@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -96,7 +97,7 @@ func packageTimeLines(t *testing.T, l lang.Language, root string, units []lang.U
 	c := LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	c.UnitTimeout = time.Minute
-	if _, _, _, problem := UnitsRun(l, c, root, nil, units); problem != "" {
+	if _, _, _, problem := UnitsRunBy(git.Adapter{}, l, c, root, nil, units); problem != "" {
 		t.Fatal(problem)
 	}
 	b, err := os.ReadFile(c.Metrics)
