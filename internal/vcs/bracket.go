@@ -26,6 +26,25 @@ type Call struct {
 	RefsMoved     bool
 }
 
+// Store is the Bracket's store behind the port (#1667): it snapshots the
+// tree before a tool call, names the code paths the call changed, and can
+// put them back or redo them.
+type Store interface {
+	// Snapshot records the tree before call id.
+	Snapshot(id string) error
+	// Compare is call id: the tree before it, the tree now, and the code
+	// paths (code says which) that differ.
+	Compare(id string, code func(path string) bool) (Call, error)
+	// PutBack sets c's changed paths back to the tree before c.
+	PutBack(c Call) error
+	// Redo sets c's changed paths to the tree after c.
+	Redo(c Call) error
+	// File is the content of path in tree.
+	File(tree, path string) ([]byte, error)
+	// WithBase runs f with a directory that holds tree.
+	WithBase(tree string, f func(base string)) error
+}
+
 // Write is the one code change of c when it adds or changes exactly one
 // code file (#1545): such a call is judged as a Write of that file.
 func (c Call) Write() (Change, bool) {

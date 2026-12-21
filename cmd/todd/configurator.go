@@ -19,6 +19,12 @@ var _ vcs.VCS = git.Adapter{} // the Git adapter implements the VCS port
 // adapter.
 func vcsPort() vcs.VCS { return git.Adapter{} }
 
+var _ vcs.Store = git.Store{} // the Git adapter's store implements the port's Store
+
+// bracketStore is the Bracket's store that main gives the core: the Git
+// adapter's, for the work tree at root, with its own data in dir.
+func bracketStore(root, dir string) vcs.Store { return git.Store{Root: root, Dir: dir} }
+
 // ignoredPaths are what the Git adapter names as the untracked paths git
 // ignores under root, for the PHP adapter's no-code paths: none outside a
 // repository.
