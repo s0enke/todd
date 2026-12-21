@@ -59,7 +59,7 @@ func TestMapWithoutKeptMapRunsInFull(t *testing.T) {
 	if len(run.asked) != 1 || run.asked[0] != nil {
 		t.Errorf("asked = %v, want one run of every unit", run.asked)
 	}
-	if want := (map[lang.UnitID]bool{{Package: "p", Test: "TestAdd"}: true}); !reflect.DeepEqual(run.passed, want) {
+	if want := (map[lang.UnitID]bool{{"p", "TestAdd"}: true}); !reflect.DeepEqual(run.passed, want) {
 		t.Errorf("passed = %v, want %v", run.passed, want)
 	}
 	if kept, ok := covcache.Load(root); !ok || !reflect.DeepEqual(kept.Map, two) || !reflect.DeepEqual(kept.Tree.Files, tree.Files) {
