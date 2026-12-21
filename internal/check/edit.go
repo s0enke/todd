@@ -96,12 +96,16 @@ func toddignored(vcs vcs.VCS, l lang.Language, root, content string) judge.Verdi
 // .gitignore and tracked files do not count. A temp repo it cannot make or
 // init hides nothing.
 func toddignoreHides(root, file string) bool {
+	ti := filepath.Join(root, ".toddignore")
+	return Excludes(ti, file)
+}
+
+func Excludes(excludesFile string, file string) bool {
 	tmp, _ := os.MkdirTemp("", "toddignore-")
 	defer func() { _ = os.RemoveAll(tmp) }()
-	ti := filepath.Join(root, ".toddignore")
 	return tmp != "" &&
 		exec.Command("git", "-C", tmp, "init", "-q").Run() == nil &&
-		exec.Command("git", "-C", tmp, "-c", "core.excludesFile="+ti, "check-ignore", "-q", "--", file).Run() == nil
+		exec.Command("git", "-C", tmp, "-c", "core.excludesFile="+excludesFile, "check-ignore", "-q", "--", file).Run() == nil
 }
 
 // flipUnused: an edit that only gives old test types methods lands those types
