@@ -13,16 +13,13 @@ import (
 // tree it asks Inner only for the units the nearest kept map is stale
 // for, merges the answer in and saves the result as the latest map.
 type Maps struct {
-	Inner testrun.Maps
+	Inner Runs
 	Kept  Store
 	Scan  func(testrun.MapQ) (Scanned, string)
 	Log   func(msg string, args ...any)
 }
 
 func (c Maps) Map(q testrun.MapQ) testrun.MapA {
-	if q.Only != nil {
-		return c.Inner.Map(q) // some units' coverage: no map of the tree, none kept
-	}
 	start := time.Now()
 	s, problem := c.Scan(q)
 	if problem != "" {
@@ -56,7 +53,7 @@ func (c Maps) Map(q testrun.MapQ) testrun.MapA {
 	if all {
 		only, kind = nil, "full"
 	}
-	a := c.Inner.Map(testrun.MapQ{Root: q.Root, Files: q.Files, Only: only})
+	a := c.Inner.Units(q.Root, q.Files, only)
 	if a.Problem != "" {
 		c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
 		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem}

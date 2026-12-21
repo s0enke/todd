@@ -11,12 +11,30 @@ import (
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
+// asked is one question to the fake coverage run.
+type asked struct {
+	Root  string
+	Files map[string]string
+	Only  []lang.Unit
+}
+
+// runsFake answers each coverage run with A and keeps what it was asked.
+type runsFake struct {
+	A     testrun.MapA
+	Asked []asked
+}
+
+func (r *runsFake) Units(root string, files map[string]string, only []lang.Unit) testrun.MapA {
+	r.Asked = append(r.Asked, asked{root, files, only})
+	return r.A
+}
+
 // mapsOverFake is a caching adapter over an in-memory one, with an empty map
 // store in memory: its tree scans as now, and lines are the lines it
 // logged. Nothing here reads or writes a file.
 type mapsOverFake struct {
 	Maps
-	inner *testruntest.Maps
+	inner *runsFake
 	store *testruntest.KeptMaps
 	root  string
 	lines [][]any
@@ -28,7 +46,7 @@ func (k *mapsOverFake) of(also ...lang.Unit) testrun.MapA {
 }
 
 func keeping(t *testing.T, now covermap.Tree, a testrun.MapA) *mapsOverFake {
-	k := &mapsOverFake{inner: &testruntest.Maps{A: a}, store: &testruntest.KeptMaps{}, root: "/root"}
+	k := &mapsOverFake{inner: &runsFake{A: a}, store: &testruntest.KeptMaps{}, root: "/root"}
 	k.Maps = Maps{
 		Inner: k.inner,
 		Kept:  k.store,
@@ -60,7 +78,7 @@ func TestMapsWithoutKeptMapAsksEveryUnit(t *testing.T) {
 	if a.Problem != "" || !reflect.DeepEqual(a.Map, both) || len(a.Ran) != 2 {
 		t.Fatalf("answer = %+v", a)
 	}
-	if want := []testrun.MapQ{{Root: k.root}}; !reflect.DeepEqual(k.inner.Asked, want) {
+	if want := []asked{{Root: k.root}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
 	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Map, both) || !reflect.DeepEqual(latest.Of.Files, calc.Files) {
@@ -98,7 +116,7 @@ func TestMapsAsksOnlyTheUnitsAskedBesideIt(t *testing.T) {
 	if a.Problem != "" || len(a.Ran) != 1 || len(a.Map.Units) != 2 {
 		t.Fatalf("answer = %+v", a)
 	}
-	if want := []testrun.MapQ{{Root: k.root, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
+	if want := []asked{{Root: k.root, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
 }
@@ -118,7 +136,7 @@ func TestMapsAsksOnlyTheStaleUnits(t *testing.T) {
 	if a.Problem != "" || len(a.Ran) != 1 || len(a.Map.Units) != 2 {
 		t.Fatalf("answer = %+v", a)
 	}
-	if want := []testrun.MapQ{{Root: k.root, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
+	if want := []asked{{Root: k.root, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
 	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Of.Files, now.Files) || len(latest.Map.Units) != 2 {
@@ -179,18 +197,5 @@ func TestMapsScanProblemAsksNothing(t *testing.T) {
 	k.Scan = func(testrun.MapQ) (Scanned, string) { return Scanned{}, "no copy" }
 	if a := k.of(); a.Problem != "no copy" || len(k.inner.Asked) != 0 {
 		t.Errorf("answer = %+v, asked = %v", a, k.inner.Asked)
-	}
-}
-
-// Some units' coverage is no map of the tree: the question goes to the
-// inner adapter as it is, and nothing is kept.
-func TestMapsOfSomeUnitsGoesThrough(t *testing.T) {
-	k := keeping(t, calc, testrun.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}}})
-	q := testrun.MapQ{Root: k.root, Only: []lang.Unit{add}}
-	if a := k.Map(q); len(a.Map.Units) != 1 || !reflect.DeepEqual(k.inner.Asked, []testrun.MapQ{q}) {
-		t.Errorf("answer = %+v, asked = %+v", a, k.inner.Asked)
-	}
-	if _, ok := k.store.Latest(k.root); ok {
-		t.Error("a map was saved")
 	}
 }
