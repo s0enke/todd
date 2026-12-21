@@ -1,6 +1,7 @@
 package base
 
 import (
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
@@ -25,4 +26,4 @@ type MapsBuilder interface {
 }
 
 // MapsFor is the broker this package asks.
-var MapsFor MapsBuilder = runwire.Broker{}
+var MapsFor MapsBuilder = runwire.Broker{VCS: git.Adapter{}}

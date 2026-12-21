@@ -12,3 +12,7 @@ var _ vcs.VCS = git.Adapter{} // the Git adapter implements the VCS port
 // vcsPort is the VCS port's adapter that main gives the core: the Git
 // adapter.
 func vcsPort() vcs.VCS { return git.Adapter{} }
+
+// mapsBroker is the broker of the coverage maps port that main gives the
+// core: the wiring's, over the VCS port's adapter.
+func mapsBroker() base.MapsBuilder { return runwire.Broker{VCS: vcsPort()} }
