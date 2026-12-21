@@ -12,7 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // A test a green test edit changed after the map (#1315) has no coverage
@@ -38,7 +37,7 @@ func TestLastGreenMapLacksAChangedTest(t *testing.T) {
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},
 		}},
 	}
-	if err := runner.Kept().SaveHead(root, head); err != nil {
+	if err := Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)

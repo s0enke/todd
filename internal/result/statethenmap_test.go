@@ -7,7 +7,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // The dirty tests' failures count by the map then leaves (roborev 501):
@@ -15,15 +14,15 @@ import (
 // changed test_add in . leaves it out.
 func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
-	head, _ := runner.Kept().Head(root)
-	if err := runner.Kept().SaveHead(root, covermap.Cache{}); err != nil {
+	head, _ := Kept.Head(root)
+	if err := Kept.SaveHead(root, covermap.Cache{}); err != nil {
 		t.Fatal(err)
 	}
 	c := config()
 	c.T0 = true
 
 	s, problem := StateThen(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
-		if err := runner.Kept().SaveHead(root, head); err != nil {
+		if err := Kept.SaveHead(root, head); err != nil {
 			t.Fatal(err)
 		}
 	})

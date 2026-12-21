@@ -14,7 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // A green test edit moves the record and leaves the map (base.TestEdited),
@@ -44,7 +43,7 @@ func TestOfGatedJudgesOnMapOfOlderTestFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept().SaveHead(root, covermap.Cache{
+	if err := Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test), "two_test.toy": hash("an older two_test.toy")},
 			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},

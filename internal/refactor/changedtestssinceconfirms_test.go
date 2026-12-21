@@ -16,7 +16,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // A production edit's judging of the test files changed since the last
@@ -44,7 +43,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept().SaveHead(root, covermap.Cache{
+	if err := Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{
 			Files: map[string]string{"keep.toy": hash(keep), "other.toy": hash(other), "keep_test.toy": hash(test)},
 			Tests: map[string]covermap.TestFile{"keep_test.toy": {Tests: tests}},

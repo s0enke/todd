@@ -15,7 +15,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // A test file of the last green deleted in amber steps whose deletion the
@@ -37,7 +36,7 @@ func TestLastGreenDeletedTestFileReachesHelperUsers(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept().SaveHead(root, covermap.Cache{
+	if err := Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(round), "a_test.toy": hash(a), "b_test.toy": hash(b), "c_test.toy": hash(c)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_noop"},

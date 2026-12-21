@@ -48,12 +48,12 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 	if timedOut {
 		return m, true
 	}
-	if keptMap, ok := runner.Kept().Latest(root); ok && problem == "" {
+	if keptMap, ok := Kept.Latest(root); ok && problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
 			keptMap.Deps, keptMap.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
-		_ = runner.Kept().SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
+		_ = Kept.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
 	}
 	return m, false
 }

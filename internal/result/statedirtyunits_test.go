@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // preexistingInSub is a project whose sub/test_add fails at T0, as HEAD's
@@ -29,7 +28,7 @@ func preexistingInSub(t *testing.T) string {
 			Units:    []lang.Unit{{Package: "sub", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "sub/calc_test.toy", From: 1, To: 3}}}},
 		},
 	}
-	if err := runner.Kept().SaveHead(root, head); err != nil {
+	if err := Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0

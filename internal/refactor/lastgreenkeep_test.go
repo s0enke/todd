@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // At the last green only the units keep keeps run a mutant (Q125, #1267):
@@ -32,7 +31,7 @@ func TestAtLastGreenOfKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := []lang.Block{{File: "keep.toy", From: 2, To: 2}}
-	if err := runner.Kept().SaveHead(root, covermap.Cache{
+	if err := Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: ran},

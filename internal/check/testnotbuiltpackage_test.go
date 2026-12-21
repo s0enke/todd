@@ -35,7 +35,7 @@ func TestEditToTestPackageIsBuilt(t *testing.T) {
 		"calc_test.toy":       ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 		"fixture/fixture.toy": seed,
 	})
-	if err := runner.Kept().SaveHead(root, covermap.Cache{TestPackages: []string{"fixture"}}); err != nil {
+	if err := Kept.SaveHead(root, covermap.Cache{TestPackages: []string{"fixture"}}); err != nil {
 		t.Fatal(err)
 	}
 	l := unbuiltTestPackaged{testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}}

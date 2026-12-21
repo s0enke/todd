@@ -93,9 +93,9 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	}
 	copyIgnored(vcs, l, root, dir)
 	// The map of HEAD is the project's, not the worktree's: built once.
-	runport.CopyHead(runner.Kept(), root, dir)
+	runport.CopyHead(Kept, root, dir)
 	v := CheckTree(vcs, l, runner.WithRoot(c, root), dir, "HEAD")
-	runport.CopyHead(runner.Kept(), dir, root)
+	runport.CopyHead(Kept, dir, root)
 	return v
 }
 
@@ -121,7 +121,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	defer done()
 	// The map of the base is the one headMap built of it (#562): the
 	// latest map of the base's copy, so its tests do not map it again.
-	runport.HeadAsLatest(runner.Kept(), root, base)
+	runport.HeadAsLatest(Kept, root, base)
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		if verdict = checkTest(vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
@@ -187,7 +187,7 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
 func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
-	if _, ok := runner.Kept().Head(root); ok {
+	if _, ok := Kept.Head(root); ok {
 		return
 	}
 	// The copy holds the files git ignores (.env, caches), as the tree a
@@ -198,7 +198,7 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	}
 	defer done()
 	_, _ = result.HeadMap(vcs, l, c, base)
-	runport.CopyHead(runner.Kept(), base, root)
+	runport.CopyHead(Kept, base, root)
 }
 
 // copyIgnored copies the files git ignores in root to dst, all but l's

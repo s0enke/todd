@@ -79,7 +79,7 @@ func TestClassifiedConfirmsTestPackagesOnTheEditedTree(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\t:\n}\n", "fixture/fixture.toy": "seed() {\n\t:\n}\n"})
 			if tc.marked != nil {
-				if err := runner.Kept().SaveHead(root, covermap.Cache{TestPackages: tc.marked}); err != nil {
+				if err := Kept.SaveHead(root, covermap.Cache{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}

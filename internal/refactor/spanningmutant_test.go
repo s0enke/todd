@@ -14,7 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // spanningElse is toy, whose survivor on sign.toy's else line also removes
@@ -54,7 +53,7 @@ func TestOfGatedDeniesMutantFromKeptLineSpanningChangedLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept().SaveHead(root, covermap.Cache{
+	if err := Kept.SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{
 			Files: map[string]string{"sign.toy": hash(sign), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(b)},
 			Tests: map[string]covermap.TestFile{"b_test.toy": {Tests: tests}},

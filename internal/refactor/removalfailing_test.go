@@ -12,7 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // A unit outside the dirty run joins pass one at a removal's end only if
@@ -45,7 +44,7 @@ func TestOfWithRemovalLeavesOutFailingUnits(t *testing.T) {
 			if err := base.Save(root, record); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept().SaveHead(root, covermap.Cache{
+			if err := Kept.SaveHead(root, covermap.Cache{
 				Tree: covermap.Tree{Files: record.Files},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_bad", Failed: tc.failed, Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

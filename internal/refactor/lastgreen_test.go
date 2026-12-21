@@ -16,7 +16,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // toyNoKeeper is toy without lang.Keeper: it can't tell where the lines a
@@ -78,7 +77,7 @@ func TestLastGreen(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.ran != nil {
-				if err := runner.Kept().SaveHead(root, covermap.Cache{
+				if err := Kept.SaveHead(root, covermap.Cache{
 					Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(tc.mapOf), "keep.toy": hash(keep), "round_test.toy": hash(test), "other_test.toy": hash(other)}},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_round", Ran: tc.ran},

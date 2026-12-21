@@ -12,7 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -28,10 +27,10 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 		if err := os.Remove(log); err != nil {
 			t.Fatal(err)
 		}
-		head, _ := runner.Kept().Head(root) // test_add ran calc.toy
+		head, _ := Kept.Head(root) // test_add ran calc.toy
 		record := head
 		record.Map.Units = []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}}}
-		if err := runner.Kept().SaveLastGreen(root, record); err != nil {
+		if err := Kept.SaveLastGreen(root, record); err != nil {
 			t.Fatal(err)
 		}
 
@@ -52,8 +51,8 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			name, helpers string
 			save          func(covermap.Cache) error
 		}{
-			{"HEAD's", helpersFile, func(c covermap.Cache) error { return runner.Kept().SaveHead(root, c) }},
-			{"the record's", helpersThree, func(c covermap.Cache) error { return runner.Kept().SaveLastGreen(root, c) }},
+			{"HEAD's", helpersFile, func(c covermap.Cache) error { return Kept.SaveHead(root, c) }},
+			{"the record's", helpersThree, func(c covermap.Cache) error { return Kept.SaveLastGreen(root, c) }},
 		} {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)
