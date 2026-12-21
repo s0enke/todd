@@ -166,6 +166,10 @@ linters:
       - path: (_test\.go$|internal/(lang|testrun|vcs|git|runner|runwire|cachedir|fixture|corpus)/|cmd/)
         linters:
           - forbidigo
+      # Debt: core files that still walk the disk themselves. Shorten only.
+      - path: internal/(base/since|outcomes/outcomes)\.go$
+        linters:
+          - forbidigo
 issues:
   new-from-merge-base: origin/main
 formatters:
