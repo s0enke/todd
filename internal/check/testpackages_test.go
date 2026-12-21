@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // testPackaged is toy whose package list prints listed, the test package
@@ -80,7 +79,7 @@ func TestClassifiedConfirmsTestPackagesOnTheEditedTree(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\t:\n}\n", "fixture/fixture.toy": "seed() {\n\t:\n}\n"})
 			if tc.marked != nil {
-				if err := cached.SaveHead(root, covermap.Cache{TestPackages: tc.marked}); err != nil {
+				if err := runner.Kept().SaveHead(root, covermap.Cache{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}

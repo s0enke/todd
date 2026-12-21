@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // lastGreenOfOne asks atLastGreenOf about the mutant of keep.toy's line 2
@@ -32,7 +32,7 @@ func lastGreenOfOne(t *testing.T, test string) (bool, string) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := runner.Kept().SaveHead(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_a", Failed: true, Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},
 	}}}); err != nil {
 		t.Fatal(err)

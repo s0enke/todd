@@ -12,7 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // testPackagesOf is depsOf whose one test package is its dependency
@@ -46,7 +45,7 @@ func TestRecordedTestPackages(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
-			if err := cached.Save(root, covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}); err != nil {
+			if err := runner.Kept().Save(root, covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}); err != nil {
 				t.Fatal(err)
 			}
 

@@ -16,7 +16,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -117,7 +116,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	}
 	tree.Toolchain = runner.MapToolchain(toy.Toy{}, runner.LoadConfig(), root)
 	line2 := []lang.Block{{File: "fee.toy", From: 2, To: 2}}
-	if err := cached.Save(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
+	if err := runner.Kept().Save(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -173,7 +172,7 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 
 			r, _ := Load(root)
 			saved, _ := cachedir.Read[covermap.Cache](root, mapFile)
-			_, latest := cached.Load(root)
+			_, latest := runner.Kept().Latest(root)
 			if got != tc.v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest != tc.ran {
 				t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, latest map %v", got, r, saved, latest, tc.v, tc.ran)
 			}

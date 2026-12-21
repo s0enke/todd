@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // A checkpoint builds the map of HEAD without a git worktree of it (#562):
@@ -31,7 +30,7 @@ func TestHeadMapNeedsNoWorktree(t *testing.T) {
 
 	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
-	head, ok := cached.LoadHead(root)
+	head, ok := runner.Kept().Head(root)
 	sum := sha256.Sum256([]byte(calc))
 	if !ok || head.Tree.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
 		t.Errorf("map of HEAD has calc.toy %q (found %v), want HEAD's", head.Tree.Files["calc.toy"], ok)

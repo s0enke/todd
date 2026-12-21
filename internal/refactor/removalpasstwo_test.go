@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A removal step's mutant that its package's tests miss after it meets
@@ -32,7 +32,7 @@ func TestOfWithRemovalPassTwo(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Cache{
+	if err := runner.Kept().SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: record.Files},
 		Map: lang.CoverageMap{Packages: map[string]string{".": ".", "e2e": "e2e"}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

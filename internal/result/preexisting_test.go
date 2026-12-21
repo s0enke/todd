@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // toyFailing is toyTest failing on its assertion.
@@ -28,7 +28,7 @@ func preexisting(t *testing.T) string {
 		Tree: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}}},
 	}
-	if err := cached.SaveHead(root, head); err != nil {
+	if err := runner.Kept().SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0

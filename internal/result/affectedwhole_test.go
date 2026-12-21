@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -66,7 +65,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 		t.Fatal(err)
 	}
 	head.Toolchain = runner.MapToolchain(l, config(), root)
-	if err := cached.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := runner.Kept().SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

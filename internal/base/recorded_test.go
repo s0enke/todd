@@ -15,7 +15,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // depsOf is toy whose dependency list is the output of argv in the tree it
@@ -73,7 +72,7 @@ func TestRecorded(t *testing.T) {
 				files = map[string]string{"calc.toy": tc.edit}
 			}
 			if tc.mapped {
-				if err := cached.Save(root, latest); err != nil {
+				if err := runner.Kept().Save(root, latest); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -119,7 +118,7 @@ func TestMap(t *testing.T) {
 				}
 			}
 			if tc.head {
-				if err := cached.SaveHead(root, head); err != nil {
+				if err := runner.Kept().SaveHead(root, head); err != nil {
 					t.Fatal(err)
 				}
 			}

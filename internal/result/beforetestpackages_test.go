@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // toyTestPackaged is toyCanned whose package list names one test package,
@@ -45,7 +45,7 @@ func TestBeforeHeadMapTestPackages(t *testing.T) {
 				t.Fatal(problem)
 			}
 
-			head, _ := cached.LoadHead(root)
+			head, _ := runner.Kept().Head(root)
 			if !slices.Equal(head.TestPackages, tc.want) {
 				t.Errorf("got test packages %q, want %q", head.TestPackages, tc.want)
 			}

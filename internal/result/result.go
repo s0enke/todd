@@ -14,7 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/staleness"
 
 	"github.com/s0enke/todd/internal/testedit"
@@ -49,12 +48,12 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 	if timedOut {
 		return m, true
 	}
-	if keptMap, ok := cached.Load(root); ok && problem == "" {
+	if keptMap, ok := runner.Kept().Latest(root); ok && problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
 			keptMap.Deps, keptMap.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
-		_ = cached.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
+		_ = runner.Kept().SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
 	}
 	return m, false
 }

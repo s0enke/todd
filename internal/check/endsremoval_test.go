@@ -15,7 +15,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 )
 
 // After a removal since the last green, a test edit that deletes a test it
@@ -33,7 +32,7 @@ func TestEndsRemoval(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Cache{
+	if err := runner.Kept().SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: map[string]string{"fee.toy": hash(fee)}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_fee", Ran: []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 6, To: 6}}},

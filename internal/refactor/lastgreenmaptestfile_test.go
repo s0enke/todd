@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A green test edit moves the record and not the map (#1315), so a test
@@ -36,7 +36,7 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 			{File: "calc_test.toy", From: 1, To: 1},
 		}}}},
 	}
-	if err := cached.SaveHead(root, head); err != nil {
+	if err := runner.Kept().SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 

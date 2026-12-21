@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A changed test leaves out of the judgement only its own unit (#1207): a
@@ -41,7 +41,7 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.mapped {
-				if err := cached.SaveHead(root, covermap.Cache{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
+				if err := runner.Kept().SaveHead(root, covermap.Cache{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
 					t.Fatal(err)
 				}
 			}

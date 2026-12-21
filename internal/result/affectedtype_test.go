@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -71,7 +71,7 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := runner.Kept().SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 		Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},

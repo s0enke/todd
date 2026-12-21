@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // sinceStrengthened is sinceTests with a check added to test_sub.
@@ -24,13 +24,13 @@ const sinceStrengthened = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\
 func behindRoot(t *testing.T) string {
 	t.Helper()
 	root := sinceRoot(t)
-	m, _ := cached.LoadHead(root)
+	m, _ := runner.Kept().Head(root)
 	older, err := toy.Toy{}.Tests([]byte(strings.Replace(sinceTests, "sub 3 2", "sub 2 1", 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m.Tree.Tests["calc_test.toy"] = covermap.TestFile{Tests: older}
-	if err := cached.SaveHead(root, m); err != nil {
+	if err := runner.Kept().SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
 	return root

@@ -15,7 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // changedEditErrs is toy whose test file edit fails on any change, so
@@ -47,7 +47,7 @@ func TestLastGreenJudgesOnlyOtherTestFilesOfLastGreen(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Cache{
+	if err := runner.Kept().SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(was), "a_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},

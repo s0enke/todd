@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -56,7 +56,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				}
 				head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 				if err == nil {
-					err = cached.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+					err = runner.Kept().SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 						Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 						Packages: map[string]string{".": "."},
 					}})

@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The map's tree holds every file the run copied, a gitignored one too
@@ -44,7 +44,7 @@ func TestOfGatedJudgesWithIgnoredFileInMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Cache{
+	if err := runner.Kept().SaveHead(root, covermap.Cache{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "gen.toy": hash(gen), "round_test.toy": hash(test)},
 			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},

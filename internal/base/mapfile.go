@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -33,7 +32,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := cached.Nearest(root, covermap.Tree{Files: r.Files}); ok {
+	if m, ok := runner.Kept().Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 		_ = cachedir.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
@@ -92,7 +91,7 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 	if _, _, problem := runner.CoverageMap(vcs, l, c, root, files); problem != "" {
 		return problem
 	}
-	m, _ := cached.Load(root) // the run saved it: of the last green's tree
+	m, _ := runner.Kept().Latest(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
 	_ = cachedir.Write(root, mapFile, m) // not saved: the map stays behind
 	return ""
@@ -226,7 +225,7 @@ func Map(root string) (covermap.Cache, bool) {
 	if m, ok := cachedir.Read[covermap.Cache](root, mapFile); ok && !preLayout(m.Tree) {
 		return m, true
 	}
-	if m, ok := cached.LoadHead(root); ok && !preLayout(m.Tree) {
+	if m, ok := runner.Kept().Head(root); ok && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Cache{}, false
