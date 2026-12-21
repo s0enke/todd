@@ -3,7 +3,6 @@ package runner
 import (
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -23,11 +22,7 @@ func TestAllTestsRunAlone(t *testing.T) {
 		UnitsOutcome(git.Adapter{}, k, LoadConfig(), root, nil, nil)
 	}()
 
-	select {
-	case <-done:
-		t.Error("the run of all tests ran beside a run in flight")
-	case <-time.After(time.Second):
-	}
+	waitsForAlone(t, done, "the run of all tests ran beside a run in flight")
 	Alone.RUnlock()
 	<-done
 }

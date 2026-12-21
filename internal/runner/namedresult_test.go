@@ -86,9 +86,18 @@ func TestNamedResultTimeoutAndStartFailure(t *testing.T) {
 	k := askedNamed{asked: filepath.Join(t.TempDir(), "asked")}
 	c := LoadConfig()
 	c.TestTimeout = time.Second
+	fire := afterFileHas(t, k.asked, "slow_a") // the limit fires once the run asked for slow_a (#1081)
+	var limits []time.Duration
+	c.After = func(d time.Duration) <-chan time.Time {
+		limits = append(limits, d)
+		return fire(d)
+	}
 	r, cause, problem := NamedResult(git.Adapter{}, k, c, root, nil, []string{"slow_a"})
 	if r != lang.Amber || cause != "timeout" || problem != "" {
 		t.Errorf("timeout: got %v %q (problem %q), want amber timeout", r, cause, problem)
+	}
+	if !slices.Contains(limits, c.TestTimeout+watchdogGrace) {
+		t.Errorf("limits %v; want the named run's at the test timeout %v plus the watchdog grace", limits, c.TestTimeout)
 	}
 
 	done := make(chan struct{})
