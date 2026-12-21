@@ -38,11 +38,11 @@ func (k *keptMaps) of(also ...lang.Unit) runport.MapA {
 	return k.Map(runport.MapQ{Tree: runport.Tree{Root: k.root}, Also: also})
 }
 
-var (
-	calc = covcache.Tree{Files: map[string]string{"calc.go": "a"}}
-	add  = lang.Unit{Package: "p", Test: "TestAdd"}
-	both = lang.CoverageMap{Units: []lang.Unit{add, {Package: "p", Test: "TestSub", Failed: true}}}
-)
+var calc = covcache.Tree{Files: map[string]string{"calc.go": "a"}}
+
+var add = lang.Unit{Package: "p", Test: "TestAdd"}
+
+var both = lang.CoverageMap{Units: []lang.Unit{add, {Package: "p", Test: "TestSub", Failed: true}}}
 
 // No kept map: the inner adapter is asked for every unit, its map is the
 // answer and the latest map, and one line says "full".
