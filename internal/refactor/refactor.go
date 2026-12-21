@@ -136,11 +136,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	}
 	// The other test files changed since then too, as they are on disk (#1192).
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
-	for _, f := range since.ChangedBy(vcs, root) {
-		if _, ok := edits[f]; !ok && l.Classify(f) == lang.Test {
-			edits[f], _ = os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-		}
-	}
+	addChangedTests(since, vcs, root, edits, l)
 	for _, f := range slices.Sorted(maps.Keys(edits)) {
 		was, _ := since.File(root, f)
 		named, _ := l.Tests(was)
@@ -214,6 +210,14 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		v = lostSince(vcs, l, chosen, c, root, file, old, content, cov, was, confirm)
 	}
 	return otherTestsSince(vcs, l, chosen, c, root, file, content, since, cov, was, v, confirm)
+}
+
+func addChangedTests(since cycle.Base, vcs vcs.VCS, root string, edits map[string][]byte, l lang.Language) {
+	for _, f := range since.ChangedBy(vcs, root) {
+		if _, ok := edits[f]; !ok && l.Classify(f) == lang.Test {
+			edits[f], _ = os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		}
+	}
 }
 
 // ChangedTestsSince judges an edit of file to content, before its green
