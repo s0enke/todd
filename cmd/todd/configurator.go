@@ -1,14 +1,14 @@
 package main
 
 import (
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // The Configurator (#1659) is this file: it builds the driven adapters and
-// gives them to the core. Interim (#1666): it names the VCS port's package
-// variable and cycle's Rev, so that rf can pass the port down; a later
-// step builds the Git adapter here instead.
-var _ = git.Adapter{}
+// gives them to the core.
+var _ vcs.VCS = git.Adapter{} // the Git adapter implements the VCS port
 
-var _ = cycle.Rev("")
+// vcsPort is the VCS port's adapter that main gives the core: the Git
+// adapter.
+func vcsPort() vcs.VCS { return git.Adapter{} }
