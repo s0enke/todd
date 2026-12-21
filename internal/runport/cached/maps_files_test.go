@@ -13,11 +13,11 @@ import (
 func TestMapsKeepsItsMapsInFiles(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	q := runport.MapQ{Tree: runport.Tree{Root: t.TempDir()}}
-	over := func(inner *fake.Maps) Maps {
-		return Maps{
+	over := func(inner *fake.Maps) covcache.Maps {
+		return covcache.Maps{
 			Inner: inner,
 			Kept:  covcache.Files{},
-			Scan:  func(runport.Tree) (Scanned, string) { return Scanned{Now: calc}, "" },
+			Scan:  func(runport.Tree) (covcache.Scanned, string) { return covcache.Scanned{Now: calc}, "" },
 			Log:   func(string, ...any) {},
 		}
 	}

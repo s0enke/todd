@@ -11,30 +11,30 @@ import (
 	"github.com/s0enke/todd/internal/runport/fake"
 )
 
-// kept is a caching adapter over an in-memory one, with an empty map
+// keptMaps is a caching adapter over an in-memory one, with an empty map
 // store in memory: its tree scans as now, and lines are the lines it
 // logged. Nothing here reads or writes a file.
-type kept struct {
-	Maps
+type keptMaps struct {
+	covcache.Maps
 	inner *fake.Maps
 	store *covcache.Memory
 	root  string
 	lines [][]any
 }
 
-func keeping(t *testing.T, now covcache.Tree, a runport.MapA) *kept {
-	k := &kept{inner: &fake.Maps{A: a}, store: &covcache.Memory{}, root: "/root"}
-	k.Maps = Maps{
+func keeping(t *testing.T, now covcache.Tree, a runport.MapA) *keptMaps {
+	k := &keptMaps{inner: &fake.Maps{A: a}, store: &covcache.Memory{}, root: "/root"}
+	k.Maps = covcache.Maps{
 		Inner: k.inner,
 		Kept:  k.store,
-		Scan:  func(runport.Tree) (Scanned, string) { return Scanned{Now: now}, "" },
+		Scan:  func(runport.Tree) (covcache.Scanned, string) { return covcache.Scanned{Now: now}, "" },
 		Log:   func(msg string, args ...any) { k.lines = append(k.lines, append([]any{msg}, args...)) },
 	}
 	return k
 }
 
 // of asks k for the map of its tree.
-func (k *kept) of(also ...lang.Unit) runport.MapA {
+func (k *keptMaps) of(also ...lang.Unit) runport.MapA {
 	return k.Map(runport.MapQ{Tree: runport.Tree{Root: k.root}, Also: also})
 }
 
@@ -153,7 +153,7 @@ func TestMapsOfTheTreeAskedLastIsLatest(t *testing.T) {
 	other := covcache.Tree{Files: map[string]string{"calc.go": "b"}}
 	k := keeping(t, calc, runport.MapA{Map: both, Ran: both.Units})
 	scans := func(now covcache.Tree) {
-		k.Scan = func(runport.Tree) (Scanned, string) { return Scanned{Now: now}, "" }
+		k.Scan = func(runport.Tree) (covcache.Scanned, string) { return covcache.Scanned{Now: now}, "" }
 	}
 	for _, now := range []covcache.Tree{calc, other} {
 		scans(now)
@@ -176,7 +176,7 @@ func TestMapsOfTheTreeAskedLastIsLatest(t *testing.T) {
 // A tree that cannot be scanned is a problem, and nothing is asked.
 func TestMapsScanProblemAsksNothing(t *testing.T) {
 	k := keeping(t, calc, runport.MapA{Map: both})
-	k.Scan = func(runport.Tree) (Scanned, string) { return Scanned{}, "no copy" }
+	k.Scan = func(runport.Tree) (covcache.Scanned, string) { return covcache.Scanned{}, "no copy" }
 	if a := k.of(); a.Problem != "no copy" || len(k.inner.Asked) != 0 {
 		t.Errorf("answer = %+v, asked = %v", a, k.inner.Asked)
 	}
