@@ -1,6 +1,6 @@
-// Package bracket snapshots a git working tree before a tool call and,
-// after it, names the code paths the call changed and can put them back
-// (#1467, #1468). It writes to a store of its own: an index and an object
-// dir apart from the agent's, so the repo's index and objects stay as they
-// are. What is code and whether a change stays is its caller's to say.
+// Package bracket judges a Bash call that the Bracket's store compared
+// (#1467, #1468): whether the call's code changes stay or go back. The
+// store, which snapshots the tree before the call and compares the tree
+// after it, sits behind the VCS port (internal/vcs). What is code is its
+// caller's to say.
 package bracket

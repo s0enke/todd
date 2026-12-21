@@ -1,8 +1,3 @@
-// Package bracket snapshots a git working tree before a tool call and,
-// after it, names the code paths the call changed and can put them back
-// (#1467, #1468). It writes to a store of its own: an index and an object
-// dir apart from the agent's, so the repo's index and objects stay as they
-// are. What is code and whether a change stays is its caller's to say.
 package git
 
 import (
@@ -21,8 +16,12 @@ import (
 )
 
 // Store brackets calls in the git work tree at Root (the project, the
-// repo's top or a dir below it). Dir holds the bracket's own index, object
-// dir and snapshots; it is made when missing.
+// repo's top or a dir below it): it snapshots the tree before a tool call
+// and, after it, names the code paths the call changed and can put them
+// back (#1467, #1468). Dir holds the bracket's own index, object dir and
+// snapshots, apart from the agent's, so the repo's index and objects stay
+// as they are; it is made when missing. What is code and whether a change
+// stays is its caller's to say.
 type Store struct {
 	Root, Dir string
 }

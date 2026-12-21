@@ -1,8 +1,7 @@
 // Package git is the Git adapter (#1659): this is the only production code
 // that starts git. Each function asks git one question about the project at
 // root and gives its answer; Out, which runs any args, is an interim export
-// (#1671). Known gap: until the later steps of #1659 move their calls here,
-// bracket still starts git itself.
+// (#1671).
 package git
 
 import (
