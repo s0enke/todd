@@ -3,12 +3,12 @@ package check
 import (
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
@@ -97,15 +97,7 @@ func toddignored(vcs vcs.VCS, l lang.Language, root, content string) judge.Verdi
 // init hides nothing.
 func toddignoreHides(root, file string) bool {
 	ti := filepath.Join(root, ".toddignore")
-	return Excludes(ti, file)
-}
-
-func Excludes(excludesFile string, file string) bool {
-	tmp, _ := os.MkdirTemp("", "toddignore-")
-	defer func() { _ = os.RemoveAll(tmp) }()
-	return tmp != "" &&
-		exec.Command("git", "-C", tmp, "init", "-q").Run() == nil &&
-		exec.Command("git", "-C", tmp, "-c", "core.excludesFile="+excludesFile, "check-ignore", "-q", "--", file).Run() == nil
+	return git.Excludes(ti, file)
 }
 
 // flipUnused: an edit that only gives old test types methods lands those types

@@ -1,4 +1,4 @@
-package check
+package git
 
 import (
 	"path/filepath"

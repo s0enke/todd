@@ -3,7 +3,6 @@ package check
 import (
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -86,7 +85,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	defer done()
 	// tree as the project names it: in the worktree, HEAD is the base. One it
 	// does not know reads as "", which read-tree refuses.
-	newVar, newVar1 := ReadTree(root, tree, dir)
+	newVar, newVar1 := git.ReadTree(root, tree, dir)
 	if out, err := newVar, newVar1; err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
 	}
@@ -100,12 +99,6 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		_ = covcache.SaveHead(root, head)
 	}
 	return v
-}
-
-func ReadTree(root string, tree string, dir string) ([]byte, error) {
-	id, _ := exec.Command("git", "-C", root, "rev-parse", "--verify", tree+"^{tree}").Output()
-	newVar, newVar1 := exec.Command("git", "-C", dir, "read-tree", "-u", "--reset", strings.TrimSpace(string(id))).CombinedOutput()
-	return newVar, newVar1
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
@@ -177,34 +170,18 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 // the dir of root in it, and done, which removes it and its caches.
 func worktree(root, treeish string) (dir string, done func(), problem string) {
 	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	newVar, newVar1 := AddWorktree(wt, treeish, root)
+	newVar, newVar1 := git.AddWorktree(wt, treeish, root)
 	if out, err := newVar, newVar1; err != nil {
 		_ = os.RemoveAll(wt)
 		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
 	}
-	rel := Prefix(root) // the worktree add ran: git knows root
+	rel := git.Prefix(root) // the worktree add ran: git knows root
 	dir = filepath.Join(wt, strings.TrimSpace(string(rel)))
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
-		RemoveWorktree(root, wt)
+		git.RemoveWorktree(root, wt)
 		_ = os.RemoveAll(wt)
 	}, ""
-}
-
-func AddWorktree(wt string, treeish string, root string) ([]byte, error) {
-	add := exec.Command("git", "worktree", "add", "--detach", wt, treeish)
-	add.Dir = root
-	newVar, newVar1 := add.CombinedOutput()
-	return newVar, newVar1
-}
-
-func Prefix(root string) []byte {
-	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output()
-	return rel
-}
-
-func RemoveWorktree(root string, wt string) {
-	_ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run()
 }
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
@@ -232,18 +209,12 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder.
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
-	newVar := IgnoredPaths(root)
+	newVar := git.IgnoredPaths(root)
 	for _, p := range newVar {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			_ = runner.CopyTree(vcs, filepath.Join(root, p), filepath.Join(dst, p))
 		}
 	}
-}
-
-func IgnoredPaths(root string) []string {
-	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
-	newVar := strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 })
-	return newVar
 }
 
 // baseGreen says the tests as they are pass on the base's production code,
