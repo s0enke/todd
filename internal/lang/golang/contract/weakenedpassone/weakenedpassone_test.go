@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -37,7 +38,7 @@ func TestWeakenedTakesPassOne(t *testing.T) {
 	weak := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n"
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{"example.com/calc/calc", "TestAdd"}: true}}
 
-	_, _, lost, problem := weakened.OfLost(git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", weak, after)
+	_, _, lost, problem := weakened.OfLost(base.Kept, git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", weak, after)
 
 	if problem != "" || len(lost) == 0 {
 		t.Fatalf("lost %v, problem %q; want Add's mutants lost", lost, problem)

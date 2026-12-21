@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -39,7 +40,7 @@ func TestSecondCutRunsOnlyTheCutTestInPassTwo(t *testing.T) {
 	check := func(content string) (verdict string, units []int) {
 		t.Helper()
 		from := len(passTwoUnits(t, metrics))
-		got := check.Check(git.Adapter{}, golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content)
+		got := check.Check(base.Kept, git.Adapter{}, golang.Go{}, runner.ConfigFrom(env), dir, "e2e/add_test.go", content)
 		return got.Verdict + " " + got.Cause, passTwoUnits(t, metrics)[from:]
 	}
 	first, before := check(e2e("the sum"))

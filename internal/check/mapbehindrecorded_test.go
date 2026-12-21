@@ -26,7 +26,7 @@ func TestProductionEditAfterTheMapWasLeftBehindRecordsTheMapOfItsTree(t *testing
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)

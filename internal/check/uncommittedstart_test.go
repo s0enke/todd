@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -50,7 +51,7 @@ func TestUncommittedStartCleanPanicUnseen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
+		got := Check(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
 		says := step.After
 		if step.Says != "" {
 			says = step.Says

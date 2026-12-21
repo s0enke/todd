@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -39,7 +40,7 @@ func TestCommittedContentNeedsAnEligibleFile(t *testing.T) {
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 			conf.Deadline = tc.deadline
 
-			got := Check(git.Adapter{}, toy.Toy{}, conf, root, tc.file, calc)
+			got := Check(base.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, calc)
 
 			if got.Verdict != "deny" {
 				t.Errorf("got %s %q (reason %q), want a deny", got.Verdict, got.Cause, got.Reason)

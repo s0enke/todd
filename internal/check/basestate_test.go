@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -50,7 +51,7 @@ func TestBaseState(t *testing.T) {
 		cfg := runner.LoadConfig()
 		cfg.Base, cfg.TestTimeout = "HEAD", 10*time.Second
 
-		if got := baseState(git.Adapter{}, buggyBase{}, cfg, root); got.Result != c.want {
+		if got := baseState(base.Kept, git.Adapter{}, buggyBase{}, cfg, root); got.Result != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got.Result, c.want)
 		}
 	}

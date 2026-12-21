@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -28,7 +29,7 @@ func TestCheckpointCorpusBashEnd(t *testing.T) {
 			dir, fx := scenarioRepo(t, "toy", id, sc)
 			replayCalls(t, dir, sc, fx, len(sc.Steps))
 
-			got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
+			got := check.CheckTree(base.Kept, gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
 			if got.Verdict != "allow" {
 				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
 			}

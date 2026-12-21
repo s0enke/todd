@@ -47,7 +47,7 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 			files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{tc.failing: false}}
 
-			v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
+			v, ok := brokenSinceSkipBase(base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 			if ok != tc.broken || ok && v.Cause != "breaks-passing-test" {
 				t.Errorf("got %+v, %v; want broken %v", v, ok, tc.broken)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -19,7 +20,7 @@ import (
 // the test timeout is amber, and affected tests that are all gone run
 // every test. It has each unit's result of the coverage run (#1000): a
 // deny names the tests that failed, a removal the tests it broke.
-func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
+func AfterGreen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
@@ -33,7 +34,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	// Those that pass plainly at the base count (#1514); a problem there is
 	// the check's problem.
 	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
-		m, _ := base.Map(base.Kept, root) // none: every failure counts
+		m, _ := base.Map(kept, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, files), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var dirtyRan map[lang.UnitID]bool
@@ -47,7 +48,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
-	units := affectedUnits(vcs, l, c, root, shadow)
+	units := affectedUnits(kept, vcs, l, c, root, shadow)
 	_, ran, timedOut, failed := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
 	switch {
 	case timedOut:

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -50,7 +51,7 @@ func TestDetectedInReadsTestIDsOncePerPackage(t *testing.T) {
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 			}
 
-			if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
+			if _, _, problem := DetectedIn(base.Kept, git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
 				t.Fatal(problem)
 			}
 

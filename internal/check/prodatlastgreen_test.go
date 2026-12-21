@@ -55,7 +55,7 @@ func TestCheckTestSetsProdAtLastGreen(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken)
 			conf := runner.LoadConfig()
 
-			got := checkTest(git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
+			got := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
 
 			if got.Verdict != "deny" || got.Cause != tc.cause {
 				t.Errorf("got %s %q (reason %q), want deny %s", got.Verdict, got.Cause, got.Reason, tc.cause)

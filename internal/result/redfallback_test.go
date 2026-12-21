@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -24,14 +25,14 @@ func TestRedEditCoverageRunFallsBack(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if s, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(base.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %v %q", s.Result, problem)
 			}
 			if err := os.Remove(log); err != nil {
 				t.Fatal(err)
 			}
 
-			s, problem := State(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, units: c.units, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
+			s, problem := State(base.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, units: c.units, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
 
 			want := []string{"dirty", "map", "units"}
 			if got := runs(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, want) {

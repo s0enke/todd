@@ -27,7 +27,7 @@ func TestProductionRefactorJudgesTestsChangedSinceTheLastGreen(t *testing.T) {
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %s", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)
@@ -38,7 +38,7 @@ func TestProductionRefactorJudgesTestsChangedSinceTheLastGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests) // git checkout HEAD -- calc_test.toy
 	green, _ := base.Load(root)
 
-	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(add, "$1 + $2", "$2 + $1", 1)+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(add, "$1 + $2", "$2 + $1", 1)+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc_test.toy") {
 		t.Errorf("got %s %q (reason %q), want deny test-weakened naming calc_test.toy", got.Verdict, got.Cause, got.Reason)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -17,12 +18,12 @@ import (
 // package may import it now). Otherwise l, and without a run if the map
 // does not mark it. ponytail: a package production in the map that only
 // tests build against now stays production until the next green saves it.
-func classified(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) lang.Language {
+func classified(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) lang.Language {
 	t, ok := l.(lang.TestPackager)
 	if !ok || l.Classify(file) != lang.Production {
 		return l
 	}
-	if m, ok := base.Map(base.Kept, root); !ok || !slices.Contains(m.TestPackages, filepath.Dir(file)) {
+	if m, ok := base.Map(kept, root); !ok || !slices.Contains(m.TestPackages, filepath.Dir(file)) {
 		return l
 	}
 	shadow, problem := runner.ShadowWith(vcs, root, map[string]string{file: content}, runner.VendorOf(l)...)

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
@@ -160,7 +161,7 @@ func TestCheckpointCorpus(t *testing.T) {
 				ch := fx.Steps[i]
 				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
 
-				got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
+				got := check.CheckTree(base.Kept, gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
 				if got.Verdict != "deny" || got.Cause != want {
 					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, want, got.Reason)
 				}
@@ -178,7 +179,7 @@ func TestCheckpointCorpus(t *testing.T) {
 			dir, fx := scenarioRepo(t, "toy", id, sc)
 			replay(t, dir, sc, fx, len(sc.Steps))
 
-			got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
+			got := check.CheckTree(base.Kept, gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
 			if got.Verdict != "allow" {
 				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
 			}
@@ -247,7 +248,7 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		content := applyChange(t, dir, ch)
 		before := snapshot(t, dir)
 
-		got := check.Check(gitAdapter, l, runner.LoadConfig(), dir, ch.File, content)
+		got := check.Check(base.Kept, gitAdapter, l, runner.LoadConfig(), dir, ch.File, content)
 		if after := snapshot(t, dir); !maps.Equal(before, after) {
 			t.Errorf("step %d (%s): todd check changed the tree", i+1, step.Does)
 		}
@@ -305,7 +306,7 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 		write(t, filepath.Join(dir, c.File), made[c.File])
 	}
 
-	got := check.JudgeBash(gitAdapter, l, runner.LoadConfig(), s, "step")
+	got := check.JudgeBash(base.Kept, gitAdapter, l, runner.LoadConfig(), s, "step")
 	verdict := "allow"
 	if got.Reason != "" {
 		verdict = "deny"

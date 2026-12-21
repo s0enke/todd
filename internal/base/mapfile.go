@@ -23,14 +23,14 @@ import (
 // beside it the kept coverage map nearest that tree (the gate's run built
 // it; a later run may have mapped the last green's tree, #1579) with the
 // deps of that tree (Q66, #559). It returns v.
-func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+func Recorded(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(vcs, l, root, file, content, v, true) {
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := Kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
+	if m, ok := kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = Kept.SaveLastGreen(root, m) // not saved: HEAD's map, or every test
+		_ = kept.SaveLastGreen(root, m) // not saved: HEAD's map, or every test
 	}
 	return v
 }
@@ -73,7 +73,7 @@ func nextTree(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Ver
 // since is not in that tree, one whose content no source gives stays as
 // on disk (roborev 1825, 2077), and a directory new since, or a link to
 // one, stays in the copy as on disk (roborev 2086, 2092, 2098). It returns the run's problem; the map then stays.
-func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
+func LastGreenMapped(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
 	since := For(vcs, l, root, c)
 	files := map[string]string{}
 	for _, f := range since.ChangedBy(vcs, root) {
@@ -87,9 +87,9 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 	if _, _, problem := runner.CoverageMap(vcs, l, c, root, files); problem != "" {
 		return problem
 	}
-	m, _ := Kept.Latest(root) // the run saved it: of the last green's tree
+	m, _ := kept.Latest(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
-	_ = Kept.SaveLastGreen(root, m) // not saved: the map stays behind
+	_ = kept.SaveLastGreen(root, m) // not saved: the map stays behind
 	return ""
 }
 
@@ -105,11 +105,11 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 // A run with a problem or a failed unit leaves the step a test edit
 // (TestEdited), as does a step that is no allowed green end, which runs
 // nothing.
-func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict, cov lang.CoverageMap, changed map[string]string) judge.Verdict {
+func RemovalEndedRun(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict, cov lang.CoverageMap, changed map[string]string) judge.Verdict {
 	if v.Verdict != "allow" || v.After != lang.Green.String() {
 		return TestEdited(vcs, l, root, file, content, v)
 	}
-	m, _ := Map(Kept, root)
+	m, _ := Map(kept, root)
 	var read []lang.Unit
 	for _, u := range m.Map.Units {
 		if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { _, ok := changed[b.File]; return ok }) {
@@ -155,7 +155,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	m.Map = covermap.Merge(covermap.Forget(cov, read), lang.CoverageMap{Unseen: cov.Unseen, Packages: cov.Packages, Units: ran}) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
-	_ = Kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
+	_ = kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
 	return v
 }
 

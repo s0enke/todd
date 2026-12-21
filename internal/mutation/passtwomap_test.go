@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -99,7 +100,7 @@ func TestPassTwoTakesUndetectedFromTheMap(t *testing.T) {
 				t.Helper()
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 				cov := lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}
-				if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, files, []lang.Mutant{m}, cov); problem != "" {
+				if _, _, problem := DetectedIn(base.Kept, git.Adapter{}, k, c, root, files, []lang.Mutant{m}, cov); problem != "" {
 					t.Fatal(problem)
 				}
 			}

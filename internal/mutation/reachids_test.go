@@ -4,6 +4,7 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -32,7 +33,7 @@ func TestPackageTestIDsByReach(t *testing.T) {
 	var srcs map[string]string
 	r := reached{srcs: &srcs}
 
-	ids, ok := packageTestIDs(r, r, root, ".", map[string]string{"calc_test.toy": edited})
+	ids, ok := packageTestIDs(base.Kept, r, r, root, ".", map[string]string{"calc_test.toy": edited})
 
 	if want := map[string]string{"test_add": "reached"}; !ok || !maps.Equal(ids, want) {
 		t.Errorf("ids %v, ok %v; want %v, ok", ids, ok, want)

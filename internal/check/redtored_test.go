@@ -3,6 +3,7 @@ package check
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -19,7 +20,7 @@ func TestProdEditRedToRedAllowed(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n",
 	})
 
-	got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if got.Verdict != "allow" || got.Cause != "red" {
 		t.Errorf("got %+v, want allow red", got)

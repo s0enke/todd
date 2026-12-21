@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -40,7 +41,7 @@ func TestTestOnlyCheckpointJudgesADeletedTestFile(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != tc.verdict || (tc.cause != "" && got.Cause != tc.cause) {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

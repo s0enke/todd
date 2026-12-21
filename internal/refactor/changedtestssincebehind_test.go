@@ -42,7 +42,7 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(base.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -59,7 +59,7 @@ func TestChangedTestsSinceMapsNothingWithAMapInStep(t *testing.T) {
 	root := sinceRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(base.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -82,7 +82,7 @@ func TestChangedTestsSinceDeniesAMapRunsProblem(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(git.Adapter{}, unmappable{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(base.Kept, git.Adapter{}, unmappable{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") {
 		t.Errorf("got %+v, want todd-error naming the coverage map run", got)

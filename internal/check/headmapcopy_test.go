@@ -29,7 +29,7 @@ func TestHeadMapNeedsNoWorktree(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 
-	headMap(git.Adapter{}, toy.Toy{}, c, root)
+	headMap(base.Kept, git.Adapter{}, toy.Toy{}, c, root)
 
 	head, ok := base.Kept.Head(root)
 	sum := sha256.Sum256([]byte(calc))

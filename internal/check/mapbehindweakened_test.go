@@ -25,7 +25,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)
@@ -42,7 +42,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_sub() {\n\t:\n}\n")
 
-	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo 0\n}\n")
+	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo 0\n}\n")
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (reason %q), want deny test-weakened", got.Verdict, got.Cause, got.Reason)

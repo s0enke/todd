@@ -44,7 +44,7 @@ func TestLastGreenMappedKeepsAFileADirectoryReplaced(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "data.txt", "f"), "f\n")
 
-	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat data.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(Kept, git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat data.txt || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(Kept, root)
 	if problem == "" && !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"d\n"}}) {
@@ -63,7 +63,7 @@ func TestLastGreenMappedKeepsADirectorySymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(Kept, git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(Kept, root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"f\n"}}) {

@@ -77,7 +77,7 @@ func TestRecorded(t *testing.T) {
 				}
 			}
 
-			v := Recorded(git.Adapter{}, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
+			v := Recorded(Kept, git.Adapter{}, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
 
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})

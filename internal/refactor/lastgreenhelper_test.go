@@ -55,7 +55,7 @@ func TestLastGreenDeletedTestFileReachesHelperUsers(t *testing.T) {
 		return selectionRun{mutation.NewSelection(toy.Toy{}, cfg, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, cfg, root, "a_test.toy", a, none)
+	got := lastGreenRunBy(base.Kept, git.Adapter{}, toy.Toy{}, cfg, root, "a_test.toy", a, none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want todd-error naming round.toy", got)

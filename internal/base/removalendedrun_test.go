@@ -87,7 +87,7 @@ func noStanding([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil
 func TestRemovalEndedRunListsTheNewCode(t *testing.T) {
 	root, _, moved := feeStarted(t)
 
-	RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	saved, _ := feeEnded(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 5))\n}\n")
@@ -119,7 +119,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
 	sum := sha256.Sum256([]byte(feeRemoved))
@@ -167,7 +167,7 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			root, last, moved := feeStarted(t)
 			was, _ := Load(root)
 
-			got := RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
+			got := RemovalEndedRun(Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
 			saved, _ := Kept.LastGreen(root)

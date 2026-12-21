@@ -24,7 +24,7 @@ func TestProductionEditAfterAStrengthenedTestIsAllowed(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": add + "sub() {\n\techo 0\n}\n", "calc_test.toy": tests + "}\n"})
 	c := runner.LoadConfig()
 	strengthened := tests + "\t[ \"$(sub 3 2)\" = 1 ] || { echo \"want 1\"; return 1; }\n}\n"
-	if got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", strengthened); got.Verdict != "allow" {
+	if got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", strengthened); got.Verdict != "allow" {
 		t.Fatalf("the added check: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strengthened)
@@ -33,7 +33,7 @@ func TestProductionEditAfterAStrengthenedTestIsAllowed(t *testing.T) {
 		t.Fatalf("calc_test.toy is the last green's, want it changed since")
 	}
 
-	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)

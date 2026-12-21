@@ -39,7 +39,7 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 	c := config().LogTo(log)
 	c.T0 = true
 
-	s, problem := State(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
+	s, problem := State(base.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_zero passes again without test_add", s.Result, problem, s.Units)

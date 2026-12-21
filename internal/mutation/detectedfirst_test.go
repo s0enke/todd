@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -54,7 +55,7 @@ func TestPassTwoRecordsSurvivorsAfterADetectedMutant(t *testing.T) {
 	pass := func(files map[string]string, mutants ...lang.Mutant) {
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, files, mutants, cov); problem != "" {
+		if _, _, problem := DetectedIn(base.Kept, git.Adapter{}, k, c, root, files, mutants, cov); problem != "" {
 			t.Fatal(problem)
 		}
 	}

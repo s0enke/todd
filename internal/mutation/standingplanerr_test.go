@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -25,7 +26,7 @@ func TestDetectedInWithoutStandingAnswer(t *testing.T) {
 	m := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	k := cannotStand{standsFor{log: filepath.Join(t.TempDir(), "asked.log")}}
 
-	left, _, problem := DetectedIn(git.Adapter{}, k, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m}, lang.CoverageMap{})
+	left, _, problem := DetectedIn(base.Kept, git.Adapter{}, k, runner.LoadConfig(), root, map[string]string{}, []lang.Mutant{m}, lang.CoverageMap{})
 
 	if problem == "" {
 		t.Errorf("survivors %v, no problem; want one", left)

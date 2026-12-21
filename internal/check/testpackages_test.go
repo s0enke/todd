@@ -95,7 +95,7 @@ func TestClassifiedConfirmsTestPackagesOnTheEditedTree(t *testing.T) {
 				l = toy.Toy{}
 			}
 
-			got := classified(git.Adapter{}, l, runner.LoadConfig(), root, tc.file, "seed() {\n\techo 1\n}\n").Classify(tc.file)
+			got := classified(base.Kept, git.Adapter{}, l, runner.LoadConfig(), root, tc.file, "seed() {\n\techo 1\n}\n").Classify(tc.file)
 
 			b, _ := os.ReadFile(log)
 			if runs := strings.Count(string(b), "deps"); got != tc.want || runs != tc.runs {

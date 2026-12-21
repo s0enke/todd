@@ -51,7 +51,7 @@ func TestUnchangedSinceAsksOnlyEditedTests(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "keep.toy"), "keep() {\n\techo kept\n}\n")
 
-	got := unchangedSince(git.Adapter{}, idleOnly{}, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n")
+	got := unchangedSince(base.Kept, git.Adapter{}, idleOnly{}, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow: the edited test_idle detected nothing at the last green", got)

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -14,7 +15,7 @@ import (
 func redTree(t *testing.T) (root, log string) {
 	t.Helper()
 	root, log = toyProject(t)
-	if s, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+	if s, problem := BeforeOf(base.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 		t.Fatalf("before: %v %q", s.Result, problem)
 	}
 	if err := os.Remove(log); err != nil {
@@ -28,7 +29,7 @@ func redTree(t *testing.T) (root, log string) {
 func TestRedEditGreenInOneRun(t *testing.T) {
 	root, log := redTree(t)
 
-	s, problem := State(git.Adapter{}, toyCanned{dirty: toyNone, all: toyRed, units: toyRed, cov: toyCovMap, log: log}, config(), root, map[string]string{"calc.toy": toySwap}, true)
+	s, problem := State(base.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyRed, units: toyRed, cov: toyCovMap, log: log}, config(), root, map[string]string{"calc.toy": toySwap}, true)
 
 	if got := runs(t, log); problem != "" || s.Result != lang.Green || !s.Units[lang.UnitID{".", "test_add"}] || !slices.Equal(got, []string{"dirty", "map"}) {
 		t.Errorf("got %v %q, units %v, runs %v; want green, test_add passed, runs [dirty map]", s.Result, problem, s.Units, got)
@@ -53,7 +54,7 @@ func TestRedEditCoverageRunNamesTheAffected(t *testing.T) {
 	root, log := redTree(t)
 	var seen []lang.Unit
 
-	_, _ = State(git.Adapter{}, coverageAsked{toyCanned{dirty: toyNone, all: toyRed, units: toyRed, cov: toyCovMap, log: log}, &seen}, config(), root, map[string]string{"calc.toy": toySwap}, true)
+	_, _ = State(base.Kept, git.Adapter{}, coverageAsked{toyCanned{dirty: toyNone, all: toyRed, units: toyRed, cov: toyCovMap, log: log}, &seen}, config(), root, map[string]string{"calc.toy": toySwap}, true)
 
 	if !slices.ContainsFunc(seen, func(u lang.Unit) bool { return u.Test == "test_add" }) {
 		t.Errorf("the coverage run named %v, want test_add", seen)
@@ -66,7 +67,7 @@ func TestRedEditCoverageRunNamesTheAffected(t *testing.T) {
 func TestRedEditBuildFailureRunsPlain(t *testing.T) {
 	root, log := redTree(t)
 
-	s, problem := State(git.Adapter{}, toyCanned{dirty: toyBroken, all: toyRed, units: toyRed, cov: toyCovMap, log: log}, config(), root, map[string]string{"calc.toy": toyBroke}, true)
+	s, problem := State(base.Kept, git.Adapter{}, toyCanned{dirty: toyBroken, all: toyRed, units: toyRed, cov: toyCovMap, log: log}, config(), root, map[string]string{"calc.toy": toyBroke}, true)
 
 	if got := runs(t, log); problem != "" || s.Result != lang.Amber || s.Cause != "compile-error" || !slices.Equal(got, []string{"dirty", "all"}) {
 		t.Errorf("got %v %q %q, runs %v; want amber compile-error, runs [dirty all]", s.Result, s.Cause, problem, got)

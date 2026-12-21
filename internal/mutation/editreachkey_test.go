@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
@@ -58,7 +59,7 @@ func editReachKeyHits(t *testing.T, file string) []string {
 	check := func(content string) {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
-		if _, problem := PassOneMappedBy(git.Adapter{}, targets, k, NewSelection(k, c, root, facts), c, root, map[string]string{file: content}, func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(base.Kept, git.Adapter{}, targets, k, NewSelection(k, c, root, facts), c, root, map[string]string{file: content}, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 	}

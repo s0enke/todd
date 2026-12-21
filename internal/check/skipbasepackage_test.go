@@ -29,7 +29,7 @@ func TestSkipBaseNamesThePassingTestsOfAFailingPackage(t *testing.T) {
 	files := map[string]string{"calc.toy": "add() {\n\tif true\n}\n"}
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", ""}: false}}
 
-	v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
+	v, ok := brokenSinceSkipBase(base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 	if !ok || v.Cause != "breaks-passing-test" || !strings.HasPrefix(v.Reason, "test_add passed before") {
 		t.Errorf("got %+v, %v; want test_add alone broken", v, ok)

@@ -22,7 +22,7 @@ func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := StateThen(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
+	s, problem := StateThen(base.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
 		if err := base.Kept.SaveHead(root, head); err != nil {
 			t.Fatal(err)
 		}

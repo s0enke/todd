@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -39,7 +40,7 @@ func TestTransitionRerunsBefore(t *testing.T) {
 				root = filepath.Join(t.TempDir(), "gone")
 			}
 
-			o := transition(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, lang.Test, judge.State{}, after)
+			o := transition(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, lang.Test, judge.State{}, after)
 
 			if o.Next != judge.Final || o.Verdict.Cause != tc.cause {
 				t.Errorf("got %v, want a final %s", o, tc.cause)

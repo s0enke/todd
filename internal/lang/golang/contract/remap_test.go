@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/added"
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -42,7 +43,7 @@ func TestSecondAddTakesPassOneFromTheMap(t *testing.T) {
 	add := func(content string) {
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: root}
-		if _, problem := added.Of(git.Adapter{}, golang.Go{}, c, root, "e2e/e2e_test.go", content); problem != "" {
+		if _, problem := added.Of(base.Kept, git.Adapter{}, golang.Go{}, c, root, "e2e/e2e_test.go", content); problem != "" {
 			t.Fatal(problem)
 		}
 	}

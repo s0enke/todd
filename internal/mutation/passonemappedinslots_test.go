@@ -6,6 +6,7 @@ import (
 
 	"golang.org/x/sync/semaphore"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -37,7 +38,7 @@ func TestPassOneMappedInWaitsForASlot(t *testing.T) {
 		}
 		done := make(chan []lang.Mutant)
 		go func() {
-			left, _ := passOneMappedIn(git.Adapter{}, map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, runner.Config{}, root, nil, r)
+			left, _ := passOneMappedIn(base.Kept, git.Adapter{}, map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, runner.Config{}, root, nil, r)
 			done <- left
 		}()
 

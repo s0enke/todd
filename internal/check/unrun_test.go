@@ -3,6 +3,7 @@ package check
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -32,7 +33,7 @@ func TestUnrunChangedStatementDenied(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, c.head)
 
-			got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", c.edit)
+			got := Check(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", c.edit)
 
 			if got != c.verdict {
 				t.Errorf("got %+v, want %+v", got, c.verdict)

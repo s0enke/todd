@@ -93,7 +93,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			before := judge.State{Result: lang.Red}
 			after := judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}}
 
-			o := transition(git.Adapter{}, k, c, root, lang.Production, before, after)
+			o := transition(base.Kept, git.Adapter{}, k, c, root, lang.Production, before, after)
 
 			ran := ranLines(t, k.ran)
 			reached, fallback := firstPassLogged(t, c.Metrics)

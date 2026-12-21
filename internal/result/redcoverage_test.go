@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -34,7 +35,7 @@ func TestRedEditOneCoverageRun(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			if c.withMap {
-				if s, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+				if s, problem := BeforeOf(base.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 					t.Fatalf("before: %v %q", s.Result, problem)
 				}
 				if err := os.Remove(log); err != nil {
@@ -42,7 +43,7 @@ func TestRedEditOneCoverageRun(t *testing.T) {
 				}
 			}
 
-			s, problem := State(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, units: toyRed, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
+			s, problem := State(base.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, units: toyRed, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
 
 			if got := runs(t, log); problem != "" || s.Result != c.result || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q, runs %v; want %v, runs %v", s.Result, problem, got, c.result, c.runs)

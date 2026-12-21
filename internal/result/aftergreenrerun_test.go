@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -22,7 +23,7 @@ func TestAfterGreenRerunsFailedUnitPlainly(t *testing.T) {
 		log:   log,
 	}
 
-	s, problem := AfterGreen(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(base.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
 
 	got := runs(t, log)
 	if problem != "" || s.Result != lang.Green || !slices.Contains(got, "units") || slices.Contains(got, "all") {

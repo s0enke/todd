@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -44,7 +45,7 @@ func TestPassOneMappedByChosenTestsAskNoListing(t *testing.T) {
 				problem = "panic: " + r.(string)
 			}
 		}()
-		left, problem = PassOneMappedBy(git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+		left, problem = PassOneMappedBy(base.Kept, git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 	}()
 
 	if lines := lineNumbers(left); problem != "" || !slices.Equal(lines, nil) {

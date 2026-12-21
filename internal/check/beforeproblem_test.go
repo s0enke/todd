@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -36,11 +37,11 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 		return strings.Count(string(b), "\n")
 	}
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	_, problem := result.BeforeOf(git.Adapter{}, toy.Toy{}, c, root, nil)
+	_, problem := result.BeforeOf(base.Kept, git.Adapter{}, toy.Toy{}, c, root, nil)
 	before := runs()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 
-	got := checkEdit(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := checkEdit(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if want := judge.Denied("todd-error", problem); got != want || problem == "" || runs() != before {
 		t.Errorf("got %+v after its runs, want %+v after Before's %d", got, want, before)
