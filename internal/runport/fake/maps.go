@@ -2,16 +2,16 @@
 package fake
 
 import (
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // Maps answers each question with A and keeps the questions.
 type Maps struct {
-	A     runport.MapA
-	Asked []runport.MapQ
+	A     testrun.MapA
+	Asked []testrun.MapQ
 }
 
-func (m *Maps) Map(q runport.MapQ) runport.MapA {
+func (m *Maps) Map(q testrun.MapQ) testrun.MapA {
 	m.Asked = append(m.Asked, q)
 	return m.A
 }

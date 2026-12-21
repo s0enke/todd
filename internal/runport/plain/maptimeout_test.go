@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // A coverage map run killed at its limit is a problem, also when what it
@@ -22,7 +22,7 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 
 	cp := &Copies{VCS: git.Adapter{}, L: emptyOnTimeout{}}
 	defer cp.Remove()
-	a := PlainMaps{L: emptyOnTimeout{}, C: c, Copies: cp}.Map(runport.MapQ{Tree: runport.Tree{Root: root}})
+	a := PlainMaps{L: emptyOnTimeout{}, C: c, Copies: cp}.Map(testrun.MapQ{Tree: testrun.Tree{Root: root}})
 	timedOut, problem := a.TimedOut, a.Problem
 	if !timedOut || problem == "" {
 		t.Errorf("timed out %v, problem %q; want a timeout and a problem", timedOut, problem)

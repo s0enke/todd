@@ -3,7 +3,7 @@ package cached
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/runport/fake"
 )
 
@@ -11,16 +11,16 @@ import (
 // root finds the first one's map and asks its inner adapter nothing.
 func TestMapsKeepsItsMapsInFiles(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	q := runport.MapQ{Tree: runport.Tree{Root: t.TempDir()}}
+	q := testrun.MapQ{Tree: testrun.Tree{Root: t.TempDir()}}
 	over := func(inner *fake.Maps) Maps {
 		return Maps{
 			Inner: inner,
 			Kept:  Files{},
-			Scan:  func(runport.Tree) (Scanned, string) { return Scanned{Now: calc}, "" },
+			Scan:  func(testrun.Tree) (Scanned, string) { return Scanned{Now: calc}, "" },
 			Log:   func(string, ...any) {},
 		}
 	}
-	first := &fake.Maps{A: runport.MapA{Map: both, Ran: both.Units}}
+	first := &fake.Maps{A: testrun.MapA{Map: both, Ran: both.Units}}
 	if a := over(first).Map(q); a.Problem != "" || len(first.Asked) != 1 {
 		t.Fatalf("problem = %q, asked = %v", a.Problem, first.Asked)
 	}

@@ -3,7 +3,7 @@ package runwire
 import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/runport/plain"
 	"github.com/s0enke/todd/internal/staleness"
@@ -12,7 +12,7 @@ import (
 
 // Maps is the coverage map port as todd wires it (#1597): the caching
 // adapter over the one that stores each run's passes over the plain run.
-func Maps(vcs vcs.VCS, l lang.Language, c runner.Config) runport.Maps {
+func Maps(vcs vcs.VCS, l lang.Language, c runner.Config) testrun.Maps {
 	return wiredMaps{vcs, l, c}
 }
 
@@ -22,13 +22,13 @@ type wiredMaps struct {
 	c   runner.Config
 }
 
-func (w wiredMaps) Map(q runport.MapQ) runport.MapA {
+func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
 	cp := &plain.Copies{VCS: w.vcs, L: w.l}
 	defer cp.Remove()
 	return cached.Maps{
 		Inner: plain.PassesStored{Inner: plain.PlainMaps{L: w.l, C: w.c, Copies: cp}, VCS: w.vcs, C: w.c},
 		Kept:  cached.Files{},
-		Scan: func(t runport.Tree) (cached.Scanned, string) {
+		Scan: func(t testrun.Tree) (cached.Scanned, string) {
 			dir, problem := cp.Of(t)
 			if problem != "" {
 				return cached.Scanned{}, problem
@@ -45,4 +45,4 @@ func (w wiredMaps) Map(q runport.MapQ) runport.MapA {
 }
 
 // Kept is the port to the kept maps as todd wires it (#1597): in files.
-func Kept() runport.KeptMaps { return cached.Files{} }
+func Kept() testrun.KeptMaps { return cached.Files{} }

@@ -1,6 +1,6 @@
 // Package runport holds the ports the core asks its runs through (#1592).
 // An adapter implements a port; the core knows the port only.
-package runport
+package testrun
 
 import "github.com/s0enke/todd/internal/lang"
 

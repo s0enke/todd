@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -18,7 +18,7 @@ import (
 // package may import it now). Otherwise l, and without a run if the map
 // does not mark it. ponytail: a package production in the map that only
 // tests build against now stays production until the next green saves it.
-func classified(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) lang.Language {
+func classified(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) lang.Language {
 	t, ok := l.(lang.TestPackager)
 	if !ok || l.Classify(file) != lang.Production {
 		return l

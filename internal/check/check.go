@@ -17,7 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -26,7 +26,7 @@ import (
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
 // timeout lets the edit through unjudged (#82). A deny of the file's
 // content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
-func Check(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
+func Check(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
@@ -80,7 +80,7 @@ func committedOr(l lang.Language, v judge.Verdict, root, file, content string) j
 // CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
 // (git write-tree), against base (#280): in a git worktree of base that holds
 // tree's files. The project at root is never changed.
-func CheckTreeOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
+func CheckTreeOf(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
 	dir, done, problem := worktree(root, base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -94,9 +94,9 @@ func CheckTreeOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l
 	}
 	copyIgnored(vcs, l, root, dir)
 	// The map of HEAD is the project's, not the worktree's: built once.
-	runport.CopyHead(kept, root, dir)
+	testrun.CopyHead(kept, root, dir)
 	v := CheckTree(mapsfor, kept, vcs, l, runner.WithRoot(c, root), dir, "HEAD")
-	runport.CopyHead(kept, dir, root)
+	testrun.CopyHead(kept, dir, root)
 	return v
 }
 
@@ -104,7 +104,7 @@ func CheckTreeOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
-func testsSinceBase(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
+func testsSinceBase(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, _ := cycle.Rev(c.Base).Listed(vcs, root) // unlisted: baseCopy says so
 	for _, f := range names {
@@ -122,7 +122,7 @@ func testsSinceBase(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS
 	defer done()
 	// The map of the base is the one headMap built of it (#562): the
 	// latest map of the base's copy, so its tests do not map it again.
-	runport.HeadAsLatest(kept, root, base)
+	testrun.HeadAsLatest(kept, root, base)
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		if verdict = checkTest(mapsfor, kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
@@ -187,7 +187,7 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 // in a copy of HEAD with no git (#562), as on a clean tree. A problem leaves it out:
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
-func headMap(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
+func headMap(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	if _, ok := kept.Head(root); ok {
 		return
 	}
@@ -199,7 +199,7 @@ func headMap(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Confi
 	}
 	defer done()
 	_, _ = result.HeadMap(kept, vcs, l, c, base)
-	runport.CopyHead(kept, base, root)
+	testrun.CopyHead(kept, base, root)
 }
 
 // copyIgnored copies the files git ignores in root to dst, all but l's
@@ -218,7 +218,7 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
 // checks after it report it. ponytail: a new production file is emptied, not
 // removed; an empty file that builds reads as absent, one that does not is
 // red, as a test of missing code is.
-func baseGreen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
+func baseGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production) {
 		show := exec.Command("git", "show", c.Base+":./"+filepath.ToSlash(f)) // from root, not the repo's top
@@ -234,7 +234,7 @@ func baseGreen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	files := map[string]string{file: content}
 	var after judge.State

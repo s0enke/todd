@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/runport/fake"
 )
 
@@ -12,7 +12,7 @@ import (
 // here, and no tool runs.
 func TestPassingNowKeepsOnlyThePassingUnits(t *testing.T) {
 	green, red := lang.Unit{Test: "TestGreen"}, lang.Unit{Test: "TestRed", Failed: true}
-	maps := &fake.Maps{A: runport.MapA{Map: lang.CoverageMap{Units: []lang.Unit{green, red}}}}
+	maps := &fake.Maps{A: testrun.MapA{Map: lang.CoverageMap{Units: []lang.Unit{green, red}}}}
 
 	now := passingNow(maps, "/root", map[string]string{"a.go": "package a"})
 
@@ -28,7 +28,7 @@ func TestPassingNowKeepsOnlyThePassingUnits(t *testing.T) {
 }
 
 func TestPassingNowWithoutAMapHasNoUnit(t *testing.T) {
-	maps := &fake.Maps{A: runport.MapA{Problem: "no map"}}
+	maps := &fake.Maps{A: testrun.MapA{Problem: "no map"}}
 
 	if now := passingNow(maps, "/root", nil); len(now.Units) != 0 {
 		t.Errorf("units = %v, want none", now.Units)

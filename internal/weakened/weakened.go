@@ -17,7 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
@@ -38,7 +38,7 @@ func Of(l lang.Language, c runner.Config, root, file, content string, after judg
 // repeats the catch of (Q89, #549). Only the code the changed tests ran before
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
 // line.
-func OfLost(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
+func OfLost(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
 	now, changed, helpers, maybe := maybeChanged(root, file, l, content, after)
 	if !maybe {
 		return nil, nil, nil, ""
@@ -197,7 +197,7 @@ func coveringRuns(mapsfor base.MapsBuilder, vcs vcs.VCS, file string, content st
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
-		cov, problem = runport.UnitsMap(mapsfor(vcs, l, c), root, files)
+		cov, problem = testrun.UnitsMap(mapsfor(vcs, l, c), root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
 	lines := make([]lang.Line, len(candidates))                                                       // before the runs: parses are not safe for parallel use

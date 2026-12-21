@@ -5,7 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -13,20 +13,20 @@ import (
 // tree it asks Inner only for the units the nearest kept map is stale
 // for, merges the answer in and saves the result as the latest map.
 type Maps struct {
-	Inner runport.Maps
+	Inner testrun.Maps
 	Kept  Store
-	Scan  func(runport.Tree) (Scanned, string)
+	Scan  func(testrun.Tree) (Scanned, string)
 	Log   func(msg string, args ...any)
 }
 
-func (c Maps) Map(q runport.MapQ) runport.MapA {
+func (c Maps) Map(q testrun.MapQ) testrun.MapA {
 	if q.Only != nil {
 		return c.Inner.Map(q) // some units' coverage: no map of the tree, none kept
 	}
 	start := time.Now()
 	s, problem := c.Scan(q.Tree)
 	if problem != "" {
-		return runport.MapA{Problem: problem}
+		return testrun.MapA{Problem: problem}
 	}
 	now, all := s.Now, q.All
 	kept, _ := c.Kept.Nearest(q.Root, now)      // none yet: StaleThrough says every unit
@@ -46,7 +46,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 	if !all && len(only) == 0 {
 		m := staleness.Moved(kept.Map, kept.Tree, now)
 		_ = c.Kept.Save(q.Root, covermap.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
-		return runport.MapA{Map: m}
+		return testrun.MapA{Map: m}
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
 	// stale units, how many ran and how many the map holds, from todd's own
@@ -56,10 +56,10 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 	if all {
 		only, kind = nil, "full"
 	}
-	a := c.Inner.Map(runport.MapQ{Tree: q.Tree, Only: only})
+	a := c.Inner.Map(testrun.MapQ{Tree: q.Tree, Only: only})
 	if a.Problem != "" {
 		c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
-		return runport.MapA{TimedOut: a.TimedOut, Problem: a.Problem}
+		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem}
 	}
 	cov := a.Map
 	if only != nil {
@@ -73,7 +73,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 	}
 	_ = c.Kept.Save(q.Root, covermap.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
-	return runport.MapA{Map: cov, Ran: a.Ran}
+	return testrun.MapA{Map: cov, Ran: a.Ran}
 }
 
 // Scanned is a tree as the map rules read it: its scan, a copy of it to

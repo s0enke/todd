@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -19,7 +19,7 @@ import (
 // skipped its affected run writes it, unless there is one; an allowed step
 // that ran them is denied for a test broken since the skip base, or drops it
 // (#606, Q119).
-func sinceSkipBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
+func sinceSkipBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
 	if skipped {
 		if err := base.Skipped(vcs, l, root); err != nil {
 			return judge.Denied("todd-error", "todd could not write the skip base, the tree before this step ("+err.Error()+")")
@@ -41,7 +41,7 @@ func sinceSkipBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 // skip base and whose test is unchanged since was broken by the edits since.
 // The units with no stored result at the skip base (Q88) run in its tree. ok
 // is false when none broke.
-func brokenSinceSkipBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
+func brokenSinceSkipBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
 	sb, ok := base.SkipBase(root)
 	if !ok {
 		return v, false

@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/weakened"
@@ -22,7 +22,7 @@ import (
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
-func checkTest(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkTest(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	if r, ok := base.Load(root); ok && r.Restored(vcs, root, file, content) {
 		return judge.Allow("code-unchanged") // the last green again: nothing to judge (#957)
 	}
@@ -76,7 +76,7 @@ func checkTest(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l l
 // test files changed since the last green are judged when v moves the
 // last green (#1579). Their deny stands in its place, and the last green
 // stays.
-func testEdited(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+func testEdited(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if base.TestEditMoves(vcs, l, root, file, content, v) {
 		if w := refactor.ChangedTestsSince(mapsfor, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
@@ -99,7 +99,7 @@ func upstreamMoved(c runner.Config, root string, r base.Record) []string {
 // inside the tests the removal since the last green broke (#1001): the
 // production files changed since then and the last green's map tell
 // which.
-func endsRemoval(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
+func endsRemoval(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
 	since := base.For(vcs, l, root, c) // the last green (Q86), else T0 (#560)
 	ran, _ := removedSince(kept, l, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 	broken := map[string]bool{}
@@ -113,7 +113,7 @@ func endsRemoval(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.C
 // removedSince is ranRemoved for the production files now (path ->
 // content) changed since the last green since: the units that ran a line
 // the removal since then deleted, if all of it deletes (#1003).
-func removedSince(kept runport.KeptMaps, l lang.Language, root string, since cycle.Base, now map[string]string) (map[lang.UnitID]bool, bool) {
+func removedSince(kept testrun.KeptMaps, l lang.Language, root string, since cycle.Base, now map[string]string) (map[lang.UnitID]bool, bool) {
 	was := map[string]string{}
 	for f := range now {
 		b, _ := since.File(root, f) // a new file: none

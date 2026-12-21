@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -46,7 +46,7 @@ func Covered(mapsfor base.MapsBuilder, vcs vcs.VCS, l lang.Language, c runner.Co
 		}
 	}
 	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
-		cov, problem := runport.UnitsMap(mapsfor(vcs, l, c), root, nil)
+		cov, problem := testrun.UnitsMap(mapsfor(vcs, l, c), root, nil)
 		if problem != "" {
 			return nil, problem
 		}

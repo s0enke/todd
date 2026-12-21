@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -17,9 +17,9 @@ import (
 // test edit that only adds tests and an added test detects after
 // it (Q58, #97, #623), in the code the added tests ran (for a new file: all
 // the package's tests).
-func Of(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
+func Of(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
-	cov, problem := runport.UnitsMap(mapsfor(vcs, l, c), root, after)
+	cov, problem := testrun.UnitsMap(mapsfor(vcs, l, c), root, after)
 	targets, sources := testedit.AddedTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	if tests == nil { // a new file: all its tests are added
@@ -30,7 +30,7 @@ func Of(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Lan
 	if problem == "" {
 		// The mutants are of the tree before the edit: its map chooses their
 		// tests. No map: the selection logs the whole package and why (#1326).
-		before, mapProblem := runport.UnitsMap(mapsfor(vcs, l, c), root, nil)
+		before, mapProblem := testrun.UnitsMap(mapsfor(vcs, l, c), root, nil)
 		sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: before, File: file, Content: content, MapProblem: mapProblem})
 		// Pass one through the detection map (#660): the old tests' answers
 		// hold while only test code elsewhere changed.

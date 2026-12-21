@@ -13,14 +13,14 @@ import (
 	"github.com/s0enke/todd/internal/parsing"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
+func CheckTree(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
@@ -71,7 +71,7 @@ func CheckTree(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l l
 	return checkRed(mapsfor, kept, vcs, l, c, root, file, files[file], before)
 }
 
-func baseState(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.State {
+func baseState(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.State {
 	before := judge.State{Result: lang.Red}
 	if len(cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)) == 0 || baseGreen(kept, vcs, l, c, root) {
 		before.Result = lang.Green

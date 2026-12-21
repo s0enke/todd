@@ -1,4 +1,4 @@
-package runport
+package testrun
 
 import (
 	"github.com/s0enke/todd/internal/covermap"

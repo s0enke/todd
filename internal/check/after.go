@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -23,7 +23,7 @@ type listedOnce struct {
 
 func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 
-func judgeAfter(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
+func judgeAfter(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
 		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
@@ -50,7 +50,7 @@ func judgeAfter(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, be
 }
 
 // gate is gateOf, whose allow moves the record.
-func gate(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gate(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(mapsfor, kept, vcs, l, c, root, file, content, files, green))
 }
 
@@ -58,7 +58,7 @@ func gate(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.L
 // the last green, after the edit of file to content: every changed line
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
-func gateOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gateOf(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
@@ -69,7 +69,7 @@ func gateOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang
 	tree[file] = content
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
-	cov, problem := runport.UnitsMap(mapsfor(vcs, l, c), root, tree)
+	cov, problem := testrun.UnitsMap(mapsfor(vcs, l, c), root, tree)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -100,7 +100,7 @@ func gateOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang
 // transition is judge.Transition for an edit of this kind, with the units
 // RunBeforeFailed names rerun on the tree before (Q67); a problem there is
 // a final todd-error.
-func transition(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
+func transition(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) judge.Outcome {
 	o, _ := transitionReran(kept, vcs, l, c, root, kind, before, after)
 	return o
 }
@@ -108,7 +108,7 @@ func transition(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Co
 // transitionReran is transition, with before as it judged it: with the
 // results of the rerun on the tree before, so a later transition need not
 // run them again (#1132).
-func transitionReran(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
+func transitionReran(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State) (judge.Outcome, judge.State) {
 	o := judge.Transition(kind, before, after)
 	if o.Next == judge.RunBeforeFailed {
 		m, _ := base.Map(kept, root) // no map: no test of a package known, it runs

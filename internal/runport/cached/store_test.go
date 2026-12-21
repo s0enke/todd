@@ -5,7 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/runport/fake"
 )
 
@@ -15,7 +15,7 @@ func TestMapStoresAnswerAlike(t *testing.T) {
 	of := func(test string, files map[string]string) covermap.Cache {
 		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
 	}
-	for name, s := range map[string]runport.KeptMaps{"files": Files{}, "memory": &fake.KeptMaps{}} {
+	for name, s := range map[string]testrun.KeptMaps{"files": Files{}, "memory": &fake.KeptMaps{}} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
@@ -78,11 +78,11 @@ func TestMapStoresAnswerAlike(t *testing.T) {
 				t.Errorf("head after a last-green save = %v, want it unchanged", c.Map.Units)
 			}
 			dir := t.TempDir()
-			runport.CopyHead(s, root, dir)
+			testrun.CopyHead(s, root, dir)
 			if c, ok := s.Head(dir); !ok || c.Map.Units[0].Test != "TestHead" {
 				t.Errorf("copied head = %v, %v", c.Map.Units, ok)
 			}
-			runport.HeadAsLatest(s, root, dir)
+			testrun.HeadAsLatest(s, root, dir)
 			if c, ok := s.Latest(dir); !ok || c.Map.Units[0].Test != "TestHead" {
 				t.Errorf("head as latest = %v, %v", c.Map.Units, ok)
 			}

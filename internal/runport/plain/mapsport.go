@@ -8,7 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -20,10 +20,10 @@ type PlainMaps struct {
 	Copies *Copies
 }
 
-func (p PlainMaps) Map(q runport.MapQ) runport.MapA {
+func (p PlainMaps) Map(q testrun.MapQ) testrun.MapA {
 	dir, problem := p.Copies.Of(q.Tree)
 	if problem != "" {
-		return runport.MapA{Problem: problem}
+		return testrun.MapA{Problem: problem}
 	}
 	only := q.Only
 	if only != nil && !q.All {
@@ -33,20 +33,20 @@ func (p PlainMaps) Map(q runport.MapQ) runport.MapA {
 	}
 	werr, timedOut, err, cov, perr := runner.CoverageUnits(p.L, p.C, only, dir)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		return runport.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")"}
+		return testrun.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")"}
 	}
-	return runport.MapA{Map: cov, Ran: cov.Units}
+	return testrun.MapA{Map: cov, Ran: cov.Units}
 }
 
 // PassesStored is inner with the passes of each run stored: a pass is the
 // tree's too (Q98); a failure may be a panic, which a units run tells.
 type PassesStored struct {
-	Inner runport.Maps
+	Inner testrun.Maps
 	VCS   vcs.VCS
 	C     runner.Config
 }
 
-func (p PassesStored) Map(q runport.MapQ) runport.MapA {
+func (p PassesStored) Map(q testrun.MapQ) testrun.MapA {
 	a := p.Inner.Map(q)
 	if a.Problem != "" {
 		return a
@@ -70,7 +70,7 @@ type Copies struct {
 	dir, problem string
 }
 
-func (s *Copies) Of(t runport.Tree) (dir, problem string) {
+func (s *Copies) Of(t testrun.Tree) (dir, problem string) {
 	if !s.made {
 		s.dir, s.problem = runner.ShadowWith(s.VCS, t.Root, t.Files, runner.VendorOf(s.L)...)
 		s.made = true

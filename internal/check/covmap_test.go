@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // The map of HEAD is the map of the clean tree (#194), even when the latest
@@ -29,10 +29,10 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := toy.Toy{}, runner.LoadConfig()
-	if _, problem := runport.UnitsMap(base.MapsFor(git.Adapter{}, l, c), root, nil); problem != "" {
+	if _, problem := testrun.UnitsMap(base.MapsFor(git.Adapter{}, l, c), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	if _, problem := runport.UnitsMap(base.MapsFor(git.Adapter{}, l, c), root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
+	if _, problem := testrun.UnitsMap(base.MapsFor(git.Adapter{}, l, c), root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
 		t.Fatal(problem)
 	}
 

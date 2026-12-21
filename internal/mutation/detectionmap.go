@@ -17,7 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -48,7 +48,7 @@ type detection struct {
 // package whose choice runs no test (#1236): nothing runs to store. The
 // packages run in pass one's slots (#1427), their mutants kept in package
 // order.
-func PassOneMappedBy(kept runport.KeptMaps, vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func PassOneMappedBy(kept testrun.KeptMaps, vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
 	return passOneMappedIn(kept, vcs, targets, l, slots, c, root, mutated, mappedRuns{
 		none:  s.choosesNone,
@@ -87,7 +87,7 @@ type mappedRuns struct {
 
 // passOneMappedIn is PassOneMappedBy with r's runs of each package, each
 // run in one of slots (#1427).
-func passOneMappedIn(kept runport.KeptMaps, vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
+func passOneMappedIn(kept testrun.KeptMaps, vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(vcs, c).Production(test)
@@ -338,7 +338,7 @@ func byFunction(l lang.Language, root string, files map[string]string, funcs []s
 
 // testIDs are the ids of the tests of package dir pkg, with files in place,
 // as one string; not ok if one of its test files does not parse.
-func testIDs(kept runport.KeptMaps, l lang.Language, ider testIDer, root, pkg string, files map[string]string) (string, bool) {
+func testIDs(kept testrun.KeptMaps, l lang.Language, ider testIDer, root, pkg string, files map[string]string) (string, bool) {
 	ids, ok := packageTestIDs(kept, l, ider, root, pkg, files)
 	var b strings.Builder
 	for _, name := range slices.Sorted(maps.Keys(ids)) {
@@ -357,7 +357,7 @@ type reachIDer interface {
 // packageTestIDs are testIDs by test name, by reach where the adapter
 // offers it, with the test-only packages' code in every id; nil and not ok
 // if a test file does not parse.
-func packageTestIDs(kept runport.KeptMaps, l lang.Language, ider testIDer, root, pkg string, files map[string]string) (map[string]string, bool) {
+func packageTestIDs(kept testrun.KeptMaps, l lang.Language, ider testIDer, root, pkg string, files map[string]string) (map[string]string, bool) {
 	srcs := sources(root, pkg, files)
 	testOnly := testOnlyShapes(kept, l, root, files)
 	if r, ok := ider.(reachIDer); ok {
@@ -398,7 +398,7 @@ func sources(root, dir string, files map[string]string) map[string]string {
 // (Q93, from the last green's map), with files in place, by path: every
 // test may use them (#1011). Their own tests are left out: no other
 // package's test binary holds them.
-func testOnlyShapes(kept runport.KeptMaps, l lang.Language, root string, files map[string]string) []lang.Shape {
+func testOnlyShapes(kept testrun.KeptMaps, l lang.Language, root string, files map[string]string) []lang.Shape {
 	if t, ok := l.(lang.TestPackager); ok {
 		l = t.WithTestPackages(nil) // an edit to one classified its code as test code
 	}

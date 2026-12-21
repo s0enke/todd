@@ -3,7 +3,7 @@ package runwire
 import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -12,7 +12,7 @@ import (
 // the units this run gave results for: their pass or fail is the tree's.
 // A run killed at the test timeout is timedOut with a problem.
 func CoverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-	a := Maps(vcs, l, c).Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: files}, Also: units, All: all})
+	a := Maps(vcs, l, c).Map(testrun.MapQ{Tree: testrun.Tree{Root: root, Files: files}, Also: units, All: all})
 	return a.Map, a.Ran, a.TimedOut, a.Problem
 }
 
