@@ -72,7 +72,7 @@ func TestRecorded(t *testing.T) {
 				files = map[string]string{"calc.toy": tc.edit}
 			}
 			if tc.mapped {
-				if err := runner.Kept().Save(root, latest); err != nil {
+				if err := Kept.Save(root, latest); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -82,7 +82,7 @@ func TestRecorded(t *testing.T) {
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 			want = atHead(root, want, files) // the record names HEAD's commit (#1624)
-			m, mapFile := runner.Kept().LastGreen(root)
+			m, mapFile := Kept.LastGreen(root)
 			wantMap := latest
 			wantMap.Deps = tc.deps
 			if v != tc.v || ok != tc.moves || tc.moves && !reflect.DeepEqual(got, want) || mapFile != tc.mapFile || mapFile && !reflect.DeepEqual(m, wantMap) {
@@ -118,7 +118,7 @@ func TestMap(t *testing.T) {
 				}
 			}
 			if tc.head {
-				if err := runner.Kept().SaveHead(root, head); err != nil {
+				if err := Kept.SaveHead(root, head); err != nil {
 					t.Fatal(err)
 				}
 			}
