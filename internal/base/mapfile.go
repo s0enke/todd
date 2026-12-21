@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -108,7 +109,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	if v.Verdict != "allow" || v.After != lang.Green.String() {
 		return TestEdited(vcs, l, root, file, content, v)
 	}
-	m, _ := Map(root)
+	m, _ := Map(Kept, root)
 	var read []lang.Unit
 	for _, u := range m.Map.Units {
 		if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { _, ok := changed[b.File]; return ok }) {
@@ -216,11 +217,11 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 
 // Map is the coverage map of the last green; without one, HEAD's (#194).
 // A map from before Layout is none (#1648).
-func Map(root string) (covermap.Cache, bool) {
-	if m, ok := Kept.LastGreen(root); ok && !preLayout(m.Tree) {
+func Map(kept runport.KeptMaps, root string) (covermap.Cache, bool) {
+	if m, ok := kept.LastGreen(root); ok && !preLayout(m.Tree) {
 		return m, true
 	}
-	if m, ok := Kept.Head(root); ok && !preLayout(m.Tree) {
+	if m, ok := kept.Head(root); ok && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Cache{}, false

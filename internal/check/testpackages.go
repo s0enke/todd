@@ -22,7 +22,7 @@ func classified(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conte
 	if !ok || l.Classify(file) != lang.Production {
 		return l
 	}
-	if m, ok := base.Map(root); !ok || !slices.Contains(m.TestPackages, filepath.Dir(file)) {
+	if m, ok := base.Map(Kept, root); !ok || !slices.Contains(m.TestPackages, filepath.Dir(file)) {
 		return l
 	}
 	shadow, problem := runner.ShadowWith(vcs, root, map[string]string{file: content}, runner.VendorOf(l)...)

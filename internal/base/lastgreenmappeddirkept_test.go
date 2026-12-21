@@ -46,7 +46,7 @@ func TestLastGreenMappedKeepsAFileADirectoryReplaced(t *testing.T) {
 
 	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat data.txt || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(root)
+	m, _ := Map(Kept, root)
 	if problem == "" && !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"d\n"}}) {
 		t.Errorf("no problem, map's deps %v; want a problem or data.txt as at the last green", m.Deps)
 	}
@@ -65,7 +65,7 @@ func TestLastGreenMappedKeepsADirectorySymlink(t *testing.T) {
 
 	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(root)
+	m, _ := Map(Kept, root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"f\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, the link kept", problem, m.Deps)
 	}

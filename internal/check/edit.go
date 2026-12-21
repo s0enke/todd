@@ -66,7 +66,7 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		}
 		// A removal (#1000): the last green's map says which tests ran
 		// the lines the edit deletes. A new file has none to delete.
-		m, _ := base.Map(root)
+		m, _ := base.Map(Kept, root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
 		v := judgeAfter(vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 		base.Checked(root) // a green tree ends the skip base (#606)

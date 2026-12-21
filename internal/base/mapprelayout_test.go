@@ -48,7 +48,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got, ok := Map(root)
+			got, ok := Map(Kept, root)
 			if ok != (tc.want != nil) || ok && !reflect.DeepEqual(got, *tc.want) {
 				t.Errorf("got %v (%v), want %v", got, ok, tc.want)
 			}

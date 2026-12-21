@@ -40,7 +40,7 @@ func TestLastGreenMappedKeepsAChangedFileThatIsNoCode(t *testing.T) {
 
 	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
-	m, _ := Map(root)
+	m, _ := Map(Kept, root)
 	want, _ := toy.Toy{}.Tests([]byte(tests))
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"2\n"}}) || !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("problem %q, map's deps %v, tests %v; want none, a.txt as on disk, the last green's %v", problem, m.Deps, m.Tree.Tests["calc_test.toy"].Tests, want)
@@ -64,7 +64,7 @@ func TestLastGreenMappedSetsBackAChangedProductionFile(t *testing.T) {
 
 	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
-	m, _ := Map(root)
+	m, _ := Map(Kept, root)
 	if problem != "" || m.Tree.Files["calc.toy"] != r.Files["calc.toy"] {
 		t.Errorf("problem %q, map's calc.toy %s; want none, the last green's %s", problem, m.Tree.Files["calc.toy"], r.Files["calc.toy"])
 	}
