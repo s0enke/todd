@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner/runtest"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // askedNames is toy whose runs note what they are asked for, one line per
@@ -74,14 +74,14 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 			if tc.first != nil {
 				Dirty(git.Adapter{}, k, c, nil, root, tc.first)
 			}
-			before := runtest.AskedLines(t, k.asked)
+			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
 			r, cause, units, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
 
-			asked := runtest.AskedLines(t, k.asked)[len(before):]
-			hit := slices.ContainsFunc(runtest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
+			asked := toytest.AskedLines(t, k.asked)[len(before):]
+			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
 			c.Outcomes = nil // one run of all the names
 			wantR, wantCause, wantUnits, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
 			if !slices.Equal(asked, tc.asked) || hit != tc.hit || r != wantR || cause != wantCause || !maps.Equal(units, wantUnits) {
@@ -104,12 +104,12 @@ func TestDirtyRunStoresTestResults(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
 	Dirty(git.Adapter{}, k, c, nil, root, []string{"a", "fail_b"})
-	before := runtest.AskedLines(t, k.asked)
+	before := toytest.AskedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 
 	r, _, _, problem := UnitsRun(k, c, root, nil, []lang.Unit{{Package: "p", Test: "a"}, {Package: "p", Test: "a/set"}, {Package: "q", Test: "a"}, {Package: "q", Test: "fail_b"}})
 
-	if asked := runtest.AskedLines(t, k.asked)[len(before):]; len(asked) > 0 || r != lang.Red || problem != "" {
+	if asked := toytest.AskedLines(t, k.asked)[len(before):]; len(asked) > 0 || r != lang.Red || problem != "" {
 		t.Errorf("asked %q, result %v, problem %q; want nothing run, red", asked, r, problem)
 	}
 }

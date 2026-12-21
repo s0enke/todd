@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/runner/runtest"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // Each line of a check carries its check's id, so a line joins to the
@@ -22,7 +22,7 @@ func TestLogLineCarriesTheCheckID(t *testing.T) {
 
 			Exec{Log: log, CheckID: c.id}.LogLine("tool run")
 
-			if recs := runtest.Records(t, log); len(recs) != 1 || recs[0]["check_id"] != c.want {
+			if recs := toytest.Records(t, log); len(recs) != 1 || recs[0]["check_id"] != c.want {
 				t.Errorf("log %v, want one line with check_id %v", recs, c.want)
 			}
 		})

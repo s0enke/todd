@@ -11,8 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // A package re-run whole replaces all its units in the map: a data set
@@ -49,7 +49,7 @@ func TestCoverageMapWholePackageDropsGoneDataSets(t *testing.T) {
 func TestCoverageMapWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 
-	_, _, problem := CoverageMap(git.Adapter{}, runtest.Commanded{Argv: []string{"true"}}, runner.ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
+	_, _, problem := CoverageMap(git.Adapter{}, toytest.Commanded{Argv: []string{"true"}}, runner.ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
 
 	if !strings.Contains(problem, "could not copy the project") {
 		t.Errorf("problem %q, want the copy's", problem)

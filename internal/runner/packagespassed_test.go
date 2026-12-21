@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner/runtest"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // A whole package's unit is answered by the stored passes of the tests the
@@ -37,10 +37,10 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 			c := LoadConfig()
 			c.Cache = t.TempDir()
-			c.Outcomes = &OutcomeCache{Lang: runtest.AskedUnits{}, Root: root}
+			c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root}
 			PutResults(git.Adapter{}, c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
 			PutResults(git.Adapter{}, c, nil, tc.stored, "")
-			c.Outcomes = &OutcomeCache{Lang: runtest.AskedUnits{}, Root: root} // the next check
+			c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
@@ -50,7 +50,7 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			if tc.passed {
 				wantPassed, want = map[lang.UnitID]bool{{"p", "a/sub"}: true}, []lang.Unit{named}
 			}
-			hit := slices.ContainsFunc(runtest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "package pass" })
+			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "package pass" })
 			if !maps.Equal(passed, wantPassed) || !slices.EqualFunc(rest, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) || hit != tc.passed {
 				t.Errorf("passed %v, rest %v, store hit %v; want p passed %v, rest %v", passed, rest, hit, tc.passed, want)
 			}

@@ -1,4 +1,4 @@
-package runtest
+package toytest
 
 import (
 	"encoding/json"

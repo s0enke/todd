@@ -7,8 +7,8 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // The cached map stands while nothing it maps changed (#145): no tool runs.
@@ -42,7 +42,7 @@ func TestCoverageMapCache(t *testing.T) {
 
 			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, tc.files)
 
-			if ran := len(runtest.Records(t, c.Metrics)) > 0; ran != tc.runs {
+			if ran := len(toytest.Records(t, c.Metrics)) > 0; ran != tc.runs {
 				t.Errorf("tool runs: %v, want %v", ran, tc.runs)
 			}
 			if (problem != "") != tc.problem || !tc.problem && len(m.Units) == 0 {

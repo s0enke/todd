@@ -8,7 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner/runtest"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // A units run takes each named test's stored result for the same tree
@@ -38,22 +38,22 @@ func TestUnitsRunTakesStoredResults(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-			k := runtest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}
+			k := toytest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
 			if _, _, _, problem := UnitsRun(k, c, root, nil, tc.first); problem != "" {
 				t.Fatal(problem)
 			}
-			before := runtest.AskedLines(t, k.Asked)
+			before := toytest.AskedLines(t, k.Asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
 			r, _, results, problem := UnitsRun(k, c, root, nil, tc.second)
 
-			asked := runtest.AskedLines(t, k.Asked)[len(before):]
-			hit := slices.ContainsFunc(runtest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
+			asked := toytest.AskedLines(t, k.Asked)[len(before):]
+			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
 			missing := 0 // a unit of the second run without a result, but a gone one
 			for _, u := range tc.second {
 				if _, ok := results[lang.UnitID{u.Package, u.Test}]; !ok && !strings.HasPrefix(u.Test, "gone_") {

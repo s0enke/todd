@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/runner/runtest"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // RunWithin returns the command's stdout and exit code. A failed command
@@ -136,7 +136,7 @@ func TestRunWithinLogsRun(t *testing.T) {
 			_, _, _, _ = e.RunWithin(c.dir, 200*time.Millisecond, []string{"sh", "-c", c.script})
 
 			for _, path := range []string{e.Metrics, e.Log} {
-				recs := runtest.Records(t, path)
+				recs := toytest.Records(t, path)
 				if len(recs) != 1 {
 					t.Fatalf("%s: %d lines, want 1", path, len(recs))
 				}
@@ -157,7 +157,7 @@ func TestLogLine(t *testing.T) {
 
 	Exec{Log: log}.LogLine("check", "file", "a.go")
 
-	if recs := runtest.Records(t, log); len(recs) != 1 || recs[0]["msg"] != "check" || recs[0]["file"] != "a.go" {
+	if recs := toytest.Records(t, log); len(recs) != 1 || recs[0]["msg"] != "check" || recs[0]["file"] != "a.go" {
 		t.Errorf("log %v, want one check line for a.go", recs)
 	}
 	_, wantFile := made(t)
