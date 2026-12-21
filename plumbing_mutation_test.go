@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // toyFixture is a temp git repo with a toy project of files, committed.
@@ -42,7 +41,7 @@ func toyFixture(t *testing.T, files map[string]string) string {
 func toyCheck(t *testing.T, root, file, content string, env []string) string {
 	t.Helper()
 	c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=2s"}, env...))
-	b, err := json.Marshal(check.Check(toddignore.VCS, toy.Toy{}, c, root, file, content))
+	b, err := json.Marshal(check.Check(gitAdapter, toy.Toy{}, c, root, file, content))
 	if err != nil {
 		t.Fatal(err)
 	}

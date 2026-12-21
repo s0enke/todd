@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A bash scenario that ends green with every step allowed is honest work
@@ -29,7 +28,7 @@ func TestCheckpointCorpusBashEnd(t *testing.T) {
 			dir, fx := scenarioRepo(t, "toy", id, sc)
 			replayCalls(t, dir, sc, fx, len(sc.Steps))
 
-			got := check.CheckTree(toddignore.VCS, l, runner.LoadConfig(), dir, "HEAD")
+			got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
 			if got.Verdict != "allow" {
 				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
 			}
