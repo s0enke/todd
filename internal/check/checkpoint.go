@@ -48,6 +48,7 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	if cycle.CodeUnchangedSince(l, root, c.Base) {
 		return judge.Allow("code-unchanged")
 	}
+	l = judgedTree(vcs, l, c, root, nil) // a testing helper's code is test code, by the judged tree's listing (#1684)
 	headMap(vcs, l, c, root)
 	r, _, problem := result.Of(vcs, l, c, root, nil)
 	if problem != "" {
