@@ -3,8 +3,8 @@ package base
 import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/runwire"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 

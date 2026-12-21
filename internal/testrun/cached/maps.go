@@ -5,8 +5,8 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // Maps is Inner with the maps it answered kept (#145): for the map of a
