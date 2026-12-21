@@ -35,8 +35,9 @@ func (Toy) NonTests(src []byte) (string, error) {
 // parse splits toy source by toy's own grammar: a function is a line
 // "name() {" up to the next line "}"; outside functions, a line starting
 // with "#" is a comment, no code, as inside one (a "#" after blanks), except a first line "#toy:build ignore",
-// which the runner acts on (#1410), and a line "#toy:testing" anywhere, also
-// in a function, which the dependency listing acts on (#1684). skeleton is the rest, nonTests all but
+// which the runner acts on (#1410), and a line "#toy:testing" anywhere, which
+// the dependency listing acts on (#1684): in a function too, it joins the
+// skeleton. skeleton is the rest, nonTests all but
 // the test_ functions. A function's layout is the line of each of its code
 // lines relative to its first (#1648). A function with no "}" does not parse.
 func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, err error) {
@@ -47,7 +48,10 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 		n++
 		marker := strings.TrimSuffix(line, "\n") == "#toy:testing" // as the listing's grep -x counts it
 		if name != "" {
-			if comment(line) && !marker {
+			if marker {
+				skeleton += line // not in the body: a later function of its name would overwrite it
+			}
+			if comment(line) {
 				continue
 			}
 			body += line
