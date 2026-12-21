@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -35,7 +36,7 @@ func (w wiredMaps) Map(q runport.MapQ) runport.MapA {
 			if problem != "" {
 				return cached.Scanned{}, problem
 			}
-			now, err := cached.Scan(w.vcs, dir, w.l)
+			now, err := staleness.Scan(w.vcs, dir, w.l)
 			if err != nil {
 				return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
 			}

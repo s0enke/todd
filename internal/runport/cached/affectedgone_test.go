@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A test the tree no longer has is not affected (#619, Q90): neither when it
@@ -33,7 +34,7 @@ func TestAffectedLeavesOutGoneTests(t *testing.T) {
 			now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1"}}
 			c.change(&now)
 
-			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
+			units := staleness.AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
 				return nil, nil
 			})
 

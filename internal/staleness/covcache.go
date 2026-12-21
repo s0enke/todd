@@ -1,0 +1,738 @@
+// Package covcache keeps the coverage map between checks and says which of
+// its units must run again after the code changed (#145).
+package staleness
+
+import (
+	"errors"
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
+)
+
+// Shaper is the part of a language adapter Scan needs.
+type Shaper interface {
+	Classify(path string) lang.Kind
+	Shape(src []byte) (lang.Shape, error)
+	Tests(src []byte) (map[string]string, error)
+	NonTests(src []byte) (string, error)
+}
+
+// declarer is an adapter that splits a test file's other code into
+// declarations (Q90).
+type declarer interface {
+	Decls(src []byte) ([]lang.Decl, error)
+}
+
+// Scan reads the tree under root: every file, the shape of each
+// production file, and the tests and the rest of each test file (#227).
+// A lang.Vendored adapter's folder is left out: the exec prefix mounts it
+// during a run (#286). So is what .toddignore lists (Q78).
+func Scan(vcs vcs.VCS, root string, l Shaper) (covermap.Tree, error) {
+	t := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]covermap.TestFile{}, Decls: map[string][]lang.Decl{}}
+	var vendor string
+	if v, ok := l.(lang.Vendored); ok {
+		vendor, _ = v.Vendor()
+	}
+	listed := toddignore.Listed(vcs, root)
+	tree := os.DirFS(root)
+	err := fs.WalkDir(tree, ".", func(rel string, d fs.DirEntry, err error) error { // rel: slash-separated, under root
+		if err != nil {
+			return err
+		}
+		if rel == vendor && d.IsDir() {
+			return fs.SkipDir
+		}
+		if rel == vendor || d.IsDir() || listed[rel] {
+			return nil
+		}
+		if d.Type()&fs.ModeSymlink != 0 { // by its target: it may be a directory
+			target, err := fs.ReadLink(tree, rel)
+			t.Files[rel] = covermap.FileHash([]byte("symlink " + target))
+			return err
+		}
+		b, err := fs.ReadFile(tree, rel) // unreadable (never as root in Docker): returned below, so every unit reruns (#556)
+		t.Files[rel] = covermap.FileHash(b)
+		switch l.Classify(rel) {
+		case lang.Production:
+			t.Shapes[rel], err = l.Shape(b)
+			if d, ok := l.(declarer); ok { // what a new file adds (#720)
+				t.Decls[rel], _ = d.Decls(b)
+			}
+		case lang.Test:
+			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
+				nonTests, _ := l.NonTests(b) // the same parse as Tests
+				shape, _ := l.Shape(b)
+				var decls []lang.Decl // none: the adapter can't tell (Q90)
+				if d, ok := l.(declarer); ok {
+					decls, _ = d.Decls(b)
+				}
+				t.Tests[rel] = covermap.TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names, Decls: decls}
+			}
+		}
+		return err
+	})
+	return t, err
+}
+
+// StaleThrough says which units of c must run again for the code in now,
+// whose files are under root, or all: rebuild the whole map. A changed
+// function body re-runs the units that ran
+// it, and so does a function whose Layout changed (its lines moved inside
+// it, #1648), and a removed or renamed function. A map from before Layout
+// is rebuilt. New code (a function or a
+// production file) re-runs nothing: no unit ran it, and its callers changed.
+// A change outside function bodies (types, vars) or a removed
+// production file re-runs every unit that ran code of that package; one
+// that only changes or removes consts re-runs the units covering their
+// lines, through the lines and tests standing for them, and with no
+// standing answer every unit as before (Q115). A
+// test file whose tests alone changed re-runs those tests by name, new
+// ones too (#227); a gone one re-runs nothing (Q90). A production file
+// in a new dir runs its new package whole (a unit with Test ""), and so
+// does any other test or other file
+// changed, added or removed: the package of its dir, or of the nearest dir
+// above. Only a file in no package, or a new package whose path cannot be
+// told, rebuilds the map (#192). A changed file a copy may run unseen
+// re-runs the units covering its lines, its own and those of the lines
+// standing gives for them (#696, #920, Q105); with none, nothing. Without
+// a standing answer the map is rebuilt, as it is when another toolchain
+// built it (#967).
+func StaleThrough(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
+	stale, _, all = StaleBy(c, now, root, standing)
+	return stale, all
+}
+
+// StaleBy is StaleThrough with the count of the run's distinct entries by
+// what made each stale first (#1015): a changed function it ran
+// (by_func), a change to a package dir it ran (by_dir), its test changed
+// (by_test), an unseen file through standing lines (by_unseen), a changed
+// const through standing lines (by_decl, Q115), its package run whole
+// (whole_pkgs, one entry each).
+func StaleBy(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
+	return StaleWith(c, now, root, standing, nil)
+}
+
+// StaleWith is StaleBy with conversions, the lines where a value of a
+// type containing one declared on the asked lines becomes an interface
+// (#1443): a changed type makes stale the units covering its uses
+// (by_decl) and those lines (by_conv). With no conversion answer its
+// package re-runs as before (Q66).
+func StaleWith(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, all bool) {
+	stale, by, _, all = staleIn(c, now, root, standing, conversions)
+	return stale, by, all
+}
+
+// staleIn is StaleWith with the package dirs changed in a way the map
+// cannot answer (ADR 0007, Q66): those changed outside function bodies,
+// and those whose changed consts or types got no answer.
+func staleIn(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
+	whole, dirs, changed, tests, consts, types, all := changes(c, now)
+	if all || c.Tree.Toolchain != now.Toolchain {
+		return nil, nil, nil, true
+	}
+	users := constUsers(c, now, consts, standing, dirs)
+	typed, converts := typeUsers(c, now, types, standing, conversions, dirs)
+	by = map[string]int{}
+	seen := map[lang.UnitID]bool{}
+	add := func(u lang.Unit, cause string) {
+		if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
+			seen[k] = true
+			by[cause]++
+		}
+		stale = append(stale, u)
+	}
+	known := map[lang.UnitID]bool{}
+	for _, u := range c.Map.Units {
+		known[lang.UnitID{u.Package, u.Test}] = true
+		if test := lang.TopTest(u.Test); test != u.Test && tests[lang.UnitID{u.Package, test}] {
+			continue // a data set: its changed test re-runs it (#156)
+		}
+		switch {
+		case whole[u.Package]: // its package runs whole
+		case ranAny(u.Ran, changed):
+			add(u, "by_func")
+		case ranIn(u.Ran, dirs):
+			add(u, "by_dir")
+		case tests[lang.UnitID{u.Package, u.Test}]:
+			add(u, "by_test")
+		}
+	}
+	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
+		if !known[t] {
+			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
+		}
+	}
+	lines := unseenLines(c, now, root)
+	covering, _, err := covermap.CoveringTests(c.Map, lines, standing)
+	if err != nil {
+		return nil, nil, nil, true
+	}
+	for _, l := range lines {
+		for _, u := range covering[l] { // a unit twice runs once (runner's once)
+			add(u, "by_unseen")
+		}
+	}
+	for _, u := range append(users, typed...) {
+		add(u, "by_decl")
+	}
+	for _, u := range converts {
+		add(u, "by_conv")
+	}
+	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
+	for p := range now.Files {
+		have[p], have[path.Dir(p)] = true, true
+	}
+	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
+		if dir, ok := c.Map.Packages[pkg]; ok && !have[dir] {
+			continue // gone: no run of it (#823)
+		}
+		add(lang.Unit{Package: pkg}, "whole_pkgs")
+	}
+	return stale, by, dirs, false
+}
+
+// unseenLines are the lines StaleBy asks standing for of each changed
+// file under root a copy may run unseen (#1303).
+func unseenLines(c covermap.Cache, now covermap.Tree, root string) []lang.Line {
+	var lines []lang.Line
+	for _, p := range c.Map.Unseen {
+		if now.Files[p] != c.Tree.Files[p] {
+			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
+			in := unseenChanged(c.Tree, now, p)
+			n := 0
+			for range strings.Lines(string(src)) {
+				n++
+				if in(n) {
+					lines = append(lines, lang.Line{File: p, Line: n})
+				}
+			}
+		}
+	}
+	return lines
+}
+
+// constUsers are the units of c's map covering the lines of the changed
+// consts, by dir (Q115); with no standing answer, none, and their dirs
+// go to dirs: their packages re-run as before (Q66).
+func constUsers(c covermap.Cache, now covermap.Tree, consts map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), dirs map[string]bool) []lang.Unit {
+	var lines []lang.Line
+	for _, dir := range slices.Sorted(maps.Keys(consts)) {
+		lines = append(lines, consts[dir]...)
+	}
+	users, err := usersOf(Moved(c.Map, c.Tree, now), lines, standing)
+	if err != nil {
+		for dir := range consts {
+			dirs[dir] = true
+		}
+	}
+	return users
+}
+
+// typeUsers are the units of c's map covering the lines that use the
+// changed types, by dir (Q115), and those covering the lines where a value
+// of a type containing one becomes an interface, through conversions
+// (#1443); with no answer of either, none, and their dirs go to dirs: their
+// packages re-run as before (Q66). Neither is asked when no type changed:
+// a call runs a helper.
+func typeUsers(c covermap.Cache, now covermap.Tree, types map[string][]lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), dirs map[string]bool) (uses, converts []lang.Unit) {
+	var lines []lang.Line
+	for _, dir := range slices.Sorted(maps.Keys(types)) {
+		lines = append(lines, types[dir]...)
+	}
+	if len(lines) == 0 {
+		return nil, nil
+	}
+	m := Moved(c.Map, c.Tree, now)
+	at, err := convertedAt(lines, conversions)
+	if err == nil {
+		uses, err = usersOf(m, lines, standing)
+	}
+	if err != nil {
+		for dir := range types {
+			dirs[dir] = true
+		}
+		return nil, nil
+	}
+	x := covermap.IndexOf(m.Units)
+	for _, l := range at {
+		converts = append(converts, x.Covering(l.File, l.Line)...)
+	}
+	return uses, converts
+}
+
+// convertedAt are the lines, in now, where a value of a type containing a
+// type declared on lines becomes an interface; no conversion answer is an
+// error.
+func convertedAt(lines []lang.Line, conversions func([]lang.Line) ([]lang.Line, error)) ([]lang.Line, error) {
+	if conversions == nil {
+		return nil, errors.New("no conversion answer")
+	}
+	return conversions(lines)
+}
+
+// usersOf are the units of m covering lines through the lines and tests
+// standing for them (Q102); m's blocks are at the lines of the tree
+// standing reads. It asks standing itself, not through CoveringTests:
+// that leaves out a line a unit ran, and Moved leaves a removed
+// function's blocks where they were, which may be a const's lines now.
+// No standing answer is an error.
+func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) ([]lang.Unit, error) {
+	if len(lines) == 0 {
+		return nil, nil // a standing call runs the adapter
+	}
+	if standing == nil {
+		return nil, errors.New("no standing answer")
+	}
+	stands, err := standing(lines)
+	if err != nil {
+		return nil, err
+	}
+	x := covermap.IndexOf(m.Units)
+	var units []lang.Unit
+	for _, l := range lines {
+		for _, s := range stands[l].Lines {
+			units = append(units, x.Covering(s.File, s.Line)...)
+		}
+		units = append(units, x.Called(stands[l].Tests)...)
+	}
+	return units, nil
+}
+
+// unseenChanged says which lines, in now's, of the unseen file p StaleBy
+// asks standing for (#1303): those of each function whose body or Layout
+// changed or that is new; every line when p has no shape in either tree, or changed
+// outside the bodies (its skeleton or imports), or lost a function.
+func unseenChanged(was, now covermap.Tree, p string) func(line int) bool {
+	ws, ok := was.Shapes[p]
+	is, ok2 := now.Shapes[p]
+	whole := !ok || !ok2 || ws.Skeleton != is.Skeleton || ws.Imports != is.Imports
+	for k := range ws.Funcs {
+		if _, kept := is.Funcs[k]; !kept {
+			whole = true
+		}
+	}
+	return func(line int) bool {
+		for k, f := range is.Funcs {
+			if f.From <= line && line <= f.To && (ws.Funcs[k].Body != f.Body || ws.Funcs[k].Layout != f.Layout) {
+				return true
+			}
+		}
+		return whole
+	}
+}
+
+// changes compares the tree of c with now: the packages to re-run whole,
+// the package dirs changed outside function bodies, the changed bodies
+// (in the cached tree's lines), the changed tests by package and name,
+// and by dir the lines (in now) of the consts and of the types changed in
+// a dir whose other declarations did not (Q115); all: rebuild the map.
+func changes(c covermap.Cache, now covermap.Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts, types map[string][]lang.Line, all bool) {
+	if preLayout(c.Tree, now) {
+		return nil, nil, nil, nil, nil, nil, true
+	}
+	paths := map[string]bool{}
+	for p := range now.Files {
+		paths[p] = true
+	}
+	for p := range c.Tree.Files {
+		paths[p] = true
+	}
+	whole, dirs, tests, consts, types = map[string]bool{}, map[string]bool{}, map[lang.UnitID]bool{}, map[string][]lang.Line{}, map[string][]lang.Line{}
+	for _, p := range slices.Sorted(maps.Keys(paths)) {
+		old, inOld := c.Tree.Files[p]
+		h, inNow := now.Files[p]
+		// a file not in the old tree reads as "", and a Files value is
+		// always a sha256 hex: the two never match
+		if inNow && old == h {
+			continue
+		}
+		was, ok := c.Tree.Shapes[p]
+		is, ok2 := now.Shapes[p]
+		switch {
+		case inNow && slices.Contains(c.Map.Unseen, p): // StaleThrough re-runs the units covering its lines (#920)
+		case !ok && !ok2:
+			pkg, found := covermap.PackageOf(c.Map.Packages, p)
+			if !found {
+				return nil, nil, nil, nil, nil, nil, true
+			}
+			testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
+		case !ok: // a new production file
+			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
+				pkg, found := NewPackage(c.Map.Packages, dir)
+				if !found {
+					return nil, nil, nil, nil, nil, nil, true
+				}
+				whole[pkg] = true
+			} else if now.Decls[p] != nil && !covermap.AddedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
+				dirs[dir] = true // what runs with no call that names it may change old code (#720)
+			}
+		case !ok2: // a production file gone
+			dirs[path.Dir(p)] = true
+		default:
+			changed = shapeChanges(c, p, now, was, is, dirs, whole, consts, types, changed)
+		}
+	}
+	return whole, dirs, changed, tests, consts, types, false
+}
+
+// preLayout says whether a function of was has no Layout where the same
+// function in now has one: a map from before Layout. Its lines may have
+// moved inside an unchanged file (a comment edit is code-unchanged), so it
+// is rebuilt whole, once (#1648).
+func preLayout(was, now covermap.Tree) bool {
+	for p, ws := range was.Shapes {
+		for k, f := range ws.Funcs {
+			if f.Layout == "" && now.Shapes[p].Funcs[k].Layout != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// testFileChanges adds to tests or whole what the change of the test file
+// p of pkg changes. Its tests alone changed (#227), or it lost only
+// removable other code (deleted, all of it): a gone test re-runs nothing,
+// Moved forgets it (Q90); or it is new or gained only addable code (Q95)
+// and kept its tests: no old test runs that. A dir the map has no package
+// of may be a new one: its package runs whole
+func testFileChanges(c covermap.Cache, p string, now covermap.Tree, inNow bool, pkg string, inOld bool, tests map[lang.UnitID]bool, whole map[string]bool) {
+	wt, ok := c.Tree.Tests[p]
+	nt, parsed := now.Tests[p]
+	wd, nd := wt.Decls, nt.Decls
+	if maps.Equal(Linked(c.Tree, path.Dir(p)), Linked(now, path.Dir(p))) { // its imports link nothing new (#731)
+		wd, nd = WithoutImports(wd), WithoutImports(nd)
+	}
+	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && RemovedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && covermap.AddedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
+		for name, src := range nt.Tests {
+			if wt.Tests[name] != src {
+				tests[lang.UnitID{pkg, name}] = true
+			}
+		}
+	} else {
+		whole[pkg] = true
+	}
+}
+
+// shapeChanges adds to dirs, whole, consts, types and changed what the
+// change of the production file p from was to is changes.
+func shapeChanges(c covermap.Cache, p string, now covermap.Tree, was lang.Shape, is lang.Shape, dirs map[string]bool, whole map[string]bool, consts, types map[string][]lang.Line, changed []lang.Block) []lang.Block {
+	adds := grewOnly(c.Tree.Decls[p], now.Decls[p]) // it only gained addable code: no old test runs that (#764)
+	if was.Skeleton != is.Skeleton && !adds {
+		// a map or an adapter without declarations can't tell
+		if cl, tl, ok := answeredChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
+			consts[path.Dir(p)], types[path.Dir(p)] = cl, tl // only the units covering them re-run (Q115)
+		} else {
+			skeletonChanged(c, p, now, is, dirs, whole)
+		}
+	}
+	for k, f := range was.Funcs {
+		if g, ok := is.Funcs[k]; !ok || g.Body != f.Body || g.Layout != f.Layout { // its lines moved inside it: the map's lines of it no longer hold (#1648)
+			changed = append(changed, lang.Block{File: p, From: f.From, To: f.To})
+		}
+	}
+	for k, g := range is.Funcs {
+		if _, ok := was.Funcs[k]; !ok && g.Implicit && !adds {
+			dirs[path.Dir(p)] = true
+		}
+	}
+	return changed
+}
+
+// skeletonChanged adds to dirs and whole what a change outside the
+// function bodies of the production file p, now is, changes (Q66).
+func skeletonChanged(c covermap.Cache, p string, now covermap.Tree, is lang.Shape, dirs map[string]bool, whole map[string]bool) {
+	dirs[path.Dir(p)] = true
+	for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
+		for q, tf := range now.Tests {
+			if pkg, found := covermap.PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
+				whole[pkg] = true
+			}
+		}
+		for g, s := range now.Shapes { // its code may read the constant
+			if slices.Contains(s.Names, class) {
+				dirs[path.Dir(g)] = true // ponytail: g's dir, not g; narrow both with the file rule
+			}
+		}
+	}
+}
+
+// Linked are the paths the files of dir import in t, tests and production
+// code alike: what dir's test binary imports directly (#731).
+func Linked(t covermap.Tree, dir string) map[string]bool {
+	used := map[string]bool{}
+	add := func(q string, ds []lang.Decl) {
+		for _, d := range ds {
+			if d.Import != "" && path.Dir(q) == dir {
+				used[d.Import] = true
+			}
+		}
+	}
+	for q, ds := range t.Decls {
+		add(q, ds)
+	}
+	for q, f := range t.Tests {
+		add(q, f.Decls)
+	}
+	return used
+}
+
+// kept says whether is still has each test of was.
+func kept(was, is map[string]string) bool {
+	for name := range was {
+		if _, ok := is[name]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// imported are the paths the test files of p's dir import in files: what
+// that dir's test binary links (Q95).
+func imported(files map[string]covermap.TestFile, p string) map[string]bool {
+	used := map[string]bool{}
+	for q, f := range files {
+		if path.Dir(q) == path.Dir(p) {
+			for _, d := range f.Decls {
+				used[d.Import] = true
+			}
+		}
+	}
+	return used
+}
+
+// Gone are the tests of c's tree that their package no longer has in now
+// (Q90): a test moved to another file of its package is not gone.
+// ponytail: a file in no package names package "": StaleThrough rebuilds the map.
+func Gone(c covermap.Cache, now covermap.Tree) []lang.Unit {
+	has := map[lang.UnitID]bool{}
+	for p, f := range now.Tests {
+		pkg, _ := covermap.PackageOf(c.Map.Packages, p)
+		for name := range f.Tests {
+			has[lang.UnitID{pkg, name}] = true
+		}
+	}
+	var gone []lang.Unit
+	for p, f := range c.Tree.Tests {
+		pkg, _ := covermap.PackageOf(c.Map.Packages, p)
+		for name := range f.Tests {
+			if !has[lang.UnitID{pkg, name}] {
+				gone = append(gone, lang.Unit{Package: pkg, Test: name})
+			}
+		}
+	}
+	return gone
+}
+
+// Fallback names the packages of now whose change the map of c cannot
+// answer: outside functions, a new implicit function, a production file gone
+// (ADR 0007, Q66), but not a file that only grew addable code (#764).
+// Their importers' tests are affected. A changed const or type counts:
+// without a standing answer nothing tells who uses it (Q115).
+func Fallback(c covermap.Cache, now covermap.Tree) []string {
+	_, dirs, _, _, consts, types, _ := changes(c, now)
+	for _, changed := range []map[string][]lang.Line{consts, types} {
+		for dir, lines := range changed {
+			if len(lines) > 0 {
+				dirs[dir] = true
+			}
+		}
+	}
+	return packagesIn(c.Map.Packages, dirs)
+}
+
+// packagesIn are the packages of pkgs (package -> dir) in dirs, sorted.
+func packagesIn(pkgs map[string]string, dirs map[string]bool) []string {
+	var out []string
+	for pkg, dir := range pkgs {
+		if dirs[dir] {
+			out = append(out, pkg)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// ImportsChanged says whether a production file of both c and now has other
+// imports, or a new one imports a path no old production file of its dir
+// does (#720): whether that links new code is the dependency tree's
+// question (Q66).
+func ImportsChanged(c covermap.Cache, now covermap.Tree) bool {
+	for p, is := range now.Shapes {
+		was, ok := c.Tree.Shapes[p]
+		if ok && was.Imports != is.Imports || !ok && importsNew(c.Tree.Decls, p, now.Decls[p]) {
+			return true
+		}
+	}
+	return false
+}
+
+// importsNew says whether decls, of the file p, import a path no file of
+// p's dir in old does.
+func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
+	used := map[string]bool{}
+	for q, ds := range old {
+		if path.Dir(q) == path.Dir(p) {
+			for _, d := range ds {
+				used[d.Import] = true
+			}
+		}
+	}
+	for _, d := range decls {
+		if d.Import != "" && !used[d.Import] {
+			return true
+		}
+	}
+	return false
+}
+
+// AffectedThrough are the units of c that the code in now, whose files are
+// under root, may affect, with standing, the lines standing for a line
+// (#920): the stale
+// units, the failed ones (they count as running everything), and for each
+// package whose tests build a package the map cannot answer for, or that
+// links other packages than at HEAD, its tests whole, none of a package
+// that runs whole (#473) (ADR 0007, Q66). The units that ran its code (a
+// program run as a child, #194) run too when its own build links that
+// package, not only its tests (#716), or when it is relinked: Cache.Deps
+// holds test deps only. deps lists the test and build dependency trees of
+// now, only when needed; empty for none, nil for all: no usable map or
+// package list. A test gone from its package is none of them, with its data
+// sets (Q90, #619): if it alone was affected, none is. A changed const the
+// standing answer answers for is one the map can answer (Q115).
+func AffectedThrough(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
+	return AffectedWith(c, now, root, standing, nil, deps)
+}
+
+// AffectedWith is AffectedThrough with conversions, as StaleWith: a
+// changed type both answers answer for is one the map can answer (#1443).
+func AffectedWith(c covermap.Cache, now covermap.Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), deps func() (test, build map[string][]string)) []lang.Unit {
+	if len(c.Map.Units) == 0 {
+		return nil
+	}
+	c.Map = covermap.Forget(c.Map, Gone(c, now))
+	stale, _, dirs, all := staleIn(c, now, root, standing, conversions)
+	if all {
+		return nil
+	}
+	stale = append([]lang.Unit{}, stale...) // none is not all
+	for _, u := range c.Map.Units {
+		if u.Failed {
+			stale = append(stale, u)
+		}
+	}
+	fallback := packagesIn(c.Map.Packages, dirs)
+	if len(fallback) == 0 && !ImportsChanged(c, now) {
+		return stale
+	}
+	listed, build := deps()
+	if listed == nil {
+		return nil
+	}
+	links := func(deps []string) bool {
+		return slices.ContainsFunc(deps, func(d string) bool { return slices.Contains(fallback, d) })
+	}
+	for _, pkg := range slices.Sorted(maps.Keys(listed)) {
+		relinked := !slices.Equal(set(listed[pkg]), set(c.Deps[pkg])) // links other packages than at HEAD (Q66)
+		if !relinked && !links(listed[pkg]) {
+			continue
+		}
+		stale = append(stale, lang.Unit{Package: pkg})
+		if !relinked && !links(build[pkg]) {
+			continue
+		}
+		for _, u := range c.Map.Units { // a test may run it as a child, outside the import graph (#194)
+			if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return path.Dir(b.File) == c.Map.Packages[pkg] }) {
+				stale = append(stale, u)
+			}
+		}
+	}
+	return outsideWhole(stale)
+}
+
+// outsideWhole drops from units each one of a package that units also run
+// whole: that run runs it already (#473).
+func outsideWhole(units []lang.Unit) []lang.Unit {
+	whole := map[string]bool{}
+	for _, u := range units {
+		if u.Test == "" {
+			whole[u.Package] = true
+		}
+	}
+	return slices.DeleteFunc(units, func(u lang.Unit) bool { return u.Test != "" && whole[u.Package] })
+}
+
+// set is s sorted, without repeats.
+func set(s []string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(s)))
+}
+
+// ranAny says whether a block of ran lies in one of funcs.
+func ranAny(ran, funcs []lang.Block) bool {
+	for _, b := range ran {
+		for _, f := range funcs {
+			if b.File == f.File && f.From <= b.From && b.To <= f.To {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ranIn says whether a block of ran lies in a file of one of dirs.
+func ranIn(ran []lang.Block, dirs map[string]bool) bool {
+	for _, b := range ran {
+		if dirs[path.Dir(b.File)] {
+			return true
+		}
+	}
+	return false
+}
+
+// NewPackage is the path of a package in dir that pkgs (package -> dir)
+// does not list yet, told from a listed one: a package's path is the
+// module's path joined with its dir.
+func NewPackage(pkgs map[string]string, dir string) (string, bool) {
+	for _, pkg := range slices.Sorted(maps.Keys(pkgs)) {
+		d := pkgs[pkg]
+		if d == "." {
+			return path.Join(pkg, dir), true
+		}
+		if module, ok := strings.CutSuffix(pkg, "/"+d); ok {
+			return path.Join(module, dir), true
+		}
+	}
+	return "", false
+}
+
+// Moved is m with each unit's blocks on the lines of is: a block in a
+// function of was moves as far as that function moved (#211). A block of
+// a removed function stays; its units re-run anyway. A test gone from its
+// package leaves, with its data sets (Q90).
+func Moved(m lang.CoverageMap, was, is covermap.Tree) lang.CoverageMap {
+	m = covermap.Forget(m, Gone(covermap.Cache{Tree: was, Map: m}, is))
+	out := m
+	out.Units = nil
+	for _, u := range m.Units {
+		u.Ran = slices.Clone(u.Ran)
+		for i, b := range u.Ran {
+			for k, f := range was.Shapes[b.File].Funcs {
+				if g, ok := is.Shapes[b.File].Funcs[k]; ok && f.From <= b.From && b.To <= f.To {
+					u.Ran[i].From += g.From - f.From
+					u.Ran[i].To += g.From - f.From
+				}
+			}
+		}
+		out.Units = append(out.Units, u)
+	}
+	return out
+}

@@ -20,6 +20,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // toy's run records of the calc project.
@@ -366,7 +367,7 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	edited, err := cached.Scan(git.Adapter{}, shadow, l)
+	edited, err := staleness.Scan(git.Adapter{}, shadow, l)
 	if err != nil {
 		t.Fatal(err)
 	}

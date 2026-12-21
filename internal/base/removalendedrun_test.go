@@ -17,6 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A removal of fee's guard: test_fee ran only the guard and runs base
@@ -41,7 +42,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Cache, moved lang.Cove
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	tree, err := cached.Scan(git.Adapter{}, root, toy.Toy{})
+	tree, err := staleness.Scan(git.Adapter{}, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func feeEnded(t *testing.T, root string) (covermap.Cache, covermap.Tree) {
 	t.Helper()
 	saved, _ := cachedir.Read[covermap.Cache](root, mapFile)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
-	now, err := cached.Scan(git.Adapter{}, root, toy.Toy{})
+	now, err := staleness.Scan(git.Adapter{}, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,11 +93,11 @@ func TestRemovalEndedRunListsTheNewCode(t *testing.T) {
 
 	saved, _ := feeEnded(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 5))\n}\n")
-	edited, err := cached.Scan(git.Adapter{}, root, toy.Toy{})
+	edited, err := staleness.Scan(git.Adapter{}, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale, all := cached.StaleThrough(saved, edited, root, noStanding)
+	stale, all := staleness.StaleThrough(saved, edited, root, noStanding)
 	if all || !slices.ContainsFunc(stale, func(u lang.Unit) bool { return u.Test == "test_fee" }) {
 		t.Errorf("stale %v (all %v), want test_fee", stale, all)
 	}
@@ -110,7 +111,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	// The latest map is of the tree at the end: only the units the end
 	// asks for run.
 	end := fixture.Committed(t, map[string]string{"fee.toy": feeRemoved, "fee_test.toy": feeEnd})
-	tree, err := cached.Scan(git.Adapter{}, end, toy.Toy{})
+	tree, err := staleness.Scan(git.Adapter{}, end, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	if !reflect.DeepEqual(saved.Tree.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests) {
 		t.Errorf("map's tests %v, want the tree's %v", saved.Tree.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests)
 	}
-	if stale, all := cached.StaleThrough(saved, now, root, noStanding); all || len(stale) > 0 {
+	if stale, all := staleness.StaleThrough(saved, now, root, noStanding); all || len(stale) > 0 {
 		t.Errorf("stale %v (all %v), want none", stale, all)
 	}
 }

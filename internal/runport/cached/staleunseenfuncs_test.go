@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // An unseen file (an embedded helper's source) whose function bodies alone
@@ -65,7 +66,7 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 			now.Shapes["helper.go"] = s
 		}
 
-		stale, by, all := StaleBy(cached, now, root, standing)
+		stale, by, all := staleness.StaleBy(cached, now, root, standing)
 
 		ran := map[string]bool{}
 		for _, u := range stale {

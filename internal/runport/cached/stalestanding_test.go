@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A changed file a copy may run unseen whose standing lines no unit ran
@@ -35,7 +36,7 @@ func TestStaleThroughUnseen(t *testing.T) {
 			now := keptOfCalc().Tree
 			now.Files["README"] = "r2"
 
-			stale, all := StaleThrough(was, now, root, c.standing)
+			stale, all := staleness.StaleThrough(was, now, root, c.standing)
 
 			if len(stale) != c.stale || all != c.all {
 				t.Errorf("stale %v, all %v; want %d units, all %v", stale, all, c.stale, c.all)
@@ -61,7 +62,7 @@ func TestStaleThroughAsksEachLine(t *testing.T) {
 		return nil, nil
 	}
 
-	StaleThrough(was, now, root, standing)
+	staleness.StaleThrough(was, now, root, standing)
 
 	if want := []lang.Line{{File: "README", Line: 1}, {File: "README", Line: 2}}; !slices.Equal(asked, want) {
 		t.Errorf("asked %v, want %v", asked, want)
@@ -84,7 +85,7 @@ func TestStaleThroughUnchangedUnseen(t *testing.T) {
 		return nil, nil
 	}
 
-	if stale, all := StaleThrough(was, keptOfCalc().Tree, root, standing); len(stale) != 0 || all {
+	if stale, all := staleness.StaleThrough(was, keptOfCalc().Tree, root, standing); len(stale) != 0 || all {
 		t.Errorf("stale %v, all %v; want nothing", stale, all)
 	}
 }
@@ -104,7 +105,7 @@ func TestAffectedThroughUnseen(t *testing.T) {
 		return map[lang.Line]lang.Stand{{File: "README", Line: 1}: {Lines: []lang.Line{{File: "calc.go", Line: 8}}}}, nil
 	}
 
-	got := AffectedThrough(was, now, root, standing, func() (map[string][]string, map[string][]string) { return nil, nil })
+	got := staleness.AffectedThrough(was, now, root, standing, func() (map[string][]string, map[string][]string) { return nil, nil })
 
 	if len(got) != 1 || got[0].Test != "TestSub" {
 		t.Errorf("affected %v, want TestSub", got)
@@ -119,7 +120,7 @@ func TestStaleThroughGoneUnseen(t *testing.T) {
 	now := keptOfCalc().Tree
 	delete(now.Files, "README")
 
-	stale, all := StaleThrough(was, now, t.TempDir(), nil)
+	stale, all := staleness.StaleThrough(was, now, t.TempDir(), nil)
 
 	if len(stale) != 1 || stale[0].Package != "calc" || stale[0].Test != "" || all {
 		t.Errorf("stale %v, all %v; want calc whole", stale, all)

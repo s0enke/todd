@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A change to a file a copy may run unseen re-runs the units covering its
@@ -39,7 +40,7 @@ func TestStaleEmbeddedFile(t *testing.T) {
 			now := keptOfCalc().Tree
 			now.Files["README"] = "r2"
 
-			stale, all := StaleThrough(was, now, root, standing)
+			stale, all := staleness.StaleThrough(was, now, root, standing)
 
 			var got []string
 			for _, u := range stale {

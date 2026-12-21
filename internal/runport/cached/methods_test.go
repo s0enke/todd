@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A method on a type the same test file adds is added-only too (Q95,
@@ -51,7 +52,7 @@ func TestStaleAddedMethods(t *testing.T) {
 				now.Tests["new_test.go"] = covermap.TestFile{NonTests: "nn", Tests: map[string]string{"TestNew": "tn"}, Decls: c.fresh}
 			}
 
-			stale, all := StaleThrough(was, now, "", nil)
+			stale, all := staleness.StaleThrough(was, now, "", nil)
 
 			var got []string
 			for _, u := range stale {

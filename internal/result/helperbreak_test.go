@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // The helpers project: other_test.toy's test uses helpers_test.toy's two.
@@ -53,7 +54,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				for f, content := range files {
 					fixture.WriteFile(t, filepath.Join(tree, f), content)
 				}
-				head, err := cached.Scan(git.Adapter{}, tree, toy.Toy{})
+				head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 				if err == nil {
 					err = cached.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 						Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A map built with another toolchain is stale whole, even on the same
@@ -23,7 +24,7 @@ func TestStaleThroughToolchain(t *testing.T) {
 			now := keptOfCalc().Tree
 			now.Toolchain = c.now
 
-			stale, all := StaleThrough(was, now, t.TempDir(), func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil })
+			stale, all := staleness.StaleThrough(was, now, t.TempDir(), func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil })
 
 			if all != c.wantAll || len(stale) != 0 {
 				t.Errorf("stale %v, all %v; want none, all %v", stale, all, c.wantAll)

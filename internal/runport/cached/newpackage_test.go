@@ -1,6 +1,9 @@
 package cached
 
-import "testing"
+import (
+	"github.com/s0enke/todd/internal/staleness"
+	"testing"
+)
 
 // A new package's path is told from a listed one (#192): the module's path
 // joined with the new dir. A listed package whose path does not end in its
@@ -18,7 +21,7 @@ func TestNewPackage(t *testing.T) {
 		{"a path that is the dir", map[string]string{"calc": "calc"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, ok := newPackage(c.pkgs, "util")
+			got, ok := staleness.NewPackage(c.pkgs, "util")
 			if got != c.want || ok != (c.want != "") {
 				t.Errorf("got %q, %v; want %q", got, ok, c.want)
 			}

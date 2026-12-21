@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A declaration compares by its identity, not by its kind or lines: one a
@@ -14,7 +15,7 @@ func TestDeclsCompareByIdentity(t *testing.T) {
 	stored := []lang.Decl{{Source: "const c = 1", Removable: true, Addable: true}}
 	now := []lang.Decl{{Source: "const c = 1", Removable: true, Addable: true, Kind: "const", Lines: [2]int{7, 7}}}
 
-	if !removedOnly(stored, now) {
+	if !staleness.RemovedOnly(stored, now) {
 		t.Error("removedOnly: the same const at other lines counts as new")
 	}
 	if !covermap.AddedOnly(stored, now, false, nil) {

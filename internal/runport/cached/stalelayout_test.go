@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // laidOut is cached() with a Layout on each function.
@@ -40,7 +41,7 @@ func TestStaleLayout(t *testing.T) {
 			now.Files["calc.go"] = "h2"
 			now.Shapes["calc.go"].Funcs["Sub"] = c.sub
 
-			stale, all := StaleThrough(c.old, now, "", nil)
+			stale, all := staleness.StaleThrough(c.old, now, "", nil)
 
 			var got []string
 			for _, u := range stale {
@@ -63,8 +64,8 @@ func TestMovedAfterLayoutKeepsBlocksInTheirFunction(t *testing.T) {
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub1", Layout: "sl3", From: 7, To: 8}
 
-	stale, _ := StaleThrough(old, now, "", nil)
-	m := Moved(covermap.Forget(old.Map, stale), old.Tree, now)
+	stale, _ := staleness.StaleThrough(old, now, "", nil)
+	m := staleness.Moved(covermap.Forget(old.Map, stale), old.Tree, now)
 
 	for _, u := range m.Units {
 		for _, b := range u.Ran {

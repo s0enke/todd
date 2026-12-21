@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A changed const beside a new file of its package keeps the package mark
@@ -24,7 +25,7 @@ func TestStaleByChangedConstBesideNewFile(t *testing.T) {
 		return map[lang.Line]lang.Stand{{File: "calc.go", Line: 11}: {Lines: []lang.Line{{File: "calc.go", Line: 8}}}}, nil
 	}
 
-	stale, by, all := StaleBy(c, now, t.TempDir(), standing)
+	stale, by, all := staleness.StaleBy(c, now, t.TempDir(), standing)
 
 	var got []string
 	for _, u := range stale {

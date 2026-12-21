@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // converting is toy whose lines outside functions are type declarations
@@ -66,7 +67,7 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 		}
 	}
 	l := converting{}
-	head, err := cached.Scan(git.Adapter{}, root, l)
+	head, err := staleness.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}

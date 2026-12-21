@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A test file that is new, or gained only addable code, re-runs only its
@@ -69,7 +70,7 @@ func TestStaleAddedOnly(t *testing.T) {
 			}
 			now := addedNow(c, old)
 
-			stale, all := StaleThrough(was, now, "", nil)
+			stale, all := staleness.StaleThrough(was, now, "", nil)
 
 			var got []string
 			for _, u := range stale {

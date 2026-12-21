@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
@@ -272,7 +273,7 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if keptMap, ok := base.Map(root); ok {
 		if now, err := mapTree(vcs, l, c, root, shadow); err == nil {
-			return cached.AffectedWith(keptMap, now, shadow, runner.Standing(vcs, l, c, shadow, nil), runner.Conversions(vcs, l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
+			return staleness.AffectedWith(keptMap, now, shadow, runner.Standing(vcs, l, c, shadow, nil), runner.Conversions(vcs, l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
 		}
 	}
 	return nil
@@ -281,7 +282,7 @@ func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow s
 // mapTree is shadow's tree as a coverage map of root sees it: its files
 // and the toolchain (#967), as covcache.Scan reads them.
 func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (covermap.Tree, error) {
-	now, err := cached.Scan(vcs, shadow, l)
+	now, err := staleness.Scan(vcs, shadow, l)
 	now.Toolchain = runner.MapToolchain(l, c, root) // another toolchain's map is stale
 	return now, err
 }
@@ -339,7 +340,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	head, _ := base.Map(root)                  // none: StaleThrough says all
 	now, _ := mapTree(vcs, l, c, root, shadow) // ShadowWith just read each file of it
 	// an unseen file through standing lines (#920)
-	stale, all := cached.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
+	stale, all := staleness.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	if all {
 		for f, content := range files {
 			old, _ := b.File(root, f) // a new file: none

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A whole-package affected unit counts as run when the coverage run reports a
@@ -60,7 +61,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 	root, log := toyProject(t)
 	l := toyCanned{dirty: toyNone, all: toyGreen, cov: "pass test_add\n", log: log}
 
-	head, err := cached.Scan(git.Adapter{}, root, l)
+	head, err := staleness.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // Maps is Inner with the maps it answered kept (#145): for the map of a
@@ -33,7 +34,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
 	if !all {
-		stale, by, every := StaleWith(kept, now, s.Dir, s.Standing, s.Conversions) // an unseen file through standing lines (#920)
+		stale, by, every := staleness.StaleWith(kept, now, s.Dir, s.Standing, s.Conversions) // an unseen file through standing lines (#920)
 		all = every
 		only = append(only, stale...)
 		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
@@ -43,7 +44,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 		}
 	}
 	if !all && len(only) == 0 {
-		m := Moved(kept.Map, kept.Tree, now)
+		m := staleness.Moved(kept.Map, kept.Tree, now)
 		_ = c.Kept.Save(q.Root, covermap.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
 		return runport.MapA{Map: m}
 	}
@@ -68,7 +69,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 				whole = append(whole, u.Package)
 			}
 		}
-		cov = covermap.Merge(Moved(covermap.Forget(kept.Map, only), kept.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
+		cov = covermap.Merge(staleness.Moved(covermap.Forget(kept.Map, only), kept.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
 	_ = c.Kept.Save(q.Root, covermap.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(cov.Units), "timed_out", false}, causes...)...)

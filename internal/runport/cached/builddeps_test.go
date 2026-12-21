@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // For a package the map cannot answer for, an importer's tests run whole
@@ -35,7 +36,7 @@ func TestAffectedByBuildDeps(t *testing.T) {
 			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc:TestRunsApp", "calc/web:", "calc:TestRunsWeb"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
+			units := staleness.AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
 				return old.Deps, c.build
 			})
 

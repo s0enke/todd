@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // constTrees are a map whose calc.go and other.go declare was, by file,
@@ -92,8 +93,8 @@ func TestStaleByChangedConst(t *testing.T) {
 				standing = nil
 			}
 
-			stale, by, all := StaleBy(was, now, "", standing)
-			fallback := Fallback(was, now)
+			stale, by, all := staleness.StaleBy(was, now, "", standing)
+			fallback := staleness.Fallback(was, now)
 
 			var tests []string
 			for _, u := range stale {
@@ -124,7 +125,7 @@ func TestStaleByChangedConstMovedUse(t *testing.T) {
 		return map[lang.Line]lang.Stand{{File: "calc.go", Line: 4}: {Lines: []lang.Line{{File: "calc.go", Line: 10}}}}, nil
 	}
 
-	stale, _, all := StaleBy(was, now, "", standing)
+	stale, _, all := staleness.StaleBy(was, now, "", standing)
 
 	if all || len(stale) != 1 || stale[0].Test != "TestSub" {
 		t.Errorf("stale %v (all: %v), want TestSub", stale, all)
@@ -155,7 +156,7 @@ func TestAffectedThroughChangedConst(t *testing.T) {
 			standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) { return usedBySub, c.err }
 
 			var got []lang.UnitID
-			for _, u := range AffectedThrough(c0, now, "", standing, deps) {
+			for _, u := range staleness.AffectedThrough(c0, now, "", standing, deps) {
 				got = append(got, lang.UnitID{u.Package, u.Test})
 			}
 

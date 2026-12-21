@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // vendoredToy is toy with a vendor folder, as the PHP adapter has one.
@@ -35,7 +36,7 @@ func TestScanLeavesOutVendor(t *testing.T) {
 			}
 			_ = os.WriteFile(filepath.Join(root, "vendor", "bin", "codecept"), []byte("x"), 0o644) // only into the dir
 
-			got, err := Scan(git.Adapter{}, root, vendoredToy{})
+			got, err := staleness.Scan(git.Adapter{}, root, vendoredToy{})
 
 			if err != nil {
 				t.Fatal(err)

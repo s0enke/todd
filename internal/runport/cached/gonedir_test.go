@@ -3,6 +3,8 @@ package cached
 import (
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A package of the map whose dir has no file in the tree now runs no more
@@ -16,7 +18,7 @@ func TestStaleLeavesOutAGonePackage(t *testing.T) {
 	now.Files["README"] = "r2"
 	now.Files["gone/deep/notes.txt"] = "n1" // a file below the gone dir: calc/gone re-runs whole by the nearest-dir rule
 
-	stale, all := StaleThrough(was, now, "", nil)
+	stale, all := staleness.StaleThrough(was, now, "", nil)
 
 	var got []string
 	for _, u := range stale {

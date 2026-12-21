@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A changed type, a struct that gained a field, makes stale the tests that
@@ -77,7 +78,7 @@ func TestStaleWithChangedType(t *testing.T) {
 				conversions = nil
 			}
 
-			stale, by, all := StaleWith(was, now, "", standing, conversions)
+			stale, by, all := staleness.StaleWith(was, now, "", standing, conversions)
 
 			var tests []string
 			for _, u := range stale {

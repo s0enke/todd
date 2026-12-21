@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A test file whose imports change is judged by its other declarations
@@ -48,7 +49,7 @@ func TestStaleImportSwap(t *testing.T) {
 				now.Decls = map[string][]lang.Decl{"calc.go": c.prod}
 			}
 
-			stale, all := StaleThrough(was, now, "", nil)
+			stale, all := staleness.StaleThrough(was, now, "", nil)
 
 			var got []string
 			for _, u := range stale {
@@ -68,10 +69,10 @@ func TestWithoutImports(t *testing.T) {
 	pkg := lang.Decl{Source: "package calc"}
 	helper := lang.Decl{Source: "func helper() {}"}
 
-	if got := withoutImports([]lang.Decl{pkg, {Source: `"os"`, Import: "os"}, helper}); !slices.Equal(got, []lang.Decl{pkg, helper}) {
+	if got := staleness.WithoutImports([]lang.Decl{pkg, {Source: `"os"`, Import: "os"}, helper}); !slices.Equal(got, []lang.Decl{pkg, helper}) {
 		t.Errorf("got %v, want package and helper", got)
 	}
-	if got := withoutImports(nil); got != nil {
+	if got := staleness.WithoutImports(nil); got != nil {
 		t.Errorf("nil: got %v, want nil", got)
 	}
 }
@@ -87,7 +88,7 @@ func TestLinked(t *testing.T) {
 		},
 	}
 
-	if got, want := linked(tree, "."), map[string]bool{"os": true, "strings": true}; !maps.Equal(got, want) {
+	if got, want := staleness.Linked(tree, "."), map[string]bool{"os": true, "strings": true}; !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

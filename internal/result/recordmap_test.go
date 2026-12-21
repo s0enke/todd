@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // With a coverage map beside the record of the last green, that map, not
@@ -58,7 +59,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)
 			fixture.WriteFile(t, filepath.Join(tree, "other_test.toy"), otherFile)
-			scanned, err := cached.Scan(git.Adapter{}, tree, toy.Toy{})
+			scanned, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 			if err == nil {
 				err = m.save(covermap.Cache{Tree: scanned, Map: units})
 			}

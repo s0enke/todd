@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A new production file in a package the map knows changes old code's
@@ -40,8 +41,8 @@ func TestNewProductionFileDecls(t *testing.T) {
 			now.Shapes["extra.go"] = lang.Shape{Skeleton: "s9"}
 			now.Decls = map[string][]lang.Decl{"extra.go": c.decls}
 
-			stale, all := StaleThrough(keptOfCalc(), now, "", nil)
-			fallback := Fallback(keptOfCalc(), now)
+			stale, all := staleness.StaleThrough(keptOfCalc(), now, "", nil)
+			fallback := staleness.Fallback(keptOfCalc(), now)
 
 			var got []string
 			for _, u := range stale {

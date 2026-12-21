@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport/cached"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -125,7 +126,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 		return TestEdited(vcs, l, root, file, content, v)
 	}
 	moved(vcs, l, root, file, content, v, true) // an allowed green judged step: it moves
-	now, _ := cached.Scan(vcs, root, l)         // an unreadable file: missing, of no version the record has, so no removal moves this map
+	now, _ := staleness.Scan(vcs, root, l)      // an unreadable file: missing, of no version the record has, so no removal moves this map
 	tests, _ := l.Tests([]byte(content))
 	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covermap.TestFile{Tests: tests}
 	fresh := map[lang.UnitID]bool{}
