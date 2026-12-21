@@ -44,9 +44,9 @@ func settled(results map[lang.UnitID]bool) lang.Result {
 	return lang.Green
 }
 
-// putResults stores each of results, a run's with its cause, for the tree
+// PutResults stores each of results, a run's with its cause, for the tree
 // with files set (Q88), none of an amber run.
-func putResults(vcs vcs.VCS, c Config, files map[string]string, results map[lang.UnitID]bool, cause string) {
+func PutResults(vcs vcs.VCS, c Config, files map[string]string, results map[lang.UnitID]bool, cause string) {
 	if cause != "" { // an amber run's failures are no test's own: a panic, a build failure, a timeout
 		return
 	}

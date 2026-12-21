@@ -54,7 +54,7 @@ func runNamed(vcs vcs.VCS, c Config, files map[string]string, names []string, ru
 			}
 		}
 	}
-	putResults(vcs, c, files, units, cause)
+	PutResults(vcs, c, files, units, cause)
 	if len(known) == 0 {
 		return r, cause, units
 	}

@@ -38,8 +38,8 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: runtest.AskedUnits{}, Root: root}
-			putResults(git.Adapter{}, c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
-			putResults(git.Adapter{}, c, nil, tc.stored, "")
+			PutResults(git.Adapter{}, c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
+			PutResults(git.Adapter{}, c, nil, tc.stored, "")
 			c.Outcomes = &OutcomeCache{Lang: runtest.AskedUnits{}, Root: root} // the next check
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")

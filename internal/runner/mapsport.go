@@ -29,13 +29,13 @@ type wiredMaps struct {
 }
 
 func (w wiredMaps) Map(q runport.MapQ) runport.MapA {
-	cp := &copies{vcs: w.vcs, l: w.l}
-	defer cp.remove()
+	cp := &Copies{VCS: w.vcs, L: w.l}
+	defer cp.Remove()
 	return cached.Maps{
-		Inner: passesStored{plainMaps{w.l, w.c, cp}, w.vcs, w.c},
+		Inner: PassesStored{PlainMaps{w.l, w.c, cp}, w.vcs, w.c},
 		Kept:  cached.Files{},
 		Scan: func(t runport.Tree) (cached.Scanned, string) {
-			dir, problem := cp.of(t)
+			dir, problem := cp.Of(t)
 			if problem != "" {
 				return cached.Scanned{}, problem
 			}
@@ -50,39 +50,39 @@ func (w wiredMaps) Map(q runport.MapQ) runport.MapA {
 	}.Map(q)
 }
 
-// copies is the one shadow copy of a question's tree: the caching adapter
+// Copies is the one shadow copy of a question's tree: the caching adapter
 // scans it and the plain one runs in it.
-type copies struct {
-	vcs          vcs.VCS
-	l            lang.Language
+type Copies struct {
+	VCS          vcs.VCS
+	L            lang.Language
 	made         bool
 	dir, problem string
 }
 
-func (s *copies) of(t runport.Tree) (dir, problem string) {
+func (s *Copies) Of(t runport.Tree) (dir, problem string) {
 	if !s.made {
-		s.dir, s.problem = ShadowWith(s.vcs, t.Root, t.Files, VendorOf(s.l)...)
+		s.dir, s.problem = ShadowWith(s.VCS, t.Root, t.Files, VendorOf(s.L)...)
 		s.made = true
 	}
 	return s.dir, s.problem
 }
 
-func (s *copies) remove() {
+func (s *Copies) Remove() {
 	if s.dir != "" {
 		_ = os.RemoveAll(s.dir)
 	}
 }
 
-// plainMaps is the coverage run with nothing kept: each unit asked runs
+// PlainMaps is the coverage run with nothing kept: each unit asked runs
 // alone with coverage in a shadow copy of the tree.
-type plainMaps struct {
-	l      lang.Language
-	c      Config
-	copies *copies
+type PlainMaps struct {
+	L      lang.Language
+	C      Config
+	Copies *Copies
 }
 
-func (p plainMaps) Map(q runport.MapQ) runport.MapA {
-	dir, problem := p.copies.of(q.Tree)
+func (p PlainMaps) Map(q runport.MapQ) runport.MapA {
+	dir, problem := p.Copies.Of(q.Tree)
 	if problem != "" {
 		return runport.MapA{Problem: problem}
 	}
@@ -92,23 +92,23 @@ func (p plainMaps) Map(q runport.MapQ) runport.MapA {
 	} else {
 		only = nil
 	}
-	werr, timedOut, err, cov, perr := CoverageUnits(p.l, p.c, only, dir)
+	werr, timedOut, err, cov, perr := CoverageUnits(p.L, p.C, only, dir)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		return runport.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")"}
 	}
 	return runport.MapA{Map: cov, Ran: cov.Units}
 }
 
-// passesStored is inner with the passes of each run stored: a pass is the
+// PassesStored is inner with the passes of each run stored: a pass is the
 // tree's too (Q98); a failure may be a panic, which a units run tells.
-type passesStored struct {
-	inner runport.Maps
-	vcs   vcs.VCS
-	c     Config
+type PassesStored struct {
+	Inner runport.Maps
+	VCS   vcs.VCS
+	C     Config
 }
 
-func (p passesStored) Map(q runport.MapQ) runport.MapA {
-	a := p.inner.Map(q)
+func (p PassesStored) Map(q runport.MapQ) runport.MapA {
+	a := p.Inner.Map(q)
 	if a.Problem != "" {
 		return a
 	}
@@ -118,6 +118,6 @@ func (p passesStored) Map(q runport.MapQ) runport.MapA {
 			passed[lang.UnitID{u.Package, u.Test}] = true
 		}
 	}
-	putResults(p.vcs, p.c, q.Files, passed, "")
+	PutResults(p.VCS, p.C, q.Files, passed, "")
 	return a
 }
