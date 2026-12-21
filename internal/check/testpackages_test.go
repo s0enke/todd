@@ -91,7 +91,7 @@ func TestClassifiedConfirmsTestPackagesOnTheEditedTree(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "runs")
 			var l lang.Language = testPackaged{listed: tc.listed, log: log, fail: tc.fail}
 			if tc.plain {
-				l = toy.Toy{}
+				l = struct{ lang.Language }{toy.Toy{}} // toy's own TestPackager hidden (#1684, roborev 2674)
 			}
 
 			got := classified(git.Adapter{}, l, runner.LoadConfig(), root, tc.file, "seed() {\n\techo 1\n}\n").Classify(tc.file)
