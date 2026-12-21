@@ -237,9 +237,11 @@ red/weaken-helper-test-only-package:
 # from a helper package of the last green, whose dir a file marks. The
 # edit scenarios add a comment line to a production file, which leaves it
 # changed since the last green by its bytes, and a red test of a stub in
-# that package. Each check takes the kind from the listing of the tree it
-# judges. Known gap: one Bash call that removes a helper file together with
-# its last caller is put back (#1676).
+# that package. A file is test code where the listing of the tree a check
+# judges and the last green both mark its dir. Known gaps: one Bash call
+# that removes a helper file together with its last caller is put back
+# (#1676); two Bash calls, the test file first and then the helper, are put
+# back at step 2 (#1565).
 
 helper/take-back-red-test:
   intent: deleting the red test of the helper's stub takes the cycle's own test back (Q117); the stub is test code there too, so no gate names its lines (#1684)

@@ -62,7 +62,7 @@ _Avoid_: source, impl, prod files (in prose)
 A code file holding tests (Go: `*_test.go`).
 
 **Testing helper**:
-A package whose non-test files import `testing` (toy: a file in its dir holds `#toy:testing`), that is no main package and that no production package builds against (Q104). Its files are test code in every check of one tree: the edit check, the checkpoint and the tree check. The kind comes from the language's dependency listing of the tree the check judges (#1684). Its lines are not mutated.
+A package whose non-test files import `testing` (toy: a file in its dir holds `#toy:testing`), that is no main package and that no production package builds against (Q104). Its files are test code in every check of one tree: the edit check, the checkpoint and the tree check. A file is test code where the language's dependency listing of the tree the check judges and the last green both mark its dir (#1684). Its lines are not mutated.
 _Avoid_: test package (Go's `_test` package is another thing), fixture package, fake (a fake may be production)
 
 **Dirty test**:
