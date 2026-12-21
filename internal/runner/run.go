@@ -303,16 +303,21 @@ func UnitsResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 
 // UnitsRun is UnitsResult with why a result is amber.
 func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
+	return UnitsRunBy(git.Adapter{}, l, c, root, files, units)
+}
+
+// UnitsRunBy is UnitsRun with vcs, the port that lists the ignored files.
+func UnitsRunBy(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"
 	}
-	shadow, problem := ShadowWith(git.Adapter{}, root, files, VendorOf(l)...)
+	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
 	if problem != "" {
 		return r, cause, results, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, results, stdout, problem := UnitsIn(git.Adapter{}, l, c, root, files, shadow, units)
+	r, cause, results, stdout, problem := UnitsIn(vcs, l, c, root, files, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, results, problem
 }
