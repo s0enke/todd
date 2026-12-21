@@ -52,7 +52,7 @@ func TestLastGreenDeletedTestFileReachesHelperUsers(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), "test_noop() {\n\tfalse\n}\n")
 	cfg := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{mutation.NewSelection(toy.Toy{}, cfg, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+		return selectionRun{s: mutation.NewSelection(toy.Toy{}, cfg, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, cfg, root, "a_test.toy", a, none)

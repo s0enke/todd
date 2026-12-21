@@ -51,7 +51,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 	}
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{mutation.NewSelection(golang.Go{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+		return selectionRun{s: mutation.NewSelection(golang.Go{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none)

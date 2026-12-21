@@ -53,7 +53,7 @@ func TestLastGreenJudgesOtherChangedTestFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "moved_test.toy"), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
 	c := headConfig()
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
+		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, every)

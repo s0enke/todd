@@ -49,7 +49,7 @@ func TestLastGreenConfirmsLeftUpToFirst(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
+		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)

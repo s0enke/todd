@@ -35,11 +35,11 @@ func TestSelectionRunNoneIsPassesNone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	none := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{}})
-	if !(selectionRun{none}).none(targets) {
+	if !(selectionRun{s: none}).none(targets) {
 		t.Errorf("no passing unit runs a test, want none")
 	}
 	passing := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{{".", "test_add"}}})
-	if (selectionRun{passing}).none(targets) {
+	if (selectionRun{s: passing}).none(targets) {
 		t.Errorf("a passing test_add runs none, want it")
 	}
 }
@@ -54,7 +54,7 @@ func TestSelectionRunPassOneRunsTheChoice(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: selectionRunMap})
 
-	_, _ = selectionRun{s}.passOne(targets, l, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	_, _ = selectionRun{s: s}.passOne(targets, l, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	if len(runs) == 0 || !slices.Equal(runs[0], []string{"test_add"}) {
 		t.Errorf("runs of %q, want the first of test_add", runs)

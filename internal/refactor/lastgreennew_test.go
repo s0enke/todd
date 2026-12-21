@@ -61,7 +61,7 @@ func TestLastGreenNewFileComparesDisk(t *testing.T) {
 	}
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{mutation.NewSelection(newFileEdit{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+		return selectionRun{s: mutation.NewSelection(newFileEdit{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, newFileEdit{}, c, root, "new_test.toy", added, none)
