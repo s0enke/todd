@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -18,24 +17,6 @@ type PlainMaps struct {
 	L      lang.Language
 	C      runner.Config
 	Copies *Copies
-}
-
-func (p PlainMaps) Map(q testrun.MapQ) testrun.MapA {
-	dir, problem := p.Copies.Of(q)
-	if problem != "" {
-		return testrun.MapA{Problem: problem}
-	}
-	only := q.Only
-	if only != nil && !q.All {
-		only = append(slices.Clone(only), q.Also...)
-	} else {
-		only = nil
-	}
-	werr, timedOut, err, cov, perr := runner.CoverageUnits(p.L, p.C, only, dir)
-	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		return testrun.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")"}
-	}
-	return testrun.MapA{Map: cov, Ran: cov.Units}
 }
 
 // Units is the coverage of only in the tree of root with files set, of
