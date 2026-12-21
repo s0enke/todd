@@ -134,7 +134,7 @@ linters:
             - "!**/internal/result/aftergreen.go"
             - "!**/internal/result/atbase.go"
             - "!**/internal/result/result.go"
-            - "!**/internal/staleness/covcache.go"
+            - "!**/internal/staleness/stale.go"
             - "!**/internal/testedit/covered.go"
             - "!**/internal/testedit/flipunused.go"
             - "!**/internal/testedit/keptin.go"
