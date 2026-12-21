@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	cachedpkg "github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -51,7 +52,7 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 			cached.Deps, cached.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
-		_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
+		cachedpkg.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
 	}
 	return m, false
 }
