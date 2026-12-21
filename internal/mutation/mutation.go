@@ -1176,7 +1176,7 @@ func MutantResult(vcs vcs.VCS, problems []string, i int, l lang.Language, c runn
 		return o.Result
 	}
 	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
-		return runner.UnitsRun(l, c, root, set, units(m))
+		return runner.UnitsRunBy(vcs, l, c, root, set, units(m))
 	})
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
 	oc.Put(set, command, o)
