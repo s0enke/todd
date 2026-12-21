@@ -44,6 +44,7 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 | Pass a package variable as a parameter | `rf 'inject V caller'`. The named function keeps its signature and passes `V`. Each function between it and the user of `V` gets the parameter; rf changes all call sites, tests included. |
 | Give a method the body of a function | Write the method as a wrapper (`func (R) F(…) … { return F(…) }`), then `gopls codeaction -kind=refactor.inline.call -exec -w f.go:L:C` on the call. Run `gofmt -w` after it. |
 | Collect declarations in one new file | `rf 'mv a b c new.go'` in the package dir. |
+| rf wrote an import alias (`vcspkg`, `gitpkg`): a parameter has the name of the package, or the file has the package under another alias | Three tool steps for each file, no hand edit. `gopls rename -w f.go:L:C v` on the parameter that hides the package name. `gofmt -r 'vcspkg.X -> vcs.X' -w f.go` for each symbol `X` (if the file has an older alias, write to that alias). `gopls imports -w f.go` drops the alias import that is now unused. Result: the same bytes as a hand cleanup, 13 s for three files (measured, #1667). `gopls rename` on the alias itself refuses ("conflicts with imported package name in same block", "would cause this reference to become shadowed"). |
 | rf dropped `_ "embed"` | `gopls codeaction -kind=quickfix -exec -w f.go` puts it back, at a place gofmt rejects (lint: 1 gofmt issue, measured). Run `gofmt -w f.go` after it (not run in the spike). |
 
 ## Limits (measured)
