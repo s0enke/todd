@@ -297,7 +297,7 @@ func UnitsOutcome(vcs vcs.VCS, l lang.Language, c Config, root string, set map[s
 // UnitsResult is result.Of for only these test units, or all if nil,
 // and whether each unit passed (#230).
 func UnitsResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[lang.UnitID]bool, problem string) {
-	r, _, results, problem = UnitsRun(l, c, root, files, units)
+	r, _, results, problem = UnitsRunBy(vcs, l, c, root, files, units)
 	return r, results, problem
 }
 
