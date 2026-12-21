@@ -28,7 +28,7 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 	c := LoadConfig()
-	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
+	c.After = fireNow // the limit fires at once (#1081)
 
 	_, timedOut, problem := CoverageMap(git.Adapter{}, emptyOnTimeout{}, c, root, nil)
 
