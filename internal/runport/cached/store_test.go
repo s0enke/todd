@@ -5,19 +5,16 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runport"
 )
 
 // The contract of a map store: the one in files and the one in memory
 // answer alike, so a unit test on Memory says what Files does.
 func TestMapStoresAnswerAlike(t *testing.T) {
-	type store interface {
-		Nearest(root string, now covermap.Tree) (covermap.Cache, bool)
-		Save(root string, c covermap.Cache) error
-	}
 	of := func(test string, files map[string]string) covermap.Cache {
 		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
 	}
-	for name, s := range map[string]store{"files": Files{}, "memory": &Memory{}} {
+	for name, s := range map[string]runport.KeptMaps{"files": Files{}, "memory": &Memory{}} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
@@ -51,6 +48,30 @@ func TestMapStoresAnswerAlike(t *testing.T) {
 			}
 			if got := nearest(t.TempDir(), ones); got != "" {
 				t.Errorf("another root = %q, want none", got)
+			}
+			if c, ok := s.Latest(root); !ok || c.Map.Units[0].Test != "TestOnesAgain" {
+				t.Errorf("latest = %v, %v, want the map saved last", c.Map.Units, ok)
+			}
+			if _, ok := s.Head(root); ok {
+				t.Error("a head map before one was saved")
+			}
+			if err := s.SaveHead(root, of("TestHead", twos)); err != nil {
+				t.Fatal(err)
+			}
+			if c, ok := s.Head(root); !ok || c.Map.Units[0].Test != "TestHead" {
+				t.Errorf("head = %v, %v, want the one saved", c.Map.Units, ok)
+			}
+			if c, _ := s.Latest(root); c.Map.Units[0].Test != "TestOnesAgain" {
+				t.Errorf("latest after a head save = %v, want it unchanged", c.Map.Units)
+			}
+			dir := t.TempDir()
+			runport.CopyHead(s, root, dir)
+			if c, ok := s.Head(dir); !ok || c.Map.Units[0].Test != "TestHead" {
+				t.Errorf("copied head = %v, %v", c.Map.Units, ok)
+			}
+			runport.HeadAsLatest(s, root, dir)
+			if c, ok := s.Latest(dir); !ok || c.Map.Units[0].Test != "TestHead" {
+				t.Errorf("head as latest = %v, %v", c.Map.Units, ok)
 			}
 		})
 	}

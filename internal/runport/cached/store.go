@@ -18,9 +18,31 @@ func (Files) Nearest(root string, now covermap.Tree) (covermap.Cache, bool) {
 
 func (Files) Save(root string, c covermap.Cache) error { return Save(root, c) }
 
+func (Files) Latest(root string) (covermap.Cache, bool) { return Load(root) }
+
+func (Files) Head(root string) (covermap.Cache, bool) { return LoadHead(root) }
+
+func (Files) SaveHead(root string, c covermap.Cache) error { return SaveHead(root, c) }
+
 // Memory is the map store in memory, for unit tests: the maps of each
 // root, the one saved last first. It keeps every map.
-type Memory struct{ kept map[string][]covermap.Cache }
+type Memory struct {
+	kept map[string][]covermap.Cache
+	head map[string]covermap.Cache
+}
+
+func (m *Memory) Head(root string) (covermap.Cache, bool) {
+	c, ok := m.head[root]
+	return c, ok
+}
+
+func (m *Memory) SaveHead(root string, c covermap.Cache) error {
+	if m.head == nil {
+		m.head = map[string]covermap.Cache{}
+	}
+	m.head[root] = c
+	return nil
+}
 
 func (m *Memory) Nearest(root string, now covermap.Tree) (covermap.Cache, bool) {
 	if len(m.kept[root]) == 0 {

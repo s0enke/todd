@@ -19,6 +19,9 @@ func Maps(vcs vcs.VCS, l lang.Language, c Config) runport.Maps {
 	return wiredMaps{vcs, l, c}
 }
 
+// Kept is the port to the kept maps as todd wires it (#1597): in files.
+func Kept() runport.KeptMaps { return cached.Files{} }
+
 type wiredMaps struct {
 	vcs vcs.VCS
 	l   lang.Language
