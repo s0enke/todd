@@ -1,7 +1,9 @@
 // Package fake holds in-memory adapters of the run ports, for unit tests.
 package fake
 
-import "github.com/s0enke/todd/internal/runport"
+import (
+	"github.com/s0enke/todd/internal/runport"
+)
 
 // Maps answers each question with A and keeps the questions.
 type Maps struct {
