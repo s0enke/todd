@@ -28,8 +28,7 @@ type Base interface {
 // checkpoint's base commit.
 type Rev string
 
-// File is file as git shows it at r. "./" reads file from root, which may
-// be a subdir of the repo.
+// File is file, relative to root, as git.Show gives it at r.
 func (r Rev) File(root, file string) ([]byte, error) {
 	rev := string(r)
 	return git.Show(rev, file, root)
