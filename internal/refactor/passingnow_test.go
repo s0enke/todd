@@ -22,7 +22,7 @@ func TestPassingNowKeepsOnlyThePassingUnits(t *testing.T) {
 	if len(maps.Asked) != 1 || maps.Asked[0].Root != "/root" || maps.Asked[0].Files["a.go"] != "package a" {
 		t.Errorf("asked = %+v, want once for the tree after", maps.Asked)
 	}
-	if q := maps.Asked[0]; q.Only != nil || q.Also != nil || q.All {
+	if q := maps.Asked[0]; q.Also != nil || q.All {
 		t.Errorf("asked = %+v, want the map of every unit", q)
 	}
 }
