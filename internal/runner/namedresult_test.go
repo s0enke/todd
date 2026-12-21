@@ -62,14 +62,14 @@ func TestNamedResultTakesStoredResults(t *testing.T) {
 			if _, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, tc.first); problem != "" {
 				t.Fatal(problem)
 			}
-			before := AskedLines(t, k.asked)
+			before := askedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
 			r, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, tc.second)
 
-			asked := AskedLines(t, k.asked)[len(before):]
-			hit := slices.ContainsFunc(Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" })
+			asked := askedLines(t, k.asked)[len(before):]
+			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" })
 			if problem != "" || !slices.Equal(asked, tc.asked) || r != tc.result || !hit {
 				t.Errorf("asked %q result %v hit %v problem %q; want %q %v a hit", asked, r, hit, problem, tc.asked, tc.result)
 			}
@@ -117,7 +117,7 @@ func TestNamedResultLogsItsFailures(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	logged := slices.ContainsFunc(Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "failing test" })
+	logged := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "failing test" })
 	if !logged {
 		t.Error("a red named run: want a failing-test line logged")
 	}

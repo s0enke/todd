@@ -38,7 +38,7 @@ func TestCoverageMapLineCountsCauses(t *testing.T) {
 		_, _, _ = CoverageMap(git.Adapter{}, l, c, root, step.files)
 
 		var line map[string]any
-		for _, r := range Records(t, c.Metrics) {
+		for _, r := range records(t, c.Metrics) {
 			if r["msg"] == "coverage map" {
 				line = r
 			}

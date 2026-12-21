@@ -51,7 +51,7 @@ func TestCoverageMapLineCountsConversions(t *testing.T) {
 	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
 
 	var line map[string]any
-	for _, r := range Records(t, c.Metrics) {
+	for _, r := range records(t, c.Metrics) {
 		if r["msg"] == "coverage map" {
 			line = r
 		}

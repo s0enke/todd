@@ -27,7 +27,7 @@ func TestRunTestsLogsItsFailures(t *testing.T) {
 	_, _, _, _ = RunTests(failingRun{}, Config{Exec: Exec{Log: log}}, t.TempDir(), nil)
 
 	var got []any
-	for _, r := range Records(t, log) {
+	for _, r := range records(t, log) {
 		if r["msg"] == "failing test" {
 			got = append(got, r["output"])
 		}

@@ -1,6 +1,8 @@
 package runner
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -103,6 +105,28 @@ func TestRun(t *testing.T) {
 	}
 }
 
+// records are the JSON lines in path.
+func records(t *testing.T, path string) []map[string]any {
+	t.Helper()
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	var recs []map[string]any
+	for d := json.NewDecoder(f); d.More(); {
+		var r map[string]any
+		if err := d.Decode(&r); err != nil {
+			t.Fatal(err)
+		}
+		recs = append(recs, r)
+	}
+	return recs
+}
+
 // Each run appends a "tool run" line to the metrics and the log file: the
 // command, its exit code (that of an ErrTestCommand too, -1 for a command
 // that never started), whether it timed out, and its time in ms.
@@ -134,7 +158,7 @@ func TestRunWithinLogsRun(t *testing.T) {
 			_, _, _, _ = e.RunWithin(c.dir, 200*time.Millisecond, []string{"sh", "-c", c.script})
 
 			for _, path := range []string{e.Metrics, e.Log} {
-				recs := Records(t, path)
+				recs := records(t, path)
 				if len(recs) != 1 {
 					t.Fatalf("%s: %d lines, want 1", path, len(recs))
 				}
@@ -155,7 +179,7 @@ func TestLogLine(t *testing.T) {
 
 	Exec{Log: log}.LogLine("check", "file", "a.go")
 
-	if recs := Records(t, log); len(recs) != 1 || recs[0]["msg"] != "check" || recs[0]["file"] != "a.go" {
+	if recs := records(t, log); len(recs) != 1 || recs[0]["msg"] != "check" || recs[0]["file"] != "a.go" {
 		t.Errorf("log %v, want one check line for a.go", recs)
 	}
 	_, wantFile := made(t)
