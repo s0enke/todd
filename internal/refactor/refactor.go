@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
@@ -22,7 +23,6 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
-	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -66,7 +66,7 @@ func OfGated(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content 
 // OfWith is Of with the tests' state after the edit, its facts included
 // (#1001).
 func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	return ofWith(toddignore.VCS, l, c, root, file, content, after, nil)
+	return ofWith(git.Adapter{}, l, c, root, file, content, after, nil)
 }
 
 // removalStep judges a removal's test deletions, at each step, against the

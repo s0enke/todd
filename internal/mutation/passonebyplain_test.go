@@ -6,10 +6,10 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // passOneByPlain is toy without TestsMutation, keeping whether its own
@@ -35,7 +35,7 @@ func TestPassOneByRunsAPlainLanguagesOwnRun(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := NewSelection(l, c, root, SelectionFacts{Passing: []lang.UnitID{}})
 
-	PassOneBy(toddignore.VCS, targets, l, s, c, root, nil, func(lang.Mutant) bool { return true })
+	PassOneBy(git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	if !ran {
 		t.Error("the language's own mutation run did not run")

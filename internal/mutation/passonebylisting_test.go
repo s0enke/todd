@@ -7,10 +7,10 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // passOneByLister is toy that lists its run's mutants itself, as diff
@@ -37,7 +37,7 @@ func TestPassOneByListsNoneWithTheSelectionsListing(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := NewSelection(passOneByLister{}, c, root, SelectionFacts{Passing: []lang.UnitID{}})
 
-	left, problem := PassOneBy(toddignore.VCS, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+	left, problem := PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	if lines := lineNumbers(left); problem != "" || !slices.Equal(lines, []int{5}) {
 		t.Errorf("survivors on lines %v, problem %q; want sub's line 5 from the selection's listing", lines, problem)

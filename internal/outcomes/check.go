@@ -1,7 +1,7 @@
 package outcomes
 
 import (
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -19,7 +19,7 @@ type Check struct {
 // can't be read.
 func Start(cache string, adapter any, base Run, run func(argv []string) (stdout []byte, exit int, timedOut bool, err error)) *Check {
 	fingerprint, ran := Fingerprinted(adapter, run)
-	return StartWith(toddignore.VCS, cache, base, fingerprint, ran)
+	return StartWith(git.Adapter{}, cache, base, fingerprint, ran)
 }
 
 // Fingerprinted runs the adapter's toolchain fingerprint with run: its

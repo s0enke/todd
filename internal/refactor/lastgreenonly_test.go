@@ -11,10 +11,10 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // changedEditErrs is toy whose test file edit fails on any change, so
@@ -62,7 +62,7 @@ func TestLastGreenJudgesOnlyOtherTestFilesOfLastGreen(t *testing.T) {
 		return selectionRun{mutation.NewSelection(changedEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(toddignore.VCS, changedEditErrs{}, c, root, "a_test.toy", test, none)
+	got := lastGreenRunBy(git.Adapter{}, changedEditErrs{}, c, root, "a_test.toy", test, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

@@ -7,10 +7,10 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // passOneBySeen is toy, keeping the tests of each run that names them.
@@ -37,7 +37,7 @@ func TestPassOneByRunsTheChoice(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	PassOneBy(toddignore.VCS, targets, l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, root, nil, func(lang.Mutant) bool { return true })
+	PassOneBy(git.Adapter{}, targets, l, NewSelection(l, c, root, SelectionFacts{Map: cov}), c, root, nil, func(lang.Mutant) bool { return true })
 
 	if len(runs) == 0 || !slices.Equal(runs[0], []string{"test_add"}) {
 		t.Errorf("runs of %q, want the first of test_add", runs)

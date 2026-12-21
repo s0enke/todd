@@ -6,8 +6,8 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A lost record is a first run (ADR 0011): T0 is the tree before that
@@ -15,7 +15,7 @@ import (
 func TestOfAfterLostRecordIsNewT0(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": add})
-	Of(toddignore.VCS, toy.Toy{}, root)
+	Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": add + sub}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
@@ -25,7 +25,7 @@ func TestOfAfterLostRecordIsNewT0(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := Of(toddignore.VCS, toy.Toy{}, root).ChangedBy(toddignore.VCS, root); len(got) != 0 {
+	if got := Of(git.Adapter{}, toy.Toy{}, root).ChangedBy(git.Adapter{}, root); len(got) != 0 {
 		t.Errorf("changed %v; want none, T0 is the tree of this check", got)
 	}
 }

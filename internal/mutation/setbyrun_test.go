@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // plainSelection is the selection of m's runs with no facts: a language
@@ -27,7 +27,7 @@ func TestSetByTimedOut(t *testing.T) {
 	c := runner.Config{MutationTimeout: 4 * time.Minute}
 	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
 
-	_, problem := SetBy(toddignore.VCS, fixture.Vendoring{}, plainSelection(sleeping{}, c, root), c, nil, root, "src", nil, nil)
+	_, problem := SetBy(git.Adapter{}, fixture.Vendoring{}, plainSelection(sleeping{}, c, root), c, nil, root, "src", nil, nil)
 
 	if want := "the mutation run took longer than TODD_MUTATION_TIMEOUT (4m0s)"; problem != want {
 		t.Errorf("got %q, want %q", problem, want)
@@ -49,7 +49,7 @@ func TestSetByLeavesOutVendorOfRealAdapter(t *testing.T) {
 	}
 	c := runner.Config{MutationTimeout: 60 * time.Second}
 
-	_, problem := SetBy(toddignore.VCS, fixture.Vendoring{}, plainSelection(listingFiles{}, c, root), c, parse, root, "src", nil, nil)
+	_, problem := SetBy(git.Adapter{}, fixture.Vendoring{}, plainSelection(listingFiles{}, c, root), c, parse, root, "src", nil, nil)
 
 	if problem != "" || !slices.Contains(listed, "src") || slices.Contains(listed, "vendor") {
 		t.Errorf("shadow copy %q, problem %q; want src without vendor", listed, problem)
@@ -66,7 +66,7 @@ func TestSetByGivesFuncsSorted(t *testing.T) {
 		var got []string
 		root := t.TempDir()
 		// No TODD_MUTATION_TIMEOUT: the call is made, the tool never runs.
-		SetBy(toddignore.VCS, toy.Toy{}, plainSelection(recording{toy.Toy{}, &got}, runner.Config{}, root), runner.Config{}, nil, root, ".", nil, tc.funcs)
+		SetBy(git.Adapter{}, toy.Toy{}, plainSelection(recording{toy.Toy{}, &got}, runner.Config{}, root), runner.Config{}, nil, root, ".", nil, tc.funcs)
 		if !slices.Equal(got, tc.want) || (got == nil) != (tc.want == nil) {
 			t.Errorf("%q: the mutation call got %q, want %q", tc.funcs, got, tc.want)
 		}
@@ -85,7 +85,7 @@ func TestSetByReportStored(t *testing.T) {
 	c.TestTimeout, c.MutationTimeout, c.Cache = 60*time.Second, 60*time.Second, t.TempDir()
 	set := func() (map[lang.Mutant]bool, string) { // a new check's mutation-tool call
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		return SetBy(toddignore.VCS, l, plainSelection(l, c, root), c, l.ParseMutation, root, ".", nil, []string{"add"})
+		return SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, l.ParseMutation, root, ".", nil, []string{"add"})
 	}
 	first, problem := set()
 	if problem != "" || len(first) == 0 {

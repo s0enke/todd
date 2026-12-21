@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // askedNames is toy whose runs note what they are asked for, one line per
@@ -71,18 +71,18 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 				UnitsRun(k, c, root, nil, tc.units)
 			}
 			if tc.first != nil {
-				Dirty(toddignore.VCS, k, c, nil, root, tc.first)
+				Dirty(git.Adapter{}, k, c, nil, root, tc.first)
 			}
 			before := askedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			r, cause, units, _ := Dirty(toddignore.VCS, k, c, nil, root, tc.second)
+			r, cause, units, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
 
 			asked := askedLines(t, k.asked)[len(before):]
 			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
 			c.Outcomes = nil // one run of all the names
-			wantR, wantCause, wantUnits, _ := Dirty(toddignore.VCS, k, c, nil, root, tc.second)
+			wantR, wantCause, wantUnits, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
 			if !slices.Equal(asked, tc.asked) || hit != tc.hit || r != wantR || cause != wantCause || !maps.Equal(units, wantUnits) {
 				t.Errorf("asked %q, store hit %v, got %v %q %v; want %q, a hit %v, %v %q %v", asked, hit, r, cause, units, tc.asked, tc.hit, wantR, wantCause, wantUnits)
 			}
@@ -102,7 +102,7 @@ func TestDirtyRunStoresTestResults(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	Dirty(toddignore.VCS, k, c, nil, root, []string{"a", "fail_b"})
+	Dirty(git.Adapter{}, k, c, nil, root, []string{"a", "fail_b"})
 	before := askedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 

@@ -10,10 +10,10 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test of the last green moved in amber steps into a file new this cycle
@@ -61,7 +61,7 @@ func TestOfGatedJudgesOtherChangedTestFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "moved_test.toy"), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(toddignore.VCS, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

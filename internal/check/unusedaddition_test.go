@@ -8,9 +8,9 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test edit that only adds test code no test names is allowed at once
@@ -32,7 +32,7 @@ func TestUnusedAdditionRunsNothing(t *testing.T) {
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	edit := tests + "near() {\n\t:\n}\n" // adds a helper no test names
 
-	got := Check(toddignore.VCS, toy.Toy{}, conf, root, "calc_test.toy", edit)
+	got := Check(git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", edit)
 
 	if got.Verdict != "allow" || got.Cause != "unused-addition" {
 		t.Errorf("got %s %q (reason %q), want allow unused-addition", got.Verdict, got.Cause, got.Reason)

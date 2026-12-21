@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // brokenLister is grepLister whose listing fails on a tree with a file
@@ -28,7 +28,7 @@ func TestTestNotBuiltBeforeUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := testNotBuilt(toddignore.VCS, brokenLister{grepLister{log: log}}, runner.Config{TestTimeout: time.Minute}, root, "e2e_test.x", "tagged")
+	got := testNotBuilt(git.Adapter{}, brokenLister{grepLister{log: log}}, runner.Config{TestTimeout: time.Minute}, root, "e2e_test.x", "tagged")
 
 	b, _ := os.ReadFile(log)
 	if listings := strings.Count(string(b), "\n"); got || listings != 2 {

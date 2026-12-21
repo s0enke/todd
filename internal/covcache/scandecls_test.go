@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // shapes is an adapter whose .x files are production code, shaped by their
@@ -46,7 +46,7 @@ func TestScanProductionDecls(t *testing.T) {
 		{"can't split", shapes{}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := Scan(toddignore.VCS, root, c.l)
+			got, err := Scan(git.Adapter{}, root, c.l)
 
 			if decls := got.Decls["calc.x"]; err != nil || !slices.Equal(decls, c.want) {
 				t.Errorf("declarations %+v (err %v), want %+v", decls, err, c.want)

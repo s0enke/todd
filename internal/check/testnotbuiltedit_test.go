@@ -5,9 +5,9 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // noTestBuilt is toy whose listing says no test build compiles any test
@@ -32,7 +32,7 @@ func TestEditToUnbuiltTestFile(t *testing.T) {
 	}
 	l := noTestBuilt{}
 
-	v := checkEdit(toddignore.VCS, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tfalse\n}\n")
+	v := checkEdit(git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tfalse\n}\n")
 
 	if v.Verdict != "allow" || v.Cause != "test-not-built" {
 		t.Errorf("got %+v, want allow test-not-built", v)

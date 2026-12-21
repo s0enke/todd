@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A new test file's tests are all added: what they detect counts (Q58).
@@ -18,7 +18,7 @@ func TestOfNewTestFile(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_double() {\n\tdouble 2\n}\n",
 	})
 
-	kills, problem := Of(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "twice_test.toy", ". ./calc.toy\ntest_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
+	kills, problem := Of(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "twice_test.toy", ". ./calc.toy\ntest_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
 
 	if problem != "" || len(kills) == 0 {
 		t.Errorf("kills %v, problem %q; want test_twice's kills", kills, problem)

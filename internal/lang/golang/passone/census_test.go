@@ -28,12 +28,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	runnerpkg "github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 func censusRoot(t *testing.T) string {
@@ -101,7 +101,7 @@ func TestCensus(t *testing.T) {
 	perPkg := map[string]pc{}
 
 	for _, pkg := range pkgs {
-		listing, problem := mutation.List(toddignore.VCS, golang.Go{}, cfg, root, nil, pkg, nil)
+		listing, problem := mutation.List(git.Adapter{}, golang.Go{}, cfg, root, nil, pkg, nil)
 		if problem != "" {
 			fmt.Printf("SKIP %-45s %s\n", pkg, firstLine(problem))
 			continue

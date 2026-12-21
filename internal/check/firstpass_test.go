@@ -13,11 +13,11 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // firstPassing is toy whose runs note a line in the file ran: a run of
@@ -92,7 +92,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			before := judge.State{Result: lang.Red}
 			after := judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}}
 
-			o := transition(toddignore.VCS, k, c, root, lang.Production, before, after)
+			o := transition(git.Adapter{}, k, c, root, lang.Production, before, after)
 
 			ran := ranLines(t, k.ran)
 			reached, fallback := firstPassLogged(t, c.Metrics)

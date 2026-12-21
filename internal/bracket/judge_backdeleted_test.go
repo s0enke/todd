@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A call that deletes a test file new since the last green, and leaves no
@@ -15,7 +15,7 @@ func TestJudgeTreeKeepsADeletionBackToTheLastGreen(t *testing.T) {
 	deletes := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "b_test.go", Status: Deleted}}}
 	check := &treeCheck{cause: "test-passes"}
 
-	got := JudgeTree(toddignore.VCS, deletes, last, t.TempDir(), isGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, deletes, last, t.TempDir(), isGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red"}), check.check)
 
 	if got != "" || len(check.calls) != 0 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want it kept and none", got, len(check.calls))
@@ -38,7 +38,7 @@ func TestJudgeTreePutsBackAFileTheLastGreenLacksBeforeOneItHolds(t *testing.T) {
 		}
 	}
 
-	got := JudgeTree(toddignore.VCS, two, last, root, isGo, tree(map[string]string{"research/x.go": "old", "a_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, two, last, root, isGo, tree(map[string]string{"research/x.go": "old", "a_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" {
 		t.Errorf("JudgeTree = %q, want a put-back: the last green has no research/x.go", got)

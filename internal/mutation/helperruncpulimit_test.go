@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestHelperRunCPULimit (#1439): a run of selected tests carries the
@@ -23,7 +23,7 @@ func TestHelperRunCPULimit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			l := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, ""}, "", ""}
 
-			por, problem := helperRunOf(toddignore.VCS, l, runner.Config{}, t.TempDir(), ".", nil, []byte("7"), nil, tc.pl)
+			por, problem := helperRunOf(git.Adapter{}, l, runner.Config{}, t.TempDir(), ".", nil, []byte("7"), nil, tc.pl)
 
 			if problem != "" {
 				t.Fatal(problem)

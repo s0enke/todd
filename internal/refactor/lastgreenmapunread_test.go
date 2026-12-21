@@ -9,9 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // unreadOther is a second package's production file and test, which the
@@ -60,10 +60,10 @@ func TestLastGreenMapOfAnUnreadChangedTestInARemoval(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "other.toy": unreadOther, "other_test.toy": unreadOtherTests})
 	unreadHead(t, root)
-	since := base.Of(toddignore.VCS, toy.Toy{}, root)
+	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(toddignore.VCS, toy.Toy{}, root, since)
+	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, since)
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: test_mul ran no file the removal changed", problem)
@@ -78,7 +78,7 @@ func TestLastGreenMapOfAnUnreadChangedTestWithNoProductionChange(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "other.toy": unreadOther, "other_test.toy": unreadOtherTests})
 	unreadHead(t, root)
 
-	_, problem := LastGreenMap(toddignore.VCS, toy.Toy{}, root, base.Of(toddignore.VCS, toy.Toy{}, root))
+	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: no production file changed since the last green", problem)

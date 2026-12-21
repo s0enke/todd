@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A file that is no code, changed since the last green, is set back in
@@ -29,7 +29,7 @@ func TestLastGreenMappedSetsBackAFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "3\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(toddignore.VCS, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"2\n"}}) {

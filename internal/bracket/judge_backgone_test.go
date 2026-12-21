@@ -1,7 +1,7 @@
 package bracket
 
 import (
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 	"testing"
 )
 
@@ -12,7 +12,7 @@ func TestJudgeTreePutsBackADeletedEmptyFileTheLastGreenHolds(t *testing.T) {
 	deletes := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "x.go", Status: Deleted}}}
 	check := &treeCheck{cause: "over-implemented", reason: "x.go went"}
 
-	got := JudgeTree(toddignore.VCS, deletes, last, t.TempDir(), isGo, tree(map[string]string{"a_test.go": "green", "x.go": ""}), check.check)
+	got := JudgeTree(git.Adapter{}, deletes, last, t.TempDir(), isGo, tree(map[string]string{"a_test.go": "green", "x.go": ""}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 1 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want the check's put-back: x.go is gone since the last green", got, len(check.calls))

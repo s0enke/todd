@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // preparingPassOne is a preparing toy that is also a passOner: its PassOne
@@ -131,7 +131,7 @@ func TestListPassOneLists(t *testing.T) {
 	l := preparingPassOne{base, resolveRun{script: "exit 3"}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	if _, problem := List(toddignore.VCS, l, c, root, nil, ".", nil); problem != "" {
+	if _, problem := List(git.Adapter{}, l, c, root, nil, ".", nil); problem != "" {
 		t.Errorf("List problem %q; want none — List lists through the wrapper, not the helper", problem)
 	}
 }

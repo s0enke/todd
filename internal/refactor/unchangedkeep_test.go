@@ -9,9 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // On the way back to the last green, too, only the edited tests say
@@ -51,7 +51,7 @@ func TestUnchangedSinceAsksOnlyEditedTests(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "keep.toy"), "keep() {\n\techo kept\n}\n")
 
-	got := unchangedSince(toddignore.VCS, idleOnly{}, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n")
+	got := unchangedSince(git.Adapter{}, idleOnly{}, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow: the edited test_idle detected nothing at the last green", got)

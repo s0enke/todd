@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // declaring is toy whose listing lists the mutant of its top-level LIMIT
@@ -68,7 +68,7 @@ func TestOfLosesADeclaration(t *testing.T) {
 			answered := 0
 			l := declaring{wholeFails: row.wholeFails, failsAfter: row.failsAfter, answered: &answered}
 
-			touched, _, lost, problem := OfLost(toddignore.VCS, l, config(), root, "calc_test.toy", tests(`[ -n "$(add 2 3)" ]`, `[ "$(sub 3 2)" = 2 ]`), judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
+			touched, _, lost, problem := OfLost(git.Adapter{}, l, config(), root, "calc_test.toy", tests(`[ -n "$(add 2 3)" ]`, `[ "$(sub 3 2)" = 2 ]`), judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
 
 			if (problem != "") != row.problem || len(touched) != 1 || touched[0] != "test_add" || len(lost) != row.lost || row.lost > 0 && lost[0].Line != 1 {
 				t.Errorf("got %v %v %q; want test_add touched, %d lost on calc.toy:1, a problem: %v", touched, lost, problem, row.lost, row.problem)

@@ -4,8 +4,8 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A production edit on a green tree whose coverage run fails gives way to
@@ -25,11 +25,11 @@ func TestAfterGreenCoverageBuildFails(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if s, problem := BeforeOf(toddignore.VCS, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %v %q", s.Result, problem)
 			}
 
-			s, problem := AfterGreen(toddignore.VCS, toyCanned{dirty: toyNone, all: toyGreen, units: c.units, cov: toyNoMap, log: log}, config(), root, map[string]string{"calc.toy": toySub})
+			s, problem := AfterGreen(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, units: c.units, cov: toyNoMap, log: log}, config(), root, map[string]string{"calc.toy": toySub})
 
 			if (problem != "") != c.problem || !c.problem && (s.Result != c.result || s.Cause != c.cause || !maps.Equal(s.Units, c.want)) {
 				t.Errorf("got %v %q %v %q, want %v %q %v, a problem: %v", s.Result, s.Cause, s.Units, problem, c.result, c.cause, c.want, c.problem)

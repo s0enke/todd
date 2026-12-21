@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // converts is toy with a conversion answer (#1443): its command prints the
@@ -48,13 +48,13 @@ func TestConversionsRunsTheAnswer(t *testing.T) {
 	fixture.WriteFile(t, root+"/calc.toy", "old\n")
 	c := ConfigFrom(nil)
 
-	got, err := Conversions(toddignore.VCS, converts{}, c, root, map[string]string{"calc.toy": "edited\n"})([]lang.Line{{File: "decl.toy", Line: 3}})
+	got, err := Conversions(git.Adapter{}, converts{}, c, root, map[string]string{"calc.toy": "edited\n"})([]lang.Line{{File: "decl.toy", Line: 3}})
 
 	want := []lang.Line{{File: "decl.toy"}, {File: "edited"}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
-	if Conversions(toddignore.VCS, toy.Toy{}, c, root, nil) != nil {
+	if Conversions(git.Adapter{}, toy.Toy{}, c, root, nil) != nil {
 		t.Error("toy has no conversion answer, want no conversions func")
 	}
 }
@@ -71,7 +71,7 @@ func TestConversionsFails(t *testing.T) {
 		"no root":             {converts{}, filepath.Join(t.TempDir(), "missing")},
 		"command won't start": {unconvertible{}, t.TempDir()},
 	} {
-		if got, err := Conversions(toddignore.VCS, run.l, c, run.root, nil)([]lang.Line{{File: "decl.toy", Line: 3}}); err == nil {
+		if got, err := Conversions(git.Adapter{}, run.l, c, run.root, nil)([]lang.Line{{File: "decl.toy", Line: 3}}); err == nil {
 			t.Errorf("%s: got %v, want an error", name, got)
 		}
 	}

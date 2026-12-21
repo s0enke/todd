@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // casesToy is toy whose coverage map run gives test_add a data set for
@@ -36,11 +36,11 @@ func TestCoverageMapWholePackageDropsGoneDataSets(t *testing.T) {
 	})
 	c := LoadConfig()
 	c.TestTimeout = time.Minute
-	if _, _, problem := CoverageMap(toddignore.VCS, casesToy{}, c, root, nil); problem != "" {
+	if _, _, problem := CoverageMap(git.Adapter{}, casesToy{}, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, _, problem := CoverageMap(toddignore.VCS, casesToy{}, c, root, map[string]string{"cases_test.toy": cases("a")})
+	m, _, problem := CoverageMap(git.Adapter{}, casesToy{}, c, root, map[string]string{"cases_test.toy": cases("a")})
 
 	var tests []string
 	for _, u := range m.Units {
@@ -55,7 +55,7 @@ func TestCoverageMapWholePackageDropsGoneDataSets(t *testing.T) {
 func TestCoverageMapWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 
-	_, _, problem := CoverageMap(toddignore.VCS, commanded{argv: []string{"true"}}, ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
+	_, _, problem := CoverageMap(git.Adapter{}, commanded{argv: []string{"true"}}, ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
 
 	if !strings.Contains(problem, "could not copy the project") {
 		t.Errorf("problem %q, want the copy's", problem)

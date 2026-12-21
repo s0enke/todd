@@ -4,7 +4,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A regular file todd can't read is no step back to the last green, even
@@ -18,7 +18,7 @@ func TestJudgeTreeChecksAFileItCantRead(t *testing.T) {
 	edits := Call{Before: "t1", After: "t2", Changes: []Change{{Path: "mem", Status: Modified}}}
 	check := &treeCheck{cause: "over-implemented", reason: "mem is unread"}
 
-	got := JudgeTree(toddignore.VCS, edits, last, "/proc/self", isGo, tree(map[string]string{"a_test.go": "green", "mem": ""}), check.check)
+	got := JudgeTree(git.Adapter{}, edits, last, "/proc/self", isGo, tree(map[string]string{"a_test.go": "green", "mem": ""}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 1 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want the check's put-back: mem can't be read", got, len(check.calls))

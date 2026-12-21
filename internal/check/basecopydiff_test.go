@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	gitpkg "github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A base copy whose changes git cannot list is a problem (#562, roborev
@@ -27,7 +27,7 @@ func TestBaseCopyWithoutGitDiff(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	dir, done, problem := baseCopy(toddignore.VCS, toy.Toy{}, root, "HEAD")
+	dir, done, problem := baseCopy(gitpkg.Adapter{}, toy.Toy{}, root, "HEAD")
 
 	if want := "git could not list the changes since HEAD"; problem != want {
 		if done != nil {

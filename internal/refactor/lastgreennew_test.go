@@ -11,10 +11,10 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // newFileEdit is toy whose test file edit fails on an empty old file, as
@@ -64,7 +64,7 @@ func TestLastGreenNewFileComparesDisk(t *testing.T) {
 		return selectionRun{mutation.NewSelection(newFileEdit{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(toddignore.VCS, newFileEdit{}, c, root, "new_test.toy", added, none)
+	got := lastGreenRunBy(git.Adapter{}, newFileEdit{}, c, root, "new_test.toy", added, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

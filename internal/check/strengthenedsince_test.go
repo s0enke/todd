@@ -8,9 +8,9 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A check added to a test of the last green, then the production edit that
@@ -24,16 +24,16 @@ func TestProductionEditAfterAStrengthenedTestIsAllowed(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": add + "sub() {\n\techo 0\n}\n", "calc_test.toy": tests + "}\n"})
 	c := runner.LoadConfig()
 	strengthened := tests + "\t[ \"$(sub 3 2)\" = 1 ] || { echo \"want 1\"; return 1; }\n}\n"
-	if got := Check(toddignore.VCS, toy.Toy{}, c, root, "calc_test.toy", strengthened); got.Verdict != "allow" {
+	if got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", strengthened); got.Verdict != "allow" {
 		t.Fatalf("the added check: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strengthened)
 	before, _ := base.Load(root)
-	if !slices.Contains(base.For(toddignore.VCS, toy.Toy{}, root, runner.ForEdit(c, toy.Toy{}, root)).ChangedBy(toddignore.VCS, root), "calc_test.toy") {
+	if !slices.Contains(base.For(git.Adapter{}, toy.Toy{}, root, runner.ForEdit(c, toy.Toy{}, root)).ChangedBy(git.Adapter{}, root), "calc_test.toy") {
 		t.Fatalf("calc_test.toy is the last green's, want it changed since")
 	}
 
-	got := Check(toddignore.VCS, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)

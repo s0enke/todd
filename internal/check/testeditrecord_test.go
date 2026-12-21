@@ -7,9 +7,9 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An allowed green test edit moves the last green to the tree with it
@@ -32,7 +32,7 @@ func TestGreenTestEditMovesTheRecord(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			v := checkTest(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", tc.edit)
+			v := checkTest(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", tc.edit)
 
 			got, _ := base.Load(root)
 			sum := sha256.Sum256([]byte(tc.edit))

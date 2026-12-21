@@ -6,10 +6,10 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // writingReport is a mutation run that writes "new" to its report.
@@ -29,7 +29,7 @@ func TestReportClearsOldReport(t *testing.T) {
 	} {
 		root := fixture.Committed(t, files)
 
-		b, problem := Report(toddignore.VCS, toy.Toy{}, writingReport{}, runner.Config{MutationTimeout: 60 * time.Second}, root, ".", nil, nil)
+		b, problem := Report(git.Adapter{}, toy.Toy{}, writingReport{}, runner.Config{MutationTimeout: 60 * time.Second}, root, ".", nil, nil)
 
 		if problem != "" || string(b) != "new\n" {
 			t.Errorf("with %v: report %q, problem %q; want the run's own", files, b, problem)
@@ -53,7 +53,7 @@ func TestDetectedByForgetsKillerOfSurvivor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	left, _, problem := DetectedBy(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
+	left, _, problem := DetectedBy(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
 
 	if killer, ok := covcache.LoadKillers(root)["sub"]; problem != "" || len(left) != 1 || ok {
 		t.Errorf("survivors %v, problem %q, stored killer %v; want sub surviving and no killer", left, problem, killer)
@@ -100,7 +100,7 @@ func TestReportWritesTheMutatorsFiles(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	b, problem := Report(toddignore.VCS, fingerprinted{}, filesRun{}, c, root, ".", nil, nil)
+	b, problem := Report(git.Adapter{}, fingerprinted{}, filesRun{}, c, root, ".", nil, nil)
 
 	got, _ := escaped(b)
 	if problem != "" || len(got) != 1 || got[0].ID != "C1" {

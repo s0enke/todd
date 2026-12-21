@@ -8,9 +8,9 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // storedTiered is tiered with a toolchain fingerprint, which the outcome
@@ -51,9 +51,9 @@ func TestRunMutantReusesStoredTiers(t *testing.T) {
 		cfg.TestTimeout, cfg.Cache, cfg.Metrics = 60*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 		cfg.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		full := covcache.PlanAgainst(c.units, lang.UnitID{})
-		runMutant(toddignore.VCS, k, cfg, root, files, m, full, full)
+		runMutant(git.Adapter{}, k, cfg, root, files, m, full, full)
 
-		survived, _, problem := runMutant(toddignore.VCS, k, cfg, root, files, m, covcache.PlanAgainst(c.units, c.killer), full)
+		survived, _, problem := runMutant(git.Adapter{}, k, cfg, root, files, m, covcache.PlanAgainst(c.units, c.killer), full)
 
 		if got := runLines(t, k.log); survived != c.survived || problem != "" || !slices.Equal(got, c.runs) {
 			t.Errorf("%s: survived %v, problem %q, runs %v; want %v from the store, runs %v", c.name, survived, problem, got, c.survived, c.runs)

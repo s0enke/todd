@@ -6,10 +6,10 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A failing package's test changed since the skip base is not named broken
@@ -34,7 +34,7 @@ func TestSkipBaseLeavesOutAFailingPackagesChangedTest(t *testing.T) {
 				tree["other_test.toy"] = tc.other
 			}
 			root := fixture.Committed(t, tree)
-			if err := base.Skipped(toddignore.VCS, toy.Toy{}, root); err != nil {
+			if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
 				t.Fatal(err)
 			}
 			files := map[string]string{
@@ -43,7 +43,7 @@ func TestSkipBaseLeavesOutAFailingPackagesChangedTest(t *testing.T) {
 			}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", ""}: false}}
 
-			v, ok := brokenSinceSkipBase(toddignore.VCS, toy.Toy{}, skipBaseConfig(), root, files, after)
+			v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 			if tc.want == "" {
 				if ok {

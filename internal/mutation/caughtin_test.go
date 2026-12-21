@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // caughtPassOne is a toy that is also a PassOner (#1148): PassOneFor records
@@ -108,7 +108,7 @@ func TestCaughtInPassOne(t *testing.T) {
 	} {
 		l := newCaughtPassOne("printf 'k m1\\ns m2\\n' > report")
 
-		got, problem := Caught(toddignore.VCS, l, c, tc.packages, root, nil, mutants, of)
+		got, problem := Caught(git.Adapter{}, l, c, tc.packages, root, nil, mutants, of)
 
 		if problem != "" || !slices.Equal(got, tc.want) {
 			t.Errorf("%s: caught %v, problem %q; want %v", tc.name, got, problem, tc.want)
@@ -144,7 +144,7 @@ func TestCaughtInPassOneAfterNotGreenTimingRun(t *testing.T) {
 		root := fixture.Committed(t, map[string]string{"calc.toy": caughtInSrc, "calc_test.toy": tc.test})
 		l := newCaughtPassOne("printf 's m1\\n' > report")
 
-		got, problem := Caught(toddignore.VCS, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit {
+		got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit {
 			return []lang.Unit{{Package: ".", Test: "test_add"}}
 		})
 
@@ -161,7 +161,7 @@ func TestCaughtInPassOneOff(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne = false
 
-	got, problem := Caught(toddignore.VCS, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit {
+	got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_weak"}}
 	})
 
@@ -178,7 +178,7 @@ func TestCaughtInNilMapNoUnits(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne = true
 
-	got, problem := Caught(toddignore.VCS, l, c, nil, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return nil })
+	got, problem := Caught(git.Adapter{}, l, c, nil, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return nil })
 
 	if problem != "" || !slices.Equal(got, []bool{true}) || len(*l.runs) != 0 {
 		t.Errorf("caught %v, problem %q, %d runs; want the per-mutant [true], no pass-one run", got, problem, len(*l.runs))
@@ -193,7 +193,7 @@ func TestCaughtInMapNoUnits(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne = true
 
-	got, problem := Caught(toddignore.VCS, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return nil })
+	got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return nil })
 
 	if problem != "" || !slices.Equal(got, []bool{true}) || len(*l.runs) != 0 {
 		t.Errorf("caught %v, problem %q, %d runs; want the per-mutant [true], no pass-one run", got, problem, len(*l.runs))
@@ -220,7 +220,7 @@ func TestCaughtInLogsPassOne(t *testing.T) {
 		c.PassOne = true
 		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-		_, _ = Caught(toddignore.VCS, newCaughtPassOne(tc.script), c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
+		_, _ = Caught(git.Adapter{}, newCaughtPassOne(tc.script), c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
 
 		lines := metricsNamed(t, c.Metrics, "pass 1 caught")
 		if len(lines) != 1 {
@@ -242,7 +242,7 @@ func TestCaughtInPassOneProblemFallsBack(t *testing.T) {
 	c.PassOne = true
 	l := newCaughtPassOne("exit 3")
 
-	got, problem := Caught(toddignore.VCS, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
+	got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
 
 	if problem != "" || !slices.Equal(got, []bool{false, true}) || len(*l.runs) != 1 {
 		t.Errorf("caught %v, problem %q, %d runs; want the per-mutant [false true] after one failed run", got, problem, len(*l.runs))

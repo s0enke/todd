@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An edit to .toddignore that makes it newly list a production or test file is
@@ -36,7 +36,7 @@ func TestCheckToddignoreGuard(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, c.tree)
 
-			got := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, ".toddignore", c.content)
+			got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ".toddignore", c.content)
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)
@@ -52,7 +52,7 @@ func TestCheckToddignoreHidesCode(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"})
 
-	got := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
+	got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
 
 	if got.Verdict != "deny" || got.Cause != "toddignore-hides-code" {
 		t.Errorf("got %+v, want deny toddignore-hides-code", got)

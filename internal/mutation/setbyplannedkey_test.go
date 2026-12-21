@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // plannedKeyed is SetBy's run of add with a selection from a map in which
@@ -29,11 +29,11 @@ func plannedKeyed(t *testing.T, suffix, stored string) (map[lang.Mutant]bool, st
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	s := NewSelection(tr, c, root, SelectionFacts{Map: cov})
-	c.Outcomes.Start(toddignore.VCS, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+	c.Outcomes.Start(git.Adapter{}, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := s.run(".", []string{"add"}).Mutation(".", []string{"add"})
 		return append(argv, "pass-one helper "+l.PassOneFingerprint()+suffix)
 	}, []byte(stored))
-	return SetBy(toddignore.VCS, l, s, c, parseStatus("e"), root, ".", nil, []string{"add"})
+	return SetBy(git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, []string{"add"})
 }
 
 // TestSetPassOnePlannedKeyIsApart through SetBy (#1362): a report stored

@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // progressing is scripted with a file of progress lines it writes as it
@@ -29,7 +29,7 @@ func TestReportLogsProgressOfACutOffRun(t *testing.T) {
 	c := runner.Config{MutationTimeout: 5 * time.Second, Exec: runner.Exec{Metrics: metrics, KillGrace: time.Millisecond}}
 	script := `printf '{"event":"start","mutants":3}\n{"event":"progress","done":2,"buildMs":40,"testMs":9}\n' > progress.jsonl; sleep 30`
 
-	_, problem := Report(toddignore.VCS, toy.Toy{}, progressing{scripted{script: script}}, c, root, ".", nil, nil)
+	_, problem := Report(git.Adapter{}, toy.Toy{}, progressing{scripted{script: script}}, c, root, ".", nil, nil)
 
 	b, _ := os.ReadFile(metrics)
 	var got []map[string]any

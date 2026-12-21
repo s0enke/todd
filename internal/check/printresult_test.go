@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Result names why a project has no result, and prints nothing then: no
@@ -41,7 +41,7 @@ func TestResultProblems(t *testing.T) {
 			os.Stdout = out
 			defer func() { os.Stdout = stdout }()
 
-			problem := Result(toddignore.VCS, c.l, runner.ConfigFrom(c.env), root)
+			problem := Result(git.Adapter{}, c.l, runner.ConfigFrom(c.env), root)
 
 			b, _ := os.ReadFile(out.Name())
 			if !strings.Contains(problem, c.want) || len(b) != 0 {

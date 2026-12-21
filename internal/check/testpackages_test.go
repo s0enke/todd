@@ -9,10 +9,10 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // testPackaged is toy whose package list prints listed, the test package
@@ -94,7 +94,7 @@ func TestClassifiedConfirmsTestPackagesOnTheEditedTree(t *testing.T) {
 				l = toy.Toy{}
 			}
 
-			got := classified(toddignore.VCS, l, runner.LoadConfig(), root, tc.file, "seed() {\n\techo 1\n}\n").Classify(tc.file)
+			got := classified(git.Adapter{}, l, runner.LoadConfig(), root, tc.file, "seed() {\n\techo 1\n}\n").Classify(tc.file)
 
 			b, _ := os.ReadFile(log)
 			if runs := strings.Count(string(b), "deps"); got != tc.want || runs != tc.runs {

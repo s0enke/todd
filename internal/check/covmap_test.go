@@ -9,10 +9,10 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The map of HEAD is the map of the clean tree (#194), even when the latest
@@ -27,14 +27,14 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := toy.Toy{}, runner.LoadConfig()
-	if _, problem := runner.UnitsMap(toddignore.VCS, l, c, root, nil); problem != "" {
+	if _, problem := runner.UnitsMap(git.Adapter{}, l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	if _, problem := runner.UnitsMap(toddignore.VCS, l, c, root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
+	if _, problem := runner.UnitsMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
 		t.Fatal(problem)
 	}
 
-	if _, problem := result.BeforeOf(toddignore.VCS, l, c, root, nil); problem != "" {
+	if _, problem := result.BeforeOf(git.Adapter{}, l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -57,7 +57,7 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 	})
 	mulTest := ". ./calc.toy\ntest_mul() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"
 
-	v := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
+	v := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
 
 	if v.Verdict != "allow" {
 		t.Fatalf("test edit: %+v", v)
@@ -83,7 +83,7 @@ func TestCheckpointBuildsHeadMap(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	v := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "allow" {
 		t.Fatalf("checkpoint: %+v", v)
@@ -107,7 +107,7 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 
-	headMap(toddignore.VCS, toy.Toy{}, c, root)
+	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
 	if head, ok := covcache.LoadHead(root); !ok || head.Tree.Files[".env"] == "" {
 		t.Errorf("map of HEAD (found %v) has files %v, want .env among them", ok, head.Tree.Files)
@@ -126,7 +126,7 @@ func TestCheckpointKeepsHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	headMap(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root)
+	headMap(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root)
 
 	if head, _ := covcache.LoadHead(root); head.Tree.Files["kept"] != "x" {
 		t.Errorf("map of HEAD has files %v, want the one saved before", head.Tree.Files)
@@ -144,7 +144,7 @@ func TestCheckpointWithoutTempDir(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone"))
 
-	v := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Cause != "todd-error" {
 		t.Errorf("got %+v, want todd-error", v)

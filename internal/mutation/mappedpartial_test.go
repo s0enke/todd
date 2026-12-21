@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // partialReported is ided whose pass-one helper report also lists its
@@ -120,8 +120,8 @@ func TestMappedPackageOfStoresTheOtherFunctionsBesideAProblem(t *testing.T) {
 			}
 			funcs := []string{"add", "mul", "sub"}
 
-			_, problem := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(toddignore.VCS, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, run(first, "cut off"))
-			left, again := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(toddignore.VCS, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, run(nil, ""))
+			_, problem := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, run(first, "cut off"))
+			left, again := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, run(nil, ""))
 
 			var lines []int
 			for _, m := range left {

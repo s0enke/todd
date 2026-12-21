@@ -10,10 +10,10 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test rewritten in amber with an equivalent assertion still detects
@@ -56,7 +56,7 @@ func TestOfGatedPassesHonestRewriteToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(toddignore.VCS, toy.Toy{}, headConfig(), root, "round_test.toy", rewritten, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", rewritten, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "over-implemented" {
 		t.Errorf("got %+v, want the gate's over-implemented", got)

@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A changed statement no test runs is denied before any mutation, naming
@@ -32,7 +32,7 @@ func TestUnrunChangedStatementDenied(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, c.head)
 
-			got := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", c.edit)
+			got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", c.edit)
 
 			if got != c.verdict {
 				t.Errorf("got %+v, want %+v", got, c.verdict)

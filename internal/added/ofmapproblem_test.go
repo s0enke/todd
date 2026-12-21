@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // oneMap is toy whose coverage map builds only once: the map after the
@@ -48,7 +48,7 @@ func TestOfLogsTheBeforeMapsProblem(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	Of(toddignore.VCS, oneMap{maps: &atomic.Int32{}}, conf, root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	Of(git.Adapter{}, oneMap{maps: &atomic.Int32{}}, conf, root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	b, _ := os.ReadFile(conf.Metrics)
 	var wholes []string

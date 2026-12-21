@@ -10,20 +10,20 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "result" {
 		l, _ := languageAt(os.Args[2])
-		if problem := check.Result(toddignore.VCS, l, runner.LoadConfig(), os.Args[2]); problem != "" {
+		if problem := check.Result(git.Adapter{}, l, runner.LoadConfig(), os.Args[2]); problem != "" {
 			fmt.Fprintln(os.Stderr, "todd-error: "+problem)
 			exit(1)
 		}
@@ -33,7 +33,7 @@ func main() {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v = check.Check(toddignore.VCS, l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			v = check.Check(git.Adapter{}, l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
@@ -42,9 +42,9 @@ func main() {
 		l, _ := languageAt(".")
 		var v judge.Verdict
 		if len(os.Args) == 4 { // a tree-ish, e.g. the staged tree (#280)
-			v = check.CheckTreeOf(toddignore.VCS, l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
+			v = check.CheckTreeOf(git.Adapter{}, l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
 		} else {
-			v = check.CheckTree(toddignore.VCS, l, runner.LoadConfig(), ".", os.Args[2])
+			v = check.CheckTree(git.Adapter{}, l, runner.LoadConfig(), ".", os.Args[2])
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
@@ -58,7 +58,7 @@ func main() {
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
 	case "hook post":
-		hookPost(toddignore.VCS)
+		hookPost(git.Adapter{})
 		return
 	case "hook stop":
 		return // no rules yet: allow
@@ -67,7 +67,7 @@ func main() {
 		exit(2)
 	}
 
-	hookPre(toddignore.VCS)
+	hookPre(git.Adapter{})
 }
 
 func hookPre(vcs vcs.VCS) bool {

@@ -13,12 +13,12 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
-	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -370,7 +370,7 @@ func (r selectionRun) none(map[string]cycle.Target) bool {
 }
 
 func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return mutation.PassOneMappedBy(toddignore.VCS, targets, l, r.s, c, root, after, keep)
+	return mutation.PassOneMappedBy(git.Adapter{}, targets, l, r.s, c, root, after, keep)
 }
 
 // LastGreenMap is the last green's map moved to the tree as it is (#1026),

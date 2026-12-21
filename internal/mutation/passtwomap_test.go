@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // passTwoUnits is toy with test ids whose units runs pass every unit they
@@ -99,7 +99,7 @@ func TestPassTwoTakesUndetectedFromTheMap(t *testing.T) {
 				t.Helper()
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 				cov := lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}
-				if _, _, problem := DetectedIn(toddignore.VCS, k, c, root, files, []lang.Mutant{m}, cov); problem != "" {
+				if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, files, []lang.Mutant{m}, cov); problem != "" {
 					t.Fatal(problem)
 				}
 			}

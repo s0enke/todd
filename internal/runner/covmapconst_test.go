@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // consts is toy with declarations and a standing answer (#1442): each
@@ -70,10 +70,10 @@ func TestCoverageMapLineCountsChangedConsts(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := consts{}, LoadConfig()
-	_, _, _ = CoverageMap(toddignore.VCS, l, c, root, nil)
+	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, nil)
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	_, _, _ = CoverageMap(toddignore.VCS, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
+	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
 
 	var line map[string]any
 	for _, r := range records(t, c.Metrics) {

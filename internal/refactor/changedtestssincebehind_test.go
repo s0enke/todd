@@ -9,9 +9,9 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // sinceStrengthened is sinceTests with a check added to test_sub.
@@ -41,7 +41,7 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(toddignore.VCS, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -58,7 +58,7 @@ func TestChangedTestsSinceMapsNothingWithAMapInStep(t *testing.T) {
 	root := sinceRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(toddignore.VCS, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -81,7 +81,7 @@ func TestChangedTestsSinceDeniesAMapRunsProblem(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(toddignore.VCS, unmappable{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(git.Adapter{}, unmappable{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") {
 		t.Errorf("got %+v, want todd-error naming the coverage map run", got)

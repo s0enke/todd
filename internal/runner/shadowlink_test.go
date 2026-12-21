@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // linkAt makes at a link to to.
@@ -28,7 +28,7 @@ func TestShadowWithChangesNothingUnderALink(t *testing.T) {
 	}
 	linkAt(t, filepath.Join(root, "d"), outside)
 
-	shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"d": "old\n", "d/x": Removed})
+	shadow, problem := ShadowWith(git.Adapter{}, root, map[string]string{"d": "old\n", "d/x": Removed})
 	t.Cleanup(func() { _ = os.RemoveAll(shadow) })
 
 	_, err := os.Stat(filepath.Join(outside, "x"))
@@ -43,7 +43,7 @@ func TestShadowWithWritesNoFileThroughALink(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"data.txt": "now\n"})
 	linkAt(t, filepath.Join(root, "alias"), filepath.Join(root, "data.txt"))
 
-	shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"alias": "old\n"})
+	shadow, problem := ShadowWith(git.Adapter{}, root, map[string]string{"alias": "old\n"})
 	t.Cleanup(func() { _ = os.RemoveAll(shadow) })
 
 	target, _ := os.ReadFile(filepath.Join(root, "data.txt"))
@@ -59,7 +59,7 @@ func TestShadowWithKeepsARemovedFileRemoved(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"z": "new\n"})
 	linkAt(t, filepath.Join(root, "flag"), "z")
 
-	shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"flag": "old\n", "z": Removed})
+	shadow, problem := ShadowWith(git.Adapter{}, root, map[string]string{"flag": "old\n", "z": Removed})
 	t.Cleanup(func() { _ = os.RemoveAll(shadow) })
 
 	_, zerr := os.Lstat(filepath.Join(shadow, "z"))

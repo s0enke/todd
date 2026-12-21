@@ -10,10 +10,10 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // lastGreenKiller is a toy that is also a PassOner whose helper run reports
@@ -71,7 +71,7 @@ func TestLastGreenConfirmsPassOneKillsAlone(t *testing.T) {
 		return selectionRun{mutation.NewSelection(lastGreenKiller{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	got := lastGreenRunBy(toddignore.VCS, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
+	got := lastGreenRunBy(git.Adapter{}, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want a refactor allow: no run alone repeats pass one's kill", got)

@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // embeddedRuns is passTwoUnits whose run of all tests passes them and
@@ -39,7 +39,7 @@ func TestPassTwoRunsUnitsOfEmbeddedFiles(t *testing.T) {
 		Unseen:   []string{"calc.toy"},
 	}
 
-	if _, _, problem := DetectedIn(toddignore.VCS, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
+	if _, _, problem := DetectedIn(git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{m}, cov); problem != "" {
 		t.Fatal(problem)
 	}
 

@@ -8,10 +8,10 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A choice of every test of the package (no map, no passing units given)
@@ -26,7 +26,7 @@ func TestPassOneByEveryTestRuns(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{})
 
-	PassOneBy(toddignore.VCS, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+	PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	if _, err := os.Stat(ran); err != nil {
 		t.Errorf("no test ran: %v", err)

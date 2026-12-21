@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // lostGreen leaves every mutant green, so none is caught: ConfirmLost runs
@@ -69,7 +69,7 @@ func TestConfirmLostLogsOneLine(t *testing.T) {
 	candidates := []lang.Mutant{mutant(2), mutant(5), mutant(8)}
 	units := func(lang.Mutant) []lang.Unit { return []lang.Unit{{Package: ".", Test: "test_x"}} }
 
-	confirmed, problem := ConfirmLost(toddignore.VCS, lostGreen{}, c, root, nil, candidates, units)
+	confirmed, problem := ConfirmLost(git.Adapter{}, lostGreen{}, c, root, nil, candidates, units)
 
 	if problem != "" || len(confirmed) != 0 {
 		t.Fatalf("confirmed %v, problem %q; want none", confirmed, problem)

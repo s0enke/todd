@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestRerunMatchesTheWrapper through SetBy (#1362): the helper and the
@@ -37,7 +37,7 @@ func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{})
 		set := func(parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
-			out, problem := mutation.SetBy(toddignore.VCS, l, s, c, parse, root, "calc", nil, nil)
+			out, problem := mutation.SetBy(git.Adapter{}, l, s, c, parse, root, "calc", nil, nil)
 			if problem != "" {
 				t.Fatal(problem)
 			}

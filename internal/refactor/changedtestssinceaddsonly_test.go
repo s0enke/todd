@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test edit that only adds a test, to a test file as it was at the last
@@ -18,7 +18,7 @@ func TestChangedTestsSinceRunsNothingForAnAddToTheLastGreensTests(t *testing.T) 
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(toddignore.VCS, toy.Toy{}, c, root, "calc_test.toy", sinceTests+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
+	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", sinceTests+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil && !os.IsNotExist(err) {

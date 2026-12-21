@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The dirty tests' failures count by the map then leaves (roborev 501):
@@ -21,7 +21,7 @@ func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := StateThen(toddignore.VCS, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
+	s, problem := StateThen(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
 		if err := covcache.SaveHead(root, head); err != nil {
 			t.Fatal(err)
 		}

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A code file a call turned into a symlink is no step back to the last
@@ -24,7 +24,7 @@ func TestJudgeTreeChecksACallThatLinksAFile(t *testing.T) {
 	}
 	check := &treeCheck{cause: "over-implemented", reason: "x.go is a link"}
 
-	got := JudgeTree(toddignore.VCS, links, last, root, isGo, tree(map[string]string{"a_test.go": "green", "x.go": "green"}), check.check)
+	got := JudgeTree(git.Adapter{}, links, last, root, isGo, tree(map[string]string{"a_test.go": "green", "x.go": "green"}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 1 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want the check's put-back: x.go is a link now", got, len(check.calls))

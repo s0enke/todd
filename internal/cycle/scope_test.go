@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // toyShaped is toy whose shape leaves out blanks in function bodies, as
@@ -295,7 +295,7 @@ func TestChangedProduction(t *testing.T) {
 		}
 	}
 
-	got := ChangedProduction(toddignore.VCS, toy.Toy{}, dir, Rev("HEAD"), "calc/calc.toy", "x=1\n")
+	got := ChangedProduction(git.Adapter{}, toy.Toy{}, dir, Rev("HEAD"), "calc/calc.toy", "x=1\n")
 
 	want := map[string]string{
 		"calc/calc.toy": "x=1\n",

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // Listed names both paths of a staged rename (roborev 489): git's rename
@@ -18,7 +18,7 @@ func TestRevListedRename(t *testing.T) {
 		t.Fatal(string(out))
 	}
 
-	names, ok := Rev("HEAD").Listed(toddignore.VCS, dir)
+	names, ok := Rev("HEAD").Listed(git.Adapter{}, dir)
 	slices.Sort(names)
 
 	if !ok || !slices.Equal(names, []string{"a_test.toy", "c_test.toy"}) {

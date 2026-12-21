@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test-only checkpoint judges each changed test file on a base that
@@ -26,7 +26,7 @@ func TestTestOnlyCheckpointJudgesOnTheEarlierFiles(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), ". ./calc.toy\nfive() {\n\techo 5\n}\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), ". ./a_test.toy\ntest_add_again() {\n\t[ \"$(add 3 2)\" = \"$(five)\" ]\n}\n")
 
-	got := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	got := CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow", got)

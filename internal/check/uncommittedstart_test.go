@@ -7,9 +7,9 @@ import (
 
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // amber/clean-panic-unseen in a git repository with no commit (#1216, #561):
@@ -50,7 +50,7 @@ func TestUncommittedStartCleanPanicUnseen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := Check(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
+		got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ch.File, content)
 		says := step.After
 		if step.Says != "" {
 			says = step.Says

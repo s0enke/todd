@@ -10,9 +10,9 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test file that was not at the last green holds nothing that can be
@@ -57,7 +57,7 @@ func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), strings.Replace(added, "= 20 ]", "= 99 ]", 1))                // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(toddignore.VCS, newFileEdit{}, headConfig(), root, "new_test.toy", added, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(git.Adapter{}, newFileEdit{}, headConfig(), root, "new_test.toy", added, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

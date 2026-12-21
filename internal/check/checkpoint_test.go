@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A checkpoint of a change to tests only judges it in a copy of the base
@@ -38,9 +38,9 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 	t.Run("cleans up", func(t *testing.T) {
 		root := project(t, true)
 
-		first := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+		first := CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 		once, _ := os.ReadDir(filepath.Join(cache, "todd"))
-		CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+		CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 		twice, _ := os.ReadDir(filepath.Join(cache, "todd"))
 
 		out, err := exec.Command("git", "-C", root, "worktree", "list", "--porcelain").Output()
@@ -66,7 +66,7 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 			root := project(t, c.changed)
 			fixture.WriteFile(t, filepath.Join(root, ".git", "worktrees"), "a file: git cannot add a worktree")
 
-			got := CheckTree(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)

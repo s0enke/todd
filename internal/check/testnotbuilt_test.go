@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // grepLister is an adapter whose listing names the files of the tree that
@@ -69,7 +69,7 @@ func TestTestNotBuilt(t *testing.T) {
 				}
 			}
 
-			got := testNotBuilt(toddignore.VCS, tc.l(log), runner.Config{TestTimeout: time.Minute}, root, "e2e_test.x", tc.content)
+			got := testNotBuilt(git.Adapter{}, tc.l(log), runner.Config{TestTimeout: time.Minute}, root, "e2e_test.x", tc.content)
 
 			b, _ := os.ReadFile(log)
 			if listings := strings.Count(string(b), "\n"); got != tc.want || listings != tc.listings {

@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // caseStands is standsFor whose statements are stmts, whatever the source:
@@ -59,7 +59,7 @@ func TestPassOnePlanned(t *testing.T) {
 	c := runner.LoadConfig()
 	c.UnitTimeout = time.Minute // the package's limit: an untimed test plans at the run's
 
-	run, left, problem := passOnePlan(toddignore.VCS, k, c, root, map[string]string{}, ".", []lang.Mutant{add, sub, unused, far, kase}, cov)
+	run, left, problem := passOnePlan(git.Adapter{}, k, c, root, map[string]string{}, ".", []lang.Mutant{add, sub, unused, far, kase}, cov)
 
 	want := []lang.PassOneMutant{
 		{Mutant: add, Tests: []string{"test_add"}, Limit: 12 * time.Second},
@@ -84,7 +84,7 @@ func TestPassOneMutants(t *testing.T) {
 	add := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove"}
 	sub := lang.Mutant{ID: "m2", File: "calc.toy", Line: 5, Mutator: "statement/remove"}
 
-	got, problem := passOneMutants(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, ".", []lang.Mutant{add, sub}, cov, []string{"test_sel"})
+	got, problem := passOneMutants(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{}, ".", []lang.Mutant{add, sub}, cov, []string{"test_sel"})
 
 	want := []lang.PassOneMutant{{Mutant: add, Tests: []string{"test_add"}, Limit: 12 * time.Second}, {Mutant: sub, Tests: []string{"test_sel"}}}
 	if problem != "" || !reflect.DeepEqual(got, want) {
@@ -110,7 +110,7 @@ func TestPassOnePlannedProblem(t *testing.T) {
 	k := unanswered{standsFor{log: filepath.Join(t.TempDir(), "asked.log")}}
 	m := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove"}
 
-	run, left, problem := passOnePlan(toddignore.VCS, k, runner.LoadConfig(), root, map[string]string{}, ".", []lang.Mutant{m}, lang.CoverageMap{Packages: map[string]string{".": "."}})
+	run, left, problem := passOnePlan(git.Adapter{}, k, runner.LoadConfig(), root, map[string]string{}, ".", []lang.Mutant{m}, lang.CoverageMap{Packages: map[string]string{".": "."}})
 
 	if problem == "" || run != nil || left != nil {
 		t.Errorf("run %+v, left %v, problem %q; want only a problem", run, left, problem)

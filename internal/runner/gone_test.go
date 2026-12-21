@@ -7,9 +7,9 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // mapRun is toy whose coverage map run prints a canned map instead of
@@ -61,11 +61,11 @@ func TestCoverageMapForgetsGoneTest(t *testing.T) {
 			})
 			var asked []string
 			l, c := mapRun{asked: &asked}, LoadConfig()
-			if _, _, problem := CoverageMap(toddignore.VCS, l, c, root, nil); problem != "" {
+			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 
-			m, _, problem := CoverageMap(toddignore.VCS, l, c, root, map[string]string{"calc.toy": calc(tc.add), "calc_test.toy": tests("test_add")})
+			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc(tc.add), "calc_test.toy": tests("test_add")})
 
 			saved, _ := covcache.Load(root)
 			for _, got := range []lang.CoverageMap{m, saved.Map} {

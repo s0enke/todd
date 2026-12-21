@@ -10,11 +10,11 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A removal of fee's guard: test_fee ran only the guard and runs base
@@ -39,7 +39,7 @@ func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.Cove
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	tree, err := covcache.Scan(toddignore.VCS, root, toy.Toy{})
+	tree, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func feeEnded(t *testing.T, root string) (covcache.Cache, covcache.Tree) {
 	t.Helper()
 	saved, _ := covcache.Read[covcache.Cache](root, mapFile)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
-	now, err := covcache.Scan(toddignore.VCS, root, toy.Toy{})
+	now, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,11 +86,11 @@ func noStanding([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil
 func TestRemovalEndedRunListsTheNewCode(t *testing.T) {
 	root, _, moved := feeStarted(t)
 
-	RemovalEndedRun(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	saved, _ := feeEnded(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 5))\n}\n")
-	edited, err := covcache.Scan(toddignore.VCS, root, toy.Toy{})
+	edited, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	// The latest map is of the tree at the end: only the units the end
 	// asks for run.
 	end := fixture.Committed(t, map[string]string{"fee.toy": feeRemoved, "fee_test.toy": feeEnd})
-	tree, err := covcache.Scan(toddignore.VCS, end, toy.Toy{})
+	tree, err := covcache.Scan(git.Adapter{}, end, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	RemovalEndedRun(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
 	sum := sha256.Sum256([]byte(feeRemoved))
@@ -166,7 +166,7 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			root, last, moved := feeStarted(t)
 			was, _ := Load(root)
 
-			got := RemovalEndedRun(toddignore.VCS, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
+			got := RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
 			saved, _ := covcache.Read[covcache.Cache](root, mapFile)

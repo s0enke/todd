@@ -9,10 +9,10 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // flipToy is toy with a flip analysis (#1054): an edit whose text has "more"
@@ -91,7 +91,7 @@ func TestFlipFold(t *testing.T) {
 			}
 			conf := runner.LoadConfig()
 
-			got := Check(toddignore.VCS, tc.lang, conf, root, "calc_test.toy", tc.edit)
+			got := Check(git.Adapter{}, tc.lang, conf, root, "calc_test.toy", tc.edit)
 
 			folded := got.Verdict == "allow" && got.Cause == "unused-addition"
 			if folded != tc.folded {

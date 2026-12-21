@@ -10,13 +10,13 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
-	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -25,7 +25,7 @@ import (
 // confirmed lost mutants they
 // caught before that no passing test catches after it (Q71).
 func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
-	touched, _, confirmed, problem = OfLost(toddignore.VCS, l, c, root, file, content, after)
+	touched, _, confirmed, problem = OfLost(git.Adapter{}, l, c, root, file, content, after)
 	return touched, confirmed, problem
 }
 

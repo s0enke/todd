@@ -11,10 +11,10 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A production file git changed since the last green (a merge, a checkout)
@@ -52,7 +52,7 @@ func TestEndsRemovalWithAChangeGitMade(t *testing.T) {
 	}
 
 	content := strings.Replace(tests, "test_fee_free_above_100() {\n\t[ \"$(fee 200)\" = 0 ]\n}\n", "", 1)
-	if endsRemoval(toddignore.VCS, toy.Toy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content) {
+	if endsRemoval(git.Adapter{}, toy.Toy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content) {
 		t.Error("deleting the broken test ended the removal; want not, git's change to other.toy is no deletion")
 	}
 }

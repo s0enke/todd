@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
+	gitpkg "github.com/s0enke/todd/internal/git"
 )
 
 // Listed is ChangedBy that says whether git could list them (#562, roborev
@@ -23,7 +23,7 @@ func TestRevListed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if names, ok := Rev("HEAD").Listed(toddignore.VCS, dir); !ok || !slices.Equal(names, []string{"calc.toy"}) {
+	if names, ok := Rev("HEAD").Listed(gitpkg.Adapter{}, dir); !ok || !slices.Equal(names, []string{"calc.toy"}) {
 		t.Errorf("got %v, %v; want [calc.toy], true", names, ok)
 	}
 
@@ -32,7 +32,7 @@ func TestRevListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if _, ok := Rev("HEAD").Listed(toddignore.VCS, dir); ok {
+	if _, ok := Rev("HEAD").Listed(gitpkg.Adapter{}, dir); ok {
 		t.Error("a diff that fails: want not ok")
 	}
 }

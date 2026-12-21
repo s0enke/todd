@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A file that is no code, changed since the last green, stays in the last
@@ -21,7 +21,7 @@ func TestTreeKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "new.txt"), "new\n")
 
-	dir, problem := Tree(toddignore.VCS, root, r)
+	dir, problem := Tree(git.Adapter{}, root, r)
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	a, err := os.ReadFile(filepath.Join(dir, "a.txt"))

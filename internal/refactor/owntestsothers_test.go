@@ -8,9 +8,9 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // othersToy is toy whose named run does not build while sub.toy is not
@@ -64,7 +64,7 @@ func TestOwnTestsFailedOtherTestsChanged(t *testing.T) {
 			c := headConfig()
 			c.T0 = true // the record is the last green
 
-			got := ownTestsFailed(toddignore.VCS, othersToy{}, c, root, "calc_test.toy", tc.content, []string{"test_sub"})
+			got := ownTestsFailed(git.Adapter{}, othersToy{}, c, root, "calc_test.toy", tc.content, []string{"test_sub"})
 
 			if got.Verdict.Cause != tc.want || (tc.want == "") != (got.Next == judge.OverImplementedGate) {
 				t.Errorf("got %+v, want cause %q", got, tc.want)

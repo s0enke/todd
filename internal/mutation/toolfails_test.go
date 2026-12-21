@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // scripted is a mutation run of a shell script whose report is "report".
@@ -36,7 +36,7 @@ func TestReportToolFails(t *testing.T) {
 		{"echo out; exit 4", "the mutation tool failed (exit 4)"},
 		{"true", "todd could not read the mutation report (open "},
 	} {
-		_, problem := Report(toddignore.VCS, toy.Toy{}, scripted{script: tc.script}, c, root, ".", nil, nil)
+		_, problem := Report(git.Adapter{}, toy.Toy{}, scripted{script: tc.script}, c, root, ".", nil, nil)
 
 		if !strings.HasPrefix(problem, tc.want) {
 			t.Errorf("%q: problem %q, want %q", tc.script, problem, tc.want)

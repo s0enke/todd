@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // testDeps is toy whose dependency list is calc_test.toy as the tree it
@@ -40,7 +40,7 @@ func TestLastGreenMappedMapsTheLastGreensTree(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "more_test.toy"), ". ./calc.toy\ntest_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(toddignore.VCS, testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
 
 	if problem != "" {
 		t.Fatalf("problem %q, want none", problem)
@@ -66,7 +66,7 @@ func TestLastGreenMappedReturnsTheRunsProblem(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "gone") // cannot be copied
 
-	problem := LastGreenMapped(toddignore.VCS, testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
 
 	if problem == "" {
 		t.Error("no problem, want the run's")

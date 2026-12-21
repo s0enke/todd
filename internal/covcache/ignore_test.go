@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The tree leaves out what .toddignore lists, tracked or not (Q78): a
@@ -15,7 +15,7 @@ func TestScanLeavesOutToddignored(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{".toddignore": "notes/\n", "notes/old.md": "tracked\n", "calc.toy": "x=1\n"})
 	fixture.WriteFile(t, filepath.Join(root, "notes/new.md"), "untracked\n")
 
-	tree, err := Scan(toddignore.VCS, root, toy.Toy{})
+	tree, err := Scan(git.Adapter{}, root, toy.Toy{})
 
 	_, old := tree.Files["notes/old.md"]
 	_, fresh := tree.Files["notes/new.md"]

@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestSetGivesThePreparedLimit through SetBy (#1362): core computes a
@@ -19,7 +19,7 @@ func TestSetByGivesThePreparedLimit(t *testing.T) {
 	l := newTiming(t, &limits)
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	if _, problem := SetBy(toddignore.VCS, l, plainSelection(funcsRun{runs: filepath.Join(t.TempDir(), "runs")}, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "U"}); problem != "" {
+	if _, problem := SetBy(git.Adapter{}, l, plainSelection(funcsRun{runs: filepath.Join(t.TempDir(), "runs")}, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "U"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -44,7 +44,7 @@ func TestSetByLogsPreambleTimedAndOwn(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	if _, problem := SetBy(toddignore.VCS, l, plainSelection(funcsRun{runs: filepath.Join(dir, "runs")}, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := SetBy(git.Adapter{}, l, plainSelection(funcsRun{runs: filepath.Join(dir, "runs")}, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -61,7 +61,7 @@ func TestSetByRunsWithTheFilesGiven(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	survived, problem := SetBy(toddignore.VCS, fingerprinted{}, plainSelection(fileRun{}, c, root), c, escaped, root, ".", map[string]string{"edited.txt": "E1"}, nil)
+	survived, problem := SetBy(git.Adapter{}, fingerprinted{}, plainSelection(fileRun{}, c, root), c, escaped, root, ".", map[string]string{"edited.txt": "E1"}, nil)
 
 	if got := setIDs(survived); problem != "" || len(got) != 1 || got[0] != "E1" {
 		t.Errorf("survived %q, problem %q; want E1, the edited file's", got, problem)

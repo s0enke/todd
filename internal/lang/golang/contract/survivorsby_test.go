@@ -10,10 +10,10 @@ import (
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestOverImplementedSurvivors through SetBy (#1362): at each step the
@@ -100,7 +100,7 @@ func survivorsByOnChangedLines(t *testing.T, l golang.Go, root, file, content st
 		if target.Whole {
 			names = nil
 		}
-		survivors, problem := mutation.SetBy(toddignore.VCS, l, s, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
+		survivors, problem := mutation.SetBy(git.Adapter{}, l, s, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
 		if problem != "" {
 			t.Fatal(problem)
 		}

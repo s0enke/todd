@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // ConfigFrom reads the config from KEY=VALUE pairs instead of the process
@@ -69,7 +69,7 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 		{"calc.toy": calc(grown, "\techo $(($1 - $2 - 0))\n")},
 	} {
 		var problem string
-		if m, problem = UnitsMap(toddignore.VCS, l, c, root, files); problem != "" {
+		if m, problem = UnitsMap(git.Adapter{}, l, c, root, files); problem != "" {
 			t.Fatal(problem)
 		}
 	}
@@ -103,11 +103,11 @@ func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
 		"calc_test.toy": test("neg"),
 	})
 	l, c := setsToy{}, LoadConfig()
-	if _, problem := UnitsMap(toddignore.VCS, l, c, root, nil); problem != "" {
+	if _, problem := UnitsMap(git.Adapter{}, l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, problem := UnitsMap(toddignore.VCS, l, c, root, map[string]string{"calc_test.toy": test("minus")})
+	m, problem := UnitsMap(git.Adapter{}, l, c, root, map[string]string{"calc_test.toy": test("minus")})
 
 	if problem != "" {
 		t.Fatal(problem)

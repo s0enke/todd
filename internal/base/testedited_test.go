@@ -7,10 +7,10 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An allowed green test edit moves the record while no production file
@@ -43,7 +43,7 @@ func TestTestEdited(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), tc.prod)
 
-			v := TestEdited(toddignore.VCS, toy.Toy{}, root, "calc_test.toy", edit, tc.v)
+			v := TestEdited(git.Adapter{}, toy.Toy{}, root, "calc_test.toy", edit, tc.v)
 
 			want := was
 			if tc.moves {

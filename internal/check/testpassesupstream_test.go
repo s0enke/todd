@@ -8,9 +8,9 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // When the upstream base under the last green moved (a pull), a deny that
@@ -38,7 +38,7 @@ func TestCheckTestNamesUpstreamMoved(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := checkTest(toddignore.VCS, toy.Toy{}, conf, root, "calc_test.toy", content)
+	got := checkTest(git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
 
 	want := ". Changed since the last green (also by git: merge, checkout): calc.toy, calc_test.toy; delivered by upstream: calc.toy"
 	if got.Cause != "test-passes" || !strings.HasSuffix(got.Reason, want) {

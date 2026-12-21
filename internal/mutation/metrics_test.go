@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Each pass-2 mutant that meets tests gets a metrics line: where it is, how
@@ -31,7 +31,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		{File: "calc.toy", Line: 5, Mutator: "statement/remove", Diff: "@@ -5 +5 @@\n-\techo $(($1 - $2))\n+:\n", ID: "m5"},
 	}
 
-	if _, problem := SurvivingAllTests(toddignore.VCS, toy.Toy{}, c, root, map[string]string{"calc.toy": calc}, mutants); problem != "" {
+	if _, problem := SurvivingAllTests(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": calc}, mutants); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -85,7 +85,7 @@ func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 	pass := func() { // a new check's pass 2 on m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: failing{}, Root: root}
-		left, problem := SurvivingAllTests(toddignore.VCS, failing{}, c, root, map[string]string{"calc.toy": calc}, []lang.Mutant{m})
+		left, problem := SurvivingAllTests(git.Adapter{}, failing{}, c, root, map[string]string{"calc.toy": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none: test_add detects the mutant", left, problem)
 		}

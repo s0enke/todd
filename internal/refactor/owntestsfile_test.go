@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // At the last green's production the edited test file stays the edit's, even
@@ -37,7 +37,7 @@ func TestOwnTestsFailedKeepsTheEditedTestFile(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := ownTestsFailed(toddignore.VCS, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := ownTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if got.Verdict.Cause != "test-passes" {
 		t.Errorf("got %+v, want test-passes", got)

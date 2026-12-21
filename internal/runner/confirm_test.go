@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // chance is toy whose units run fails while marker is missing, and makes
@@ -38,15 +38,15 @@ func TestConfirmRunsPastTheStore(t *testing.T) {
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
 	units := []lang.Unit{{Package: ".", Test: "test_add"}}
 
-	first, _ := UnitsOutcome(toddignore.VCS, k, c, root, nil, units)
-	stored, _ := UnitsOutcome(toddignore.VCS, k, c, root, nil, units)
+	first, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
+	stored, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
 	c.Confirm = true
-	confirmed, _ := UnitsOutcome(toddignore.VCS, k, c, root, nil, units)
+	confirmed, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
 	c.Confirm = false
 	if err := os.Remove(k.marker); err != nil { // a run now would fail
 		t.Fatal(err)
 	}
-	next, _ := UnitsOutcome(toddignore.VCS, k, c, root, nil, units)
+	next, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
 
 	if first.Result != lang.Red || stored.Result != lang.Red || confirmed.Result != lang.Green || next.Result != lang.Green {
 		t.Errorf("runs %v, %v, confirmed %v, next %v; want red, the stored red, green, the stored green", first, stored, confirmed, next)
@@ -65,7 +65,7 @@ func TestConfirmRunsAlone(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(toddignore.VCS, k, c, root, nil, units)
+		UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
 	}()
 
 	select {
@@ -86,7 +86,7 @@ func TestRunsBesideRunsInFlight(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(toddignore.VCS, k, LoadConfig(), root, nil, units)
+		UnitsOutcome(git.Adapter{}, k, LoadConfig(), root, nil, units)
 	}()
 
 	select {

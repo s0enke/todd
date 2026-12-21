@@ -9,9 +9,9 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // With a coverage map beside the record of the last green, that map, not
@@ -20,7 +20,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 	t.Run("affected tests", func(t *testing.T) {
 		root, log := toyProject(t)
 		l := toyCanned{dirty: toyGreen, all: toyGreen, units: toyRed, cov: toyCovMap, log: log}
-		if s, problem := BeforeOf(toddignore.VCS, l, config(), root, nil); problem != "" || s.Result != lang.Green {
+		if s, problem := BeforeOf(git.Adapter{}, l, config(), root, nil); problem != "" || s.Result != lang.Green {
 			t.Fatalf("before: %v %q", s.Result, problem)
 		}
 		if err := os.Remove(log); err != nil {
@@ -33,7 +33,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		s, problem := State(toddignore.VCS, l, config(), root, map[string]string{"calc.toy": toySwap}, false)
+		s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, false)
 
 		if got := runs(t, log); problem != "" || s.Result != lang.Green || !slices.Equal(got, []string{"dirty"}) {
 			t.Errorf("got %v %q, runs %v; want green, runs [dirty]: no test of the record's map ran calc.toy", s.Result, problem, got)
@@ -56,7 +56,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)
 			fixture.WriteFile(t, filepath.Join(tree, "other_test.toy"), otherFile)
-			scanned, err := covcache.Scan(toddignore.VCS, tree, toy.Toy{})
+			scanned, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
 			if err == nil {
 				err = m.save(covcache.Cache{Tree: scanned, Map: units})
 			}
@@ -65,7 +65,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			}
 		}
 
-		s, problem := State(toddignore.VCS, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
+		s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
 
 		want := map[lang.UnitID]bool{{".", "test_two"}: true}
 		if problem != "" || s.Result != lang.Green || !maps.Equal(s.Units, want) {

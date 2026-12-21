@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A path the snapshots call deleted but that is still on disk (a file new
@@ -20,7 +20,7 @@ func TestJudgeTreePutsBackADeletionStillOnDisk(t *testing.T) {
 	}
 	check := &treeCheck{}
 
-	got := JudgeTree(toddignore.VCS, hides, last, root, isGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, hides, last, root, isGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" {
 		t.Errorf("JudgeTree = %q, want a put-back: b_test.go is still on disk", got)

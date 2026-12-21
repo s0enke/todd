@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // T0, the tree of the first check, names HEAD's commit and keeps the
@@ -18,7 +18,7 @@ func TestOfKeepsTheContentHeadDoesNotHave(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "2\n")
 
-	t0 := Of(toddignore.VCS, toy.Toy{}, root)
+	t0 := Of(git.Adapter{}, toy.Toy{}, root)
 
 	r, _ := t0.(Record)
 	b, err := r.File(root, "data.txt")

@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 var (
@@ -103,7 +103,7 @@ func TestDeclarationMutants(t *testing.T) {
 				dirs = []string{"."}
 			}
 
-			got, problem := DeclarationMutants(toddignore.VCS, l, c, root, cov, dirs, ".", row.tests)
+			got, problem := DeclarationMutants(git.Adapter{}, l, c, root, cov, dirs, ".", row.tests)
 
 			if (problem != "") != row.problem || !slices.Equal(got, row.want) || listed != row.lists {
 				t.Errorf("got %v (%q), listed %d times; want %v, listed %d, a problem: %v", got, problem, listed, row.want, row.lists, row.problem)

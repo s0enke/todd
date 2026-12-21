@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestSetPassOneCoveredPlanProblem through SetBy (#1362): a plan whose
@@ -27,7 +27,7 @@ func TestSetByPassOneCoveredPlanProblem(t *testing.T) {
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 
-	_, problem := SetBy(toddignore.VCS, l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"})
+	_, problem := SetBy(git.Adapter{}, l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"})
 
 	if problem == "" || got.Mutated != nil {
 		t.Errorf("problem %q, helper sent %+v; want a problem and no helper run", problem, got)
@@ -45,7 +45,7 @@ func TestSetByPassOneUnmappedRunSendsTheListing(t *testing.T) {
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 
-	if _, problem := SetBy(toddignore.VCS, l, plainSelection(tr, c, root), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := SetBy(git.Adapter{}, l, plainSelection(tr, c, root), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 

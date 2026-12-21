@@ -8,7 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // The own tests' test-passes deny names the files changed since the last
@@ -33,7 +33,7 @@ func TestOwnTestsFailedNamesTheChangedFiles(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := ownTestsFailed(toddignore.VCS, othersToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := ownTestsFailed(git.Adapter{}, othersToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if !strings.Contains(got.Verdict.Reason, "Changed since the last green") || !strings.Contains(got.Verdict.Reason, "other_test.toy") {
 		t.Errorf("got %+v, want the changed files named", got)

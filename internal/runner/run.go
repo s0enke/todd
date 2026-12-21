@@ -13,9 +13,9 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
-	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -306,13 +306,13 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"
 	}
-	shadow, problem := ShadowWith(toddignore.VCS, root, files, VendorOf(l)...)
+	shadow, problem := ShadowWith(git.Adapter{}, root, files, VendorOf(l)...)
 	if problem != "" {
 		return r, cause, results, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, results, stdout, problem := UnitsIn(toddignore.VCS, l, c, root, files, shadow, units)
+	r, cause, results, stdout, problem := UnitsIn(git.Adapter{}, l, c, root, files, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, results, problem
 }

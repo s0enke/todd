@@ -10,10 +10,10 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // PassOneBy chooses for a package's functions once whatever their order in
@@ -26,7 +26,7 @@ func TestPassOneByChoosesOnceForUnsortedFuncs(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"sub", "add"}}}
 	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{})
 
-	PassOneBy(toddignore.VCS, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+	PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	b, _ := os.ReadFile(metrics)
 	n := 0

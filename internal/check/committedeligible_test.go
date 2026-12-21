@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The committed-content fallback asks the facts behind its limits, not the
@@ -39,7 +39,7 @@ func TestCommittedContentNeedsAnEligibleFile(t *testing.T) {
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 			conf.Deadline = tc.deadline
 
-			got := Check(toddignore.VCS, toy.Toy{}, conf, root, tc.file, calc)
+			got := Check(git.Adapter{}, toy.Toy{}, conf, root, tc.file, calc)
 
 			if got.Verdict != "deny" {
 				t.Errorf("got %s %q (reason %q), want a deny", got.Verdict, got.Cause, got.Reason)

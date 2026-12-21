@@ -8,9 +8,9 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The helpers project: other_test.toy's test uses helpers_test.toy's two.
@@ -52,7 +52,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				for f, content := range files {
 					fixture.WriteFile(t, filepath.Join(tree, f), content)
 				}
-				head, err := covcache.Scan(toddignore.VCS, tree, toy.Toy{})
+				head, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
 				if err == nil {
 					err = covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
 						Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
@@ -64,7 +64,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				}
 			}
 
-			s, problem := State(toddignore.VCS, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
+			s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
 
 			dirty := map[lang.UnitID]bool{{".", "test_two"}: true}
 			if problem != "" || s.Result != tc.result || !maps.Equal(s.Units, tc.units) || !maps.Equal(s.Dirty, dirty) {
@@ -92,7 +92,7 @@ func TestStateRunsOnlyTheHelpersPackage(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"helpers_test.toy": helpersFile, "other_test.toy": otherFile})
 	var runs [][]lang.Unit
 
-	_, problem := State(toddignore.VCS, unitsSeen{runs: &runs}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
+	_, problem := State(git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
 
 	ok := len(runs) > 0
 	for _, units := range runs {

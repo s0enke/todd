@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // dataDeps is toy whose dependency list is a.txt as the tree it runs in
@@ -38,7 +38,7 @@ func TestLastGreenMappedKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(toddignore.VCS, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(root)
 	want, _ := toy.Toy{}.Tests([]byte(tests))
@@ -62,7 +62,7 @@ func TestLastGreenMappedSetsBackAChangedProductionFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	problem := LastGreenMapped(toddignore.VCS, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(root)
 	if problem != "" || m.Tree.Files["calc.toy"] != r.Files["calc.toy"] {

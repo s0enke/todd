@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // treeCheck is a fake tree check: it records the trees it was asked about
@@ -34,7 +34,7 @@ var (
 func TestJudgeTreeKeepsWhatTheTreeCheckAllows(t *testing.T) {
 	check := &treeCheck{}
 
-	got := JudgeTree(toddignore.VCS, onGreen, greenLast, "/p", isGo, greenTree, check.check)
+	got := JudgeTree(git.Adapter{}, onGreen, greenLast, "/p", isGo, greenTree, check.check)
 
 	if got != "" {
 		t.Errorf("JudgeTree = %q, want it kept", got)
@@ -48,7 +48,7 @@ func TestJudgeTreeKeepsWhatTheTreeCheckAllows(t *testing.T) {
 func TestJudgeTreePutsBackWhatTheTreeCheckDenies(t *testing.T) {
 	check := &treeCheck{cause: "test-weakened", reason: "a detected mutant is lost"}
 
-	got := JudgeTree(toddignore.VCS, onGreen, greenLast, "/p", isGo, greenTree, check.check)
+	got := JudgeTree(git.Adapter{}, onGreen, greenLast, "/p", isGo, greenTree, check.check)
 
 	if cause(got) != "bash-put-back" || !strings.Contains(got, "a_test.go") || !strings.Contains(got, "test-weakened: a detected mutant is lost") {
 		t.Errorf("JudgeTree = %q, want a bash-put-back naming a_test.go and the check's reason", got)
@@ -62,7 +62,7 @@ func TestJudgeTreePutsBackATreeLeftFailingWithItsOwnReason(t *testing.T) {
 	for _, failing := range []string{"red", "amber/compile-error"} {
 		check := &treeCheck{cause: failing, reason: "a checkpoint needs a green tree"}
 
-		got := JudgeTree(toddignore.VCS, onGreen, greenLast, "/p", isGo, greenTree, check.check)
+		got := JudgeTree(git.Adapter{}, onGreen, greenLast, "/p", isGo, greenTree, check.check)
 
 		if cause(got) != "bash-put-back" || strings.Contains(got, "checkpoint") || !strings.Contains(got, "Edit/Write") {
 			t.Errorf("%s: JudgeTree = %q, want a bash-put-back pointing to Edit/Write", failing, got)
@@ -74,7 +74,7 @@ func TestJudgeTreePutsBackATreeLeftFailingWithItsOwnReason(t *testing.T) {
 func TestJudgeTreePutsBackWhenTheTreeCheckFails(t *testing.T) {
 	check := &treeCheck{err: errors.New("worktree")}
 
-	got := JudgeTree(toddignore.VCS, onGreen, greenLast, "/p", isGo, greenTree, check.check)
+	got := JudgeTree(git.Adapter{}, onGreen, greenLast, "/p", isGo, greenTree, check.check)
 
 	if cause(got) != "todd-error" || !strings.Contains(got, "worktree") {
 		t.Errorf("JudgeTree = %q, want a todd-error naming the failure", got)
@@ -88,7 +88,7 @@ func TestJudgeTreeDoesNotCheckACallItKeepsUnjudged(t *testing.T) {
 	for name, c := range map[string]Call{"no code changes": {Before: "t1", After: "t2"}, "refs moved": moved} {
 		check := &treeCheck{cause: "test-weakened"}
 
-		got := JudgeTree(toddignore.VCS, c, greenLast, "/p", isGo, greenTree, check.check)
+		got := JudgeTree(git.Adapter{}, c, greenLast, "/p", isGo, greenTree, check.check)
 
 		if got != "" || len(check.calls) != 0 {
 			t.Errorf("%s: JudgeTree = %q after %d tree checks, want it kept and none", name, got, len(check.calls))
@@ -100,7 +100,7 @@ func TestJudgeTreeDoesNotCheckACallItKeepsUnjudged(t *testing.T) {
 func TestJudgeTreeDoesNotCheckATreeThatIsntGreen(t *testing.T) {
 	check := &treeCheck{}
 
-	got := JudgeTree(toddignore.VCS, onGreen, greenLast, "/p", isGo, tree(map[string]string{"a_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, onGreen, greenLast, "/p", isGo, tree(map[string]string{"a_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 0 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want a put-back and none", got, len(check.calls))

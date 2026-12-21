@@ -8,10 +8,10 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // tiered is toy whose units runs fail each unit named fail_*, pass the
@@ -66,7 +66,7 @@ func TestRunMutantRunsSlowPackagesLast(t *testing.T) {
 		k := tiered{log: filepath.Join(t.TempDir(), "runs.log")}
 		p := covcache.PlanAgainst(c.units, lang.UnitID{})
 
-		survived, _, problem := runMutant(toddignore.VCS, k, runner.ConfigFrom(nil), root, files, m, p, p)
+		survived, _, problem := runMutant(git.Adapter{}, k, runner.ConfigFrom(nil), root, files, m, p, p)
 
 		if got := runLines(t, k.log); survived != c.survived || problem != "" || !slices.Equal(got, c.runs) {
 			t.Errorf("%s: survived %v, runs %v, problem %q; want %v, %v", c.name, survived, got, problem, c.survived, c.runs)

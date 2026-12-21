@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // For: an edit's check finds its changes since T0 without a record (#560),
@@ -26,9 +26,9 @@ func TestFor(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": add})
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
-			Of(toddignore.VCS, toy.Toy{}, root)
+			Of(git.Adapter{}, toy.Toy{}, root)
 
-			if got := For(toddignore.VCS, toy.Toy{}, root, runner.Config{Base: "HEAD", T0: c.t0}).ChangedBy(toddignore.VCS, root); !slices.Equal(got, c.want) {
+			if got := For(git.Adapter{}, toy.Toy{}, root, runner.Config{Base: "HEAD", T0: c.t0}).ChangedBy(git.Adapter{}, root); !slices.Equal(got, c.want) {
 				t.Errorf("changed %v; want %v", got, c.want)
 			}
 		})

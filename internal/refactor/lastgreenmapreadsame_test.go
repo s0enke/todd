@@ -9,9 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test the removal's judgement reads may sit in a test file of another
@@ -39,10 +39,10 @@ func TestLastGreenMapReadsAnUnchangedTestOfAnotherFileVersion(t *testing.T) {
 	if err := covcache.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	since := base.Of(toddignore.VCS, toy.Toy{}, root)
+	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(toddignore.VCS, toy.Toy{}, root, since)
+	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, since)
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: test_add and test_sub have the map's shape", problem)

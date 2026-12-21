@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The record names HEAD's commit at the green and keeps the content of a
@@ -53,7 +53,7 @@ func TestTreeSetsBackTheContentTheRecordKeeps(t *testing.T) {
 	r = atHead(root, r, files)
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "3\n")
 
-	dir, problem := Tree(toddignore.VCS, root, r)
+	dir, problem := Tree(git.Adapter{}, root, r)
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	b, err := os.ReadFile(filepath.Join(dir, "data.txt"))

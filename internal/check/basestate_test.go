@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // buggyBase is toy whose test runs only read calc.toy: each fails if it
@@ -50,7 +50,7 @@ func TestBaseState(t *testing.T) {
 		cfg := runner.LoadConfig()
 		cfg.Base, cfg.TestTimeout = "HEAD", 10*time.Second
 
-		if got := baseState(toddignore.VCS, buggyBase{}, cfg, root); got.Result != c.want {
+		if got := baseState(git.Adapter{}, buggyBase{}, cfg, root); got.Result != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got.Result, c.want)
 		}
 	}

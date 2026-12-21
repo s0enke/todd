@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestFunctionsRunInParts through SetBy (#1362): one listing of the
@@ -24,7 +24,7 @@ func TestSetByFunctionsRunInParts(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "log")
 	l := funcsListing{partResolving{resolving{fingerprinted: fingerprinted{}}, "printf 'k A1\\nk A2\\nk A3\\nk A4\\nk A5\\nk B1\\nk X\\n' > report", log}}
 
-	survived, problem := SetBy(toddignore.VCS, l, plainSelection(skewedRun{log: log}, c, root), c, escaped, root, ".", nil, []string{"B", "A"})
+	survived, problem := SetBy(git.Adapter{}, l, plainSelection(skewedRun{log: log}, c, root), c, escaped, root, ".", nil, []string{"B", "A"})
 
 	b, _ := os.ReadFile(log)
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
@@ -50,7 +50,7 @@ func TestSetByFunctionsRunInParts(t *testing.T) {
 	}
 
 	broken := funcsListing{partResolving{l.resolving, "exit 3", filepath.Join(t.TempDir(), "log")}}
-	if _, problem := SetBy(toddignore.VCS, broken, plainSelection(skewedRun{log: broken.log}, c, root), c, escaped, root, ".", nil, []string{"A", "B"}); !strings.HasPrefix(problem, "the mutation tool failed (exit 3)") {
+	if _, problem := SetBy(git.Adapter{}, broken, plainSelection(skewedRun{log: broken.log}, c, root), c, escaped, root, ".", nil, []string{"A", "B"}); !strings.HasPrefix(problem, "the mutation tool failed (exit 3)") {
 		t.Errorf("a failing listing: problem %q, want the tool's failure", problem)
 	}
 	if b, _ := os.ReadFile(broken.log); strings.Contains(string(b), "run ") {
