@@ -13,9 +13,8 @@ import (
 // its one file.
 type noContentBase struct{ hash string }
 
-func (b noContentBase) File(_, _ string) ([]byte, error)          { return nil, NoContentError{Hash: b.hash} }
-func (noContentBase) Changed(string) []string                     { return nil }
-func (b noContentBase) ChangedBy(_ vcs.VCS, root string) []string { return b.Changed(root) }
+func (b noContentBase) File(_, _ string) ([]byte, error) { return nil, NoContentError{Hash: b.hash} }
+func (noContentBase) ChangedBy(vcs.VCS, string) []string { return nil }
 
 // LastGreenFile takes the hash from the no-content error, so any base
 // that gives one works, a Record or not (#1589).

@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/toddignore"
 )
 
-// Listed is Changed that says whether git could list them (#562, roborev
+// Listed is ChangedBy that says whether git could list them (#562, roborev
 // 466): a diff that fails is no empty change.
 func TestRevListed(t *testing.T) {
 	git, err := exec.LookPath("git")

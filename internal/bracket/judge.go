@@ -91,7 +91,7 @@ func backToLastGreen(c Call, last Green, root string, code func(path string) boo
 		for _, path := range last.ChangedBy(toddignore.VCS, root) {
 			back = back && !code(path)
 		}
-		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: Changed hides what .toddignore lists
+		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: ChangedBy hides what .toddignore lists
 			green, err := last.File(root, ch.Path)
 			path := filepath.Join(root, filepath.FromSlash(ch.Path))
 			info, statErr := os.Lstat(path) // no link followed, no FIFO read

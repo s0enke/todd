@@ -114,7 +114,10 @@ func (e NoContentError) Error() string { return ErrNoContent.Error() }
 // Is makes errors.Is(err, ErrNoContent) hold for it.
 func (e NoContentError) Is(target error) bool { return target == ErrNoContent }
 
-// ChangedBy is Changed with v for the port (#1666).
+// ChangedBy are the files whose content differs from the record's: git's
+// tracked files and the untracked ones it does not ignore, .toddignore's
+// left out by v (#1666), and the record's that are gone (read as empty:
+// an empty file holds no code).
 func (r Record) ChangedBy(v vcs.VCS, root string) []string {
 	names := maps.Clone(r.Files) // without git: only these
 	for _, name := range listed(v, root, r.Vendor...) {

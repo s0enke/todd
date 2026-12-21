@@ -11,16 +11,17 @@ import (
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
-// listedOnce is a record whose Changed was listed once, so the facts a check
-// reads off it share one git listing and one hash pass.
+// listedOnce is a record whose ChangedBy was listed once, so the facts a
+// check reads off it share one git listing and one hash pass.
 type listedOnce struct {
 	base.Record
 	changed []string
 }
 
-func (r listedOnce) Changed(string) []string { return r.changed }
+func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 
 func judgeAfter(before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it

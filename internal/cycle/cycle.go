@@ -37,13 +37,15 @@ func (r Rev) File(root, file string) ([]byte, error) {
 	return show.Output()
 }
 
-// ChangedBy is Changed with v for the port (#1666).
+// ChangedBy are the files git's diff against r names, and the untracked
+// ones it does not ignore, .toddignore's left out by v (#1082, #1666);
+// without git: none; without r: only the new ones.
 func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
 	names, _ := r.Listed(v, root)
 	return names
 }
 
-// Listed is Changed and whether git could list them all.
+// Listed is ChangedBy and whether git could list them all.
 func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
 	names, ok = changedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
 	return NotIgnored(vcs, root, names), ok

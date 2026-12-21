@@ -18,8 +18,7 @@ func (treeThen) File(_, f string) ([]byte, error) {
 	}
 	return nil, fs.ErrNotExist
 }
-func (treeThen) Changed(string) []string                     { return []string{"a.txt", "new.txt"} }
-func (b treeThen) ChangedBy(_ vcs.VCS, root string) []string { return b.Changed(root) }
+func (treeThen) ChangedBy(vcs.VCS, string) []string { return []string{"a.txt", "new.txt"} }
 
 // The last green's copy has each changed file as it was then, and none
 // new since (#1033).

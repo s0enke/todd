@@ -12,9 +12,8 @@ import (
 // tree hasn't either: leaving it out fails.
 type treeGhost struct{}
 
-func (treeGhost) File(_, _ string) ([]byte, error)            { return nil, fs.ErrNotExist }
-func (treeGhost) Changed(string) []string                     { return []string{"ghost.go"} }
-func (g treeGhost) ChangedBy(_ vcs.VCS, root string) []string { return g.Changed(root) }
+func (treeGhost) File(_, _ string) ([]byte, error)   { return nil, fs.ErrNotExist }
+func (treeGhost) ChangedBy(vcs.VCS, string) []string { return []string{"ghost.go"} }
 
 // A copy of the last green that todd can't build is a problem naming why,
 // and no copy (#1033).
