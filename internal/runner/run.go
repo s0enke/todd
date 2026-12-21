@@ -397,70 +397,7 @@ func CoverageMap(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 // the units this run gave results for: their pass or fail is the tree's.
 // A run killed at the test timeout is timedOut with a problem.
 func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-	start := time.Now()
-	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
-	if problem != "" {
-		return lang.CoverageMap{}, nil, false, problem
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	now, err := covcache.Scan(vcs, shadow, l)
-	if err != nil {
-		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
-	}
-	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
-	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
-	only := append([]lang.Unit(nil), units...) // never the caller's array
-	// The stale entries by cause, for the coverage map line (#1015).
-	var causes []any
-	if !all {
-		stale, by, every := covcache.StaleWith(cached, now, shadow, Standing(vcs, l, c, root, files), Conversions(vcs, l, c, root, files)) // an unseen file through standing lines (#920)
-		all = every
-		only = append(only, stale...)
-		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
-			if by[k] > 0 {
-				causes = append(causes, k, by[k])
-			}
-		}
-	}
-	if !all && len(only) == 0 {
-		m := covcache.Moved(cached.Map, cached.Tree, now)
-		_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
-		return m, nil, false, ""
-	}
-	// Each map run logs one "coverage map" line (#532): in full or only the
-	// stale units, how many ran and how many the map holds, from todd's own
-	// values, and the stale entries by cause; a hit above runs nothing and
-	// logs none.
-	kind := "stale"
-	if all {
-		only, kind = nil, "full"
-	}
-	werr, timedOut, err, cov, perr := CoverageUnits(l, c, only, shadow)
-	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		problem = "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
-		c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", timedOut, "problem", problem}, causes...)...)
-		return lang.CoverageMap{}, nil, timedOut, problem
-	}
-	ran = cov.Units
-	passed := map[lang.UnitID]bool{}
-	for _, u := range ran {
-		if !u.Failed {
-			passed[lang.UnitID{u.Package, u.Test}] = true
-		}
-	}
-	putResults(vcs, c, files, passed, "") // a pass is the tree's too (Q98); a failure may be a panic, which a units run tells
-	if only != nil {
-		var whole []string // packages re-run whole
-		for _, u := range only {
-			if u.Test == "" {
-				whole = append(whole, u.Package)
-			}
-		}
-		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
-	}
-	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
-	c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
-	return cov, ran, false, ""
+	return coverageRun(realMaps{vcs, l, c, root, files}, root, units, all)
 }
 
 func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
