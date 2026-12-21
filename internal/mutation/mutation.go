@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sync/semaphore"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
@@ -946,7 +947,7 @@ func SurvivingAllTests(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c ru
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
 func DetectedBy(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
-	cov, problem := runport.UnitsMap(runner.Maps(vcs, l, c), root, files)
+	cov, problem := runport.UnitsMap(base.MapsFor(vcs, l, c), root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}

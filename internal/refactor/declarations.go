@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -28,14 +29,14 @@ func declarationsIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	if runner.Standing(vcs, l, c, root, nil) == nil {
 		return nil, nil, "" // no answer: no declaration to judge, no run
 	}
-	before, mapBefore := runport.UnitsMap(runner.Maps(vcs, l, c), root, nil)
+	before, mapBefore := runport.UnitsMap(base.MapsFor(vcs, l, c), root, nil)
 	pkg, tests := testedit.EditedTests(before, file, root, l, content)
 	decls, listing := mutation.DeclarationMutants(vcs, l, c, root, before, dirs, pkg, tests)
 	if len(decls) == 0 {
 		return nil, nil, cmp.Or(mapBefore, listing) // none to judge: no map after (#911)
 	}
 	files := map[string]string{file: content}
-	after, mapAfter := runport.UnitsMap(runner.Maps(vcs, l, c), root, files)
+	after, mapAfter := runport.UnitsMap(base.MapsFor(vcs, l, c), root, files)
 	lines := make([]lang.Line, len(decls))
 	for i, m := range decls {
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: it does not build either

@@ -196,7 +196,7 @@ func coveringRuns(vcs vcs.VCS, file string, content string, problem string, l la
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
-		cov, problem = runport.UnitsMap(runner.Maps(vcs, l, c), root, files)
+		cov, problem = runport.UnitsMap(base.MapsFor(vcs, l, c), root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
 	lines := make([]lang.Line, len(candidates))                                                       // before the runs: parses are not safe for parallel use
