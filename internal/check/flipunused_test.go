@@ -91,7 +91,7 @@ func TestFlipFold(t *testing.T) {
 			}
 			conf := runner.LoadConfig()
 
-			got := Check(base.Kept, git.Adapter{}, tc.lang, conf, root, "calc_test.toy", tc.edit)
+			got := Check(base.MapsFor, base.Kept, git.Adapter{}, tc.lang, conf, root, "calc_test.toy", tc.edit)
 
 			folded := got.Verdict == "allow" && got.Cause == "unused-addition"
 			if folded != tc.folded {

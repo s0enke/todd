@@ -37,7 +37,7 @@ func bashPre(id, cwd string) {
 // check allows is answered as an allowed Write: the hint as context, the
 // check's log as systemMessage (#1545). A change the tree check keeps
 // gets its cause as context, with no log.
-func hookPost(kept runport.KeptMaps, vcs vcs.VCS) {
+func hookPost(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS) {
 	var in struct {
 		HookEventName string `json:"hook_event_name"`
 		ToolName      string `json:"tool_name"`
@@ -48,7 +48,7 @@ func hookPost(kept runport.KeptMaps, vcs vcs.VCS) {
 	if in.ToolName != "Bash" {
 		return
 	}
-	a := bashPost(kept, vcs, in.ToolUseID, in.Cwd)
+	a := bashPost(mapsfor, kept, vcs, in.ToolUseID, in.Cwd)
 	switch {
 	case a.reason != "":
 		answerPost(in.HookEventName, a.reason)
@@ -71,7 +71,7 @@ type bashAnswer struct{ reason, context, log string }
 // against the tree before (#1469). Its reason says why they went back,
 // "" when they stay; a failure is a todd-error. A call that changed code
 // writes one metrics line.
-func bashPost(kept runport.KeptMaps, vcs vcs.VCS, id, cwd string) bashAnswer {
+func bashPost(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, id, cwd string) bashAnswer {
 	s, language, ok, err := bashStore(cwd)
 	if !ok {
 		return bashAnswer{}
@@ -85,7 +85,7 @@ func judgeBash(vcs vcs.VCS, s bracket.Store, language lang.Language, cfg runner.
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
-	b := check.JudgeBash(base.Kept, vcs, language, cfg, s, id)
+	b := check.JudgeBash(base.MapsFor, base.Kept, vcs, language, cfg, s, id)
 	switch {
 	case b.Reason != "":
 		return bashAnswer{reason: b.Reason}

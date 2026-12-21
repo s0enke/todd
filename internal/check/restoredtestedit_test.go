@@ -28,7 +28,7 @@ func TestTestEditRestoringTheLastGreenRunsNothing(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", tests)
+	got := checkTest(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", tests)
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)

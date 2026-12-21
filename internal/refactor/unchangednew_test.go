@@ -57,7 +57,7 @@ func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), strings.Replace(added, "= 20 ]", "= 99 ]", 1))                // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(base.Kept, git.Adapter{}, newFileEdit{}, headConfig(), root, "new_test.toy", added, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(base.MapsFor, base.Kept, git.Adapter{}, newFileEdit{}, headConfig(), root, "new_test.toy", added, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

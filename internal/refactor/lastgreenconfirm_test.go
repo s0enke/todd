@@ -71,7 +71,7 @@ func TestLastGreenConfirmsPassOneKillsAlone(t *testing.T) {
 		return selectionRun{mutation.NewSelection(lastGreenKiller{}, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	got := lastGreenRunBy(base.Kept, git.Adapter{}, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
+	got := lastGreenRunBy(base.MapsFor, base.Kept, git.Adapter{}, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want a refactor allow: no run alone repeats pass one's kill", got)

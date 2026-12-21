@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -19,7 +20,7 @@ import (
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
+func CheckTree(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
@@ -59,7 +60,7 @@ func CheckTree(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	}
 	files := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production)
 	if len(files) == 0 {
-		return testsSinceBase(kept, vcs, l, c, root)
+		return testsSinceBase(mapsfor, kept, vcs, l, c, root)
 	}
 	// The base is HEAD until #280. From red, the whole change since the
 	// base meets the over-implemented rule. With no test changed, or changed
@@ -67,7 +68,7 @@ func CheckTree(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	// meets the untested-change rule (Q75).
 	before := baseState(kept, vcs, l, c, root)
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(kept, vcs, l, c, root, file, files[file], before)
+	return checkRed(mapsfor, kept, vcs, l, c, root, file, files[file], before)
 }
 
 func baseState(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.State {

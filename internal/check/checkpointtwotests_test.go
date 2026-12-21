@@ -27,7 +27,7 @@ func TestTestOnlyCheckpointJudgesOnTheEarlierFiles(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), ". ./calc.toy\nfive() {\n\techo 5\n}\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), ". ./a_test.toy\ntest_add_again() {\n\t[ \"$(add 3 2)\" = \"$(five)\" ]\n}\n")
 
-	got := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	got := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow", got)

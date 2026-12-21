@@ -29,7 +29,7 @@ func TestCheckTreeDeniesAtFirstDeniedTestFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "sub_test.toy"), test("test_sub", "sub 5 4", "1"))
 
-	got := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	got := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)

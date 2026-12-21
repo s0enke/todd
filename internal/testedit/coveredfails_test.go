@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -78,7 +79,7 @@ func TestCoveredFails(t *testing.T) {
 		cfg := runner.ConfigFrom([]string{"TODD_EXEC=" + c.exec})
 		cfg.TestTimeout = 10 * time.Second
 
-		funcs, problem := Covered(git.Adapter{}, c.l, cfg, root, ".", "calc_test.toy", reworded)
+		funcs, problem := Covered(base.MapsFor, git.Adapter{}, c.l, cfg, root, ".", "calc_test.toy", reworded)
 
 		if c.empty && (problem != "" || funcs == nil || len(funcs) != 0) || !c.empty && !strings.Contains(problem, c.want) {
 			t.Errorf("%s: funcs %#v, problem %q; want %q", c.name, funcs, problem, c.want)
@@ -94,7 +95,7 @@ func TestCoveredWithoutShadowCopy(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 	l := coverageRun{argv: []string{"sh", "-c", `printf x > "$1"`, "sh", profile}, profile: profile, funcs: []string{"Add"}}
 
-	funcs, problem := Covered(git.Adapter{}, l, runner.ConfigFrom(nil), root, ".", "calc_test.toy", reworded)
+	funcs, problem := Covered(base.MapsFor, git.Adapter{}, l, runner.ConfigFrom(nil), root, ".", "calc_test.toy", reworded)
 
 	if !strings.Contains(problem, "could not copy the project") {
 		t.Errorf("funcs %v, problem %q; want the copy's problem", funcs, problem)

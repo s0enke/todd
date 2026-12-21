@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
@@ -25,7 +26,7 @@ import (
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
 // timeout lets the edit through unjudged (#82). A deny of the file's
 // content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
-func Check(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
+func Check(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
@@ -36,7 +37,7 @@ func Check(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
 	c = runner.ForEdit(c, l, root)
-	v := checkEdit(kept, vcs, l, c, root, file, content)
+	v := checkEdit(mapsfor, kept, vcs, l, c, root, file, content)
 	if time.Now().After(c.Until) {
 		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
 	}
@@ -79,7 +80,7 @@ func committedOr(l lang.Language, v judge.Verdict, root, file, content string) j
 // CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
 // (git write-tree), against base (#280): in a git worktree of base that holds
 // tree's files. The project at root is never changed.
-func CheckTreeOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
+func CheckTreeOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
 	dir, done, problem := worktree(root, base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -94,7 +95,7 @@ func CheckTreeOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.C
 	copyIgnored(vcs, l, root, dir)
 	// The map of HEAD is the project's, not the worktree's: built once.
 	runport.CopyHead(kept, root, dir)
-	v := CheckTree(kept, vcs, l, runner.WithRoot(c, root), dir, "HEAD")
+	v := CheckTree(mapsfor, kept, vcs, l, runner.WithRoot(c, root), dir, "HEAD")
 	runport.CopyHead(kept, dir, root)
 	return v
 }
@@ -103,7 +104,7 @@ func CheckTreeOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.C
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
-func testsSinceBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
+func testsSinceBase(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, _ := cycle.Rev(c.Base).Listed(vcs, root) // unlisted: baseCopy says so
 	for _, f := range names {
@@ -124,7 +125,7 @@ func testsSinceBase(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 	runport.HeadAsLatest(kept, root, base)
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
-		if verdict = checkTest(kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
+		if verdict = checkTest(mapsfor, kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
 		// ponytail: the copy is ours; a failed write leaves the base's
@@ -233,7 +234,7 @@ func baseGreen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	files := map[string]string{file: content}
 	var after judge.State
@@ -271,7 +272,7 @@ func checkRed(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Conf
 		return sinceSkipBase(kept, vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
 	after = removalSoFar(kept, vcs, l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, judgeAfter(kept, vcs, before, after, l, c, root, file, content, green))
+	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, judgeAfter(mapsfor, kept, vcs, before, after, l, c, root, file, content, green))
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

@@ -49,7 +49,7 @@ func TestOfLogsTheBeforeMapsProblem(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	Of(base.Kept, git.Adapter{}, oneMap{maps: &atomic.Int32{}}, conf, root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	Of(base.MapsFor, base.Kept, git.Adapter{}, oneMap{maps: &atomic.Int32{}}, conf, root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	b, _ := os.ReadFile(conf.Metrics)
 	var wholes []string

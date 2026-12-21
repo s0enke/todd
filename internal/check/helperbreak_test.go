@@ -26,7 +26,7 @@ func TestTestEditBreaksAHelpersCaller(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"helpers_test.toy": helpers, "other_test.toy": other})
 
-			v := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "helpers_test.toy", tc.edit)
+			v := checkTest(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "helpers_test.toy", tc.edit)
 
 			named := tc.cause != "breaks-passing-test" || strings.Contains(v.Reason, "test_four")
 			if v.Cause != tc.cause || !named {

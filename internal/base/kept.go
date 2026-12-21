@@ -2,9 +2,9 @@ package base
 
 import (
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Kept is the port to the kept maps this package asks.

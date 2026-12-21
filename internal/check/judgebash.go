@@ -25,7 +25,7 @@ type Bash struct {
 // JudgeBash judges Bash call id of the project in language l, from its
 // snapshot in store s, with config cfg. A call that changed code writes
 // one metrics line.
-func JudgeBash(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
+func JudgeBash(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, cfg runner.Config, s bracket.Store, id string) Bash {
 	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)
@@ -43,7 +43,7 @@ func JudgeBash(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, cfg runner.C
 	checked := false // the tree check ran: the tree was green before
 	tree := func(before, after string) (cause, reason string, err error) {
 		checked = true
-		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(kept, vcs, l, cfg, s.Root, base, after) })
+		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(mapsfor, kept, vcs, l, cfg, s.Root, base, after) })
 		cause, reason, err = treeVerdict(b.Verdict)
 		return cause, reason, errors.Join(baseErr, err)
 	}
@@ -56,7 +56,7 @@ func JudgeBash(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, cfg runner.C
 		}
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
-		b.Verdict = BashWrite(kept, vcs, l, cfg.LogTo(logFile.Name()), s, c)
+		b.Verdict = BashWrite(mapsfor, kept, vcs, l, cfg.LogTo(logFile.Name()), s, c)
 		if b.Verdict.Verdict != "allow" {
 			return b.Verdict.Cause + ": " + ch.Path + " put back: " + b.Verdict.Reason
 		}

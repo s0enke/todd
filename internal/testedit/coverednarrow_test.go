@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -41,7 +42,7 @@ func TestCoveredNarrowsOnToy(t *testing.T) {
 			})
 			var ran []string
 
-			funcs, problem := Covered(git.Adapter{}, toyRan{ran: &ran}, runner.LoadConfig(), root, ".", "shared_test.toy", c.edit)
+			funcs, problem := Covered(base.MapsFor, git.Adapter{}, toyRan{ran: &ran}, runner.LoadConfig(), root, ".", "shared_test.toy", c.edit)
 
 			if problem != "" || funcs == nil || !slices.Equal(ran, []string{"test_add"}) {
 				t.Errorf("got %v, ran %v, problem %q; want the coverage of test_add only", funcs, ran, problem)

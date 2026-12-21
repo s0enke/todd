@@ -849,19 +849,19 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 // then the tests that ran their lines, with l. The choice wraps l for pass
 // one only; a wrapper hides l's optional interfaces, so pass 2 runs l
 // (Q80).
-func SurvivorsBy(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func SurvivorsBy(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	left, problem := PassOneBy(vcs, targets, l, s, c, root, mutated, keep)
 	if problem != "" {
 		return nil, problem
 	}
-	return PassTwo(kept, vcs, left, l, c, root, files)
+	return PassTwo(mapsfor, kept, vcs, left, l, c, root, files)
 }
 
 // PassTwo keeps the mutants of pass one's survivors left that the
 // project's tests do not detect either (SurvivingAllTests), with files in
 // place.
-func PassTwo(kept runport.KeptMaps, vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
-	left, problem := SurvivingAllTests(kept, vcs, l, c, root, files, left)
+func PassTwo(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
+	left, problem := SurvivingAllTests(mapsfor, kept, vcs, l, c, root, files, left)
 	if problem != "" {
 		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
 	}
@@ -939,15 +939,15 @@ func passOneIn(targets map[string]cycle.Target, slots *semaphore.Weighted, keep 
 // Each mutant meets only the tests that ran its statement, or a line
 // standing for it (Q102, Q105); a statement no test ran survives without a
 // run. At most GOMAXPROCS runs at a time (default: one per CPU).
-func SurvivingAllTests(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
-	left, _, problem := DetectedBy(kept, vcs, l, c, root, files, mutants)
+func SurvivingAllTests(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	left, _, problem := DetectedBy(mapsfor, kept, vcs, l, c, root, files, mutants)
 	return left, problem
 }
 
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
-func DetectedBy(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
-	cov, problem := runport.UnitsMap(base.MapsFor(vcs, l, c), root, files)
+func DetectedBy(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
+	cov, problem := runport.UnitsMap(mapsfor(vcs, l, c), root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}

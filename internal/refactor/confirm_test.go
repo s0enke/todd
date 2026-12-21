@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -46,8 +47,8 @@ func TestRerunLostTakesNoStoredRun(t *testing.T) {
 	cfg.Cache, cfg.Outcomes = t.TempDir(), &runner.OutcomeCache{Lang: k, Root: root}
 	missed, was := map[lang.Mutant]bool{toyAdd: true}, map[lang.Mutant]bool{toyAdd: true}
 
-	first, _ := rerunLost(git.Adapter{}, k, cfg, root, ".", missed, was)
-	next, _ := rerunLost(git.Adapter{}, k, cfg, root, ".", missed, was)
+	first, _ := rerunLost(base.MapsFor, git.Adapter{}, k, cfg, root, ".", missed, was)
+	next, _ := rerunLost(base.MapsFor, git.Adapter{}, k, cfg, root, ".", missed, was)
 
 	if !first[toyAdd] || next[toyAdd] {
 		t.Errorf("kept %v, then %v; want toyAdd by chance, then not", first, next)

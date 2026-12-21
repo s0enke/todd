@@ -41,7 +41,7 @@ func TestTestOnlyCheckpointMapsOnce(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
-	v := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	b, _ := os.ReadFile(log)
 	if n := strings.Count(string(b), "full\n"); v.Verdict != "allow" || n != 1 {

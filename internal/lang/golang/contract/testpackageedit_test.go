@@ -41,7 +41,7 @@ func TestTestPackageEditIsATestEditUntilProductionImportsIt(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(dir, "calc.go"), tc.calc)
 
-			got := check.Check(base.Kept, git.Adapter{}, golang.Go{}, c, dir, "fixture/fixture.go", two+"\nfunc Three() int { return 3 }\n")
+			got := check.Check(base.MapsFor, base.Kept, git.Adapter{}, golang.Go{}, c, dir, "fixture/fixture.go", two+"\nfunc Three() int { return 3 }\n")
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

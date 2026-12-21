@@ -49,7 +49,7 @@ func TestTestEditAmberBuildsNoMap(t *testing.T) {
 				"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 			})
 
-			v := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tc.edit)
+			v := checkTest(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tc.edit)
 
 			b, _ := os.ReadFile(log) // none: no map run
 			if ran := strings.Contains(string(b), "map"); v.Verdict != "allow" || ran != tc.maps {

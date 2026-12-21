@@ -31,14 +31,14 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 	}
 	c := runner.LoadConfig()
 	removed := "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\n"
-	if v := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
+	if v := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
 		t.Fatalf("deletion: got %+v, want allow removal", v)
 	}
 	if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(removed), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	v := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
+	v := checkTest(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
 
 	r, _ := base.Load(root)
 	m, _ := base.Map(base.Kept, root)

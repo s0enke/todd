@@ -32,14 +32,14 @@ func TestRemovalGoesOnThroughRed(t *testing.T) {
 	})
 	c := runner.LoadConfig()
 	first := "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\n"
-	if v := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", first); v.Verdict != "allow" || v.Cause != "removal" {
+	if v := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", first); v.Verdict != "allow" || v.Cause != "removal" {
 		t.Fatalf("first deletion: got %+v, want allow removal", v)
 	}
 	if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(first), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "label.toy", "label() {\n\tlocal s=fee\n\techo $s\n}\n")
+	got := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "label.toy", "label() {\n\tlocal s=fee\n\techo $s\n}\n")
 
 	if got.Verdict != "allow" || got.Cause != "removal" {
 		t.Errorf("got %+v, want allow removal", got)

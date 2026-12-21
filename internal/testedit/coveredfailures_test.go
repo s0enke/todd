@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -32,7 +33,7 @@ func TestCoveredLogsTheRunsFailures(t *testing.T) {
 	c.TestTimeout = 10 * time.Second
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 
-	_, _ = Covered(git.Adapter{}, failedCoverage{coverageRun{argv: []string{"sh", "-c", "echo ran; exit 3"}, profile: "cover.out"}}, c, root, ".", "calc_test.toy", reworded)
+	_, _ = Covered(base.MapsFor, git.Adapter{}, failedCoverage{coverageRun{argv: []string{"sh", "-c", "echo ran; exit 3"}, profile: "cover.out"}}, c, root, ".", "calc_test.toy", reworded)
 
 	b, err := os.ReadFile(c.Log)
 	if err != nil && !os.IsNotExist(err) {

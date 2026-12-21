@@ -62,7 +62,7 @@ func TestLastGreenJudgesOnlyOtherTestFilesOfLastGreen(t *testing.T) {
 		return selectionRun{mutation.NewSelection(changedEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
 	}
 
-	got := lastGreenRunBy(base.Kept, git.Adapter{}, changedEditErrs{}, c, root, "a_test.toy", test, none)
+	got := lastGreenRunBy(base.MapsFor, base.Kept, git.Adapter{}, changedEditErrs{}, c, root, "a_test.toy", test, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

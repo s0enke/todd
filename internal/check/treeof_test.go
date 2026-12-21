@@ -34,7 +34,7 @@ func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
 	root := treeOfProject(t, map[string]string{"calc_test.toy": test, ".gitignore": "limit.txt\n"})
 	fixture.WriteFile(t, filepath.Join(root, "limit.txt"), "5")
 
-	got := CheckTreeOf(base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", "HEAD^{tree}")
+	got := CheckTreeOf(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", "HEAD^{tree}")
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
@@ -47,7 +47,7 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	root := treeOfProject(t, nil)
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 
-	CheckTreeOf(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
+	CheckTreeOf(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
 	head, ok := base.Kept.Head(root)
 	if !ok {
 		t.Fatal("the project has no map of HEAD")
@@ -56,7 +56,7 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	if err := base.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	CheckTreeOf(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
+	CheckTreeOf(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
 
 	again, _ := base.Kept.Head(root)
 	if _, taken := again.Deps["taken"]; !taken {
@@ -75,7 +75,7 @@ func TestCheckTreeOfLastCommit(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), test)
 
-	got := CheckTreeOf(base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD^", "HEAD")
+	got := CheckTreeOf(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD^", "HEAD")
 
 	if got.Verdict != "deny" || got.Cause != "red" {
 		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
@@ -86,7 +86,7 @@ func TestCheckTreeOfLastCommit(t *testing.T) {
 func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 	root := treeOfProject(t, nil)
 	for _, args := range [][2]string{{"nope", "HEAD^{tree}"}, {"HEAD", "nope"}} {
-		got := CheckTreeOf(base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, args[0], args[1])
+		got := CheckTreeOf(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, args[0], args[1])
 
 		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
 			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
@@ -111,7 +111,7 @@ func TestCheckTreeProjectInSubdir(t *testing.T) {
 	root := subdirProject(t, prod)
 	fixture.WriteFile(t, filepath.Join(root, "sub", "calc.toy"), strings.Replace(prod, "$1 + $2", "$2 + $1", 1))
 
-	got := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
+	got := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
@@ -127,7 +127,7 @@ func TestCheckTreeProjectInSubdirBaseGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sub", "calc_test.toy"), test)
 	fixture.WriteFile(t, filepath.Join(root, "sub", "calc.toy"), strings.Replace(prod, "$1 + $2", "$2 + $1", 1))
 
-	got := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
+	got := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)

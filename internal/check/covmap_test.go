@@ -59,7 +59,7 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 	})
 	mulTest := ". ./calc.toy\ntest_mul() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"
 
-	v := Check(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
+	v := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
 
 	if v.Verdict != "allow" {
 		t.Fatalf("test edit: %+v", v)
@@ -85,7 +85,7 @@ func TestCheckpointBuildsHeadMap(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	v := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "allow" {
 		t.Fatalf("checkpoint: %+v", v)
@@ -146,7 +146,7 @@ func TestCheckpointWithoutTempDir(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone"))
 
-	v := CheckTree(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Cause != "todd-error" {
 		t.Errorf("got %+v, want todd-error", v)

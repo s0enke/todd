@@ -23,7 +23,7 @@ type listedOnce struct {
 
 func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 
-func judgeAfter(kept runport.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
+func judgeAfter(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
 		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
@@ -38,11 +38,11 @@ func judgeAfter(kept runport.KeptMaps, vcs vcs.VCS, before judge.State, after ju
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
-	v := gateOf(kept, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
+	v := gateOf(mapsfor, kept, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	if v.Verdict == "allow" {
-		if w := refactor.ChangedTestsSince(kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
+		if w := refactor.ChangedTestsSince(mapsfor, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
 	}
@@ -50,15 +50,15 @@ func judgeAfter(kept runport.KeptMaps, vcs vcs.VCS, before judge.State, after ju
 }
 
 // gate is gateOf, whose allow moves the record.
-func gate(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(kept, vcs, l, c, root, file, content, files, green))
+func gate(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(mapsfor, kept, vcs, l, c, root, file, content, files, green))
 }
 
 // gateOf is the cycle-end gate (Q57) on files, the production changed since
 // the last green, after the edit of file to content: every changed line
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
-func gateOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gateOf(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
@@ -69,7 +69,7 @@ func gateOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	tree[file] = content
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
-	cov, problem := runport.UnitsMap(base.MapsFor(vcs, l, c), root, tree)
+	cov, problem := runport.UnitsMap(mapsfor(vcs, l, c), root, tree)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -85,7 +85,7 @@ func gateOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	dl, mutated := cycle.Diffing(l, root, since, files)
 	mutated[file] = content
 	sel := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content})
-	left, problem := mutation.SurvivorsBy(kept, vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
+	left, problem := mutation.SurvivorsBy(mapsfor, kept, vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}

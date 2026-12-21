@@ -39,7 +39,7 @@ func skipBaseCalc(t *testing.T, root string) (string, bool) {
 func TestGreenEditThatDoesNotBuildWritesSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
+	v := checkEdit(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
 	if got, ok := skipBaseCalc(t, root); v.Cause != "amber" || !ok || got != greenAdd {
 		t.Errorf("got %+v, the skip base's calc.toy %q, %v; want amber and the green calc.toy", v, got, ok)
@@ -50,7 +50,7 @@ func TestGreenEditThatDoesNotBuildWritesSkipBase(t *testing.T) {
 func TestGreenEditThatBuildsWritesNoSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	v := checkEdit(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if _, ok := base.SkipBase(root); v.Verdict != "allow" || ok {
 		t.Errorf("got %+v, a skip base %v; want allowed and none", v, ok)
@@ -67,7 +67,7 @@ func TestGreenTreeEndsAnOlderSkipBase(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), greenAdd)
 
-	checkEdit(base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
+	checkEdit(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
 	if got, _ := skipBaseCalc(t, root); got != greenAdd {
 		t.Errorf("the skip base's calc.toy %q; want the green tree's", got)

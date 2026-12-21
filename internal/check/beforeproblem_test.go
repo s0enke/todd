@@ -41,7 +41,7 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 	before := runs()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 
-	got := checkEdit(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := checkEdit(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if want := judge.Denied("todd-error", problem); got != want || problem == "" || runs() != before {
 		t.Errorf("got %+v after its runs, want %+v after Before's %d", got, want, before)

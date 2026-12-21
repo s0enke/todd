@@ -79,7 +79,7 @@ func TestLastGreenTakesPassOne(t *testing.T) {
 		return selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov})}
 	}
 
-	lastGreenRunBy(base.Kept, git.Adapter{}, l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
+	lastGreenRunBy(base.MapsFor, base.Kept, git.Adapter{}, l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
 
 	if *l.runs == 0 {
 		t.Error("no pass-one run at the last green; want the moved-back mutants through pass one")

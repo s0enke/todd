@@ -42,7 +42,7 @@ func TestOfRunsTheSelectionsTests(t *testing.T) {
 	var runs [][]string
 	l := selectionSeen{mu: &sync.Mutex{}, tests: &runs}
 
-	_, problem := Of(base.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	_, problem := Of(base.MapsFor, base.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	if problem != "" || !slices.ContainsFunc(runs, func(ts []string) bool { return slices.Equal(ts, []string{"test_add", "test_add_again"}) }) {
 		t.Errorf("runs %v, problem %q; want a mutation run of only test_add and test_add_again", runs, problem)

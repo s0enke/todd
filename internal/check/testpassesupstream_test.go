@@ -38,7 +38,7 @@ func TestCheckTestNamesUpstreamMoved(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := checkTest(base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
+	got := checkTest(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
 
 	want := ". Changed since the last green (also by git: merge, checkout): calc.toy, calc_test.toy; delivered by upstream: calc.toy"
 	if got.Cause != "test-passes" || !strings.HasSuffix(got.Reason, want) {

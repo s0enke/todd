@@ -56,7 +56,7 @@ func TestTestEditGreenListsNoMutants(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", strings.Replace(strongAdd, "= 5 ]", "-eq 5 ]", 1))
+	got := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", strings.Replace(strongAdd, "= 5 ]", "-eq 5 ]", 1))
 
 	if n := listings(t, c.Metrics); got.Verdict != "allow" || got.Cause != "refactor" || n != 0 {
 		t.Errorf("got %+v and %d mutant listings, want allow refactor and none", got, n)
@@ -75,7 +75,7 @@ func TestTestEditRedLosingManyMutantsNamesCandidates(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 
-	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
+	got := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" || !strings.Contains(got.Reason, "likely also calc.toy:3") {
 		t.Errorf("got %+v, want deny test-weakened naming calc.toy:3 as likely also lost", got)
@@ -93,7 +93,7 @@ func TestTestEditRedLosingOneMutantDenied(t *testing.T) {
 		"calc_test.toy": strongAdd,
 	})
 
-	got := Check(base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
+	got := Check(base.MapsFor, base.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)

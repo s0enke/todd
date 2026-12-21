@@ -19,7 +19,7 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-func checkEdit(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkEdit(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
@@ -51,7 +51,7 @@ func checkEdit(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 		if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
 			return judge.Allow("test-not-built")
 		}
-		return checkTest(kept, vcs, l, c, root, file, content)
+		return checkTest(mapsfor, kept, vcs, l, c, root, file, content)
 	}
 	before, problem := result.BeforeOf(kept, vcs, l, c, root, map[string]string{file: content})
 	if problem != "" {
@@ -69,11 +69,11 @@ func checkEdit(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 		// the lines the edit deletes. A new file has none to delete.
 		m, _ := base.Map(kept, root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		v := judgeAfter(kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		v := judgeAfter(mapsfor, kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 		base.Checked(root) // a green tree ends the skip base (#606)
 		return sinceSkipBase(kept, vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
 	}
-	return checkRed(kept, vcs, l, c, root, file, content, before)
+	return checkRed(mapsfor, kept, vcs, l, c, root, file, content, before)
 }
 
 // toddignored guards an edit to .toddignore. Since #1082 the base honors it,

@@ -46,7 +46,7 @@ func TestOfGatedOwnTests(t *testing.T) {
 			c := headConfig()
 			c.T0 = true // the record is the last green
 
-			got := OfGated(base.Kept, git.Adapter{}, ownToy{}, c, root, "calc_test.toy", toyTests, after, gate)
+			got := OfGated(base.MapsFor, base.Kept, git.Adapter{}, ownToy{}, c, root, "calc_test.toy", toyTests, after, gate)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want cause %s", got, tc.cause)
