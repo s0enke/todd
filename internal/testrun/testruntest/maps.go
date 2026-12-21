@@ -1,4 +1,5 @@
-// Package fake holds in-memory adapters of the run ports, for unit tests.
+// Package testruntest holds the in-memory adapters of the test run ports and
+// their contracts, for tests (the form of vcs/vcstest).
 package testruntest
 
 import (
