@@ -24,11 +24,11 @@ func TestCoverageMapDropsRenamedDataSet(t *testing.T) {
 		"calc_test.toy": test("neg"),
 	})
 	l, c := setsToy{}, runner.LoadConfig()
-	if _, problem := runner.UnitsMap(git.Adapter{}, l, c, root, nil); problem != "" {
+	if _, problem := UnitsMap(git.Adapter{}, l, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, problem := runner.UnitsMap(git.Adapter{}, l, c, root, map[string]string{"calc_test.toy": test("minus")})
+	m, problem := UnitsMap(git.Adapter{}, l, c, root, map[string]string{"calc_test.toy": test("minus")})
 
 	if problem != "" {
 		t.Fatal(problem)
@@ -64,7 +64,7 @@ func TestCoverageMapFollowsMovedLines(t *testing.T) {
 		{"calc.toy": calc(grown, "\techo $(($1 - $2 - 0))\n")},
 	} {
 		var problem string
-		if m, problem = runner.UnitsMap(git.Adapter{}, l, c, root, files); problem != "" {
+		if m, problem = UnitsMap(git.Adapter{}, l, c, root, files); problem != "" {
 			t.Fatal(problem)
 		}
 	}

@@ -40,7 +40,7 @@ func TestCoverageMapLogsItsRun(t *testing.T) {
 	} {
 		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-		_, _, problem := runner.CoverageMap(git.Adapter{}, l, c, root, step.files)
+		_, _, problem := CoverageMap(git.Adapter{}, l, c, root, step.files)
 
 		var lines []map[string]any
 		for _, r := range runtest.Records(t, c.Metrics) {

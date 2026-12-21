@@ -26,7 +26,7 @@ func TestCoverageRunStoresItsResults(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-	if _, _, _, problem := runner.CoverageRun(git.Adapter{}, k, c, root, nil, nil, true); problem != "" {
+	if _, _, _, problem := CoverageRun(git.Adapter{}, k, c, root, nil, nil, true); problem != "" {
 		t.Fatal(problem)
 	}
 	c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root} // the next check

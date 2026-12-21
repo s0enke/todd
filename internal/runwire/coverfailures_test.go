@@ -23,7 +23,7 @@ func TestCoverageRunLogsItsFailures(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 
-	_, _, _, _ = runner.CoverageRun(git.Adapter{}, failedMapRun{}, c, root, nil, nil, true)
+	_, _, _, _ = CoverageRun(git.Adapter{}, failedMapRun{}, c, root, nil, nil, true)
 
 	var got []any
 	for _, r := range runtest.Records(t, c.Log) {

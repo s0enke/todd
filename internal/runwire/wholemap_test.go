@@ -30,11 +30,11 @@ func TestCoverageMapWholePackageDropsGoneDataSets(t *testing.T) {
 	})
 	c := runner.LoadConfig()
 	c.TestTimeout = time.Minute
-	if _, _, problem := runner.CoverageMap(git.Adapter{}, casesToy{}, c, root, nil); problem != "" {
+	if _, _, problem := CoverageMap(git.Adapter{}, casesToy{}, c, root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, _, problem := runner.CoverageMap(git.Adapter{}, casesToy{}, c, root, map[string]string{"cases_test.toy": cases("a")})
+	m, _, problem := CoverageMap(git.Adapter{}, casesToy{}, c, root, map[string]string{"cases_test.toy": cases("a")})
 
 	var tests []string
 	for _, u := range m.Units {
@@ -49,7 +49,7 @@ func TestCoverageMapWholePackageDropsGoneDataSets(t *testing.T) {
 func TestCoverageMapWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 
-	_, _, problem := runner.CoverageMap(git.Adapter{}, runtest.Commanded{Argv: []string{"true"}}, runner.ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
+	_, _, problem := CoverageMap(git.Adapter{}, runtest.Commanded{Argv: []string{"true"}}, runner.ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
 
 	if !strings.Contains(problem, "could not copy the project") {
 		t.Errorf("problem %q, want the copy's", problem)

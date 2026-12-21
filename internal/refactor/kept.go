@@ -1,9 +1,9 @@
 package refactor
 
 import (
-	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // Kept is the port to the kept maps this package asks.
-var Kept runport.KeptMaps = runner.Kept()
+var Kept runport.KeptMaps = runwire.Kept()

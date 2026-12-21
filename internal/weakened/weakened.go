@@ -18,6 +18,7 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -42,7 +43,7 @@ func OfLost(mapsfor base.MapsBuilder, kept runport.KeptMaps, vcs vcs.VCS, l lang
 	if !maybe {
 		return nil, nil, nil, ""
 	}
-	before, timedOut, problem := runner.CoverageMap(vcs, l, c, root, nil)
+	before, timedOut, problem := runwire.CoverageMap(vcs, l, c, root, nil)
 	if problem != "" && !timedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
 		if prev, _ := result.State(kept, vcs, l, c, root, nil, false); prev.Cause == "compile-error" {

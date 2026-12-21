@@ -38,7 +38,7 @@ func TestCoverageRunRunsGivenUnits(t *testing.T) {
 			})
 			var asked [][]string
 			l, c := echoUnits{asked: &asked}, runner.LoadConfig()
-			if _, _, problem := runner.CoverageMap(git.Adapter{}, l, c, root, nil); !tc.fresh && problem != "" { // the map: nothing stale after it
+			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); !tc.fresh && problem != "" { // the map: nothing stale after it
 				t.Fatal(problem)
 			}
 			if tc.fresh {
@@ -46,7 +46,7 @@ func TestCoverageRunRunsGivenUnits(t *testing.T) {
 			}
 			asked = nil
 
-			m, ran, timedOut, problem := runner.CoverageRun(git.Adapter{}, l, c, root, nil, tc.units, tc.every)
+			m, ran, timedOut, problem := CoverageRun(git.Adapter{}, l, c, root, nil, tc.units, tc.every)
 
 			var names []string
 			for _, u := range ran {

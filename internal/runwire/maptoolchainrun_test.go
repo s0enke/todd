@@ -27,7 +27,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 				"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 			})
 			l, c := coverPrinted{}, runner.LoadConfig()
-			if _, _, problem := runner.CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
+			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 			saved, _ := cached.Load(root)
@@ -36,7 +36,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			_, ran, _, problem := runner.CoverageRun(git.Adapter{}, l, c, root, nil, nil, false)
+			_, ran, _, problem := CoverageRun(git.Adapter{}, l, c, root, nil, nil, false)
 
 			if (len(ran) > 0) != tc.runs || problem != "" {
 				t.Errorf("ran %v, problem %q; want units run: %v", ran, problem, tc.runs)

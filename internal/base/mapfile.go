@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -84,7 +85,7 @@ func LastGreenMapped(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 			files[f] = runner.Removed // new since; a directory, or a link to one, stays as on main (roborev 2086, 2092, 2098)
 		}
 	}
-	if _, _, problem := runner.CoverageMap(vcs, l, c, root, files); problem != "" {
+	if _, _, problem := runwire.CoverageMap(vcs, l, c, root, files); problem != "" {
 		return problem
 	}
 	m, _ := kept.Latest(root) // the run saved it: of the last green's tree
@@ -116,7 +117,7 @@ func RemovalEndedRun(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 			read = append(read, lang.Unit{Package: u.Package, Test: u.Test})
 		}
 	}
-	_, ran, _, problem := runner.CoverageRun(vcs, l, c, root, map[string]string{file: content}, read, false)
+	_, ran, _, problem := runwire.CoverageRun(vcs, l, c, root, map[string]string{file: content}, read, false)
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(vcs, l, root, file, content, v)
 	}

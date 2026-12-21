@@ -19,7 +19,7 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
 
-	_, timedOut, problem := runner.CoverageMap(git.Adapter{}, emptyOnTimeout{}, c, root, nil)
+	_, timedOut, problem := CoverageMap(git.Adapter{}, emptyOnTimeout{}, c, root, nil)
 
 	if !timedOut || problem == "" {
 		t.Errorf("timed out %v, problem %q; want a timeout and a problem", timedOut, problem)

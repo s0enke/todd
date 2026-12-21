@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 
 	"github.com/s0enke/todd/internal/testedit"
@@ -45,7 +46,7 @@ func BeforeOf(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Conf
 // HeadMap builds the coverage map of root's tree and saves it as the map of
 // HEAD, the tree root holds. A problem comes with an empty map, none saved.
 func HeadMap(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang.CoverageMap, timedOut bool) {
-	m, timedOut, problem := runner.CoverageMap(vcs, l, c, root, nil)
+	m, timedOut, problem := runwire.CoverageMap(vcs, l, c, root, nil)
 	if timedOut {
 		return m, true
 	}
@@ -182,7 +183,7 @@ func stateTouching(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 // as a failure; if none of units ran (or none at all), every test runs
 // (#277).
 func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
-	_, ran, timedOut, problem := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
+	_, ran, timedOut, problem := runwire.CoverageRun(vcs, l, c, root, files, units, units == nil)
 	switch {
 	case timedOut:
 		return lang.Amber, "timeout", nil, ""

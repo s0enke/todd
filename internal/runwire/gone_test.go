@@ -42,11 +42,11 @@ func TestCoverageMapForgetsGoneTest(t *testing.T) {
 			})
 			var asked []string
 			l, c := mapRun{asked: &asked}, runner.LoadConfig()
-			if _, _, problem := runner.CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
+			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
 
-			m, _, problem := runner.CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc(tc.add), "calc_test.toy": tests("test_add")})
+			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc(tc.add), "calc_test.toy": tests("test_add")})
 
 			saved, _ := cached.Load(root)
 			for _, got := range []lang.CoverageMap{m, saved.Map} {

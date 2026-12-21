@@ -20,10 +20,10 @@ func TestCoverageMapLineCountsConversions(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := typed{}, runner.LoadConfig()
-	_, _, _ = runner.CoverageMap(git.Adapter{}, l, c, root, nil)
+	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, nil)
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	_, _, _ = runner.CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
+	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
 
 	var line map[string]any
 	for _, r := range runtest.Records(t, c.Metrics) {

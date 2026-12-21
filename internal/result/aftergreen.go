@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -49,7 +50,7 @@ func AfterGreen(kept runport.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Co
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
 	units := affectedUnits(kept, vcs, l, c, root, shadow)
-	_, ran, timedOut, failed := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
+	_, ran, timedOut, failed := runwire.CoverageRun(vcs, l, c, root, files, units, units == nil)
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
