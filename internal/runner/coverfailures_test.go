@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // failedMapRun is toy whose map runs read as one failed unit.
@@ -31,7 +32,7 @@ func TestCoverageRunLogsItsFailures(t *testing.T) {
 	_, _, _, _ = CoverageRun(git.Adapter{}, failedMapRun{}, c, root, nil, nil, true)
 
 	var got []any
-	for _, r := range records(t, c.Log) {
+	for _, r := range runtest.Records(t, c.Log) {
 		if r["msg"] == "failing test" {
 			got = append(got, r["test"])
 		}

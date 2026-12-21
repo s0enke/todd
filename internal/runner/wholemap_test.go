@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // casesToy is toy whose coverage map run gives test_add a data set for
@@ -55,7 +56,7 @@ func TestCoverageMapWholePackageDropsGoneDataSets(t *testing.T) {
 func TestCoverageMapWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 
-	_, _, problem := CoverageMap(git.Adapter{}, commanded{argv: []string{"true"}}, ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
+	_, _, problem := CoverageMap(git.Adapter{}, runtest.Commanded{Argv: []string{"true"}}, ConfigFrom(nil), filepath.Join(t.TempDir(), "missing"), nil)
 
 	if !strings.Contains(problem, "could not copy the project") {
 		t.Errorf("problem %q, want the copy's", problem)

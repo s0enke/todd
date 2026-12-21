@@ -3,6 +3,8 @@ package runner
 import (
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // A test run through an exec prefix that fails is a problem that points to
@@ -14,7 +16,7 @@ func TestTestsThroughFailingPrefix(t *testing.T) {
 		"false":                "check TODD_EXEC",
 		"no-such-todd-command": "not found",
 	} {
-		_, _, _, problem := Tests(commanded{argv: []string{"true"}}, ConfigFrom([]string{"TODD_EXEC=" + prefix}), t.TempDir(), nil)
+		_, _, _, problem := Tests(runtest.Commanded{Argv: []string{"true"}}, ConfigFrom([]string{"TODD_EXEC=" + prefix}), t.TempDir(), nil)
 
 		if !strings.Contains(problem, "TODD_EXEC") || !strings.Contains(problem, want) {
 			t.Errorf("prefix %s: problem %q; want TODD_EXEC and %q", prefix, problem, want)

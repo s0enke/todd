@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // A coverage run stores each passing test's result for its tree like a
@@ -21,7 +22,7 @@ func TestCoverageRunStoresItsResults(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n\tfalse\n}\n",
 	})
-	k := askedUnits{asked: filepath.Join(t.TempDir(), "asked")}
+	k := runtest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
@@ -32,17 +33,17 @@ func TestCoverageRunStoresItsResults(t *testing.T) {
 
 	r, _, results, problem := UnitsRun(k, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_sub"}})
 
-	if asked := askedLines(t, k.asked); problem != "" || !slices.Equal(asked, []string{"test_sub"}) || r != lang.Green || len(results) != 2 {
+	if asked := runtest.AskedLines(t, k.Asked); problem != "" || !slices.Equal(asked, []string{"test_sub"}) || r != lang.Green || len(results) != 2 {
 		t.Errorf("asked %q, result %v, results %v, problem %q; want test_sub asked, green", asked, r, results, problem)
 	}
 }
 
 // brokenUnits is askedUnits whose broken_ test does not build, as toy
 // reports it: the run is amber.
-type brokenUnits struct{ askedUnits }
+type brokenUnits struct{ runtest.AskedUnits }
 
 func (k brokenUnits) UnitsCommand(_ func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	argv := []string{"sh", "-c", `log=$1; shift; echo "$*" >> "$log"; for t; do case $t in broken_*) echo "build-failed $t";; *) echo "pass $t";; esac; done`, "sh", k.asked}
+	argv := []string{"sh", "-c", `log=$1; shift; echo "$*" >> "$log"; for t; do case $t in broken_*) echo "build-failed $t";; *) echo "pass $t";; esac; done`, "sh", k.Asked}
 	for _, u := range units {
 		argv = append(argv, u.Test)
 	}
@@ -53,7 +54,7 @@ func (k brokenUnits) UnitsCommand(_ func([]lang.Unit) time.Duration, units []lan
 // its failures are no test's own, so the next run runs them all again.
 func TestAmberRunStoresNothing(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-	k := brokenUnits{askedUnits{asked: filepath.Join(t.TempDir(), "asked")}}
+	k := brokenUnits{runtest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}}
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	units := []lang.Unit{{Package: ".", Test: "a"}, {Package: ".", Test: "broken_b"}}
@@ -65,7 +66,7 @@ func TestAmberRunStoresNothing(t *testing.T) {
 
 	r, cause, _, problem := UnitsRun(k, c, root, nil, units)
 
-	if asked := askedLines(t, k.asked); problem != "" || !slices.Equal(asked, []string{"a broken_b", "a broken_b"}) || r != lang.Amber || cause != "compile-error" {
+	if asked := runtest.AskedLines(t, k.Asked); problem != "" || !slices.Equal(asked, []string{"a broken_b", "a broken_b"}) || r != lang.Amber || cause != "compile-error" {
 		t.Errorf("asked %q, result %v %q, problem %q; want both runs asked for both, amber compile-error", asked, r, cause, problem)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // failingRun is an adapter whose test command prints one line, read as
@@ -27,7 +28,7 @@ func TestRunTestsLogsItsFailures(t *testing.T) {
 	_, _, _, _ = RunTests(failingRun{}, Config{Exec: Exec{Log: log}}, t.TempDir(), nil)
 
 	var got []any
-	for _, r := range records(t, log) {
+	for _, r := range runtest.Records(t, log) {
 		if r["msg"] == "failing test" {
 			got = append(got, r["output"])
 		}

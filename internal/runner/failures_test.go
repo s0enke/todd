@@ -14,26 +14,8 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
-
-// commanded is toy whose every test run is argv. Its fingerprint lets a
-// check store its runs (outcomes.Fingerprinter), as Go's does.
-type commanded struct {
-	toy.Toy
-	argv []string
-}
-
-func (k commanded) TestCommand(time.Duration) []string { return k.argv }
-
-func (k commanded) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
-	return k.argv
-}
-
-func (k commanded) FirstFailureCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
-	return k.argv
-}
-
-func (commanded) Fingerprint() []string { return []string{"echo", "commanded"} }
 
 // A run that fails has no result: never green, whatever a caller makes of
 // it (a mutant's run reads a problem as not green). Its problem says what
@@ -50,11 +32,11 @@ func TestFailedRunsHaveNoResult(t *testing.T) {
 		"exits without output": {[]string{"sh", "-c", "exit 3"}, t.TempDir(), "check TODD_EXEC"},
 		"does not start":       {[]string{"true"}, filepath.Join(t.TempDir(), "missing"), "check that the toolchain is installed"},
 	} {
-		r, _, _, problem := Tests(commanded{argv: run.argv}, c, run.dir, nil)
+		r, _, _, problem := Tests(runtest.Commanded{Argv: run.argv}, c, run.dir, nil)
 		if r != none || !strings.Contains(problem, run.check) {
 			t.Errorf("%s: Tests got %v, problem %q; want no result and %q", name, r, problem, run.check)
 		}
-		r, _, _, err := RunTests(commanded{argv: run.argv}, c, run.dir, nil)
+		r, _, _, err := RunTests(runtest.Commanded{Argv: run.argv}, c, run.dir, nil)
 		if r != none || err == nil {
 			t.Errorf("%s: RunTests got %v, error %v; want no result and an error", name, r, err)
 		}
@@ -66,7 +48,7 @@ func TestUnitsRunWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "missing")
 
-	if _, _, _, problem := UnitsRun(commanded{argv: []string{"true"}}, ConfigFrom(nil), missing, nil, []lang.Unit{{Package: ".", Test: "test_p"}}); problem == "" {
+	if _, _, _, problem := UnitsRun(runtest.Commanded{Argv: []string{"true"}}, ConfigFrom(nil), missing, nil, []lang.Unit{{Package: ".", Test: "test_p"}}); problem == "" {
 		t.Error("want a problem")
 	}
 }
@@ -78,7 +60,7 @@ func TestUnitsRunPastDeadlineRunsNothing(t *testing.T) {
 	c := ConfigFrom(nil)
 	c.Until = time.Now().Add(-time.Second)
 
-	_, _, _, problem := UnitsRun(commanded{argv: []string{"touch", mark}}, c, fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}), nil, []lang.Unit{{Package: ".", Test: "test_p"}})
+	_, _, _, problem := UnitsRun(runtest.Commanded{Argv: []string{"touch", mark}}, c, fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}), nil, []lang.Unit{{Package: ".", Test: "test_p"}})
 
 	if _, err := os.Stat(mark); problem == "" || err == nil {
 		t.Errorf("problem %q, ran: %v; want a problem and no run", problem, err == nil)
@@ -106,7 +88,7 @@ func TestUnitsResult(t *testing.T) {
 func TestStoredUnitsLogsHit(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-	l := commanded{argv: []string{"echo", "pass test_p"}}
+	l := runtest.Commanded{Argv: []string{"echo", "pass test_p"}}
 	c := ConfigFrom(nil)
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // A map run of only the stale units says on its coverage map line what
@@ -38,7 +39,7 @@ func TestCoverageMapLineCountsCauses(t *testing.T) {
 		_, _, _ = CoverageMap(git.Adapter{}, l, c, root, step.files)
 
 		var line map[string]any
-		for _, r := range records(t, c.Metrics) {
+		for _, r := range runtest.Records(t, c.Metrics) {
 			if r["msg"] == "coverage map" {
 				line = r
 			}

@@ -7,11 +7,12 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner/runtest"
 )
 
 // offRootUnits is askedUnits for the off-root store test: its own type, so
 // the shared fake stays as it is.
-type offRootUnits struct{ askedUnits }
+type offRootUnits struct{ runtest.AskedUnits }
 
 // The store keys a run by the check's root (#1295): a units run in another
 // root, as the copy of the last green lost since held runs in, neither
@@ -32,7 +33,7 @@ func TestUnitsRunOffRootSkipsStore(t *testing.T) {
 			files := map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}
 			root := fixture.Committed(t, files)
 			other := fixture.Committed(t, files)
-			k := offRootUnits{askedUnits{asked: filepath.Join(t.TempDir(), "asked")}}
+			k := offRootUnits{runtest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}}
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			in := func(off bool) string {
@@ -48,7 +49,7 @@ func TestUnitsRunOffRootSkipsStore(t *testing.T) {
 				}
 			}
 
-			if asked := askedLines(t, k.asked); !slices.Equal(asked, tc.asked) {
+			if asked := runtest.AskedLines(t, k.Asked); !slices.Equal(asked, tc.asked) {
 				t.Errorf("asked %q, want %q", asked, tc.asked)
 			}
 		})
