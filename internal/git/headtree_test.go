@@ -1,10 +1,9 @@
-package cycle
+package git
 
 import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 )
 
 // AtHead and cycle.Rev.File read the same blob, and differ on a path that
@@ -12,12 +11,12 @@ import (
 // gives none. Content that is the listing is not HEAD's.
 func TestAtHeadOfADirAtHeadIsNotItsListing(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"d/a.go": "package d\n"})
-	listing, err := Rev("HEAD").File(root, "d")
+	listing, err := Show("HEAD", "d", root)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if git.AtHead(root, "d", listing) {
+	if AtHead(root, "d", listing) {
 		t.Errorf("AtHead = true for the listing %q of a dir, want false", listing)
 	}
 }
