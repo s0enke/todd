@@ -5,7 +5,10 @@ package covermap
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"path"
+	"slices"
+	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -62,4 +65,37 @@ type TestFile struct {
 func FileHash(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
+}
+
+// Merge is old with the units of rerun in place of those of the same name,
+// and in place of all units of the packages re-run whole. The embedded
+// files are rerun's: a re-run lists those of every package (#863).
+func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
+	fresh := map[lang.UnitID]bool{}
+	for _, u := range rerun.Units {
+		fresh[lang.UnitID{u.Package, u.Test}] = true
+	}
+	m := lang.CoverageMap{Unseen: rerun.Unseen, Packages: map[string]string{}}
+	for _, u := range old.Units {
+		if !fresh[lang.UnitID{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
+			m.Units = append(m.Units, u)
+			m.Packages[u.Package] = old.Packages[u.Package] // a package with units stays (#821)
+		}
+	}
+	maps.Copy(m.Packages, rerun.Packages)
+	m.Units = append(m.Units, rerun.Units...)
+	return m
+}
+
+// Forget is m without the units asked to re-run, each test's data sets
+// with it (#156): the re-run returns those of now, so a data set renamed
+// or a test turned into a table leaves no old unit behind (#227).
+func Forget(m lang.CoverageMap, asked []lang.Unit) lang.CoverageMap {
+	out := m
+	out.Units = slices.DeleteFunc(slices.Clone(m.Units), func(u lang.Unit) bool {
+		return slices.ContainsFunc(asked, func(a lang.Unit) bool {
+			return a.Package == u.Package && (a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/"))
+		})
+	})
+	return out
 }

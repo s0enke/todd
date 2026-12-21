@@ -691,7 +691,7 @@ func TestMerge(t *testing.T) {
 	old := cached().Map
 	rerun := lang.CoverageMap{Units: []lang.Unit{{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 9, To: 9}}}}}
 
-	got := Merge(old, rerun)
+	got := covermap.Merge(old, rerun)
 
 	ran := map[string][]lang.Block{}
 	for _, u := range got.Units {
@@ -710,7 +710,7 @@ func TestMergeKeepsPackages(t *testing.T) {
 	old := cached().Map
 	rerun := lang.CoverageMap{Packages: map[string]string{"calc/sub": "sub", "calc/two": "two"}}
 
-	got := Merge(old, rerun)
+	got := covermap.Merge(old, rerun)
 
 	want := map[string]string{"calc": ".", "calc/sub": "sub", "calc/two": "two"}
 	if !maps.Equal(got.Packages, want) {
@@ -780,7 +780,7 @@ func TestForget(t *testing.T) {
 		{Package: "calc", Test: "TestSub"}, {Package: "calc", Test: "TestMul"}, {Package: "calc/two", Test: "TestAdd/neg"},
 	}}
 
-	got := Forget(m, []lang.Unit{{Package: "calc", Test: "TestAdd"}, {Package: "calc", Test: "TestSub"}})
+	got := covermap.Forget(m, []lang.Unit{{Package: "calc", Test: "TestAdd"}, {Package: "calc", Test: "TestSub"}})
 
 	var names []string
 	for _, u := range got.Units {
@@ -797,7 +797,7 @@ func TestMergeWholePackage(t *testing.T) {
 	old := cached().Map
 	rerun := lang.CoverageMap{Units: []lang.Unit{{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}}}}
 
-	got := Merge(old, rerun, "calc")
+	got := covermap.Merge(old, rerun, "calc")
 
 	var tests []string
 	for _, u := range got.Units {

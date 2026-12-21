@@ -64,7 +64,7 @@ func TestMovedAfterLayoutKeepsBlocksInTheirFunction(t *testing.T) {
 	now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub1", Layout: "sl3", From: 7, To: 8}
 
 	stale, _ := StaleThrough(old, now, "", nil)
-	m := Moved(Forget(old.Map, stale), old.Tree, now)
+	m := Moved(covermap.Forget(old.Map, stale), old.Tree, now)
 
 	for _, u := range m.Units {
 		for _, b := range u.Ran {

@@ -68,7 +68,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 				whole = append(whole, u.Package)
 			}
 		}
-		cov = Merge(Moved(Forget(kept.Map, only), kept.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
+		cov = covermap.Merge(Moved(covermap.Forget(kept.Map, only), kept.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
 	_ = c.Kept.Save(q.Root, covermap.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(cov.Units), "timed_out", false}, causes...)...)

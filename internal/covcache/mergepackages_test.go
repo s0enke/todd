@@ -4,6 +4,7 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -34,13 +35,13 @@ func TestMergeKeepsThePackagesItKnows(t *testing.T) {
 			nil, map[string]string{"a": "a", "kept": "kept"},
 		},
 		"deleted: its units go in the same merge": {
-			Forget(lang.CoverageMap{Units: []lang.Unit{unit("a"), unit("gone")}, Packages: map[string]string{"a": "a", "gone": "gone"}}, []lang.Unit{{Package: "gone"}}),
+			covermap.Forget(lang.CoverageMap{Units: []lang.Unit{unit("a"), unit("gone")}, Packages: map[string]string{"a": "a", "gone": "gone"}}, []lang.Unit{{Package: "gone"}}),
 			lang.CoverageMap{Packages: map[string]string{"a": "a"}},
 			[]string{"gone"}, map[string]string{"a": "a"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := Merge(c.old, c.rerun, c.whole...)
+			got := covermap.Merge(c.old, c.rerun, c.whole...)
 
 			if !maps.Equal(got.Packages, c.want) {
 				t.Errorf("packages %v, want %v", got.Packages, c.want)

@@ -631,7 +631,7 @@ func AffectedWith(c covermap.Cache, now covermap.Tree, root string, standing fun
 	if len(c.Map.Units) == 0 {
 		return nil
 	}
-	c.Map = Forget(c.Map, Gone(c, now))
+	c.Map = covermap.Forget(c.Map, Gone(c, now))
 	stale, _, dirs, all := staleIn(c, now, root, standing, conversions)
 	if all {
 		return nil
@@ -731,7 +731,7 @@ func newPackage(pkgs map[string]string, dir string) (string, bool) {
 // a removed function stays; its units re-run anyway. A test gone from its
 // package leaves, with its data sets (Q90).
 func Moved(m lang.CoverageMap, was, is covermap.Tree) lang.CoverageMap {
-	m = Forget(m, Gone(covermap.Cache{Tree: was, Map: m}, is))
+	m = covermap.Forget(m, Gone(covermap.Cache{Tree: was, Map: m}, is))
 	out := m
 	out.Units = nil
 	for _, u := range m.Units {
@@ -746,38 +746,5 @@ func Moved(m lang.CoverageMap, was, is covermap.Tree) lang.CoverageMap {
 		}
 		out.Units = append(out.Units, u)
 	}
-	return out
-}
-
-// Merge is old with the units of rerun in place of those of the same name,
-// and in place of all units of the packages re-run whole. The embedded
-// files are rerun's: a re-run lists those of every package (#863).
-func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
-	fresh := map[lang.UnitID]bool{}
-	for _, u := range rerun.Units {
-		fresh[lang.UnitID{u.Package, u.Test}] = true
-	}
-	m := lang.CoverageMap{Unseen: rerun.Unseen, Packages: map[string]string{}}
-	for _, u := range old.Units {
-		if !fresh[lang.UnitID{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
-			m.Units = append(m.Units, u)
-			m.Packages[u.Package] = old.Packages[u.Package] // a package with units stays (#821)
-		}
-	}
-	maps.Copy(m.Packages, rerun.Packages)
-	m.Units = append(m.Units, rerun.Units...)
-	return m
-}
-
-// Forget is m without the units asked to re-run, each test's data sets
-// with it (#156): the re-run returns those of now, so a data set renamed
-// or a test turned into a table leaves no old unit behind (#227).
-func Forget(m lang.CoverageMap, asked []lang.Unit) lang.CoverageMap {
-	out := m
-	out.Units = slices.DeleteFunc(slices.Clone(m.Units), func(u lang.Unit) bool {
-		return slices.ContainsFunc(asked, func(a lang.Unit) bool {
-			return a.Package == u.Package && (a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/"))
-		})
-	})
 	return out
 }
