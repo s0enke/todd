@@ -96,6 +96,10 @@ func tree(dir string, files map[string]string, changes []corpus.Change) error {
 		err = errors.Join(err, write(filepath.Join(dir, name), content))
 	}
 	for _, ch := range changes {
+		if ch.Remove {
+			err = errors.Join(err, os.Remove(filepath.Join(dir, ch.File)))
+			continue
+		}
 		content, applyErr := corpus.Apply(dir, ch)
 		err = errors.Join(err, applyErr, write(filepath.Join(dir, ch.File), content))
 	}

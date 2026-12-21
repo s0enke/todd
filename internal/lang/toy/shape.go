@@ -35,7 +35,9 @@ func (Toy) NonTests(src []byte) (string, error) {
 // parse splits toy source by toy's own grammar: a function is a line
 // "name() {" up to the next line "}"; outside functions, a line starting
 // with "#" is a comment, no code, as inside one (a "#" after blanks), except a first line "#toy:build ignore",
-// which the runner acts on (#1410). skeleton is the rest, nonTests all but
+// which the runner acts on (#1410), and a line "#toy:testing" anywhere, which
+// the dependency listing acts on (#1684): in a function too, it joins the
+// skeleton and stays in the body. skeleton is the rest, nonTests all but
 // the test_ functions. A function's layout is the line of each of its code
 // lines relative to its first (#1648). A function with no "}" does not parse.
 func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, err error) {
@@ -44,8 +46,12 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 	var from, n int
 	for line := range strings.Lines(string(src)) {
 		n++
+		marker := strings.TrimSuffix(line, "\n") == "#toy:testing" // as the listing's grep -x counts it
 		if name != "" {
-			if comment(line) {
+			if marker {
+				skeleton += line // a later function of its name would overwrite the body
+			}
+			if comment(line) && !marker { // in the body too: its place there is code (roborev 2701)
 				continue
 			}
 			body += line
@@ -63,7 +69,7 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 			name, body, layout, from = head, line, "0", n
 			continue
 		}
-		if strings.HasPrefix(line, "#") && (n > 1 || line != "#toy:build ignore\n") {
+		if strings.HasPrefix(line, "#") && (n > 1 || line != "#toy:build ignore\n") && !marker {
 			continue
 		}
 		skeleton += line

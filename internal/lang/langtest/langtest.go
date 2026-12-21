@@ -73,15 +73,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 // before it); after keeps its meaning, the tree as the catalogue leaves
 // it, which a denied step does not change.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
-	var err error
-	for name, content := range r.Files {
-		err = errors.Join(err, write(filepath.Join(dir, name), content))
-	}
-	for _, ch := range r.Changes {
-		content, applyErr := corpus.Apply(dir, ch)
-		err = errors.Join(err, applyErr, write(filepath.Join(dir, ch.File), content))
-	}
-	if err != nil {
+	if err := tree(dir, r.Files, r.Changes); err != nil {
 		return err
 	}
 	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: env}

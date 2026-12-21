@@ -156,8 +156,7 @@ func TestCheckpointCorpus(t *testing.T) {
 				t.Parallel()
 				dir, fx := scenarioRepo(t, "toy", id, sc)
 				replay(t, dir, sc, fx, i)
-				ch := fx.Steps[i]
-				write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
+				land(t, dir, fx.Steps[i])
 
 				got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
 				if got.Verdict != "deny" || got.Cause != want {
@@ -203,11 +202,23 @@ func replay(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture, n i
 			commit(t, dir)
 			continue
 		}
-		content := applyChange(t, dir, fx.Steps[j])
 		if sc.Steps[j].Expect == "allow" {
-			write(t, filepath.Join(dir, fx.Steps[j].File), content)
+			land(t, dir, fx.Steps[j])
 		}
 	}
+}
+
+// land puts one change into dir: a removal removes its file (#1684,
+// roborev 2677), any other change writes what corpus.Apply makes.
+func land(t *testing.T, dir string, ch corpus.Change) {
+	t.Helper()
+	if ch.Remove {
+		if err := os.Remove(filepath.Join(dir, ch.File)); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
 }
 
 // scenarioRepo commits a scenario's base, with the fixture's own files, as
@@ -291,7 +302,7 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 	if err := s.Snapshot("step"); err != nil {
 		t.Fatal(err)
 	}
-	was, made := map[string]*string{}, map[string]string{}
+	was, made, removed := map[string]*string{}, map[string]string{}, map[string]bool{}
 	for c := &ch; c != nil; c = c.More {
 		if _, ok := was[c.File]; !ok {
 			was[c.File] = nil
@@ -299,6 +310,13 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 				old := string(b)
 				was[c.File] = &old
 			}
+		}
+		if c.Remove { // #1684
+			made[c.File], removed[c.File] = "", true
+			if err := os.Remove(filepath.Join(dir, c.File)); err != nil {
+				t.Fatal(err)
+			}
+			continue
 		}
 		made[c.File] = applyChange(t, dir, *c)
 		write(t, filepath.Join(dir, c.File), made[c.File])
@@ -331,7 +349,7 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 	for file, content := range made {
 		path := filepath.Join(dir, file)
 		now, err := os.ReadFile(path)
-		want, gone := content, false
+		want, gone := content, removed[file]
 		if verdict == "deny" {
 			want, gone = "", was[file] == nil
 			if !gone {
@@ -344,6 +362,8 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 		// The tree follows the catalogue's verdict, so later steps stay
 		// checked even when this one is pending.
 		switch keep := was[file]; {
+		case step.Expect == "allow" && removed[file]:
+			_ = os.Remove(path)
 		case step.Expect == "allow":
 			write(t, path, content)
 		case keep != nil:

@@ -86,15 +86,17 @@ type Fixture struct {
 	Steps []Change
 }
 
-// Change is one file change; exactly one of Old/New, Append, Write is set.
-// More is a bash step's next file change, made by the same call (#1545);
-// its own More the one after.
+// Change is one file change; exactly one of Old/New, Append, Write, Remove
+// is set. Remove removes the file (#1684); Apply has no content for it, so
+// a caller removes the file itself. More is a bash step's next file
+// change, made by the same call (#1545); its own More the one after.
 type Change struct {
 	File   string
 	Old    string
 	New    string
 	Append string
 	Write  string
+	Remove bool
 	More   *Change
 }
 

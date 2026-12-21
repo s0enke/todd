@@ -4,6 +4,8 @@
 package toy
 
 import (
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,17 +15,30 @@ import (
 // Toy is the toy adapter. The embedded Language stays nil on purpose: a
 // method the toy lacks panics, so a test that needs it fails loudly and
 // names it. Add the method then; don't fill the rest in with zeros.
-type Toy struct{ lang.Language }
+type Toy struct {
+	lang.Language
+	// testPackages holds the dirs of testing helpers, one per line (#1684):
+	// a string keeps Toy comparable, and tests compare it.
+	testPackages string
+}
 
 // Classify says what the file at path is.
-func (Toy) Classify(path string) lang.Kind {
+func (k Toy) Classify(path string) lang.Kind {
 	switch {
 	case strings.HasSuffix(path, "_test.toy"):
+		return lang.Test
+	case strings.HasSuffix(path, ".toy") && slices.Contains(strings.Split(k.testPackages, "\n"), filepath.Dir(path)):
 		return lang.Test
 	case strings.HasSuffix(path, ".toy"):
 		return lang.Production
 	}
 	return lang.Other
+}
+
+// Reclassified reports whether k's testing-helper rule gave path another
+// kind than toy's raw one (#1684), as Go's does.
+func (k Toy) Reclassified(path string) bool {
+	return k.Classify(path) != (Toy{}).Classify(path)
 }
 
 // Manifest is the file that marks a toy project root, as go.mod marks a

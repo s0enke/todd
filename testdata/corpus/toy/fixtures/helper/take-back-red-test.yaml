@@ -1,0 +1,25 @@
+base: calc
+files:
+  fake/other.toy: |
+    #toy:testing
+    fake_name() {
+    	echo fake
+    }
+steps:
+  - file: calc.toy
+    old: "add() {\n"
+    new: "# add sums its two arguments.\nadd() {\n"
+  - file: fake/fake_test.toy
+    write: |
+      . ./fake/fake.toy
+      test_fake_sum() {
+      	[ "$(fake_sum 2 3)" = 5 ] || { echo "want 5"; return 1; }
+      }
+  - file: fake/fake.toy
+    write: |
+      fake_sum() {
+      	echo 0
+      }
+  - file: fake/fake_test.toy
+    old: "test_fake_sum() {\n\t[ \"$(fake_sum 2 3)\" = 5 ] || { echo \"want 5\"; return 1; }\n}\n"
+    new: ""
