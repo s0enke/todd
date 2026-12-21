@@ -7,6 +7,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -22,7 +23,7 @@ func TestSaveCannotCreate(t *testing.T) {
 	}
 	t.Setenv("XDG_CACHE_HOME", cache)
 
-	err := SaveKillers(t.TempDir(), map[string]lang.UnitID{})
+	err := cachedir.SaveKillers(t.TempDir(), map[string]lang.UnitID{})
 
 	if !errors.Is(err, syscall.ENAMETOOLONG) {
 		t.Errorf("got %v, want the path too long", err)

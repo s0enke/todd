@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -866,14 +867,14 @@ func TestSaveLoadKillers(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	root := t.TempDir()
-	if got := LoadKillers(root); got == nil || len(got) != 0 {
+	if got := cachedir.LoadKillers(root); got == nil || len(got) != 0 {
 		t.Fatalf("before any save: got %v (nil: %v), want an empty map", got, got == nil)
 	}
 	want := map[string]lang.UnitID{"m1": {"calc", "TestAdd"}, "m2": {"calc/sub", "TestSub"}}
-	if err := SaveKillers(root, want); err != nil {
+	if err := cachedir.SaveKillers(root, want); err != nil {
 		t.Fatal(err)
 	}
-	if got := LoadKillers(root); !maps.Equal(got, want) {
+	if got := cachedir.LoadKillers(root); !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
@@ -905,11 +906,11 @@ func TestSaveCacheDirMode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := SaveKillers(root, map[string]lang.UnitID{}); err != nil {
+	if err := cachedir.SaveKillers(root, map[string]lang.UnitID{}); err != nil {
 		t.Fatal(err)
 	}
 
-	path, err := file(root, "killers.json")
+	path, err := cachedir.File(root, "killers.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -928,10 +929,10 @@ func TestLoadKillersCorrupt(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	root := t.TempDir()
-	if err := SaveKillers(root, map[string]lang.UnitID{"m1": {"calc", "TestAdd"}}); err != nil {
+	if err := cachedir.SaveKillers(root, map[string]lang.UnitID{"m1": {"calc", "TestAdd"}}); err != nil {
 		t.Fatal(err)
 	}
-	path, err := file(root, "killers.json")
+	path, err := cachedir.File(root, "killers.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -939,7 +940,7 @@ func TestLoadKillersCorrupt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := LoadKillers(root); got == nil || len(got) != 0 {
+	if got := cachedir.LoadKillers(root); got == nil || len(got) != 0 {
 		t.Errorf("got %v (nil: %v), want an empty map", got, got == nil)
 	}
 }

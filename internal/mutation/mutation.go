@@ -15,7 +15,7 @@ import (
 
 	"golang.org/x/sync/semaphore"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -1032,7 +1032,7 @@ func detectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 // that met it, the killer's hint aside (#920).
 func detectedPlanned(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, []covermap.Plan, string) {
 	c.FirstFailure = true                 // a mutant's run only asks whether any test fails (Q80)
-	killers := covcache.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
+	killers := cachedir.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
 	// before the runs: parses are not safe for parallel use; fulls without
 	// the hint: what a check runs before it knows a killer (#349)
 	plans, fulls, dropped, problem := plansOf(vcs, l, c, root, files, mutants, covOf, killers)
@@ -1075,7 +1075,7 @@ func detectedPlanned(vcs vcs.VCS, l lang.Language, c runner.Config, root string,
 			killers[m.ID], by[m] = detected[i], detected[i]
 		}
 	}
-	_ = covcache.SaveKillers(root, killers) // a lost store costs runs, never a verdict
+	_ = cachedir.SaveKillers(root, killers) // a lost store costs runs, never a verdict
 	if problem != "" {
 		return nil, nil, nil, problem
 	}

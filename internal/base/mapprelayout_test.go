@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -39,7 +40,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			if tc.last != nil {
-				if err := covcache.Write(root, mapFile, *tc.last); err != nil {
+				if err := cachedir.Write(root, mapFile, *tc.last); err != nil {
 					t.Fatal(err)
 				}
 			}

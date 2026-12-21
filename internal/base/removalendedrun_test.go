@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -49,7 +50,7 @@ func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.Cove
 		{Package: ".", Test: "test_fee_cap", Ran: guard},
 		{Package: ".", Test: "test_fee_free", Ran: guard},
 	}}}
-	if err := covcache.Write(root, mapFile, last); err != nil {
+	if err := cachedir.Write(root, mapFile, last); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), feeRemoved)
@@ -61,7 +62,7 @@ func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.Cove
 // the record, and the tree with the end on disk.
 func feeEnded(t *testing.T, root string) (covcache.Cache, covcache.Tree) {
 	t.Helper()
-	saved, _ := covcache.Read[covcache.Cache](root, mapFile)
+	saved, _ := cachedir.Read[covcache.Cache](root, mapFile)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
 	now, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
 	if err != nil {
@@ -169,7 +170,7 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			got := RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
-			saved, _ := covcache.Read[covcache.Cache](root, mapFile)
+			saved, _ := cachedir.Read[covcache.Cache](root, mapFile)
 			_, latest := covcache.Load(root)
 			if got != tc.v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest != tc.ran {
 				t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, latest map %v", got, r, saved, latest, tc.v, tc.ran)

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
@@ -33,7 +34,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 	r, _ := Load(root) // the record moved just now
 	if m, ok := covcache.Nearest(root, covcache.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = covcache.Write(root, mapFile, m) // not saved: HEAD's map, or every test
+		_ = cachedir.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
 	return v
 }
@@ -92,7 +93,7 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 	}
 	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
-	_ = covcache.Write(root, mapFile, m) // not saved: the map stays behind
+	_ = cachedir.Write(root, mapFile, m) // not saved: the map stays behind
 	return ""
 }
 
@@ -158,7 +159,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	m.Map = covcache.Merge(covcache.Forget(cov, read), lang.CoverageMap{Unseen: cov.Unseen, Packages: cov.Packages, Units: ran}) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
-	_ = covcache.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
+	_ = cachedir.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
 	return v
 }
 
@@ -221,7 +222,7 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 // Map is the coverage map of the last green; without one, HEAD's (#194).
 // A map from before Layout is none (#1648).
 func Map(root string) (covcache.Cache, bool) {
-	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok && !preLayout(m.Tree) {
+	if m, ok := cachedir.Read[covcache.Cache](root, mapFile); ok && !preLayout(m.Tree) {
 		return m, true
 	}
 	if m, ok := covcache.LoadHead(root); ok && !preLayout(m.Tree) {

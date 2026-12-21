@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
@@ -156,7 +157,7 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 		_ = os.WriteFile(path, content, os.ModePerm)
 	}
 	return dir, func() {
-		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		cachedir.Drop(dir) // the cache is keyed by the root, new each time
 		_ = os.RemoveAll(dir)
 	}, ""
 }
@@ -174,7 +175,7 @@ func worktree(root, treeish string) (dir string, done func(), problem string) {
 	rel, _ := exec.Command("git", "-C", root, "rev-parse", "--show-prefix").Output() // the worktree add ran: git knows root
 	dir = filepath.Join(wt, strings.TrimSpace(string(rel)))
 	return dir, func() {
-		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		cachedir.Drop(dir) // the cache is keyed by the root, new each time
 		_ = exec.Command("git", "-C", root, "worktree", "remove", "--force", wt).Run()
 		_ = os.RemoveAll(wt)
 	}, ""

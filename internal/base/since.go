@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -37,13 +37,13 @@ func Of(vcs vcs.VCS, l Classifier, root string) cycle.Base {
 	if r, ok := Load(root); ok {
 		return r
 	}
-	if t0, ok := covcache.Read[Record](root, t0File); ok {
+	if t0, ok := cachedir.Read[Record](root, t0File); ok {
 		return t0
 	}
 	files := onDisk(vcs, root, vendorOf(l)...)
 	t0, _ := Next(l, Record{}, files, Step{})
 	t0 = atHead(root, t0, files)
-	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
+	_ = cachedir.Write(root, t0File, t0) // not saved: the next check is a first run again
 	return t0
 }
 

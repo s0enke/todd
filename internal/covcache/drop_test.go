@@ -2,6 +2,8 @@ package covcache
 
 import (
 	"testing"
+
+	"github.com/s0enke/todd/internal/cachedir"
 )
 
 // Drop deletes the cache of the project at root, and no other's (#383).
@@ -15,7 +17,7 @@ func TestDrop(t *testing.T) {
 		}
 	}
 
-	Drop(root)
+	cachedir.Drop(root)
 
 	if _, ok := Load(root); ok {
 		t.Error("the dropped project's cache is still there")

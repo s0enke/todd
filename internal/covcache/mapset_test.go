@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -41,8 +42,8 @@ func TestMapSet(t *testing.T) {
 		{"beyond three", func(root string) error { return saves(root, a, b, c, d) }, a.Tree, "Testd", "Testd", 3},
 		{"a file more than the latest", func(root string) error { return saves(root, ab, a) }, ab.Tree, "Testab", "Testa", 2},
 		{"a tree saved again", func(root string) error { return saves(root, a, a) }, a.Tree, "Testa", "Testa", 1},
-		{"older versions' map", func(root string) error { return Write(root, "coverage-map.json", a) }, b.Tree, "Testa", "Testa", 0},
-		{"a broken index", func(root string) error { return Write(root, "maps.json", "no index") }, a.Tree, "", "", 0},
+		{"older versions' map", func(root string) error { return cachedir.Write(root, "coverage-map.json", a) }, b.Tree, "Testa", "Testa", 0},
+		{"a broken index", func(root string) error { return cachedir.Write(root, "maps.json", "no index") }, a.Tree, "", "", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -54,7 +55,7 @@ func TestMapSet(t *testing.T) {
 			nearest, ok := Nearest(root, tc.now)
 			load := test(Load(root))
 
-			idx, _ := Read[[]entry](root, "maps.json")
+			idx, _ := cachedir.Read[[]entry](root, "maps.json")
 			if test(nearest, ok) != tc.nearest || load != tc.load || len(idx) != tc.maps {
 				t.Errorf("nearest %q, load %q, %d maps; want %q, %q, %d", test(nearest, ok), load, len(idx), tc.nearest, tc.load, tc.maps)
 			}
@@ -72,8 +73,8 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 	if err := saves(root, treeOf("a"), treeOf("b"), treeOf("c")); err != nil {
 		t.Fatal(err)
 	}
-	idx, _ := Read[[]entry](root, "maps.json")
-	oldest, _ := file(root, idx[len(idx)-1].File)
+	idx, _ := cachedir.Read[[]entry](root, "maps.json")
+	oldest, _ := cachedir.File(root, idx[len(idx)-1].File)
 
 	if err := Save(root, treeOf("d")); err != nil {
 		t.Fatal(err)
@@ -101,16 +102,16 @@ func TestMapSetLeavesOutAnUnwrittenMap(t *testing.T) {
 	if err := Save(root, treeOf("a")); err != nil {
 		t.Fatal(err)
 	}
-	idx, _ := Read[[]entry](root, "maps.json")
-	path, _ := file(root, idx[0].File)
-	index, _ := file(root, "maps.json")
+	idx, _ := cachedir.Read[[]entry](root, "maps.json")
+	path, _ := cachedir.File(root, idx[0].File)
+	index, _ := cachedir.File(root, "maps.json")
 	if err := errors.Join(os.Remove(path), os.Remove(index), os.Mkdir(path, 0o755)); err != nil {
 		t.Fatal(err)
 	}
 
 	err := Save(root, treeOf("a"))
 
-	if _, ok := Read[[]entry](root, "maps.json"); err == nil || ok {
+	if _, ok := cachedir.Read[[]entry](root, "maps.json"); err == nil || ok {
 		t.Errorf("err %v, index written %v; want an error and no index", err, ok)
 	}
 }

@@ -5,8 +5,8 @@ import (
 	"os"
 
 	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -105,7 +105,7 @@ func bashStore(cwd string) (s bracket.Store, language lang.Language, ok bool, er
 	default:
 		return s, nil, false, nil
 	}
-	dir, err := covcache.Path(root, "bracket")
+	dir, err := cachedir.Path(root, "bracket")
 	return bracket.Store{Root: root, Dir: dir}, language, true, err
 }
 

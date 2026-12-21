@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -49,13 +49,13 @@ func TestDetectedByForgetsKillerOfSurvivor(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_sub() {\n\tsub 5 3\n}\ntest_sub_again() {\n\tsub 4 1\n}\n",
 	})
 	sub := lang.Mutant{ID: "sub", File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 - $2))\n+:\n"}
-	if err := covcache.SaveKillers(root, map[string]lang.UnitID{"sub": {".", "test_sub"}}); err != nil {
+	if err := cachedir.SaveKillers(root, map[string]lang.UnitID{"sub": {".", "test_sub"}}); err != nil {
 		t.Fatal(err)
 	}
 
 	left, _, problem := DetectedBy(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
 
-	if killer, ok := covcache.LoadKillers(root)["sub"]; problem != "" || len(left) != 1 || ok {
+	if killer, ok := cachedir.LoadKillers(root)["sub"]; problem != "" || len(left) != 1 || ok {
 		t.Errorf("survivors %v, problem %q, stored killer %v; want sub surviving and no killer", left, problem, killer)
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+
+	"github.com/s0enke/todd/internal/cachedir"
 )
 
 // keptMaps is how many trees' maps a project keeps (#763): after a denied
@@ -29,7 +31,7 @@ type entry struct {
 
 // entries are the kept maps of the project at root, newest first.
 func entries(root string) []entry {
-	if idx, ok := Read[[]entry](root, index); ok {
+	if idx, ok := cachedir.Read[[]entry](root, index); ok {
 		return idx
 	}
 	return []entry{{File: legacy}}
@@ -38,7 +40,7 @@ func entries(root string) []entry {
 // Load reads the latest map of the project at root; ok is false if there
 // is none or it cannot be read.
 func Load(root string) (c Cache, ok bool) {
-	return Read[Cache](root, entries(root)[0].File)
+	return cachedir.Read[Cache](root, entries(root)[0].File)
 }
 
 // Nearest reads the kept map whose tree differs from now in the fewest
@@ -48,7 +50,7 @@ func Nearest(root string, now Tree) (c Cache, ok bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
 		return cmp.Compare(differing(a.Files, now.Files), differing(b.Files, now.Files))
 	})
-	return Read[Cache](root, best.File)
+	return cachedir.Read[Cache](root, best.File)
 }
 
 // differing counts the paths whose hash differs between a and b, or that
@@ -75,21 +77,21 @@ func Save(root string, c Cache) error {
 	b, _ := json.Marshal(c.Tree.Files) // sorted keys: one name per tree
 	sum := sha256.Sum256(b)
 	name := "map-" + hex.EncodeToString(sum[:]) + ".json"
-	if err := Write(root, name, c); err != nil {
+	if err := cachedir.Write(root, name, c); err != nil {
 		return err
 	}
 	idx := []entry{{File: name, Files: c.Tree.Files}}
-	was, _ := Read[[]entry](root, index) // older versions' map stays out: Nearest no longer reads it
+	was, _ := cachedir.Read[[]entry](root, index) // older versions' map stays out: Nearest no longer reads it
 	for _, e := range was {
 		switch {
 		case e.File == name:
 		case len(idx) < keptMaps:
 			idx = append(idx, e)
 		default:
-			if path, err := file(root, e.File); err == nil {
+			if path, err := cachedir.File(root, e.File); err == nil {
 				_ = os.Remove(path)
 			}
 		}
 	}
-	return Write(root, index, idx)
+	return cachedir.Write(root, index, idx)
 }

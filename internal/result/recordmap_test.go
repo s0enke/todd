@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -29,7 +30,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 		head, _ := covcache.LoadHead(root) // test_add ran calc.toy
 		record := head
 		record.Map.Units = []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}}}
-		if err := covcache.Write(root, "last-green-map.json", record); err != nil {
+		if err := cachedir.Write(root, "last-green-map.json", record); err != nil {
 			t.Fatal(err)
 		}
 
@@ -51,7 +52,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			save          func(covcache.Cache) error
 		}{
 			{"HEAD's", helpersFile, func(c covcache.Cache) error { return covcache.SaveHead(root, c) }},
-			{"the record's", helpersThree, func(c covcache.Cache) error { return covcache.Write(root, "last-green-map.json", c) }},
+			{"the record's", helpersThree, func(c covcache.Cache) error { return cachedir.Write(root, "last-green-map.json", c) }},
 		} {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)

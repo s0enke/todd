@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -81,7 +82,7 @@ func TestRecorded(t *testing.T) {
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 			want = atHead(root, want, files) // the record names HEAD's commit (#1624)
-			m, mapFile := covcache.Read[covcache.Cache](root, "last-green-map.json")
+			m, mapFile := cachedir.Read[covcache.Cache](root, "last-green-map.json")
 			wantMap := latest
 			wantMap.Deps = tc.deps
 			if v != tc.v || ok != tc.moves || tc.moves && !reflect.DeepEqual(got, want) || mapFile != tc.mapFile || mapFile && !reflect.DeepEqual(m, wantMap) {
@@ -112,7 +113,7 @@ func TestMap(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			if tc.record != nil {
-				if err := covcache.Write(root, "last-green-map.json", tc.record); err != nil {
+				if err := cachedir.Write(root, "last-green-map.json", tc.record); err != nil {
 					t.Fatal(err)
 				}
 			}
