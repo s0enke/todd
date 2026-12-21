@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -17,7 +16,7 @@ import (
 
 // judgeBashRun is a green toy project with a last green and its store, the
 // snapshot of call "call" taken, then change run as the call's command.
-func judgeBashRun(t *testing.T, change func(root string)) bracket.Store {
+func judgeBashRun(t *testing.T, change func(root string)) git.Store {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -27,7 +26,7 @@ func judgeBashRun(t *testing.T, change func(root string)) bracket.Store {
 	if err := base.Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	s := bracket.Store{Root: root, Dir: t.TempDir()}
+	s := git.Store{Root: root, Dir: t.TempDir()}
 	if err := s.Snapshot("call"); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +40,7 @@ func TestJudgeBashOfARedTestIsAllowedAsAWrite(t *testing.T) {
 	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
 	s := judgeBashRun(t, func(root string) { fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), red) })
 
-	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, "call")
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "write" || got.Verdict.Verdict != "allow" || got.Verdict.Cause != "red" || got.Reason != "" {
 		t.Errorf("got route %q, %s %q, put back %q; want write, allow red, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
@@ -62,7 +61,7 @@ func TestJudgeBashOfTwoFilesTakesTheTreeRoute(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
 	})
 
-	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, "call")
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "tree" || got.Verdict.Verdict != "allow" || got.Verdict.Cause != "code-unchanged" || got.Reason != "" {
 		t.Errorf("got route %q, %s %q, put back %q; want tree, allow code-unchanged, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
@@ -79,7 +78,7 @@ func TestJudgeBashOfADeniedWritePutsItBackWithItsCause(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
 	})
 
-	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, "call")
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if want := "untested-change: calc.toy put back: " + got.Verdict.Reason; got.Route != "write" || got.Verdict.Cause != "untested-change" || got.Verdict.Reason == "" || got.Reason != want {
 		t.Errorf("got route %q, %s %q, put back %q; want write, deny untested-change, put back %q", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason, want)
@@ -97,7 +96,7 @@ func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
 	})
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 
-	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, "call")
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "write" || !strings.HasPrefix(got.Reason, "todd-error: calc_test.toy put back: ") {
 		t.Errorf("got route %q, put back %q; want write, a todd-error naming calc_test.toy", got.Route, got.Reason)
@@ -153,7 +152,7 @@ func TestJudgeBashWritesTheBracketsMetricsLine(t *testing.T) {
 			})
 			metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig().LogTo(metrics), s, "call")
+			JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig().LogTo(metrics), s.Root, s, "call")
 
 			m := judgeBashMetrics(t, metrics)
 			if tc.want == nil {
@@ -180,7 +179,7 @@ func TestJudgeBashOfACallItCantCompareIsAToddError(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
 	})
 
-	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, "no-such-call")
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "no-such-call")
 
 	if !strings.HasPrefix(got.Reason, "todd-error: todd could not compare the tree after the Bash call (") {
 		t.Errorf("put back %q, want a todd-error that the call can't be compared", got.Reason)
@@ -195,7 +194,7 @@ func TestJudgeBashOfTwoFilesTheTreeCheckCantJudgeIsAToddError(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
 	})
 
-	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), s, "call")
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=soon"}), s.Root, s, "call")
 
 	if got.Route != "tree" || !strings.HasPrefix(got.Reason, "todd-error: ") {
 		t.Errorf("got route %q, %s %q, put back %q; want tree, a todd-error", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
@@ -215,7 +214,7 @@ func TestJudgeBashOfTwoFilesTheTreeCheckDeniesPutsThemBack(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
 	})
 
-	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s, "call")
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "tree" || got.Verdict.Verdict != "deny" || !strings.HasPrefix(got.Reason, "bash-put-back: ") {
 		t.Errorf("got route %q, %s %q, put back %q; want tree, deny, bash-put-back", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)

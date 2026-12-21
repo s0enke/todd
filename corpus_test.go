@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	gitvcs "github.com/s0enke/todd/internal/git"
@@ -288,7 +287,7 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 // files end as the catalogue's verdict leaves them.
 func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step, ch corpus.Change) {
 	t.Helper()
-	s := bracket.Store{Root: dir, Dir: t.TempDir()}
+	s := gitvcs.Store{Root: dir, Dir: t.TempDir()}
 	if err := s.Snapshot("step"); err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +304,7 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 		write(t, filepath.Join(dir, c.File), made[c.File])
 	}
 
-	got := check.JudgeBash(gitAdapter, l, runner.LoadConfig(), s, "step")
+	got := check.JudgeBash(gitAdapter, l, runner.LoadConfig(), s.Root, s, "step")
 	verdict := "allow"
 	if got.Reason != "" {
 		verdict = "deny"

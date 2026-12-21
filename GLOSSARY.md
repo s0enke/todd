@@ -125,15 +125,15 @@ An interface that the core owns for one thing it asks of the outside: a language
 _Avoid_: the Port (that word is the kind, not this one port)
 
 **VCS port**:
-`internal/vcs`: the questions the core asks of the version control system, as one interface (`vcs.VCS`), one method per question. Its first question: which paths a pattern text lists (`IgnoredBy`). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
+`internal/vcs`: what the core asks of the version control system, as two interfaces. `vcs.VCS` has one method per question; its first question: which paths a pattern text lists (`IgnoredBy`). `vcs.Store` is the Bracket's store: it snapshots the tree before a Bash call, compares the tree after it, puts the call's code changes back and redoes them (#1667). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
 _Avoid_: git wrapper, git helpers (those are the Git adapter's insides)
 
 **Git adapter**:
-`git.Adapter`: the VCS port answered by git. The only place that runs git for the port's questions. Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
+`internal/git`: the VCS port answered by git. `git.Adapter` answers `vcs.VCS`, `git.Store` answers `vcs.Store`; they are the only places that run git for the port. Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
 _Avoid_: git client, VCS adapter (the port can get other adapters)
 
 **Configurator**:
-`cmd/todd/configurator.go`: the one place that builds the adapters and hands them to the core. A compile-time check there (`var _ vcs.VCS = git.Adapter{}`) pins that an adapter implements its port.
+`cmd/todd/configurator.go`: the one place that builds the adapters and hands them to the core. Compile-time checks there (`var _ vcs.VCS = git.Adapter{}`, `var _ vcs.Store = git.Store{}`) pin that an adapter implements its port.
 _Avoid_: container, wiring, main (main calls it)
 
 **Language contract**:

@@ -1,4 +1,4 @@
-package bracket
+package git
 
 import (
 	"errors"
@@ -11,10 +11,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/vcs"
 )
-
-// isGo is the classifier the tests give the bracket: a .go file is code.
-func isGo(path string) bool { return strings.HasSuffix(path, ".go") }
 
 // store is a bracket of the work tree at root, with a store dir that is
 // not there yet.
@@ -44,12 +42,12 @@ func TestCompareNamesTheChangedCode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Change{{Path: "a_test.go", Status: Modified}, {Path: "gone.go", Status: Deleted}, {Path: "sub/b.go", Status: Added}}
+	want := []vcs.Change{{Path: "a_test.go", Status: vcs.Modified}, {Path: "gone.go", Status: vcs.Deleted}, {Path: "sub/b.go", Status: vcs.Added}}
 	if !reflect.DeepEqual(c.Changes, want) {
 		t.Errorf("changes %v, want %v", c.Changes, want)
 	}
@@ -67,7 +65,7 @@ func TestCompareIgnoresADocsOnlyChange(t *testing.T) {
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"README.md": "b\n", "notes.txt": "n\n"})
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 
 	if err != nil || len(c.Changes) != 0 {
 		t.Errorf("changes %v (%v), want none", c.Changes, err)
@@ -90,7 +88,7 @@ func TestPutBackRestoresTheTreeBeforeTheCall(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +115,7 @@ func TestPutBackLeavesOtherFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// x\n", "README.md": "b\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +150,7 @@ func TestTheAgentsIndexAndObjectsStayUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,9 +181,9 @@ func TestATrackedIgnoredFileCounts(t *testing.T) {
 		}
 		fixture.WriteFiles(t, dir, map[string]string{"gen.go": content})
 
-		c, err := s.Compare(id, isGo)
+		c, err := s.Compare(id, fixture.IsGo)
 
-		want := []Change{{Path: "gen.go", Status: Modified}}
+		want := []vcs.Change{{Path: "gen.go", Status: vcs.Modified}}
 		if err != nil || !reflect.DeepEqual(c.Changes, want) {
 			t.Errorf("%s: changes %v (%v), want %v", id, c.Changes, err, want)
 		}
@@ -203,9 +201,9 @@ func TestAFreshRepo(t *testing.T) {
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// x\n"})
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 
-	want := []Change{{Path: "a.go", Status: Modified}}
+	want := []vcs.Change{{Path: "a.go", Status: vcs.Modified}}
 	if err != nil || !reflect.DeepEqual(c.Changes, want) {
 		t.Errorf("changes %v (%v), want %v", c.Changes, err, want)
 	}
@@ -248,7 +246,7 @@ func TestCompareWithTheSnapshotsObjectsGoneFails(t *testing.T) {
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
 
-	if c, err := s.Compare("call-1", isGo); err == nil {
+	if c, err := s.Compare("call-1", fixture.IsGo); err == nil {
 		t.Errorf("compare without the snapshot's objects: no error, changes %v", c.Changes)
 	}
 }
@@ -264,7 +262,7 @@ func TestCompareSaysWhenHEADMoved(t *testing.T) {
 	}
 	fixture.GitRaw(t, dir, "checkout", "-q", "--detach", "HEAD~1")
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 
 	if err != nil || !c.RefsMoved {
 		t.Errorf("refs moved = %v (%v), want true: HEAD moved", c.RefsMoved, err)
@@ -277,7 +275,7 @@ func TestCompareWithoutASnapshotFails(t *testing.T) {
 	dir := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
 	s := store(t, dir)
 
-	if _, err := s.Compare("never", isGo); err == nil {
+	if _, err := s.Compare("never", fixture.IsGo); err == nil {
 		t.Error("compare without a snapshot: no error")
 	}
 }
@@ -289,11 +287,11 @@ func TestCompareDropsTheSnapshot(t *testing.T) {
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Compare("call-1", isGo); err != nil {
+	if _, err := s.Compare("call-1", fixture.IsGo); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := s.Compare("call-1", isGo); err == nil {
+	if _, err := s.Compare("call-1", fixture.IsGo); err == nil {
 		t.Error("second compare: no error")
 	}
 }
@@ -309,7 +307,7 @@ func TestCompareSaysWhenARefMoved(t *testing.T) {
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// x\n"})
 	fixture.GitRaw(t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "stash", "-q")
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 
 	if err != nil || !c.RefsMoved {
 		t.Errorf("refs moved = %v (%v), want true: git stash wrote refs/stash", c.RefsMoved, err)
@@ -326,9 +324,9 @@ func TestCompareInASubdirIsRelativeToIt(t *testing.T) {
 	}
 	fixture.WriteFiles(t, top, map[string]string{"p/a.go": "package a\n// x\n", "other/x.go": "package x\n// x\n"})
 
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 
-	want := []Change{{Path: "a.go", Status: Modified}}
+	want := []vcs.Change{{Path: "a.go", Status: vcs.Modified}}
 	if err != nil || !reflect.DeepEqual(c.Changes, want) {
 		t.Errorf("changes %v (%v), want %v", c.Changes, err, want)
 	}
@@ -344,7 +342,7 @@ func TestFileReadsASnapshotsTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +375,7 @@ func TestFileOfAPathTheTreeLacksIsNotExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"b.go": "package a\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}

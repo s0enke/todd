@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 
-	"github.com/s0enke/todd/internal/bracket"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -18,7 +17,7 @@ import (
 // of the Go or toy project at cwd. A snapshot that fails denies the call,
 // as todd could not judge it after.
 func bashPre(id, cwd string) {
-	s, _, ok, err := bashStore(cwd)
+	_, s, _, ok, err := bashStore(cwd)
 	if !ok {
 		return
 	}
@@ -70,43 +69,45 @@ type bashAnswer struct{ reason, context, log string }
 // "" when they stay; a failure is a todd-error. A call that changed code
 // writes one metrics line.
 func bashPost(vcs vcs.VCS, id, cwd string) bashAnswer {
-	s, language, ok, err := bashStore(cwd)
+	root, s, language, ok, err := bashStore(cwd)
 	if !ok {
 		return bashAnswer{}
 	}
-	return judgeBash(vcs, s, language, runner.LoadConfig(), id, err)
+	return judgeBash(vcs, root, s, language, runner.LoadConfig(), id, err)
 }
 
-// judgeBash is bashPost on store s of a project in language, with config
-// cfg; err says s has no place. check.JudgeBash judges the call (#1545).
-func judgeBash(vcs vcs.VCS, s bracket.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
+// judgeBash is bashPost on store s of the project at root in language,
+// with config cfg; err says s has no place. check.JudgeBash judges the
+// call (#1545).
+func judgeBash(vcs vcs.VCS, root string, s vcs.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
-	b := check.JudgeBash(vcs, language, cfg, s, id)
+	b := check.JudgeBash(vcs, language, cfg, root, s, id)
 	switch {
 	case b.Reason != "":
 		return bashAnswer{reason: b.Reason}
 	case b.Route == "write": // the check's metrics lines go to the user too, as an Edit's do
-		return bashAnswer{context: allowHint(b.Verdict, b.Log, s.Root), log: string(b.Log)}
+		return bashAnswer{context: allowHint(b.Verdict, b.Log, root), log: string(b.Log)}
 	case b.Verdict.Cause != "": // the tree check kept it
 		return bashAnswer{context: "todd judged this Bash change: kept, " + b.Verdict.Cause}
 	}
 	return bashAnswer{}
 }
 
-// bashStore is the bracket of the Go or toy project at cwd, with its store
-// beside the project's cache; ok false elsewhere. err says the store has
-// no place (no cache dir), which the bracket can't do without.
-func bashStore(cwd string) (s bracket.Store, language lang.Language, ok bool, err error) {
-	language, root := languageAt(cwd)
+// bashStore is the bracket of the Go or toy project at root, found from
+// cwd, with the Configurator's store beside the project's cache; ok false
+// elsewhere. err says the store has no place (no cache dir), which the
+// bracket can't do without.
+func bashStore(cwd string) (root string, s vcs.Store, language lang.Language, ok bool, err error) {
+	language, root = languageAt(cwd)
 	switch language.(type) {
 	case golang.Go, toy.Toy:
 	default:
-		return s, nil, false, nil
+		return "", nil, nil, false, nil
 	}
 	dir, err := covcache.Path(root, "bracket")
-	return bracket.Store{Root: root, Dir: dir}, language, true, err
+	return root, bracketStore(root, dir), language, true, err
 }
 
 // answerPost writes the answer to a post hook: PostToolUse blocks with

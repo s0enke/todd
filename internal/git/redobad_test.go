@@ -1,8 +1,9 @@
-package bracket
+package git
 
 import (
-	"github.com/s0enke/todd/internal/fixture"
 	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
 )
 
 // Redo reads the tree after the call, never the store's index: with that
@@ -14,7 +15,7 @@ func TestRedoWithABadTreeAfterFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}

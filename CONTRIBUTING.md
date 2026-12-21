@@ -62,7 +62,7 @@ why.
 | scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | root `corpus_test.go` | [Q100](docs/decisions.md), [Q127](docs/decisions.md) |
 | property | stored state against a from-scratch run, random edit sequences | in-process on toy, from the catalogue | `property_test.go`, planned (#1388) | Q129 (planned) |
 | contract | a language adapter's facts per catalogue step | the adapter's real tools (toy's, Go's, PHP's), per step | `internal/lang/langtest`, called from each adapter's contract tests | [Q100](docs/decisions.md), [Q128](docs/decisions.md) |
-| unit | one package's logic | fakes, no tools; the bracket's (`internal/bracket`) use real git in a temp repo, since git computes the snapshots (#1468) | the package of the code it pins | [Q70](docs/decisions.md) |
+| unit | one package's logic | fakes, no tools; the Bracket's store's (`internal/git`) use real git in a temp repo, since git computes the snapshots (#1468) | the package of the code it pins | [Q70](docs/decisions.md) |
 
 Which kind pins which bug:
 

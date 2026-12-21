@@ -1,4 +1,4 @@
-package bracket
+package git
 
 import (
 	"os"
@@ -33,7 +33,7 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFiles(t, dir, map[string]string{"a.go": "package a\n// by bash\n"})
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestWithBaseRestoresAlternatesSetBefore(t *testing.T) {
 	if err := s.Snapshot("call-1"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
