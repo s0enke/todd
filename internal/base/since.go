@@ -7,13 +7,13 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -176,7 +176,7 @@ func ProdSame(vcs vcs.VCS, l Classifier, b cycle.Base, root string) bool {
 // the shadow copy leaves it out (runner.VendorOf, #1213). Other trees that are
 // not the project's go in .toddignore.
 func listed(vcs vcs.VCS, root string, vendor ...string) []string {
-	out, err := Files(root)
+	out, err := git.Files(root)
 	if err != nil {
 		var all []string
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -195,11 +195,4 @@ func listed(vcs vcs.VCS, root string, vendor ...string) []string {
 		return cycle.NotIgnored(vcs, root, all)
 	}
 	return cycle.NotIgnored(vcs, root, strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }))
-}
-
-func Files(root string) ([]byte, error) {
-	ls := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z")
-	ls.Dir = root
-	out, err := ls.Output()
-	return out, err
 }

@@ -1,4 +1,4 @@
-package base
+package git
 
 import (
 	"path/filepath"
