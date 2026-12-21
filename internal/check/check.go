@@ -16,7 +16,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -93,9 +92,9 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	}
 	copyIgnored(vcs, l, root, dir)
 	// The map of HEAD is the project's, not the worktree's: built once.
-	cached.CopyHead(root, dir)
+	covcache.CopyHead(root, dir)
 	v := CheckTree(vcs, l, runner.WithRoot(c, root), dir, "HEAD")
-	cached.CopyHead(dir, root)
+	covcache.CopyHead(dir, root)
 	return v
 }
 
@@ -121,7 +120,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	defer done()
 	// The map of the base is the one headMap built of it (#562): the
 	// latest map of the base's copy, so its tests do not map it again.
-	cached.HeadAsLatest(root, base)
+	covcache.HeadAsLatest(root, base)
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		if verdict = checkTest(vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
@@ -198,7 +197,7 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	}
 	defer done()
 	_, _ = result.HeadMap(vcs, l, c, base)
-	cached.CopyHead(base, root)
+	covcache.CopyHead(base, root)
 }
 
 // copyIgnored copies the files git ignores in root to dst, all but l's
