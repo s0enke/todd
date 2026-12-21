@@ -4,6 +4,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // CodeChangedUnits are DirtyUnits less the tests of each test file whose
@@ -11,7 +12,7 @@ import (
 // code changes no test of the file (#1542). A file new since b keeps its
 // tests: it has no shape there.
 func CodeChangedUnits(l lang.Language, root string, b cycle.Base, files map[string]string, m lang.CoverageMap) []lang.UnitID {
-	changed := cycle.ChangedSince(l, root, b, lang.Test)
+	changed := cycle.ChangedSince(toddignore.VCS, l, root, b, lang.Test)
 	for f, content := range files {
 		if l.Classify(f) == lang.Test {
 			changed[f] = content

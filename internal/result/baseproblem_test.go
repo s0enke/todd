@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -100,7 +101,7 @@ func (goneBase) ChangedBy(vcs.VCS, string) []string  { return []string{"gone.toy
 func TestAtBaseTreeProblem(t *testing.T) {
 	root, _ := toyProject(t)
 
-	results, problem := atBase(toy.Toy{}, config(), root, goneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
+	results, problem := atBase(toddignore.VCS, toy.Toy{}, config(), root, goneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
 
 	if problem == "" || results != nil {
 		t.Errorf("got %v %q; want a problem and no results", results, problem)
@@ -119,7 +120,7 @@ func TestAtBaseRemovesTree(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 
-	_, problem := atBase(toy.Toy{}, config(), root, noneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
+	_, problem := atBase(toddignore.VCS, toy.Toy{}, config(), root, noneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
 
 	left, _ := filepath.Glob(filepath.Join(tmp, "todd-shadow-*"))
 	if problem != "" || len(left) > 0 {

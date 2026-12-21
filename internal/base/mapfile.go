@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // The coverage map of the last green lives beside the record: it is too
@@ -59,7 +60,7 @@ func TestEditMoves(l Classifier, root, file, content string, v judge.Verdict) bo
 // nextTree is nextRecord before atHead, with the files of root's tree it
 // was taken from (path -> content): what TestEditMoves and moved share.
 func nextTree(l Classifier, root, file, content string, v judge.Verdict, judged bool) (Record, map[string]string, bool) {
-	files := onDisk(root, vendorOf(l)...)
+	files := onDisk(toddignore.VCS, root, vendorOf(l)...)
 	files[filepath.ToSlash(filepath.Clean(file))] = content
 	r, _ := Load(root)
 	next, moves := Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
@@ -118,12 +119,12 @@ func RemovalEndedRun(l lang.Language, c runner.Config, root, file, content strin
 			read = append(read, lang.Unit{Package: u.Package, Test: u.Test})
 		}
 	}
-	_, ran, _, problem := runner.CoverageRun(l, c, root, map[string]string{file: content}, read, false)
+	_, ran, _, problem := runner.CoverageRun(toddignore.VCS, l, c, root, map[string]string{file: content}, read, false)
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(l, root, file, content, v)
 	}
-	moved(l, root, file, content, v, true) // an allowed green judged step: it moves
-	now, _ := covcache.Scan(root, l)       // an unreadable file: missing, of no version the record has, so no removal moves this map
+	moved(l, root, file, content, v, true)           // an allowed green judged step: it moves
+	now, _ := covcache.Scan(toddignore.VCS, root, l) // an unreadable file: missing, of no version the record has, so no removal moves this map
 	tests, _ := l.Tests([]byte(content))
 	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covcache.TestFile{Tests: tests}
 	fresh := map[lang.UnitID]bool{}
@@ -185,9 +186,9 @@ func nextRecord(l Classifier, root, file, content string, v judge.Verdict, judge
 }
 
 // onDisk are root's listed files with their content (path -> content).
-func onDisk(root string, vendor ...string) map[string]string {
+func onDisk(vcs vcs.VCS, root string, vendor ...string) map[string]string {
 	files := map[string]string{}
-	for _, name := range listed(toddignore.VCS, root, vendor...) {
+	for _, name := range listed(vcs, root, vendor...) {
 		if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name))); err == nil { // a tracked file that is gone is not in the tree
 			files[name] = string(b)
 		}
@@ -199,7 +200,7 @@ func onDisk(root string, vendor ...string) map[string]string {
 // and, for a lang.TestPackager, its test packages (#629), from one
 // listing; nil if it cannot be listed.
 func deps(l lang.Language, c runner.Config, root string, files map[string]string) (map[string][]string, []string) {
-	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(toddignore.VCS, root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, nil
 	}

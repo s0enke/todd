@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // NamedResult runs the tests of names in a shadow copy of root with files set,
@@ -18,8 +19,8 @@ func NamedResult(l lang.Language, c Config, root string, files map[string]string
 
 // NamedUnits is NamedResult with each unit's result, run or stored (#1403).
 func NamedUnits(l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, problem string) {
-	r, cause, units = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
-		shadow, prob := ShadowWith(root, files, VendorOf(l)...)
+	r, cause, units = runNamed(toddignore.VCS, c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
+		shadow, prob := ShadowWith(toddignore.VCS, root, files, VendorOf(l)...)
 		if prob != "" {
 			problem = prob
 			return lang.Amber, "shadow", nil

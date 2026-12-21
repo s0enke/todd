@@ -43,7 +43,7 @@ func beforeResult(l lang.Language, c runner.Config, root, pkg string) (lang.Resu
 		// are what the mutants run, so they also time the per-mutant timeout.
 		var names []string
 		names, problem = packageTests(l, root, pkg)
-		names = append(names, result.DirtyTests(l, root, since, nil)...)
+		names = append(names, result.DirtyTests(toddignore.VCS, l, root, since, nil)...)
 		switch {
 		case problem != "":
 		case len(names) == 0: // no affected test: green without a run

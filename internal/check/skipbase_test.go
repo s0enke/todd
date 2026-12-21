@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // unrunnable is toy, whose units command cannot start.
@@ -198,7 +199,7 @@ func TestSkipBaseResultsAreStoredUnderSkipBase(t *testing.T) {
 	}
 
 	c.Outcomes = &runner.OutcomeCache{Lang: storedToy{}, Root: root}
-	_, _, now, _, problem := runner.UnitsIn(storedToy{}, c, root, nil, root, []lang.Unit{{Package: ".", Test: "test_add"}})
+	_, _, now, _, problem := runner.UnitsIn(toddignore.VCS, storedToy{}, c, root, nil, root, []lang.Unit{{Package: ".", Test: "test_add"}})
 	if problem != "" || now[lang.UnitID{".", "test_add"}] {
 		t.Errorf("test_add now: %v, %q; want it run and failing", now, problem)
 	}

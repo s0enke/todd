@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // ShadowWith removes before it writes, and no step reads map order
@@ -15,7 +16,7 @@ import (
 func TestShadowWithRemovesFirst(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"d": "now a file\n"})
 	for range 20 {
-		shadow, problem := ShadowWith(root, map[string]string{"d": Removed, "d/x": "c\n"})
+		shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"d": Removed, "d/x": "c\n"})
 		b, err := os.ReadFile(filepath.Join(shadow, "d", "x"))
 		_ = os.RemoveAll(shadow)
 		if problem != "" || err != nil || string(b) != "c\n" {
@@ -29,7 +30,7 @@ func TestShadowWithRemovesFirst(t *testing.T) {
 func TestShadowWithFileOverADirectory(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"d/x": "x\n"})
 	for range 20 {
-		shadow, problem := ShadowWith(root, map[string]string{"d": "was a file\n", "d/x": Removed})
+		shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"d": "was a file\n", "d/x": Removed})
 		_ = os.RemoveAll(shadow)
 		if problem == "" || shadow != "" {
 			t.Fatalf("got shadow %q, no problem; want the problem of writing d", shadow)

@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // failedMapRun is toy whose map runs read as one failed unit.
@@ -27,7 +28,7 @@ func TestCoverageRunLogsItsFailures(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 
-	_, _, _, _ = CoverageRun(failedMapRun{}, c, root, nil, nil, true)
+	_, _, _, _ = CoverageRun(toddignore.VCS, failedMapRun{}, c, root, nil, nil, true)
 
 	var got []any
 	for _, r := range records(t, c.Log) {

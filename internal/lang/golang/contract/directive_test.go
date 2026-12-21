@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // refactor-prod/change-directive's Go half (#787, Q105): the //go:embed
@@ -26,7 +27,7 @@ func TestDirectiveStandsForItsVarsUses(t *testing.T) {
 	edit := map[string]string{"greeting.go": "package ledger\n\nimport _ \"embed\"\n\n//go:embed bye.txt\nvar greeting string\n\nfunc Greeting() string { return greeting }\n"}
 	directive := lang.Line{File: "greeting.go", Line: 5}
 
-	got, err := runner.Standing(golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, edit)([]lang.Line{directive})
+	got, err := runner.Standing(toddignore.VCS, golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, edit)([]lang.Line{directive})
 
 	if want := map[lang.Line]lang.Stand{directive: {Lines: []lang.Line{{File: "greeting.go", Line: 8}}}}; err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)

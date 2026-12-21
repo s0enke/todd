@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A whole-package affected unit counts as run when the coverage run reports a
@@ -33,7 +34,7 @@ func TestCoverageResultWholePackageUnit(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			files := map[string]string{"calc.toy": toySub}
-			shadow, problem := runner.ShadowWith(root, files)
+			shadow, problem := runner.ShadowWith(toddignore.VCS, root, files)
 			if problem != "" {
 				t.Fatal(problem)
 			}
@@ -58,7 +59,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 	root, log := toyProject(t)
 	l := toyCanned{dirty: toyNone, all: toyGreen, cov: "pass test_add\n", log: log}
 
-	head, err := covcache.Scan(root, l)
+	head, err := covcache.Scan(toddignore.VCS, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}

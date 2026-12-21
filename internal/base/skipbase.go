@@ -2,6 +2,7 @@ package base
 
 import (
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The skip base lives beside the record (#606): the tree before the first
@@ -20,7 +21,7 @@ func Skipped(l Classifier, root string) error {
 	if _, ok := SkipBase(root); ok {
 		return nil
 	}
-	r, _ := Next(l, Record{}, onDisk(root, vendorOf(l)...), Step{})
+	r, _ := Next(l, Record{}, onDisk(toddignore.VCS, root, vendorOf(l)...), Step{})
 	return covcache.Write(root, skipBaseFile, r)
 }
 

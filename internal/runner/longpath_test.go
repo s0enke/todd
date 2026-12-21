@@ -7,6 +7,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // An entry CopyTree cannot stat stops the copy with that error: here its
@@ -26,7 +28,7 @@ func TestCopyTreeEntryTooLong(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := CopyTree(src, filepath.Join(base, "c"))
+	err := CopyTree(toddignore.VCS, src, filepath.Join(base, "c"))
 
 	if !errors.Is(err, syscall.ENAMETOOLONG) {
 		t.Errorf("got %v, want the path too long", err)

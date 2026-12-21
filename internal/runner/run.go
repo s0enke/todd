@@ -15,6 +15,8 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/toddignore"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 type Config struct {
@@ -169,13 +171,13 @@ type OutcomeCache struct {
 }
 
 // Start starts the cache; nil outside a check.
-func (oc *OutcomeCache) Start(c Config) *outcomes.Check {
+func (oc *OutcomeCache) Start(vcs vcs.VCS, c Config) *outcomes.Check {
 	if oc == nil {
 		return nil
 	}
 	oc.once.Do(func() {
 		oc.fingerprinted(c)
-		oc.c = outcomes.StartWith(c.Cache, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, oc.fingerprint, oc.ran)
+		oc.c = outcomes.StartWith(vcs, c.Cache, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, oc.fingerprint, oc.ran)
 	})
 	return oc.c
 }
@@ -261,7 +263,7 @@ func StoredUnits(l lang.Language, c Config, set map[string]string, units []lang.
 	if c.Confirm {
 		return outcomes.Outcome{}, false
 	}
-	o, ok := c.Outcomes.Start(c).Get(set, UnitsOutcomeCommand(l, c, units))
+	o, ok := c.Outcomes.Start(toddignore.VCS, c).Get(set, UnitsOutcomeCommand(l, c, units))
 	if ok {
 		c.LogLine("stored run", "argv", UnitsCommand(l, c, c.unitsLimit(), units))
 	}
@@ -288,7 +290,7 @@ func UnitsOutcome(l lang.Language, c Config, root string, set map[string]string,
 		return UnitsRun(l, c, root, set, units)
 	})
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
-	c.Outcomes.Start(c).Put(set, UnitsOutcomeCommand(l, c, units), o)
+	c.Outcomes.Start(toddignore.VCS, c).Put(set, UnitsOutcomeCommand(l, c, units), o)
 	return o, problem
 }
 
@@ -304,13 +306,13 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"
 	}
-	shadow, problem := ShadowWith(root, files, VendorOf(l)...)
+	shadow, problem := ShadowWith(toddignore.VCS, root, files, VendorOf(l)...)
 	if problem != "" {
 		return r, cause, results, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, results, stdout, problem := UnitsIn(l, c, root, files, shadow, units)
+	r, cause, results, stdout, problem := UnitsIn(toddignore.VCS, l, c, root, files, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, results, problem
 }
@@ -320,11 +322,11 @@ func UnitsRun(l lang.Language, c Config, root string, files map[string]string, u
 // goes through it (#593). It takes each named unit's stored result for the
 // tree (Q88, #594) and runs only the rest; it stores each result its run
 // reports. A rest that gives zero tests is gone: the stored results decide.
-func UnitsIn(l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
+func UnitsIn(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
 	if c.Outcomes != nil && c.Outcomes.Root != root {
 		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
 	}
-	known, rest := storedResults(c, files, units)
+	known, rest := storedResults(vcs, c, files, units)
 	if len(known) > 0 {
 		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
 		// FirstPass packages have no stored result (#418): they still run.
@@ -334,7 +336,7 @@ func UnitsIn(l lang.Language, c Config, root string, files map[string]string, sh
 	}
 	r, cause, stdout, problem = Tests(l, c, shadow, rest)
 	results = l.UnitResults(stdout)
-	putResults(c, files, results, cause)
+	putResults(vcs, c, files, results, cause)
 	if len(known) == 0 {
 		return r, cause, results, stdout, problem
 	}
@@ -386,7 +388,7 @@ func UnitsMap(l lang.Language, c Config, root string, files map[string]string) (
 // at the test timeout. The map is cached (#145): only the units the
 // changes since the cached map may affect run again.
 func CoverageMap(l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
-	m, _, timedOut, problem = CoverageRun(l, c, root, files, nil, false)
+	m, _, timedOut, problem = CoverageRun(toddignore.VCS, l, c, root, files, nil, false)
 	return m, timedOut, problem
 }
 
@@ -394,14 +396,14 @@ func CoverageMap(l lang.Language, c Config, root string, files map[string]string
 // the same run as the map's stale units, each once (Q91, #548). ran are
 // the units this run gave results for: their pass or fail is the tree's.
 // A run killed at the test timeout is timedOut with a problem.
-func CoverageRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
+func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
 	start := time.Now()
-	shadow, problem := ShadowWith(root, files, VendorOf(l)...)
+	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
 	if problem != "" {
 		return lang.CoverageMap{}, nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	now, err := covcache.Scan(shadow, l)
+	now, err := covcache.Scan(vcs, shadow, l)
 	if err != nil {
 		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
@@ -411,7 +413,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
 	if !all {
-		stale, by, every := covcache.StaleWith(cached, now, shadow, Standing(l, c, root, files), Conversions(l, c, root, files)) // an unseen file through standing lines (#920)
+		stale, by, every := covcache.StaleWith(cached, now, shadow, Standing(vcs, l, c, root, files), Conversions(vcs, l, c, root, files)) // an unseen file through standing lines (#920)
 		all = every
 		only = append(only, stale...)
 		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
@@ -450,7 +452,7 @@ func CoverageRun(l lang.Language, c Config, root string, files map[string]string
 			passed[lang.UnitID{u.Package, u.Test}] = true
 		}
 	}
-	putResults(c, files, passed, "") // a pass is the tree's too (Q98); a failure may be a panic, which a units run tells
+	putResults(vcs, c, files, passed, "") // a pass is the tree's too (Q98); a failure may be a panic, which a units run tells
 	if only != nil {
 		var whole []string // packages re-run whole
 		for _, u := range only {

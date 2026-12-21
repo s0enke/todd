@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // toyFailing is toyTest failing on its assertion.
@@ -29,7 +30,7 @@ func preexisting(t *testing.T) string {
 	if err := covcache.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	base.Of(toy.Toy{}, root) // todd's first check: T0
+	base.Of(toddignore.VCS, toy.Toy{}, root) // todd's first check: T0
 	return root
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The helpers project: other_test.toy's test uses helpers_test.toy's two.
@@ -51,7 +52,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				for f, content := range files {
 					fixture.WriteFile(t, filepath.Join(tree, f), content)
 				}
-				head, err := covcache.Scan(tree, toy.Toy{})
+				head, err := covcache.Scan(toddignore.VCS, tree, toy.Toy{})
 				if err == nil {
 					err = covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
 						Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},

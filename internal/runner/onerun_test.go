@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // echoUnits is toy whose coverage map run prints one unit for each unit it
@@ -68,7 +69,7 @@ func TestCoverageRunRunsGivenUnits(t *testing.T) {
 			}
 			asked = nil
 
-			m, ran, timedOut, problem := CoverageRun(l, c, root, nil, tc.units, tc.every)
+			m, ran, timedOut, problem := CoverageRun(toddignore.VCS, l, c, root, nil, tc.units, tc.every)
 
 			var names []string
 			for _, u := range ran {

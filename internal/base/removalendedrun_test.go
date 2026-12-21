@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A removal of fee's guard: test_fee ran only the guard and runs base
@@ -38,7 +39,7 @@ func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.Cove
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	tree, err := covcache.Scan(root, toy.Toy{})
+	tree, err := covcache.Scan(toddignore.VCS, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func feeEnded(t *testing.T, root string) (covcache.Cache, covcache.Tree) {
 	t.Helper()
 	saved, _ := covcache.Read[covcache.Cache](root, mapFile)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
-	now, err := covcache.Scan(root, toy.Toy{})
+	now, err := covcache.Scan(toddignore.VCS, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestRemovalEndedRunListsTheNewCode(t *testing.T) {
 
 	saved, _ := feeEnded(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 5))\n}\n")
-	edited, err := covcache.Scan(root, toy.Toy{})
+	edited, err := covcache.Scan(toddignore.VCS, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	// The latest map is of the tree at the end: only the units the end
 	// asks for run.
 	end := fixture.Committed(t, map[string]string{"fee.toy": feeRemoved, "fee_test.toy": feeEnd})
-	tree, err := covcache.Scan(end, toy.Toy{})
+	tree, err := covcache.Scan(toddignore.VCS, end, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}

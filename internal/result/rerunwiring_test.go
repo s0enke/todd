@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A run that only a pre-existing failure makes red runs the counted tests of
@@ -33,7 +34,7 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 	if err := covcache.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	base.Of(toy.Toy{}, root) // todd's first check: T0
+	base.Of(toddignore.VCS, toy.Toy{}, root) // todd's first check: T0
 	log := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := config().LogTo(log)
 	c.T0 = true

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A test a green test edit changed after the map (#1315) has no coverage
@@ -39,7 +40,7 @@ func TestLastGreenMapLacksAChangedTest(t *testing.T) {
 	if err := covcache.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	since := base.Of(toy.Toy{}, root)
+	since := base.Of(toddignore.VCS, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
 	_, problem := LastGreenMap(toy.Toy{}, root, since)

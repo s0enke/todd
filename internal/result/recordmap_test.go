@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // With a coverage map beside the record of the last green, that map, not
@@ -55,7 +56,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)
 			fixture.WriteFile(t, filepath.Join(tree, "other_test.toy"), otherFile)
-			scanned, err := covcache.Scan(tree, toy.Toy{})
+			scanned, err := covcache.Scan(toddignore.VCS, tree, toy.Toy{})
 			if err == nil {
 				err = m.save(covcache.Cache{Tree: scanned, Map: units})
 			}

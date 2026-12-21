@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestOldPartsMissByKey through SetBy (#1362): a part stored under #982's
@@ -26,7 +27,7 @@ func TestSetByOldPartsMissByKey(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	n := runtime.GOMAXPROCS(0)
 	for k := range n {
-		c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+		c.Outcomes.Start(toddignore.VCS, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 			argv, _ := tool.Mutation(".", nil)
 			return append(argv, fmt.Sprintf("part %d/%d", k, n))
 		}, nil) // an old part that ran none

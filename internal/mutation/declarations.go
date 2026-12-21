@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // DeclarationMutants are the mutants of dirs, listed whole, that a test
@@ -19,7 +20,7 @@ import (
 // asked first, so only a dir holding a line they reach is listed (#911).
 // No standing answer: none, and nothing listed.
 func DeclarationMutants(l lang.Language, c runner.Config, root string, cov lang.CoverageMap, dirs []string, pkg string, tests []string) ([]lang.Mutant, string) {
-	standing := runner.Standing(l, c, root, nil)
+	standing := runner.Standing(toddignore.VCS, l, c, root, nil)
 	if standing == nil {
 		return nil, ""
 	}

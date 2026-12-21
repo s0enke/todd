@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // TestSetPassOnePathWrapper through SetBy (#1362): the pass-one run line
@@ -101,7 +102,7 @@ func TestSetByPassOneAllStoredUsesWrapper(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+	c.Outcomes.Start(toddignore.VCS, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := l.Mutation(".", []string{"A"})
 		return append(argv, "pass-one helper fp")
 	}, []byte("e e1\nk k1\n"))
@@ -206,7 +207,7 @@ func TestSetByPassOneKeyHasFingerprint(t *testing.T) {
 	l := fingerprintingPassOne{preparingPassOne{base, resolveRun{script: "exit 3"}}, "fp7"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	c.Outcomes.Start(c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
+	c.Outcomes.Start(toddignore.VCS, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := l.Mutation(".", []string{"A"})
 		return append(argv, "pass-one helper fp7")
 	}, []byte("e e1\nk k1\n"))

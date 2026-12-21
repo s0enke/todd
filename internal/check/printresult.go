@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Result prints the test result of the project at dir as JSON on stdout.
@@ -18,7 +19,7 @@ func Result(l lang.Language, c runner.Config, dir string) (problem string) {
 	c = runner.WithRoot(c, dir)
 	if c.Bad != nil {
 		problem = c.Bad.Error()
-	} else if shadow, err := runner.ShadowCopy(dir, runner.VendorOf(l)...); err != nil {
+	} else if shadow, err := runner.ShadowCopy(toddignore.VCS, dir, runner.VendorOf(l)...); err != nil {
 		problem = "todd could not copy the project (" + err.Error() + ")"
 	} else {
 		var r lang.Result

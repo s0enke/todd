@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Of: for a test edit after which the tests are red (after), the tests
@@ -203,7 +204,7 @@ func coveringRuns(file string, content string, problem string, l lang.Language, 
 	}
 	// A declaration's line through the lines standing for it (Q102, #855);
 	// any other line, as before, by the passing tests that ran it.
-	covered, _, err := covcache.CoveringTests(lang.CoverageMap{Units: passing}, lines, runner.Standing(l, c, root, files))
+	covered, _, err := covcache.CoveringTests(lang.CoverageMap{Units: passing}, lines, runner.Standing(toddignore.VCS, l, c, root, files))
 	if err != nil {
 		problem = cmp.Or(problem, "todd could not tell which lines stand for the declarations the touched tests reach ("+err.Error()+")")
 	}
