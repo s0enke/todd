@@ -58,5 +58,8 @@ func judgedTree(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return l
 	}
 	dirs, _ := t.ParseTestPackages(stdout) // a run that fails to start or times out, or a stream that does not parse, has none
+	if len(dirs) == 0 {
+		return l // no testing helper: l as it is, with what wraps it
+	}
 	return t.WithTestPackages(dirs)
 }

@@ -23,10 +23,8 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
-	raw := l.Classify(file)                        // the adapter's own kind, before #629 reclassification
-	l = classified(vcs, l, c, root, file, content) // a testing helper's code is test code (#629)
-	kind := l.Classify(file)
-	if kind == lang.Other {
+	raw := l.Classify(file) // the adapter's own kind, before #629 reclassification
+	if raw == lang.Other {
 		if filepath.Clean(file) == ".toddignore" {
 			return toddignored(vcs, l, root, content)
 		}
@@ -38,18 +36,19 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	if cycle.CodeUnchangedBy(l, root, file, content) {
 		return judge.Allow("code-unchanged")
 	}
-	if kind == lang.Test {
-		// Only a _test.go file (raw Test): nothing outside its package can use
-		// what it adds, so one dir's tests are every use, and an addition no test
-		// names (#1052) or a method the flip analysis proves adds no interface
-		// (#1054) runs nothing. A test package (#629, raw Production reclassified)
-		// is imported from other dirs, so it keeps the judged path.
-		if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(vcs, l, c, root, file, content)) {
-			return judge.Allow("unused-addition")
-		}
-		if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
-			return judge.Allow("test-not-built")
-		}
+	// Only a _test.go file (raw Test): nothing outside its package can use
+	// what it adds, so one dir's tests are every use, and an addition no test
+	// names (#1052) or a method the flip analysis proves adds no interface
+	// (#1054) runs nothing. A test package (#629, raw Production reclassified)
+	// is imported from other dirs, so it keeps the judged path.
+	if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(vcs, l, c, root, file, content)) {
+		return judge.Allow("unused-addition")
+	}
+	if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
+		return judge.Allow("test-not-built")
+	}
+	l = judgedTree(vcs, l, c, root, map[string]string{file: content}) // a testing helper's code is test code (#629), by the judged tree's listing (#1684)
+	if l.Classify(file) == lang.Test {
 		return checkTest(vcs, l, c, root, file, content)
 	}
 	before, problem := result.BeforeOf(vcs, l, c, root, map[string]string{file: content})

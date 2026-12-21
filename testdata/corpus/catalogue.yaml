@@ -246,8 +246,8 @@ helper/take-back-red-test:
   steps:
     - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
     - {kind: edit, does: new test in the helper package calls a missing stub, expect: allow, cause: amber, after: amber/compile-error}
-    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: amber, after: red}
-    - {kind: edit, does: delete the red test, expect: allow, cause: red, after: green, pending: "#1684"} # today deny over-implemented
+    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the red test, expect: allow, cause: red, after: green}
 
 helper/remove-helper-file-and-test:
   intent: one Bash call removes a helper file and its test file, both of the last green, and the helper package keeps its other file; the tree check runs only on a tree that is the last green (Q23), so nothing else changed. It takes the helper file as test code too, so the call loses no test and is kept (#1684)
@@ -261,8 +261,8 @@ helper/make-red-test-pass:
   steps:
     - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
     - {kind: edit, does: new test in the helper package calls a missing stub, expect: allow, cause: amber, after: amber/compile-error}
-    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: amber, after: red}
-    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red, pending: "#1684"} # today allow red
+    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red}
 
 helper/make-red-test-pass-last-green:
   intent: as helper/make-red-test-pass, with the stub in a helper file of the last green (#1684)
@@ -270,14 +270,14 @@ helper/make-red-test-pass-last-green:
   steps:
     - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
     - {kind: edit, does: new test in the helper package of the stub that fails on an assertion, expect: allow, cause: red, after: red}
-    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red, pending: "#1684"} # today allow red
+    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red}
 
 helper/green-first:
   intent: on a clean tree the helper changes while green, then a new test of it passes at once; both are test edits that keep green (#1684)
   languages: [toy]
   steps:
-    - {kind: edit, does: new file in the helper package with a function, expect: allow, cause: refactor, after: green, pending: "#1684"} # today deny untested-change
-    - {kind: edit, does: new test in the helper package of that function, expect: allow, cause: test-added, after: green}
+    - {kind: edit, does: new file in the helper package with a function, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: new test in the helper package of that function, expect: allow, cause: test-redundant, after: green} # its function is test code, which no mutant covers (Q104)
 
 red/case-line-mutant:
   intent: while another test is red, a passing test that catches a mutant on a case line whose body it never runs may change without loss (#331)
