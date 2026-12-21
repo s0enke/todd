@@ -23,6 +23,7 @@ func TestEditCheckTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			seed := "seed() {\n\techo 1\n}\n"
 			root := fixture.Committed(t, map[string]string{

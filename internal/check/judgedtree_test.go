@@ -14,8 +14,18 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// treeListed is testPackaged for judgedTree's test (#1684).
+// treeListed is testPackaged for judgedTree's test (#1684) whose listing
+// reads the tree it runs in: listed is no test package once calc.toy
+// sources a file of it.
 type treeListed struct{ testPackaged }
+
+func (k treeListed) DepsCommand() []string {
+	exit := "0"
+	if k.fail {
+		exit = "1"
+	}
+	return []string{"sh", "-c", `echo deps >> "$1"; grep -q "$2/" calc.toy 2>/dev/null || printf %s "$2"; exit "$3"`, "sh", k.log, k.listed, exit}
+}
 
 // A testing helper's file has the kind the listing of the judged tree gives
 // it (#1684): whichever file the check judges, with or without a stored map
@@ -45,6 +55,7 @@ func TestJudgedTreeListsTheTreeForEveryFile(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS (roborev 2716)
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\t:\n}\n", "fixture/fixture.toy": "seed() {\n\t:\n}\n"})
 			if tc.marked != nil {
@@ -70,5 +81,22 @@ func TestJudgedTreeListsTheTreeForEveryFile(t *testing.T) {
 				t.Errorf("got %v, %d listings; want %v, %d", got, runs, tc.want, tc.runs)
 			}
 		})
+	}
+}
+
+// The listing is of the tree with the edit (roborev 2716): an edit that
+// makes a production file source the helper makes it production, though
+// the tree without the edit lists it as a test package.
+func TestJudgedTreeListsTheTreeWithTheEdit(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\t:\n}\n", "fixture/fixture.toy": "seed() {\n\t:\n}\n"})
+	l := treeListed{testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}}
+
+	got := judgedTree(git.Adapter{}, l, runner.LoadConfig(), root, map[string]string{"calc.toy": ". ./fixture/fixture.toy\nadd() {\n\tseed\n}\n"})
+
+	if kind := got.Classify("fixture/fixture.toy"); kind != lang.Production {
+		t.Errorf("got %v, want production", kind)
 	}
 }
