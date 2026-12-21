@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 )
 
 // AtHead says whether content is the content of path, relative to root, in
@@ -33,4 +35,55 @@ func OffHead(root string) []string {
 		}
 	}
 	return files
+}
+
+// Blobs are the Blobs at rev of names, relative to root (path -> content),
+// from one git cat-file --batch; a name git has no blob of is not in it,
+// nor is one with a newline, which the batch can't ask for. None without
+// rev or git, or when git fails.
+func Blobs(root, rev string, names []string) map[string]string {
+	at := map[string]string{}
+	var in strings.Builder
+	var asked []string
+	for _, n := range names {
+		if rev != "" && !strings.Contains(n, "\n") {
+			asked = append(asked, n)
+			in.WriteString(rev + ":./" + n + "\n")
+		}
+	}
+	cmd := exec.Command("git", "cat-file", "--batch")
+	cmd.Dir = root
+	cmd.Stdin = strings.NewReader(in.String())
+	out, err := cmd.Output()
+	if err != nil {
+		return at // a failed batch: what came may be cut short (roborev 2083)
+	}
+	for n, b := range batchOut(out, asked) {
+		at[n] = b
+	}
+	return at
+}
+
+// batchOut are the blobs of asked in out, git cat-file --batch's output for
+// them in order (path -> content). Where out is cut short, the names it no
+// longer holds are not in it (roborev 2077).
+func batchOut(out []byte, asked []string) map[string]string {
+	at := map[string]string{}
+	for _, n := range asked {
+		var line []byte
+		line, out, _ = bytes.Cut(out, []byte("\n"))
+		f := strings.Fields(string(line)) // "<oid> <type> <size>"; else "<name> missing" or the like
+		if len(f) != 3 {
+			continue
+		}
+		size, err := strconv.Atoi(f[2])
+		if err != nil || size < 0 || len(out) <= size { // "<rev>:./a b missing", or cut short
+			continue
+		}
+		if f[1] == "blob" {
+			at[n] = string(out[:size])
+		}
+		out = out[size+1:] // the content ends with a newline
+	}
+	return at
 }
