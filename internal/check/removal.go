@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -31,6 +32,6 @@ func removal(l lang.Language, m covcache.Cache, file string, old, new []byte, af
 		return after
 	}
 	after.Deletion = true
-	after.RanDeleted = covcache.RanLines(m.Map.Units, file, lines)
+	after.RanDeleted = covermap.RanLines(m.Map.Units, file, lines)
 	return after
 }

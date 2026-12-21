@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -99,7 +99,7 @@ func Unrun(l lang.Language, scope Scope, cov lang.CoverageMap, files map[string]
 	for _, f := range slices.Sorted(maps.Keys(scope.Lines)) {
 		if !slices.Contains(cov.Unseen, f) {
 			stmts, _ := l.StatementLines([]byte(files[f])) // unreadable: it does not build either
-			for _, line := range covcache.Unrun(cov.Units, f, scope.Lines[f], stmts) {
+			for _, line := range covermap.Unrun(cov.Units, f, scope.Lines[f], stmts) {
 				unrun = append(unrun, fmt.Sprintf("%s:%d", f, line))
 			}
 		}

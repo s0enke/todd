@@ -12,6 +12,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -113,7 +114,7 @@ func lostSinceOf(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runner.Co
 	if mutator.none(targets) && len(targets) > 0 {
 		return judge.Denied("todd-error", "no test passes after this edit to detect the mutants of "+strings.Join(slices.Sorted(maps.Keys(sources)), ", ")+", which the deleted tests ran at the last green (#1028)")
 	}
-	ran := covcache.RanBy(cov.Units, pkg, tests)
+	ran := covermap.RanBy(cov.Units, pkg, tests)
 	after := maps.Clone(sources)
 	maps.Copy(after, edited)
 	missed, problem := mutator.passOne(targets, l, c, root, after, func(m lang.Mutant) bool {
@@ -246,7 +247,7 @@ func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, s
 		if !ok {
 			return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green, to confirm it there (#1028)"
 		}
-		units[back] = covcache.Covering(m.Map.Units, mutation.AtStatement(l, old, back))
+		units[back] = covermap.Covering(m.Map.Units, mutation.AtStatement(l, old, back))
 		if len(units[back]) == 0 { // no kept unit ran it: not detected; no units would run all (roborev 651)
 			continue
 		}
@@ -436,7 +437,7 @@ func LastGreenMap(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) (
 		if !ok {
 			return lang.CoverageMap{}, f + " has changed by more than deletions since the last green"
 		}
-		cov = covcache.Kept(cov, filepath.ToSlash(f), kept)
+		cov = covermap.Kept(cov, filepath.ToSlash(f), kept)
 	}
 	return cov, ""
 }

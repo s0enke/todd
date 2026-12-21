@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -34,7 +34,7 @@ func TestRunMutantLogsTiers(t *testing.T) {
 		k := tiered{log: filepath.Join(t.TempDir(), "runs.log")}
 		cfg := runner.ConfigFrom(nil)
 		cfg.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-		p := covcache.PlanAgainst(c.units, lang.UnitID{})
+		p := covermap.PlanAgainst(c.units, lang.UnitID{})
 
 		runMutant(git.Adapter{}, k, cfg, root, files, m, p, p)
 

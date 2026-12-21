@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
@@ -42,7 +42,7 @@ func declarationsIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		at := mutation.AtStatement(l, src, m)
 		lines[i] = lang.Line{File: filepath.Clean(at.File), Line: at.Line}
 	}
-	covering, _, err := covcache.CoveringTests(after, lines, runner.Standing(vcs, l, c, root, files))
+	covering, _, err := covermap.CoveringTests(after, lines, runner.Standing(vcs, l, c, root, files))
 	var answer string
 	if err != nil {
 		answer = "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"

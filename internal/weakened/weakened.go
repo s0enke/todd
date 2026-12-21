@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -128,7 +128,7 @@ func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, ch
 			pkg = p
 		}
 	}
-	for _, name := range covcache.Reaching(before.Units, pkg, file, helpers) {
+	for _, name := range covermap.Reaching(before.Units, pkg, file, helpers) {
 		if !slices.Contains(changed, name) {
 			changed = append(changed, name)
 		}
@@ -153,7 +153,7 @@ func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, ch
 // caught before the edit (candidates).
 func candidateMutants(vcs vcs.VCS, l lang.Language, root string, before lang.CoverageMap, file string, content string, pkg string, touched []string, problem string, c runner.Config, units []lang.Unit) (string, []lang.Mutant) {
 	targets, _ := testedit.RanTargets(l, root, before, file, content)
-	ran := covcache.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
+	ran := covermap.RanBy(before.Units, pkg, touched) // the code under inspection (#493)
 	var mutants []lang.Mutant
 	var dirs []string
 	for dir, t := range targets {
@@ -206,7 +206,7 @@ func coveringRuns(vcs vcs.VCS, file string, content string, problem string, l la
 	}
 	// A declaration's line through the lines standing for it (Q102, #855);
 	// any other line, as before, by the passing tests that ran it.
-	covered, _, err := covcache.CoveringTests(lang.CoverageMap{Units: passing}, lines, runner.Standing(vcs, l, c, root, files))
+	covered, _, err := covermap.CoveringTests(lang.CoverageMap{Units: passing}, lines, runner.Standing(vcs, l, c, root, files))
 	if err != nil {
 		problem = cmp.Or(problem, "todd could not tell which lines stand for the declarations the touched tests reach ("+err.Error()+")")
 	}

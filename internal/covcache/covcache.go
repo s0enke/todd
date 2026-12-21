@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
@@ -303,7 +304,7 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		}
 	}
 	lines := unseenLines(c, now, root)
-	covering, _, err := CoveringTests(c.Map, lines, standing)
+	covering, _, err := covermap.CoveringTests(c.Map, lines, standing)
 	if err != nil {
 		return nil, nil, nil, true
 	}
@@ -393,9 +394,9 @@ func typeUsers(c Cache, now Tree, types map[string][]lang.Line, standing func([]
 		}
 		return nil, nil
 	}
-	x := indexOf(m.Units)
+	x := covermap.IndexOf(m.Units)
 	for _, l := range at {
-		converts = append(converts, x.covering(l.File, l.Line)...)
+		converts = append(converts, x.Covering(l.File, l.Line)...)
 	}
 	return uses, converts
 }
@@ -427,13 +428,13 @@ func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (
 	if err != nil {
 		return nil, err
 	}
-	x := indexOf(m.Units)
+	x := covermap.IndexOf(m.Units)
 	var units []lang.Unit
 	for _, l := range lines {
 		for _, s := range stands[l].Lines {
-			units = append(units, x.covering(s.File, s.Line)...)
+			units = append(units, x.Covering(s.File, s.Line)...)
 		}
-		units = append(units, x.called(stands[l].Tests)...)
+		units = append(units, x.Called(stands[l].Tests)...)
 	}
 	return units, nil
 }
@@ -491,7 +492,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		switch {
 		case inNow && slices.Contains(c.Map.Unseen, p): // StaleThrough re-runs the units covering its lines (#920)
 		case !ok && !ok2:
-			pkg, found := PackageOf(c.Map.Packages, p)
+			pkg, found := covermap.PackageOf(c.Map.Packages, p)
 			if !found {
 				return nil, nil, nil, nil, nil, nil, true
 			}
@@ -585,7 +586,7 @@ func skeletonChanged(c Cache, p string, now Tree, is lang.Shape, dirs map[string
 	dirs[path.Dir(p)] = true
 	for _, class := range is.Classes { // a test that only reads its constant ran no line (#286)
 		for q, tf := range now.Tests {
-			if pkg, found := PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
+			if pkg, found := covermap.PackageOf(c.Map.Packages, q); found && slices.Contains(tf.Names, class) {
 				whole[pkg] = true
 			}
 		}
@@ -647,14 +648,14 @@ func imported(files map[string]TestFile, p string) map[string]bool {
 func Gone(c Cache, now Tree) []lang.Unit {
 	has := map[lang.UnitID]bool{}
 	for p, f := range now.Tests {
-		pkg, _ := PackageOf(c.Map.Packages, p)
+		pkg, _ := covermap.PackageOf(c.Map.Packages, p)
 		for name := range f.Tests {
 			has[lang.UnitID{pkg, name}] = true
 		}
 	}
 	var gone []lang.Unit
 	for p, f := range c.Tree.Tests {
-		pkg, _ := PackageOf(c.Map.Packages, p)
+		pkg, _ := covermap.PackageOf(c.Map.Packages, p)
 		for name := range f.Tests {
 			if !has[lang.UnitID{pkg, name}] {
 				gone = append(gone, lang.Unit{Package: pkg, Test: name})
@@ -805,23 +806,6 @@ func outsideWhole(units []lang.Unit) []lang.Unit {
 // set is s sorted, without repeats.
 func set(s []string) []string {
 	return slices.Compact(slices.Sorted(slices.Values(s)))
-}
-
-// PackageOf is the package that is file (a PHP test class, #286) or whose
-// dir (in pkgs: package -> dir) holds file, or the nearest dir above it.
-func PackageOf(pkgs map[string]string, file string) (string, bool) {
-	byDir := map[string]string{}
-	for pkg, dir := range pkgs {
-		byDir[dir] = pkg
-	}
-	for dir := file; ; dir = path.Dir(dir) {
-		if pkg, ok := byDir[dir]; ok {
-			return pkg, true
-		}
-		if dir == "." {
-			return "", false
-		}
-	}
 }
 
 // ranAny says whether a block of ran lies in one of funcs.

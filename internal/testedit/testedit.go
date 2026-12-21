@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -36,7 +37,7 @@ func OnlyAdds(l lang.Language, old, new []byte) (bool, error) {
 // or ran a helper that does, in the test files of file's dir before the
 // edit. whole: something that runs before every test names one.
 func Reached(l lang.Language, units []lang.Unit, pkg, root, file string, e lang.TestFileEdit) (tests []string, whole bool) {
-	tests = covcache.Reaching(units, pkg, file, e.Helpers)
+	tests = covermap.Reaching(units, pkg, file, e.Helpers)
 	if len(e.Decls) == 0 {
 		return tests, false
 	}
@@ -56,7 +57,7 @@ func Reached(l lang.Language, units []lang.Unit, pkg, root, file string, e lang.
 	}
 	tests = append(tests, named...)
 	for f, lines := range helpers {
-		tests = append(tests, covcache.Reaching(units, pkg, f, lines)...)
+		tests = append(tests, covermap.Reaching(units, pkg, f, lines)...)
 	}
 	return tests, false
 }
@@ -249,7 +250,7 @@ func RanTargetsOf(l lang.Language, root string, cov lang.CoverageMap, pkg string
 // content), of which cov's lines are (#1579).
 func RanTargetsIn(l lang.Language, root string, cov lang.CoverageMap, pkg string, tests []string, edited map[string]string) (map[string]cycle.Target, map[string]string) {
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
-	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
+	for f, lines := range covermap.RanBy(cov.Units, pkg, tests) {
 		if l.Classify(f) != lang.Production {
 			continue // a test file the tests ran (#224): mutation mutates production code only
 		}

@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -13,7 +13,7 @@ import (
 // FullPlans plan each of mutants against cov's covering tests of its
 // statement's line, through the lines standing for it (Q102, #920), with
 // no killer's hint: the units that would meet it.
-func FullPlans(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]covcache.Plan, string) {
+func FullPlans(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]covermap.Plan, string) {
 	_, fulls, _, problem := plansOf(vcs, l, c, root, files, mutants, func(int) lang.CoverageMap { return cov }, nil)
 	return fulls, problem
 }
@@ -23,7 +23,7 @@ func FullPlans(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 // dropped: nothing uses its line, so it neither runs nor survives. A
 // mutant's file is read from files, or under root when the edit did not
 // change it, as applied reads it (#1094).
-func plansOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap, killers map[string]lang.UnitID) (plans, fulls []covcache.Plan, dropped []bool, problem string) {
+func plansOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap, killers map[string]lang.UnitID) (plans, fulls []covermap.Plan, dropped []bool, problem string) {
 	ats := make([]lang.Mutant, len(mutants))
 	lines := make([]lang.Line, len(mutants))
 	for i, m := range mutants {
@@ -36,14 +36,14 @@ func plansOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files m
 		lines[i] = lang.Line{File: ats[i].File, Line: ats[i].Line}
 	}
 	standing := askedOnce(runner.Standing(vcs, l, c, root, files), lines)
-	plans, fulls, dropped = make([]covcache.Plan, len(mutants)), make([]covcache.Plan, len(mutants)), make([]bool, len(mutants))
+	plans, fulls, dropped = make([]covermap.Plan, len(mutants)), make([]covermap.Plan, len(mutants)), make([]bool, len(mutants))
 	for i, m := range mutants {
-		covering, ignored, err := covcache.CoveringTests(covOf(i), lines[i:i+1], standing)
+		covering, ignored, err := covermap.CoveringTests(covOf(i), lines[i:i+1], standing)
 		if err != nil {
 			return nil, nil, nil, "todd could not tell which lines stand for " + m.File + " (" + err.Error() + ")"
 		}
 		dropped[i] = ignored[lines[i]]
-		plans[i], fulls[i] = covcache.PlanAgainst(covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covering[lines[i]], lang.UnitID{})
+		plans[i], fulls[i] = covermap.PlanAgainst(covering[lines[i]], killers[m.ID]), covermap.PlanAgainst(covering[lines[i]], lang.UnitID{})
 	}
 	return plans, fulls, dropped, ""
 }

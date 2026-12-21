@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -18,7 +19,7 @@ func TestCoveringTestsUnseenOwnAndStanding(t *testing.T) {
 		return map[lang.Line]lang.Stand{line: {Lines: []lang.Line{{File: "p.go", Line: 10}}}}, nil
 	}
 
-	covering, _, err := CoveringTests(cov, []lang.Line{line}, standing)
+	covering, _, err := covermap.CoveringTests(cov, []lang.Line{line}, standing)
 
 	tests := func(us []lang.Unit) []string {
 		var names []string

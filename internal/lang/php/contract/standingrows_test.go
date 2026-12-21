@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/php"
@@ -64,7 +64,7 @@ func TestStandingCoversProviderLines(t *testing.T) {
 	c := runner.Config{Exec: runner.Exec{ExecPrefix: "ln -s /opt/todd-php/vendor vendor &&"}, TestTimeout: time.Minute}
 	line := lang.Line{File: "src/Calc.php", Line: 18}
 
-	covering, _, err := covcache.CoveringTests(cov, []lang.Line{line}, runner.Standing(git.Adapter{}, php.PHP{}, c, dir, nil))
+	covering, _, err := covermap.CoveringTests(cov, []lang.Line{line}, runner.Standing(git.Adapter{}, php.PHP{}, c, dir, nil))
 
 	var names []lang.Unit
 	for _, u := range covering[line] {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -33,7 +34,7 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
-		if covcache.Green(m) { // a problem comes with an empty map: not green
+		if covermap.Green(m) { // a problem comes with an empty map: not green
 			return judge.State{Result: lang.Green}, ""
 		}
 	}

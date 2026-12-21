@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -64,7 +64,7 @@ func TestRunMutantRunsSlowPackagesLast(t *testing.T) {
 		{"all slow: one run", []lang.Unit{unit("slow", "test_slow", 40*time.Second)}, []string{"units+test_slow"}, true},
 	} {
 		k := tiered{log: filepath.Join(t.TempDir(), "runs.log")}
-		p := covcache.PlanAgainst(c.units, lang.UnitID{})
+		p := covermap.PlanAgainst(c.units, lang.UnitID{})
 
 		survived, _, problem := runMutant(git.Adapter{}, k, runner.ConfigFrom(nil), root, files, m, p, p)
 

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -175,7 +175,7 @@ func (s Selection) passing(u lang.Unit) (string, bool) {
 // production files, or a line outside every function there, which funcs
 // may read.
 func (s Selection) ranFuncs(u lang.Unit, pkg string, funcs []string) bool {
-	for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+	for f, lines := range covermap.RanBy([]lang.Unit{u}, u.Package, nil) {
 		if filepath.Dir(f) != pkg || s.l.Classify(f) != lang.Production {
 			continue
 		}

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -50,9 +50,9 @@ func TestRunMutantAfterPassingKiller(t *testing.T) {
 		{name: "another covering unit fails", cov: lang.CoverageMap{Units: []lang.Unit{killer, other}}},
 		{name: "unseen file: only the covering units run", cov: lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"calc.toy"}}, survived: true},
 	} {
-		p := covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{killer.Package, killer.Test})
+		p := covermap.PlanAgainst(covermap.Covering(c.cov.Units, m), lang.UnitID{killer.Package, killer.Test})
 
-		survived, _, problem := runMutant(git.Adapter{}, namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covcache.PlanAgainst(covcache.Covering(c.cov.Units, m), lang.UnitID{}))
+		survived, _, problem := runMutant(git.Adapter{}, namedUnits{}, runner.ConfigFrom(nil), root, files, m, p, covermap.PlanAgainst(covermap.Covering(c.cov.Units, m), lang.UnitID{}))
 
 		if survived != c.survived || problem != "" {
 			t.Errorf("%s: survived %v, problem %q; want %v", c.name, survived, problem, c.survived)

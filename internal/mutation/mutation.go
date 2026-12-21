@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -1029,7 +1030,7 @@ func detectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 
 // detectedPlanned is detectedIn with each mutant's full plan: the units
 // that met it, the killer's hint aside (#920).
-func detectedPlanned(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, []covcache.Plan, string) {
+func detectedPlanned(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, covOf func(int) lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, []covermap.Plan, string) {
 	c.FirstFailure = true                 // a mutant's run only asks whether any test fails (Q80)
 	killers := covcache.LoadKillers(root) // the unit that last detected each mutant (#230, Q68)
 	// before the runs: parses are not safe for parallel use; fulls without
@@ -1114,7 +1115,7 @@ func storedTiers(vcs vcs.VCS, l lang.Language, c runner.Config, set map[string]s
 // runMutant runs mutant m on files as plan p says; full is p without the
 // hint. It says whether m survived and the unit that detected it, where
 // one can be told.
-func runMutant(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, m lang.Mutant, p, full covcache.Plan) (survived bool, detector lang.UnitID, problem string) {
+func runMutant(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, m lang.Mutant, p, full covermap.Plan) (survived bool, detector lang.UnitID, problem string) {
 	mutated, problem := applied(root, files, m)
 	if problem != "" {
 		return false, lang.UnitID{}, problem
@@ -1123,11 +1124,11 @@ func runMutant(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	set[filepath.Clean(m.File)] = mutated
 	if p.Alone != nil {
 		if o, ok := storedTiers(vcs, l, c, set, full.Rest); ok { // all its units, stored before the hint
-			return o.Result == lang.Green, covcache.FirstFailed(full.Among, o.Units), ""
+			return o.Result == lang.Green, covermap.FirstFailed(full.Among, o.Units), ""
 		}
 		o, problem := runner.UnitsOutcome(vcs, l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
 		if Detected(o.Result, o.Cause) { // a problem leaves no result
-			return false, covcache.FirstFailed(p.Alone, o.Units), problem
+			return false, covermap.FirstFailed(p.Alone, o.Units), problem
 		}
 	}
 	// The units of packages under 30 s run first; a slower package's run
@@ -1137,12 +1138,12 @@ func runMutant(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 		detected := Detected(o.Result, o.Cause)
 		c.LogLine("pass 2 tiers", "file", m.File, "line", m.Line, "id", m.ID, "fast", len(fast), "slow", len(slow), "slow ran", !detected)
 		if detected {
-			return false, covcache.FirstFailed(p.Among, o.Units), problem
+			return false, covermap.FirstFailed(p.Among, o.Units), problem
 		}
 		p.Rest = slow
 	}
 	o, problem := runner.UnitsOutcome(vcs, l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
-	return !Detected(o.Result, o.Cause), covcache.FirstFailed(p.Among, o.Units), problem
+	return !Detected(o.Result, o.Cause), covermap.FirstFailed(p.Among, o.Units), problem
 }
 
 // tiers splits units into those of packages whose units take under 30 s by

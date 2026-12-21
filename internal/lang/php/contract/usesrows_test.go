@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/php"
@@ -74,7 +74,7 @@ func TestStandingCoversDeclarations(t *testing.T) {
 	// The shadow copy leaves vendor out for the exec prefix to mount.
 	c := runner.Config{Exec: runner.Exec{ExecPrefix: "ln -s /opt/todd-php/vendor vendor &&"}, TestTimeout: time.Minute}
 
-	covering, ignored, err := covcache.CoveringTests(cov, []lang.Line{calcLine(6), calcLine(7), calcLine(8), calcLine(9), calcLine(10), calcLine(11)},
+	covering, ignored, err := covermap.CoveringTests(cov, []lang.Line{calcLine(6), calcLine(7), calcLine(8), calcLine(9), calcLine(10), calcLine(11)},
 		runner.Standing(git.Adapter{}, php.PHP{}, c, dir, nil))
 
 	names := map[lang.Line][]string{}

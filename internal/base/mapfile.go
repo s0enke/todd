@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -132,7 +133,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain}
 	for f, tf := range now.Tests {
-		pkg, _ := covcache.PackageOf(cov.Packages, f)
+		pkg, _ := covermap.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {
 			if fresh[lang.UnitID{pkg, name}] {
 				was := tree.Tests[f]

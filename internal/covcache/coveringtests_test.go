@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -24,7 +25,7 @@ func TestCoveringTests(t *testing.T) {
 		return map[lang.Line]lang.Stand{decl: {Lines: []lang.Line{{File: "p.go", Line: 20}, {File: "p.go", Line: 21}}}, untestedUse: {Lines: []lang.Line{{File: "p.go", Line: 40}}}, unused: {}}, nil
 	}
 
-	got, ignored, err := CoveringTests(cov, []lang.Line{own, decl, untestedUse, unused, executable}, standing)
+	got, ignored, err := covermap.CoveringTests(cov, []lang.Line{own, decl, untestedUse, unused, executable}, standing)
 
 	tests := map[lang.Line][]string{}
 	for l, units := range got {
@@ -50,7 +51,7 @@ func TestCoveringTestsWithoutAnswer(t *testing.T) {
 	cov := lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "TestOwn", Ran: []lang.Block{{File: "p.go", From: 10, To: 10}}}}}
 	decl := lang.Line{File: "p.go", Line: 3}
 
-	got, ignored, err := CoveringTests(cov, []lang.Line{decl}, nil)
+	got, ignored, err := covermap.CoveringTests(cov, []lang.Line{decl}, nil)
 
 	if err != nil || len(got[decl]) != 0 || len(ignored) != 0 {
 		t.Errorf("got %v, ignored %v (%v), want no units and none ignored", got, ignored, err)

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -39,7 +39,7 @@ func UnrunThrough(l lang.Language, scope Scope, cov lang.CoverageMap, files map[
 			}
 		}
 	}
-	covering, _, err := covcache.CoveringTests(cov, lines, standing)
+	covering, _, err := covermap.CoveringTests(cov, lines, standing)
 	if err != nil {
 		return nil, "todd could not tell what the changed declarations stand for (" + err.Error() + ")"
 	}
