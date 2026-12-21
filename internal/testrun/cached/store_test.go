@@ -12,18 +12,18 @@ import (
 // The contract of a map store: the one in files and the one in memory
 // answer alike, so a unit test on the fake says what Files does.
 func TestMapStoresAnswerAlike(t *testing.T) {
-	of := func(test string, files map[string]string) covermap.Cache {
-		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
-	}
 	for name, s := range map[string]testrun.KeptMaps{"files": Files{}, "memory": &testruntest.KeptMaps{}} {
 		t.Run(name, func(t *testing.T) {
-			newFunction(t, s, of)
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			newFunction(t, s)
 		})
 	}
 }
 
-func newFunction(t *testing.T, s testrun.KeptMaps, of func(test string, files map[string]string) covermap.Cache) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+func newFunction(t *testing.T, s testrun.KeptMaps) {
+	of := func(test string, files map[string]string) covermap.Cache {
+		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
+	}
 	root := t.TempDir()
 	nearest := func(root string, files map[string]string) string {
 		c, ok := s.Nearest(root, covermap.Tree{Files: files})
