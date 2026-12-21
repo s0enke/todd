@@ -7,7 +7,6 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -22,10 +21,10 @@ type Bash struct {
 	Log     []byte        // the write route's check log
 }
 
-// JudgeBash judges Bash call id of the project in language l, from its
-// snapshot in store s, with config cfg. A call that changed code writes
-// one metrics line.
-func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, s git.Store, id string) Bash {
+// JudgeBash judges Bash call id of the project at root in language l,
+// from its snapshot in store s behind the VCS port, with config cfg. A
+// call that changed code writes one metrics line.
+func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs.Store, id string) Bash {
 	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)
@@ -36,14 +35,14 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, s git.Store, id st
 		return Bash{}
 	}
 	var last bracket.Green // none: no last green yet
-	if r, ok := base.Load(s.Root); ok {
+	if r, ok := base.Load(root); ok {
 		last = r
 	}
 	b := Bash{Route: "tree"}
 	checked := false // the tree check ran: the tree was green before
 	tree := func(before, after string) (cause, reason string, err error) {
 		checked = true
-		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(v, l, cfg, s.Root, base, after) })
+		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(v, l, cfg, root, base, after) })
 		cause, reason, err = treeVerdict(b.Verdict)
 		return cause, reason, errors.Join(baseErr, err)
 	}
@@ -56,14 +55,14 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, s git.Store, id st
 		}
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
-		b.Verdict = BashWrite(v, l, cfg.LogTo(logFile.Name()), s, c)
+		b.Verdict = BashWrite(v, l, cfg.LogTo(logFile.Name()), root, s, c)
 		if b.Verdict.Verdict != "allow" {
 			return b.Verdict.Cause + ": " + ch.Path + " put back: " + b.Verdict.Reason
 		}
 		b.Log, _ = os.ReadFile(logFile.Name())
 		return ""
 	}
-	b.Reason = bracket.JudgeCall(v, c, last, s.Root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
+	b.Reason = bracket.JudgeCall(v, c, last, root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
 	putBack := b.Reason != ""
 	if putBack {
 		b.Reason = putBackReason(b.Reason, s.PutBack(c))

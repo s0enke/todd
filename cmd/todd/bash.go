@@ -74,21 +74,22 @@ func bashPost(vcs vcs.VCS, id, cwd string) bashAnswer {
 	if !ok {
 		return bashAnswer{}
 	}
-	return judgeBash(vcs, s, language, runner.LoadConfig(), id, err)
+	return judgeBash(vcs, s.Root, s, language, runner.LoadConfig(), id, err)
 }
 
-// judgeBash is bashPost on store s of a project in language, with config
-// cfg; err says s has no place. check.JudgeBash judges the call (#1545).
-func judgeBash(vcs vcs.VCS, s git.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
+// judgeBash is bashPost on store s of the project at root in language,
+// with config cfg; err says s has no place. check.JudgeBash judges the
+// call (#1545).
+func judgeBash(vcs vcs.VCS, root string, s vcs.Store, language lang.Language, cfg runner.Config, id string, err error) bashAnswer {
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
-	b := check.JudgeBash(vcs, language, cfg, s, id)
+	b := check.JudgeBash(vcs, language, cfg, root, s, id)
 	switch {
 	case b.Reason != "":
 		return bashAnswer{reason: b.Reason}
 	case b.Route == "write": // the check's metrics lines go to the user too, as an Edit's do
-		return bashAnswer{context: allowHint(b.Verdict, b.Log, s.Root), log: string(b.Log)}
+		return bashAnswer{context: allowHint(b.Verdict, b.Log, root), log: string(b.Log)}
 	case b.Verdict.Cause != "": // the tree check kept it
 		return bashAnswer{context: "todd judged this Bash change: kept, " + b.Verdict.Cause}
 	}

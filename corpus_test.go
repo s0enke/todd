@@ -304,7 +304,7 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 		write(t, filepath.Join(dir, c.File), made[c.File])
 	}
 
-	got := check.JudgeBash(gitAdapter, l, runner.LoadConfig(), s, "step")
+	got := check.JudgeBash(gitAdapter, l, runner.LoadConfig(), s.Root, s, "step")
 	verdict := "allow"
 	if got.Reason != "" {
 		verdict = "deny"
