@@ -74,7 +74,7 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 // build.
 func removalStep(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
 	selOf := passingSelectionOf(l, c, root, after)
-	v := lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov)} })
+	v := lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov), vcs: vcs} })
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
@@ -203,7 +203,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// #1604); pass two reads the same map. With none, every test of its
 	// package, and the selection line says why.
 	now, problem := runner.UnitsMap(vcs, l, c, root, map[string]string{file: content})
-	chosen := selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem})}
+	chosen := selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem}), vcs: vcs}
 	// A production edit (#1579): only the test files changed since.
 	v := judge.Allow("refactor")
 	if l.Classify(file) == lang.Test {
@@ -288,7 +288,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
 		selOf := passingSelectionOf(l, c, root, after)
-		return lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov)} })
+		return lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov), vcs: vcs} })
 	case judge.OwnTestsAtLastGreen:
 		// The cycle's own tests face the gates below once each fails
 		// before the edit and at the last green (#1403).

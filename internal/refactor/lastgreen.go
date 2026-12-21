@@ -363,7 +363,10 @@ func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]
 }
 
 // selectionRun runs pass one by s's choice of tests (#1362).
-type selectionRun struct{ s mutation.Selection }
+type selectionRun struct {
+	s   mutation.Selection
+	vcs vcs.VCS
+}
 
 func (r selectionRun) none(map[string]cycle.Target) bool {
 	return r.s.PassesNone()
