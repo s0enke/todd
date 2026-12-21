@@ -19,7 +19,7 @@ func TestRedoBringsBackTheCallsChanges(t *testing.T) {
 	if err := os.Chmod(dir+"/added.go", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}

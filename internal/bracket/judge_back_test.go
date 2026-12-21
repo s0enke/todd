@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 )
 
@@ -20,7 +21,7 @@ func TestJudgeTreeKeepsACallBackAtTheLastGreen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := JudgeTree(git.Adapter{}, onGreen, last, root, isGo, tree(map[string]string{"a_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, onGreen, last, root, fixture.IsGo, tree(map[string]string{"a_test.go": "red"}), check.check)
 
 	if got != "" || len(check.calls) != 0 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want it kept and none", got, len(check.calls))
@@ -37,7 +38,7 @@ func TestJudgeTreePutsBackACallShortOfTheLastGreen(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := JudgeTree(git.Adapter{}, onGreen, last, root, isGo, tree(map[string]string{"a.go": "red", "a_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, onGreen, last, root, fixture.IsGo, tree(map[string]string{"a.go": "red", "a_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 0 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want a put-back and none", got, len(check.calls))

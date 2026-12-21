@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -21,7 +22,7 @@ func TestJudgeTreePutsBackADeletionStillOnDisk(t *testing.T) {
 	}
 	check := &treeCheck{}
 
-	got := JudgeTree(git.Adapter{}, hides, last, root, isGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red"}), check.check)
+	got := JudgeTree(git.Adapter{}, hides, last, root, fixture.IsGo, tree(map[string]string{"a_test.go": "green", "b_test.go": "red"}), check.check)
 
 	if cause(got) != "bash-put-back" {
 		t.Errorf("JudgeTree = %q, want a put-back: b_test.go is still on disk", got)

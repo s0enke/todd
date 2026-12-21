@@ -24,7 +24,7 @@ func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 		if err := s.Snapshot("call-1"); err != nil {
 			t.Fatal(err)
 		}
-		c, err := s.Compare("call-1", isGo)
+		c, err := s.Compare("call-1", fixture.IsGo)
 		if err != nil {
 			t.Fatal(err)
 		}

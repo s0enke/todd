@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -20,7 +21,7 @@ func TestJudgeTreePutsBackAnEmptyFileTheLastGreenLacks(t *testing.T) {
 	}
 	check := &treeCheck{cause: "over-implemented", reason: "x.go is untested"}
 
-	got := JudgeTree(git.Adapter{}, adds, last, root, isGo, tree(map[string]string{"a_test.go": "green"}), check.check)
+	got := JudgeTree(git.Adapter{}, adds, last, root, fixture.IsGo, tree(map[string]string{"a_test.go": "green"}), check.check)
 
 	if cause(got) != "bash-put-back" || len(check.calls) != 1 {
 		t.Errorf("JudgeTree = %q after %d tree checks, want the check's put-back: x.go is new since the last green", got, len(check.calls))

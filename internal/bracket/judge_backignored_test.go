@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -24,7 +25,7 @@ func TestJudgeTreePutsBackACallToAFileTheLastGreenLacks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := JudgeTree(git.Adapter{}, hidden, last, root, isGo, tree(map[string]string{"research/x.go": "old"}), check.check)
+	got := JudgeTree(git.Adapter{}, hidden, last, root, fixture.IsGo, tree(map[string]string{"research/x.go": "old"}), check.check)
 
 	if cause(got) != "bash-put-back" {
 		t.Errorf("JudgeTree = %q, want a put-back: the last green has no research/x.go", got)

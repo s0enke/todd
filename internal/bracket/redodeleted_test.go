@@ -18,7 +18,7 @@ func TestRedoOfADeletedPathFails(t *testing.T) {
 	if err := os.Remove(dir + "/a.go"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Compare("call-1", isGo)
+	c, err := s.Compare("call-1", fixture.IsGo)
 	if err != nil {
 		t.Fatal(err)
 	}
