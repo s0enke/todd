@@ -10,8 +10,10 @@
 // It lives in the passone package, not under research/, because it calls the
 // unexported switchFile and mutantOverlay: the owning tool answers, no
 // hand-copy of the planner's rules (repo rule). The //go:build census tag keeps
-// it out of `go test ./...` and out of the self-guard's build; it compiles only
-// under -tags census. See research/passone-planner-census/README.md to run it.
+// it out of `go test ./...` where the tag is not set, and out of the
+// self-guard's build; it compiles only under -tags census. The refactor service
+// sets the tag (#1683), so a go test ./... there runs it. See
+// research/passone-planner-census/README.md to run it.
 package main
 
 import (

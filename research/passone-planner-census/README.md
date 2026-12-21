@@ -15,7 +15,9 @@ so the "after" run is the same code as the "before".
 It calls the unexported `switchFile` and `mutantOverlay`, so it lives in the
 `passone` package: the owning tool answers, with no hand-copy of the planner's
 rules (repo rule in CLAUDE.md). The build tag keeps it out of `go test ./...`
-and out of the self-guard's build; it compiles only under `-tags census`.
+where the tag is not set, and out of the self-guard's build; it compiles only
+under `-tags census`. The refactor service sets the tag (#1683), so a
+`go test ./...` there runs the census.
 
 ## How to run it (go service)
 
