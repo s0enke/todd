@@ -6,7 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/testrun/fake"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The contract of a map store: the one in files and the one in memory
@@ -15,7 +15,7 @@ func TestMapStoresAnswerAlike(t *testing.T) {
 	of := func(test string, files map[string]string) covermap.Cache {
 		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
 	}
-	for name, s := range map[string]testrun.KeptMaps{"files": Files{}, "memory": &fake.KeptMaps{}} {
+	for name, s := range map[string]testrun.KeptMaps{"files": Files{}, "memory": &testruntest.KeptMaps{}} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()

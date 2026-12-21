@@ -5,7 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/testrun/fake"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // Map asks the port it is handed and nothing else: with the in-memory
@@ -31,7 +31,7 @@ func TestMapAsksThePortItIsHanded(t *testing.T) {
 		"kept for another root: none for ours": {},
 	} {
 		t.Run(name, func(t *testing.T) {
-			kept := &fake.KeptMaps{}
+			kept := &testruntest.KeptMaps{}
 			_ = kept.SaveHead("/another", of("TestOther", "a1"))
 			if tc.last != nil {
 				_ = kept.SaveLastGreen(root, *tc.last)

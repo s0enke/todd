@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/testrun/fake"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // Integration, with the map store in files: a second adapter on the same
@@ -12,7 +12,7 @@ import (
 func TestMapsKeepsItsMapsInFiles(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	q := testrun.MapQ{Tree: testrun.Tree{Root: t.TempDir()}}
-	over := func(inner *fake.Maps) Maps {
+	over := func(inner *testruntest.Maps) Maps {
 		return Maps{
 			Inner: inner,
 			Kept:  Files{},
@@ -20,11 +20,11 @@ func TestMapsKeepsItsMapsInFiles(t *testing.T) {
 			Log:   func(string, ...any) {},
 		}
 	}
-	first := &fake.Maps{A: testrun.MapA{Map: both, Ran: both.Units}}
+	first := &testruntest.Maps{A: testrun.MapA{Map: both, Ran: both.Units}}
 	if a := over(first).Map(q); a.Problem != "" || len(first.Asked) != 1 {
 		t.Fatalf("problem = %q, asked = %v", a.Problem, first.Asked)
 	}
-	second := &fake.Maps{}
+	second := &testruntest.Maps{}
 	if a := over(second).Map(q); len(a.Map.Units) != 2 || len(second.Asked) != 0 {
 		t.Errorf("answer = %+v, asked = %v, want the kept map and no question", a, second.Asked)
 	}

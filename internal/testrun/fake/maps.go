@@ -1,5 +1,5 @@
 // Package fake holds in-memory adapters of the run ports, for unit tests.
-package fake
+package testruntest
 
 import (
 	"github.com/s0enke/todd/internal/testrun"

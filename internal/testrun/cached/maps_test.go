@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/testrun/fake"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // mapsOverFake is a caching adapter over an in-memory one, with an empty map
@@ -16,8 +16,8 @@ import (
 // logged. Nothing here reads or writes a file.
 type mapsOverFake struct {
 	Maps
-	inner *fake.Maps
-	store *fake.KeptMaps
+	inner *testruntest.Maps
+	store *testruntest.KeptMaps
 	root  string
 	lines [][]any
 }
@@ -28,7 +28,7 @@ func (k *mapsOverFake) of(also ...lang.Unit) testrun.MapA {
 }
 
 func keeping(t *testing.T, now covermap.Tree, a testrun.MapA) *mapsOverFake {
-	k := &mapsOverFake{inner: &fake.Maps{A: a}, store: &fake.KeptMaps{}, root: "/root"}
+	k := &mapsOverFake{inner: &testruntest.Maps{A: a}, store: &testruntest.KeptMaps{}, root: "/root"}
 	k.Maps = Maps{
 		Inner: k.inner,
 		Kept:  k.store,
