@@ -23,30 +23,10 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
 
-	_, timedOut, problem := func() (m lang.CoverageMap, timedOut bool, problem string) {
-		m, _, timedOut, problem = func() (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-			a := func() runport.MapA {
-				w := wiredMaps{git.Adapter{}, emptyOnTimeout{}, c}
-				cp := &plain.Copies{VCS: w.vcs, L: w.l}
-				defer cp.Remove()
-				return cached.Maps{Inner: plain.PassesStored{Inner: plain.PlainMaps{L: w.l, C: w.c, Copies: cp}, VCS: w.vcs, C: w.c}, Kept: cached.Files{}, Scan: func(t runport.Tree) (cached.Scanned, string) {
-					dir, problem := cp.Of(t)
-					if problem != "" {
-						return cached.Scanned{}, problem
-					}
-					now, err := staleness.Scan(w.vcs, dir, w.l)
-					if err != nil {
-						return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
-					}
-					now.Toolchain = runner.MapToolchain(w.l, w.c, t.Root)
-					return cached.Scanned{Now: now, Dir: dir, Standing: runner.Standing(w.vcs, w.l, w.c, t.Root, t.Files), Conversions: runner.Conversions(w.vcs, w.l, w.c, t.Root, t.Files)}, ""
-				}, Log: w.c.LogLine}.Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: nil}, Also: nil, All: false})
-			}()
-			return a.Map, a.Ran, a.TimedOut, a.Problem
-		}()
-		return m, timedOut, problem
-	}()
-
+	cp := &plain.Copies{VCS: git.Adapter{}, L: emptyOnTimeout{}}
+	defer cp.Remove()
+	a := plain.PlainMaps{L: emptyOnTimeout{}, C: c, Copies: cp}.Map(runport.MapQ{Tree: runport.Tree{Root: root}})
+	timedOut, problem := a.TimedOut, a.Problem
 	if !timedOut || problem == "" {
 		t.Errorf("timed out %v, problem %q; want a timeout and a problem", timedOut, problem)
 	}
