@@ -44,7 +44,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 		return runport.MapA{Problem: problem}
 	}
 	now, all := s.Now, q.All
-	kept, _ := c.Kept.Nearest(q.Root, now)    // none yet: StaleThrough says every unit
+	kept, _ := c.Kept.Nearest(q.Root, now)      // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), q.Also...) // never the caller's array
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
