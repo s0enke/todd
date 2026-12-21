@@ -9,8 +9,8 @@ import "github.com/s0enke/todd/internal/lang"
 // beside them, every unit if All, each once (Q91): an adapter that keeps
 // maps runs no other unit again.
 type MapQ struct {
-	Root  string // the project's root
-	Files map[string]string
+	Root  string            // the project's root
+	Files map[string]string // files set over the root's
 	Also  []lang.Unit
 	All   bool
 }
