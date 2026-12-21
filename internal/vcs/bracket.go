@@ -35,13 +35,20 @@ type Store interface {
 	// Compare is call id: the tree before it, the tree now, and the code
 	// paths (code says which) that differ.
 	Compare(id string, code func(path string) bool) (Call, error)
-	// PutBack sets c's changed paths back to the tree before c.
+	// PutBack sets c's changed paths back to the tree before c: a
+	// modified or deleted path gets its content back, an added one goes.
 	PutBack(c Call) error
-	// Redo sets c's changed paths to the tree after c.
+	// Redo sets c's added and modified paths, after a PutBack of c, to
+	// the tree after c (#1545). A change of another Status is no Write:
+	// Redo fails and redoes none of c's paths.
 	Redo(c Call) error
-	// File is the content of path in tree.
+	// File is path, relative to the store's root, as tree holds it;
+	// fs.ErrNotExist when tree has no such path.
 	File(tree, path string) ([]byte, error)
-	// WithBase runs f with a directory that holds tree.
+	// WithBase runs f with base, a revision of tree that the repository's
+	// own VCS can read while f runs, as it can the store's other trees
+	// (#1469). The core hands base to the tree check as the revision to
+	// check out; with the Git adapter it is a commit id.
 	WithBase(tree string, f func(base string)) error
 }
 

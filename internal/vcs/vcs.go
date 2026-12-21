@@ -1,7 +1,8 @@
 // Package vcs is the VCS port (#1659, #1666): the questions the core asks
-// of the version control system, as one interface the core owns. The Git
-// adapter (internal/git) implements it, and so does the in-memory adapter
-// of the tests (internal/vcs/vcstest). It imports nothing else of todd.
+// of the version control system, as interfaces the core owns: VCS for its
+// questions, Store for the Bracket's store (#1667). The Git adapter
+// (internal/git) implements them, and so does the in-memory adapter of the
+// tests (internal/vcs/vcstest). It imports nothing else of todd.
 package vcs
 
 // VCS answers the core's questions about a project in a repository. Each
