@@ -69,7 +69,7 @@ func gateOf(mapsfor base.MapsBuilder, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 	tree[file] = content
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
-	cov, problem := testrun.UnitsMap(mapsfor(vcs, l, c), root, tree)
+	cov, problem := testrun.UnitsMap(mapsfor.With(vcs).For(l, c), root, tree)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
