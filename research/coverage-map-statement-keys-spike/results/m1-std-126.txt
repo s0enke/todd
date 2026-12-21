@@ -1,0 +1,119 @@
+files 260 (test files as code 0 with 0 blocks), profile files skipped (wrappers or other module) 0, missing 0
+blocks 34409
+2a  count == NumStmt: 34140, differs: 269 map[elseif:221 label:15 labeled:25 other:8]
+2a+ count == NumStmt: 34399, differs: 10
+2a  statements 50627, in no block 127 map[in func _:100 label cover splits:27]
+2a+ statements 50875, in no block 112
+blocks whose 2a numbers == 2b numbers: 31261 of 34409; 2a+: 33845
+functions with blocks 5166; all blocks agree with 2b: 2a 4970, 2a+ 5153
+NumStmt-0 blocks 271; on a line where a statement starts (StatementLines) 27; two at one 2b number 15
+blocks outside every FuncDecl 23 map[var:23]
+functions sharing a key with another function with blocks: 0
+  examples 2a count differs (elseif):
+    archive/tar/stat_unix.go:39.9,39.70 n=1 cover 1, 2a 0, 2a+ 1, in statUnix
+    archive/tar/stat_unix.go:45.9,45.75 n=1 cover 1, 2a 0, 2a+ 1, in statUnix
+    archive/tar/writer.go:425.9,425.51 n=1 cover 1, 2a 0, 2a+ 1, in Writer.AddFS
+    archive/tar/writer.go:458.8,458.34 n=1 cover 1, 2a 0, 2a+ 1, in splitUSTARPath
+    archive/tar/writer.go:460.8,460.34 n=1 cover 1, 2a 0, 2a+ 1, in splitUSTARPath
+    bytes/buffer.go:165.8,165.27 n=1 cover 1, 2a 0, 2a+ 1, in Buffer.grow
+    bytes/iter.go:101.10,101.24 n=1 cover 1, 2a 0, 2a+ 1, in FieldsSeq
+    bytes/iter.go:128.10,128.24 n=1 cover 1, 2a 0, 2a+ 1, in FieldsFuncSeq
+  examples 2a count differs (label):
+    bytes/bytes.go:178.4,179.3 n=2 cover 2, 2a 1, 2a+ 2, in IndexRune
+    bytes/bytes.go:187.3,189.2 n=2 cover 2, 2a 1, 2a+ 2, in IndexRune
+    bytes/bytes.go:1232.2,1234.1 n=2 cover 2, 2a 1, 2a+ 2, in EqualFold
+    go/printer/printer.go:1177.2,1179.1 n=2 cover 2, 2a 1, 2a+ 2, in printer.printNode
+    go/scanner/scanner.go:222.2,224.1 n=2 cover 2, 2a 1, 2a+ 2, in Scanner.scanComment
+    go/scanner/scanner.go:378.2,382.1 n=4 cover 4, 2a 3, 2a+ 4, in Scanner.scanIdentifier
+    go/scanner/scanner.go:810.71,811.1 n=1 cover 1, 2a 0, 2a+ 1, in Scanner.Scan
+    go/types/call.go:971.2,974.1 n=3 cover 3, 2a 2, 2a+ 3, in Checker.selector
+  examples 2a count differs (labeled):
+    bytes/bytes.go:180.4,183.55 n=3 cover 3, 2a 2, 2a+ 3, in IndexRune
+    bytes/bytes.go:192.3,192.20 n=1 cover 1, 2a 0, 2a+ 1, in IndexRune
+    bytes/bytes.go:1235.2,1237.33 n=3 cover 3, 2a 2, 2a+ 3, in EqualFold
+    compress/flate/deflatefast.go:192.2,192.30 n=1 cover 1, 2a 0, 2a+ 1, in deflateFast.encode
+    database/sql/convert.go:179.3,180.14 n=2 cover 2, 2a 1, 2a+ 2, in driverArgsConnLocked
+    encoding/xml/xml.go:733.4,734.11 n=2 cover 2, 2a 1, 2a+ 2, in Decoder.rawToken
+    go/build/build.go:813.2,813.18 n=1 cover 1, 2a 0, 2a+ 1, in Context.Import
+    go/constant/value.go:1017.2,1017.59 n=1 cover 1, 2a 0, 2a+ 1, in UnaryOp
+  examples 2a count differs (other):
+    go/types/builtins.go:73.2,75.24 n=2 cover 2, 2a 3, 2a+ 3, in Checker.builtin
+    go/types/builtins.go:807.3,810.3 n=2 cover 2, 2a 1, 2a+ 1, in Checker.builtin
+    go/types/builtins.go:810.3,812.38 n=2 cover 2, 2a 3, 2a+ 3, in Checker.builtin
+    go/types/stmt.go:727.3,728.3 n=2 cover 2, 2a 1, 2a+ 1, in Checker.stmt
+    go/types/stmt.go:728.3,731.25 n=3 cover 3, 2a 4, 2a+ 4, in Checker.stmt
+    go/types/universe.go:102.2,114.3 n=5 cover 5, 2a 6, 2a+ 6, in defPredeclaredTypes
+    go/types/universe.go:117.2,134.3 n=11 cover 11, 2a 12, 2a+ 12, in defPredeclaredTypes
+    go/types/universe.go:137.2,147.3 n=6 cover 6, 2a 7, 2a+ 7, in defPredeclaredTypes
+  examples 2a statement in no block (in func _):
+    go/constant/kind_string.go:10.2 DeclStmt in _
+    go/constant/kind_string.go:11.2 AssignStmt in _
+    go/constant/kind_string.go:12.2 AssignStmt in _
+    go/constant/kind_string.go:13.2 AssignStmt in _
+    go/constant/kind_string.go:14.2 AssignStmt in _
+    go/constant/kind_string.go:15.2 AssignStmt in _
+    go/constant/kind_string.go:16.2 AssignStmt in _
+    html/template/attr_string.go:10.2 DeclStmt in _
+  examples 2a statement in no block (label cover splits):
+    bytes/bytes.go:179.3 LabeledStmt in IndexRune
+    bytes/bytes.go:189.2 LabeledStmt in IndexRune
+    bytes/bytes.go:1234.1 LabeledStmt in EqualFold
+    compress/flate/deflatefast.go:191.1 LabeledStmt in deflateFast.encode
+    compress/flate/inflate.go:492.1 LabeledStmt in decompressor.huffmanBlock
+    compress/flate/inflate.go:603.1 LabeledStmt in decompressor.huffmanBlock
+    database/sql/convert.go:178.2 LabeledStmt in driverArgsConnLocked
+    encoding/xml/xml.go:732.3 LabeledStmt in Decoder.rawToken
+  examples 2a+ count differs:
+    compress/flate/inflate.go:494.2,496.17 n=2 cover 2, 2a+ 3, in decompressor.huffmanBlock
+    compress/flate/inflate.go:605.2,607.15 n=2 cover 2, 2a+ 3, in decompressor.huffmanBlock
+    go/types/builtins.go:73.2,75.24 n=2 cover 2, 2a+ 3, in Checker.builtin
+    go/types/builtins.go:807.3,810.3 n=2 cover 2, 2a+ 1, in Checker.builtin
+    go/types/builtins.go:810.3,812.38 n=2 cover 2, 2a+ 3, in Checker.builtin
+    go/types/stmt.go:727.3,728.3 n=2 cover 2, 2a+ 1, in Checker.stmt
+    go/types/stmt.go:728.3,731.25 n=3 cover 3, 2a+ 4, in Checker.stmt
+    go/types/universe.go:102.2,114.3 n=5 cover 5, 2a+ 6, in defPredeclaredTypes
+  examples 2a+ numbers differ from 2b:
+    compress/flate/deflatefast.go:192.2,192.30 n=1 2b [54,55) 2a+ [55] in deflateFast.encode
+    compress/flate/deflatefast.go:192.30,194.3 n=1 2b [55,56) 2a+ [56] in deflateFast.encode
+    compress/flate/deflatefast.go:195.2,198.12 n=4 2b [56,60) 2a+ [57 58 59 60] in deflateFast.encode
+    compress/flate/inflate.go:494.2,496.17 n=2 2b [4,6) 2a+ [5 6 7] in decompressor.huffmanBlock
+    compress/flate/inflate.go:496.17,499.4 n=2 2b [6,8) 2a+ [8 9] in decompressor.huffmanBlock
+    compress/flate/inflate.go:500.3,502.10 n=3 2b [8,11) 2a+ [10 11 12] in decompressor.huffmanBlock
+    compress/flate/inflate.go:503.16,505.32 n=2 2b [11,13) 2a+ [13 14] in decompressor.huffmanBlock
+    compress/flate/inflate.go:505.32,510.5 n=4 2b [13,17) 2a+ [15 16 17 18] in decompressor.huffmanBlock
+  examples 2a+ statement in no block:
+    compress/flate/deflatefast.go:191.1 LabeledStmt  in deflateFast.encode
+    compress/flate/inflate.go:492.1 LabeledStmt  in decompressor.huffmanBlock
+    compress/flate/inflate.go:603.1 LabeledStmt  in decompressor.huffmanBlock
+    database/sql/convert.go:178.2 LabeledStmt  in driverArgsConnLocked
+    encoding/xml/xml.go:732.3 LabeledStmt  in Decoder.rawToken
+    go/build/build.go:812.1 LabeledStmt  in Context.Import
+    go/constant/kind_string.go:10.2 DeclStmt  in _
+    go/constant/kind_string.go:11.2 AssignStmt  in _
+  examples block outside every FuncDecl:
+    database/sql/sql.go:3427.48,3427.62 n=1 keyed "var rowsCloseHook"
+    encoding/json/scanner.go:90.18,92.3 n=1 keyed "var scannerPool"
+    fmt/print.go:147.18,147.36 n=1 keyed "var ppFree"
+    fmt/scan.go:379.18,379.36 n=1 keyed "var ssFree"
+    go/printer/printer.go:1324.18,1332.3 n=1 keyed "var printerPool"
+    net/http/h2_bundle.go:1208.27,1208.56 n=1 keyed "var http2dataChunkPools"
+    net/http/h2_bundle.go:1209.27,1209.56 n=1 keyed "var http2dataChunkPools"
+    net/http/h2_bundle.go:1210.27,1210.56 n=1 keyed "var http2dataChunkPools"
+  examples block with no statement on a statement's start line:
+    encoding/xml/xml.go:1132.38,1134.4 n=0 line 1132
+    fmt/scan.go:595.24,596.3 n=0 line 595
+    fmt/scan.go:721.24,722.3 n=0 line 721
+    fmt/scan.go:726.25,727.4 n=0 line 726
+    fmt/scan.go:734.38,735.4 n=0 line 734
+    go/build/build.go:906.69,908.5 n=0 line 906
+    go/types/builtins.go:116.74,118.7 n=0 line 116
+    go/types/builtins.go:379.73,381.6 n=0 line 379
+  examples two blocks with no statement at one number:
+    database/sql/sql.go:1056.11,1056.11 n=0 in DB.SetConnMaxLifetime at 5
+    database/sql/sql.go:1080.11,1080.11 n=0 in DB.SetConnMaxIdleTime at 6
+    database/sql/sql.go:1106.23,1106.23 n=0 in DB.connectionCleaner at 6
+    database/sql/sql.go:1131.12,1131.12 n=0 in DB.connectionCleaner at 20
+    go/types/expr.go:296.52,296.52 n=0 in Checker.updateExprType at 8
+    go/types/predicates.go:493.11,493.11 n=0 in comparer.identical at 94
+    html/template/html.go:254.29,254.29 n=0 in htmlNameFilter at 10
+    net/http/h2_bundle.go:5177.24,5177.24 n=0 in http2serverConn.sendServeMsg at 2

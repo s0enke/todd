@@ -1,0 +1,3 @@
+files in both 1390, blocks A 18500, B 20928
+functions with blocks 3486: statement total equal 3486; every block start of A is one of B (B splits A's blocks) 3486; same starts 1990
+functions with a block with no statement 47; count of such blocks equal in A and B: 3486 of 3486 functions

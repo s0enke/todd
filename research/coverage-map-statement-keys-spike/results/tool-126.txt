@@ -1,0 +1,5 @@
+files in the build's profile 1390, tool list == build list 1390, blocks 18500, one at a time, cover binary direct: 4.966s
+every .go file of the tree: 1508 files, 19763 blocks, 0 failed, four at a time, direct: 4.181s
+first 50 files through `go tool cover`, one at a time: 510ms
+the same 50 files, cover binary direct, one at a time: 206ms
+go/ast analysis alone (2a), every file: 642ms

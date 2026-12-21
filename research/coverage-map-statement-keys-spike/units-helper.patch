@@ -1,0 +1,96 @@
+--- a/internal/lang/golang/units/main.go
++++ b/internal/lang/golang/units/main.go
+@@ -23,7 +23,6 @@
+ 	"path"
+ 	"path/filepath"
+ 	"regexp"
+-	"runtime"
+ 	"slices"
+ 	"strconv"
+ 	"strings"
+@@ -35,6 +34,8 @@
+ type block struct {
+ 	File     string
+ 	From, To int
++	// spike #214: the profile's columns and statement count.
++	FromCol, ToCol, NumStmt int
+ }
+ 
+ type unit struct {
+@@ -110,6 +111,12 @@
+ 		if err := build(p.Dir, slices.Concat(p.TestGoFiles, p.XTestGoFiles), binary, p.ImportPath); err != nil {
+ 			return err
+ 		}
++		if all := os.Getenv("SPIKE_ALL"); all != "" {
++			if err := spikeAll(all, i, p.ImportPath, p.Dir, binary); err != nil {
++				return err
++			}
++			continue
++		}
+ 		list := exec.Command(binary, "-test.list", ".")
+ 		list.Dir = p.Dir
+ 		names, err := list.Output()
+@@ -128,6 +135,10 @@
+ 		}
+ 	}
+ 
++	if all := os.Getenv("SPIKE_ALL"); all != "" { // spike #214: the block lists only
++		b, _ := json.Marshal(dirs)
++		return os.WriteFile(filepath.Join(all, "dirs.json"), b, 0o644)
++	}
+ 	if err := runAll(units, filepath.Join(tmp, "u"), timeout, dirs); err != nil {
+ 		return err
+ 	}
+@@ -184,7 +195,7 @@
+ // counters of unit i in dir<i>.
+ func runAll(units []*unit, dir, timeout string, dirs map[string]string) error {
+ 	errs := make([]error, len(units))
+-	slots := make(chan struct{}, runtime.NumCPU())
++	slots := make(chan struct{}, spikeSlots())
+ 	var wg sync.WaitGroup
+ 	for i, u := range units {
+ 		wg.Add(1)
+@@ -318,7 +329,7 @@
+ 		if test, ok := strings.CutSuffix(name, "_test_todd.go"); ok { // a test file as code (asCodeDir)
+ 			name = test + "_test.go"
+ 		}
+-		blocks = append(blocks, block{File: path.Join(pkg, name), From: from, To: to})
++		blocks = append(blocks, block{File: path.Join(pkg, name), From: from, To: to, FromCol: fromCol, ToCol: toCol, NumStmt: stmts})
+ 	}
+ 	return blocks, sc.Err()
+ }
+@@ -421,3 +432,34 @@
+ 	}
+ 	return false
+ }
++
++// spikeSlots: spike #214, how many units run at a time (SPIKE_SLOTS, else 4).
++func spikeSlots() int {
++	if n, err := strconv.Atoi(os.Getenv("SPIKE_SLOTS")); err == nil && n > 0 {
++		return n
++	}
++	return 4
++}
++
++// spikeAll: spike #214. One run of the binary with no test, and its whole
++// profile (every block, count 0 too) as text in out/<i>.txt.
++func spikeAll(out string, i int, pkg, dir, binary string) error {
++	if err := os.MkdirAll(out, 0o755); err != nil {
++		return err
++	}
++	cov, err := os.MkdirTemp("", "spike-all-")
++	if err != nil {
++		return err
++	}
++	defer func() { _ = os.RemoveAll(cov) }()
++	run := exec.Command(binary, "-test.run=^$", "-test.gocoverdir="+cov)
++	run.Dir = dir
++	run.Env = coverEnv(cov)
++	if b, err := run.CombinedOutput(); err != nil {
++		return fmt.Errorf("spike all %s: %w\n%s", pkg, err, b)
++	}
++	if b, err := exec.Command("go", "tool", "covdata", "textfmt", "-i="+cov, "-o="+filepath.Join(out, strconv.Itoa(i)+".txt")).CombinedOutput(); err != nil {
++		return fmt.Errorf("spike all covdata %s: %w\n%s", pkg, err, b)
++	}
++	return nil
++}

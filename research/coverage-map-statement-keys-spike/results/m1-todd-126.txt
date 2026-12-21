@@ -1,0 +1,37 @@
+files 1390 (test files as code 1204 with 12392 blocks), profile files skipped (wrappers or other module) 0, missing 0
+blocks 18500
+2a  count == NumStmt: 18487, differs: 13 map[elseif:13]
+2a+ count == NumStmt: 18500, differs: 0
+2a  statements 31599, in no block 0 map[]
+2a+ statements 31612, in no block 0
+blocks whose 2a numbers == 2b numbers: 18396 of 18500; 2a+: 18500
+functions with blocks 3486; all blocks agree with 2b: 2a 3474, 2a+ 3486
+NumStmt-0 blocks 70; on a line where a statement starts (StatementLines) 4; two at one 2b number 7
+blocks outside every FuncDecl 3 map[var:3]
+functions sharing a key with another function with blocks: 0
+  examples 2a count differs (elseif):
+    internal/base/mapfile.go:85.9,85.120 n=1 cover 1, 2a 0, 2a+ 1, in LastGreenMapped
+    internal/base/tree.go:40.9,40.24 n=1 cover 1, 2a 0, 2a+ 1, in TreeKept
+    internal/check/check.go:253.8,253.40 n=1 cover 1, 2a 0, 2a+ 1, in checkRed
+    internal/check/printresult.go:22.8,22.90 n=1 cover 1, 2a 0, 2a+ 1, in Result
+    internal/covcache/covcache.go:506.10,506.98 n=1 cover 1, 2a 0, 2a+ 1, in changes
+    internal/lang/golang/firstpass_test.go:57.9,57.24 n=1 cover 1, 2a 0, 2a+ 1, in TestFirstPassCommandStopsAtTheFirstPass
+    internal/lang/golang/onlyadds.go:258.9,258.68 n=1 cover 1, 2a 0, 2a+ 1, in nonTestParts
+    internal/lang/golang/passone/astdiff.go:94.10,94.27 n=1 cover 1, 2a 0, 2a+ 1, in diffChildren
+  examples block outside every FuncDecl:
+    cmd/todd/configurator.go:32.40,32.62 n=1 keyed "var languages"
+    cmd/todd/configurator.go:33.41,33.61 n=1 keyed "var languages"
+    cmd/todd/configurator.go:34.52,38.3 n=3 keyed "var languages"
+  examples block with no statement on a statement's start line:
+    internal/bracket/bracket_base_test.go:81.47,81.48 n=0 line 81
+    internal/lang/golang/passone/types.go:48.87,48.88 n=0 line 48
+    internal/lang/golang/reachid.go:64.43,64.44 n=0 line 64
+    internal/lang/golang/standing/main.go:158.59,158.60 n=0 line 158
+  examples two blocks with no statement at one number:
+    internal/base/restored_test.go:26.92,26.93 n=0 in TestRecordRestored at 3
+    internal/bracket/bracket_baseconcurrent_test.go:59.33,59.33 n=0 in TestWithBaseCallsAtOnceKeepEachOnesAlternates at 30
+    internal/covcache/covcache_test.go:468.53,468.54 n=0 in TestAffected at 14
+    internal/covcache/covcache_test.go:478.49,478.50 n=0 in TestAffected at 20
+    internal/covcache/staleunseenfuncs_test.go:50.50,50.51 n=0 in TestStaleUnseenChangedFuncs at 18
+    internal/refactor/refactor.go:41.24,41.24 n=0 in beforeResult at 8
+    internal/runner/parallel_test.go:30.34,30.34 n=0 in TestParallelRunsUpToLimit at 16

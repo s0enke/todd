@@ -1,0 +1,36 @@
+unchanged file: block list [3.25,4.11 n=1 4.11,6.3 n=1 7.2,7.10 n=1], ran [3.25,4.11 n=1 7.2,7.10 n=1], keys [Pick#0/-1 Pick#2/-1], ran blocks not in the list 0
+| variant | Body same, Layout same | candidate | start lines (+ run, - not) | Unrun | RanBy lines | as fresh |
+|---|---|---|---|---|---|---|
+| unchanged | true, true | fresh run | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| unchanged | true, true | keys, no run (option 2) | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| unchanged | true, true | covcache.Moved, no run | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| unchanged | true, true | old lines as they are | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| comment below the function | true, true | fresh run | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| comment below the function | true, true | keys, no run (option 2) | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| comment below the function | true, true | covcache.Moved, no run | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| comment below the function | true, true | old lines as they are | 4+ 5- 7+ | [5] | [3 4 7] | true |
+| comment above the function | true, true | fresh run | 5+ 6- 8+ | [6] | [4 5 8] | true |
+| comment above the function | true, true | keys, no run (option 2) | 5+ 6- 8+ | [6] | [4 5 8] | true |
+| comment above the function | true, true | covcache.Moved, no run | 5+ 6- 8+ | [6] | [4 5 8] | true |
+| comment above the function | true, true | old lines as they are | 5- 6- 8- | [5 6 8] | [3 4 7] | false |
+| comment inside, before the if | true, false | fresh run | 5+ 6- 8+ | [6] | [3 4 5 8] | true |
+| comment inside, before the if | true, false | keys, no run (option 2) | 5+ 6- 8+ | [6] | [3 4 5 8] | true |
+| comment inside, before the if | true, false | covcache.Moved, no run | 5- 6- 8- | [5 6 8] | [3 4 7] | false |
+| comment inside, before the if | true, false | old lines as they are | 5- 6- 8- | [5 6 8] | [3 4 7] | false |
+| comment inside the if's block | true, false | fresh run | 4+ 6- 8+ | [6] | [3 4 8] | true |
+| comment inside the if's block | true, false | keys, no run (option 2) | 4+ 6- 8+ | [6] | [3 4 8] | true |
+| comment inside the if's block | true, false | covcache.Moved, no run | 4+ 6- 8- | [6 8] | [3 4 7] | false |
+| comment inside the if's block | true, false | old lines as they are | 4+ 6- 8- | [6 8] | [3 4 7] | false |
+| comment inside, between the if and return b | true, false | fresh run | 4+ 5- 8+ | [5] | [3 4 8] | true |
+| comment inside, between the if and return b | true, false | keys, no run (option 2) | 4+ 5- 8+ | [5] | [3 4 8] | true |
+| comment inside, between the if and return b | true, false | covcache.Moved, no run | 4+ 5- 8- | [5 8] | [3 4 7] | false |
+| comment inside, between the if and return b | true, false | old lines as they are | 4+ 5- 8- | [5 8] | [3 4 7] | false |
+| blank line inside, between the if and return b | true, false | fresh run | 4+ 5- 8+ | [5] | [3 4 8] | true |
+| blank line inside, between the if and return b | true, false | keys, no run (option 2) | 4+ 5- 8+ | [5] | [3 4 8] | true |
+| blank line inside, between the if and return b | true, false | covcache.Moved, no run | 4+ 5- 8- | [5 8] | [3 4 7] | false |
+| blank line inside, between the if and return b | true, false | old lines as they are | 4+ 5- 8- | [5 8] | [3 4 7] | false |
+| the if on one line | true, false | fresh run | 4+ 5+ | [] | [3 4 5] | true |
+| the if on one line | true, false | keys, no run (option 2) | 4+ 5+ | [] | [3 4 5] | true |
+| the if on one line | true, false | covcache.Moved, no run | 4+ 5- | [5] | [3 4 7] | false |
+| the if on one line | true, false | old lines as they are | 4+ 5- | [5] | [3 4 7] | false |
+variants 8; candidates that differ from the fresh run: map[covcache.Moved, no run:5 old lines as they are:6]

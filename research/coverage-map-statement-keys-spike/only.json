@@ -1,0 +1,7 @@
+[{"Package":"github.com/s0enke/todd/internal/covcache","Test":""},
+ {"Package":"github.com/s0enke/todd/internal/judge","Test":""},
+ {"Package":"github.com/s0enke/todd/internal/weakened","Test":""},
+ {"Package":"github.com/s0enke/todd/internal/added","Test":""},
+ {"Package":"github.com/s0enke/todd/internal/lost","Test":""},
+ {"Package":"github.com/s0enke/todd/internal/bracket","Test":""},
+ {"Package":"github.com/s0enke/todd/internal/outcomes","Test":""}]
