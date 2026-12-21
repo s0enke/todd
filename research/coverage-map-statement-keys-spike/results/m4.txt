@@ -1,0 +1,7 @@
+units 515, files they ran 187, ran blocks not in the tool's list 0
+map with line blocks (todd's JSON):          52036 entries, 3182384 bytes, gzip 188009
+map with keys, one per block (flat):         52036 entries, 4260397 bytes, gzip 188035
+map with keys, per file and function, runs:  25979 entries, 574687 bytes, gzip 33175
+block lists by the cover tool, 187 files, four at a time: 469ms
+go/ast analysis of the same files (function keys, 2a): 102ms; todd's Shape of the same files: 406ms
+line blocks -> keys, all units: 32ms; keys -> blocks of the tree, all units: 19ms

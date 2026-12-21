@@ -1,0 +1,45 @@
+files in the maps 187 (edited in T1: 62); block lists by the cover tool: 301ms for T0, failed 0
+control K0 vs K0': units 515 and 515, in one run only 0, line blocks differ 2, keys differ 2, failed 0 -> excluded 2
+K0 ran blocks not in T0's tool block list: 0
+units compared T0/T1: 513 (not in K1: 0); K1 ran blocks not in T1's tool block list: 0
+per unit, option-2 keys of K0 == keys of fresh K1: 511 equal, 2 differ
+per unit, K0's line blocks as they are == K1's: 1 equal, 512 differ
+covcache.Moved(K0, T0, T1) vs fresh K1: units 513, with a wrong block 504; blocks wrong (missing or extra) 67504 of 50986
+K0's keys resolved on T1's block list vs fresh K1: units equal 511, differ 2; T1 blocks named in part 0; keys T1 has no block for 0
+keys (option 2):                     statement start lines of T1: 6161, Covering == fresh: 6159, differs: 2 (in edited files 2 of 3617; no unit where fresh has some: 0; some where fresh has none: 1); Unrun equal in 186 of 187 files; RanBy equal for 6 of 7 packages
+keys, no-statement blocks dropped:   statement start lines of T1: 6161, Covering == fresh: 6159, differs: 2 (in edited files 2 of 3617; no unit where fresh has some: 0; some where fresh has none: 1); Unrun equal in 186 of 187 files; RanBy equal for 2 of 7 packages
+covcache.Moved (today):              statement start lines of T1: 6161, Covering == fresh: 5236, differs: 925 (in edited files 925 of 3617; no unit where fresh has some: 466; some where fresh has none: 53); Unrun equal in 129 of 187 files; RanBy equal for 0 of 7 packages
+K0's lines as they are:              statement start lines of T1: 6161, Covering == fresh: 4293, differs: 1868 (in edited files 1868 of 3617; no unit where fresh has some: 935; some where fresh has none: 161); Unrun equal in 129 of 187 files; RanBy equal for 0 of 7 packages
+covcache.StaleBy asked for the standing of 0 lines (answered: none)
+covcache.StaleBy(K0 on T0, T1): all=false, causes map[by_func:513], stale units 513 of 513, their Elapsed 16.379s of 16.379s, CPU 6.895s of 6.895s
+one layout edit in one function, units stale by #1648 (a block of theirs lies in it): functions 414, reached by a unit 325; units median 11, mean 26.2, p90 52, max 211; summed Elapsed median 125ms, mean 2.826s, max 11.073s
+  examples keys differ T0/T1:
+    github.com/s0enke/todd/internal/weakened TestOf/changed_helper: internal/lang/toy/additive.go Toy.TestFileEdit #20 (z -1) only in T0
+    github.com/s0enke/todd/internal/added TestOfSaysWhenStandingFails: internal/mutation/selectionmodule.go Selection.ranFuncs #2 (z -1) only in T1
+  examples resolved blocks differ from fresh K1:
+    github.com/s0enke/todd/internal/added TestOfSaysWhenStandingFails
+    github.com/s0enke/todd/internal/weakened TestOf/changed_helper
+  examples statement line with other units: K0's lines as they are:
+    internal/added/added.go:40
+    internal/added/added.go:30
+    internal/added/added.go:43
+    internal/added/of.go:40
+    internal/added/of.go:30
+    internal/added/of.go:42
+    internal/added/of.go:43
+    internal/added/of.go:44
+  examples statement line with other units: covcache.Moved (today):
+    internal/added/added.go:43
+    internal/added/added.go:30
+    internal/added/of.go:37
+    internal/added/of.go:43
+    internal/added/of.go:40
+    internal/added/of.go:30
+    internal/added/of.go:44
+    internal/added/of.go:29
+  examples statement line with other units: keys (option 2):
+    internal/lang/toy/additive.go:55
+    internal/mutation/selectionmodule.go:189
+  examples statement line with other units: keys, no-statement blocks dropped:
+    internal/lang/toy/additive.go:55
+    internal/mutation/selectionmodule.go:189

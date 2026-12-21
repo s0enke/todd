@@ -1,0 +1,25 @@
+files 1390, lines where a counted statement starts 30957
+lines where two or more statements start: 549; their statements lie in two or more cover blocks: 540
+on the map (files a unit ran): start lines 6271; with statements in two or more blocks 109; a unit ran one of them and not the other: 30 lines, 317 (line, unit) pairs
+today's line model (From <= line <= To): a unit counts for the line and ran no block holding a statement that starts there: 2 lines, 6 (line, unit) pairs; of those lines, no unit at all ran such a block: 0
+  examples a unit ran one statement of the line and not the other:
+    internal/bracket/bracket_base_test.go:95
+    internal/covcache/affectedgone_test.go:39
+    internal/covcache/affectedtypes_test.go:30
+    internal/covcache/affectedtypes_test.go:31
+    internal/covcache/covcache.go:773
+    internal/covcache/covcache.go:802
+    internal/covcache/coveringtests.go:49
+    internal/covcache/decls.go:165
+  examples a unit's block spans the line, but holds no statement that starts there:
+    internal/covcache/mapset_test.go:40
+    internal/covcache/vendor_test.go:23
+  examples two statements start on one line, in two blocks:
+    cmd/failedtests/main_test.go:21
+    cmd/failedtests/main_test.go:26
+    cmd/failedtests/main_test.go:29
+    cmd/todd/dispatch_test.go:29
+    cmd/todd/dispatch_test.go:31
+    cmd/todd/dispatch_test.go:64
+    cmd/todd/dispatch_test.go:118
+    cmd/todd/dispatch_test.go:287
