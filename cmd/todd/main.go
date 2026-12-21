@@ -164,7 +164,7 @@ var languages = []struct {
 	{"go.mod", func(string) lang.Language { return golang.Go{} }},
 	{"toy.mod", func(string) lang.Language { return toy.Toy{} }},
 	{"composer.json", func(root string) lang.Language {
-		p := php.New(root)
+		p := php.Ignoring(ignoredPaths(root))
 		p.Suites = os.Getenv("TODD_PHP_SUITES")
 		return p
 	}},

@@ -12,3 +12,8 @@ var _ vcs.VCS = git.Adapter{} // the Git adapter implements the VCS port
 // vcsPort is the VCS port's adapter that main gives the core: the Git
 // adapter.
 func vcsPort() vcs.VCS { return git.Adapter{} }
+
+// ignoredPaths are what the Git adapter names as the untracked paths git
+// ignores under root, for the PHP adapter's no-code paths: none outside a
+// repository.
+func ignoredPaths(root string) []string { return git.IgnoredPaths(root) }
