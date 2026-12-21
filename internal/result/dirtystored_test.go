@@ -25,7 +25,9 @@ func TestDirtyRunStored(t *testing.T) {
 		{"State", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
 			return State(l, c, root, files, false)
 		}},
-		{"AfterGreen", AfterGreen},
+		{"AfterGreen", func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
+			return AfterGreen(l, c, root, files)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, _ := toyProject(t)
