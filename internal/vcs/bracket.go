@@ -1,6 +1,8 @@
 package vcs
 
-// Status is what a call did to a path: Modified, Added or Deleted.
+// Status is what a call did to a path: Modified, Added or Deleted. An
+// adapter may give another value for a change the port has no name for;
+// such a change is neither a Write nor redone.
 type Status string
 
 const Modified Status = "M"
