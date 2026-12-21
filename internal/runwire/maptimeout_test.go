@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/runport"
 )
 
@@ -22,12 +21,12 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
 
 	_, timedOut, problem := func() (m lang.CoverageMap, timedOut bool, problem string) {
-	m, _, timedOut, problem = func() (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-	a := runport.Maps(wiredMaps{git.Adapter{}, emptyOnTimeout{}, c}).Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: nil}, Also: nil, All: false})
-	return a.Map, a.Ran, a.TimedOut, a.Problem
-}()
-	return m, timedOut, problem
-}()
+		m, _, timedOut, problem = func() (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
+			a := runport.Maps(wiredMaps{git.Adapter{}, emptyOnTimeout{}, c}).Map(runport.MapQ{Tree: runport.Tree{Root: root, Files: nil}, Also: nil, All: false})
+			return a.Map, a.Ran, a.TimedOut, a.Problem
+		}()
+		return m, timedOut, problem
+	}()
 
 	if !timedOut || problem == "" {
 		t.Errorf("timed out %v, problem %q; want a timeout and a problem", timedOut, problem)
