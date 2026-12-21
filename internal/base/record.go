@@ -1,6 +1,8 @@
 package base
 
-import "github.com/s0enke/todd/internal/covcache"
+import (
+	"github.com/s0enke/todd/internal/covcache"
+)
 
 // The record lives beside the coverage map, in the user's cache dir.
 const recordFile = "last-green.json"
