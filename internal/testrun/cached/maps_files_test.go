@@ -11,12 +11,12 @@ import (
 // root finds the first one's map and asks its inner adapter nothing.
 func TestMapsKeepsItsMapsInFiles(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	q := testrun.MapQ{Tree: testrun.Tree{Root: t.TempDir()}}
+	q := testrun.MapQ{Root: t.TempDir()}
 	over := func(inner *testruntest.Maps) Maps {
 		return Maps{
 			Inner: inner,
 			Kept:  Files{},
-			Scan:  func(testrun.Tree) (Scanned, string) { return Scanned{Now: calc}, "" },
+			Scan:  func(testrun.MapQ) (Scanned, string) { return Scanned{Now: calc}, "" },
 			Log:   func(string, ...any) {},
 		}
 	}

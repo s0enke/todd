@@ -24,7 +24,7 @@ type mapsOverFake struct {
 
 // of asks k for the map of its tree.
 func (k *mapsOverFake) of(also ...lang.Unit) testrun.MapA {
-	return k.Map(testrun.MapQ{Tree: testrun.Tree{Root: k.root}, Also: also})
+	return k.Map(testrun.MapQ{Root: k.root, Also: also})
 }
 
 func keeping(t *testing.T, now covermap.Tree, a testrun.MapA) *mapsOverFake {
@@ -32,7 +32,7 @@ func keeping(t *testing.T, now covermap.Tree, a testrun.MapA) *mapsOverFake {
 	k.Maps = Maps{
 		Inner: k.inner,
 		Kept:  k.store,
-		Scan:  func(testrun.Tree) (Scanned, string) { return Scanned{Now: now}, "" },
+		Scan:  func(testrun.MapQ) (Scanned, string) { return Scanned{Now: now}, "" },
 		Log:   func(msg string, args ...any) { k.lines = append(k.lines, append([]any{msg}, args...)) },
 	}
 	return k
@@ -60,7 +60,7 @@ func TestMapsWithoutKeptMapAsksEveryUnit(t *testing.T) {
 	if a.Problem != "" || !reflect.DeepEqual(a.Map, both) || len(a.Ran) != 2 {
 		t.Fatalf("answer = %+v", a)
 	}
-	if want := []testrun.MapQ{{Tree: testrun.Tree{Root: k.root}}}; !reflect.DeepEqual(k.inner.Asked, want) {
+	if want := []testrun.MapQ{{Root: k.root}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
 	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Map, both) || !reflect.DeepEqual(latest.Of.Files, calc.Files) {
@@ -98,7 +98,7 @@ func TestMapsAsksOnlyTheUnitsAskedBesideIt(t *testing.T) {
 	if a.Problem != "" || len(a.Ran) != 1 || len(a.Map.Units) != 2 {
 		t.Fatalf("answer = %+v", a)
 	}
-	if want := []testrun.MapQ{{Tree: testrun.Tree{Root: k.root}, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
+	if want := []testrun.MapQ{{Root: k.root, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
 }
@@ -118,7 +118,7 @@ func TestMapsAsksOnlyTheStaleUnits(t *testing.T) {
 	if a.Problem != "" || len(a.Ran) != 1 || len(a.Map.Units) != 2 {
 		t.Fatalf("answer = %+v", a)
 	}
-	if want := []testrun.MapQ{{Tree: testrun.Tree{Root: k.root}, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
+	if want := []testrun.MapQ{{Root: k.root, Only: []lang.Unit{add}}}; !reflect.DeepEqual(k.inner.Asked, want) {
 		t.Errorf("asked = %+v, want %+v", k.inner.Asked, want)
 	}
 	if latest, ok := k.store.Latest(k.root); !ok || !reflect.DeepEqual(latest.Of.Files, now.Files) || len(latest.Map.Units) != 2 {
@@ -153,11 +153,11 @@ func TestMapsOfTheTreeAskedLastIsLatest(t *testing.T) {
 	other := covermap.Tree{Files: map[string]string{"calc.go": "b"}}
 	k := keeping(t, calc, testrun.MapA{Map: both, Ran: both.Units})
 	scans := func(now covermap.Tree) {
-		k.Scan = func(testrun.Tree) (Scanned, string) { return Scanned{Now: now}, "" }
+		k.Scan = func(testrun.MapQ) (Scanned, string) { return Scanned{Now: now}, "" }
 	}
 	for _, now := range []covermap.Tree{calc, other} {
 		scans(now)
-		if a := k.Map(testrun.MapQ{Tree: testrun.Tree{Root: k.root}, All: true}); a.Problem != "" {
+		if a := k.Map(testrun.MapQ{Root: k.root, All: true}); a.Problem != "" {
 			t.Fatal(a.Problem)
 		}
 	}
@@ -176,7 +176,7 @@ func TestMapsOfTheTreeAskedLastIsLatest(t *testing.T) {
 // A tree that cannot be scanned is a problem, and nothing is asked.
 func TestMapsScanProblemAsksNothing(t *testing.T) {
 	k := keeping(t, calc, testrun.MapA{Map: both})
-	k.Scan = func(testrun.Tree) (Scanned, string) { return Scanned{}, "no copy" }
+	k.Scan = func(testrun.MapQ) (Scanned, string) { return Scanned{}, "no copy" }
 	if a := k.of(); a.Problem != "no copy" || len(k.inner.Asked) != 0 {
 		t.Errorf("answer = %+v, asked = %v", a, k.inner.Asked)
 	}
@@ -186,7 +186,7 @@ func TestMapsScanProblemAsksNothing(t *testing.T) {
 // inner adapter as it is, and nothing is kept.
 func TestMapsOfSomeUnitsGoesThrough(t *testing.T) {
 	k := keeping(t, calc, testrun.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}}})
-	q := testrun.MapQ{Tree: testrun.Tree{Root: k.root}, Only: []lang.Unit{add}}
+	q := testrun.MapQ{Root: k.root, Only: []lang.Unit{add}}
 	if a := k.Map(q); len(a.Map.Units) != 1 || !reflect.DeepEqual(k.inner.Asked, []testrun.MapQ{q}) {
 		t.Errorf("answer = %+v, asked = %+v", a, k.inner.Asked)
 	}

@@ -12,7 +12,7 @@ import (
 // the units this run gave results for: their pass or fail is the tree's.
 // A run killed at the test timeout is timedOut with a problem.
 func CoverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-	a := Maps(vcs, l, c).Map(testrun.MapQ{Tree: testrun.Tree{Root: root, Files: files}, Also: units, All: all})
+	a := Maps(vcs, l, c).Map(testrun.MapQ{Root: root, Files: files, Also: units, All: all})
 	return a.Map, a.Ran, a.TimedOut, a.Problem
 }
 

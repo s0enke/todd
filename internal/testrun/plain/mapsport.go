@@ -21,7 +21,7 @@ type PlainMaps struct {
 }
 
 func (p PlainMaps) Map(q testrun.MapQ) testrun.MapA {
-	dir, problem := p.Copies.Of(q.Tree)
+	dir, problem := p.Copies.Of(q)
 	if problem != "" {
 		return testrun.MapA{Problem: problem}
 	}
@@ -70,7 +70,7 @@ type Copies struct {
 	dir, problem string
 }
 
-func (s *Copies) Of(t testrun.Tree) (dir, problem string) {
+func (s *Copies) Of(t testrun.MapQ) (dir, problem string) {
 	if !s.made {
 		s.dir, s.problem = runner.ShadowWith(s.VCS, t.Root, t.Files, runner.VendorOf(s.L)...)
 		s.made = true

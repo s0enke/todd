@@ -15,7 +15,7 @@ import (
 type Maps struct {
 	Inner testrun.Maps
 	Kept  Store
-	Scan  func(testrun.Tree) (Scanned, string)
+	Scan  func(testrun.MapQ) (Scanned, string)
 	Log   func(msg string, args ...any)
 }
 
@@ -24,7 +24,7 @@ func (c Maps) Map(q testrun.MapQ) testrun.MapA {
 		return c.Inner.Map(q) // some units' coverage: no map of the tree, none kept
 	}
 	start := time.Now()
-	s, problem := c.Scan(q.Tree)
+	s, problem := c.Scan(q)
 	if problem != "" {
 		return testrun.MapA{Problem: problem}
 	}
@@ -56,7 +56,7 @@ func (c Maps) Map(q testrun.MapQ) testrun.MapA {
 	if all {
 		only, kind = nil, "full"
 	}
-	a := c.Inner.Map(testrun.MapQ{Tree: q.Tree, Only: only})
+	a := c.Inner.Map(testrun.MapQ{Root: q.Root, Files: q.Files, Only: only})
 	if a.Problem != "" {
 		c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
 		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem}

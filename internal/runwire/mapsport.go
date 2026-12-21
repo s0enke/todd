@@ -28,7 +28,7 @@ func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
 	return cached.Maps{
 		Inner: plain.PassesStored{Inner: plain.PlainMaps{L: w.l, C: w.c, Copies: cp}, VCS: w.vcs, C: w.c},
 		Kept:  cached.Files{},
-		Scan: func(t testrun.Tree) (cached.Scanned, string) {
+		Scan: func(t testrun.MapQ) (cached.Scanned, string) {
 			dir, problem := cp.Of(t)
 			if problem != "" {
 				return cached.Scanned{}, problem

@@ -4,18 +4,13 @@ package testrun
 
 import "github.com/s0enke/todd/internal/lang"
 
-// Tree is a project's tree: Root with Files set.
-type Tree struct {
-	Root  string
-	Files map[string]string
-}
-
 // MapQ asks for the coverage map of a tree: the code each unit ran. Only
 // are the units asked, every unit if nil. Also are units that run now
 // beside them, every unit if All, each once (Q91): an adapter that keeps
 // maps runs no other unit again.
 type MapQ struct {
-	Tree
+	Root  string            // the project's root
+	Files map[string]string // files set over the root's
 	Only []lang.Unit
 	Also []lang.Unit
 	All  bool
@@ -39,6 +34,6 @@ type Maps interface {
 // UnitsMap asks m for the map of root with files set, of every unit: the
 // question most of the core asks.
 func UnitsMap(m Maps, root string, files map[string]string) (lang.CoverageMap, string) {
-	a := m.Map(MapQ{Tree: Tree{Root: root, Files: files}})
+	a := m.Map(MapQ{Root: root, Files: files})
 	return a.Map, a.Problem
 }
