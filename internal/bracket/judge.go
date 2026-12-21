@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -89,7 +90,7 @@ func JudgeCall(c Call, last Green, root string, code func(path string) bool, bef
 func backToLastGreen(c Call, last Green, root string, code func(path string) bool) bool {
 	back := last != nil
 	if back {
-		for _, path := range last.Changed(root) {
+		for _, path := range last.ChangedBy(toddignore.VCS, root) {
 			back = back && !code(path)
 		}
 		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: Changed hides what .toddignore lists
@@ -126,7 +127,7 @@ func greenBefore(c Call, last Green, root string, code func(string) bool, before
 			return false, nil
 		}
 	}
-	for _, path := range last.Changed(root) {
+	for _, path := range last.ChangedBy(toddignore.VCS, root) {
 		if code(path) && !called[path] {
 			return false, nil
 		}
