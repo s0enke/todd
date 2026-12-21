@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -21,8 +22,8 @@ func preexistingInSub(t *testing.T) string {
 	failing := "test_add() {\n\t[ 1 = 2 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTest, "sub/calc_test.toy": failing})
 	sum := sha256.Sum256([]byte(failing))
-	head := covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"sub/calc_test.toy": hex.EncodeToString(sum[:])}},
+	head := covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"sub/calc_test.toy": hex.EncodeToString(sum[:])}},
 		Map: lang.CoverageMap{
 			Packages: map[string]string{".": ".", "sub": "sub"},
 			Units:    []lang.Unit{{Package: "sub", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "sub/calc_test.toy", From: 1, To: 3}}}},

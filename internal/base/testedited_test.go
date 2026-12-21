@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -35,7 +35,7 @@ func TestTestEdited(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 			was, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": add, "calc_test.toy": tested}, Step{Allowed: true, Green: true, Judged: true})
-			m := covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}
+			m := covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}
 			if err := Save(root, was); err != nil {
 				t.Fatal(err)
 			}
@@ -53,7 +53,7 @@ func TestTestEdited(t *testing.T) {
 				want = atHead(root, want, files) // the record names HEAD's commit (#1624)
 			}
 			got, _ := Load(root)
-			kept, _ := cachedir.Read[covcache.Cache](root, "last-green-map.json")
+			kept, _ := cachedir.Read[covermap.Cache](root, "last-green-map.json")
 			if v != tc.v || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(kept, m) {
 				t.Errorf("got %v, record %v, map %v; want %v, record %v, map %v", v, got, kept, tc.v, want, m)
 			}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -36,10 +37,10 @@ func unreadHead(t *testing.T, root string) {
 		t.Fatal(err)
 	}
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-	head := covcache.Cache{
-		Tree: covcache.Tree{
+	head := covermap.Cache{
+		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": hash(toyCalc), "calc_test.toy": hash(toyTests), "other.toy": hash(unreadOther), "other_test.toy": hash(before)},
-			Tests: map[string]covcache.TestFile{"calc_test.toy": {Tests: calcShapes}, "other_test.toy": {Tests: otherShapes}},
+			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: calcShapes}, "other_test.toy": {Tests: otherShapes}},
 		},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

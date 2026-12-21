@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -39,7 +40,7 @@ func TestStaleAddedMethods(t *testing.T) {
 			now := cached().Tree
 			if c.now != nil {
 				now.Files["calc_test.go"] = "t2"
-				now.Tests["calc_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1", "TestMore": "tm"}, Decls: c.now}
+				now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1", "TestMore": "tm"}, Decls: c.now}
 			} else {
 				g := now.Tests["calc_test.go"]
 				g.Decls = old
@@ -47,7 +48,7 @@ func TestStaleAddedMethods(t *testing.T) {
 			}
 			if c.fresh != nil {
 				now.Files["new_test.go"] = "n1"
-				now.Tests["new_test.go"] = TestFile{NonTests: "nn", Tests: map[string]string{"TestNew": "tn"}, Decls: c.fresh}
+				now.Tests["new_test.go"] = covermap.TestFile{NonTests: "nn", Tests: map[string]string{"TestNew": "tn"}, Decls: c.fresh}
 			}
 
 			stale, all := StaleThrough(was, now, "", nil)

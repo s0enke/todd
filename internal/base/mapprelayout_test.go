@@ -6,14 +6,15 @@ import (
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
 // laidOutMap is a map whose tree has calc.go with the functions funcs,
 // tagged by test so two maps tell apart.
-func laidOutMap(test string, funcs map[string]lang.Func) covcache.Cache {
-	return covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"calc.go": "h1"}, Shapes: map[string]lang.Shape{"calc.go": {Funcs: funcs}}},
+func laidOutMap(test string, funcs map[string]lang.Func) covermap.Cache {
+	return covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"calc.go": "h1"}, Shapes: map[string]lang.Shape{"calc.go": {Funcs: funcs}}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
 	}
 }
@@ -26,8 +27,8 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 	laid := map[string]lang.Func{"Add": {From: 3, To: 5, Layout: "a1"}}
 	partly := map[string]lang.Func{"Add": {From: 3, To: 5, Layout: "a1"}, "Sub": {From: 7, To: 9}}
 	for name, tc := range map[string]struct {
-		last, head *covcache.Cache
-		want       *covcache.Cache
+		last, head *covermap.Cache
+		want       *covermap.Cache
 	}{
 		"the last green's, before Layout":            {last: ptr(laidOutMap("TestLast", old))},
 		"the last green's, with Layout":              {last: ptr(laidOutMap("TestLast", laid)), want: ptr(laidOutMap("TestLast", laid))},

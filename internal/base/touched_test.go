@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -36,7 +36,7 @@ func TestTouched(t *testing.T) {
 			root := t.TempDir()
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 			b, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": tc.base}, Step{})
-			m := covcache.Cache{Tree: covcache.Tree{Files: map[string]string{"calc.toy": hash(tc.mapAt)}}, Map: ran}
+			m := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"calc.toy": hash(tc.mapAt)}}, Map: ran}
 
 			if got := Touched(git.Adapter{}, root, b, m, tc.files); !maps.Equal(got, tc.want) {
 				t.Errorf("Touched = %v, want %v", got, tc.want)

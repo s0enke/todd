@@ -13,6 +13,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -370,7 +371,7 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	head, _ := covcache.LoadHead(root)
-	if err := covcache.Save(root, covcache.Cache{Tree: edited, Map: head.Map}); err != nil {
+	if err := covcache.Save(root, covermap.Cache{Tree: edited, Map: head.Map}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(log); err != nil {

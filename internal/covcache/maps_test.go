@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runport"
 	"github.com/s0enke/todd/internal/runport/fake"
@@ -26,7 +27,7 @@ func (k *mapsOverFake) of(also ...lang.Unit) runport.MapA {
 	return k.Map(runport.MapQ{Tree: runport.Tree{Root: k.root}, Also: also})
 }
 
-func keeping(t *testing.T, now Tree, a runport.MapA) *mapsOverFake {
+func keeping(t *testing.T, now covermap.Tree, a runport.MapA) *mapsOverFake {
 	k := &mapsOverFake{inner: &fake.Maps{A: a}, store: &Memory{}, root: "/root"}
 	k.Maps = Maps{
 		Inner: k.inner,
@@ -37,17 +38,17 @@ func keeping(t *testing.T, now Tree, a runport.MapA) *mapsOverFake {
 	return k
 }
 
-var calc = Tree{Files: map[string]string{"calc.go": "a"}}
+var calc = covermap.Tree{Files: map[string]string{"calc.go": "a"}}
 
 var add = lang.Unit{Package: "p", Test: "TestAdd"}
 
 var both = lang.CoverageMap{Units: []lang.Unit{add, {Package: "p", Test: "TestSub", Failed: true}}}
 
 // withTest is a tree with one test file, its TestAdd of source src.
-func withTest(hash, src string) Tree {
-	return Tree{
+func withTest(hash, src string) covermap.Tree {
+	return covermap.Tree{
 		Files: map[string]string{"calc.go": "a", "calc_test.go": hash},
-		Tests: map[string]TestFile{"calc_test.go": {Tests: map[string]string{"TestAdd": src, "TestSub": "s"}}},
+		Tests: map[string]covermap.TestFile{"calc_test.go": {Tests: map[string]string{"TestAdd": src, "TestSub": "s"}}},
 	}
 }
 
@@ -74,7 +75,7 @@ func TestMapsWithoutKeptMapAsksEveryUnit(t *testing.T) {
 // asked, no line.
 func TestMapsWithoutStaleUnitAsksNothing(t *testing.T) {
 	k := keeping(t, calc, runport.MapA{})
-	if err := k.store.Save(k.root, Cache{Tree: calc, Map: both}); err != nil {
+	if err := k.store.Save(k.root, covermap.Cache{Tree: calc, Map: both}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of()
@@ -90,7 +91,7 @@ func TestMapsWithoutStaleUnitAsksNothing(t *testing.T) {
 // asked for those only, and the kept map keeps the others.
 func TestMapsAsksOnlyTheUnitsAskedBesideIt(t *testing.T) {
 	k := keeping(t, calc, runport.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}}, Ran: []lang.Unit{add}})
-	if err := k.store.Save(k.root, Cache{Tree: calc, Map: both}); err != nil {
+	if err := k.store.Save(k.root, covermap.Cache{Tree: calc, Map: both}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of(add)
@@ -110,7 +111,7 @@ func TestMapsAsksOnlyTheStaleUnits(t *testing.T) {
 	was.Packages = map[string]string{"p": "."}
 	now := withTest("t2", "2")
 	k := keeping(t, now, runport.MapA{Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: was.Packages}, Ran: []lang.Unit{add}})
-	if err := k.store.Save(k.root, Cache{Tree: withTest("t1", "1"), Map: was}); err != nil {
+	if err := k.store.Save(k.root, covermap.Cache{Tree: withTest("t1", "1"), Map: was}); err != nil {
 		t.Fatal(err)
 	}
 	a := k.of()
@@ -149,12 +150,12 @@ func TestMapsInnerProblemSavesNoMap(t *testing.T) {
 // The latest map is the map of the tree asked last: a tree asked again
 // asks the inner adapter nothing, and its kept map is the latest again.
 func TestMapsOfTheTreeAskedLastIsLatest(t *testing.T) {
-	other := Tree{Files: map[string]string{"calc.go": "b"}}
+	other := covermap.Tree{Files: map[string]string{"calc.go": "b"}}
 	k := keeping(t, calc, runport.MapA{Map: both, Ran: both.Units})
-	scans := func(now Tree) {
+	scans := func(now covermap.Tree) {
 		k.Scan = func(runport.Tree) (Scanned, string) { return Scanned{Now: now}, "" }
 	}
-	for _, now := range []Tree{calc, other} {
+	for _, now := range []covermap.Tree{calc, other} {
 		scans(now)
 		if a := k.Map(runport.MapQ{Tree: runport.Tree{Root: k.root}, All: true}); a.Problem != "" {
 			t.Fatal(a.Problem)

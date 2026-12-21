@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -37,7 +37,7 @@ func newOnlyAddsIn(l lang.Language, c runner.Config, root, file, content string)
 	for _, x := range is {
 		any[x.Import] = true
 	}
-	if !covcache.NewOnlyAdds(is, any) {
+	if !covermap.NewOnlyAdds(is, any) {
 		return false // not for an import: no list lets it in
 	}
 	stdout, exit, _, _ := c.Run(root, c.TestTimeout, l.DepsCommand()) // root is the tree before the edit; a run that errs has no stdout, so no deps
@@ -45,5 +45,5 @@ func newOnlyAddsIn(l lang.Language, c runner.Config, root, file, content string)
 		return false
 	}
 	deps, err := t.TestDeps(stdout, filepath.Dir(file))
-	return err == nil && covcache.NewOnlyAdds(is, deps)
+	return err == nil && covermap.NewOnlyAdds(is, deps)
 }

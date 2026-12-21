@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -15,7 +16,7 @@ import (
 func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
 	head, _ := covcache.LoadHead(root)
-	if err := covcache.SaveHead(root, covcache.Cache{}); err != nil {
+	if err := covcache.SaveHead(root, covermap.Cache{}); err != nil {
 		t.Fatal(err)
 	}
 	c := config()

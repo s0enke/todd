@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -23,11 +24,11 @@ func TestStaleUnseenLayout(t *testing.T) {
 	shape := func(layout string) lang.Shape {
 		return lang.Shape{Skeleton: "s1", Imports: "i1", Funcs: map[string]lang.Func{"B": {Body: "b1", Layout: layout, From: 7, To: 9}}}
 	}
-	cached := Cache{
-		Tree: Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl1")}},
+	cached := covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl1")}},
 		Map:  lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{{Package: "calc", Test: "TestB", Ran: []lang.Block{{File: "calc.go", From: 7, To: 9}}}}},
 	}
-	now := Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl2")}}
+	now := covermap.Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl2")}}
 
 	stale, by, all := StaleBy(cached, now, root, standing)
 

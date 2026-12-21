@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
@@ -444,7 +443,7 @@ func LastGreenMap(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) (
 
 // readTests are the tests of m with a unit that ran one of the changed
 // files: those whose units the judgement reads (#1382).
-func readTests(m covcache.Cache, changed map[string]string) map[string]bool {
+func readTests(m covermap.Cache, changed map[string]string) map[string]bool {
 	read := map[string]bool{}
 	for _, u := range m.Map.Units {
 		for _, b := range u.Ran {

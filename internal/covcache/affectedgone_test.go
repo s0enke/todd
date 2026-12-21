@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -13,15 +14,15 @@ import (
 func TestAffectedLeavesOutGoneTests(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		cache  func(*Cache)
-		change func(*Tree)
+		cache  func(*covermap.Cache)
+		change func(*covermap.Tree)
 	}{
-		{"it ran the changed code", func(*Cache) {}, func(n *Tree) {
+		{"it ran the changed code", func(*covermap.Cache) {}, func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}},
-		{"it failed", func(c *Cache) { c.Map.Units[1].Failed = true }, func(*Tree) {}},
-		{"the map had only it", func(c *Cache) { c.Map.Units = c.Map.Units[1:]; c.Map.Units[0].Failed = true }, func(*Tree) {}},
+		{"it failed", func(c *covermap.Cache) { c.Map.Units[1].Failed = true }, func(*covermap.Tree) {}},
+		{"the map had only it", func(c *covermap.Cache) { c.Map.Units = c.Map.Units[1:]; c.Map.Units[0].Failed = true }, func(*covermap.Tree) {}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := cached()
@@ -29,7 +30,7 @@ func TestAffectedLeavesOutGoneTests(t *testing.T) {
 			c.cache(&old)
 			now := cached().Tree
 			now.Files["calc_test.go"] = "t2"
-			now.Tests["calc_test.go"] = TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1"}}
+			now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1"}}
 			c.change(&now)
 
 			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {

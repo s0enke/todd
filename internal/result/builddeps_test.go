@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -83,7 +84,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
+			err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 				Units: []lang.Unit{
 					{Package: "app", Test: "TestApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},
 					{Package: "web", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},

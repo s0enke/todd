@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -20,12 +21,12 @@ var answered = map[string]bool{"const": true, "type": true}
 // it is unchanged; a function both have, by its key, is compared on its
 // own, by its body in Shape's Funcs. A declaration of a map from before
 // #1441 has no kind: it differs as any other.
-func answeredChanged(was, now Tree, dir string) (consts, types []lang.Line, ok bool) {
+func answeredChanged(was, now covermap.Tree, dir string) (consts, types []lang.Line, ok bool) {
 	type placed struct {
 		file string
 		decl lang.Decl
 	}
-	in := func(t Tree) []placed {
+	in := func(t covermap.Tree) []placed {
 		var out []placed
 		for _, p := range slices.Sorted(maps.Keys(t.Decls)) {
 			if path.Dir(p) == dir {
@@ -48,12 +49,12 @@ func answeredChanged(was, now Tree, dir string) (consts, types []lang.Line, ok b
 	left := map[lang.Decl]int{}
 	for _, x := range wd {
 		if !nk[x.decl.Func] {
-			left[DeclIdentity(x.decl)]++
+			left[covermap.DeclIdentity(x.decl)]++
 		}
 	}
 	lines := map[string][]lang.Line{} // by kind
 	for _, x := range nd {
-		k := DeclIdentity(x.decl)
+		k := covermap.DeclIdentity(x.decl)
 		switch {
 		case wk[x.decl.Func]: // its body is Shape's question
 		case left[k] > 0:
@@ -67,7 +68,7 @@ func answeredChanged(was, now Tree, dir string) (consts, types []lang.Line, ok b
 		}
 	}
 	for _, x := range wd { // what is left of was differs: gone or changed
-		if left[DeclIdentity(x.decl)] > 0 && !answered[x.decl.Kind] {
+		if left[covermap.DeclIdentity(x.decl)] > 0 && !answered[x.decl.Kind] {
 			return nil, nil, false
 		}
 	}
@@ -83,10 +84,10 @@ func removedOnly(was, is []lang.Decl) bool {
 	}
 	left := map[lang.Decl]int{}
 	for _, d := range was {
-		left[DeclIdentity(d)]++
+		left[covermap.DeclIdentity(d)]++
 	}
 	for _, d := range is {
-		k := DeclIdentity(d)
+		k := covermap.DeclIdentity(d)
 		if left[k] == 0 {
 			return false // new, or one more copy
 		}
@@ -98,55 +99,6 @@ func removedOnly(was, is []lang.Decl) bool {
 		}
 	}
 	return true
-}
-
-// DeclIdentity is a declaration's DeclIdentity: everything but where it is and its
-// kind. A moved declaration keeps it, and so does one a stored map from
-// before #1441 has without kind and lines.
-func DeclIdentity(d lang.Decl) lang.Decl {
-	d.Kind, d.Lines = "", [2]int{}
-	return d
-}
-
-// AddedOnly says whether is keeps each declaration of was and adds only
-// addable ones, each copy counted, an import only of a path in used, a
-// method only on a type it adds (Q95). fresh: the file is new, was is
-// nothing. A cache or an adapter without declarations can't tell.
-func AddedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
-	if is == nil || was == nil && !fresh {
-		return false
-	}
-	left := map[lang.Decl]int{}
-	for _, d := range was {
-		left[DeclIdentity(d)]++
-	}
-	var added []lang.Decl
-	types := map[string]bool{} // the added ones
-	for _, d := range is {
-		if k := DeclIdentity(d); left[k] > 0 {
-			left[k]--
-			continue
-		}
-		added = append(added, d)
-		types[d.Type] = true
-	}
-	for _, d := range added {
-		if !d.Addable || d.Import != "" && !used[d.Import] || d.Receiver != "" && !types[d.Receiver] {
-			return false // its kind may run for old tests, it links a new package, or an old test may call it
-		}
-	}
-	for _, n := range left {
-		if n > 0 {
-			return false // changed or gone
-		}
-	}
-	return true
-}
-
-// NewOnlyAdds says whether is, a new file's declarations, only adds what
-// no old test can use, an import only of a path in used (Q95, #165).
-func NewOnlyAdds(is []lang.Decl, used map[string]bool) bool {
-	return AddedOnly(nil, is, true, used)
 }
 
 // importsOf are the paths decls import: for a new production file, whether
@@ -183,5 +135,5 @@ func grewOnly(was, is []lang.Decl) bool {
 	both := func(d lang.Decl) bool { return wk[d.Func] && ik[d.Func] }
 	was = slices.DeleteFunc(slices.Clone(was), both)
 	is = slices.DeleteFunc(slices.Clone(is), both)
-	return AddedOnly(was, is, false, importsOf(is))
+	return covermap.AddedOnly(was, is, false, importsOf(is))
 }

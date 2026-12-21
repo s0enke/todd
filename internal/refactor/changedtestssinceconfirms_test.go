@@ -12,6 +12,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -43,10 +44,10 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{
+	if err := covcache.SaveHead(root, covermap.Cache{
+		Tree: covermap.Tree{
 			Files: map[string]string{"keep.toy": hash(keep), "other.toy": hash(other), "keep_test.toy": hash(test)},
-			Tests: map[string]covcache.TestFile{"keep_test.toy": {Tests: tests}},
+			Tests: map[string]covermap.TestFile{"keep_test.toy": {Tests: tests}},
 		},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_keep", Ran: []lang.Block{{File: "keep.toy", From: 2, To: 3}}},

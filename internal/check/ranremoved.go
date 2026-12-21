@@ -3,7 +3,7 @@ package check
 import (
 	"maps"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -13,7 +13,7 @@ import (
 // production files changed since then, at the last green and now. It is
 // derived, not stored, so it clears at the next green. ok is false unless
 // each of them only deletes, as removal tells.
-func ranRemoved(l lang.Language, m covcache.Cache, was, now map[string]string) (map[lang.UnitID]bool, bool) {
+func ranRemoved(l lang.Language, m covermap.Cache, was, now map[string]string) (map[lang.UnitID]bool, bool) {
 	if len(now) == 0 {
 		return nil, false
 	}

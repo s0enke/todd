@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/cachedir"
+	"github.com/s0enke/todd/internal/covermap"
 )
 
 // keptMaps is how many trees' maps a project keeps (#763): after a denied
@@ -39,18 +40,18 @@ func entries(root string) []entry {
 
 // Load reads the latest map of the project at root; ok is false if there
 // is none or it cannot be read.
-func Load(root string) (c Cache, ok bool) {
-	return cachedir.Read[Cache](root, entries(root)[0].File)
+func Load(root string) (c covermap.Cache, ok bool) {
+	return cachedir.Read[covermap.Cache](root, entries(root)[0].File)
 }
 
 // Nearest reads the kept map whose tree differs from now in the fewest
 // files, the newest of those (#763). Each map is of its own tree, so any
 // is sound; the nearest has the fewest units to run again.
-func Nearest(root string, now Tree) (c Cache, ok bool) {
+func Nearest(root string, now covermap.Tree) (c covermap.Cache, ok bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
 		return cmp.Compare(differing(a.Files, now.Files), differing(b.Files, now.Files))
 	})
-	return cachedir.Read[Cache](root, best.File)
+	return cachedir.Read[covermap.Cache](root, best.File)
 }
 
 // differing counts the paths whose hash differs between a and b, or that
@@ -73,7 +74,7 @@ func differing(a, b map[string]string) (n int) {
 // maps of the trees before it up to keptMaps and removing the oldest. Two
 // checks saving at once: the last index wins and may drop the other's
 // map, which only costs a map run.
-func Save(root string, c Cache) error {
+func Save(root string, c covermap.Cache) error {
 	b, _ := json.Marshal(c.Tree.Files) // sorted keys: one name per tree
 	sum := sha256.Sum256(b)
 	name := "map-" + hex.EncodeToString(sum[:]) + ".json"

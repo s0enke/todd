@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -26,10 +27,10 @@ func TestLastGreenMapReadsAnUnchangedTestOfAnotherFileVersion(t *testing.T) {
 	}
 	calc := sha256.Sum256([]byte(toyCalc))
 	tests := sha256.Sum256([]byte("# before the test edit\n" + toyTests))
-	head := covcache.Cache{
-		Tree: covcache.Tree{
+	head := covermap.Cache{
+		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "calc_test.toy": hex.EncodeToString(tests[:])},
-			Tests: map[string]covcache.TestFile{"calc_test.toy": {Tests: shapes}},
+			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: shapes}},
 		},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

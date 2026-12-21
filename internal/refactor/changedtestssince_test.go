@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -40,10 +41,10 @@ func sinceRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{
+	if err := covcache.SaveHead(root, covermap.Cache{
+		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": hash(sinceCalc), "calc_test.toy": hash(sinceTests)},
-			Tests: map[string]covcache.TestFile{"calc_test.toy": {Tests: tests}},
+			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}},
 		},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},

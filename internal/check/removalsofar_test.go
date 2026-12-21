@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -34,8 +35,8 @@ func TestRemovalSoFar(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"a.toy": hash(a), "b.toy": hash(b)}},
+	if err := covcache.SaveHead(root, covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"a.toy": hash(a), "b.toy": hash(b)}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: []lang.Block{{File: "a.toy", From: 3, To: 3}}},
 			{Package: ".", Test: "test_b", Ran: []lang.Block{{File: "b.toy", From: 3, To: 3}}},

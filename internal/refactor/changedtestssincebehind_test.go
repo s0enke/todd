@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -28,7 +29,7 @@ func behindRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Tree.Tests["calc_test.toy"] = covcache.TestFile{Tests: older}
+	m.Tree.Tests["calc_test.toy"] = covermap.TestFile{Tests: older}
 	if err := covcache.SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	m, _ := cachedir.Read[covcache.Cache](root, "last-green-map.json")
+	m, _ := cachedir.Read[covermap.Cache](root, "last-green-map.json")
 	if want, _ := (toy.Toy{}).Tests([]byte(sinceTests)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("last green's map holds %v, want the record's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
 	}
@@ -64,7 +65,7 @@ func TestChangedTestsSinceMapsNothingWithAMapInStep(t *testing.T) {
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	if m, ok := cachedir.Read[covcache.Cache](root, "last-green-map.json"); ok {
+	if m, ok := cachedir.Read[covermap.Cache](root, "last-green-map.json"); ok {
 		t.Errorf("last green's map written: %+v, want none", m)
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -54,7 +54,7 @@ func builtReachKeyHits(t *testing.T, built map[string]bool) []string {
 		Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}},
 		Reach:   map[string]map[string]bool{"calc": {"calc": true}},
 		Built:   built,
-		MapTree: map[string]string{"calc/calc_test.toy": covcache.FileHash([]byte(". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"))},
+		MapTree: map[string]string{"calc/calc_test.toy": covermap.FileHash([]byte(". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"))},
 	}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}

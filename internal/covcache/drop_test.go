@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
+	"github.com/s0enke/todd/internal/covermap"
 )
 
 // Drop deletes the cache of the project at root, and no other's (#383).
@@ -12,7 +13,7 @@ func TestDrop(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	root, other := t.TempDir(), t.TempDir()
 	for _, r := range []string{root, other} {
-		if err := Save(r, Cache{}); err != nil {
+		if err := Save(r, covermap.Cache{}); err != nil {
 			t.Fatal(err)
 		}
 	}

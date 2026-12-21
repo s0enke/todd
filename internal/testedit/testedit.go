@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
@@ -86,7 +85,7 @@ func newOnlyAdds(l lang.Language, root, file, content string) bool {
 		}
 	}
 	is, _ := d.Decls([]byte(content)) // does not parse: none, so not only adds
-	return covcache.NewOnlyAdds(is, used)
+	return covermap.NewOnlyAdds(is, used)
 }
 
 // OldTestsKept: the edit to an existing test file keeps every old test and

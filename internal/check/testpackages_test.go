@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -79,7 +80,7 @@ func TestClassifiedConfirmsTestPackagesOnTheEditedTree(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\t:\n}\n", "fixture/fixture.toy": "seed() {\n\t:\n}\n"})
 			if tc.marked != nil {
-				if err := covcache.SaveHead(root, covcache.Cache{TestPackages: tc.marked}); err != nil {
+				if err := covcache.SaveHead(root, covermap.Cache{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}

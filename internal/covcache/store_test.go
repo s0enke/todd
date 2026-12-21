@@ -3,6 +3,7 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -10,18 +11,18 @@ import (
 // answer alike, so a unit test on Memory says what Files does.
 func TestMapStoresAnswerAlike(t *testing.T) {
 	type store interface {
-		Nearest(root string, now Tree) (Cache, bool)
-		Save(root string, c Cache) error
+		Nearest(root string, now covermap.Tree) (covermap.Cache, bool)
+		Save(root string, c covermap.Cache) error
 	}
-	of := func(test string, files map[string]string) Cache {
-		return Cache{Tree: Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
+	of := func(test string, files map[string]string) covermap.Cache {
+		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
 	}
 	for name, s := range map[string]store{"files": Files{}, "memory": &Memory{}} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			nearest := func(root string, files map[string]string) string {
-				c, ok := s.Nearest(root, Tree{Files: files})
+				c, ok := s.Nearest(root, covermap.Tree{Files: files})
 				if !ok {
 					return ""
 				}
@@ -31,7 +32,7 @@ func TestMapStoresAnswerAlike(t *testing.T) {
 				t.Fatalf("before a save: %q, want none", got)
 			}
 			ones, twos := map[string]string{"a.go": "1", "b.go": "1"}, map[string]string{"a.go": "2", "b.go": "2"}
-			for _, c := range []Cache{of("TestOnes", ones), of("TestTwos", twos)} {
+			for _, c := range []covermap.Cache{of("TestOnes", ones), of("TestTwos", twos)} {
 				if err := s.Save(root, c); err != nil {
 					t.Fatal(err)
 				}

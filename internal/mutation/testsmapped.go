@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -23,12 +23,12 @@ func (s Selection) testsMapped(dirs map[string]bool) bool {
 			if rel := filepath.Join(d, e.Name()); isTest(rel) {
 				// a link or a dir hashes apart from Scan's: changed
 				b, _ := os.ReadFile(filepath.Join(s.root, rel))
-				now[rel] = covcache.FileHash(b)
+				now[rel] = covermap.FileHash(b)
 			}
 		}
 	}
 	if isTest(s.f.File) {
-		now[s.f.File] = covcache.FileHash([]byte(s.f.Content))
+		now[s.f.File] = covermap.FileHash([]byte(s.f.Content))
 	}
 	then := maps.Clone(s.f.MapTree)
 	maps.DeleteFunc(then, func(rel, _ string) bool { return !isTest(rel) })

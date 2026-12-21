@@ -32,7 +32,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := covcache.Nearest(root, covcache.Tree{Files: r.Files}); ok {
+	if m, ok := covcache.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 		_ = cachedir.Write(root, mapFile, m) // not saved: HEAD's map, or every test
 	}
@@ -127,12 +127,12 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	moved(vcs, l, root, file, content, v, true) // an allowed green judged step: it moves
 	now, _ := covcache.Scan(vcs, root, l)       // an unreadable file: missing, of no version the record has, so no removal moves this map
 	tests, _ := l.Tests([]byte(content))
-	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covcache.TestFile{Tests: tests}
+	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covermap.TestFile{Tests: tests}
 	fresh := map[lang.UnitID]bool{}
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
-	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain}
+	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain}
 	for f, tf := range now.Tests {
 		pkg, _ := covermap.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {
@@ -221,20 +221,20 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 
 // Map is the coverage map of the last green; without one, HEAD's (#194).
 // A map from before Layout is none (#1648).
-func Map(root string) (covcache.Cache, bool) {
-	if m, ok := cachedir.Read[covcache.Cache](root, mapFile); ok && !preLayout(m.Tree) {
+func Map(root string) (covermap.Cache, bool) {
+	if m, ok := cachedir.Read[covermap.Cache](root, mapFile); ok && !preLayout(m.Tree) {
 		return m, true
 	}
 	if m, ok := covcache.LoadHead(root); ok && !preLayout(m.Tree) {
 		return m, true
 	}
-	return covcache.Cache{}, false
+	return covermap.Cache{}, false
 }
 
 // preLayout says whether a function of t has no Layout: t is from before
 // Layout, and its map's blocks may be off by a comment edit inside a
 // function (#1648). Each adapter gives every function a Layout.
-func preLayout(t covcache.Tree) bool {
+func preLayout(t covermap.Tree) bool {
 	for _, s := range t.Shapes {
 		for _, f := range s.Funcs {
 			if f.Layout == "" {

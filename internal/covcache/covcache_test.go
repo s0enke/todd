@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -15,15 +16,15 @@ import (
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
 // TestSub ran Sub, both in calc_test.go. Package calc/sub lives in sub.
-func cached() Cache {
-	return Cache{
-		Tree: Tree{
+func cached() covermap.Cache {
+	return covermap.Cache{
+		Tree: covermap.Tree{
 			Files: map[string]string{"calc.go": "h1", "calc_test.go": "t1", "README": "r1", "sub/sub_test.go": "u1"},
 			Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s1", Funcs: map[string]lang.Func{
 				"Add": {Body: "add1", From: 3, To: 5},
 				"Sub": {Body: "sub1", From: 7, To: 9},
 			}}},
-			Tests: map[string]TestFile{"calc_test.go": {NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}}},
+			Tests: map[string]covermap.TestFile{"calc_test.go": {NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}}},
 		},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
@@ -35,98 +36,98 @@ func cached() Cache {
 func TestStale(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		change func(*Tree)
+		change func(*covermap.Tree)
 		stale  []string
 		all    bool
 	}{
-		{"nothing changed", func(*Tree) {}, nil, false},
-		{"Sub's body", func(n *Tree) {
+		{"nothing changed", func(*covermap.Tree) {}, nil, false},
+		{"Sub's body", func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:TestSub"}, false},
 		// Outside function bodies (types, vars): every unit that
 		// ran code of the package (#192).
-		{"skeleton", func(n *Tree) {
+		{"skeleton", func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: n.Shapes["calc.go"].Funcs}
 		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
 		// A test file whose tests alone changed: the units of those tests
 		// (#227).
-		{"one test's body", func(n *Tree) {
+		{"one test's body", func(n *covermap.Tree) {
 			n.Files["calc_test.go"] = "t2"
 			n.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 		}, []string{"calc:TestAdd"}, false},
-		{"new test", func(n *Tree) {
+		{"new test", func(n *covermap.Tree) {
 			n.Files["calc_test.go"] = "t2"
 			n.Tests["calc_test.go"].Tests["TestMul"] = "tm1"
 		}, []string{"calc:TestMul"}, false},
 		// A test gone re-runs nothing: Gone names it (Q90). The changed and
 		// new tests beside it re-run by name; other code changed, the
 		// package whole.
-		{"test gone", func(n *Tree) {
+		{"test gone", func(n *covermap.Tree) {
 			n.Files["calc_test.go"] = "t2"
 			delete(n.Tests["calc_test.go"].Tests, "TestSub")
 		}, nil, false},
-		{"test gone, one changed, one new", func(n *Tree) {
+		{"test gone, one changed, one new", func(n *covermap.Tree) {
 			n.Files["calc_test.go"] = "t2"
 			delete(n.Tests["calc_test.go"].Tests, "TestSub")
 			n.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 			n.Tests["calc_test.go"].Tests["TestMul"] = "tm1"
 		}, []string{"calc:TestAdd", "calc:TestMul"}, false},
-		{"test gone and other code", func(n *Tree) {
+		{"test gone and other code", func(n *covermap.Tree) {
 			changeHelpers(n, "calc_test.go")
 			delete(n.Tests["calc_test.go"].Tests, "TestSub")
 		}, []string{"calc:"}, false},
 		// Test files with other changes (helpers, imports) and other files:
 		// the package of their dir (the longest match) re-runs whole (Test "").
-		{"test file", func(n *Tree) { changeHelpers(n, "calc_test.go") }, []string{"calc:"}, false},
-		{"other file", func(n *Tree) { n.Files["README"] = "r2" }, []string{"calc:"}, false},
-		{"new file", func(n *Tree) { n.Files["data.txt"] = "d1" }, []string{"calc:"}, false},
-		{"file gone", func(n *Tree) { delete(n.Files, "README") }, []string{"calc:"}, false},
-		{"file of a package below", func(n *Tree) { n.Files["sub/sub_test.go"] = "u2" }, []string{"calc/sub:"}, false},
-		{"file below a package", func(n *Tree) { n.Files["sub/testdata/in.txt"] = "i1" }, []string{"calc/sub:"}, false},
-		{"files of two packages", func(n *Tree) {
+		{"test file", func(n *covermap.Tree) { changeHelpers(n, "calc_test.go") }, []string{"calc:"}, false},
+		{"other file", func(n *covermap.Tree) { n.Files["README"] = "r2" }, []string{"calc:"}, false},
+		{"new file", func(n *covermap.Tree) { n.Files["data.txt"] = "d1" }, []string{"calc:"}, false},
+		{"file gone", func(n *covermap.Tree) { delete(n.Files, "README") }, []string{"calc:"}, false},
+		{"file of a package below", func(n *covermap.Tree) { n.Files["sub/sub_test.go"] = "u2" }, []string{"calc/sub:"}, false},
+		{"file below a package", func(n *covermap.Tree) { n.Files["sub/testdata/in.txt"] = "i1" }, []string{"calc/sub:"}, false},
+		{"files of two packages", func(n *covermap.Tree) {
 			changeHelpers(n, "calc_test.go")
 			n.Files["sub/sub_test.go"] = "u2"
 		}, []string{"calc:", "calc/sub:"}, false},
-		{"test file and body of one package", func(n *Tree) {
+		{"test file and body of one package", func(n *covermap.Tree) {
 			changeHelpers(n, "calc_test.go")
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:"}, false},
 		// New code no unit ran: nothing to re-run (its callers changed, #192).
-		{"new production file", func(n *Tree) {
+		{"new production file", func(n *covermap.Tree) {
 			n.Files["mul.go"] = "m1"
 			n.Shapes["mul.go"] = lang.Shape{Funcs: map[string]lang.Func{"Mul": {Body: "mul1", From: 3, To: 5}}}
 		}, nil, false},
-		{"new func", func(n *Tree) {
+		{"new func", func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Mul"] = lang.Func{Body: "mul1", From: 11, To: 13}
 		}, nil, false},
 		// New code that may run with no changed caller (a method through an
 		// interface, an init): like a skeleton change (#194).
-		{"new implicit func", func(n *Tree) {
+		{"new implicit func", func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["C.String"] = lang.Func{Body: "str1", From: 11, To: 13, Implicit: true}
 		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
 		// Gone code: the units that ran it; a whole file also takes its
 		// types and vars, like a skeleton change.
-		{"func gone", func(n *Tree) {
+		{"func gone", func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			delete(n.Shapes["calc.go"].Funcs, "Sub")
 		}, []string{"calc:TestSub"}, false},
-		{"func renamed", func(n *Tree) {
+		{"func renamed", func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			delete(n.Shapes["calc.go"].Funcs, "Sub")
 			n.Shapes["calc.go"].Funcs["Minus"] = lang.Func{Body: "sub1", From: 7, To: 9}
 		}, []string{"calc:TestSub"}, false},
-		{"production file gone", func(n *Tree) {
+		{"production file gone", func(n *covermap.Tree) {
 			delete(n.Files, "calc.go")
 			delete(n.Shapes, "calc.go")
 		}, []string{"calc:TestAdd", "calc:TestSub"}, false},
 		// A production file in a dir no package has: a new package, run
 		// whole; its path follows from a known package's (#192).
-		{"new package", func(n *Tree) {
+		{"new package", func(n *covermap.Tree) {
 			n.Files["mul/mul.go"] = "m1"
 			n.Shapes["mul/mul.go"] = lang.Shape{Funcs: map[string]lang.Func{"Mul": {Body: "mul1", From: 3, To: 5}}}
 		}, []string{"calc/mul:"}, false},
@@ -152,12 +153,12 @@ func TestStale(t *testing.T) {
 func TestStaleTestMoved(t *testing.T) {
 	old := cached()
 	old.Tree.Files["more_test.go"] = "m1"
-	old.Tree.Tests["more_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{}}
+	old.Tree.Tests["more_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{}}
 	now := cached().Tree
 	now.Files["calc_test.go"] = "t2"
 	delete(now.Tests["calc_test.go"].Tests, "TestSub")
 	now.Files["more_test.go"] = "m2"
-	now.Tests["more_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{"TestSub": "ts1"}}
+	now.Tests["more_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestSub": "ts1"}}
 
 	stale, all := StaleThrough(old, now, "", nil)
 
@@ -175,20 +176,20 @@ func TestStaleTestMoved(t *testing.T) {
 func TestGone(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		change func(*Tree)
+		change func(*covermap.Tree)
 		gone   []string
 	}{
-		{"nothing changed", func(*Tree) {}, nil},
-		{"test gone", func(n *Tree) {
+		{"nothing changed", func(*covermap.Tree) {}, nil},
+		{"test gone", func(n *covermap.Tree) {
 			delete(n.Tests["calc_test.go"].Tests, "TestSub")
 		}, []string{"calc:TestSub"}},
-		{"test moved", func(n *Tree) {
+		{"test moved", func(n *covermap.Tree) {
 			delete(n.Tests["calc_test.go"].Tests, "TestSub")
-			n.Tests["more_test.go"] = TestFile{Tests: map[string]string{"TestSub": "ts1"}}
+			n.Tests["more_test.go"] = covermap.TestFile{Tests: map[string]string{"TestSub": "ts1"}}
 		}, nil},
-		{"test moved to another package", func(n *Tree) {
+		{"test moved to another package", func(n *covermap.Tree) {
 			delete(n.Tests["calc_test.go"].Tests, "TestSub")
-			n.Tests["sub/sub_test.go"] = TestFile{Tests: map[string]string{"TestSub": "ts1"}}
+			n.Tests["sub/sub_test.go"] = covermap.TestFile{Tests: map[string]string{"TestSub": "ts1"}}
 		}, []string{"calc:TestSub"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -327,7 +328,7 @@ func TestStaleDataSetThatRanChangedCode(t *testing.T) {
 }
 
 // changeHelpers changes the test file at p outside its tests.
-func changeHelpers(n *Tree, p string) {
+func changeHelpers(n *covermap.Tree, p string) {
 	n.Files[p] += "'"
 	f := n.Tests[p]
 	f.NonTests += "'"
@@ -381,7 +382,7 @@ func TestStaleTestFileThatNamesChangedClass(t *testing.T) {
 	now := cached().Tree
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
-	now.Tests["sub/sub_test.go"] = TestFile{Names: []string{`Kata\Calc`}}
+	now.Tests["sub/sub_test.go"] = covermap.TestFile{Names: []string{`Kata\Calc`}}
 
 	stale, all := StaleThrough(old, now, "", nil)
 
@@ -440,7 +441,7 @@ func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 func TestAffected(t *testing.T) {
 	// calc/app (dir app) imports calc and calc/sub; its TestCLI ran app's
 	// code, and so did calc's TestRunsApp (app as a child, #194).
-	base := func() Cache {
+	base := func() covermap.Cache {
 		c := cached()
 		c.Map.Packages["calc/app"] = "app"
 		c.Map.Units = append(c.Map.Units,
@@ -449,39 +450,39 @@ func TestAffected(t *testing.T) {
 		c.Deps = map[string][]string{"calc": nil, "calc/app": {"calc", "calc/sub"}, "calc/sub": nil}
 		return c
 	}
-	skeleton := func(n *Tree) {
+	skeleton := func(n *covermap.Tree) {
 		n.Files["calc.go"] = "h2"
 		n.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: n.Shapes["calc.go"].Funcs}
 	}
-	imports := func(n *Tree) {
+	imports := func(n *covermap.Tree) {
 		n.Files["calc.go"] = "h2"
 		n.Shapes["calc.go"] = lang.Shape{Skeleton: "s1", Imports: "i2", Funcs: n.Shapes["calc.go"].Funcs}
 	}
 	headDeps := base().Deps
 	for _, c := range []struct {
 		name   string
-		cache  func(*Cache)
-		change func(*Tree)
+		cache  func(*covermap.Cache)
+		change func(*covermap.Tree)
 		deps   map[string][]string // the listed dependency tree; nil: cannot be listed
 		want   []string            // nil: all
 		listed bool                // the dependency tree was listed
 	}{
-		{"nothing changed", func(*Cache) {}, func(*Tree) {}, headDeps, []string{}, false},
-		{"Sub's body", func(*Cache) {}, func(n *Tree) {
+		{"nothing changed", func(*covermap.Cache) {}, func(*covermap.Tree) {}, headDeps, []string{}, false},
+		{"Sub's body", func(*covermap.Cache) {}, func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, headDeps, []string{"calc:TestSub"}, false},
-		{"a failed unit runs again", func(c *Cache) { c.Map.Units[0].Failed = true }, func(*Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
-		{"no units in the map", func(c *Cache) { c.Map.Units = nil }, func(*Tree) {}, headDeps, nil, false},
-		{"the map is rebuilt", func(c *Cache) { delete(c.Map.Packages, "calc") }, func(n *Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
-		{"fallback: its importers whole and the other units that ran them", func(*Cache) {}, skeleton, headDeps,
+		{"a failed unit runs again", func(c *covermap.Cache) { c.Map.Units[0].Failed = true }, func(*covermap.Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
+		{"no units in the map", func(c *covermap.Cache) { c.Map.Units = nil }, func(*covermap.Tree) {}, headDeps, nil, false},
+		{"the map is rebuilt", func(c *covermap.Cache) { delete(c.Map.Packages, "calc") }, func(n *covermap.Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
+		{"fallback: its importers whole and the other units that ran them", func(*covermap.Cache) {}, skeleton, headDeps,
 			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc:TestRunsApp"}, true},
-		{"imports changed, same links", func(*Cache) {}, imports, headDeps, []string{}, true},
-		{"imports changed, same links in another order", func(*Cache) {}, imports,
+		{"imports changed, same links", func(*covermap.Cache) {}, imports, headDeps, []string{}, true},
+		{"imports changed, same links in another order", func(*covermap.Cache) {}, imports,
 			map[string][]string{"calc": nil, "calc/app": {"calc/sub", "calc", "calc"}, "calc/sub": nil}, []string{}, true},
-		{"relinked: its tests whole and the other units that ran it", func(*Cache) {}, imports,
+		{"relinked: its tests whole and the other units that ran it", func(*covermap.Cache) {}, imports,
 			map[string][]string{"calc": nil, "calc/app": {"calc"}, "calc/sub": nil}, []string{"calc/app:", "calc:TestRunsApp"}, true},
-		{"the dependency tree cannot be listed", func(*Cache) {}, imports, nil, nil, true},
+		{"the dependency tree cannot be listed", func(*covermap.Cache) {}, imports, nil, nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := base()
@@ -544,7 +545,7 @@ func TestScan(t *testing.T) {
 	}
 	tests, _ := toy.Toy{}.Tests([]byte(calcTest))
 	nonTests, _ := toy.Toy{}.NonTests([]byte(calcTest))
-	if want := map[string]TestFile{"calc_test.toy": {NonTests: nonTests, Tests: tests}}; !maps.EqualFunc(got.Tests, want, func(a, b TestFile) bool {
+	if want := map[string]covermap.TestFile{"calc_test.toy": {NonTests: nonTests, Tests: tests}}; !maps.EqualFunc(got.Tests, want, func(a, b covermap.TestFile) bool {
 		return a.NonTests == b.NonTests && maps.Equal(a.Tests, b.Tests)
 	}) {
 		t.Errorf("tests %+v, want the test files' %+v (#227)", got.Tests, want)
@@ -726,7 +727,7 @@ func TestMoved(t *testing.T) {
 	edges := []lang.Block{{File: "calc.go", From: 7, To: 9}, {File: "calc.go", From: 6, To: 6}}
 	c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc", Test: "TestEdges", Ran: edges})
 	// A line came above Add, so Add and Sub both moved down one.
-	is := Tree{Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s2", Funcs: map[string]lang.Func{
+	is := covermap.Tree{Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s2", Funcs: map[string]lang.Func{
 		"Add": {Body: "add1", From: 4, To: 6},
 		"Sub": {Body: "sub1", From: 8, To: 10},
 	}}}, Tests: c.Tree.Tests}
@@ -838,8 +839,8 @@ func TestStaleRanWithin(t *testing.T) {
 
 // Fallback names its packages in order, however many there are.
 func TestFallbackInOrder(t *testing.T) {
-	old := Cache{Tree: Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}, Map: lang.CoverageMap{Packages: map[string]string{}}}
-	now := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}
+	old := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}, Map: lang.CoverageMap{Packages: map[string]string{}}}
+	now := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}
 	var want []string
 	for i := range 20 {
 		dir := string(rune('a' + i))

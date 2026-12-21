@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -45,8 +46,8 @@ func TestOfWithRemovalAgainstLastGreen(t *testing.T) {
 				if err := base.Save(root, record); err != nil {
 					t.Fatal(err)
 				}
-				if err := covcache.SaveHead(root, covcache.Cache{
-					Tree: covcache.Tree{Files: record.Files},
+				if err := covcache.SaveHead(root, covermap.Cache{
+					Tree: covermap.Tree{Files: record.Files},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
 						{Package: ".", Test: "test_sub"},

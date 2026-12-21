@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -24,14 +25,14 @@ func lastGreenOfOne(t *testing.T, test string) (bool, string) {
 	files := map[string]string{"keep.toy": "keep() {\n\techo kept\n}\n", "keep_test.toy": ". ./keep.toy\ntest_a() {\n" + test + "}\n"}
 	root := fixture.Committed(t, files)
 	record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
-	tree := covcache.Tree{Files: map[string]string{}}
+	tree := covermap.Tree{Files: map[string]string{}}
 	for f, s := range files {
 		record.Files[f], record.Contents[hash(s)], tree.Files[f] = hash(s), s, hash(s)
 	}
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covcache.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := covcache.SaveHead(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_a", Failed: true, Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},
 	}}}); err != nil {
 		t.Fatal(err)

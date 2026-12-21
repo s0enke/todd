@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -49,17 +50,17 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 		}
 		for _, m := range []struct {
 			name, helpers string
-			save          func(covcache.Cache) error
+			save          func(covermap.Cache) error
 		}{
-			{"HEAD's", helpersFile, func(c covcache.Cache) error { return covcache.SaveHead(root, c) }},
-			{"the record's", helpersThree, func(c covcache.Cache) error { return cachedir.Write(root, "last-green-map.json", c) }},
+			{"HEAD's", helpersFile, func(c covermap.Cache) error { return covcache.SaveHead(root, c) }},
+			{"the record's", helpersThree, func(c covermap.Cache) error { return cachedir.Write(root, "last-green-map.json", c) }},
 		} {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)
 			fixture.WriteFile(t, filepath.Join(tree, "other_test.toy"), otherFile)
 			scanned, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
 			if err == nil {
-				err = m.save(covcache.Cache{Tree: scanned, Map: units})
+				err = m.save(covermap.Cache{Tree: scanned, Map: units})
 			}
 			if err != nil {
 				t.Fatalf("%s map: %v", m.name, err)

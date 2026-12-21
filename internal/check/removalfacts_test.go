@@ -6,7 +6,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -27,18 +27,18 @@ func (d cannedDeleter) Deleted(old, new []byte) (map[int]bool, bool) { return d.
 func TestRemovalFacts(t *testing.T) {
 	old := []byte("old")
 	sum := sha256.Sum256(old)
-	m := covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"calc.go": hex.EncodeToString(sum[:])}},
+	m := covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"calc.go": hex.EncodeToString(sum[:])}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "p", Test: "TestA", Ran: []lang.Block{{File: "calc.go", From: 2, To: 3}}},
 			{Package: "p", Test: "TestB", Ran: []lang.Block{{File: "calc.go", From: 5, To: 6}}},
 		}},
 	}
-	other := covcache.Cache{Tree: covcache.Tree{Files: map[string]string{"calc.go": "another"}}, Map: m.Map}
+	other := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"calc.go": "another"}}, Map: m.Map}
 	deletes := cannedDeleter{lines: map[int]bool{3: true}, ok: true}
 	for name, tc := range map[string]struct {
 		l    lang.Language
-		m    covcache.Cache
+		m    covermap.Cache
 		want judge.State
 	}{
 		"a deletion":               {deletes, m, judge.State{Result: lang.Red, Deletion: true, RanDeleted: map[lang.UnitID]bool{{"p", "TestA"}: true}}},

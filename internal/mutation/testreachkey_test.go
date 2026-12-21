@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -24,14 +24,14 @@ import (
 func TestPassOneMappedByKeysTestsNewerThanTheMapOnTheWholeTree(t *testing.T) {
 	calcTest := ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"
 	mapTree := map[string]string{
-		"calc/calc_test.toy":   covcache.FileHash([]byte(calcTest)),
-		"other/other.toy":      covcache.FileHash([]byte("one() {\n\techo 1\n}\n")),
-		"other/other_test.toy": covcache.FileHash([]byte("test_one() {\n\tone\n}\n")), // outside the reach: not compared
+		"calc/calc_test.toy":   covermap.FileHash([]byte(calcTest)),
+		"other/other.toy":      covermap.FileHash([]byte("one() {\n\techo 1\n}\n")),
+		"other/other_test.toy": covermap.FileHash([]byte("test_one() {\n\tone\n}\n")), // outside the reach: not compared
 	}
 	withLib := maps.Clone(mapTree)
-	withLib["lib/lib_test.toy"] = covcache.FileHash([]byte("test_two() {\n\ttwo\n}\n"))
+	withLib["lib/lib_test.toy"] = covermap.FileHash([]byte("test_two() {\n\ttwo\n}\n"))
 	gone := maps.Clone(mapTree)
-	gone["calc/gone_test.toy"] = covcache.FileHash([]byte("test_gone() {\n\t:\n}\n"))
+	gone["calc/gone_test.toy"] = covermap.FileHash([]byte("test_gone() {\n\t:\n}\n"))
 	inCalc, inLib := map[string]bool{"calc": true}, map[string]bool{"calc": true, "lib": true}
 	for _, tc := range []struct {
 		name    string

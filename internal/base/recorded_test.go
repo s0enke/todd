@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -40,7 +41,7 @@ func (depsOf) ParseDeps(stdout []byte) (map[string][]string, error) {
 // listed are none. The verdict passes through.
 func TestRecorded(t *testing.T) {
 	cat := []string{"cat", "calc.toy"} // the edited file, as the tree after the edit has it
-	latest := covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}
+	latest := covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}
 	for _, tc := range []struct {
 		name    string
 		v       judge.Verdict
@@ -82,7 +83,7 @@ func TestRecorded(t *testing.T) {
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 			want = atHead(root, want, files) // the record names HEAD's commit (#1624)
-			m, mapFile := cachedir.Read[covcache.Cache](root, "last-green-map.json")
+			m, mapFile := cachedir.Read[covermap.Cache](root, "last-green-map.json")
 			wantMap := latest
 			wantMap.Deps = tc.deps
 			if v != tc.v || ok != tc.moves || tc.moves && !reflect.DeepEqual(got, want) || mapFile != tc.mapFile || mapFile && !reflect.DeepEqual(m, wantMap) {
@@ -95,19 +96,19 @@ func TestRecorded(t *testing.T) {
 // The map of the last green is the one beside the record; without one, a
 // broken one included, HEAD's (#194); without either, none.
 func TestMap(t *testing.T) {
-	record := covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_record"}}}}
-	head := covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}
+	record := covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_record"}}}}
+	head := covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}
 	for _, tc := range []struct {
 		name   string
 		record any // what the map file beside the record holds; nil: none
 		head   bool
-		want   covcache.Cache
+		want   covermap.Cache
 		ok     bool
 	}{
 		{"the record's", record, true, record, true},
 		{"no record's: HEAD's", nil, true, head, true},
 		{"a broken one: HEAD's", "not a map", true, head, true},
-		{"neither", nil, false, covcache.Cache{}, false},
+		{"neither", nil, false, covermap.Cache{}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())

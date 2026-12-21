@@ -3,6 +3,7 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -13,11 +14,11 @@ func TestStalePreLayoutMapOfAnUnchangedFile(t *testing.T) {
 	shape := func(layout string) lang.Shape {
 		return lang.Shape{Skeleton: "s1", Funcs: map[string]lang.Func{"F": {Body: "f1", Layout: layout, From: 3, To: 5}}}
 	}
-	old := Cache{
-		Tree: Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("")}},
+	old := covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("")}},
 		Map:  lang.CoverageMap{Packages: map[string]string{"p": "."}, Units: []lang.Unit{{Package: "p", Test: "TestF", Ran: []lang.Block{{File: "f.go", From: 4, To: 4}}}}},
 	}
-	now := Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("fl1")}}
+	now := covermap.Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("fl1")}}
 
 	if _, all := StaleThrough(old, now, "", nil); !all {
 		t.Error("all = false, want a rebuild of a map without Layout")
