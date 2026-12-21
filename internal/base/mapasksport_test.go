@@ -5,7 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runport/fake"
+	"github.com/s0enke/todd/internal/testrun/fake"
 )
 
 // Map asks the port it is handed and nothing else: with the in-memory

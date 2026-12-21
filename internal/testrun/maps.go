@@ -1,4 +1,4 @@
-// Package runport holds the ports the core asks its runs through (#1592).
+// Package testrun holds the ports the core asks its runs through (#1592).
 // An adapter implements a port; the core knows the port only.
 package testrun
 

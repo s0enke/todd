@@ -6,7 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/runport/fake"
+	"github.com/s0enke/todd/internal/testrun/fake"
 )
 
 // The contract of a map store: the one in files and the one in memory

@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/runport/fake"
+	"github.com/s0enke/todd/internal/testrun/fake"
 )
 
 // mapsOverFake is a caching adapter over an in-memory one, with an empty map

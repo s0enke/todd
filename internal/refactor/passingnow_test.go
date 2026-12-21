@@ -5,7 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/runport/fake"
+	"github.com/s0enke/todd/internal/testrun/fake"
 )
 
 // The core asks the port, not an adapter: an in-memory adapter answers

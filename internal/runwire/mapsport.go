@@ -4,8 +4,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/runport/cached"
-	"github.com/s0enke/todd/internal/runport/plain"
+	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/testrun/plain"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/runport/fake"
+	"github.com/s0enke/todd/internal/testrun/fake"
 )
 
 // Integration, with the map store in files: a second adapter on the same
