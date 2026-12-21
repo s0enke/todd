@@ -104,6 +104,24 @@ Keys give the fresh run's answer in 8 of 8 with no run. `Moved` is wrong in 5 (e
 - PHP and toy adapters, arm64, maps of more than seven packages.
 - How often layout-only edits happen in real sessions.
 
+## How often the gain applies (2026-12-21)
+
+The spike's only time gain is the rerun after an edit that changes a function's Layout and nothing else. Counted from the guard log and the session transcripts of todd's own development, 2026-11-15 to 12-21 (36.8 days):
+
+| | Whole window | Since #1648 merged (0.98 days) |
+|---|---|---|
+| Guarded production Go edits, allowed | 2,975 | 135 |
+| of these `code-unchanged` | 370 | 40 |
+| of these changing a function's Layout | 12 (0.40 %) | 0 |
+| Guard wall time | 236.1 h (6.4 h a day) | 9.8 h |
+
+- At M2's median of 125 ms and mean of 2.8 s per edit, that is 0.04 to 0.9 s a day (an estimate from measured counts). If each edit cost a whole median coverage run (29.1 s), it is 9.5 s a day, 0.04 % of guard time.
+- Two passes written apart found the same 12 edits (`classify.py` with `golex.py`; `pass2.py` from the tool results' patches). Git history, which also holds gofmt, rf and gopls changes, has 1 layout-only function in 744 commits (`githist.py`).
+- Not measured: other projects, and a user who comments inside functions more often than the builder does.
+- Result: parked, Q139 in `docs/decisions.md`.
+
+Scripts and the per-day table are in `coverage-map-statement-keys-spike/layout-freq/`. They read Claude Code transcripts and the guard's metrics log, which are not in the repo: `extract_edits.py` (edits from transcripts), `guardlog.py` (check rows), `classify.py` and `totals.py` (pass 1, `per-day.csv`), `pass2.py` (pass 2), `twelve.py` (the 12 edits), `window_b.py` (since #1648), `githist.py` (git history), `logcount.sh` (a count from the log alone).
+
 ## Files
 
 ```
