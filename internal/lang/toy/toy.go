@@ -35,6 +35,12 @@ func (k Toy) Classify(path string) lang.Kind {
 	return lang.Other
 }
 
+// Reclassified reports whether k's testing-helper rule gave path another
+// kind than toy's raw one (#1684), as Go's does.
+func (k Toy) Reclassified(path string) bool {
+	return k.Classify(path) != (Toy{}).Classify(path)
+}
+
 // Manifest is the file that marks a toy project root, as go.mod marks a
 // Go module (#770).
 func (Toy) Manifest() string { return "toy.mod" }
