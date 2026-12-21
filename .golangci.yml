@@ -39,13 +39,13 @@ linters:
         # Run ports (#1592, Q137): internal/runport holds the ports; each
         # package under it is an adapter (runport/cached) or the tests' fakes
         # (runport/fake). Production code names neither: it asks the port.
-        # Only the wiring does (internal/runner today; cmd/todd, #1598).
+        # Only the wiring does (internal/runwire).
         run-wiring:
           files:
             - $all
             - "!**/cmd/todd/**"
             - "!**/internal/runport/*/**"
-            - "!**/internal/runner/**"
+            - "!**/internal/runwire/**"
             - "!$test"
           deny:
             - pkg: github.com/s0enke/todd/internal/runport/
@@ -55,10 +55,31 @@ linters:
           files:
             - $test
             - "!**/internal/runport/**"
-            - "!**/internal/runner/**"
+            - "!**/internal/runwire/**"
           deny:
             - pkg: github.com/s0enke/todd/internal/runport/cached
               desc: a test of the core sets up the fakes (internal/runport/fake)
+        # Only cmd/todd names the wiring: the core is handed its ports.
+        run-locator:
+          files:
+            - $all
+            - "!**/cmd/todd/**"
+            - "!**/internal/runwire/**"
+            - "!$test"
+            # Debt (#1598): the 9 files that name the wiring as a locator or
+            # call an old form. None is added.
+            - "!**/internal/base/kept.go"
+            - "!**/internal/base/mapfile.go"
+            - "!**/internal/check/kept.go"
+            - "!**/internal/mutation/kept.go"
+            - "!**/internal/refactor/kept.go"
+            - "!**/internal/result/aftergreen.go"
+            - "!**/internal/result/kept.go"
+            - "!**/internal/result/result.go"
+            - "!**/internal/weakened/weakened.go"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/runwire
+              desc: only cmd/todd names the wiring; take the port as a parameter
         # The core reads and writes no file: it asks a port. Core is every
         # package under internal/ that is no adapter and no test kit.
         core-files:
@@ -70,6 +91,7 @@ linters:
             - "!**/internal/vcs/*/**"
             - "!**/internal/git/**"
             - "!**/internal/runner/**"
+            - "!**/internal/runwire/**"
             - "!**/internal/cachedir/**"
             - "!**/internal/fixture/**"
             - "!**/internal/corpus/**"
