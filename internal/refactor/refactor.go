@@ -48,10 +48,11 @@ func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg strin
 	return before, cause, problem
 }
 
-// OfGated judges a test edit after which the tests pass (#12): a
-// refactor step if they passed before too and still detect every mutant
-// they detected before (production files of the test file's package; in a
-// package without any, the code its tests ran, #180). after is the tests'
+// OfGated judges a test edit after which the tests pass (#12), or a
+// removal step that stays red (Q111): a refactor step if they passed
+// before too and still detect every mutant they detected before
+// (production files of the test file's package; the code its tests ran in
+// a package without any, #180, or when they ran none of its own, #484). after is the tests'
 // state after the edit, its facts included (#1001); gate is the cycle-end
 // gate the caller runs when the test edit leaves the verdict to it (#1147).
 func OfGated(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
