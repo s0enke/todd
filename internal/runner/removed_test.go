@@ -9,14 +9,13 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A file marked Removed is not in the shadow copy (#1224).
 func TestShadowWithRemoved(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "wrong_test.toy": "test_wrong() {\n\tfalse\n}\n"})
 
-	shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"wrong_test.toy": Removed})
+	shadow, problem := ShadowWith(root, map[string]string{"wrong_test.toy": Removed})
 	defer func() { _ = os.RemoveAll(shadow) }()
 
 	if _, err := os.Lstat(filepath.Join(shadow, "wrong_test.toy")); problem != "" || !os.IsNotExist(err) {

@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
@@ -524,7 +523,7 @@ func TestScan(t *testing.T) {
 		}
 	}
 
-	got, err := Scan(toddignore.VCS, root, toy.Toy{})
+	got, err := Scan(root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -560,7 +559,7 @@ func TestScanTestFileThatDoesNotParse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(toddignore.VCS, root, toy.Toy{})
+	got, err := Scan(root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -586,7 +585,7 @@ func TestScanDecls(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(toddignore.VCS, root, toyDeclaring{})
+	got, err := Scan(root, toyDeclaring{})
 
 	want := []lang.Decl{{Source: calcTest}}
 	if decls := got.Tests["calc_test.toy"].Decls; err != nil || !slices.Equal(decls, want) {
@@ -608,7 +607,7 @@ func TestScanSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(toddignore.VCS, root, toy.Toy{})
+	got, err := Scan(root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -634,7 +633,7 @@ func TestScanTestFileNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(toddignore.VCS, root, naming{})
+	got, err := Scan(root, naming{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -855,7 +854,7 @@ func TestFallbackInOrder(t *testing.T) {
 
 // A root that cannot be read is an error, not an empty tree.
 func TestScanMissingRoot(t *testing.T) {
-	if _, err := Scan(toddignore.VCS, filepath.Join(t.TempDir(), "missing"), toy.Toy{}); err == nil {
+	if _, err := Scan(filepath.Join(t.TempDir(), "missing"), toy.Toy{}); err == nil {
 		t.Error("no error for a missing root")
 	}
 }

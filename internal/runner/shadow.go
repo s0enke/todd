@@ -10,19 +10,18 @@ import (
 	"syscall"
 
 	"github.com/s0enke/todd/internal/toddignore"
-	"github.com/s0enke/todd/internal/vcs"
 )
 
 // ShadowCopy copies the project root (without .git, a directory or, in a
 // linked worktree, a file: #135) to a new temp folder. The caller removes
 // it. vendor, if given, is a folder the exec prefix mounts: not copied
 // (#287).
-func ShadowCopy(vcs vcs.VCS, root string, vendor ...string) (string, error) {
+func ShadowCopy(root string, vendor ...string) (string, error) {
 	dst, err := os.MkdirTemp("", "todd-shadow-")
 	if err != nil {
 		return "", err
 	}
-	err = CopyTree(vcs, root, dst, vendor...)
+	err = CopyTree(root, dst, vendor...)
 	if err != nil {
 		_ = os.RemoveAll(dst)
 		return "", err
@@ -32,9 +31,9 @@ func ShadowCopy(vcs vcs.VCS, root string, vendor ...string) (string, error) {
 
 // CopyTree copies src, a folder or a file, to dst as shadowCopy does, but
 // what src's .toddignore lists (Q78).
-func CopyTree(vcs vcs.VCS, src, dst string, vendor ...string) error {
+func CopyTree(src, dst string, vendor ...string) error {
 	abs, _ := filepath.Abs(src) // ponytail: no working dir; the walk reports it
-	return copyFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), dst, toddignore.Listed(vcs, src), vendor...)
+	return copyFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), dst, toddignore.Listed(toddignore.VCS, src), vendor...)
 }
 
 // copyFS is CopyTree of name in fsys (#453): a seam for the read errors a
@@ -93,8 +92,8 @@ func copyFS(fsys fs.FS, name, dst string, listed map[string]bool, vendor ...stri
 // order and a parent sorts before its child (roborev 2113). Nothing goes through
 // a link (#1534): a file under a link in the shadow is a problem before
 // any change, and a file that is a link is set as a regular file.
-func ShadowWith(vcs vcs.VCS, root string, files map[string]string, vendor ...string) (shadow, problem string) {
-	shadow, err := ShadowCopy(vcs, root, vendor...)
+func ShadowWith(root string, files map[string]string, vendor ...string) (shadow, problem string) {
+	shadow, err := ShadowCopy(root, vendor...)
 	if err != nil {
 		return "", "todd could not copy the project to run the tests (" + err.Error() + ")"
 	}

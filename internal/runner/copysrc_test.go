@@ -4,8 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // CopyTree copies a src that is a file as that file (copyIgnored's case),
@@ -24,10 +22,10 @@ func TestCopyTreeOfAFileOrALink(t *testing.T) {
 	}
 	dst := t.TempDir()
 
-	if err := CopyTree(toddignore.VCS, file, filepath.Join(dst, ".env")); err != nil {
+	if err := CopyTree(file, filepath.Join(dst, ".env")); err != nil {
 		t.Fatal(err)
 	}
-	if err := CopyTree(toddignore.VCS, filepath.Join(dir, "link"), filepath.Join(dst, "link")); err != nil {
+	if err := CopyTree(filepath.Join(dir, "link"), filepath.Join(dst, "link")); err != nil {
 		t.Fatal(err)
 	}
 

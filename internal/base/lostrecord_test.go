@@ -15,7 +15,7 @@ import (
 func TestOfAfterLostRecordIsNewT0(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": add})
-	Of(toddignore.VCS, toy.Toy{}, root)
+	Of(toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": add + sub}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
@@ -25,7 +25,7 @@ func TestOfAfterLostRecordIsNewT0(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := Of(toddignore.VCS, toy.Toy{}, root).ChangedBy(toddignore.VCS, root); len(got) != 0 {
+	if got := Of(toy.Toy{}, root).ChangedBy(toddignore.VCS, root); len(got) != 0 {
 		t.Errorf("changed %v; want none, T0 is the tree of this check", got)
 	}
 }

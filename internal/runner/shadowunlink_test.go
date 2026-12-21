@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A link ShadowWith can't remove is a problem, and nothing is written
@@ -24,7 +23,7 @@ func TestShadowWithWritesNothingThroughALinkItCannotRemove(t *testing.T) {
 	unlink = func(string) error { return errors.New("read-only") }
 	t.Cleanup(func() { unlink = os.Remove })
 
-	shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"alias": "old\n"})
+	shadow, problem := ShadowWith(root, map[string]string{"alias": "old\n"})
 
 	if problem == "" {
 		_ = os.RemoveAll(shadow)

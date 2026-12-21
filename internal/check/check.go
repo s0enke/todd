@@ -147,7 +147,7 @@ func baseCopy(l lang.Language, root, rev string) (dir string, done func(), probl
 	if !ok {
 		return "", nil, "git could not list the changes since " + rev
 	}
-	dir, err := runner.ShadowCopy(toddignore.VCS, root, runner.VendorOf(l)...)
+	dir, err := runner.ShadowCopy(root, runner.VendorOf(l)...)
 	if err != nil {
 		return "", nil, "todd could not copy the project (" + err.Error() + ")"
 	}
@@ -214,7 +214,7 @@ func copyIgnored(l lang.Language, root, dst string) {
 	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
 	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
-			_ = runner.CopyTree(toddignore.VCS, filepath.Join(root, p), filepath.Join(dst, p))
+			_ = runner.CopyTree(filepath.Join(root, p), filepath.Join(dst, p))
 		}
 	}
 }

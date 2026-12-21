@@ -18,7 +18,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // toy's run records of the calc project.
@@ -111,7 +110,7 @@ func toyProject(t *testing.T) (root, log string) {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root = fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest})
-	base.Of(toddignore.VCS, toy.Toy{}, root) // todd's first check saw the commit: T0 (#560)
+	base.Of(toy.Toy{}, root) // todd's first check saw the commit: T0 (#560)
 	return root, filepath.Join(t.TempDir(), "runs")
 }
 
@@ -343,7 +342,7 @@ func TestDirtyTests(t *testing.T) {
 	root, _ := toyProject(t)
 	fixture.WriteFile(t, filepath.Join(root, "extra_test.toy"), "test_extra() {\n\t:\n}\n")
 
-	got := DirtyTests(toddignore.VCS, toy.Toy{}, root, cycle.Rev("HEAD"), map[string]string{"calc_test.toy": toyMore})
+	got := DirtyTests(toy.Toy{}, root, cycle.Rev("HEAD"), map[string]string{"calc_test.toy": toyMore})
 
 	if slices.Sort(got); !slices.Equal(got, []string{"test_add", "test_extra", "test_more"}) {
 		t.Errorf("got %v, want test_add, test_extra, test_more", got)
@@ -360,12 +359,12 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 		t.Fatalf("before: %v %q", s.Result, problem)
 	}
 	files := map[string]string{"calc.toy": toySwap}
-	shadow, problem := runner.ShadowWith(toddignore.VCS, root, files)
+	shadow, problem := runner.ShadowWith(root, files)
 	if problem != "" {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	edited, err := covcache.Scan(toddignore.VCS, shadow, l)
+	edited, err := covcache.Scan(shadow, l)
 	if err != nil {
 		t.Fatal(err)
 	}

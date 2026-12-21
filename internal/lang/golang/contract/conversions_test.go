@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Go's conversion answer through the real helper (#1443): the lines where
@@ -27,7 +26,7 @@ func TestConversionsAnswer(t *testing.T) {
 			"func ShowBox(b Box) string { return fmt.Sprint(b) }\n\n" +
 			"func Sum(h Hidden) int { return h.N }\n",
 	})
-	conversions := runner.Conversions(toddignore.VCS, golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, nil)
+	conversions := runner.Conversions(golang.Go{}, runner.ConfigFrom([]string{"GOFLAGS="}), root, nil)
 	for _, c := range []struct {
 		name string
 		line int

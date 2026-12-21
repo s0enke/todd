@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // The shadow copy leaves out what .toddignore lists, tracked or not (Q78):
@@ -15,7 +14,7 @@ func TestShadowCopyLeavesOutToddignored(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{".toddignore": "notes/\n", "notes/old.md": "tracked\n", "calc.go": "package calc\n"})
 	fixture.WriteFile(t, filepath.Join(root, "notes/new.md"), "untracked\n")
 
-	shadow, err := ShadowCopy(toddignore.VCS, root)
+	shadow, err := ShadowCopy(root)
 	if err != nil {
 		t.Fatal(err)
 	}

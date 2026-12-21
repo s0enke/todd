@@ -6,7 +6,6 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // settle reports a unit's plain result, not its coverage-run result (#118): a
@@ -26,14 +25,14 @@ func TestSettleRerunsFailedPlainly(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			files := map[string]string{"calc.toy": toySub}
-			shadow, problem := runner.ShadowWith(toddignore.VCS, root, files)
+			shadow, problem := runner.ShadowWith(root, files)
 			if problem != "" {
 				t.Fatal(problem)
 			}
 			defer func() { _ = os.RemoveAll(shadow) }()
 			l := toyCanned{units: c.rerun, log: log}
 
-			r, _, results, problem := settle(toddignore.VCS, l, config(), root, files, shadow, c.ran)
+			r, _, results, problem := settle(l, config(), root, files, shadow, c.ran)
 
 			key := lang.UnitID{c.ran[0].Package, c.ran[0].Test}
 			if problem != "" || r != c.result || results[key] != c.passed {

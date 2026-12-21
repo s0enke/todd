@@ -7,7 +7,6 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
-	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Dirty is the dirty-tests run of names in shadow, a shadow copy with
@@ -16,8 +15,8 @@ import (
 // run of all of them would. A green or red run stores each name's units,
 // none for a name that matched nothing, and each test's result, as a
 // units run does. stdout is the run's: none if nothing ran.
-func Dirty(vcs vcs.VCS, l lang.Language, c Config, files map[string]string, shadow string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, stdout []byte) {
-	r, cause, units = runNamed(vcs, c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
+func Dirty(l lang.Language, c Config, files map[string]string, shadow string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, stdout []byte) {
+	r, cause, units = runNamed(c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
 		stdout, _, _, _ = c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
 		res, cse := l.Parse(stdout)
 		return res, cse, l.UnitResults(stdout)
@@ -29,8 +28,8 @@ func Dirty(vcs vcs.VCS, l lang.Language, c Config, files map[string]string, shad
 // through run, which must run them so every package builds, and stores each
 // name's units and each test's result (Q88, #595, #1040). run is not called
 // when each name has a stored result.
-func runNamed(vcs vcs.VCS, c Config, files map[string]string, names []string, run func(rest []string) (lang.Result, string, map[lang.UnitID]bool)) (lang.Result, string, map[lang.UnitID]bool) {
-	store := c.Outcomes.Start(vcs, c)
+func runNamed(c Config, files map[string]string, names []string, run func(rest []string) (lang.Result, string, map[lang.UnitID]bool)) (lang.Result, string, map[lang.UnitID]bool) {
+	store := c.Outcomes.Start(c)
 	known := map[lang.UnitID]bool{}
 	var rest []string
 	for _, n := range names {
@@ -54,7 +53,7 @@ func runNamed(vcs vcs.VCS, c Config, files map[string]string, names []string, ru
 			}
 		}
 	}
-	putResults(vcs, c, files, units, cause)
+	putResults(c, files, units, cause)
 	if len(known) == 0 {
 		return r, cause, units
 	}

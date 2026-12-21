@@ -250,7 +250,7 @@ func atLastGreenBy(l lang.Language, c runner.Config, root string, sources map[st
 	if len(moved) > 0 {
 		var tree string
 		var kept []string
-		tree, kept, problem = base.TreeKept(toddignore.VCS, root, since)
+		tree, kept, problem = base.TreeKept(root, since)
 		defer func() { _ = os.RemoveAll(tree) }()
 		of := func(m lang.Mutant) []lang.Unit { return units[m] }
 		if problem == "" {
@@ -403,7 +403,7 @@ func LastGreenMap(l lang.Language, root string, since cycle.Base) (lang.Coverage
 	// A test file may be of another version, but none of its tests whose
 	// units the judgement reads (#1315): those that ran a production file
 	// changed since the last green (#1382).
-	changed := cycle.ChangedSince(toddignore.VCS, l, root, since, lang.Production)
+	changed := cycle.ChangedSince(l, root, since, lang.Production)
 	read := readTests(m, changed)
 	for _, f := range slices.Sorted(maps.Keys(m.Tree.Files)) {
 		was, _ := since.File(root, f)

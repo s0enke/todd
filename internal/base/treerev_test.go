@@ -7,7 +7,6 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // With a git rev as the base (a checkpoint with no record), a file new
@@ -18,7 +17,7 @@ func TestTreeLeavesOutANewFileSinceARev(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"a.txt": "1\n"})
 	fixture.WriteFile(t, filepath.Join(root, "new.txt"), "new\n")
 
-	dir, problem := Tree(toddignore.VCS, root, cycle.Rev("HEAD"))
+	dir, problem := Tree(root, cycle.Rev("HEAD"))
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	if _, gone := os.Stat(filepath.Join(dir, "new.txt")); problem != "" || gone == nil {

@@ -5,7 +5,6 @@ import (
 	"os"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Flip is l's interface-flip analysis (#1054) for the edited package at dir
@@ -19,7 +18,7 @@ func Flip(l lang.Language, c Config, root string, files map[string]string) func(
 		return nil
 	}
 	return func(dir string, methods map[string][]string) (map[string]bool, error) {
-		shadow, problem := ShadowWith(toddignore.VCS, root, files, VendorOf(l)...)
+		shadow, problem := ShadowWith(root, files, VendorOf(l)...)
 		if problem != "" {
 			return nil, errors.New(problem)
 		}

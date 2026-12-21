@@ -69,7 +69,7 @@ func brokenSinceSkipBase(l lang.Language, c runner.Config, root string, files ma
 		return v, false
 	}
 	start := time.Now()
-	results, problem := result.UnitsAtBase(toddignore.VCS, l, c, root, sb, failing)
+	results, problem := result.UnitsAtBase(l, c, root, sb, failing)
 	c.LogLine("skip base run", "units", len(failing), "ms", time.Since(start).Milliseconds())
 	if problem != "" {
 		return judge.Denied("todd-error", problem), true

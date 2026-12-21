@@ -56,12 +56,12 @@ func checkTest(l lang.Language, c runner.Config, root, file, content string) jud
 		return o.Verdict
 	}
 	v := refactor.OfGated(l, c, root, file, content, after, func() judge.Verdict {
-		return gate(l, c, root, file, content, cycle.ChangedSince(toddignore.VCS, l, root, base.For(l, root, c), lang.Production), false)
+		return gate(l, c, root, file, content, cycle.ChangedSince(l, root, base.For(l, root, c), lang.Production), false)
 	})
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
 		since := base.For(l, root, c)
 		if cov, p := refactor.LastGreenMap(l, root, since); p == "" {
-			return base.RemovalEndedRun(l, c, root, file, content, v, cov, cycle.ChangedSince(toddignore.VCS, l, root, since, lang.Production))
+			return base.RemovalEndedRun(l, c, root, file, content, v, cov, cycle.ChangedSince(l, root, since, lang.Production))
 		}
 	}
 	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
@@ -100,7 +100,7 @@ func upstreamMoved(c runner.Config, root string, r base.Record) []string {
 // which.
 func endsRemoval(l lang.Language, c runner.Config, root, file, content string) bool {
 	since := base.For(l, root, c) // the last green (Q86), else T0 (#560)
-	ran, _ := removedSince(l, root, since, cycle.ChangedSince(toddignore.VCS, l, root, since, lang.Production))
+	ran, _ := removedSince(l, root, since, cycle.ChangedSince(l, root, since, lang.Production))
 	broken := map[string]bool{}
 	for u := range ran {
 		broken[lang.TopTest(u[1])] = true // a subtest breaks its top-level test (#1279)

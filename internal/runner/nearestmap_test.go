@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A coverage run reads the kept map nearest the tree, not the latest
@@ -25,7 +24,7 @@ func TestCoverageRunReadsTheNearestMap(t *testing.T) {
 	}
 	asked = nil
 
-	_, _, _, problem := CoverageRun(toddignore.VCS, l, c, root, nil, nil, false)
+	_, _, _, problem := CoverageRun(l, c, root, nil, nil, false)
 
 	if problem != "" || len(asked) > 0 {
 		t.Errorf("asked %v, problem %q; want no run", asked, problem)

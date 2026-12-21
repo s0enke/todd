@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // Covered names the functions of package pkg that the tests of file the
@@ -59,7 +58,7 @@ func Covered(l lang.Language, c runner.Config, root, pkg, file, content string) 
 		}
 	}
 	sort.Strings(names)
-	shadow, problem := runner.ShadowWith(toddignore.VCS, root, nil, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, nil, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}

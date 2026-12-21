@@ -21,7 +21,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // List are the mutants of package pkg in a shadow copy of root (with
@@ -319,7 +318,7 @@ func setOf(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan 
 // setOfReport is setOf with, beside a problem, the pass-one helper's own
 // report as it read before its reruns alone (#1605), as helperSet gives it.
 func setOfReport(l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
-	oc := c.Outcomes.Start(toddignore.VCS, c)
+	oc := c.Outcomes.Start(c)
 	slices.Sort(funcs) // the same call, the same command (#347)
 	procs := runtime.GOMAXPROCS(0)
 	if _, ok := l.(lang.Resolver); !ok {
@@ -651,7 +650,7 @@ func logProgress(c runner.Config, pkg, path string) {
 // carries files of its own (filesMutation) has them written into the shadow
 // too; a write that fails surfaces as the run's own failure below.
 func Report(l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
-	shadow, problem := runner.ShadowWith(toddignore.VCS, root, files, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, problem
 	}
@@ -958,7 +957,7 @@ func DetectedBy(l lang.Language, c runner.Config, root string, files map[string]
 func DetectedIn(l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
-	oc := c.Outcomes.Start(toddignore.VCS, c).Production(test)
+	oc := c.Outcomes.Start(c).Production(test)
 	if !ok || oc == nil {
 		return detectedIn(l, c, root, files, mutants, func(int) lang.CoverageMap { return cov })
 	}
@@ -1167,7 +1166,7 @@ func MutantResult(problems []string, i int, l lang.Language, c runner.Config, ro
 	if c.Outcomes != nil && c.Outcomes.Root != root {
 		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
 	}
-	oc := c.Outcomes.Start(toddignore.VCS, c)
+	oc := c.Outcomes.Start(c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
 	if o, ok := oc.Get(set, command); ok && !c.Confirm {
 		c.LogLine("store hit", "store", "mutant", "file", m.File, "mutant", m.ID)

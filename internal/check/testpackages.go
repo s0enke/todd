@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // classified is l with the test packages of root's tree with file set to
@@ -25,7 +24,7 @@ func classified(l lang.Language, c runner.Config, root, file, content string) la
 	if m, ok := base.Map(root); !ok || !slices.Contains(m.TestPackages, filepath.Dir(file)) {
 		return l
 	}
-	shadow, problem := runner.ShadowWith(toddignore.VCS, root, map[string]string{file: content}, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
 	if problem != "" {
 		return l
 	}

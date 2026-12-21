@@ -8,7 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A whole package's unit is answered by the stored passes of the tests the
@@ -37,8 +36,8 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root}
-			putResults(toddignore.VCS, c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
-			putResults(toddignore.VCS, c, nil, tc.stored, "")
+			putResults(c, nil, map[lang.UnitID]bool{{"q", "b"}: true}, "")
+			putResults(c, nil, tc.stored, "")
 			c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root} // the next check
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")

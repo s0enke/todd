@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // declarationsIn judges the declarations of dirs that a green test edit's
@@ -24,7 +23,7 @@ import (
 // edited tests detect before it, run alone (Q89). A step that fails leaves
 // the rest with nothing to judge, and its problem.
 func declarationsIn(l lang.Language, c runner.Config, root, file, content string, dirs []string) (missed, was map[lang.Mutant]bool, problem string) {
-	if runner.Standing(toddignore.VCS, l, c, root, nil) == nil {
+	if runner.Standing(l, c, root, nil) == nil {
 		return nil, nil, "" // no answer: no declaration to judge, no run
 	}
 	before, mapBefore := runner.UnitsMap(l, c, root, nil)
@@ -41,7 +40,7 @@ func declarationsIn(l lang.Language, c runner.Config, root, file, content string
 		at := mutation.AtStatement(l, src, m)
 		lines[i] = lang.Line{File: filepath.Clean(at.File), Line: at.Line}
 	}
-	covering, _, err := covcache.CoveringTests(after, lines, runner.Standing(toddignore.VCS, l, c, root, files))
+	covering, _, err := covcache.CoveringTests(after, lines, runner.Standing(l, c, root, files))
 	var answer string
 	if err != nil {
 		answer = "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"

@@ -17,7 +17,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // testIDer is a language adapter that gives each test an id for the
@@ -89,7 +88,7 @@ type mappedRuns struct {
 func passOneMappedIn(targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
-	oc := c.Outcomes.Start(toddignore.VCS, c).Production(test)
+	oc := c.Outcomes.Start(c).Production(test)
 	production := maps.Clone(mutated)
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
 	pkgs := slices.Sorted(maps.Keys(targets))

@@ -5,7 +5,6 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // ListReach is the reach of each package dir of dirs: the dirs of the
@@ -25,7 +24,7 @@ func ListReachBuilt(l lang.Language, c runner.Config, root, file, content string
 	if !ok {
 		return nil, nil // no listing: the reach is unknown
 	}
-	shadow, problem := runner.ShadowWith(toddignore.VCS, root, map[string]string{file: content}, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(root, map[string]string{file: content}, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, nil // no tree with the edit to list: unknown
 	}

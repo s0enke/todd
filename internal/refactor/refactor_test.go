@@ -15,7 +15,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 const (
@@ -303,7 +302,7 @@ func TestOf(t *testing.T) {
 					files[f] = src
 				}
 				root := fixture.Committed(t, files)
-				base.Of(toddignore.VCS, c.k, root) // todd's first check saw the commit: T0 (#560)
+				base.Of(c.k, root) // todd's first check saw the commit: T0 (#560)
 				for f, src := range c.dirty {
 					fixture.WriteFile(t, filepath.Join(root, f), src)
 				}

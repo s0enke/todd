@@ -73,7 +73,7 @@ func gateOf(l lang.Language, c runner.Config, root string, file string, content 
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	unrun, problem := cycle.UnrunThrough(l, scope, cov, tree, runner.Standing(toddignore.VCS, l, c, root, tree)) // a declaration too (#853)
+	unrun, problem := cycle.UnrunThrough(l, scope, cov, tree, runner.Standing(l, c, root, tree)) // a declaration too (#853)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}

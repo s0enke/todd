@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // unstartable is answers whose command cannot start.
@@ -27,7 +26,7 @@ func TestStandingFails(t *testing.T) {
 		"no root":             {answers{}, filepath.Join(t.TempDir(), "missing")},
 		"command won't start": {unstartable{}, t.TempDir()},
 	} {
-		if got, err := Standing(toddignore.VCS, run.l, c, run.root, nil)([]lang.Line{{File: "decl.toy", Line: 3}}); err == nil {
+		if got, err := Standing(run.l, c, run.root, nil)([]lang.Line{{File: "decl.toy", Line: 3}}); err == nil {
 			t.Errorf("%s: got %v, want an error", name, got)
 		}
 	}

@@ -26,7 +26,7 @@ func TestFor(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": add})
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
-			Of(toddignore.VCS, toy.Toy{}, root)
+			Of(toy.Toy{}, root)
 
 			if got := For(toy.Toy{}, root, runner.Config{Base: "HEAD", T0: c.t0}).ChangedBy(toddignore.VCS, root); !slices.Equal(got, c.want) {
 				t.Errorf("changed %v; want %v", got, c.want)

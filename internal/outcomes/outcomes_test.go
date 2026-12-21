@@ -8,7 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // write puts content at name under dir.
@@ -37,7 +36,7 @@ func project(t *testing.T) string {
 // scan is outcomes.Scan of root; it fails the test on an error.
 func scan(t *testing.T, root string) outcomes.Tree {
 	t.Helper()
-	tree, err := outcomes.Scan(toddignore.VCS, root)
+	tree, err := outcomes.Scan(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,14 +46,14 @@ func scan(t *testing.T, root string) outcomes.Tree {
 // A tree Scan can't read is an error, so the run goes uncached: a missing
 // root, a file it can't read (here a link to nothing).
 func TestScanUnreadable(t *testing.T) {
-	if _, err := outcomes.Scan(toddignore.VCS, filepath.Join(t.TempDir(), "missing")); err == nil {
+	if _, err := outcomes.Scan(filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Error("missing root: want an error")
 	}
 	root := project(t)
 	if err := os.Symlink("nowhere.go", filepath.Join(root, "link.go")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := outcomes.Scan(toddignore.VCS, root); err == nil {
+	if _, err := outcomes.Scan(root); err == nil {
 		t.Error("a link to nothing: want an error")
 	}
 }

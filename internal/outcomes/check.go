@@ -1,10 +1,5 @@
 package outcomes
 
-import (
-	"github.com/s0enke/todd/internal/toddignore"
-	"github.com/s0enke/todd/internal/vcs"
-)
-
 // Check is the outcome cache of one check: the store and the inputs all
 // its runs share. A nil Check keeps nothing and finds nothing.
 type Check struct {
@@ -19,7 +14,7 @@ type Check struct {
 // can't be read.
 func Start(cache string, adapter any, base Run, run func(argv []string) (stdout []byte, exit int, timedOut bool, err error)) *Check {
 	fingerprint, ran := Fingerprinted(adapter, run)
-	return StartWith(toddignore.VCS, cache, base, fingerprint, ran)
+	return StartWith(cache, base, fingerprint, ran)
 }
 
 // Fingerprinted runs the adapter's toolchain fingerprint with run: its
@@ -37,8 +32,8 @@ func Fingerprinted(adapter any, run func(argv []string) (stdout []byte, exit int
 // StartWith is Start with the fingerprint already run: its stdout, and
 // whether the run succeeded (#967). nil when it didn't or the tree can't
 // be read.
-func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool) *Check {
-	tree, scanErr := Scan(vcs, base.Root)
+func StartWith(cache string, base Run, fingerprint []byte, ran bool) *Check {
+	tree, scanErr := Scan(base.Root)
 	dir, dirErr := Dir(cache)
 	if !ran || scanErr != nil || dirErr != nil {
 		return nil

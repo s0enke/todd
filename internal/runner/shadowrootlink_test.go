@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // A link on the shadow's own path, as /var on macOS, is no link under the
@@ -19,7 +18,7 @@ func TestShadowWithSetsAFileWhenTheShadowLiesUnderALink(t *testing.T) {
 	}
 	t.Setenv("TMPDIR", tmp)
 
-	shadow, problem := ShadowWith(toddignore.VCS, root, map[string]string{"a/b": "new\n"})
+	shadow, problem := ShadowWith(root, map[string]string{"a/b": "new\n"})
 	if problem != "" {
 		t.Fatalf("problem = %q, want none", problem)
 	}

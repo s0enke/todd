@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/toddignore"
 )
 
 // converting is toy whose lines outside functions are type declarations
@@ -65,7 +64,7 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 		}
 	}
 	l := converting{}
-	head, err := covcache.Scan(toddignore.VCS, root, l)
+	head, err := covcache.Scan(root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +79,7 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 	}
 
 	var got []string
-	for _, u := range affectedUnits(toddignore.VCS, l, config(), root, shadow) {
+	for _, u := range affectedUnits(l, config(), root, shadow) {
 		got = append(got, u.Package+" "+u.Test)
 	}
 
