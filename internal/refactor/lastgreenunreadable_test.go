@@ -52,7 +52,7 @@ func TestLastGreenUnreadableTestFileIsNotDeleted(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 30 ]", "= 99 ]", 1))
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{s: mutation.NewSelection(emptyEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+		return selectionRun{s: mutation.NewSelection(emptyEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, emptyEditErrs{}, c, root, "a_test.toy", a, none)

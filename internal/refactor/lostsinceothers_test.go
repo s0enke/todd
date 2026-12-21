@@ -32,7 +32,7 @@ func TestLostSinceOfOtherPackagesPassingIsNoNoneDeny(t *testing.T) {
 		return map[lang.Mutant]bool{}, ""
 	}
 
-	got := lostSinceOf(git.Adapter{}, toy.Toy{}, selectionRun{s: s}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
+	got := lostSinceOf(git.Adapter{}, toy.Toy{}, selectionRun{s: s, vcs: git.Adapter{}}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
 		return l, ""
 	})
 

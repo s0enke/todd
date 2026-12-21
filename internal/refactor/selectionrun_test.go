@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -35,11 +36,11 @@ func TestSelectionRunNoneIsPassesNone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	none := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{}})
-	if !(selectionRun{s: none}).none(targets) {
+	if !(selectionRun{s: none, vcs: git.Adapter{}}).none(targets) {
 		t.Errorf("no passing unit runs a test, want none")
 	}
 	passing := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{{".", "test_add"}}})
-	if (selectionRun{s: passing}).none(targets) {
+	if (selectionRun{s: passing, vcs: git.Adapter{}}).none(targets) {
 		t.Errorf("a passing test_add runs none, want it")
 	}
 }
@@ -54,7 +55,7 @@ func TestSelectionRunPassOneRunsTheChoice(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: selectionRunMap})
 
-	_, _ = selectionRun{s: s}.passOne(targets, l, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	_, _ = selectionRun{s: s, vcs: git.Adapter{}}.passOne(targets, l, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	if len(runs) == 0 || !slices.Equal(runs[0], []string{"test_add"}) {
 		t.Errorf("runs of %q, want the first of test_add", runs)
