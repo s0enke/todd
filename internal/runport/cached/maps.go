@@ -17,11 +17,19 @@ type Scanned struct {
 	Conversions func([]lang.Line) ([]lang.Line, error)
 }
 
+// Store is where the adapter keeps its maps, by root: in files, or in
+// memory in a unit test.
+type Store interface {
+	Nearest(root string, now covcache.Tree) (covcache.Cache, bool)
+	Save(root string, c covcache.Cache) error
+}
+
 // Maps is Inner with the maps it answered kept (#145): for the map of a
 // tree it asks Inner only for the units the nearest kept map is stale
 // for, merges the answer in and saves the result as the latest map.
 type Maps struct {
 	Inner runport.Maps
+	Kept  Store
 	Scan  func(runport.Tree) (Scanned, string)
 	Log   func(msg string, args ...any)
 }
@@ -36,7 +44,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 		return runport.MapA{Problem: problem}
 	}
 	now, all := s.Now, q.All
-	kept, _ := covcache.Nearest(q.Root, now)    // none yet: StaleThrough says every unit
+	kept, _ := c.Kept.Nearest(q.Root, now)    // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), q.Also...) // never the caller's array
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
@@ -52,7 +60,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 	}
 	if !all && len(only) == 0 {
 		m := covcache.Moved(kept.Map, kept.Tree, now)
-		_ = covcache.Save(q.Root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
+		_ = c.Kept.Save(q.Root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
 		return runport.MapA{Map: m}
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
@@ -78,7 +86,7 @@ func (c Maps) Map(q runport.MapQ) runport.MapA {
 		}
 		cov = covcache.Merge(covcache.Moved(covcache.Forget(kept.Map, only), kept.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
-	_ = covcache.Save(q.Root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
+	_ = c.Kept.Save(q.Root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	c.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
 	return runport.MapA{Map: cov, Ran: a.Ran}
 }

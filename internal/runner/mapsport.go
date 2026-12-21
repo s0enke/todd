@@ -30,6 +30,7 @@ func (w wiredMaps) Map(q runport.MapQ) runport.MapA {
 	defer cp.remove()
 	return cached.Maps{
 		Inner: passesStored{plainMaps{w.l, w.c, cp}, w.vcs, w.c},
+		Kept:  covcache.Files{},
 		Scan: func(t runport.Tree) (cached.Scanned, string) {
 			dir, problem := cp.of(t)
 			if problem != "" {
