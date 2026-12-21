@@ -287,7 +287,7 @@ func UnitsOutcome(vcs vcs.VCS, l lang.Language, c Config, root string, set map[s
 		rerun = c.RunAlone
 	}
 	r, cause, results, problem := rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
-		return UnitsRun(l, c, root, set, units)
+		return UnitsRunBy(vcs, l, c, root, set, units)
 	})
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
 	c.Outcomes.Start(vcs, c).Put(set, UnitsOutcomeCommand(l, c, units), o)
