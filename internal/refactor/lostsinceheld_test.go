@@ -47,7 +47,7 @@ func TestLostSinceLogsHeld(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov})}
+		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
 	}
 
 	lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\tkeep >/dev/null && gone >/dev/null\n}\n", every)

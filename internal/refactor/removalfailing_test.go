@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -54,7 +55,7 @@ func TestOfWithRemovalLeavesOutFailingUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := OfWith(toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after)
+			got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s: only the deleted test_sub detected add's mutant", got, tc.cause)

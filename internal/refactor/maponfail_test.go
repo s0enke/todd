@@ -6,6 +6,8 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -19,7 +21,7 @@ func TestOfMissedMutantWithoutAMap(t *testing.T) {
 	k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd), mapFails: true, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
 
-	got := Of(k, c, root, "calc_test.toy", toyReworded)
+	got := OfGated(git.Adapter{}, k, c, root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
 	_, problem := runner.UnitsMap(git.Adapter{}, k, c, root, nil)
 	if got.Verdict != "deny" || got.Cause != "todd-error" || problem == "" || got.Reason != problem {

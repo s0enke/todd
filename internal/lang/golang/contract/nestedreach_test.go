@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
@@ -24,7 +25,7 @@ func TestListReachHoldsANestedModulesPackage(t *testing.T) {
 	})
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "GOFLAGS="})
 
-	reach := mutation.ListReach(golang.Go{}, c, dir, "calc/calc.go", "package calc\n\nfunc Add(a, b int) int { return a + b }\n", []string{"calc"})
+	reach := mutation.ListReachBy(git.Adapter{}, golang.Go{}, c, dir, "calc/calc.go", "package calc\n\nfunc Add(a, b int) int { return a + b }\n", []string{"calc"})
 
 	if want := map[string]bool{"calc": true, "tools/util": true}; !maps.Equal(reach["calc"], want) {
 		t.Errorf("reach %v, want calc reaching %v", reach, want)

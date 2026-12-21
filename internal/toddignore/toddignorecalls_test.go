@@ -1,0 +1,37 @@
+package toddignore
+
+import (
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
+)
+
+// asked is a VCS port that records each question it is asked.
+type asked struct{ calls *[]string }
+
+func (a asked) IgnoredBy(root, patterns string) map[string]bool {
+	*a.calls = append(*a.calls, root+"|"+patterns)
+	return nil
+}
+
+// Listed asks the port once with .toddignore's whole text, and Lists once
+// with its content in place of .toddignore's (#1085): the port reads the
+// patterns together, so a later !dir/keep re-includes keep.
+func TestListedAndListsAskOnceWithTheWholeText(t *testing.T) {
+	root := t.TempDir()
+	fixture.WriteFile(t, filepath.Join(root, ".toddignore"), "gen/*\n!gen/keep.go\n\nmain.go\n")
+
+	var listed []string
+	Listed(asked{&listed}, root)
+	var lists []string
+	Lists(asked{&lists}, root, "calc.go \n#x\n")
+
+	if want := []string{root + "|gen/*\n!gen/keep.go\n\nmain.go\n"}; !slices.Equal(listed, want) {
+		t.Errorf("Listed asked %q, want %q", listed, want)
+	}
+	if want := []string{root + "|calc.go \n#x\n"}; !slices.Equal(lists, want) {
+		t.Errorf("Lists asked %q, want %q", lists, want)
+	}
+}

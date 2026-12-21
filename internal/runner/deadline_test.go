@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -30,7 +31,7 @@ func TestUnitsRunDeadline(t *testing.T) {
 		cfg := LoadConfig()
 		cfg.TestTimeout, cfg.Until = 60*time.Second, c.until
 
-		r, _, _, problem := UnitsRun(toy.Toy{}, cfg, root, nil, units)
+		r, _, _, problem := UnitsRunBy(git.Adapter{}, toy.Toy{}, cfg, root, nil, units)
 
 		if ran := r == lang.Green && problem == ""; ran != c.ran {
 			t.Errorf("%s: result %v, problem %q; want a run: %v", name, r, problem, c.ran)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -22,7 +23,7 @@ func TestListReachOfAListingFailedAfterOutputIsNone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc_test.toy": ". ./calc.toy\n"})
 	c := runner.Config{TestTimeout: time.Minute}
 
-	if reach := ListReach(partReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."}); reach != nil {
+	if reach := ListReachBy(git.Adapter{}, partReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."}); reach != nil {
 		t.Errorf("reach %v, want none", reach)
 	}
 }

@@ -15,7 +15,6 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
@@ -25,14 +24,6 @@ import (
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// Of judges a test edit after which the tests pass (#12): a
-// refactor step if they passed before too and still detect every mutant
-// they detected before (production files of the test file's package; in a
-// package without any, the code its tests ran, #180).
-func Of(l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	return OfWith(l, c, root, file, content, judge.State{Result: lang.Green})
-}
 
 // beforeResult is the tests' result before a test edit in package pkg.
 func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
@@ -57,16 +48,15 @@ func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg strin
 	return before, cause, problem
 }
 
-// OfGated is OfWith with gate, the cycle-end gate the caller runs when the
-// test edit leaves the verdict to it (#1147).
+// OfGated judges a test edit after which the tests pass (#12), or a
+// removal step that stays red (Q111): a refactor step if they passed
+// before too and still detect every mutant they detected before
+// (production files of the test file's package; the code its tests ran in
+// a package without any, #180, or when they ran none of its own, #484). after is the tests'
+// state after the edit, its facts included (#1001); gate is the cycle-end
+// gate the caller runs when the test edit leaves the verdict to it (#1147).
 func OfGated(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
 	return ofWith(vcs, l, c, root, file, content, after, gate)
-}
-
-// OfWith is Of with the tests' state after the edit, its facts included
-// (#1001).
-func OfWith(l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	return ofWith(git.Adapter{}, l, c, root, file, content, after, nil)
 }
 
 // removalStep judges a removal's test deletions, at each step, against the
@@ -74,7 +64,7 @@ func OfWith(l lang.Language, c runner.Config, root, file, content string, after 
 // build.
 func removalStep(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
 	selOf := passingSelectionOf(l, c, root, after)
-	v := lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
+	v := lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov), vcs: vcs} })
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
@@ -203,7 +193,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// #1604); pass two reads the same map. With none, every test of its
 	// package, and the selection line says why.
 	now, problem := runner.UnitsMap(vcs, l, c, root, map[string]string{file: content})
-	chosen := selectionRun{mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem})}
+	chosen := selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem}), vcs: vcs}
 	// A production edit (#1579): only the test files changed since.
 	v := judge.Allow("refactor")
 	if l.Classify(file) == lang.Test {
@@ -288,7 +278,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
 		selOf := passingSelectionOf(l, c, root, after)
-		return lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{selOf(cov)} })
+		return lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov), vcs: vcs} })
 	case judge.OwnTestsAtLastGreen:
 		// The cycle's own tests face the gates below once each fails
 		// before the edit and at the last green (#1403).

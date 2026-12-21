@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -63,7 +64,7 @@ func TestUnitsRunTakesStoredResults(t *testing.T) {
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-			if _, _, _, problem := UnitsRun(k, c, root, nil, tc.first); problem != "" {
+			if _, _, _, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.first); problem != "" {
 				t.Fatal(problem)
 			}
 			before := askedLines(t, k.asked)
@@ -71,7 +72,7 @@ func TestUnitsRunTakesStoredResults(t *testing.T) {
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			r, _, results, problem := UnitsRun(k, c, root, nil, tc.second)
+			r, _, results, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.second)
 
 			asked := askedLines(t, k.asked)[len(before):]
 			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })

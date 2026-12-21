@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// checkTest sets after.ProdAtLastGreen from the saved record's ProdSame, so a
+// checkTest sets after.ProdAtLastGreen from base.ProdSame of the saved record, so a
 // test edit reaching green from a broken tree whose production is the last
 // green's is judged against the last green, not denied test-passes (#1104).
 // Without a saved record the production is not known to be the last green's,

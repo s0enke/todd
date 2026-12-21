@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -40,7 +41,7 @@ func TestRecordTestsSame(t *testing.T) {
 			r, _ := Next(toy.Toy{}, Record{}, committed, Step{Allowed: true, Green: true, Judged: true})
 			tc.disk(t, root)
 
-			if got := r.TestsSame(toy.Toy{}, root); got != tc.want {
+			if got := TestsSame(git.Adapter{}, toy.Toy{}, r, root); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})
@@ -78,7 +79,7 @@ func TestRecordProdSame(t *testing.T) {
 			r, _ := Next(toy.Toy{}, Record{}, committed, Step{Allowed: true, Green: true, Judged: true})
 			tc.disk(t, root)
 
-			if got := r.ProdSame(toy.Toy{}, root); got != tc.want {
+			if got := ProdSame(git.Adapter{}, toy.Toy{}, r, root); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

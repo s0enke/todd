@@ -24,10 +24,10 @@ type SelectionFacts struct {
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 	MapProblem    string        // why Map failed to load, if it did (#1326)
 	// Reach is the package dirs each package dir's tests link, from
-	// ListReach on the tree with the edit (#1389); nil: unknown.
+	// ListReachBy on the tree with the edit (#1389); nil: unknown.
 	Reach map[string]map[string]bool
 	// Built are the files a build of the listed packages compiles, from
-	// the same listing (ListReachBuilt); only these can leave a key. nil:
+	// the same listing (ListReachBuiltBy); only these can leave a key. nil:
 	// unknown, so none does.
 	Built map[string]bool
 	// MapTree are the hashes of the files of the tree Map was made on

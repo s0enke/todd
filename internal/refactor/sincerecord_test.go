@@ -8,6 +8,9 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -29,7 +32,7 @@ func TestOfTestOnlySinceTheRecord(t *testing.T) {
 	cfg.TestTimeout = 10 * time.Second
 	cfg.Base = "HEAD"
 
-	got := Of(k, cfg, root, "calc_test.toy", toyTests+"test_more() {\n\t:\n}\n")
+	got := OfGated(git.Adapter{}, k, cfg, root, "calc_test.toy", toyTests+"test_more() {\n\t:\n}\n", judge.State{Result: lang.Green}, nil)
 
 	if ran := runs(t, k.log); got.Verdict != "allow" || got.Cause != "refactor" || !slices.Equal(ran, []string{"named+test_add+test_sub"}) {
 		t.Errorf("got %s %q (%s), runs %v; want allow refactor, runs [named+test_add+test_sub]", got.Verdict, got.Cause, got.Reason, ran)

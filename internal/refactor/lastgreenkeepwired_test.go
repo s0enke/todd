@@ -54,7 +54,7 @@ func TestLastGreenAsksOnlyEditedTests(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "keep.toy"), "keep() {\n\techo kept\n}\n")
 	c := headConfig()
 	idle := func(cov lang.CoverageMap) lastGreenRun { // test_idle, the one test that passes after the edit
-		return selectionRun{mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_idle"}}})}
+		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_idle"}}}), vcs: git.Adapter{}}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle)

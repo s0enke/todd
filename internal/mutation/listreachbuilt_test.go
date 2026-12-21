@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -52,7 +53,7 @@ func TestListReachBuiltListsTheBuiltFiles(t *testing.T) {
 	c := runner.Config{TestTimeout: time.Minute}
 	edit := "# uses lib\n# builds calc.toy\n# builds lib/lib.toy\n"
 
-	reach, built := ListReachBuilt(builtReachLister{}, c, root, "calc_test.toy", edit, []string{"."})
+	reach, built := ListReachBuiltBy(git.Adapter{}, builtReachLister{}, c, root, "calc_test.toy", edit, []string{"."})
 
 	if want := map[string]bool{".": true, "lib": true}; !maps.Equal(reach["."], want) {
 		t.Errorf("reach %v, want . reaching %v", reach, want)
@@ -60,10 +61,10 @@ func TestListReachBuiltListsTheBuiltFiles(t *testing.T) {
 	if want := map[string]bool{"calc.toy": true, "lib/lib.toy": true}; !maps.Equal(built, want) {
 		t.Errorf("built %v, want %v", built, want)
 	}
-	if _, built := ListReachBuilt(unbuiltReachLister{reachLister{}}, c, root, "calc_test.toy", edit, []string{"."}); built != nil {
+	if _, built := ListReachBuiltBy(git.Adapter{}, unbuiltReachLister{reachLister{}}, c, root, "calc_test.toy", edit, []string{"."}); built != nil {
 		t.Errorf("built %v without BuiltFiles, want none", built)
 	}
-	if _, built := ListReachBuilt(unparsedBuiltReachLister{}, c, root, "calc_test.toy", edit, []string{"."}); built != nil {
+	if _, built := ListReachBuiltBy(git.Adapter{}, unparsedBuiltReachLister{}, c, root, "calc_test.toy", edit, []string{"."}); built != nil {
 		t.Errorf("built %v of an unparsed listing, want none", built)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
@@ -31,7 +32,7 @@ func TestListReachBuiltListsTheCompiledFiles(t *testing.T) {
 	})
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "GOFLAGS="})
 
-	_, built := mutation.ListReachBuilt(golang.Go{}, c, dir, "calc/calc.go", "package calc\n\nfunc Add(a, b int) int { return a + b }\n", []string{"calc"})
+	_, built := mutation.ListReachBuiltBy(git.Adapter{}, golang.Go{}, c, dir, "calc/calc.go", "package calc\n\nfunc Add(a, b int) int { return a + b }\n", []string{"calc"})
 
 	if want := map[string]bool{"calc/calc.go": true, "tools/util/util.go": true}; !maps.Equal(built, want) {
 		t.Errorf("built %v, want %v", built, want)

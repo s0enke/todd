@@ -68,7 +68,7 @@ func TestLastGreenConfirmsPassOneKillsAlone(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{mutation.NewSelection(lastGreenKiller{}, c, root, mutation.SelectionFacts{Map: cov})}
+		return selectionRun{s: mutation.NewSelection(lastGreenKiller{}, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)

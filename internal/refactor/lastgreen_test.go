@@ -92,7 +92,7 @@ func TestLastGreen(t *testing.T) {
 			}
 			c := headConfig()
 			every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov})}
+				return selectionRun{s: mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
 			}
 
 			got := lastGreenRunBy(git.Adapter{}, tc.l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)

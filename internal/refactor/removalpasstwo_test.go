@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -44,7 +45,7 @@ func TestOfWithRemovalPassTwo(t *testing.T) {
 	content := strings.Replace(toyTests, "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", "", 1)
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_sub"}: true, {"e2e", "test_e2e"}: true}}
 
-	got := OfWith(toy.Toy{}, headConfig(), root, "calc_test.toy", content, after)
+	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor: test_e2e detects add's mutant", got)

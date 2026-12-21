@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -19,7 +20,7 @@ func TestListReachOfAnUncopiedTreeIsNone(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "missing")
 	c := runner.Config{TestTimeout: time.Minute}
 
-	if reach := ListReach(anywhereReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."}); reach != nil {
+	if reach := ListReachBy(git.Adapter{}, anywhereReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."}); reach != nil {
 		t.Errorf("reach %v, want none", reach)
 	}
 }

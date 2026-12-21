@@ -3,29 +3,29 @@ package mutation
 import (
 	"os"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
-// ListReach is the reach of each package dir of dirs: the dirs of the
+// ListReachBy is the reach of each package dir of dirs: the dirs of the
 // project's packages its tests link, from one dependency listing of root's
 // tree with file set to content (#1390, #1389); nil if l has no such
-// listing.
-func ListReach(l lang.Language, c runner.Config, root, file, content string, dirs []string) map[string]map[string]bool {
-	reach, _ := ListReachBuilt(l, c, root, file, content, dirs)
+// listing. vcs is the port that lists the ignored files.
+func ListReachBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) map[string]map[string]bool {
+	reach, _ := ListReachBuiltBy(vcs, l, c, root, file, content, dirs)
 	return reach
 }
 
-// ListReachBuilt is ListReach with the files a build of the listed
+// ListReachBuiltBy is ListReachBy with the files a build of the listed
 // packages compiles, from the same listing (#1389); built is nil if l
 // can't say or the listing doesn't parse: unknown.
-func ListReachBuilt(l lang.Language, c runner.Config, root, file, content string, dirs []string) (reach map[string]map[string]bool, built map[string]bool) {
+func ListReachBuiltBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) (reach map[string]map[string]bool, built map[string]bool) {
 	t, ok := l.(lang.TestDepDirser)
 	if !ok {
 		return nil, nil // no listing: the reach is unknown
 	}
-	shadow, problem := runner.ShadowWith(git.Adapter{}, root, map[string]string{file: content}, runner.VendorOf(l)...)
+	shadow, problem := runner.ShadowWith(vcs, root, map[string]string{file: content}, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, nil // no tree with the edit to list: unknown
 	}

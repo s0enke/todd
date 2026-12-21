@@ -68,7 +68,7 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
 			if tc.units != nil {
-				UnitsRun(k, c, root, nil, tc.units)
+				UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.units)
 			}
 			if tc.first != nil {
 				Dirty(git.Adapter{}, k, c, nil, root, tc.first)
@@ -106,7 +106,7 @@ func TestDirtyRunStoresTestResults(t *testing.T) {
 	before := askedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 
-	r, _, _, problem := UnitsRun(k, c, root, nil, []lang.Unit{{Package: "p", Test: "a"}, {Package: "p", Test: "a/set"}, {Package: "q", Test: "a"}, {Package: "q", Test: "fail_b"}})
+	r, _, _, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, []lang.Unit{{Package: "p", Test: "a"}, {Package: "p", Test: "a/set"}, {Package: "q", Test: "a"}, {Package: "q", Test: "fail_b"}})
 
 	if asked := askedLines(t, k.asked)[len(before):]; len(asked) > 0 || r != lang.Red || problem != "" {
 		t.Errorf("asked %q, result %v, problem %q; want nothing run, red", asked, r, problem)

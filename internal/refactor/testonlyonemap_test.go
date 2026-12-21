@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -53,7 +55,7 @@ func TestOfTestOnlyPackageSelectsByItsOneMap(t *testing.T) {
 	picked := toyPicked{toyScripted{named: toyGreen, cov: cov, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}, &sync.Mutex{}, &runs}
 	k := toyOneMap{picked, &atomic.Int32{}, &atomic.Int32{}}
 
-	v := Of(k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1))
+	v := OfGated(git.Adapter{}, k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1), judge.State{Result: lang.Green}, nil)
 
 	if len(runs) == 0 || k.plain.Load() != 0 {
 		t.Errorf("verdict %v, selected runs %v, runs of all tests %d; want only selected runs", v, runs, k.plain.Load())

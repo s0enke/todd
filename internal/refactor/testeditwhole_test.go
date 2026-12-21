@@ -11,6 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // A test edit to more than its tests mutates the whole package, through
@@ -23,7 +25,7 @@ func TestOfTestEditOfMoreThanTestsLogsTheWholePackage(t *testing.T) {
 	conf := headConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v := Of(k, conf, root, "calc_test.toy", toySeeded)
+	v := OfGated(git.Adapter{}, k, conf, root, "calc_test.toy", toySeeded, judge.State{Result: lang.Green}, nil)
 
 	b, _ := os.ReadFile(conf.Metrics)
 	var wholes []string

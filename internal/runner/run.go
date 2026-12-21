@@ -13,7 +13,6 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/vcs"
@@ -287,7 +286,7 @@ func UnitsOutcome(vcs vcs.VCS, l lang.Language, c Config, root string, set map[s
 		rerun = c.RunAlone
 	}
 	r, cause, results, problem := rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
-		return UnitsRun(l, c, root, set, units)
+		return UnitsRunBy(vcs, l, c, root, set, units)
 	})
 	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
 	c.Outcomes.Start(vcs, c).Put(set, UnitsOutcomeCommand(l, c, units), o)
@@ -297,22 +296,23 @@ func UnitsOutcome(vcs vcs.VCS, l lang.Language, c Config, root string, set map[s
 // UnitsResult is result.Of for only these test units, or all if nil,
 // and whether each unit passed (#230).
 func UnitsResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, results map[lang.UnitID]bool, problem string) {
-	r, _, results, problem = UnitsRun(l, c, root, files, units)
+	r, _, results, problem = UnitsRunBy(vcs, l, c, root, files, units)
 	return r, results, problem
 }
 
-// UnitsRun is UnitsResult with why a result is amber.
-func UnitsRun(l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
+// UnitsRunBy is UnitsResult with why a result is amber; vcs is the port
+// that lists the ignored files.
+func UnitsRunBy(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"
 	}
-	shadow, problem := ShadowWith(git.Adapter{}, root, files, VendorOf(l)...)
+	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
 	if problem != "" {
 		return r, cause, results, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, results, stdout, problem := UnitsIn(git.Adapter{}, l, c, root, files, shadow, units)
+	r, cause, results, stdout, problem := UnitsIn(vcs, l, c, root, files, shadow, units)
 	logPackageTimes(l, c, units, stdout)
 	return r, cause, results, problem
 }

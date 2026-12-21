@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -33,12 +32,6 @@ type Scope struct {
 func (s Scope) Changed(m lang.Mutant) bool {
 	changed, ok := s.Lines[filepath.Clean(m.File)]
 	return ok && (changed == nil || changed[m.Line])
-}
-
-// ScopeOf is the scope of the cycle's production changes since b, with
-// file set to content. Files count in path order.
-func ScopeOf(l lang.Language, root string, b Base, file string, content string) Scope {
-	return ScopeOfFiles(l, root, b, ChangedProduction(git.Adapter{}, l, root, b, file, content))
 }
 
 // ScopeOfFiles is the scope of files (path -> content), the cycle's

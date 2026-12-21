@@ -1,7 +1,6 @@
 package outcomes
 
 import (
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -10,16 +9,6 @@ import (
 type Check struct {
 	store *Store
 	base  Run
-}
-
-// Start opens the store in Dir(cache) for a check: base holds the project
-// root, the exec prefix and the env; Start adds the root's tree and the
-// adapter's toolchain fingerprint, which run runs. nil, so the check runs
-// uncached, when the adapter has no fingerprint, it fails or the tree
-// can't be read.
-func Start(cache string, adapter any, base Run, run func(argv []string) (stdout []byte, exit int, timedOut bool, err error)) *Check {
-	fingerprint, ran := Fingerprinted(adapter, run)
-	return StartWith(git.Adapter{}, cache, base, fingerprint, ran)
 }
 
 // Fingerprinted runs the adapter's toolchain fingerprint with run: its
@@ -34,9 +23,12 @@ func Fingerprinted(adapter any, run func(argv []string) (stdout []byte, exit int
 	return fingerprint, err == nil && exit == 0 && !timedOut
 }
 
-// StartWith is Start with the fingerprint already run: its stdout, and
-// whether the run succeeded (#967). nil when it didn't or the tree can't
-// be read.
+// StartWith opens the store in Dir(cache) for a check: base holds the
+// project root, the exec prefix and the env; StartWith adds the root's
+// tree (Scan: without .git and the files .toddignore excludes, which vcs
+// matches), and the adapter's toolchain fingerprint, already
+// run: its stdout, and whether the run succeeded (#967). nil, so the check
+// runs uncached, when it didn't or the tree can't be read.
 func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool) *Check {
 	tree, scanErr := Scan(vcs, base.Root)
 	dir, dirErr := Dir(cache)

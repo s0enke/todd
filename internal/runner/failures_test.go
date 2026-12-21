@@ -66,7 +66,7 @@ func TestUnitsRunWithoutShadowCopy(t *testing.T) {
 	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "missing")
 
-	if _, _, _, problem := UnitsRun(commanded{argv: []string{"true"}}, ConfigFrom(nil), missing, nil, []lang.Unit{{Package: ".", Test: "test_p"}}); problem == "" {
+	if _, _, _, problem := UnitsRunBy(git.Adapter{}, commanded{argv: []string{"true"}}, ConfigFrom(nil), missing, nil, []lang.Unit{{Package: ".", Test: "test_p"}}); problem == "" {
 		t.Error("want a problem")
 	}
 }
@@ -78,7 +78,7 @@ func TestUnitsRunPastDeadlineRunsNothing(t *testing.T) {
 	c := ConfigFrom(nil)
 	c.Until = time.Now().Add(-time.Second)
 
-	_, _, _, problem := UnitsRun(commanded{argv: []string{"touch", mark}}, c, fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}), nil, []lang.Unit{{Package: ".", Test: "test_p"}})
+	_, _, _, problem := UnitsRunBy(git.Adapter{}, commanded{argv: []string{"touch", mark}}, c, fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}), nil, []lang.Unit{{Package: ".", Test: "test_p"}})
 
 	if _, err := os.Stat(mark); problem == "" || err == nil {
 		t.Errorf("problem %q, ran: %v; want a problem and no run", problem, err == nil)

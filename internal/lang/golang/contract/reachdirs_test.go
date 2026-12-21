@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
@@ -22,7 +23,7 @@ func TestListReachHoldsAPackageTheEditCreates(t *testing.T) {
 	})
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "GOFLAGS="})
 
-	reach := mutation.ListReach(golang.Go{}, c, dir, "lib/util/util.go", "package util\n", []string{"calc"})
+	reach := mutation.ListReachBy(git.Adapter{}, golang.Go{}, c, dir, "lib/util/util.go", "package util\n", []string{"calc"})
 
 	if want := map[string]bool{"calc": true, "lib/util": true}; !maps.Equal(reach["calc"], want) {
 		t.Errorf("reach %v, want calc reaching %v", reach, want)

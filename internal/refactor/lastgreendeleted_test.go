@@ -90,7 +90,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 			}
 			c := headConfig()
 			selected := func(cov lang.CoverageMap) lastGreenRun {
-				return selectionRun{mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov, Passing: tc.passing})}
+				return selectionRun{s: mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov, Passing: tc.passing}), vcs: git.Adapter{}}
 			}
 
 			got := lastGreenRunBy(git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected)

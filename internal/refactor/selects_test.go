@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -63,7 +66,7 @@ func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 			var runs [][]string
 			l := toySelected{mu: &sync.Mutex{}, tests: &runs}
 
-			v := Of(l, runner.LoadConfig(), root, c.file, c.content)
+			v := OfGated(git.Adapter{}, l, runner.LoadConfig(), root, c.file, c.content, judge.State{Result: lang.Green}, nil)
 
 			if v.Cause == "todd-error" || len(runs) == 0 || c.runs != 0 && len(runs) != c.runs {
 				t.Fatalf("verdict %v, runs %v; want mutation runs of only some tests", v, runs)

@@ -59,7 +59,7 @@ func TestLastGreenJudgesOnlyOtherTestFilesOfLastGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), ". ./round.toy\ntest_new() {\n\t[ \"$(round 15)\" = 20 ]\n}\n")
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{mutation.NewSelection(changedEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}})}
+		return selectionRun{s: mutation.NewSelection(changedEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, changedEditErrs{}, c, root, "a_test.toy", test, none)

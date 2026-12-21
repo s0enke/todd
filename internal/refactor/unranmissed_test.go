@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -31,7 +34,7 @@ func TestOfDropsMissedMutantsTheChangedTestsNeverRan(t *testing.T) {
 			k := toyScripted{named: toyGreen, profile: toyAddRan, cov: tc.cov, after: toyReport("survived", toyAdd),
 				before: toyReport("killed"), log: filepath.Join(t.TempDir(), "runs")}
 
-			v := Of(k, runner.LoadConfig(), root, "calc_test.toy", toyReworded)
+			v := OfGated(git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
 			got := runs(t, k.log)
 			if ran := slices.Contains(got, "units+test_add+test_sub"); v.Cause != "refactor" || ran != tc.before {

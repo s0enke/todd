@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -24,7 +25,7 @@ func TestListReachOfATimedOutListingIsNone(t *testing.T) {
 		return ch
 	}
 
-	if reach := ListReach(slowReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."}); reach != nil {
+	if reach := ListReachBy(git.Adapter{}, slowReachLister{}, c, root, "calc_test.toy", "# uses lib\n", []string{"."}); reach != nil {
 		t.Errorf("reach %v, want none", reach)
 	}
 }
