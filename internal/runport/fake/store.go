@@ -13,6 +13,20 @@ import (
 type KeptMaps struct {
 	kept map[string][]covermap.Cache
 	head map[string]covermap.Cache
+	last map[string]covermap.Cache
+}
+
+func (m *KeptMaps) LastGreen(root string) (covermap.Cache, bool) {
+	c, ok := m.last[root]
+	return c, ok
+}
+
+func (m *KeptMaps) SaveLastGreen(root string, c covermap.Cache) error {
+	if m.last == nil {
+		m.last = map[string]covermap.Cache{}
+	}
+	m.last[root] = c
+	return nil
 }
 
 func (m *KeptMaps) Nearest(root string, now covermap.Tree) (covermap.Cache, bool) {

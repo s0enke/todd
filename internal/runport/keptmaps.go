@@ -15,6 +15,9 @@ type KeptMaps interface {
 	Save(root string, c covermap.Cache) error
 	Head(root string) (covermap.Cache, bool)
 	SaveHead(root string, c covermap.Cache) error
+	// LastGreen is the map of root's last green tree, kept apart too.
+	LastGreen(root string) (covermap.Cache, bool)
+	SaveLastGreen(root string, c covermap.Cache) error
 }
 
 // CopyHead keeps root's map of HEAD as dir's too.

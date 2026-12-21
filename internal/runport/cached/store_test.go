@@ -10,7 +10,7 @@ import (
 )
 
 // The contract of a map store: the one in files and the one in memory
-// answer alike, so a unit test on Memory says what Files does.
+// answer alike, so a unit test on the fake says what Files does.
 func TestMapStoresAnswerAlike(t *testing.T) {
 	of := func(test string, files map[string]string) covermap.Cache {
 		return covermap.Cache{Tree: covermap.Tree{Files: files}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: test}}}}
@@ -64,6 +64,18 @@ func TestMapStoresAnswerAlike(t *testing.T) {
 			}
 			if c, _ := s.Latest(root); c.Map.Units[0].Test != "TestOnesAgain" {
 				t.Errorf("latest after a head save = %v, want it unchanged", c.Map.Units)
+			}
+			if _, ok := s.LastGreen(root); ok {
+				t.Error("a last-green map before one was saved")
+			}
+			if err := s.SaveLastGreen(root, of("TestGreen", ones)); err != nil {
+				t.Fatal(err)
+			}
+			if c, ok := s.LastGreen(root); !ok || c.Map.Units[0].Test != "TestGreen" {
+				t.Errorf("last green = %v, %v, want the one saved", c.Map.Units, ok)
+			}
+			if c, _ := s.Head(root); c.Map.Units[0].Test != "TestHead" {
+				t.Errorf("head after a last-green save = %v, want it unchanged", c.Map.Units)
 			}
 			dir := t.TempDir()
 			runport.CopyHead(s, root, dir)
