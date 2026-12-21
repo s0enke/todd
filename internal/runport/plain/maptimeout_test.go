@@ -1,4 +1,4 @@
-package runwire
+package plain
 
 import (
 	"testing"
@@ -10,9 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runport"
-	"github.com/s0enke/todd/internal/runport/cached"
-	"github.com/s0enke/todd/internal/runport/plain"
-	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A coverage map run killed at its limit is a problem, also when what it
@@ -23,9 +20,9 @@ func TestCoverageMapTimedOutIsProblem(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Until = time.Now().Add(500 * time.Millisecond) // the check's deadline kills it, not the 10 s watchdog grace
 
-	cp := &plain.Copies{VCS: git.Adapter{}, L: emptyOnTimeout{}}
+	cp := &Copies{VCS: git.Adapter{}, L: emptyOnTimeout{}}
 	defer cp.Remove()
-	a := plain.PlainMaps{L: emptyOnTimeout{}, C: c, Copies: cp}.Map(runport.MapQ{Tree: runport.Tree{Root: root}})
+	a := PlainMaps{L: emptyOnTimeout{}, C: c, Copies: cp}.Map(runport.MapQ{Tree: runport.Tree{Root: root}})
 	timedOut, problem := a.TimedOut, a.Problem
 	if !timedOut || problem == "" {
 		t.Errorf("timed out %v, problem %q; want a timeout and a problem", timedOut, problem)
