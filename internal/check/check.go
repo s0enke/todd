@@ -232,12 +232,18 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder.
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
-	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
-	for _, p := range strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 }) {
+	newVar := IgnoredDirs(root)
+	for _, p := range newVar {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			_ = runner.CopyTree(vcs, filepath.Join(root, p), filepath.Join(dst, p))
 		}
 	}
+}
+
+func IgnoredDirs(root string) []string {
+	ignored, _ := exec.Command("git", "-C", root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
+	newVar := strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 })
+	return newVar
 }
 
 // baseGreen says the tests as they are pass on the base's production code,
@@ -248,9 +254,9 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
 func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production) {
-		show := exec.Command("git", "show", c.Base+":./"+filepath.ToSlash(f)) // from root, not the repo's top
-		show.Dir = root
-		head, _ := show.Output() // a new file: none
+		newVar2 := c.Base
+		newVar, newVar1 := git.Show(newVar2, f, root)
+		head, _ := newVar, newVar1 // a new file: none
 		base[f] = string(head)
 	}
 	s, _ := result.State(vcs, l, c, root, base, false)
