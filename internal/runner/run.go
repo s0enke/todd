@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/runport/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -396,7 +397,7 @@ func CoverageMap(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 // the units this run gave results for: their pass or fail is the tree's.
 // A run killed at the test timeout is timedOut with a problem.
 func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-	return coverageRun(realMaps{vcs, l, c, root, files}, root, units, all)
+	return cached.Map(realMaps{vcs, l, c, root, files}, root, units, all)
 }
 
 func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
