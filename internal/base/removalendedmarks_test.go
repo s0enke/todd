@@ -17,6 +17,7 @@ import (
 // The map a removal's end writes marks the test packages of its own tree
 // (#1684): the old map's marks are no source.
 func TestRemovalEndedRunMarksTheTreesTestPackages(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root, last, moved := feeStarted(t)
 	last.TestPackages = []string{"helper"} // the old map's: the tree has no dir helper
 	if err := covcache.Write(root, mapFile, last); err != nil {
