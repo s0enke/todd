@@ -11,17 +11,19 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/weakened"
 )
 
-// Dropping the only assertion of a test that runs the program it built is
-// denied test-weakened (#1740), whether the test builds in place or in a
-// folder it copied the sources to: pass one detects the program's mutants
-// before the edit, with no fallback to a run of their own.
+// Dropping the only assertion of a test that runs the program it built loses
+// the program's mutants (#1740), whether the test builds in place or in a
+// folder it copied the sources to: pass one detects them before the edit,
+// with no fallback to a run of their own.
 func TestWeakenedChildProcess(t *testing.T) {
 	for _, c := range []struct{ name, dir string }{
 		{"builds in place", `"."`},
@@ -29,6 +31,7 @@ func TestWeakenedChildProcess(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 			test := func(assertion string) string {
 				return `package main
 
@@ -78,12 +81,13 @@ func TestProgram(t *testing.T) {
 			})
 			metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 			conf := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
+			conf.Base = "HEAD"
+			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{"example.com/prog/cmd", "TestProgram"}: true}}
 
-			// The edit's new red test sends it to the weakening check: a green end is judged as a refactor step.
-			got := check.Check(git.Adapter{}, golang.Go{}, conf, root, "cmd/main_test.go", test("_ = got")+"\nfunc TestNew(t *testing.T) {\n\tt.Fatal(\"red\")\n}\n")
+			_, _, lost, problem := weakened.OfLost(git.Adapter{}, golang.Go{}, conf, root, "cmd/main_test.go", test("_ = got"), after)
 
-			if got.Verdict != "deny" || got.Cause != "test-weakened" {
-				t.Errorf("got %s %q (%s), want deny test-weakened", got.Verdict, got.Cause, got.Reason)
+			if problem != "" || len(lost) == 0 {
+				t.Errorf("lost %v, problem %q; want the program's mutants lost", lost, problem)
 			}
 			b, err := os.ReadFile(metrics)
 			if err != nil {

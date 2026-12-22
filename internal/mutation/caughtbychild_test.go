@@ -41,7 +41,7 @@ func TestCaughtCommandByChild(t *testing.T) {
 	}{
 		{nil, []string{"pass-one caught", "fp", "pkg", "m1", "a b"}},
 		{[]string{"b"}, []string{"pass-one caught", "fp", "pkg", "m1", "a b", "by child", "b"}},
-		{[]string{"b", "a"},[]string{"pass-one caught", "fp", "pkg", "m1", "a b", "by child", "a b"}},
+		{[]string{"b", "a"}, []string{"pass-one caught", "fp", "pkg", "m1", "a b", "by child", "a b"}},
 	} {
 		if got := argv(tc.byChild...); !slices.Equal(got, tc.want) {
 			t.Errorf("by child %v: %q; want %q", tc.byChild, got, tc.want)

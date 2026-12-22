@@ -110,8 +110,8 @@ var passOneEmptyIf []byte
 var passOneTree []byte
 
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118, #1119, #1128, #1105, #1272, #1294): main.go and the plan.go, onebuild.go,
-// typecheck.go, astdiff.go, types.go, vetarm.go and emptyif.go that ship beside it. The outcome store folds it into the helper report's key, so a
+// #1118, #1119, #1128, #1105, #1272, #1294, #1740): main.go and the plan.go, onebuild.go,
+// typecheck.go, astdiff.go, types.go, vetarm.go, emptyif.go and tree.go that ship beside it. The outcome store folds it into the helper report's key, so a
 // report an older helper wrote — which the Go toolchain fingerprint does not
 // tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
@@ -249,7 +249,9 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 // the per-mutant limit against the selected tests (#1102) or each mutant against
 // its own tests at its own limit when it carries one (#1094), both carried as
 // the -run patterns UnitsCommand runs them by (#1148); a run with no selection
-// carries no patterns and runs all the package's tests. Then the listing's
+// carries no patterns and runs all the package's tests. A mutant's tests that
+// reach it through a child process are its child_runs (#1740); with those
+// alone, its runs are empty and the helper runs none in-process. Then the listing's
 // entries carried verbatim into the report, and each mutant's overlay — the
 // mutated file core sent for it (#1137), numbered in listing order, with the
 // overlay JSON go's build reads to use it. A mutant core sent none for gets no

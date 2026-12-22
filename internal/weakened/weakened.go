@@ -137,7 +137,7 @@ func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, ch
 			unit := lang.Unit{Package: pkg, Test: name}
 			for _, u := range before.Units {
 				if u.Package == pkg && lang.TopTest(u.Test) == name {
-					unit.Ran = append(unit.Ran, u.Ran...) // which lines a child process ran (#1740)
+					unit.Ran = append(unit.Ran, u.Ran...) // which lines a child process ran (#1740), before the edit: a test that reaches them otherwise after it costs a run in the copy
 				}
 			}
 			units = append(units, unit)
