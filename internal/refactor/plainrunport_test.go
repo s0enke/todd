@@ -4,12 +4,14 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// hidesBroken is a VCS port whose only ignored file is broken_test.toy.
-type hidesBroken struct{}
+// hidesBroken is a VCS port whose only ignored file is broken_test.toy;
+// git answers its other questions.
+type hidesBroken struct{ git.Adapter }
 
 func (hidesBroken) IgnoredBy(root, patterns string) map[string]bool {
 	return map[string]bool{"broken_test.toy": true}

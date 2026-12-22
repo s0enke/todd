@@ -6,10 +6,15 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 )
 
-// asked is a VCS port that records each question it is asked.
-type asked struct{ calls *[]string }
+// asked is a VCS port that records each IgnoredBy question it is asked;
+// git answers its other questions.
+type asked struct {
+	git.Adapter
+	calls *[]string
+}
 
 func (a asked) IgnoredBy(root, patterns string) map[string]bool {
 	*a.calls = append(*a.calls, root+"|"+patterns)
@@ -24,9 +29,9 @@ func TestListedAndListsAskOnceWithTheWholeText(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, ".toddignore"), "gen/*\n!gen/keep.go\n\nmain.go\n")
 
 	var listed []string
-	Listed(asked{&listed}, root)
+	Listed(asked{calls: &listed}, root)
 	var lists []string
-	Lists(asked{&lists}, root, "calc.go \n#x\n")
+	Lists(asked{calls: &lists}, root, "calc.go \n#x\n")
 
 	if want := []string{root + "|gen/*\n!gen/keep.go\n\nmain.go\n"}; !slices.Equal(listed, want) {
 		t.Errorf("Listed asked %q, want %q", listed, want)
