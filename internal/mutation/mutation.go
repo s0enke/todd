@@ -142,7 +142,10 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
 // its type check removed does not compile, so it is caught and done. caughtIn
 // calls it only after a green timing run of the mutants' units, so each run
-// is Checked and the helper skips its baseline (#1205).
+// is Checked and the helper skips its baseline (#1205). A run's report goes
+// through the outcome store of the check's own root, keyed by caughtCommand:
+// a stored one runs no helper, and a report is stored once it reads with no
+// open timeout (#1096, Q74).
 func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
@@ -160,6 +163,10 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 				runs[i]++
 			}
 		}
+	}
+	var oc *outcomes.Check
+	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
+		oc = c.Outcomes.Start(vcs, c)
 	}
 	for dir, is := range groups {
 		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: true, Mutated: map[string]string{}}
@@ -181,11 +188,22 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests})
 		}
 		run.CPULimit = runner.CPULimit(timed) // the map's CPU times of its units (#1439)
-		start := time.Now()
-		b, problem := Report(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
+		command := caughtCommand(po, dir, run)
+		b, hit := oc.Report(files, command)
+		var problem string
 		var removed []lang.PassOneRemoved
-		if problem == "" {
-			removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
+		if hit {
+			c.LogLine("store hit", "store", "pass one caught", "package", dir)
+			removed = po.PassOneStats(b).TypeCheckRemovedMutants
+		} else {
+			start := time.Now()
+			b, problem = Report(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
+			if problem == "" {
+				removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
+				if !unconfirmedIn(l, b) {
+					oc.PutReport(files, command, b) // only a report with no open timeout (Q74, #1096)
+				}
+			}
 		}
 		killed, _ := l.ParseMutation(b)
 		survived, _ := l.ParseSurvivors(b)
@@ -228,6 +246,32 @@ func storedRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]s
 	set[filepath.Clean(m.File)] = src
 	_, ok := c.Outcomes.Start(vcs, c).Get(set, runner.UnitsOutcomeCommand(l, c, us))
 	return ok
+}
+
+// caughtCommand is the store key of Caught's pass-one run of package dir
+// (#1096): the helper's fingerprint and each mutant's id with its tests.
+// It holds no limit: the timing run measures it anew in each check (#1743).
+// Nor does it hold an order: the mutants by id, each one's tests sorted, as
+// the callers take both from maps.
+func caughtCommand(po lang.PassOner, dir string, run lang.PassOneRun) outcomes.Command {
+	argv := []string{"pass-one caught", po.PassOneFingerprint(), dir}
+	ms := slices.Clone(run.Mutants)
+	slices.SortFunc(ms, func(a, b lang.PassOneMutant) int { return strings.Compare(a.Mutant.ID, b.Mutant.ID) })
+	for _, m := range ms {
+		argv = append(argv, m.Mutant.ID, strings.Join(slices.Sorted(slices.Values(m.Tests)), " "))
+	}
+	return func(func([]lang.Unit) time.Duration) []string { return argv }
+}
+
+// unconfirmedIn says whether report b of l names a mutant whose run told
+// nothing, an open timeout (#754): such a report is not stored (#1096).
+func unconfirmedIn(l lang.Language, b []byte) bool {
+	u, ok := l.(lang.Unconfirmer)
+	if !ok {
+		return false
+	}
+	ms, _ := u.ParseUnconfirmed(b) // unreadable: it names none
+	return len(ms) > 0
 }
 
 // confirmLimit times the unmutated run of all, past the outcome store
