@@ -363,7 +363,7 @@ func setByHelperReport(vcs vcs.VCS, l lang.Language, s Selection, c runner.Confi
 	plan := func() helperRun {
 		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
-			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.f.Map
+			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.plannedMap()
 		}
 		return h
 	}
