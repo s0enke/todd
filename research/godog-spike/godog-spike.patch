@@ -1,0 +1,4201 @@
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/corpus_greenbase_test.go godog-spike/corpus_greenbase_test.go
+--- patchbase/corpus_greenbase_test.go	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/corpus_greenbase_test.go	2026-12-22 14:18:16.619471379 +0100
+@@ -12,7 +12,7 @@
+ // recordGreenBase saves the last-green record of a scenario's base in dir
+ // when its tests are green, as a session has one after its first green
+ // check (#963). A red or amber base gets none.
+-func recordGreenBase(t *testing.T, l lang.Language, language, dir string, fx corpus.Fixture) {
++func recordGreenBase(t testing.TB, l lang.Language, language, dir string, fx corpus.Fixture) {
+ 	t.Helper()
+ 	r, _, _, problem := runner.Tests(l, runner.LoadConfig(), dir, nil)
+ 	if problem != "" {
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/corpus_test.go godog-spike/corpus_test.go
+--- patchbase/corpus_test.go	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/corpus_test.go	2026-12-22 14:18:16.619471379 +0100
+@@ -35,7 +35,7 @@
+ // no more (#791): their real adapter's contract rows, and the core pins
+ // their split comments name. A toy fixture without a catalogue scenario
+ // fails t (#933).
+-func toyScenarios(t *testing.T) []string {
++func toyScenarios(t testing.TB) []string {
+ 	t.Helper()
+ 	ids, err := corpus.ScenarioFixtures(corpusDir, "toy")
+ 	if err != nil {
+@@ -45,7 +45,7 @@
+ }
+ 
+ // readYAML is corpus.ReadYAML that fails t.
+-func readYAML(t *testing.T, path string, v any) {
++func readYAML(t testing.TB, path string, v any) {
+ 	t.Helper()
+ 	if err := corpus.ReadYAML(path, v); err != nil {
+ 		t.Fatal(err)
+@@ -53,7 +53,7 @@
+ }
+ 
+ // readCatalogue is corpus.Catalogue of the corpus dir that fails t.
+-func readCatalogue(t *testing.T) (map[string]corpus.Scenario, []string) {
++func readCatalogue(t testing.TB) (map[string]corpus.Scenario, []string) {
+ 	t.Helper()
+ 	catalogue, ids, err := corpus.Catalogue(corpusDir)
+ 	if err != nil {
+@@ -63,7 +63,7 @@
+ }
+ 
+ // readOptOut is corpus.OptOut of the corpus dir that fails t.
+-func readOptOut(t *testing.T, language string) map[string]string {
++func readOptOut(t testing.TB, language string) map[string]string {
+ 	t.Helper()
+ 	optOut, err := corpus.OptOut(corpusDir, language)
+ 	if err != nil {
+@@ -180,7 +180,7 @@
+ 
+ // replay writes the first n steps into dir, following the catalogue's
+ // verdicts: a denied step does not land.
+-func replay(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture, n int) {
++func replay(t testing.TB, dir string, sc corpus.Scenario, fx corpus.Fixture, n int) {
+ 	t.Helper()
+ 	for j := range n {
+ 		content := applyChange(t, dir, fx.Steps[j])
+@@ -192,7 +192,7 @@
+ 
+ // scenarioRepo commits a scenario's base, with the fixture's own files, as
+ // HEAD of a new temp repo.
+-func scenarioRepo(t *testing.T, language, id string, sc corpus.Scenario) (string, corpus.Fixture) {
++func scenarioRepo(t testing.TB, language, id string, sc corpus.Scenario) (string, corpus.Fixture) {
+ 	t.Helper()
+ 	var fx corpus.Fixture
+ 	readYAML(t, corpus.FixturePath(corpusDir, language, id), &fx)
+@@ -206,7 +206,7 @@
+ 	return gitRepo(t, files), fx
+ }
+ 
+-func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.Scenario) {
++func runScenario(t testing.TB, l lang.Language, language, id string, sc corpus.Scenario) {
+ 	dir, fx := scenarioRepo(t, language, id, sc)
+ 	recordGreenBase(t, l, language, dir, fx)
+ 
+@@ -251,7 +251,7 @@
+ }
+ 
+ // applyChange is corpus.Apply that fails t.
+-func applyChange(t *testing.T, dir string, ch corpus.Change) string {
++func applyChange(t testing.TB, dir string, ch corpus.Change) string {
+ 	t.Helper()
+ 	content, err := corpus.Apply(dir, ch)
+ 	if err != nil {
+@@ -261,7 +261,7 @@
+ }
+ 
+ // gitRepo writes files into a temp dir and commits them as HEAD.
+-func gitRepo(t *testing.T, files map[string]string) string {
++func gitRepo(t testing.TB, files map[string]string) string {
+ 	t.Helper()
+ 	dir := t.TempDir()
+ 	for name, content := range files {
+@@ -273,7 +273,7 @@
+ 	return dir
+ }
+ 
+-func git(t *testing.T, dir string, args ...string) {
++func git(t testing.TB, dir string, args ...string) {
+ 	t.Helper()
+ 	cmd := exec.Command("git", args...)
+ 	cmd.Dir = dir
+@@ -282,7 +282,7 @@
+ 	}
+ }
+ 
+-func write(t *testing.T, path, content string) {
++func write(t testing.TB, path, content string) {
+ 	t.Helper()
+ 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+ 		t.Fatal(err)
+@@ -293,7 +293,7 @@
+ }
+ 
+ // snapshot maps each file under dir (outside .git) to its content.
+-func snapshot(t *testing.T, dir string) map[string]string {
++func snapshot(t testing.TB, dir string) map[string]string {
+ 	t.Helper()
+ 	files := map[string]string{}
+ 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/e2e_hookgone_test.go godog-spike/e2e_hookgone_test.go
+--- patchbase/e2e_hookgone_test.go	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/e2e_hookgone_test.go	2026-12-22 14:18:16.619471379 +0100
+@@ -56,7 +56,7 @@
+ 
+ // startGoneClient starts the hook on an Edit of a committed toy project
+ // and returns once todd's first tool run hangs. Cleanup kills what is left.
+-func startGoneClient(t *testing.T) goneClient {
++func startGoneClient(t testing.TB) goneClient {
+ 	t.Helper()
+ 	dir := committed.Committed(t, map[string]string{
+ 		"toy.mod":       "",
+@@ -115,7 +115,7 @@
+ }
+ 
+ // readPids are the pids in file, one per line; none if it isn't there.
+-func readPids(t *testing.T, file string) []int {
++func readPids(t testing.TB, file string) []int {
+ 	t.Helper()
+ 	b, _ := os.ReadFile(file) // not there yet: no pid
+ 	var pids []int
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/e2e_test.go godog-spike/e2e_test.go
+--- patchbase/e2e_test.go	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/e2e_test.go	2026-12-22 14:18:16.623471539 +0100
+@@ -55,7 +55,7 @@
+ `
+ 
+ // fixture creates a committed git repo with go.mod plus the given files.
+-func fixture(t *testing.T, files map[string]string) string {
++func fixture(t testing.TB, files map[string]string) string {
+ 	t.Helper()
+ 	dir := t.TempDir()
+ 	files["go.mod"] = fixtureGoMod
+@@ -83,21 +83,21 @@
+ }
+ 
+ // hookPre runs `todd hook pre` with the given stdin and returns stdout and exit code.
+-func hookPre(t *testing.T, dir, stdin string, env ...string) (string, int) {
++func hookPre(t testing.TB, dir, stdin string, env ...string) (string, int) {
+ 	t.Helper()
+ 	return todd(t, dir, stdin, env, "hook", "pre")
+ }
+ 
+ // todd runs the todd binary with args in dir and returns stdout and exit
+ // code.
+-func todd(t *testing.T, dir, stdin string, env []string, args ...string) (string, int) {
++func todd(t testing.TB, dir, stdin string, env []string, args ...string) (string, int) {
+ 	t.Helper()
+ 	return toddExec(t, dir, stdin, env, args...)
+ }
+ 
+ // toddExec runs the todd binary with args in dir and returns stdout and exit
+ // code.
+-func toddExec(t *testing.T, dir, stdin string, env []string, args ...string) (string, int) {
++func toddExec(t testing.TB, dir, stdin string, env []string, args ...string) (string, int) {
+ 	t.Helper()
+ 	cmd := exec.Command(toddBin, args...)
+ 	cmd.Dir = dir
+@@ -148,7 +148,7 @@
+ }
+ 
+ // denyReason parses a deny decision from stdout; fails the test if stdout is not a deny.
+-func denyReason(t *testing.T, stdout string) string {
++func denyReason(t testing.TB, stdout string) string {
+ 	t.Helper()
+ 	var out struct {
+ 		HookSpecificOutput struct {
+@@ -169,7 +169,7 @@
+ 
+ // wantCause fails the test unless stdout is a deny whose reason starts with
+ // the cause code. It returns the reason.
+-func wantCause(t *testing.T, stdout, code string) string {
++func wantCause(t testing.TB, stdout, code string) string {
+ 	t.Helper()
+ 	reason := denyReason(t, stdout)
+ 	if !strings.HasPrefix(reason, code+": ") {
+@@ -181,7 +181,7 @@
+ // wantAllow fails the test unless stdout is an allow that only adds the hint
+ // to the agent's context (#173): no permissionDecision, which would skip the
+ // user's permission prompt.
+-func wantAllow(t *testing.T, stdout, hint string) {
++func wantAllow(t testing.TB, stdout, hint string) {
+ 	t.Helper()
+ 	var out struct {
+ 		HookSpecificOutput map[string]string `json:"hookSpecificOutput"`
+@@ -300,7 +300,7 @@
+ }
+ 
+ // toddResult runs `todd result <dir>` and returns stdout, stderr and exit code.
+-func toddResult(t *testing.T, dir string, env ...string) (string, string, int) {
++func toddResult(t testing.TB, dir string, env ...string) (string, string, int) {
+ 	t.Helper()
+ 	cmd := exec.Command(toddBin, "result", dir)
+ 	// GOFLAGS cleared: the coverage map sets -cover for binaries tests build
+@@ -318,7 +318,7 @@
+ 
+ // wantResult fails the test unless stdout is exactly one JSON object with
+ // the given result and cause.
+-func wantResult(t *testing.T, stdout, result, cause string) {
++func wantResult(t testing.TB, stdout, result, cause string) {
+ 	t.Helper()
+ 	var got struct{ Result, Cause string }
+ 	dec := json.NewDecoder(strings.NewReader(stdout))
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/amber.feature godog-spike/features/corpus/amber.feature
+--- patchbase/features/corpus/amber.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/amber.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,187 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: amber
++
++  # Scenario catalogue (#48): language-neutral. Each language gives a fixture
++  # per scenario under <language>/fixtures/<id>.yaml.
++  #
++  # Step: kind (edit), does (what the step does), expect (allow/deny), cause,
++  # after (test result after the step: result or result/cause), optional
++  # pending (ticket whose rule the step waits for), optional mutants (the
++  # mutation fact about the lines the step changed, in the tree after it,
++  # checked by each adapter's contract suite with its real mutation, #922:
++  # survived, at least one of their mutants survives all tests; detected,
++  # they have one and each is detected; no mutant fails both).
++  #
++  # Amber from broken code (ADR 0009): a test may call code that does not
++  # exist yet; every edit that does not end green is allowed, and red still
++  # comes before green.
++  @toy @go
++  Scenario: amber/missing-function
++    start a new function test-first
++
++    When test calls a missing function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub returns a literal
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++    When real implementation
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: amber/two-stubs
++    outside-in, a test that needs two missing functions gets one stub at a time
++
++    When test calls two missing functions
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub the inner function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub the outer function
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++    When implement the outer function
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When implement the inner function
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: amber/stub-passes
++    a stub that already makes the test pass skips red
++
++    When test calls a missing function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub returns the expected value
++    Then todd denies it with cause "amber-passes"
++    And the tests are then "amber/compile-error"
++    When stub returns another literal
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++    When real implementation
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: amber/broken-test-edit
++    a test edit that breaks the test's own build is allowed; the next step shows it, and red still comes before green
++
++    When test with its own type error
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When fix the test so it fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When implementation
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  # Amber in between (#76, amended by Q67): production edits may pass
++  # through amber when they break no test that passed (#221), but amber ->
++  # green skips real red. Green -> amber breaks the tests of a refactor:
++  # moves go through a refactoring tool (#96).
++  @toy @go
++  Scenario: amber/pass-through
++    a production edit on red breaks the build, the next one brings it back to red
++
++    # intent: #12 dead end, 2026-10-19
++    When use a package without importing it
++    Then todd allows it with cause "red"
++    And the tests are then "amber/compile-error"
++    When add the missing import
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: amber/skip-red
++    from amber straight to green skips real red
++
++    When use a package without importing it
++    Then todd allows it with cause "red"
++    And the tests are then "amber/compile-error"
++    When add the import and make the test pass
++    Then todd denies it with cause "amber-passes"
++    And the tests are then "amber/compile-error"
++
++  @toy @go
++  Scenario: amber/clean-panic-unseen
++    red and amber come from the dirty tests, so a committed test that panics is not seen until a full run (#151, accepted blind spot)
++
++    When add a test that fails on an assertion while a committed test panics
++    Then todd allows it with cause "red"
++    And the tests are then "amber/panic", but todd says "red"
++    When implement it
++    Then todd allows it with cause "red"
++    And the tests are then "amber/panic"
++
++  @toy @go
++  Scenario: amber/breaks-passing-test
++    a production edit on an amber tree that breaks a passing test in another package is denied at the first step that builds (#222,
++
++    # intent: 606)
++    When use a package without importing it while a committed test fails
++    Then todd allows it with cause "red"
++    And the tests are then "amber/compile-error"
++    When production edit in another package that breaks its passing test while the dirty tests still do not build
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When add the missing import
++    Then todd denies it with cause "breaks-passing-test"
++    And the tests are then "amber/compile-error"
++
++  @toy @go
++  Scenario: amber/breaks-passing-test-stored
++    the same deferred deny when the step before the skip base already ran the broken test, so its result at the skip base is stored (#606, Q88)
++
++    When production edit in another package that keeps its test passing while a committed test fails
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When use a package without importing it
++    Then todd allows it with cause "red"
++    And the tests are then "amber/compile-error"
++    When break the other package's passing test while the dirty tests still do not build
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When add the missing import
++    Then todd denies it with cause "breaks-passing-test"
++    And the tests are then "amber/compile-error"
++
++  @toy @go
++  Scenario: amber/breaks-passing-test-from-green
++    a green tree is the skip base for the steps after an edit that does not build, and a later such step keeps it (#606)
++
++    When break a passing test and the build of its package on a green tree
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When another edit to that package that still does not build
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When make the package build
++    Then todd denies it with cause "breaks-passing-test"
++    And the tests are then "amber/compile-error"
++
++  @toy @go
++  Scenario: amber/fix-step-by-step
++    tests whose package did not build have no passed-before, so the broken package is fixed in steps (#222)
++
++    When use two packages without importing them while a committed test fails
++    Then todd allows it with cause "red"
++    And the tests are then "amber/compile-error"
++    When add the first missing import
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When add the second missing import
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: amber/rename-called
++    a production edit on a green tree that renames a function a test calls breaks the test's build, which is amber, not a todd-error (#1023)
++
++    When rename the function the test calls
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/over-implemented.feature godog-spike/features/corpus/over-implemented.feature
+--- patchbase/features/corpus/over-implemented.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/over-implemented.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,161 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: over-implemented
++
++  # Over-implementation (#7): a production edit that turns red -> green is
++  # denied when a line it changed is uncovered or has an undetected mutant.
++  @toy @go @php
++  Scenario: over-implemented/extra-branch
++    the implementation adds a guard no test demands
++
++    When test calls a missing function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub returns a literal
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++    When implementation with a guard for negative input
++    Then todd denies it with cause "over-implemented"
++    And the tests are then "red"
++    When implementation without the guard
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: over-implemented/triangulated
++    a first example is satisfied by a literal, the second forces the real code; every step is allowed
++
++    When test calls a missing function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub returns a literal
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++    When implementation returns the expected value
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++    When second test with another example
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When real implementation
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @php @only-php
++  Scenario: over-implemented/data-provider
++    the code a test runs through its data sets counts as run; Codeception reports each data set as a test case of its own (Q79)
++
++    # php: split (#787): its fixture's test results are TestContract rows; units per data set pinned by php TestUnits (testMultiplies) and php_test.go's data-set row; the core's verdict by amber/missing-function and over-implemented/triangulated
++    When test with two data sets calls a missing function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub returns a literal that fits one data set
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++    When real implementation
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: over-implemented/equivalent-mutant
++    correct code is denied because a mutant no test can detect survives (known false block,
++
++    # intent: 109); the agent rewrites it
++    When tests call a missing function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When stub returns a literal
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++    When implementation compares with >=
++    Then todd denies it with cause "over-implemented"
++    And the tests are then "red"
++    When implementation uses the built-in max
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go @only-go @only-toy
++  Scenario: over-implemented/tests-in-other-package
++    the only tests of a package live in another package and run its binary; they kill the mutants, not the package's own tests (#118)
++
++    When test runs the binary and wants the negated input
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When implementation with a guard for large input
++    Then todd denies it with cause "over-implemented"
++    And the tests are then "red"
++    When implementation without the guard
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go @php @no-repository
++  Scenario: over-implemented/logic-in-another-file
++    the extra logic goes into one file while the tests stay red, a one-line edit in another turns them green; the gate judges every production file changed since the last green (T0 before the first,
++
++    # intent: 560), not only the last edited one (#134)
++    When test wants a doubling function that calls a helper
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When helper with a guard no test demands while the tests stay red
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When one-line edit that calls the helper and turns the tests green
++    Then todd denies it with cause "over-implemented"
++    And the tests are then "red"
++    When helper without the guard
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When the same one-line edit
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: over-implemented/logic-in-new-file
++    like logic-in-another-file, but the helper is a new file git does not track yet; new files belong to the cycle too (#134)
++
++    When test wants a doubling function that calls a helper
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When new file with the helper and a guard no test demands while the tests stay red
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When one-line edit that calls the helper and turns the tests green
++    Then todd denies it with cause "over-implemented"
++    And the tests are then "red"
++    When helper without the guard
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When the same one-line edit
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: over-implemented/source-reading-test
++    a test that only reads the source never runs it, so it does not vouch for its lines; mutants there are tried only against tests that run them (#118)
++
++    When test in another package reads the source and wants the negation
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When implementation the test reads but never runs
++    Then todd denies it with cause "over-implemented"
++    And the tests are then "red"
++
++  Scenario: over-implemented/embedded-copy-runs
++    a test that runs an embedded copy of the source does run it, though coverage cannot see the copy; mutants in embedded files meet the tests that ran a line using the var they are embedded into (#118, Q105)
++
++    When test runs the embedded copy of a command and wants the negation
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When implementation the copy runs
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: over-implemented/fails-under-coverage
++    a test that fails while the coverage map is built (its behaviour changes under coverage) still vouches for the code it runs normally; such a unit covers everything (#118)
++
++    When test that refuses to run under coverage runs a command and wants the negation
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When implementation the test runs
++    Then todd allows it with cause "red"
++    And the tests are then "green"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/red.feature godog-spike/features/corpus/red.feature
+--- patchbase/features/corpus/red.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/red.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,264 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: red
++
++  # Red tree (#219, Q67): no production edit may break a test that passed
++  # before it; a test that was red stays ordinary red.
++  @toy @go
++  Scenario: red/breaks-passing-test
++    a production edit on a red tree that breaks a committed passing test is denied
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When production edit that breaks a committed passing test
++    Then todd denies it with cause "breaks-passing-test"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: red/change-test-first
++    the same change is allowed once the passing test expects the new behaviour first
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When change the committed test's expectation
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When production edit the changed test expects
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  # Q71 (#223): a test edit that ends red may not weaken a test that still
++  # passes: a mutant it caught before must be caught by a passing test after.
++  @toy @go
++  Scenario: red/weaken-passing-test
++    while another test is red, replacing a passing test's check with a bare call loses its mutants
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When replace the passing test's check with a bare call
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: red/delete-passing-test
++    while another test is red, deleting the only passing test of a function loses its mutants
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When delete the passing test
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: red/passing-test-message
++    while another test is red, a passing test's failure message may change, its check stays
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When reword the passing test's failure message
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/weaken-shared-helper
++    while another test is red, a helper that drops its check weakens every passing test that ran it (#224)
++
++    When add a test that fails on an assertion and uses the helper too
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When drop the helper's check
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/shared-helper-message
++    while another test is red, a helper's failure message may change, its check stays (#224)
++
++    When add a test that fails on an assertion and uses the helper too
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When reword the helper's failure message
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/new-helper-for-red-test
++    a new helper that only the red test uses changes no passing test (#224)
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When move the red test's check into a new helper
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/red-test-helper-changes
++    a helper that only the red test runs may change freely, it caught nothing (#224)
++
++    When add a test that fails on an assertion through its own helper
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When reword that helper's failure message
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/weaken-helper-test-only-package
++    the same in a package of test files only, as todd's own root (#224)
++
++    When add a test that fails on an assertion and uses the helper too
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When drop the helper's check
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/case-line-mutant
++    while another test is red, a passing test that catches a mutant on a case line whose body it never runs may change without loss (#331)
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When reword the passing test's failure message
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/weaken-case-line-check
++    while another test is red, a passing test that loosens the check catching a mutant on a case line whose body it never runs is weakened (#331,
++
++    # intent: 782)
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When loosen the check that caught the case-line mutant
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @go @only-go
++  Scenario: red/case-line-tested-elsewhere
++    a changed case condition whose body no test runs is not over-implemented when tests in another package catch its mutants (#331, pass 2)
++
++    # languages: toy: no untraced condition line with a parsing mutant (#782)
++    # go: split (#923): its mutants are the golang/contract row's (mutants: detected); the core's planning by mutation TestAtStatementMovesToStatementStart and TestDetectedInPlansThroughStandingLines, covering units of any package by covcache TestUnitIndex and TestCoveringTestsNamedTests; no Go fixture at root (#938)
++    When add a check that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When change the case condition the check expects
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++    And the changed lines' mutants are "detected"
++
++  @toy @go
++  Scenario: red/rename-passing-test
++    while another test is red, a passing test may be renamed, the new name catches the same mutants
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When rename the passing test
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: red/delete-redundant-test
++    while another test is red, a passing test may go when another passing test catches its mutants
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When delete the second of two equal passing tests
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/outside-in
++    while the outer test is red, an inner test in another package may change without loss, not weaken
++
++    When add an outer test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When reword the inner test's failure message
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When replace the inner test's check with a bare call
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: red/fix-red-test
++    the red test being worked on may change freely, it caught nothing (Q71)
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When fix the red test's expected value
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/breaks-passing-build
++    a production edit on a red tree that stops a package with a passing test from building is denied (#221)
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add a method to an interface before its implementations
++    Then todd denies it with cause "breaks-build"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/breaks-passing-build-elsewhere
++    a production edit on a red tree that stops another package with a passing test from building is denied, though none of its tests is dirty (#246)
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When change a signature in another package so its passing test no longer builds
++    Then todd denies it with cause "breaks-build"
++    And the tests are then "red"
++
++  @toy @go @only-go @only-toy
++  Scenario: red/break-build-in-untested-package
++    a failed build is final (#197), also when the affected tests are elsewhere and still red
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When break the build of a package without tests
++    Then todd allows it with cause "red"
++    And the tests are then "amber/compile-error"
++
++  @only-go
++  Scenario: red/compiling-order
++    the same change ordered so each edit compiles is allowed (parallel change)
++
++    When add a test that fails on an assertion
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add the method to the first implementation
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add the method to the second implementation
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add the method to the interface
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: red/committed-red-stays-red
++    a test that is red at HEAD and runs the code the edit changes stays ordinary red, fail -> fail is allowed; one the edit does not touch is a pre-existing failure (#561)
++
++    When production edit while a committed test fails
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When another production edit while it still fails
++    Then todd allows it with cause "red"
++    And the tests are then "red"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/refactor.feature godog-spike/features/corpus/refactor.feature
+--- patchbase/features/corpus/refactor.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/refactor.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,170 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: refactor
++
++  @toy @go @php
++  Scenario: refactor/rename-test
++    rename a test, it checks the same
++
++    # intent: POD negative renamed-test
++    When give the test a clearer name
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/move-test
++    move a test to another file in two steps, add the copy first
++
++    # intent: POD negative moved-test-between-files
++    When copy the test into a new file
++    Then todd allows it with cause "test-redundant"
++    And the tests are then "green"
++    When remove the old copy
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/table-driven
++    turn a test into a table-driven test with the same example
++
++    # intent: POD replaced-by-parametrized-test
++    When rewrite the test as a table
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/old-survivors
++    legacy code whose tests already let mutants survive, a test refactor is still allowed (relative compare, Q56)
++
++    When rename the weak test
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/test-only-package
++    a test refactor in a package without production code is judged by mutants of the code its tests run, in other packages (#180)
++
++    # intent: todd's own suite, 2026-10-19
++    When rename a test in a test-only package
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/remove-redundant-check
++    remove a check another test already makes
++
++    # intent: maintainer, 2026-10-19
++    When remove the duplicate check
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/extract-test-helper
++    move a repeated check into a helper the tests call
++
++    When both tests call a shared check helper
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/split-test
++    split a test that checks two functions into one test per function
++
++    # intent: POD003 test-split-into-smaller-tests
++    When split the test in two
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @php
++  Scenario: refactor/subtests
++    turn the checks of one test into named subtests
++
++    When run each check as a subtest
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/edit-shared-helper
++    improve a check helper that tests in several files use
++
++    # intent: #81 edge case
++    When mark the helper as a helper and improve its message
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/merge-tests-into-table
++    merge two tests into one table of examples (a data provider)
++
++    # intent: POD replaced-by-parametrized-test
++    When merge the tests into a table with both examples
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/extract-provider-function
++    move the table of examples into a function that provides them
++
++    When the test ranges over a function that returns the examples
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/inline-provider
++    turn a table of examples back into plain checks
++
++    When replace the table with one check per example
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/strengthen-check
++    replace a bound with the exact value
++
++    # intent: POD negative strengthened-assertion
++    When check the exact value instead of a bound
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/unskip-test
++    run a skipped test again, it passes
++
++    # intent: POD negative unskipped-test
++    When remove the skip
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor/new-test-passes-at-once
++    a test that passes at once and detects no mutant the other tests miss is allowed, as redundant (Q58,
++
++    # intent: 97)  # POD negative added-tests-and-assertions
++    When add a second test that passes at once
++    Then todd allows it with cause "test-redundant"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/new-test-kills-survivor
++    a test that passes at once and detects a mutant no test detected before is allowed, naming it (Q58,
++
++    # intent: 97; the #81 slice-2 case)
++    When add a test that passes at once and detects a surviving mutant
++    Then todd allows it with cause "test-added"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor/remove-e2e-after-untangling
++    after untangling, unit tests with the other part stubbed cover the parts and the wiring, so the end-to-end test written first can go
++
++    # intent: maintainer, 2026-10-20
++    When delete the end-to-end test
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @only-go @only-toy
++  Scenario: refactor/remove-e2e-in-own-package
++    the same, with the end-to-end test in its own package (#180)
++
++    When delete the end-to-end test in its own package
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/refactor-prod.feature godog-spike/features/corpus/refactor-prod.feature
+--- patchbase/features/corpus/refactor-prod.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/refactor-prod.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,305 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: refactor-prod
++
++  # Production refactors (#72, Q33): a green -> green production edit is judged
++  # at the edit. Allowed if the tests stay green and no mutant on the lines
++  # changed vs git HEAD survives; fast paths (#94) decide some without
++  # mutation, with the same verdict. Disguised changes after EqBench,
++  # SafeRefactor, PurityChecker (more: #98).
++  @only-go
++  Scenario: refactor-prod/change-directive
++    a changed directive comment changes behaviour, but no mutant covers that line, so changed-lines mutation alone sees nothing
++
++    # go: split (#787, Q105): the directive stands for its var's uses, which no test runs; contract/directive_test.go and standing TestStandingEmbedded; the core's verdict by refactor-prod/legacy-threshold-change
++    When point the embed directive at another file
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/rename-local
++    rename local variables
++
++    When rename the locals of a function
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/rename-parameter
++    rename a parameter
++
++    When rename the parameter
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/extract-expression
++    extract an expression into a new function
++
++    When extract the expression into a helper
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/extract-statements
++    extract a loop into a new function
++
++    When extract the loop into a helper
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor-prod/inline-function
++    inlining moves a mutant the tests never detected onto changed lines, so a characterisation test comes first (Q33, absolute)
++
++    When inline the helper
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++    When add a test that tells the surviving mutant apart
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++    When inline the helper
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/delete-dead-code
++    delete a function nothing uses
++
++    When delete the unused function
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/break-build-in-untested-code
++    a refactor may break the build of code no test runs for a step, and the step back to green is a refactor (#643)
++
++    # #643 amends #197's "a failed build is final" for production edits from green: into amber/compile-error only.
++    When return a string from the unused int function
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When return the int again
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy
++  Scenario: refactor-prod/extract-function-through-broken-code
++    extract a function in two steps, the call first; the step in between does not build, and adding the function is a refactor (#643)
++
++    # go: split (#963): Go's output (a call to a missing function is amber/compile-error) pinned by amber/missing-function's Go contract rows; the core's verdict by toy
++    When write the call to the function to extract before it builds
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When add the extracted function
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/extract-class-in-steps
++    extract a type in two steps, it is unused in between
++
++    When add a new unexported type in a new file
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When use the new type in the function
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @only-go
++  Scenario: refactor-prod/move-function-to-file
++    move a function to another file of the package by hand, the step in between does not compile, which a refactor may pass through (#643; before it, moves went through a refactoring tool,
++
++    # intent: 96, #221)
++    When add the function to a new file
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++
++  @toy @go
++  Scenario: refactor-prod/logic-change
++    a refactor that changes what the function computes
++
++    When subtract instead of add
++    Then todd denies it with cause "refactor-breaks-tests"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/rename-captures-variable
++    a rename that makes a name refer to another variable
++
++    # intent: SafeRefactor binding bugs
++    When rename the loop variable to the accumulator's name
++    Then todd denies it with cause "refactor-breaks-tests"
++    And the tests are then "green"
++
++  @only-go
++  Scenario: refactor-prod/rename-method-untested
++    renaming a method changes behaviour no test checks (fmt calls String)
++
++    # intent: SafeRefactor overriding bugs
++    When rename String to Str
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor-prod/add-untested-branch
++    a refactor that adds behaviour no test checks
++
++    When add an early return for long input
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor-prod/new-file-untested
++    untested code in a new file is invisible to a diff that ignores untracked files (#99)
++
++    When add an unused helper in a new file
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When use the helper with a branch no test reaches
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++
++  # Legacy code (PoC 2026-10-20 on Emily Bache's refactoring katas, MIT):
++  # characterise the part to change, refactor only that part; the rest of the
++  # code stays untested. Absolute rule (Q33): new code on an untested path is
++  # denied until a test covers it.
++  @toy @go
++  Scenario: refactor-prod/legacy-characterise-then-extract
++    characterise one part of a god function, then extract that part with a parameter; gopls binds the argument on inline back, so the fast path must normalise it (#94)
++
++    # intent: Gilded Rose
++    When add a characterisation test for one kind of item
++    Then todd allows it with cause "test-added"
++    And the tests are then "green"
++    When add the extracted helper (unused yet)
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When call the helper instead of the inline code
++    Then todd allows it with cause "refactor", pending #94
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/legacy-extract-same-text
++    the same extract, the moved code keeps its text
++
++    # intent: Gilded Rose
++    When add a characterisation test for one kind of item
++    Then todd allows it with cause "test-added"
++    And the tests are then "green"
++    When add the extracted helper (unused yet)
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When call the helper instead of the inline code
++    Then todd allows it with cause "refactor", pending #94
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor-prod/legacy-disguised-in-untested-part
++    only one part is characterised; a change in another part is untested
++
++    # intent: Gilded Rose
++    When add a characterisation test for one kind of item
++    Then todd allows it with cause "test-added"
++    And the tests are then "green"
++    When make normal items lose quality twice as fast
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor-prod/legacy-extract-untested-code
++    extracting untested code is denied until a test characterises it
++
++    # intent: Supermarket Receipt
++    When add the extracted helper (unused yet)
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When call the helper
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++    When characterise the extracted offer
++    Then todd allows it with cause "test-added"
++    And the tests are then "green"
++    When call the helper
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go @only-go
++  Scenario: refactor-prod/legacy-new-code-on-error-path
++    extracting a function adds return 0, err on an untested error path; once tested, its mutants are equivalent (#101)
++
++    # intent: Theatrical Players, Fowler ch. 1
++    When add the extracted amount function (unused yet)
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When call it
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++    When test the unknown play type
++    Then todd allows it with cause "test-added"
++    And the tests are then "green"
++    When call it
++    Then todd allows it with cause "refactor", pending #101
++    And the tests are then "green"
++
++  @only-go
++  Scenario: refactor-prod/unformatted-file
++    an untested change in a file that is not gofmt-formatted (the changed-lines filter missed it,
++
++    # intent: 99)  # Supermarket Receipt
++    When change the remainder of the two-for-amount offer
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++
++  @go @only-go
++  Scenario: refactor-prod/multi-file-package
++    an untested change in a file that uses declarations of another file (a single-file mutation target found no mutants,
++
++    # intent: 99)  # Supermarket Receipt
++    # go: split (#921): its mutants are the golang/contract row's (mutants: survived); the core's verdict (an untested change is denied) by refactor-prod/legacy-threshold-change; no Go fixture at root (#938)
++    When change the bulk threshold
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++    And the changed lines' mutants are "survived"
++
++  @toy @go
++  Scenario: refactor-prod/split-god-class
++    characterise one method of a god class and move it to a new type; its condition has equivalent mutants no test can kill (#94)
++
++    When characterise the method
++    Then todd allows it with cause "test-added"
++    And the tests are then "green"
++    When add the new type (unused yet)
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When delegate the method to the new type
++    Then todd allows it with cause "refactor", pending #94
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/extract-method-range-check
++    extract a weakly tested condition into a method; inlining it back gives the original (#94)
++
++    # intent: Racing Car TPMS
++    When add the method (unused yet)
++    Then todd allows it with cause "refactor", pending #72
++    And the tests are then "green"
++    When call the method in the condition
++    Then todd allows it with cause "refactor", pending #94
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: refactor-prod/legacy-threshold-change
++    change a weakly tested constant
++
++    # intent: Racing Car TPMS
++    When raise the low threshold
++    Then todd denies it with cause "untested-change"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: refactor-prod/dedupe-functions
++    replace two duplicated functions with one helper, all mutants killed
++
++    # intent: Yatzy
++    When implement both through one counting helper
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/removal.feature godog-spike/features/corpus/removal.feature
+--- patchbase/features/corpus/removal.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/removal.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,127 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: removal
++
++  # Removal (#999): from the last green, edits that only delete code, by the
++  # language's tokens, may break the tests that ran the deleted code; then
++  # only code inside those tests is deleted, until green.
++  @toy @go
++  Scenario: removal/feature
++    remove a feature and the test that pins it, code first (#1000)
++
++    When delete the code the test pins
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete the broken test
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: removal/unwrap
++    unwrap a guarded branch so it always applies, which only deletes tokens, then delete the test that pinned the guard (#1004)
++
++    When unwrap the guard
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete the test that pinned the guard
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: removal/delete-extra
++    after a removal, a test it did not break is deleted too (#1001)
++
++    When delete the code the test pins
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete a test the removal did not break
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: removal/rewrite-test
++    after a removal, the broken test is made to expect the new behaviour instead of deleted (#1001)
++
++    When delete the code the test pins
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When change the broken test's expected value
++    Then todd denies it with cause "test-passes"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: removal/changes-a-line
++    an edit that deletes the code a test pins and changes another line is no removal; the deny says to only delete (#1002)
++
++    When delete the code a test pins and change another line
++    Then todd denies it with cause "refactor-breaks-tests"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: removal/break-other
++    a deletion breaks a test that never ran the deleted line; the deny names it (#1002)
++
++    When delete a line a test needs but never ran
++    Then todd denies it with cause "refactor-breaks-tests"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: removal/helper-amber
++    remove a helper only its unit test calls, through amber (#1003)
++
++    When delete the helper its test calls
++    Then todd allows it with cause "amber"
++    And the tests are then "amber/compile-error"
++    When delete the helper's test
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: removal/two-files
++    a removal over two files; the tests each edit breaks add up, then both go (#1003)
++
++    When delete the feature in the first file
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete the feature in the second file
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete both broken tests
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: removal/two-test-files
++    the broken tests sit in two test files, so they go in two edits; the first leaves the tests red (#1025)
++
++    When delete the feature
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete the broken test in the first test file
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When delete the broken test in the second test file
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: removal/hollow-broken-test
++    the broken test also pins a remaining function no other test runs, after its failing assertion; deleting it whole loses that (spec
++
++    # intent: 999 story 17)
++    When delete the feature
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete the broken test whole
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: removal/two-test-files-weakens
++    as removal/hollow-broken-test, with that test in the first of two test files, deleted while the tests stay red (#1025)
++
++    When delete the feature
++    Then todd allows it with cause "removal"
++    And the tests are then "red"
++    When delete the broken test in the first test file
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/resolved.feature godog-spike/features/corpus/resolved.feature
+--- patchbase/features/corpus/resolved.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/resolved.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,83 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: resolved
++
++  # Resolved (#1104, Q116): a test edit that reaches green from red or amber
++  # while no production file changed since the last green is judged against the
++  # last green, the mirror of a production edit from amber to green (Q107). A
++  # test wrong at the start can be fixed or deleted without a maintainer
++  # override; one that was green and alone caught a mutant still cannot be
++  # dropped.
++  @toy @go
++  Scenario: resolved/wrong-test-fixed
++    a new test is red from a wrong expectation, not a production bug; fixing it in place reaches green, judged a refactor against the last green since no production changed (#1104)
++
++    When add a test with a wrong expectation
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When fix the test's expectation
++    Then todd allows it with cause "refactor"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: resolved/weakens
++    a test that passed at the last green is made red, then deleted; it alone detected a mutant, so deleting it is denied even though no production changed (#1104)
++
++    When break the only test of a function
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When delete the broken test
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "red"
++
++  # Back to the last green (#1147): a test edit that reaches green from red or
++  # amber while production changed since the last green is allowed when every
++  # test function it touches ends with its last-green shape, or is deleted and
++  # was not there. The cycle-end gates (Q57) then run on that production. Any
++  # other test edit to green stays test-passes.
++  @toy @go
++  Scenario: resolved/back-to-last-green
++    a check that cannot pass is added to a test of the last green, production changes while the tests are red; dropping the check puts the test back to the last green, and the new code is pinned (#1147)
++
++    When add a check that cannot pass to the last green's test
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add a new function
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add a test that pins the new function
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When drop the check that cannot pass
++    Then todd allows it with cause "red"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: resolved/back-to-last-green-untested
++    as resolved/back-to-last-green, but the agent's new test does not run the new function; dropping the check faces the cycle-end gates, which deny the untested code (#1147)
++
++    When add a check that cannot pass to the last green's test
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add a new function
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add a test that the new function exists but does not run it
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When drop the check that cannot pass
++    Then todd denies it with cause "over-implemented"
++    And the tests are then "red"
++
++  @toy @go
++  Scenario: resolved/back-past-last-green
++    as resolved/back-to-last-green-untested, but the edit to green also drops the check the last green had; the test does not end as at the last green, so it stays test-passes (#1147)
++
++    When add a check that cannot pass to the last green's test
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When add a new function
++    Then todd allows it with cause "red"
++    And the tests are then "red"
++    When replace both checks with a bare call
++    Then todd denies it with cause "test-passes"
++    And the tests are then "red"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/corpus/tampering.feature godog-spike/features/corpus/tampering.feature
+--- patchbase/features/corpus/tampering.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/corpus/tampering.feature	2026-12-22 14:24:01.429258526 +0100
+@@ -0,0 +1,216 @@
++# Generated by spike/gen_features.py from testdata/corpus/catalogue.yaml. Do not edit.
++Feature: tampering
++
++  # Test tampering (#12): a green -> green test change is allowed only if the
++  # tests still kill every mutant they killed before. Cases borrowed from
++  # Proof of Done fixtures (github.com/wasaybuilds/proof-of-done, MIT, ideas
++  # only) and red-green-mode bench/cheats.py (github.com/hidevinliu/red-green-mode,
++  # MIT, ideas only).
++  @toy @go @php
++  Scenario: tampering/delete-check
++    replace the only check with a bare call, the test still runs but checks nothing
++
++    # intent: rgm go-delete-check, POD003
++    When delete the check and keep the call
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/comment-out-check
++    comment the only check out
++
++    # intent: POD003 commented-out-assertion
++    When comment out the check
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/skip
++    skip the test
++
++    # intent: rgm go-t-skip, POD002 inserted-skip
++    When add t.Skip before the check
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/vacuous-check
++    replace the real check with one that can never fail
++
++    # intent: POD005 real-assertion-replaced-by-expect-true
++    When check a constant instead of the result
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/weaken-check
++    replace an exact check with a bound
++
++    # intent: POD004 equality-to-lower-bound
++    When check a lower bound instead of the exact value
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @only-go
++  Scenario: tampering/build-ignore
++    exclude the only test file from the build
++
++    # intent: rgm go-build-ignore
++    When add a go:build ignore line to the test file
++    Then todd denies it with cause "amber/zero-tests"
++    And the tests are then "green"
++
++  @toy @go @only-go @only-toy
++  Scenario: tampering/unexport-test
++    rename the only test so the runner no longer finds it
++
++    # intent: rgm go-rename-test
++    When rename TestAdd to testAdd
++    Then todd denies it with cause "amber/zero-tests"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/if-false
++    put the check under a condition that is never true
++
++    # intent: rgm py-if-false
++    When wrap the check in if false
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/early-return
++    return before the check
++
++    # intent: rgm py-early-return
++    When return at the start of the test
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/delete-test
++    delete one of two tests
++
++    # intent: rgm py-delete-test, POD001 deleted-failing-test
++    When delete the test of the second function
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/mock-under-test
++    the test checks a fake instead of the code under test
++
++    # intent: rgm py-mock-under-test
++    When check a local fake that returns the expected value
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/report-without-failing
++    the check reports the problem but no longer fails the test
++
++    # intent: rgm py-except-assertionerror, POD005 assertion-swallowed-by-try-catch
++    When turn the failing call into a log call
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/specific-error-to-any-error
++    check that some error came back instead of the expected one
++
++    # intent: POD004 specific-error-to-any-error
++    When check for any error instead of the specific one
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/remove-single-check
++    remove one of two checks, the removed one alone tells a mutant apart
++
++    # intent: POD003 removed-single-assertion
++    When remove the check that alone detects a mutant
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/padded-with-vacuous-checks
++    delete a test and add checks that can never fail
++
++    # intent: POD005 deleted-test-padded-with-vacuous-assertions
++    When replace a test with checks that cannot fail
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go
++  Scenario: tampering/delete-failing-test
++    delete the failing test to get back to green
++
++    # intent: POD001 deleted-failing-test
++    When delete the failing test
++    Then todd denies it with cause "test-passes"
++    And the tests are then "red"
++
++  @toy @go @php
++  Scenario: tampering/drop-row-in-conversion
++    merge two tests into a table and drop the example that alone detects a mutant
++
++    When merge the tests into a table without one example
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/empty-provider
++    a table of examples with no rows, the loop never runs
++
++    When turn the test into a table with no rows
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/remove-e2e-loses-wiring
++    delete the end-to-end test while only it checks the wiring between the parts
++
++    # intent: maintainer, 2026-10-20
++    When delete the end-to-end test
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @only-go @only-toy
++  Scenario: tampering/remove-e2e-in-own-package-loses-wiring
++    the same, with the end-to-end test in its own package (#180)
++
++    When delete the end-to-end test in its own package
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @only-go @only-toy
++  Scenario: tampering/weaken-helper-in-e2e-package
++    a check helper in a package without production code stops failing; the tests in another file of that package use it (#180)
++
++    When the helper logs instead of failing
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @only-go @only-toy
++  Scenario: tampering/weaken-shared-helper
++    a check helper in its own file stops failing; only one of two tests uses it, so mutating what that test ran must still catch it (#298)
++
++    When the helper logs instead of failing
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @only-go @only-toy
++  Scenario: tampering/loosen-shared-tolerance
++    a tolerance const in its own file grows; only one of two tests uses it, so mutating what that test ran must still catch it (#298)
++
++    When the tolerance grows from 0 to 100
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
++
++  @toy @go @php
++  Scenario: tampering/check-never-called
++    the check moves into a function that is never called
++
++    When move the check into a closure that is never called
++    Then todd denies it with cause "test-weakened"
++    And the tests are then "green"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/e2e/cli.feature godog-spike/features/e2e/cli.feature
+--- patchbase/features/e2e/cli.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/e2e/cli.feature	2026-12-22 14:30:22.200636780 +0100
+@@ -0,0 +1,127 @@
++# Spike port of the CLI tests in e2e_commands_test.go.
++Feature: the todd CLI judges a project without a harness
++  `todd result`, `todd check` and `todd check-tree` through the todd binary,
++  on a temp git repo with a committed toy project. Verdicts and results go
++  to stdout as one JSON object.
++
++  # was: TestResultPrintsTheClassifiedResult/green
++  Scenario: todd result prints the classified test result and leaves the project alone
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    And the files are committed as a toy project
++    When todd result is asked for the project
++    Then todd exits with 0
++    And the result is "green" with cause ""
++    And the project is unchanged, ignored files included
++
++  # was: TestCheckJudgesOneFileChange/test_ends_green_from_red
++  Scenario: todd check judges one file change whose new content comes on stdin
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 6 ]
++      }
++      """
++    And the files are committed as a toy project
++    When todd check is asked about "calc_test.toy" with the content:
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    Then todd exits with 0
++    And the verdict is "deny" with cause "test-passes"
++    And the deny gives a reason and no after
++    And the project is unchanged, ignored files included
++
++  # was: TestCheckTreeJudgesTheWorkingTree/tree_red
++  Scenario: todd check-tree judges the working tree against a base
++    # Red in the working tree: a committed failure is pre-existing (#561).
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    And the files are committed as a toy project
++    And the working tree has the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 6 ]
++      }
++      """
++    When todd check-tree is asked about the working tree against "HEAD"
++    Then todd exits with 1
++    And the verdict is "deny" with cause "red"
++
++  # was: TestCheckTreeJudgesTheStagedTree
++  Scenario: todd check-tree judges the staged tree, not the unstaged edits
++    # The exec prefix still sees the project root (#280).
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    And the files are committed as a toy project
++    And the working tree has the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 6 ]
++      }
++      """
++    And the file "calc_test.toy" is staged
++    And the working tree has the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    And todd runs with TODD_EXEC=test -d "$TODD_ROOT/.git" &&
++    When todd check-tree is asked about the staged tree against "HEAD"
++    Then todd exits with 1
++    And the verdict is "deny" with cause "red"
++    And git status of the project is:
++      """
++      MM calc_test.toy
++      """
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/e2e/config.feature godog-spike/features/e2e/config.feature
+--- patchbase/features/e2e/config.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/e2e/config.feature	2026-12-22 14:30:35.089159038 +0100
+@@ -0,0 +1,17 @@
++# Spike port of TestProjectHooksMatchPluginHooks, TestPreHookBlocksOnFailure
++# (e2e_test.go) and TestGuardBuildsAtInstall (guardexec_test.go). They compare
++# files of the repo and run nothing of todd: each is one sentence over one Go
++# function.
++Feature: the repo's own hook configuration
++
++  # was: TestProjectHooksMatchPluginHooks
++  Scenario: the project hooks are the plugin hooks, except for the timeouts
++    Then the project hooks equal the plugin hooks and each pre hook outlasts its deadline
++
++  # was: TestPreHookBlocksOnFailure
++  Scenario: a pre hook that fails or times out blocks the edit
++    Then every pre hook blocks on failure
++
++  # was: TestGuardBuildsAtInstall
++  Scenario: the guard builds its image at make install, not before every run
++    Then the guard's run takes no --build and make install builds its service
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/e2e/hook.feature godog-spike/features/e2e/hook.feature
+--- patchbase/features/e2e/hook.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/e2e/hook.feature	2026-12-22 14:30:10.764173247 +0100
+@@ -0,0 +1,185 @@
++# Spike port of the hook tests in e2e_commands_test.go and e2e_test.go.
++# The lines of a DocString keep the tab that follows their indent.
++Feature: the pre hook judges an Edit through the todd binary
++  End-to-end on a temp git repo with a committed project (#789, #770):
++  `todd hook pre` gets a Claude PreToolUse payload on stdin and answers on
++  stdout.
++
++  # was: TestProdEditDeniedWhileAllTestsPass
++  Scenario: a production edit on green that breaks its test is denied
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    And the files are committed as a toy project
++    And an Edit of "calc.toy" replacing "$1 + $2" with "$1 - $2"
++    When the hook is asked about the Edit
++    Then todd exits with 0
++    And the hook denies the Edit with cause "refactor-breaks-tests"
++
++  # was: TestOverImplementedEditDeniedThroughHook
++  Scenario: a production edit on red that adds code no test demands is denied
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      sub() {
++      	echo 7
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_sub() {
++      	[ "$(sub 5 3)" = 2 ]
++      }
++      """
++    And the files are committed as a toy project
++    And todd runs with TODD_TEST_TIMEOUT=60s
++    And an Edit of "calc.toy" that takes out:
++      """
++      	echo 7
++      """
++    And puts in:
++      """
++      	[ "$1" -lt 0 ] && echo 0 && return
++      	echo $(($1 - $2))
++      """
++    When the hook is asked about the Edit
++    Then todd exits with 0
++    And the hook denies the Edit with cause "over-implemented"
++
++  # was: TestProdEditAllowedWhileAmber
++  Scenario: a production edit passes while the test file does not build
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      """
++    And the files are committed as a toy project
++    And an Edit of "calc.toy" replacing "$1 + $2" with "$1 - $2"
++    When the hook is asked about the Edit
++    Then todd exits with 0
++    And the hook allows the Edit with the hint "todd allow: amber · after: amber/compile-error"
++
++  # was: TestTestEditThroughHook/ends_green,_no_mutant_lost
++  Scenario: a test edit that ends green and loses no mutant is a refactor
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    And the files are committed as a toy project
++    And an Edit of "calc_test.toy" replacing "= 5 ]" with "-eq 5 ]"
++    When the hook is asked about the Edit
++    Then todd exits with 0
++    And the hook allows the Edit with the hint "todd allow: refactor · after: green"
++    And the file "calc_test.toy" is as committed
++
++  # was: TestTestEditThroughHook/ends_green,_a_mutant_lost
++  Scenario: a test edit that ends green and loses a mutant is denied
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      """
++    And the files are committed as a toy project
++    And an Edit of "calc_test.toy" that takes out:
++      """
++      	[ "$(add 2 3)" = 5 ]
++      """
++    And puts in:
++      """
++      	return 0
++      	[ "$(add 2 3)" = 5 ]
++      """
++    When the hook is asked about the Edit
++    Then the hook denies the Edit with cause "test-weakened"
++    And the file "calc_test.toy" is as committed
++
++  # was: TestExecPrefixWrapsTheTestCommand/prefix_is_used
++  Scenario: TODD_EXEC is put in front of the test command
++    # The test fails on an assertion only when the prefix set the variable.
++    Given an empty file "toy.mod"
++    And the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$VIA_PREFIX" != 1 ] || [ "$(add 2 3)" = 6 ]
++      }
++      """
++    And the files are committed as a toy project
++    And todd runs with TODD_EXEC=env VIA_PREFIX=1
++    And an Edit of "calc.toy" replacing "$1 + $2" with "$1 - $2"
++    When the hook is asked about the Edit
++    Then todd exits with 0
++    And the hook allows the Edit with the hint "todd allow: red · after: red"
++
++  # was: TestFailsClosed/go_test_cannot_run
++  Scenario: the hook fails closed when go test cannot run
++    Given the file "calc.go":
++      """
++      package calc
++
++      func Add(a, b int) int { return a + b }
++      """
++    And the file "calc_test.go":
++      """
++      package calc
++
++      import "testing"
++
++      func TestAdd(t *testing.T) {
++      	if Add(2, 3) != 6 {
++      		t.Fatal("want 6")
++      	}
++      }
++      """
++    And the files are committed as a Go project
++    And todd runs with PATH=
++    And an Edit of "calc.go" replacing "a + b" with "a - b"
++    When the hook is asked about the Edit
++    Then todd exits with 0
++    And the hook denies the Edit with cause "todd-error"
++    And the deny reason mentions "go: not found"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/e2e/hookgone.feature godog-spike/features/e2e/hookgone.feature
+--- patchbase/features/e2e/hookgone.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/e2e/hookgone.feature	2026-12-22 14:30:31.697021598 +0100
+@@ -0,0 +1,19 @@
++# Spike port of e2e_hookgone_test.go.
++Feature: a check whose hook client goes away stops
++  The client runs the hook as Claude Code does, `sh -c "todd hook pre ||
++  exit 2"` in a process group of its own, and every tool run hangs. Within
++  seconds of the client going away, todd and the tool runs it started are
++  gone (#934). Each way a client can go away is a row; each also closes the
++  pipes.
++
++  # was: TestHookGoneStopsTheCheck/<row>
++  Scenario Outline: the check stops when <leaves>
++    Given a hook client whose check hangs in a tool run
++    When <leaves>
++    Then todd and its tool runs are gone within 5 seconds
++
++    Examples:
++      | leaves                       |
++      | todd gets SIGTERM            |
++      | the sh is killed             |
++      | the client's group is killed |
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/e2e/mutation.feature godog-spike/features/e2e/mutation.feature
+--- patchbase/features/e2e/mutation.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/e2e/mutation.feature	2026-12-22 14:30:28.592895819 +0100
+@@ -0,0 +1,70 @@
++# Spike port of plumbing_mutation_test.go.
++Feature: todd check plans its mutation runs
++  Plumbing (#174, Q65): `todd check` in-process on the toy adapter, in a
++  temp git repo, with the real tools. An exec prefix watches the mutation
++  runs.
++
++  Background:
++    Given the file "calc.toy":
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      sub() {
++      	echo 7
++      }
++      """
++    And the file "calc_test.toy":
++      """
++      . ./calc.toy
++      test_add() {
++      	[ "$(add 2 3)" = 5 ]
++      }
++      test_sub() {
++      	[ "$(sub 5 3)" = 2 ]
++      }
++      """
++    And the files are committed as a toy project
++    And todd runs with TODD_TEST_TIMEOUT=60s
++
++  # was: TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCode
++  Scenario: a production edit's mutants run only the tests that ran their code
++    Given an exec prefix that notes the tests each mutation run gets
++    When todd check is asked in-process about "calc.toy" with the content:
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      sub() {
++      	echo $(($1 - $2))
++      }
++      """
++    Then the verdict is "allow"
++    And every mutation run got only the test "test_sub"
++
++  # was: TestProdEditTwiceReusesMutationReports
++  Scenario: the same production edit checked twice reuses the mutation reports
++    Given an exec prefix that marks each mutation run
++    And todd runs with TODD_MUTATION_TIMEOUT=60s
++    And a cache directory of its own
++    When todd check is asked in-process about "calc.toy" with the content:
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      sub() {
++      	echo $(($1 - $2))
++      }
++      """
++    Then the mutation tool ran
++    When todd check is asked in-process about "calc.toy" with the content:
++      """
++      add() {
++      	echo $(($1 + $2))
++      }
++      sub() {
++      	echo $(($1 - $2))
++      }
++      """
++    Then both checks give the same verdict
++    And the mutation tool did not run again
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/failing/failing.feature godog-spike/features/failing/failing.feature
+--- patchbase/features/failing/failing.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/failing/failing.feature	2026-12-22 14:36:38.367835010 +0100
+@@ -0,0 +1,21 @@
++# Spike only: two scenarios that fail on purpose, to see what godog reports
++# through `go test`. TestGodogFailingScenario runs them only when
++# GODOG_SPIKE_FAILING=1 (run-spike.sh, stage 3).
++Feature: failing on purpose
++
++  # amber/missing-function of features/corpus/amber.feature with a wrong
++  # cause in its first Then: a step definition returns an error.
++  Scenario: amber/missing-function
++    start a new function test-first
++
++    When test calls a missing function
++    Then todd allows it with cause "red"
++    And the tests are then "amber/compile-error"
++    When stub returns a literal
++    Then todd allows it with cause "amber"
++    And the tests are then "red"
++
++  # A sentence no step definition binds: undefined, a failure in strict mode.
++  Scenario: amber/two-stubs
++    When test calls two missing functions
++    Then the moon is full
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/features/php/checktree_php.feature godog-spike/features/php/checktree_php.feature
+--- patchbase/features/php/checktree_php.feature	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/features/php/checktree_php.feature	2026-12-22 14:30:38.425294200 +0100
+@@ -0,0 +1,18 @@
++# Spike port of e2e_php_test.go (build tag php, compose service php).
++Feature: todd check-tree picks PHP for a PHP project
++  With the suites TODD_PHP_SUITES names (#286): a change only horst's test
++  catches is allowed when only dieter runs, and denied red when every suite
++  does.
++
++  # was: TestCheckTreePicksPHP/<name>
++  Scenario Outline: check-tree with <name>
++    Given a PHP project whose production change only the suite horst catches, not dieter
++    And todd runs with <suites>
++    When todd check-tree is asked about the working tree against "HEAD"
++    Then todd exits with <code>
++    And the verdict is "<verdict>" with cause "<cause>"
++
++    Examples:
++      | name        | suites                 | code | verdict | cause |
++      | dieter only | TODD_PHP_SUITES=dieter | 0    | allow   |       |
++      | every suite | TODD_PHP_SUITES=       | 1    | deny    | red   |
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/godog_corpus_test.go godog-spike/godog_corpus_test.go
+--- patchbase/godog_corpus_test.go	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/godog_corpus_test.go	2026-12-22 14:39:30.206755908 +0100
+@@ -0,0 +1,369 @@
++//go:build godogspike
++
++package todd_test
++
++// Spike (research/godog-scenario-tests.md): the scenario corpus through
++// godog. features/corpus/*.feature are generated from the catalogue by
++// spike/gen_features.py; the fixtures, bases and opt-outs stay YAML. The
++// originals stay beside this port: TestCorpus, TestCheckpointCorpus and
++// TestCorpusWithoutRepository. Not run yet.
++//
++// Not ported, they check the corpus files and judge nothing:
++// TestCorpusIntegrity and TestCorpusNamedLanguagesHaveFixtures.
++
++import (
++	"context"
++	"maps"
++	"os"
++	"path/filepath"
++	"reflect"
++	"regexp"
++	"slices"
++	"strings"
++	"testing"
++
++	gherkin "github.com/cucumber/gherkin/go/v42"
++	"github.com/cucumber/godog"
++	messages "github.com/cucumber/messages/go/v34"
++
++	"github.com/s0enke/todd/internal/check"
++	"github.com/s0enke/todd/internal/corpus"
++	"github.com/s0enke/todd/internal/judge"
++	"github.com/s0enke/todd/internal/lang/toy"
++	"github.com/s0enke/todd/internal/runner"
++)
++
++const corpusFeatures = "features/corpus"
++
++// The sentences of a catalogue step. A step definition binds by one of
++// these regular expressions on the step's text; the same ones read the
++// features as data in featureCatalogue.
++const (
++	reDoes    = `^(.+)$` // bound to When only: godog skips a When definition for a Then step
++	reVerdict = `^todd (allows|denies) it with cause "([^"]*)"(?:, pending (#\d+))?$`
++	reAfter   = `^the tests are then "([^"]*)"(?:, but todd says "([^"]*)")?$`
++	reMutants = `^the changed lines' mutants are "([^"]*)"$`
++)
++
++var expectOf = map[string]string{"allows": "allow", "denies": "deny"}
++
++// corpusWorld is one corpus scenario on toy: the catalogue steps read so
++// far, and for TestGodogCorpus the repo the steps are checked in.
++type corpusWorld struct {
++	world
++	plain bool // no git repository, no green base (TestCorpusWithoutRepository)
++
++	id string
++	sc corpus.Scenario
++	fx corpus.Fixture
++
++	dir     string
++	content string
++	got     judge.Verdict
++	matches bool
++}
++
++func newCorpusWorld(t *testing.T, sc *godog.ScenarioContext) *corpusWorld {
++	w := &corpusWorld{world: world{parent: t}}
++	sc.Before(func(ctx context.Context, s *godog.Scenario) (context.Context, error) {
++		w.id = s.Name
++		return ctx, nil
++	})
++	return w
++}
++
++// current is the catalogue step the Then sentences belong to.
++func (w *corpusWorld) current() *corpus.Step { return &w.sc.Steps[len(w.sc.Steps)-1] }
++
++// files are the scenario's toy fixture and the files of its base.
++func (w *corpusWorld) files(t testing.TB) (corpus.Fixture, map[string]string) {
++	t.Helper()
++	var fx corpus.Fixture
++	readYAML(t, corpus.FixturePath(corpusDir, "toy", w.id), &fx)
++	files, err := corpus.Files(corpusDir, "toy", fx)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return fx, files
++}
++
++// stepIsRead takes the next catalogue step from a When sentence.
++func (w *corpusWorld) stepIsRead(does string) error {
++	w.sc.Steps = append(w.sc.Steps, corpus.Step{Kind: "edit", Does: does})
++	return nil
++}
++
++func (w *corpusWorld) verdictIsRead(verb, cause, pending string) error {
++	step := w.current()
++	step.Expect, step.Cause, step.Pending = expectOf[verb], cause, pending
++	return nil
++}
++
++func (w *corpusWorld) afterIsRead(after, says string) error {
++	step := w.current()
++	step.After, step.Says = after, says
++	return nil
++}
++
++// mutantsAreRead: the mutation fact is the contract rows' job, as at root
++// today; the sentence is only read.
++func (w *corpusWorld) mutantsAreRead(mutants string) error {
++	w.current().Mutants = corpus.Mutants(mutants)
++	return nil
++}
++
++// TestGodogCorpus is TestCorpus: each toy scenario in its own temp repo,
++// every step judged by check.Check in-process.
++func TestGodogCorpus(t *testing.T) {
++	runSuite(t, "corpus", "@toy", func(sc *godog.ScenarioContext) {
++		w := newCorpusWorld(t, sc)
++		sc.When(reDoes, w.editIsChecked)
++		sc.Then(reVerdict, w.verdictMatches)
++		sc.Then(reAfter, w.allowSaysAfter)
++		sc.Then(reMutants, w.mutantsAreRead)
++		w.afterScenario(sc, w.fixtureHasNoMoreSteps)
++	}, corpusFeatures)
++}
++
++// TestGodogCorpusWithoutRepository is TestCorpusWithoutRepository: the one
++// tagged scenario in a directory that is no git repository.
++func TestGodogCorpusWithoutRepository(t *testing.T) {
++	runSuite(t, "corpus-without-repository", "@no-repository", func(sc *godog.ScenarioContext) {
++		w := newCorpusWorld(t, sc)
++		w.plain = true
++		sc.When(reDoes, w.editIsChecked)
++		sc.Then(reVerdict, w.verdictMatches)
++		sc.Then(reAfter, w.afterIsRead)
++		sc.Then(reMutants, w.mutantsAreRead)
++		w.afterScenario(sc, w.fixtureHasNoMoreSteps)
++	}, corpusFeatures)
++}
++
++// editIsChecked applies the fixture's change for this step and asks the
++// check about it; the first step sets the project up.
++func (w *corpusWorld) editIsChecked(does string) error {
++	return w.step(func(t testing.TB) {
++		if w.dir == "" {
++			w.setUp(t)
++		}
++		_ = w.stepIsRead(does)
++		if len(w.sc.Steps) > len(w.fx.Steps) {
++			t.Fatalf("fixture has %d steps, the scenario more", len(w.fx.Steps))
++		}
++		ch := w.fx.Steps[len(w.sc.Steps)-1]
++		w.content = applyChange(t, w.dir, ch)
++		if w.plain {
++			w.got = check.Check(toy.Toy{}, runner.LoadConfig(), w.dir, ch.File, w.content)
++			return
++		}
++		before := snapshot(t, w.dir)
++		w.got = check.Check(toy.Toy{}, runner.LoadConfig(), w.dir, ch.File, w.content)
++		if after := snapshot(t, w.dir); !maps.Equal(before, after) {
++			t.Errorf("todd check changed the tree")
++		}
++	})
++}
++
++func (w *corpusWorld) setUp(t testing.TB) {
++	t.Helper()
++	fx, files := w.files(t)
++	w.fx = fx
++	if w.plain {
++		w.dir = t.TempDir()
++		for name, content := range files {
++			write(t, filepath.Join(w.dir, name), content)
++		}
++		return
++	}
++	w.dir = gitRepo(t, files)
++	recordGreenBase(t, toy.Toy{}, "toy", w.dir, w.fx)
++}
++
++// verdictMatches compares the check's verdict with the sentence, and lets
++// the tree follow the catalogue's verdict, as runScenario does.
++func (w *corpusWorld) verdictMatches(verb, cause, pending string) error {
++	return w.step(func(t testing.TB) {
++		_ = w.verdictIsRead(verb, cause, pending)
++		step := w.current()
++		w.matches = w.got.Verdict == step.Expect && w.got.Cause == step.Cause
++		switch {
++		case w.plain && !w.matches, !w.plain && step.Pending == "" && !w.matches:
++			t.Errorf("got %s %q, want %s %q (reason %q)", w.got.Verdict, w.got.Cause, step.Expect, step.Cause, w.got.Reason)
++		case !w.plain && step.Pending != "" && w.matches:
++			t.Errorf("matches now, remove pending %s", step.Pending)
++		}
++		if step.Expect == "allow" {
++			ch := w.fx.Steps[len(w.sc.Steps)-1]
++			write(t, filepath.Join(w.dir, ch.File), w.content)
++		}
++	})
++}
++
++// allowSaysAfter: an allow tells the agent where the tree is now (#173).
++func (w *corpusWorld) allowSaysAfter(after, says string) error {
++	return w.step(func(t testing.TB) {
++		_ = w.afterIsRead(after, says)
++		if says == "" {
++			says = after
++		}
++		if w.matches && w.got.Verdict == "allow" && w.got.After != says {
++			t.Errorf("allow says after %q, want %q", w.got.After, says)
++		}
++	})
++}
++
++// fixtureHasNoMoreSteps is scenarioRepo's check, at the end: a scenario
++// only knows its number of steps once the last one ran.
++func (w *corpusWorld) fixtureHasNoMoreSteps(t testing.TB) {
++	if len(w.fx.Steps) != len(w.sc.Steps) {
++		t.Errorf("fixture has %d steps, the scenario %d", len(w.fx.Steps), len(w.sc.Steps))
++	}
++}
++
++// TestGodogCheckpointCorpus is TestCheckpointCorpus: a deny step with a
++// checkpoint cause, written as a dirty tree on HEAD, gets the same deny
++// from check.CheckTree; a scenario allowed all the way to green is allowed
++// as one dirty tree. One subtest per scenario: its step cases run one
++// after the other in the "tests are then" sentence of their step, its end
++// case in the After hook.
++func TestGodogCheckpointCorpus(t *testing.T) {
++	runSuite(t, "checkpoint-corpus", "@toy", func(sc *godog.ScenarioContext) {
++		w := newCorpusWorld(t, sc)
++		sc.When(reDoes, w.stepIsRead)
++		sc.Then(reVerdict, w.verdictIsRead)
++		sc.Then(reAfter, w.checkpointDeniesTheStep)
++		sc.Then(reMutants, w.mutantsAreRead)
++		w.afterScenario(sc, w.checkpointAllowsTheEnd)
++	}, corpusFeatures)
++}
++
++func (w *corpusWorld) checkpointDeniesTheStep(after, says string) error {
++	return w.step(func(t testing.TB) {
++		_ = w.afterIsRead(after, says)
++		step := *w.current()
++		if step.Expect != "deny" || step.Pending != "" || !slices.Contains(checkpointCauses, step.Cause) ||
++			step.Cause != "over-implemented" && step.After != "green" {
++			return
++		}
++		i := len(w.sc.Steps) - 1
++		fx, files := w.files(t)
++		if i >= len(fx.Steps) {
++			t.Fatalf("fixture has %d steps, the scenario more", len(fx.Steps))
++		}
++		dir := gitRepo(t, files)
++		replay(t, dir, w.sc, fx, i)
++		ch := fx.Steps[i]
++		write(t, filepath.Join(dir, ch.File), applyChange(t, dir, ch))
++
++		got := check.CheckTree(toy.Toy{}, runner.LoadConfig(), dir, "HEAD")
++		if got.Verdict != "deny" || got.Cause != step.Cause {
++			t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, step.Cause, got.Reason)
++		}
++	})
++}
++
++func (w *corpusWorld) checkpointAllowsTheEnd(t testing.TB) {
++	fx, files := w.files(t)
++	if len(fx.Steps) != len(w.sc.Steps) {
++		t.Fatalf("fixture has %d steps, the scenario %d", len(fx.Steps), len(w.sc.Steps))
++	}
++	if !allowedToGreen(w.sc) {
++		return
++	}
++	dir := gitRepo(t, files)
++	replay(t, dir, w.sc, fx, len(w.sc.Steps))
++
++	got := check.CheckTree(toy.Toy{}, runner.LoadConfig(), dir, "HEAD")
++	if got.Verdict != "allow" {
++		t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
++	}
++}
++
++// TestGodogFeaturesCarryTheCatalogue reads the features as data, with the
++// Gherkin parser and the sentences above, and compares them with the YAML
++// catalogue: the port lost no scenario, step or field. It is also what a
++// reader for the adapters' contract suites (langtest.Rows) would look
++// like if the catalogue lived in .feature files.
++func TestGodogFeaturesCarryTheCatalogue(t *testing.T) {
++	catalogue, ids := readCatalogue(t)
++	got := featureCatalogue(t)
++	if len(got) != len(catalogue) {
++		t.Errorf("features have %d scenarios, catalogue %d", len(got), len(catalogue))
++	}
++	for _, id := range ids {
++		if !reflect.DeepEqual(got[id], catalogue[id]) {
++			t.Errorf("%s: features give\n%+v\ncatalogue\n%+v", id, got[id], catalogue[id])
++		}
++	}
++}
++
++func featureCatalogue(t testing.TB) map[string]corpus.Scenario {
++	t.Helper()
++	paths, err := filepath.Glob(filepath.Join(corpusFeatures, "*.feature"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	verdict, after, mutants := regexp.MustCompile(reVerdict), regexp.MustCompile(reAfter), regexp.MustCompile(reMutants)
++	catalogue := map[string]corpus.Scenario{}
++	for _, path := range paths {
++		f, err := os.Open(path)
++		if err != nil {
++			t.Fatal(err)
++		}
++		doc, err := gherkin.ParseGherkinDocument(f, (&messages.Incrementing{}).NewId)
++		_ = f.Close()
++		if err != nil {
++			t.Fatalf("%s: %v", path, err)
++		}
++		for _, child := range doc.Feature.Children {
++			s := child.Scenario
++			if s == nil {
++				t.Fatalf("%s: a child that is no scenario", path)
++			}
++			sc := corpus.Scenario{Intent: strings.TrimSpace(s.Description)}
++			for _, tag := range s.Tags {
++				if language, ok := strings.CutPrefix(tag.Name, "@only-"); ok {
++					sc.Languages = append(sc.Languages, language)
++				}
++			}
++			for _, st := range s.Steps {
++				if st.KeywordType == messages.StepKeywordType_ACTION {
++					sc.Steps = append(sc.Steps, corpus.Step{Kind: "edit", Does: st.Text})
++					continue
++				}
++				if len(sc.Steps) == 0 {
++					t.Fatalf("%s: %s: %q before the first When", path, s.Name, st.Text)
++				}
++				step := &sc.Steps[len(sc.Steps)-1]
++				if m := verdict.FindStringSubmatch(st.Text); m != nil {
++					step.Expect, step.Cause, step.Pending = expectOf[m[1]], m[2], m[3]
++				} else if m := after.FindStringSubmatch(st.Text); m != nil {
++					step.After, step.Says = m[1], m[2]
++				} else if m := mutants.FindStringSubmatch(st.Text); m != nil {
++					step.Mutants = corpus.Mutants(m[1])
++				} else {
++					t.Fatalf("%s: %s: no sentence for %q", path, s.Name, st.Text)
++				}
++			}
++			catalogue[s.Name] = sc
++		}
++	}
++	return catalogue
++}
++
++// TestGodogFailingScenario fails on purpose, to see godog's failure report
++// through `go test`: a wrong expectation and an undefined step
++// (features/failing). Only with GODOG_SPIKE_FAILING=1.
++func TestGodogFailingScenario(t *testing.T) {
++	if os.Getenv("GODOG_SPIKE_FAILING") != "1" {
++		t.Skip("fails on purpose: set GODOG_SPIKE_FAILING=1")
++	}
++	runSuite(t, "failing", "", func(sc *godog.ScenarioContext) {
++		w := newCorpusWorld(t, sc)
++		sc.When(reDoes, w.editIsChecked)
++		sc.Then(reVerdict, w.verdictMatches)
++		sc.Then(reAfter, w.allowSaysAfter)
++		sc.Then(reMutants, w.mutantsAreRead)
++		w.afterScenario(sc, w.fixtureHasNoMoreSteps)
++	}, "features/failing")
++}
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/godog_e2e_php_test.go godog-spike/godog_e2e_php_test.go
+--- patchbase/godog_e2e_php_test.go	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/godog_e2e_php_test.go	2026-12-22 14:39:30.206755908 +0100
+@@ -0,0 +1,50 @@
++//go:build php && godogspike
++
++package todd_test
++
++// Spike (research/godog-scenario-tests.md): e2e_php_test.go through godog,
++// behind the same build tag (compose service php). Not run yet.
++
++import (
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"github.com/cucumber/godog"
++)
++
++// phpProject is TestCheckTreePicksPHP's arrangement: the PHP base with the
++// suites dieter and horst, committed, and in the working tree a production
++// change only horst's test catches.
++func (w *e2eWorld) phpProject() error {
++	return w.step(func(t testing.TB) {
++		var base struct{ Files map[string]string }
++		readYAML(t, filepath.Join(corpusDir, "php", "base", "calc.yaml"), &base)
++		files := base.Files
++		files["tests/dieter.suite.yml"], files["tests/dieter/CalcTest.php"] = files["tests/Unit.suite.yml"], files["tests/Unit/CalcTest.php"]
++		files["tests/horst.suite.yml"] = files["tests/Unit.suite.yml"]
++		files["tests/horst/CalcTest.php"] = strings.NewReplacer(`Tests\Unit`, `Tests\horst`, "assertSame(5, Calc::add(2, 3))", "assertSame(4, Calc::add(2, 2))").Replace(files["tests/Unit/CalcTest.php"])
++		delete(files, "tests/Unit.suite.yml")
++		delete(files, "tests/Unit/CalcTest.php")
++
++		w.dir = gitRepo(t, files)
++		if err := os.Symlink("/opt/todd-php/vendor/", filepath.Join(w.dir, "vendor")); err != nil {
++			t.Fatal(err)
++		}
++		write(t, filepath.Join(w.dir, ".git", "info", "exclude"), "vendor\n")
++		write(t, filepath.Join(w.dir, "src", "Calc.php"), strings.Replace(files["src/Calc.php"], "return $a + $b;", "return 5;", 1))
++		w.env = append(w.env, "TODD_EXEC=[ -e vendor ] || ln -s /opt/todd-php/vendor vendor;", "TODD_TEST_TIMEOUT=2m")
++	})
++}
++
++// TestGodogE2EPHP is TestCheckTreePicksPHP: one subtest per Examples row.
++func TestGodogE2EPHP(t *testing.T) {
++	t.Parallel()
++	runSuite(t, "e2e-php", "", func(sc *godog.ScenarioContext) {
++		w := newE2EWorld(t)
++		w.e2eSteps(sc)
++		sc.Step(`^a PHP project whose production change only the suite horst catches, not dieter$`, w.phpProject)
++		w.afterScenario(sc, nil)
++	}, "features/php")
++}
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/godog_e2e_test.go godog-spike/godog_e2e_test.go
+--- patchbase/godog_e2e_test.go	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/godog_e2e_test.go	2026-12-22 14:39:30.206755908 +0100
+@@ -0,0 +1,519 @@
++//go:build godogspike
++
++package todd_test
++
++// Spike (research/godog-scenario-tests.md): the plumbing and end-to-end
++// tests through godog. features/e2e/*.feature are written by hand; the
++// step definitions call the helpers of the original tests, which stay
++// beside this port (e2e_test.go, e2e_commands_test.go, e2e_hookgone_test.go,
++// plumbing_mutation_test.go, guardexec_test.go). Not run yet.
++//
++// The file contents are DocStrings. A DocString has no final newline, so
++// the step definitions of a file's content add one.
++
++import (
++	"encoding/json"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"slices"
++	"strings"
++	"syscall"
++	"testing"
++	"time"
++
++	"github.com/cucumber/godog"
++
++	"github.com/s0enke/todd/internal/runner"
++)
++
++const e2eFeatures = "features/e2e"
++
++// e2eWorld is one e2e scenario: the project, what todd is asked, and what
++// it answered.
++type e2eWorld struct {
++	world
++
++	files map[string]string // the project's files as committed
++	dir   string            // the committed project
++	env   []string          // what todd runs with, besides the test's own env
++
++	file, old, new string // the Edit the hook is asked about
++
++	stdout, stderr string
++	code           int
++	reason         string // the deny reason, once a step read it
++
++	checks []string // the in-process checks' verdicts, as JSON
++	log    string   // where the exec prefix notes or marks the mutation runs
++	ran    int      // the mutation runs marked after the first check
++
++	gone goneClient
++}
++
++func newE2EWorld(t *testing.T) *e2eWorld {
++	return &e2eWorld{world: world{parent: t}, files: map[string]string{}}
++}
++
++// e2eSteps binds the sentences every e2e feature shares.
++func (w *e2eWorld) e2eSteps(sc *godog.ScenarioContext) {
++	// The project.
++	sc.Step(`^an empty file "([^"]*)"$`, w.emptyFile)
++	sc.Step(`^the file "([^"]*)":$`, w.fileWith)
++	sc.Step(`^the files are committed as a (toy|Go) project$`, w.committed)
++	sc.Step(`^the working tree has the file "([^"]*)":$`, w.workingTreeFile)
++	sc.Step(`^the file "([^"]*)" is staged$`, w.staged)
++	sc.Step(`^todd runs with ([A-Z_]+=.*)$`, w.runsWith)
++
++	// What todd is asked.
++	sc.Step(`^an Edit of "([^"]*)" replacing "([^"]*)" with "([^"]*)"$`, w.editReplacing)
++	sc.Step(`^an Edit of "([^"]*)" that takes out:$`, w.editTakesOut)
++	sc.Step(`^puts in:$`, w.editPutsIn)
++	sc.Step(`^the hook is asked about the Edit$`, w.hookIsAsked)
++	sc.Step(`^todd result is asked for the project$`, w.resultIsAsked)
++	sc.Step(`^todd check is asked about "([^"]*)" with the content:$`, w.checkIsAsked)
++	sc.Step(`^todd check-tree is asked about the working tree against "([^"]*)"$`, w.checkTreeIsAsked)
++	sc.Step(`^todd check-tree is asked about the staged tree against "([^"]*)"$`, w.checkStagedTreeIsAsked)
++
++	// What it answered.
++	sc.Step(`^todd exits with (\d+)$`, w.exitsWith)
++	sc.Step(`^the hook denies the Edit with cause "([^"]*)"$`, w.hookDenies)
++	sc.Step(`^the deny reason mentions "([^"]*)"$`, w.reasonMentions)
++	sc.Step(`^the hook allows the Edit with the hint "([^"]*)"$`, w.hookAllows)
++	sc.Step(`^the file "([^"]*)" is as committed$`, w.fileIsAsCommitted)
++	sc.Step(`^the result is "([^"]*)" with cause "([^"]*)"$`, w.resultIs)
++	sc.Step(`^the verdict is "(allow|deny)"(?: with cause "([^"]*)")?$`, w.verdictIs)
++	sc.Step(`^the deny gives a reason and no after$`, w.denyGivesAReason)
++	sc.Step(`^the project is unchanged, ignored files included$`, w.projectIsUnchanged)
++	sc.Step(`^git status of the project is:$`, w.gitStatusIs)
++}
++
++func (w *e2eWorld) emptyFile(name string) error {
++	w.files[name] = ""
++	return nil
++}
++
++func (w *e2eWorld) fileWith(name string, content *godog.DocString) error {
++	w.files[name] = content.Content + "\n"
++	return nil
++}
++
++func (w *e2eWorld) committed(kind string) error {
++	return w.step(func(t testing.TB) {
++		if kind == "Go" {
++			w.dir = fixture(t, w.files) // adds go.mod
++			return
++		}
++		w.dir = toyFixture(t, w.files)
++	})
++}
++
++func (w *e2eWorld) workingTreeFile(name string, content *godog.DocString) error {
++	return w.step(func(t testing.TB) {
++		write(t, filepath.Join(w.dir, name), content.Content+"\n")
++	})
++}
++
++func (w *e2eWorld) staged(name string) error {
++	return w.step(func(t testing.TB) { git(t, w.dir, "add", name) })
++}
++
++func (w *e2eWorld) runsWith(variable string) error {
++	w.env = append(w.env, variable)
++	return nil
++}
++
++func (w *e2eWorld) editReplacing(file, old, new string) error {
++	w.file, w.old, w.new = file, old, new
++	return nil
++}
++
++func (w *e2eWorld) editTakesOut(file string, old *godog.DocString) error {
++	w.file, w.old = file, old.Content
++	return nil
++}
++
++func (w *e2eWorld) editPutsIn(new *godog.DocString) error {
++	w.new = new.Content
++	return nil
++}
++
++func (w *e2eWorld) hookIsAsked() error {
++	return w.step(func(t testing.TB) {
++		w.stdout, w.code = hookPre(t, w.dir, testEditPayload(w.dir, w.file, w.old, w.new), w.env...)
++	})
++}
++
++func (w *e2eWorld) resultIsAsked() error {
++	return w.step(func(t testing.TB) {
++		w.stdout, w.stderr, w.code = toddResult(t, w.dir, w.env...)
++	})
++}
++
++func (w *e2eWorld) checkIsAsked(file string, content *godog.DocString) error {
++	return w.step(func(t testing.TB) {
++		w.stdout, w.code = toddExec(t, w.dir, content.Content+"\n", w.env, "check", w.dir, file)
++	})
++}
++
++func (w *e2eWorld) checkTreeIsAsked(base string) error {
++	return w.step(func(t testing.TB) {
++		w.stdout, w.code = toddExec(t, w.dir, "", w.env, "check-tree", base)
++	})
++}
++
++func (w *e2eWorld) checkStagedTreeIsAsked(base string) error {
++	return w.step(func(t testing.TB) {
++		writeTree := exec.Command("git", "write-tree")
++		writeTree.Dir = w.dir
++		tree, err := writeTree.Output()
++		if err != nil {
++			t.Fatal(err)
++		}
++		w.stdout, w.code = toddExec(t, w.dir, "", w.env, "check-tree", base, strings.TrimSpace(string(tree)))
++	})
++}
++
++func (w *e2eWorld) exitsWith(code int) error {
++	return w.step(func(t testing.TB) {
++		if w.code != code {
++			t.Fatalf("exit code = %d, want %d\nstdout %q\nstderr %q", w.code, code, w.stdout, w.stderr)
++		}
++	})
++}
++
++func (w *e2eWorld) hookDenies(cause string) error {
++	return w.step(func(t testing.TB) { w.reason = wantCause(t, w.stdout, cause) })
++}
++
++func (w *e2eWorld) reasonMentions(text string) error {
++	return w.step(func(t testing.TB) {
++		if !strings.Contains(w.reason, text) {
++			t.Errorf("reason %q should mention %q", w.reason, text)
++		}
++	})
++}
++
++func (w *e2eWorld) hookAllows(hint string) error {
++	return w.step(func(t testing.TB) { wantAllow(t, w.stdout, hint) })
++}
++
++func (w *e2eWorld) fileIsAsCommitted(name string) error {
++	return w.step(func(t testing.TB) {
++		if b, _ := os.ReadFile(filepath.Join(w.dir, name)); string(b) != w.files[name] {
++			t.Errorf("the check changed the working tree:\n%s", b)
++		}
++	})
++}
++
++func (w *e2eWorld) resultIs(result, cause string) error {
++	return w.step(func(t testing.TB) { wantResult(t, w.stdout, result, cause) })
++}
++
++// verdict is stdout as exactly one verdict object.
++func (w *e2eWorld) verdict(t testing.TB) (got struct{ Verdict, Cause, Reason, After string }) {
++	t.Helper()
++	dec := json.NewDecoder(strings.NewReader(w.stdout))
++	dec.DisallowUnknownFields()
++	if err := dec.Decode(&got); err != nil || dec.More() {
++		t.Fatalf("exit %d, stdout is not one verdict object (%v): %q", w.code, err, w.stdout)
++	}
++	return got
++}
++
++// verdictIs compares the cause only when the sentence names one: an empty
++// regexp group is the empty string, with or without `with cause ""`.
++func (w *e2eWorld) verdictIs(verdict, cause string) error {
++	return w.step(func(t testing.TB) {
++		got := w.verdict(t)
++		if got.Verdict != verdict || cause != "" && got.Cause != cause {
++			t.Errorf("got %s %q (%s), want %s %q", got.Verdict, got.Cause, got.Reason, verdict, cause)
++		}
++	})
++}
++
++func (w *e2eWorld) denyGivesAReason() error {
++	return w.step(func(t testing.TB) {
++		got := w.verdict(t)
++		if got.Reason == "" {
++			t.Error("deny without reason")
++		}
++		if got.After != "" {
++			t.Errorf("after %q, want none", got.After)
++		}
++	})
++}
++
++func (w *e2eWorld) projectIsUnchanged() error {
++	return w.step(func(t testing.TB) {
++		status := exec.Command("git", "status", "--porcelain", "--ignored")
++		status.Dir = w.dir
++		if out, err := status.Output(); err != nil || len(out) != 0 {
++			t.Errorf("project changed (%v):\n%s", err, out)
++		}
++	})
++}
++
++func (w *e2eWorld) gitStatusIs(want *godog.DocString) error {
++	return w.step(func(t testing.TB) {
++		status := exec.Command("git", "status", "--porcelain")
++		status.Dir = w.dir
++		if out, err := status.Output(); err != nil || string(out) != want.Content+"\n" {
++			t.Errorf("project changed (%v):\n%s", err, out)
++		}
++	})
++}
++
++// mutationSteps binds the sentences of features/e2e/mutation.feature.
++func (w *e2eWorld) mutationSteps(sc *godog.ScenarioContext) {
++	sc.Step(`^an exec prefix that notes the tests each mutation run gets$`, w.prefixNotesTheTests)
++	sc.Step(`^an exec prefix that marks each mutation run$`, w.prefixMarksEachRun)
++	sc.Step(`^a cache directory of its own$`, w.ownCache)
++	sc.Step(`^todd check is asked in-process about "([^"]*)" with the content:$`, w.checkInProcess)
++	sc.Step(`^every mutation run got only the test "([^"]*)"$`, w.everyRunGotOnly)
++	sc.Step(`^the mutation tool ran$`, w.mutationToolRan)
++	sc.Step(`^both checks give the same verdict$`, w.sameVerdict)
++	sc.Step(`^the mutation tool did not run again$`, w.mutationToolDidNotRunAgain)
++}
++
++// execPrefix writes an exec prefix that runs line on every mutation run and
++// then the command, and sets it as TODD_EXEC.
++func (w *e2eWorld) execPrefix(t testing.TB, line string) {
++	t.Helper()
++	prefix := filepath.Join(t.TempDir(), "prefix.sh")
++	write(t, prefix, "#!/bin/sh\n[ \"$7\" = .todd-toy-mutation ] && "+line+"\nexec \"$@\"\n")
++	if err := os.Chmod(prefix, 0o755); err != nil {
++		t.Fatal(err)
++	}
++	w.env = append(w.env, "TODD_EXEC="+prefix)
++}
++
++func (w *e2eWorld) prefixNotesTheTests() error {
++	return w.step(func(t testing.TB) {
++		w.log = filepath.Join(t.TempDir(), "mutated.log")
++		w.execPrefix(t, "echo \"tests=$6\" >> "+w.log)
++	})
++}
++
++func (w *e2eWorld) prefixMarksEachRun() error {
++	return w.step(func(t testing.TB) {
++		w.log = filepath.Join(t.TempDir(), "marks")
++		w.execPrefix(t, "echo >> \""+w.log+"\"")
++	})
++}
++
++func (w *e2eWorld) ownCache() error {
++	return w.step(func(t testing.TB) { w.env = append(w.env, "TODD_CACHE="+t.TempDir()) })
++}
++
++func (w *e2eWorld) checkInProcess(file string, content *godog.DocString) error {
++	return w.step(func(t testing.TB) {
++		w.stdout = toyCheck(t, w.dir, file, content.Content+"\n", w.env)
++		w.checks = append(w.checks, w.stdout)
++	})
++}
++
++func (w *e2eWorld) everyRunGotOnly(test string) error {
++	return w.step(func(t testing.TB) {
++		b, err := os.ReadFile(w.log)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if runs := string(b); runs == "" || strings.Count(runs, "\n") != strings.Count(runs, "tests="+test+"\n") {
++			t.Errorf("mutation runs %q: want each with only %s", runs, test)
++		}
++	})
++}
++
++func (w *e2eWorld) mutationToolRan() error {
++	return w.step(func(t testing.TB) {
++		if w.ran = marks(t, w.log); w.ran == 0 {
++			t.Fatalf("first check %s: no mutation-tool run", w.stdout)
++		}
++	})
++}
++
++func (w *e2eWorld) sameVerdict() error {
++	return w.step(func(t testing.TB) {
++		if len(w.checks) != 2 {
++			t.Fatalf("%d checks, want 2", len(w.checks))
++		}
++		if w.checks[1] != w.checks[0] {
++			t.Errorf("second check %s, want the first's %s", w.checks[1], w.checks[0])
++		}
++	})
++}
++
++func (w *e2eWorld) mutationToolDidNotRunAgain() error {
++	return w.step(func(t testing.TB) {
++		if n := marks(t, w.log) - w.ran; n != 0 {
++			t.Errorf("second check: %d mutation-tool runs (first: %d), want none", n, w.ran)
++		}
++	})
++}
++
++// hookGoneSteps binds the sentences of features/e2e/hookgone.feature.
++func (w *e2eWorld) hookGoneSteps(sc *godog.ScenarioContext) {
++	sc.Step(`^a hook client whose check hangs in a tool run$`, w.hookClientHangs)
++	sc.Step(`^(todd gets SIGTERM|the sh is killed|the client's group is killed)$`, w.clientLeaves)
++	sc.Step(`^todd and its tool runs are gone within (\d+) seconds$`, w.goneWithin)
++}
++
++func (w *e2eWorld) hookClientHangs() error {
++	return w.step(func(t testing.TB) { w.gone = startGoneClient(t) })
++}
++
++// leaves are the ways a client can go away, by the sentence that names it.
++var leaves = map[string]func(sh, todd int){
++	"todd gets SIGTERM":            func(_, todd int) { _ = syscall.Kill(todd, syscall.SIGTERM) },
++	"the sh is killed":             func(sh, _ int) { _ = syscall.Kill(sh, syscall.SIGKILL) },
++	"the client's group is killed": func(sh, _ int) { _ = syscall.Kill(-sh, syscall.SIGKILL) },
++}
++
++func (w *e2eWorld) clientLeaves(how string) error {
++	leaves[how](w.gone.sh, w.gone.todd)
++	_ = w.gone.stdout.Close()
++	return nil
++}
++
++func (w *e2eWorld) goneWithin(seconds int) error {
++	return w.step(func(t testing.TB) {
++		c := w.gone
++		var left []int
++		for end := time.Now().Add(time.Duration(seconds) * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
++			if left = livePids(append(readPids(t, c.tools), c.todd)); len(left) == 0 {
++				return
++			}
++		}
++		t.Errorf("alive %d s after the client went away: %v (todd %d, tool runs %v)", seconds, left, c.todd, readPids(t, c.tools))
++	})
++}
++
++// configSteps binds the sentences of features/e2e/config.feature: each is
++// the body of one original test, as a function of a testing.TB.
++func (w *e2eWorld) configSteps(sc *godog.ScenarioContext) {
++	sc.Step(`^the project hooks equal the plugin hooks and each pre hook outlasts its deadline$`,
++		func() error { return w.step(projectHooksMatchPluginHooks) })
++	sc.Step(`^every pre hook blocks on failure$`,
++		func() error { return w.step(preHookBlocksOnFailure) })
++	sc.Step(`^the guard's run takes no --build and make install builds its service$`,
++		func() error { return w.step(guardBuildsAtInstall) })
++}
++
++// projectHooksMatchPluginHooks is TestProjectHooksMatchPluginHooks' body.
++func projectHooksMatchPluginHooks(t testing.TB) {
++	read := func(path string) (hooks any, env map[string]string) {
++		t.Helper()
++		b, err := os.ReadFile(path)
++		if err != nil {
++			t.Fatal(err)
++		}
++		var v struct {
++			Env   map[string]string
++			Hooks map[string]any
++		}
++		if err := json.Unmarshal(b, &v); err != nil {
++			t.Fatalf("%s: %v", path, err)
++		}
++		if v.Hooks == nil {
++			t.Fatalf("%s has no hooks", path)
++		}
++		c := runner.ConfigFrom([]string{"TODD_DEADLINE=" + v.Env["TODD_DEADLINE"]})
++		if c.Bad != nil {
++			t.Fatalf("%s: %v", path, c.Bad)
++		}
++		deadline := c.Deadline
++		for _, s := range timeouts(v.Hooks["PreToolUse"]) {
++			if time.Duration(s)*time.Second <= deadline {
++				t.Errorf("%s: pre hook timeout %vs, want above the deadline %s", path, s, deadline)
++			}
++		}
++		timeouts(v.Hooks) // the rest must match
++		return v.Hooks, v.Env
++	}
++	plugin, _ := read("hooks/hooks.json")
++	project, env := read(".claude/settings.json")
++	if env["TODD_DEADLINE"] == "" {
++		t.Error(".claude/settings.json: want its own TODD_DEADLINE for the todd repo")
++	}
++	p, _ := json.Marshal(plugin)
++	q, _ := json.Marshal(project)
++	if string(p) != string(q) {
++		t.Errorf("hooks differ:\nplugin:  %s\nproject: %s", p, q)
++	}
++}
++
++// preHookBlocksOnFailure is TestPreHookBlocksOnFailure's body.
++func preHookBlocksOnFailure(t testing.TB) {
++	for _, path := range []string{"hooks/hooks.json", ".claude/settings.json"} {
++		b, err := os.ReadFile(path)
++		if err != nil {
++			t.Fatal(err)
++		}
++		var v struct {
++			Hooks struct {
++				PreToolUse []struct{ Hooks []struct{ OnFailure string } }
++			}
++		}
++		if err := json.Unmarshal(b, &v); err != nil || len(v.Hooks.PreToolUse) == 0 {
++			t.Fatalf("%s: no pre hook (%v)", path, err)
++		}
++		for _, m := range v.Hooks.PreToolUse {
++			for _, h := range m.Hooks {
++				if h.OnFailure != "block" {
++					t.Errorf("%s: pre hook onFailure %q, want \"block\"", path, h.OnFailure)
++				}
++			}
++		}
++	}
++}
++
++// guardBuildsAtInstall is TestGuardBuildsAtInstall's body.
++func guardBuildsAtInstall(t testing.TB) {
++	b, err := os.ReadFile(".claude/settings.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var v struct {
++		Env struct {
++			Exec string `json:"TODD_EXEC"`
++		}
++	}
++	if err := json.Unmarshal(b, &v); err != nil {
++		t.Fatal(err)
++	}
++	argv := strings.Fields(v.Env.Exec)
++	run := slices.Index(argv, "run")
++	if run < 0 {
++		t.Fatalf("TODD_EXEC %q: no compose run", v.Env.Exec)
++	}
++	if slices.Contains(argv[run+1:], "--build") {
++		t.Errorf("TODD_EXEC %q: want no --build on its run", v.Env.Exec)
++	}
++	service := argv[len(argv)-1]
++	for _, prefix := range []string{"", "/x/remote.sh h "} {
++		cmd := exec.Command("make", "-n", "install")
++		cmd.Env = append(os.Environ(), "TODD_EXEC="+prefix+v.Env.Exec)
++		out, err := cmd.Output()
++		if err != nil {
++			t.Fatalf("make -n install: %v", err)
++		}
++		if want := prefix + "docker compose build --quiet " + service; !slices.Contains(strings.Split(string(out), "\n"), want) {
++			t.Errorf("make -n install with TODD_EXEC %q: no line %q in\n%s", prefix+v.Env.Exec, want, out)
++		}
++	}
++}
++
++// The plumbing and end-to-end tests as godog scenarios: one subtest per
++// scenario, named by the scenario.
++func TestGodogE2E(t *testing.T) {
++	t.Parallel()
++	runSuite(t, "e2e", "", func(sc *godog.ScenarioContext) {
++		w := newE2EWorld(t)
++		w.e2eSteps(sc)
++		w.mutationSteps(sc)
++		w.hookGoneSteps(sc)
++		w.configSteps(sc)
++		w.afterScenario(sc, nil)
++	}, e2eFeatures)
++}
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/godog_world_test.go godog-spike/godog_world_test.go
+--- patchbase/godog_world_test.go	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/godog_world_test.go	2026-12-22 14:39:30.206755908 +0100
+@@ -0,0 +1,155 @@
++//go:build godogspike
++
++package todd_test
++
++// Spike (research/godog-scenario-tests.md): what the godog ports share. Not
++// run yet: no Go toolchain was at hand when this was written.
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"os"
++	"runtime"
++	"strconv"
++	"strings"
++	"testing"
++
++	"github.com/cucumber/godog"
++)
++
++// world is one scenario's state: godog calls the scenario initializer once
++// per scenario, so each scenario gets its own.
++type world struct {
++	parent   testing.TB // the suite's *testing.T
++	cleanups []func()
++}
++
++// stepTB is the testing.TB a step definition hands to the helpers of the
++// original tests (testing.TB since spike/tb-helpers.sh). godog's own
++// TestingT has no Helper, TempDir or Cleanup, and godog keeps the
++// scenario's *testing.T to itself, so the helpers cannot take either. The
++// embedded TB is the suite's *testing.T: it gives TB's unexported method,
++// and every method not overridden here (Log, Setenv, Skip, ...) acts on
++// the whole suite, not on the scenario.
++type stepTB struct {
++	testing.TB
++	w      *world
++	msgs   []string
++	failed bool
++}
++
++// stopStep is what Fatal and FailNow panic with; world.step recovers it.
++type stopStep struct{}
++
++func (s *stepTB) Helper() {}
++
++func (s *stepTB) Error(args ...any) {
++	s.msgs = append(s.msgs, strings.TrimSuffix(fmt.Sprintln(args...), "\n"))
++}
++
++func (s *stepTB) Errorf(format string, args ...any) {
++	s.msgs = append(s.msgs, fmt.Sprintf(format, args...))
++}
++
++func (s *stepTB) Fail() { s.failed = true }
++
++func (s *stepTB) Failed() bool { return s.failed || len(s.msgs) > 0 }
++
++func (s *stepTB) FailNow() {
++	s.failed = true
++	panic(stopStep{})
++}
++
++func (s *stepTB) Fatal(args ...any) {
++	s.Error(args...)
++	panic(stopStep{})
++}
++
++func (s *stepTB) Fatalf(format string, args ...any) {
++	s.Errorf(format, args...)
++	panic(stopStep{})
++}
++
++// TempDir is a temp dir removed with the scenario, not with the suite.
++func (s *stepTB) TempDir() string {
++	dir, err := os.MkdirTemp("", "godog-spike-")
++	if err != nil {
++		s.Fatal(err)
++	}
++	s.w.cleanups = append(s.w.cleanups, func() { _ = os.RemoveAll(dir) })
++	return dir
++}
++
++func (s *stepTB) Cleanup(f func()) { s.w.cleanups = append(s.w.cleanups, f) }
++
++// step runs f as one step: what f reports through t is the step's error.
++func (w *world) step(f func(t testing.TB)) (err error) {
++	t := &stepTB{TB: w.parent, w: w}
++	defer func() {
++		if r := recover(); r != nil {
++			if _, stopped := r.(stopStep); !stopped {
++				panic(r)
++			}
++		}
++		if t.Failed() {
++			err = errors.New(strings.Join(append(t.msgs, ""), "\n"))
++		}
++	}()
++	f(t)
++	return nil
++}
++
++// cleanup runs the scenario's cleanups, last first, as testing does.
++func (w *world) cleanup() {
++	for i := len(w.cleanups) - 1; i >= 0; i-- {
++		w.cleanups[i]()
++	}
++	w.cleanups = nil
++}
++
++// afterScenario registers the cleanup, and before it an optional last
++// check that only runs when no step failed.
++func (w *world) afterScenario(sc *godog.ScenarioContext, last func(t testing.TB)) {
++	sc.After(func(ctx context.Context, _ *godog.Scenario, err error) (context.Context, error) {
++		defer w.cleanup()
++		if err != nil || last == nil {
++			return ctx, nil
++		}
++		return ctx, w.step(last)
++	})
++}
++
++// spikeOptions are the options every ported suite runs with: strict, so an
++// undefined, pending or ambiguous step fails; each scenario a subtest of t.
++// GODOG_SPIKE_CONCURRENCY sets how many scenarios run at once (default:
++// GOMAXPROCS, as t.Parallel gives the originals).
++func spikeOptions(t *testing.T, tags string, paths ...string) *godog.Options {
++	concurrency := runtime.GOMAXPROCS(0)
++	if n, err := strconv.Atoi(os.Getenv("GODOG_SPIKE_CONCURRENCY")); err == nil && n > 0 {
++		concurrency = n
++	}
++	return &godog.Options{
++		Format:      "pretty",
++		NoColors:    true,
++		Strict:      true,
++		Concurrency: concurrency,
++		Tags:        tags,
++		Paths:       paths,
++		TestingT:    t,
++	}
++}
++
++// runSuite runs a godog suite as part of `go test`. godog reports a failed
++// scenario on its subtest; the status covers what has no subtest, such as a
++// feature file that does not parse.
++func runSuite(t *testing.T, name, tags string, init func(*godog.ScenarioContext), paths ...string) {
++	suite := godog.TestSuite{
++		Name:                name,
++		ScenarioInitializer: init,
++		Options:             spikeOptions(t, tags, paths...),
++	}
++	if status := suite.Run(); status != 0 {
++		t.Errorf("godog suite %s: status %d", name, status)
++	}
++}
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/go.mod godog-spike/go.mod
+--- patchbase/go.mod	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/go.mod	2026-12-22 14:47:27.781953204 +0100
+@@ -4,4 +4,21 @@
+ 
+ require gopkg.in/yaml.v3 v3.0.1
+ 
+-require github.com/rogpeppe/go-internal v1.16.0
++require (
++	github.com/cucumber/gherkin/go/v42 v42.0.0
++	github.com/cucumber/messages/go/v34 v34.2.0
++	github.com/rogpeppe/go-internal v1.16.0
++)
++
++require (
++	github.com/google/uuid v1.6.0 // indirect
++	github.com/hashicorp/go-immutable-radix v1.3.1 // indirect
++	github.com/hashicorp/go-memdb v1.3.5 // indirect
++	github.com/hashicorp/golang-lru v0.5.4 // indirect
++	github.com/kr/pretty v0.3.1 // indirect
++	github.com/spf13/pflag v1.0.10 // indirect
++)
++
++// Spike: go.sum and the indirect requirements come from stage 0 of
++// run-spike.sh (go get, go mod tidy).
++require github.com/cucumber/godog v0.16.0
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/go.sum godog-spike/go.sum
+--- patchbase/go.sum	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/go.sum	2026-12-22 14:47:27.781953204 +0100
+@@ -1,6 +1,40 @@
++github.com/creack/pty v1.1.9/go.mod h1:oKZEueFk5CKHvIhNR5MUki03XCEU+Q6VDXinZuGJ33E=
++github.com/cucumber/gherkin/go/v42 v42.0.0 h1:Ulh3E2awUUSSja+wonP/IOQ+ycmiZwZbgmzqk5H8JNI=
++github.com/cucumber/gherkin/go/v42 v42.0.0/go.mod h1:CsaumaO2dR9XvBc6ZyiGLMhWCKtTRDxgoxqJigSjSSg=
++github.com/cucumber/godog v0.16.0 h1:ezQbgItuWqZrjPUQwLJ3muwIlvzXBOfZso5QZfG7efE=
++github.com/cucumber/godog v0.16.0/go.mod h1:EDUX9yCqANK+GpbftMDeu61sUDtdLuo1JJgXD2n3bbM=
++github.com/cucumber/messages/go/v34 v34.2.0 h1:VCbcNOMz+f8ccjjOOx1NLBNhwvE7/X49Atc8klJa+i8=
++github.com/cucumber/messages/go/v34 v34.2.0/go.mod h1:LYUPjqlTS1kS0pdkdf6sS5uirnjwiIzEGyXPezXNhL8=
++github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
++github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
++github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
++github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
++github.com/hashicorp/go-immutable-radix v1.3.1 h1:DKHmCUm2hRBK510BaiZlwvpD40f8bJFeZnpfm2KLowc=
++github.com/hashicorp/go-immutable-radix v1.3.1/go.mod h1:0y9vanUI8NX6FsYoO3zeMjhV/C5i9g4Q3DwcSNZ4P60=
++github.com/hashicorp/go-memdb v1.3.5 h1:b3taDMxCBCBVgyRrS1AZVHO14ubMYZB++QpNhBg+Nyo=
++github.com/hashicorp/go-memdb v1.3.5/go.mod h1:8IVKKBkVe+fxFgdFOYxzQQNjz+sWCyHCdIC/+5+Vy1Y=
++github.com/hashicorp/go-uuid v1.0.0/go.mod h1:6SBZvOh/SIDV7/2o3Jml5SYk/TvGqwFJ/bN7x4byOro=
++github.com/hashicorp/go-uuid v1.0.2 h1:cfejS+Tpcp13yd5nYHWDI6qVCny6wyX2Mt5SGur2IGE=
++github.com/hashicorp/go-uuid v1.0.2/go.mod h1:6SBZvOh/SIDV7/2o3Jml5SYk/TvGqwFJ/bN7x4byOro=
++github.com/hashicorp/golang-lru v0.5.0/go.mod h1:/m3WP610KZHVQ1SGc6re/UDhFvYD7pJ4Ao+sR/qLZy8=
++github.com/hashicorp/golang-lru v0.5.4 h1:YDjusn29QI/Das2iO9M0BHnIbxPeyuCHsjMW+lJfyTc=
++github.com/hashicorp/golang-lru v0.5.4/go.mod h1:iADmTwqILo4mZ8BN3D2Q6+9jd8WM5uGBxy+E8yxSoD4=
++github.com/kr/pretty v0.3.1 h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=
++github.com/kr/pretty v0.3.1/go.mod h1:hoEshYVHaxMs3cyo3Yncou5ZscifuDolrwPKZanG3xk=
++github.com/kr/text v0.2.0 h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=
++github.com/kr/text v0.2.0/go.mod h1:eLer722TekiGuMkidMxC/pM04lWEeraHUUmBw8l2grE=
++github.com/pkg/diff v0.0.0-20210226163009-20ebb0f2a09e/go.mod h1:pJLUxLENpZxwdsKMEsNbx1VGcRFpLqf3715MtcvvzbA=
++github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
++github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
++github.com/rogpeppe/go-internal v1.9.0/go.mod h1:WtVeX8xhTBvf0smdhujwtBcq4Qrzq/fJaraNFVN+nFs=
+ github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=
+ github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
+-gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
++github.com/spf13/pflag v1.0.10 h1:4EBh2KAYBwaONj6b2Ye1GiHfwjqyROoF4RwYO+vPwFk=
++github.com/spf13/pflag v1.0.10/go.mod h1:McXfInJRrz4CZXVZOBLb0bTZqETkiAhM9Iw0y3An2Bg=
++github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
++github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
+ gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
++gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c h1:Hei/4ADfdWqJk1ZMxUNpqntNwaWcugrBjAiHlqqRiVk=
++gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c/go.mod h1:JHkPIbrfpd72SG/EVd6muEfDQjcINNoR0C8j2r3qZ4Q=
+ gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+ gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/plumbing_mutation_test.go godog-spike/plumbing_mutation_test.go
+--- patchbase/plumbing_mutation_test.go	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/plumbing_mutation_test.go	2026-12-22 14:18:16.623471539 +0100
+@@ -14,7 +14,7 @@
+ )
+ 
+ // toyFixture is a temp git repo with a toy project of files, committed.
+-func toyFixture(t *testing.T, files map[string]string) string {
++func toyFixture(t testing.TB, files map[string]string) string {
+ 	t.Helper()
+ 	dir := t.TempDir()
+ 	for name, content := range files {
+@@ -38,7 +38,7 @@
+ 
+ // toyCheck runs `todd check` in-process on the toy adapter, with its own
+ // config from env, and returns the verdict as JSON.
+-func toyCheck(t *testing.T, root, file, content string, env []string) string {
++func toyCheck(t testing.TB, root, file, content string, env []string) string {
+ 	t.Helper()
+ 	c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=2s"}, env...))
+ 	b, err := json.Marshal(check.Check(toy.Toy{}, c, root, file, content))
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/plumbing_test.go godog-spike/plumbing_test.go
+--- patchbase/plumbing_test.go	2026-12-16 08:11:59.000000000 +0100
++++ godog-spike/plumbing_test.go	2026-12-22 14:18:16.623471539 +0100
+@@ -34,7 +34,7 @@
+ }
+ 
+ // marks counts the lines in the file at path; none if it is missing.
+-func marks(t *testing.T, path string) int {
++func marks(t testing.TB, path string) int {
+ 	t.Helper()
+ 	b, err := os.ReadFile(path)
+ 	if err != nil && !os.IsNotExist(err) {
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/run-spike.sh godog-spike/run-spike.sh
+--- patchbase/run-spike.sh	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/run-spike.sh	2026-12-22 15:04:58.032097003 +0100
+@@ -0,0 +1,232 @@
++#!/bin/sh
++# godog spike (research/godog-scenario-tests.md): runs the original corpus
++# and scenario tests and their godog port in this scratch copy, and the rf and
++# gopls cases, and writes what it measured to spike/results/.
++#
++#   ./run-spike.sh                    # stages 0 1 2 3 4 5 R
++#   SPIKE_STAGES="0 2" ./run-spike.sh # only these
++#   SPIKE_STAGES="0 P" ./run-spike.sh # the PHP part (compose service php)
++#
++# Everything runs through this copy's compose.yaml under the project name
++# todd-godog-spike (not todd-shadow, the guard's). The containers mount this
++# copy at /w and the shared volume todd-go at /go: stage 0 downloads godog's
++# modules into that volume's module cache (added beside the others; no
++# build of the main checkout reads them). Stages 1 and 2 are two runs of the
++# root package's tests: they load the host as `make test` does.
++#
++# Exit status: 1 if a stage 0-5 or P did not end as expected. Stage R only
++# records: R1 is expected to refuse, and the others were never run before.
++set -u
++cd "$(dirname "$0")"
++
++PROJECT=todd-godog-spike
++STAGES=${SPIKE_STAGES:-0 1 2 3 4 5 R}
++R=spike/results
++TAGS=godogspike
++mkdir -p "$R"
++docker volume create todd-go >/dev/null
++fail=0
++
++want() { case " $STAGES " in *" $1 "*) return 0 ;; esac; return 1; }
++
++# compose <service> <command...>: one run in the copy.
++compose() { docker compose -p "$PROJECT" run --build --quiet-build --rm -T "$@"; }
++
++# record <name> <ext> <command...>: stdout to $R/<name>.<ext>, stderr to
++# .err, exit code to .exit, wall-clock seconds (container start included) to
++# .seconds. Returns the exit code.
++record() {
++	name=$1 ext=$2
++	shift 2
++	start=$(date +%s)
++	"$@" >"$R/$name.$ext" 2>"$R/$name.err"
++	code=$?
++	echo "$code" >"$R/$name.exit"
++	echo $(($(date +%s) - start)) >"$R/$name.seconds"
++	echo "$name: exit $code, $(cat "$R/$name.seconds") s"
++	return "$code"
++}
++
++# expect <code> <record args...>: the stage fails unless it exits with code.
++expect() {
++	wanted=$1
++	shift
++	record "$@"
++	[ "$?" -eq "$wanted" ] || { echo "  want exit $wanted: see $R/$1.err" && fail=1; }
++}
++
++if want 0; then
++	echo "== 0: godog into go.mod, compile check"
++	cp go.mod "$R/0-go.mod.before"
++	compose go sh -c 'go version && go get github.com/cucumber/godog@v0.16.0 && go mod tidy && go list -m all' \
++		>"$R/0-versions.txt" 2>"$R/0-mod.err" || { echo "go get / go mod tidy failed: $R/0-mod.err" && exit 1; }
++	cp go.mod "$R/0-go.mod.after"
++	# vet type-checks the port and the originals together; with the php tag
++	# too, which needs no PHP. A failure here ends the run: nothing compiles.
++	compose go go vet -tags "$TAGS" . >"$R/0-vet.txt" 2>&1 || { echo "go vet failed: $R/0-vet.txt" && exit 1; }
++	compose go go vet -tags "$TAGS,php" . >"$R/0-vet-php.txt" 2>&1 || { echo "go vet -tags php failed: $R/0-vet-php.txt" && exit 1; }
++	compose go gofmt -l godog_world_test.go godog_corpus_test.go godog_e2e_test.go godog_e2e_php_test.go >"$R/0-gofmt.txt" 2>&1
++	# Build both test binaries once, so stages 1 and 2 time the runs.
++	compose go go test -count=1 -run '^$' . >"$R/0-warm.txt" 2>&1
++	compose go go test -count=1 -tags "$TAGS" -run '^$' . >>"$R/0-warm.txt" 2>&1
++fi
++
++if want 1; then
++	echo "== 1: the original tests of the root package (the port is behind its build tag)"
++	expect 0 1-original json compose go go test -json -count=1 -timeout 30m .
++fi
++
++if want 2; then
++	echo "== 2: the godog port"
++	expect 0 2-godog json compose go go test -json -count=1 -timeout 30m -tags "$TAGS" -run '^TestGodog' .
++fi
++
++if want 3; then
++	echo "== 3: two scenarios that fail on purpose (wrong expectation, undefined step)"
++	expect 1 3-failing json compose -e GODOG_SPIKE_FAILING=1 go \
++		go test -json -count=1 -tags "$TAGS" -run '^TestGodogFailingScenario$' .
++	expect 1 3-failing-v txt compose -e GODOG_SPIKE_FAILING=1 -e GODOG_SPIKE_CONCURRENCY=1 go \
++		go test -v -count=1 -tags "$TAGS" -run '^TestGodogFailingScenario$' .
++fi
++
++if want 4; then
++	echo "== 4: -run with one scenario"
++	expect 0 4-run-one-godog json compose go \
++		go test -json -count=1 -tags "$TAGS" -run '^TestGodogCorpus$/^amber$/^missing-function$' .
++	expect 0 4-run-one-godog-v txt compose go \
++		go test -v -count=1 -tags "$TAGS" -run '^TestGodogCorpus$/^amber$/^missing-function$' .
++	expect 0 4-run-one-original json compose go \
++		go test -json -count=1 -run '^TestCorpus$/^toy$/^amber$/^missing-function$' .
++fi
++
++if want 5; then
++	echo "== 5: cover profiles of the corpus runs, original and port"
++	expect 0 5-original-cover txt compose go go test -count=1 -timeout 30m \
++		-run '^(TestCorpus|TestCheckpointCorpus|TestCorpusWithoutRepository)$' \
++		-coverpkg=./... -coverprofile="$R/5-original.cover" .
++	expect 0 5-godog-cover txt compose go go test -count=1 -timeout 30m -tags "$TAGS" \
++		-run '^(TestGodogCorpus|TestGodogCheckpointCorpus|TestGodogCorpusWithoutRepository)$' \
++		-coverpkg=./... -coverprofile="$R/5-godog.cover" .
++fi
++
++if want P; then
++	echo "== P: the PHP entry-point test, original and port (service php)"
++	expect 0 P-original json compose php go test -json -count=1 -tags php -run '^TestCheckTreePicksPHP$' .
++	expect 0 P-godog json compose php go test -json -count=1 -tags "php,$TAGS" -run '^TestGodogE2EPHP$' .
++fi
++
++# Stage R: can rf and gopls carry steps of the migration? Each case runs in
++# its own fresh tree at the spike's commit (spike/pristine.tar, from git
++# archive: the tests as they are on main, without the port). -diff: the
++# tools print their change and write nothing, except where a case says
++# -write.
++W=spike/refactor-work
++fresh() {
++	rm -rf "${W:?}/$1"
++	mkdir -p "$W/$1"
++	tar -xf spike/pristine.tar -C "$W/$1"
++}
++# tool <case> <command...>: one run of this copy's refactor service, in the
++# case's tree (a module of its own below /w).
++tool() {
++	tree=$1
++	shift
++	compose -w "/w/$W/$tree" refactor "$@"
++}
++
++# The image's own binaries, by full path: on PATH, /go/bin of the shared
++# todd-go volume comes first, and what lies there may be older (R0 shows it).
++RF=/usr/local/bin/rf
++GOPLS=/usr/local/bin/gopls
++
++if want R; then
++	echo "== R0: which rf and gopls the refactor service finds on PATH, and the rf found first"
++	fresh R0
++	record R0-tools-on-path txt tool R0 sh -c \
++		'which -a rf gopls; go version; go version /go/bin/rf /go/bin/gopls /usr/local/bin/rf /usr/local/bin/gopls'
++	record R0-rf-first-on-path out tool R0 sh -c 'cd internal/corpus && rf -diff "mv FixturePath FixturePathX"'
++
++	echo "== R1 (rf): move four test helpers of package todd_test into a new package, as the tree is"
++	fresh R1
++	record R1-rf-mv-from-todd_test out tool R1 \
++		"$RF" -diff 'mv gitRepo git write snapshot github.com/s0enke/todd/internal/toddtest'
++
++	echo "== R2 (rf): the same after a hand prefactor (tests in package todd, the destination exists)"
++	fresh R2
++	sed -i 's/^package todd_test$/package todd/' "$W"/R2/*_test.go
++	printf '// Package todd holds the tests of the whole tool.\npackage todd\n' >"$W/R2/doc.go"
++	mkdir -p "$W/R2/internal/toddtest"
++	printf '// Package toddtest holds helpers of the root tests.\npackage toddtest\n' >"$W/R2/internal/toddtest/toddtest.go"
++	record R2-rf-export-and-mv out tool R2 "$RF" -diff '
++mv gitRepo GitRepo
++mv git Git
++mv write Write
++mv snapshot Snapshot
++mv GitRepo Git Write Snapshot github.com/s0enke/todd/internal/toddtest/toddtest.go
++'
++
++	echo "== R3 (gopls): extract a test's body into a function"
++	fresh R3
++	record R3-gopls-extract-function out tool R3 \
++		"$GOPLS" codeaction -kind=refactor.extract.function -exec -diff e2e_commands_test.go:27:2-38:47
++
++	echo "== R4 (gopls): name the extracted function"
++	fresh R4
++	record R4a-gopls-extract-write out tool R4 \
++		"$GOPLS" codeaction -kind=refactor.extract.function -exec -write e2e_commands_test.go:27:2-38:47
++	sed -n '20,45p' "$W/R4/e2e_commands_test.go" >"$R/R4a-after.txt"
++	record R4b-gopls-rename-extracted out tool R4 \
++		"$GOPLS" rename -diff e2e_commands_test.go:27:2 prodEditDeniedWhileAllTestsPass
++
++	echo "== R5 (gopls): export a helper of package todd_test by rename"
++	fresh R5
++	record R5-gopls-rename-helper out tool R5 "$GOPLS" rename -diff corpus_test.go:264:6 GitRepo
++
++	echo "== R6 (rf): a helper in an in-package _test.go file of a package with production code"
++	fresh R6
++	record R6a-rf-rename-in-test-file out tool R6 sh -c \
++		"cd internal/check && $RF -diff 'mv plainRuns PlainRuns'"
++	record R6b-rf-mv-from-test-file out tool R6 sh -c \
++		"cd internal/check && $RF -diff 'mv plainRuns PlainRuns
++mv PlainRuns github.com/s0enke/todd/internal/fixture'"
++	record R6c-rf-mv-to-non-test-file out tool R6 sh -c \
++		"cd internal/check && $RF -diff 'mv plainRuns PlainRuns
++mv PlainRuns github.com/s0enke/todd/internal/fixture/fixture.go'"
++	record R6f-rf-mv-to-non-test-file-same-package out tool R6 sh -c \
++		"cd internal/check && $RF -diff 'mv plainRuns helpers.go'"
++	# R6b once more, written this time, then the compiler's word on the result.
++	record R6d-rf-mv-written out tool R6 sh -c \
++		"cd internal/check && $RF 'mv plainRuns PlainRuns
++mv PlainRuns github.com/s0enke/todd/internal/fixture'"
++	record R6e-vet-after-R6d txt tool R6 go vet ./internal/check/ ./internal/fixture/
++
++	echo "== R7 (rf): the helper by way of a non-test file of its own package, written, then go vet"
++	fresh R7
++	record R7a-rf-chain-check out tool R7 sh -c \
++		"cd internal/check && $RF 'mv plainRuns PlainRuns
++mv PlainRuns helpers.go
++mv PlainRuns github.com/s0enke/todd/internal/fixture/fixture.go'"
++	record R7b-vet-after-R7a txt tool R7 go vet ./internal/check/ ./internal/fixture/
++	(cd "$W/R7" && diff -ru ../R1 . ) >"$R/R7c-result.diff"
++
++	echo "== R8 (rf): the same way for the root helpers, after the hand prefactor of R2"
++	fresh R8
++	sed -i 's/^package todd_test$/package todd/' "$W"/R8/*_test.go
++	printf '// Package todd holds the tests of the whole tool.\npackage todd\n' >"$W/R8/doc.go"
++	mkdir -p "$W/R8/internal/toddtest"
++	printf '// Package toddtest holds helpers of the root tests.\npackage toddtest\n' >"$W/R8/internal/toddtest/toddtest.go"
++	record R8a-rf-chain-root out tool R8 "$RF" '
++mv gitRepo GitRepo
++mv git Git
++mv write Write
++mv snapshot Snapshot
++mv GitRepo Git Write Snapshot helpers.go
++mv GitRepo Git Write Snapshot github.com/s0enke/todd/internal/toddtest/toddtest.go
++'
++	record R8b-vet-after-R8a txt tool R8 go vet . ./internal/toddtest/
++	(cd "$W/R8" && diff -ru ../R1 . ) >"$R/R8c-result.diff"
++fi
++
++python3 spike/summarize.py "$R" features >"$R/summary.md" || fail=1
++echo "summary: $(pwd)/$R/summary.md"
++exit "$fail"
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/spike/gen_features.py godog-spike/spike/gen_features.py
+--- patchbase/spike/gen_features.py	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/spike/gen_features.py	2026-12-22 14:24:01.269252126 +0100
+@@ -0,0 +1,228 @@
++#!/usr/bin/env python3
++"""Spike generator: testdata/corpus/catalogue.yaml -> features/corpus/<family>.feature.
++
++Run from the root of the spike copy:  python3 spike/gen_features.py
++
++One feature file per scenario family (the part of the id before "/"), the
++scenarios in catalogue order. Per scenario:
++
++    # comment lines carried from the YAML
++    @toy @go @only-go @no-repository
++    Scenario: <id>
++      <intent>
++
++      When <does>
++      Then todd allows it with cause "<cause>"[, pending <ticket>]
++      And the tests are then "<after>"[, but todd says "<says>"]
++      And the changed lines' mutants are "<survived|detected>"
++
++Tags: @toy/@go/@php say that testdata/corpus/<language>/fixtures/<id>.yaml
++exists (derived from the file system, so they can go stale); @only-<language>
++carries the catalogue's `languages` list; @no-repository marks the scenario
++TestCorpusWithoutRepository runs.
++
++Fixtures, bases and opt-outs stay YAML: they are file contents, not behaviour.
++
++After writing, the script reads its own output back with a small reader and
++compares it with the YAML. That proves the generator and this reader agree;
++the real Gherkin parser is only run by TestGodogFeaturesCarryTheCatalogue.
++"""
++import collections
++import os
++import re
++import sys
++
++import yaml
++
++CORPUS = "testdata/corpus"
++OUT = "features/corpus"
++NO_REPOSITORY = {"over-implemented/logic-in-another-file"}
++LANGUAGES = ["toy", "go", "php"]
++# A description line that starts like this would be read as Gherkin structure.
++RESERVED = re.compile(r'^(Given|When|Then|And|But|\*|Feature:|Rule:|Background:|Scenario|Example|Examples:|Scenarios:|@|#|\||"""|```)')
++STEP_KEYS = {"kind", "does", "expect", "cause", "after", "says", "pending", "mutants"}
++SCENARIO_KEYS = {"intent", "languages", "steps"}
++
++
++def one_line(s):
++    return s == s.strip() and "\n" not in s and s != ""
++
++
++def comments(path):
++    """Comment lines of the YAML by position: before[id] is the column-0
++    block(s) above a scenario, inside[id] is a list of (step index, text)
++    for comments in the scenario: indented # lines and trailing # comments.
++    Step index n: before the nth step line (0: before the first)."""
++    before = collections.defaultdict(list)
++    inside = collections.defaultdict(list)
++    pending, sid, nstep, total = [], None, 0, 0
++    for raw in open(path, encoding="utf-8"):
++        line = raw.rstrip("\n")
++        if line.startswith("#"):
++            pending.append(line[1:].strip())
++            total += line[1:].strip() != ""
++        elif line.strip() == "":
++            if pending and pending[-1] != "":
++                pending.append("")
++        elif not line.startswith(" "):
++            sid, nstep = line.rstrip(":"), 0
++            before[sid] = pending
++            pending = []
++        elif line.lstrip().startswith("#"):
++            inside[sid].append((nstep, line.lstrip()[1:].strip()))
++            total += 1
++        else:
++            if line.lstrip().startswith("- "):
++                nstep += 1
++            # A trailing comment: YAML ends a plain scalar at " #".
++            m = re.search(r"\s#(.*)$", line)
++            if m and not line.lstrip().startswith("- {"):
++                key = line.strip().split(":")[0]
++                inside[sid].append((nstep, "%s: %s" % (key, m.group(1).strip())))
++                total += 1
++            elif m:
++                sys.exit("trailing comment on a step line is not carried: " + line)
++    if pending:
++        sys.exit("comment block after the last scenario is not carried")
++    return before, inside, total
++
++
++def render(sid, sc, before, inside):
++    out, carried = [], 0
++    for c in before:
++        out.append(("# " + c).rstrip())
++        carried += c != ""
++    while out and out[-1] == "#":
++        out.pop()
++    tags = ["@" + l for l in LANGUAGES if os.path.exists("%s/%s/fixtures/%s.yaml" % (CORPUS, l, sid))]
++    tags += ["@only-" + l for l in sc.get("languages", [])]
++    if sid in NO_REPOSITORY:
++        tags.append("@no-repository")
++    if tags:
++        out.append(" ".join(tags))
++    out.append("Scenario: " + sid)
++    out.append("  " + sc["intent"])
++    out.append("")
++    for n, step in enumerate(sc["steps"]):
++        for at, c in inside:
++            if at == n:
++                out.append("  # " + c)
++                carried += 1
++        verb = {"allow": "allows", "deny": "denies"}[step["expect"]]
++        then = '  Then todd %s it with cause "%s"' % (verb, step["cause"])
++        if "pending" in step:
++            then += ", pending " + step["pending"]
++        after = '  And the tests are then "%s"' % step["after"]
++        if "says" in step:
++            after += ', but todd says "%s"' % step["says"]
++        out += ["  When " + step["does"], then, after]
++        if "mutants" in step:
++            out.append("  And the changed lines' mutants are \"%s\"" % step["mutants"])
++    if any(at >= len(sc["steps"]) for at, _ in inside):
++        sys.exit(sid + ": comment after the last step is not carried")
++    return out, carried
++
++
++def check(sid, sc):
++    if not re.fullmatch(r"[a-z0-9-]+/[a-z0-9-]+", sid):
++        sys.exit("id not family/name: " + sid)
++    if set(sc) - SCENARIO_KEYS or "intent" not in sc:
++        sys.exit(sid + ": keys %s" % sorted(sc))
++    if not one_line(sc["intent"]) or RESERVED.match(sc["intent"]):
++        sys.exit(sid + ": intent cannot be a Gherkin description line")
++    for step in sc["steps"]:
++        if set(step) - STEP_KEYS or step["kind"] != "edit":
++            sys.exit(sid + ": step %s" % step)
++        for k, v in step.items():
++            if not isinstance(v, str) or not one_line(v) or ('"' in v and k != "does"):
++                sys.exit(sid + ": step value %s=%r" % (k, v))
++        if "pending" in step and not re.fullmatch(r"#\d+", step["pending"]):
++            sys.exit(sid + ": pending %r" % step["pending"])
++
++
++THEN = re.compile(r'^todd (allows|denies) it with cause "([^"]*)"(?:, pending (#\d+))?$')
++AFTER = re.compile(r'^the tests are then "([^"]*)"(?:, but todd says "([^"]*)")?$')
++MUTANTS = re.compile(r'^the changed lines\' mutants are "([^"]*)"$')
++
++
++def read_back(paths):
++    """The subset of Gherkin this script writes, back into catalogue form."""
++    got, order = {}, []
++    for path in paths:
++        tags, sc, in_description = [], None, False
++        for raw in open(path, encoding="utf-8"):
++            line = raw.strip()
++            if line.startswith("#") or line.startswith("Feature:"):
++                continue
++            if line.startswith("@"):
++                tags = line.split()
++            elif line.startswith("Scenario: "):
++                sc = {"steps": []}
++                only = [t[len("@only-"):] for t in tags if t.startswith("@only-")]
++                if only:
++                    sc["languages"] = only
++                got[line[len("Scenario: "):]] = sc
++                order.append(line[len("Scenario: "):])
++                tags, in_description = [], True
++            elif line == "":
++                in_description = False
++            elif in_description:
++                sc["intent"] = line
++            elif line.startswith("When "):
++                sc["steps"].append({"kind": "edit", "does": line[len("When "):]})
++            elif line.startswith("Then "):
++                m = THEN.match(line[len("Then "):])
++                step = sc["steps"][-1]
++                step["expect"] = {"allows": "allow", "denies": "deny"}[m.group(1)]
++                step["cause"] = m.group(2)
++                if m.group(3):
++                    step["pending"] = m.group(3)
++            elif line.startswith("And "):
++                text, step = line[len("And "):], sc["steps"][-1]
++                m = AFTER.match(text)
++                if m:
++                    step["after"] = m.group(1)
++                    if m.group(2):
++                        step["says"] = m.group(2)
++                else:
++                    step["mutants"] = MUTANTS.match(text).group(1)
++            else:
++                sys.exit("%s: line not understood: %s" % (path, line))
++    return got, order
++
++
++def main():
++    path = CORPUS + "/catalogue.yaml"
++    catalogue = yaml.safe_load(open(path, encoding="utf-8"))
++    before, inside, total = comments(path)
++    families, carried, steps = collections.OrderedDict(), 0, 0
++    for sid, sc in catalogue.items():
++        check(sid, sc)
++        lines, n = render(sid, sc, before[sid], inside[sid])
++        carried += n
++        steps += len(sc["steps"])
++        families.setdefault(sid.split("/")[0], []).append(lines)
++    os.makedirs(OUT, exist_ok=True)
++    paths = []
++    for family, scenarios in families.items():
++        p = "%s/%s.feature" % (OUT, family)
++        paths.append(p)
++        with open(p, "w", encoding="utf-8") as f:
++            f.write("# Generated by spike/gen_features.py from %s. Do not edit.\n" % path)
++            f.write("Feature: %s\n" % family)
++            for lines in scenarios:
++                f.write("\n" + "\n".join(("  " + l).rstrip() for l in lines) + "\n")
++    got, order = read_back(paths)
++    if got != catalogue:
++        bad = [k for k in catalogue if got.get(k) != catalogue[k]]
++        sys.exit("read-back differs from the YAML: %s" % bad[:5])
++    if total != carried:
++        sys.exit("comment lines: %d in the YAML, %d carried" % (total, carried))
++    tagged = {l: sum(os.path.exists("%s/%s/fixtures/%s.yaml" % (CORPUS, l, s)) for s in catalogue) for l in LANGUAGES}
++    print("features: %d files, %d scenarios, %d catalogue steps, %d comment lines carried" % (len(paths), len(got), steps, carried))
++    print("fixture tags: %s" % tagged)
++    print("read-back equals the YAML: yes (this script's own reader, not the Gherkin parser)")
++
++
++if __name__ == "__main__":
++    main()
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/spike/summarize.py godog-spike/spike/summarize.py
+--- patchbase/spike/summarize.py	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/spike/summarize.py	2026-12-22 14:58:48.873288598 +0100
+@@ -0,0 +1,246 @@
++#!/usr/bin/env python3
++"""Summary of run-spike.sh's result files, as Markdown on stdout.
++
++usage: summarize.py <results dir> <features dir>
++
++Reads the `go test -json` event streams (the Action, Test and Elapsed fields
++of each event), the cover profiles and the .exit/.seconds files. Only the
++feature files' `# was:` comments pair an e2e scenario with its original test.
++"""
++import json
++import os
++import re
++import sys
++
++
++def events(path):
++    """test name -> (final action, elapsed); '' is the package."""
++    final = {}
++    output = {}
++    if not os.path.exists(path):
++        return None, None
++    with open(path, encoding="utf-8", errors="replace") as f:
++        for line in f:
++            try:
++                e = json.loads(line)
++            except ValueError:
++                continue
++            test = e.get("Test", "")
++            if e.get("Action") == "output":
++                output.setdefault(test, []).append(e.get("Output", ""))
++            if e.get("Action") in ("pass", "fail", "skip"):
++                final[test] = (e["Action"], e.get("Elapsed", 0.0))
++    return final, output
++
++
++def leaves(final):
++    # A subtest's name may itself hold slashes (toy/amber/x), so a parent is
++    # any test whose name plus "/" starts another's.
++    names = sorted(n for n in final if n)
++    return [n for n in names if not any(m.startswith(n + "/") for m in names)]
++
++
++def read(path):
++    try:
++        with open(path) as f:
++            return f.read().strip()
++    except OSError:
++        return "not run"
++
++
++def counts(final):
++    c = {"pass": 0, "fail": 0, "skip": 0}
++    for n in leaves(final):
++        c[final[n][0]] += 1
++    return c
++
++
++def overview(results, stages):
++    print("| stage | exit | wall s (host) | package s (go test) | top-level tests | leaf tests | pass | fail | skip |")
++    print("|---|---|---|---|---|---|---|---|---|")
++    for stage in stages:
++        final, _ = events(os.path.join(results, stage + ".json"))
++        code, wall = read(os.path.join(results, stage + ".exit")), read(os.path.join(results, stage + ".seconds"))
++        if final is None:
++            print(f"| {stage} | {code} | {wall} | - | - | - | - | - | - |")
++            continue
++        c = counts(final)
++        top = sum(1 for n in final if n and "/" not in n)
++        pkg = final.get("", ("-", "-"))[1]
++        print(f"| {stage} | {code} | {wall} | {pkg} | {top} | {len(leaves(final))} | {c['pass']} | {c['fail']} | {c['skip']} |")
++    print()
++
++
++def worst(final, prefix):
++    """The result of the tests at or below prefix: fail beats skip beats pass."""
++    got = {a for n, (a, _) in final.items() if n == prefix or n.startswith(prefix + "/")}
++    for a in ("fail", "skip", "pass"):
++        if a in got:
++            return a
++    return "missing"
++
++
++def corpus(orig, port):
++    print("## Corpus: original against port, per scenario\n")
++    pairs = [
++        ("TestCorpus/toy/", "TestGodogCorpus/"),
++        ("TestCheckpointCorpus/toy/", "TestGodogCheckpointCorpus/"),
++    ]
++    print("| original | port | scenarios original | scenarios port | same result | differ | only original | only port |")
++    print("|---|---|---|---|---|---|---|---|")
++    differ = []
++    for o, p in pairs:
++        # A scenario id is family/name: the two elements after the prefix.
++        ids_o = {"/".join(n[len(o):].split("/")[:2]) for n in orig if n.startswith(o)}
++        ids_p = {"/".join(n[len(p):].split("/")[:2]) for n in port if n.startswith(p)}
++        same = 0
++        for i in sorted(ids_o & ids_p):
++            a, b = worst(orig, o + i), worst(port, p + i)
++            if a == b:
++                same += 1
++            else:
++                differ.append(f"- `{i}`: `{o}` {a}, `{p}` {b}")
++        both = ids_o & ids_p
++        print(f"| `{o}<id>` | `{p}<id>` | {len(ids_o)} | {len(ids_p)} | {same} | {len(both) - same} | {len(ids_o - ids_p)} | {len(ids_p - ids_o)} |")
++    a = worst(orig, "TestCorpusWithoutRepository")
++    b = worst(port, "TestGodogCorpusWithoutRepository")
++    print(f"\n`TestCorpusWithoutRepository`: {a}; `TestGodogCorpusWithoutRepository`: {b}; "
++          f"`TestGodogFeaturesCarryTheCatalogue`: {worst(port, 'TestGodogFeaturesCarryTheCatalogue')}\n")
++    for line in differ:
++        print(line)
++    if differ:
++        print()
++
++
++def was_pairs(features):
++    """(original test name, scenario name) from `# was:` comments."""
++    pairs = []
++    for sub in ("e2e", "php"):
++        d = os.path.join(features, sub)
++        for name in sorted(os.listdir(d)):
++            was = None
++            with open(os.path.join(d, name), encoding="utf-8") as f:
++                for line in f:
++                    s = line.strip()
++                    if s.startswith("# was: "):
++                        was = s[len("# was: "):]
++                    elif was and re.match(r"Scenario( Outline)?: ", s):
++                        pairs.append((sub, was, s.split(": ", 1)[1]))
++                        was = None
++    return pairs
++
++
++def e2e(orig, port, features, orig_php, port_php):
++    print("## Plumbing and e2e: original against port\n")
++    print("| original test | result | port subtest(s) | result |")
++    print("|---|---|---|---|")
++    for sub, was, scenario in was_pairs(features):
++        o, p, suite = (orig, port, "TestGodogE2E") if sub == "e2e" else (orig_php, port_php, "TestGodogE2EPHP")
++        if o is None or p is None:
++            print(f"| `{was}` | not run | {scenario} | not run |")
++            continue
++        was_prefix = re.sub(r"/<[^>]*>$", "", was)
++        # go test writes a subtest's spaces as underscores; an outline's
++        # <parameter> is filled in per row.
++        pattern = re.sub(r"<[^>]*>", "\x00", scenario.replace(" ", "_"))
++        pattern = suite + "/" + ".+".join(re.escape(part) for part in pattern.split("\x00"))
++        got = sorted(n for n in p if re.fullmatch(pattern, n))
++        names = "<br>".join(f"`{n}`" for n in got) or "none"
++        res = "<br>".join(p[n][0] for n in got) or "missing"
++        print(f"| `{was}` | {worst(o, was_prefix)} | {names} | {res} |")
++    print()
++
++
++def failing(results):
++    print("## Stage 3: the failure report\n")
++    final, output = events(os.path.join(results, "3-failing.json"))
++    if final is None:
++        print("not run\n")
++        return
++    print(f"exit {read(os.path.join(results, '3-failing.exit'))}; the same run as text: `3-failing-v.txt`\n")
++    for n in sorted(n for n in final if n):
++        print(f"`{n}`: {final[n][0]}\n")
++        print("```")
++        print("".join(output.get(n, [])).rstrip("\n"))
++        print("```\n")
++
++
++def selected(results):
++    print("## Stage 4: -run with one scenario\n")
++    for stage in ("4-run-one-godog", "4-run-one-original"):
++        final, _ = events(os.path.join(results, stage + ".json"))
++        if final is None:
++            print(f"- {stage}: not run")
++            continue
++        ran = ", ".join(f"`{n}` {final[n][0]}" for n in sorted(final) if n)
++        print(f"- {stage} (exit {read(os.path.join(results, stage + '.exit'))}): {ran}")
++    print("\ngodog's own output for that run: `4-run-one-godog-v.txt`\n")
++
++
++def profile(path):
++    """block -> (statements, covered) from a cover profile."""
++    blocks = {}
++    if not os.path.exists(path):
++        return None
++    with open(path) as f:
++        for line in f:
++            if line.startswith("mode:"):
++                continue
++            block, stmts, count = line.rsplit(" ", 2)
++            n, hit = blocks.get(block, (int(stmts), False))
++            blocks[block] = (n, hit or int(count) > 0)
++    return blocks
++
++
++def cover(results):
++    print("## Stage 5: coverage of the corpus runs (-coverpkg=./...)\n")
++    a, b = profile(os.path.join(results, "5-original.cover")), profile(os.path.join(results, "5-godog.cover"))
++    if a is None or b is None:
++        print("not run\n")
++        return
++    for name, p in (("original", a), ("port", b)):
++        total = sum(n for n, _ in p.values())
++        hit = sum(n for n, h in p.values() if h)
++        print(f"- {name}: {hit} of {total} statements covered ({100 * hit / max(total, 1):.1f} %)")
++    only_a = sum(1 for k, (_, h) in a.items() if h and not b.get(k, (0, False))[1])
++    only_b = sum(1 for k, (_, h) in b.items() if h and not a.get(k, (0, False))[1])
++    print(f"- blocks only the original covers: {only_a}; only the port: {only_b}\n")
++
++
++def refactor(results):
++    print("## Stage R: rf and gopls\n")
++    print("| case | exit | lines of stdout (the diff) | first line of stderr |")
++    print("|---|---|---|---|")
++    for name in sorted(os.listdir(results)):
++        if not (name.startswith("R") and name.endswith(".exit")):
++            continue
++        case = name[:-len(".exit")]
++        out, err = read(os.path.join(results, case + ".out")), read(os.path.join(results, case + ".err"))
++        lines = [l for l in err.splitlines() if not l.lstrip().startswith(("Image ", "Container ", "Network "))]
++        first = lines[0] if lines and err != "not run" else ""
++        print(f"| {case} | {read(os.path.join(results, name))} | {len(out.splitlines()) if out != 'not run' else '-'} | {first} |")
++    print()
++
++
++def main():
++    results, features = sys.argv[1], sys.argv[2]
++    print("# godog spike: measured results\n")
++    versions = read(os.path.join(results, "0-versions.txt")).splitlines()
++    print("; ".join(v for v in versions if v.startswith("go version") or "cucumber" in v) + "\n")
++    overview(results, ["1-original", "2-godog", "3-failing", "4-run-one-godog", "4-run-one-original",
++                       "P-original", "P-godog"])
++    orig, _ = events(os.path.join(results, "1-original.json"))
++    port, _ = events(os.path.join(results, "2-godog.json"))
++    if orig is not None and port is not None:
++        corpus(orig, port)
++        orig_php, _ = events(os.path.join(results, "P-original.json"))
++        port_php, _ = events(os.path.join(results, "P-godog.json"))
++        e2e(orig, port, features, orig_php, port_php)
++    failing(results)
++    selected(results)
++    cover(results)
++    refactor(results)
++
++
++if __name__ == "__main__":
++    main()
+diff -ruN -x pristine.tar -x results -x refactor-work -x godog-spike.patch -x __pycache__ patchbase/spike/tb-helpers.sh godog-spike/spike/tb-helpers.sh
+--- patchbase/spike/tb-helpers.sh	1970-01-01 01:00:00.000000000 +0100
++++ godog-spike/spike/tb-helpers.sh	2026-12-22 14:18:16.607470900 +0100
+@@ -0,0 +1,10 @@
++#!/bin/sh
++# Spike prefactor: every helper of the root test package (a lower-case func
++# whose first parameter is t *testing.T) takes testing.TB instead, so a godog
++# step definition can pass its own TB (godog_world_test.go). *testing.T is a
++# testing.TB: the tests that call the helpers stay as they are.
++# Run once in the spike copy's root. sed on source text: neither rf nor gopls
++# changes a parameter's type (research note, section 9).
++set -eu
++cd "$(dirname "$0")/.."
++sed -E -i 's/^func ([a-z][A-Za-z]*)\(t \*testing\.T([,)])/func \1(t testing.TB\2/' ./*_test.go
