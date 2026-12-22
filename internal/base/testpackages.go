@@ -26,11 +26,12 @@ func TestPackagesIn(l lang.Language, t lang.TestPackager, c runner.Config, dir s
 }
 
 // LastGreenTestPackages are the test packages the base of an edit check
-// marks (Q104, #1684): those of the last green's own map file, else those
+// marks (Q104, #1684): those of the last green's own map file if its
+// listing ran (deps not nil), else those
 // of one listing of the base's tree (Of: the record, else T0). HEAD's map
 // is no source. A problem if the tree can't be copied or the listing fails.
 func LastGreenTestPackages(vcs vcs.VCS, l lang.Language, t lang.TestPackager, c runner.Config, root string) ([]string, string) {
-	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok {
+	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok && m.Deps != nil { // deps nil: its listing failed (deps)
 		return m.TestPackages, ""
 	}
 	dir, problem := Tree(vcs, root, Of(vcs, l, root))

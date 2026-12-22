@@ -213,7 +213,10 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 	if !ok {
 		return d, nil
 	}
-	dirs, _ := t.ParseTestPackages(stdout) // the stream ParseDeps read: none if it does not parse
+	dirs, err := t.ParseTestPackages(stdout) // the stream ParseDeps read
+	if err != nil {
+		return nil, nil // a failed listing: no deps, so a reader lists again (#1684)
+	}
 	return d, dirs
 }
 

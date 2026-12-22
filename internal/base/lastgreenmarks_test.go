@@ -49,7 +49,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 	}{
 		{name: "the map's, no listing", repo: true, disk: helper, setup: func(t *testing.T, root string) {
 			recorded(map[string]string{"helper/h.toy": helper})(t, root)
-			if err := covcache.Write(root, mapFile, covcache.Cache{TestPackages: []string{"helper"}}); err != nil {
+			if err := covcache.Write(root, mapFile, covcache.Cache{Deps: map[string][]string{".": {"."}}, TestPackages: []string{"helper"}}); err != nil { // a map whose listing ran
 				t.Fatal(err)
 			}
 		}, l: unlisted{}, want: []string{"helper"}},
