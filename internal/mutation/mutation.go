@@ -777,7 +777,10 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
 	}
 	if cm, ok := mutator.(cutMutation); ok {
-		_ = os.Remove(filepath.Join(shadow, cm.CutFile())) // only this run's verdicts count (roborev 3001)
+		// Only this run's verdicts count (roborev 3001).
+		if err := os.Remove(filepath.Join(shadow, cm.CutFile())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, "todd could not clear the mutation verdicts (" + err.Error() + ")"
+		}
 	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
 	_, stderr, exit, timedOut, err := c.RunWithinStderr(shadow, c.MutationTimeout, argv)
