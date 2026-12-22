@@ -34,11 +34,33 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
 	c = runner.ForEdit(c, l, root)
-	v := checkEdit(vcs, l, c, root, file, content)
-	if time.Now().After(c.Until) {
-		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
+	after := c.After
+	if after == nil {
+		after = time.After
+	}
+	late := judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): try the edit again, finished runs are kept; if it ends here again, tell the maintainer")
+	edit := make(chan judge.Verdict, 1)
+	go func() { edit <- checkEdit(vcs, l, c, root, file, content) }()
+	var v judge.Verdict
+	select {
+	case v = <-edit:
+		if time.Now().After(c.Until) {
+			v = late
+		}
+	case <-after(backstop(c)): // work in todd's own process past the deadline (#1775)
+		v = late
 	}
 	return headHint(l, committedOr(l, v, root, file, content), root)
+}
+
+// backstop is how long Check waits for the edit check (Q141): to the
+// deadline, then a tool run's stop, its kill grace and then its pipe grace,
+// plus 1 s (8 s past the deadline by default). A stopped tool run is gone
+// by then and ends by its own path; the backstop ends work in todd's own
+// process.
+func backstop(c runner.Config) time.Duration {
+	kill, pipe := c.Graces()
+	return time.Until(c.Until) + kill + pipe + time.Second
 }
 
 // headHint adds to a test-passes deny the way back to the last commit

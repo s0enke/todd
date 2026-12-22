@@ -12,7 +12,7 @@ func TestGraces(t *testing.T) {
 		{0, 3 * time.Second, 4 * time.Second},
 		{100 * time.Millisecond, 100 * time.Millisecond, 1100 * time.Millisecond},
 	} {
-		if kill, pipe := (Exec{KillGrace: tc.set}).graces(); kill != tc.kill || pipe != tc.pipe {
+		if kill, pipe := (Exec{KillGrace: tc.set}).Graces(); kill != tc.kill || pipe != tc.pipe {
 			t.Errorf("KillGrace %v: graces %v, %v; want %v, %v", tc.set, kill, pipe, tc.kill, tc.pipe)
 		}
 	}

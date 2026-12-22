@@ -23,7 +23,9 @@ type Exec struct {
 	Until time.Time
 	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
 	// After is the limit's timer, time.After if nil: a test fires it on an
-	// event (#817). The kill grace stays on the real clock.
+	// event (#817). The kill grace stays on the real clock. check.Check
+	// takes its backstop from it too (Q141), so a fake that fires for every
+	// duration also ends the check.
 	After func(time.Duration) <-chan time.Time
 	// CheckID names the check each logged line belongs to (#802); "" outside
 	// one.
@@ -36,11 +38,11 @@ type Exec struct {
 	KillGrace time.Duration
 }
 
-// graces gives a run's kill grace and how long Wait keeps its pipes open
+// Graces gives a run's kill grace and how long Wait keeps its pipes open
 // once its process exited (#940): a second past the kill grace, so a
 // stopped run's group gets its SIGKILL before the pipes close. Pinned by
 // TestRunWithinKillsTheGroupBeforeThePipesClose and TestGraces.
-func (c Exec) graces() (kill, pipe time.Duration) {
+func (c Exec) Graces() (kill, pipe time.Duration) {
 	kill = c.KillGrace
 	if kill == 0 {
 		kill = killGrace
@@ -107,7 +109,7 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	// still hold its stdout or stderr: Wait closes them after the pipe grace
 	// (#940). Wait's ErrWaitDelay is a problem, never a pass, even after
 	// exit 0: output after the delay is lost.
-	kill, pipe := c.graces()
+	kill, pipe := c.Graces()
 	cmd.WaitDelay = pipe
 	// The run's fd 3: todd holds its write end until the run is done, so
 	// the run's group dies with todd, however todd ends (#934).
