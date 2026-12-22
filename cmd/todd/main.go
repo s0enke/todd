@@ -68,6 +68,10 @@ func main() {
 	hookPre(vcsPort())
 }
 
+// checkEdit is the hook's check, a step on the way to hookPre's parameter
+// (#403, #1775): rf inject moves it there.
+var checkEdit = check.Check
+
 func hookPre(vcs vcs.VCS) bool {
 	var in struct {
 		ToolName  string    `json:"tool_name"`
@@ -116,7 +120,7 @@ func hookPre(vcs vcs.VCS) bool {
 	defer func() { _ = os.Remove(logFile.Name()) }()
 	c := runner.LoadConfig().LogTo(logFile.Name())
 	c.Done = hookGone() // the client gone, the check stops (#934)
-	v := check.Check(vcs, language, c, root, rel, after)
+	v := checkEdit(vcs, language, c, root, rel, after)
 	log, _ := os.ReadFile(logFile.Name())
 	if v.Verdict == "deny" {
 		deny(v.Cause, v.Reason, string(log))
