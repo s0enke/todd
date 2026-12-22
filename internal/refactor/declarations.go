@@ -48,10 +48,10 @@ func declarationsIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	}
 	missed, was = map[lang.Mutant]bool{}, map[lang.Mutant]bool{}
 	start := time.Now()
-	hit, settled, caughtAfter := mutation.CaughtSettled(vcs, l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
+	hit, settled, stored, caughtAfter := mutation.CaughtCounted(vcs, l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
 		return covering[lines[slices.Index(decls, m)]] // none: no run, missed
 	})
-	c.LogLine("declarations", "mutants", len(decls), "settled", settled, "runs", len(decls)-settled, "ms", time.Since(start).Milliseconds())
+	c.LogLine("declarations", "mutants", len(decls), "settled", settled, "stored", stored, "runs", len(decls)-settled-stored, "ms", time.Since(start).Milliseconds())
 	for i, m := range decls[:len(hit)] { // none on a problem
 		if !hit[i] {
 			missed[m] = true

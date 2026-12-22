@@ -84,8 +84,9 @@ func caughtInRoot(t *testing.T) string {
 // maps a unit's package to its dir) through one pass-one run of that
 // package, each against its own tests (#1148). The report decides a mutant it
 // names: killed is caught, survived is not, whatever the per-mutant run would
-// say. A mutant the report does not name, or one whose units span two
-// packages, runs alone as before. A nil packages map runs every mutant alone.
+// say. A mutant whose units span two packages joins the run of each, with its
+// tests of that package (#1739). A mutant the reports do not name runs alone
+// as before. A nil packages map runs every mutant alone.
 func TestCaughtInPassOne(t *testing.T) {
 	root := caughtInRoot(t)
 	weak, add := []lang.Unit{{Package: ".", Test: "test_weak"}}, []lang.Unit{{Package: ".", Test: "test_add"}}
@@ -100,11 +101,13 @@ func TestCaughtInPassOne(t *testing.T) {
 		name     string
 		packages map[string]string
 		want     []bool
-		run      []lang.PassOneMutant
+		run      map[string][]lang.PassOneMutant // by package
 	}{
 		{"no map", nil, []bool{false, true, true, true}, nil},
-		{"map", map[string]string{".": ".", "other": "other"}, []bool{true, false, true, true},
-			[]lang.PassOneMutant{{Mutant: killed, Tests: []string{"test_weak"}}, {Mutant: survived, Tests: []string{"test_add"}}, {Mutant: unnamed, Tests: []string{"test_add"}}}},
+		{"map", map[string]string{".": ".", "other": "other"}, []bool{true, false, true, true}, map[string][]lang.PassOneMutant{
+			".":     {{Mutant: killed, Tests: []string{"test_weak"}}, {Mutant: survived, Tests: []string{"test_add"}}, {Mutant: cross, Tests: []string{"test_add"}}, {Mutant: unnamed, Tests: []string{"test_add"}}},
+			"other": {{Mutant: cross, Tests: []string{"test_add"}}},
+		}},
 	} {
 		l := newCaughtPassOne("printf 'k m1\\ns m2\\n' > report")
 
@@ -119,14 +122,16 @@ func TestCaughtInPassOne(t *testing.T) {
 			}
 			continue
 		}
-		if len(*l.runs) != 1 || !slices.Equal(*l.pkgs, []string{"."}) {
-			t.Fatalf("%s: runs %v of packages %v; want one run of .", tc.name, *l.runs, *l.pkgs)
+		if pkgs := slices.Sorted(slices.Values(*l.pkgs)); len(*l.runs) != 2 || !slices.Equal(pkgs, []string{".", "other"}) {
+			t.Fatalf("%s: runs %v of packages %v; want a run of . and one of other", tc.name, *l.runs, *l.pkgs)
 		}
-		r := (*l.runs)[0]
-		if !slices.EqualFunc(r.Mutants, tc.run, func(a, b lang.PassOneMutant) bool {
-			return a.Mutant == b.Mutant && slices.Equal(a.Tests, b.Tests)
-		}) || r.Limit == 0 || !r.Checked {
-			t.Errorf("%s: run %+v; want mutants %v at a limit, checked by the green timing run (#1205)", tc.name, r, tc.run)
+		for j, r := range *l.runs { // a run's Mutation follows its PassOneFor
+			want := tc.run[(*l.pkgs)[j]]
+			if !slices.EqualFunc(r.Mutants, want, func(a, b lang.PassOneMutant) bool {
+				return a.Mutant == b.Mutant && slices.Equal(a.Tests, b.Tests)
+			}) || r.Limit == 0 || !r.Checked {
+				t.Errorf("%s: run of %s %+v; want mutants %v at a limit, checked by the green timing run (#1205)", tc.name, (*l.pkgs)[j], r, want)
+			}
 		}
 	}
 }
