@@ -97,10 +97,13 @@ func upstreamMoved(c runner.Config, root string, r base.Record) []string {
 // endsRemoval says whether the test edit of file to content only deletes
 // inside the tests the removal since the last green broke (#1001): the
 // production files changed since then and the last green's map tell
-// which.
+// which. With no removal since then it is no step of one (#1753).
 func endsRemoval(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
 	since := base.For(vcs, l, root, c) // the last green (Q86), else T0 (#560)
-	ran, _ := removedSince(l, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
+	ran, removal := removedSince(l, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
+	if !removal {
+		return false
+	}
 	broken := map[string]bool{}
 	for u := range ran {
 		broken[lang.TopTest(u[1])] = true // a subtest breaks its top-level test (#1279)
