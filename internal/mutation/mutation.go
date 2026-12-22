@@ -177,17 +177,20 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 		for _, i := range is {
 			run.Mutated[mutants[i].ID] = srcs[i]
 			var tests []string
+			var here []lang.Unit
 			for _, u := range units(mutants[i]) {
 				if packages[u.Package] != dir {
 					continue
 				}
 				tests = append(tests, u.Test)
+				here = append(here, u)
 				if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 					seen[k] = true
 					timed = append(timed, u)
 				}
 			}
-			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests})
+			at := AtStatement(l, []byte(sourceOf(files, mutants[i], root)), mutants[i])
+			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests, ByChild: byChild(here, at)})
 		}
 		run.CPULimit = runner.CPULimit(timed) // the map's CPU times of its units (#1439)
 		command := caughtCommand(po, dir, run)
