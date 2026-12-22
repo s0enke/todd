@@ -33,13 +33,15 @@ lint: volume
 vuln: volume
 	$(COMPOSE) go go run $(VULN) ./...
 
-# The refactoring tools CLAUDE.md names are in the refactor image: gopls
-# runs and answers its version, rf is on the PATH. CI runs it, so a broken
+# The refactoring tools CLAUDE.md names are in the refactor image: the
+# gopls and rf that PATH gives are the image's pins (go version -m reads
+# the module version a Go binary was built from, #1652), and gopls runs
+# and answers its version. CI runs it, so a broken
 # pin or image shows in a PR, not at a builder's rename (#1630). rf's dry
 # run of a rename changes a php-tagged and a census-tagged file with no
 # flag from the caller: the service sets the tags (#1683).
 refactor-tools: volume
-	$(COMPOSE) refactor sh -c 'gopls version && command -v rf'
+	$(COMPOSE) refactor sh -c 'pin() { p=$$(command -v $$1); v=$$(go version -m "$$p" | while read k m v x; do [ "$$k" = mod ] && echo "$$v"; done); [ "$$v" = "$$2" ] || { echo "$$1: $$p is $$v, the image pins $$2" >&2; return 1; }; }; pin gopls "$$GOPLS_VERSION" && pin rf "$$RF_VERSION" && gopls version'
 	$(COMPOSE) -w /w/internal/lang/php refactor sh -c "rf -diff 'mv PHP PHPx' > /tmp/rf.diff && grep -q '^+++ new/internal/lang/php/fingerprint_test.go$$' /tmp/rf.diff"
 	$(COMPOSE) -w /w/internal/lang/golang/passone refactor sh -c "rf -diff 'mv switchFile switchFileX' > /tmp/rf.diff && grep -q '^+++ new/internal/lang/golang/passone/census_test.go$$' /tmp/rf.diff"
 

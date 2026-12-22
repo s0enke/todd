@@ -25,6 +25,9 @@ services:
   # v0.24.0 needs it to build. GOFLAGS: the tools see the tagged files
   # with no flag from the caller (#1683). With census set, a go test ./...
   # here runs the planner census: run that in the guard's image.
+  # /usr/local/bin comes first in PATH: a gopls or rf that a go install
+  # left in the volume's /go/bin would win otherwise (#1652). The pins are
+  # in GOPLS_VERSION and RF_VERSION; make refactor-tools reads them.
   refactor:
     <<: *go
     image: todd-refactor
@@ -34,9 +37,11 @@ services:
     build:
       dockerfile_inline: |
         FROM golang:1.27-bookworm
-        RUN GOBIN=/usr/local/bin go install golang.org/x/tools/gopls@v0.24.0 \
-         && GOBIN=/usr/local/bin go install rsc.io/rf@v0.0.0-20260710193434-85dbf8d53aee \
+        ENV GOPLS_VERSION=v0.24.0 RF_VERSION=v0.0.0-20260710193434-85dbf8d53aee
+        RUN GOBIN=/usr/local/bin go install golang.org/x/tools/gopls@$$GOPLS_VERSION \
+         && GOBIN=/usr/local/bin go install rsc.io/rf@$$RF_VERSION \
          && rm -rf /root/go /root/.cache
+        ENV PATH=/usr/local/bin:$$PATH
   # The PHP corpus (make corpus-php): Go runs the corpus, a pinned
   # Codeception in /opt/todd-php runs the fixtures' tests.
   php:
