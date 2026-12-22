@@ -1,0 +1,63 @@
+package runner
+
+import (
+	"math"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/vcs"
+)
+
+// SPIKE #1633 ("R2"), only with r2 in TODD_SPIKE_R: the map refresh reads
+// the proven map with the fewest stale units instead of the nearest kept
+// map, if it has fewer. A proven map is a map of its own tree too.
+func spikeBase(v vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, nearest covcache.Cache, now covcache.Tree) covcache.Cache {
+	if !strings.Contains(os.Getenv("TODD_SPIKE_R"), "r2") {
+		return nearest
+	}
+	start := time.Now()
+	standing, conversions := Standing(v, l, c, root, files), Conversions(v, l, c, root, files)
+	count := func(k covcache.Cache) int {
+		if len(k.Map.Units) == 0 {
+			return math.MaxInt
+		}
+		stale, _, every := covcache.StaleWith(k, now, shadow, standing, conversions)
+		if every {
+			return math.MaxInt
+		}
+		n := 0
+		hit := make([]bool, len(stale))
+		for _, u := range k.Map.Units {
+			runs := false
+			for i, a := range stale {
+				if a.Package == u.Package && (a.Test == "" || a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/")) {
+					runs, hit[i] = true, true
+				}
+			}
+			if runs {
+				n++
+			}
+		}
+		for _, h := range hit {
+			if !h {
+				n++
+			}
+		}
+		return n
+	}
+	best, n := nearest, count(nearest)
+	first, picked := n, "nearest"
+	var weights []int
+	for _, p := range covcache.Proven(root) {
+		w := count(p)
+		weights = append(weights, w)
+		if w < n {
+			best, n, picked = p, w, "proven"
+		}
+	}
+	c.LogLine("spike refresh", "ms", time.Since(start).Milliseconds(), "picked", picked, "nearest", first, "proven", weights)
+	return best
+}

@@ -1,0 +1,60 @@
+
+ALL far checks | far checks 277 | stretches 106 | far coverage-map s 36824 | share 14.4 %
+kind checks stretches    cov s   share  deps by_dir  meaning
+M        51        17     6386    2.5%    51     49  new method on a type that already existed (old or new file)
+V        26        12     3664    1.4%    26     18  var changed, removed, or added with a call or directive
+T+       53        11     8530    3.3%    53     43  type/const changed with another declaration change in the dir (new func, import, var, new file): Q115 does not answer
+MIX      21         6     2226    0.9%    21     15  two or more of the three above
+T<       45        19     6655    2.6%    45     44  type/const changed alone, before Q115 was merged (fell back then; answered today)
+T>        9         6     1107    0.4%     6      0  type/const changed alone, after Q115 was merged (answered by users: no fallback unless no answer)
+P        11         2     1311    0.5%    11      7  new package (runs whole; no importer fallback)
+W        10         5     1345    0.5%     8      2  test file: non-test code changed (its package runs whole, counted as 1 in whole_pkgs)
+Im       20        11     1971    0.8%    20      0  import change only (deps listed; whole only if relinked: not visible)
+N+       24        19     3047    1.2%    24      7  unclassified: no trigger found in the edits, deps listed (change outside Edit/Write?)
+N-        7         5      582    0.2%     0      2  no trigger, no deps listing: stale units against the last green only (no fallback)
+
+NO TREE MOVE SEEN since the last green | far checks 137 | stretches 62 | far coverage-map s 17360 | share 6.8 %
+kind checks stretches    cov s   share  deps by_dir  meaning
+M        33        13     4048    1.6%    33     31  new method on a type that already existed (old or new file)
+V        15         9     1885    0.7%    15      8  var changed, removed, or added with a call or directive
+T+       11         5     1684    0.7%    11      4  type/const changed with another declaration change in the dir (new func, import, var, new file): Q115 does not answer
+MIX      10         3      855    0.3%    10      9  two or more of the three above
+T<       37        15     5633    2.2%    37     36  type/const changed alone, before Q115 was merged (fell back then; answered today)
+T>        9         6     1107    0.4%     6      0  type/const changed alone, after Q115 was merged (answered by users: no fallback unless no answer)
+P         4         1      174    0.1%     4      0  new package (runs whole; no importer fallback)
+W         1         1      133    0.1%     1      1  test file: non-test code changed (its package runs whole, counted as 1 in whole_pkgs)
+Im       11         7     1251    0.5%    11      0  import change only (deps listed; whole only if relinked: not visible)
+N+        2         2      282    0.1%     2      0  unclassified: no trigger found in the edits, deps listed (change outside Edit/Write?)
+N-        4         3      307    0.1%     0      2  no trigger, no deps listing: stale units against the last green only (no fallback)
+
+TREE MOVE since the last green (upstream row or git command) | far checks 140 | stretches 44 | far coverage-map s 19464 | share 7.6 %
+kind checks stretches    cov s   share  deps by_dir  meaning
+M        18         4     2338    0.9%    18     18  new method on a type that already existed (old or new file)
+V        11         3     1778    0.7%    11     10  var changed, removed, or added with a call or directive
+T+       42         6     6846    2.7%    42     39  type/const changed with another declaration change in the dir (new func, import, var, new file): Q115 does not answer
+MIX      11         3     1371    0.5%    11      6  two or more of the three above
+T<        8         4     1023    0.4%     8      8  type/const changed alone, before Q115 was merged (fell back then; answered today)
+P         7         1     1137    0.4%     7      7  new package (runs whole; no importer fallback)
+W         9         4     1212    0.5%     7      1  test file: non-test code changed (its package runs whole, counted as 1 in whole_pkgs)
+Im        9         4      719    0.3%     9      0  import change only (deps listed; whole only if relinked: not visible)
+N+       22        17     2765    1.1%    22      7  unclassified: no trigger found in the edits, deps listed (change outside Edit/Write?)
+N-        3         2      275    0.1%     0      0  no trigger, no deps listing: stale units against the last green only (no fallback)
+
+ALL far checks after the Q115 merge | far checks 125 | stretches 42 | far coverage-map s 17678 | share 6.9 %
+kind checks stretches    cov s   share  deps by_dir  meaning
+M        11         4     1407    0.5%    11     11  new method on a type that already existed (old or new file)
+V        17         9     2786    1.1%    17     16  var changed, removed, or added with a call or directive
+T+       45         8     7382    2.9%    45     37  type/const changed with another declaration change in the dir (new func, import, var, new file): Q115 does not answer
+MIX       9         3      914    0.4%     9      3  two or more of the three above
+T>        9         6     1107    0.4%     6      0  type/const changed alone, after Q115 was merged (answered by users: no fallback unless no answer)
+P         7         1     1137    0.4%     7      7  new package (runs whole; no importer fallback)
+W         2         1      161    0.1%     0      0  test file: non-test code changed (its package runs whole, counted as 1 in whole_pkgs)
+Im       15         9     1709    0.7%    15      0  import change only (deps listed; whole only if relinked: not visible)
+N+        7         5      825    0.3%     7      4  unclassified: no trigger found in the edits, deps listed (change outside Edit/Write?)
+N-        3         2      249    0.1%     0      2  no trigger, no deps listing: stale units against the last green only (no fallback)
+
+MIX combos: [(('M', 'T+'), 16), (('M', 'V'), 5)]
+co-occurring import change among M/V/T+/MIX: 52 of 151
+M split: Counter({'old file': 49, 'new file': 23})
+position in stretch: first checks 106 far s 13255 | repeats 171 far s 23568
+  no-move subset: first 62 far s 7812 | repeats 75 far s 9547

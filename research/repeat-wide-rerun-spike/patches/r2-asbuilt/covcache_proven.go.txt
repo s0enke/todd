@@ -1,0 +1,55 @@
+package covcache
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+)
+
+// SPIKE #1633. Proven maps: a map of its own tree in which every unit's
+// result at that tree is known (it ran there, or AffectedWith against
+// another proven map said it is unaffected), with the tree's Deps. They are
+// kept apart from the kept maps (maps.json), whose results are not proven
+// for their tree (#1419).
+const (
+	provenMaps  = 3
+	provenIndex = "proven-maps.json"
+)
+
+// SaveProven writes c as the newest proven map of the project at root and
+// keeps up to provenMaps of them, as Save does for the kept maps.
+func SaveProven(root string, c Cache) error {
+	b, _ := json.Marshal(c.Tree.Files)
+	sum := sha256.Sum256(b)
+	name := "proven-" + hex.EncodeToString(sum[:]) + ".json"
+	if err := Write(root, name, c); err != nil {
+		return err
+	}
+	idx := []entry{{File: name, Files: c.Tree.Files}}
+	was, _ := Read[[]entry](root, provenIndex)
+	for _, e := range was {
+		switch {
+		case e.File == name:
+		case len(idx) < provenMaps:
+			idx = append(idx, e)
+		default:
+			if path, err := file(root, e.File); err == nil {
+				_ = os.Remove(path)
+			}
+		}
+	}
+	return Write(root, provenIndex, idx)
+}
+
+// Proven reads the proven maps of the project at root, newest first.
+func Proven(root string) []Cache {
+	idx, _ := Read[[]entry](root, provenIndex)
+	var out []Cache
+	for _, e := range idx {
+		if c, ok := Read[Cache](root, e.File); ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}

@@ -198,7 +198,7 @@ Part 3 is the step the JVM tools don't need.
 ## Unverified or limited
 
 - That Bazel's action cache skips an importer compile when only the `.x` is unchanged (inferred from rules_go's inputs). That Bazel test action inputs are exactly the runfiles.
-- The Java and RTS findings in §4-§5 come from a subagent reading the pinned sources and PDFs. The HyRTS safety claim is a proof (Theorem 3.1), not a measurement. Not checked: the ISSTA'15 Ekstazi paper itself (the thesis chapter was used), whether testmon counts module-level lines run at import, and Buck2, Nx, dune and Swift.
+- The Java and RTS findings in §4-§5 come from a subagent reading the pinned sources and PDFs. The HyRTS safety claim is a proof (Theorem 3.1), not a measurement. The ISSTA'15 Ekstazi paper itself was checked on 2026-12-22: its §2 has the same new-method example as the thesis, and adds a changed "final field accessed from the existing method" as a second case ([paper](https://users.ece.utexas.edu/~gligoric/papers/GligoricETAL15Ekstazi.pdf)). Not checked: whether testmon counts module-level lines run at import, and Buck2, Nx, dune and Swift.
 - Gap item 8 in §2 (escape and inlining effects) is reasoned from the code, not demonstrated.
 - The spike's B prints sizes for gc/amd64 only, and its init part looks only at var specs with values in modified and new files. Gone files are counted as widening without being inspected.
 - The spike used go1.25.14; the source reading used go1.27.3.

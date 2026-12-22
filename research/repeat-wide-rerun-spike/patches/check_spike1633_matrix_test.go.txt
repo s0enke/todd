@@ -1,0 +1,507 @@
+package check
+
+import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/result"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// SPIKE #1633, the state matrix: one scenario per reachable cell of (edit
+// kind, before-state, after-state, verdict) of check 1, then a check 2.
+// Each runs with TODD_SPIKE_R=off (today) and r3 with the gate at 0, so the
+// proven path is exercised on fixtures of four units. Toy has no "new
+// method" trigger, and a new toy file reruns nothing: the wide shape is a
+// changed line outside the functions (K=1 to K=$((2 - 1))), which reruns
+// every unit that ran code of the package (by_dir). A scenario starts with
+// an allowed refactor of add (the warm-up), so a last green and its map
+// exist before check 1.
+
+const (
+	kOne  = "K=1\n"
+	kSame = "K=$((2 - 1))\n" // the wide edit
+	kBad  = "K=$((\n"         // does not build
+
+	add0   = "add() {\n\techo $(($1 + $2))\n}\n" // committed
+	add1   = "add() {\n\techo $(($2 + $1))\n}\n" // the warm-up's
+	add2   = "add() {\n\techo $((0 + $2 + $1))\n}\n"
+	addBad = "add() {\n\techo $((\n}\n"
+
+	mul0     = "mul() {\n\techo $(($1 * $2 * K))\n}\n"
+	mul1     = "mul() {\n\techo $(($2 * $1 * K))\n}\n"
+	mulBad   = "mul() {\n\techo $(($1 + $2))\n}\n"
+	mulExit  = "mul() {\n\texit 3\n}\n"
+	mulSleep = "mul() {\n\tsleep 30\n\techo $(($1 * $2 * K))\n}\n"
+
+	sub0   = "sub() {\n\td=$(($1 - $2))\n\techo $d\n}\n"
+	subRm  = "sub() {\n\techo $d\n}\n"
+	subAbs = "sub() {\n\td=$(($1 - $2))\n\techo ${d#-}\n}\n"
+
+	twice0 = "twice() {\n\techo $(($1 * 2))\n}\n"
+	twice1 = "twice() {\n\techo $(($1 + $1))\n}\n"
+	neg0   = "neg() {\n\techo 0\n}\n"
+	neg1   = "neg() {\n\techo $((0 - $1))\n}\n"
+	negSleep = "neg() {\n\tsleep 30\n\techo $((0 - $1))\n}\n"
+	inc0   = "inc() {\n\techo $(($1 + 1))\n}\n"
+
+	mxTest  = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\ntest_sub() {\n\t[ \"$(sub 5 3)\" = 2 ]\n}\n"
+	mxTAbs  = "test_abs() {\n\t[ \"$(sub 3 5)\" = 2 ]\n}\n"
+	mxTAbs2 = "test_abs2() {\n\t[ \"$(sub 1 5)\" = 4 ]\n}\n"
+	mxTNeg  = "test_neg() {\n\t[ \"$(neg 2)\" = -2 ]\n}\n"
+)
+
+type mxStep struct{ file, content string }
+
+type mxCase struct {
+	name    string
+	kind    string            // the kind of check 1's edit
+	files   map[string]string // the committed tree; nil: calc.toy and calc_test.toy
+	warm    *mxStep           // the warm-up; nil: add1 in calc.toy
+	nowarm  bool
+	pre     []mxStep // allowed edits before check 1
+	c1, c2  mxStep
+	timeout string // TODD_TEST_TIMEOUT
+	fail    bool   // check 1's affected coverage run fails
+	shape   string // the shape of check 1 and of check 2
+}
+
+func mxCases() []mxCase {
+	calc := func(parts ...string) mxStep { return mxStep{"calc.toy", strings.Join(parts, "")} }
+	test := func(parts ...string) mxStep { return mxStep{"calc_test.toy", strings.Join(parts, "")} }
+	red := []mxStep{test(mxTest, mxTAbs)}
+	amber := []mxStep{test(mxTest, mxTNeg)}
+	broken := []mxStep{calc(kOne, addBad, mul0, sub0)}
+	const (
+		wide   = "wide (a line outside the functions)"
+		narrow = "one function"
+		retry  = "the same wide line and another function body"
+		else2  = "another function (add)"
+		undo   = "another function (add), check 1's edit not in it"
+	)
+	return []mxCase{
+		// production edits, the tree green before
+		{name: "P01", kind: "production", c1: calc(kSame, add1, mul0, sub0), c2: calc(kSame, add2, mul0, sub0), shape: wide + "; " + else2},
+		{name: "P02", kind: "production", c1: calc(kOne, add1, mul1, sub0), c2: calc(kOne, add2, mul1, sub0), shape: narrow + "; " + else2},
+		{name: "P03", kind: "production", c1: calc(kSame, add1, mul0, sub0, twice0), c2: calc(kSame, add1, mul0, sub0, twice1), shape: wide + " and a function no test runs; " + retry},
+		{name: "P04", kind: "production", c1: calc(kSame, add1, mul0, sub0, twice0), c2: calc(kOne, add2, mul0, sub0), shape: wide + " and a function no test runs; " + undo},
+		{name: "P05", kind: "production", c1: calc(kSame, add1, mulBad, sub0), c2: calc(kSame, add1, mul1, sub0), shape: wide + " and mul broken; " + retry},
+		{name: "P06", kind: "production", c1: calc(kOne, add1, mul0, subRm), c2: calc(kOne, add2, mul0, subRm), shape: "a statement deleted; " + else2},
+		{name: "P07", kind: "production", c1: calc(kBad, add1, mul0, sub0), c2: calc(kSame, add1, mul0, sub0), shape: wide + ", not building; the line fixed"},
+		{name: "P08", kind: "production", c1: calc(kSame, add1, mulExit, sub0), c2: calc(kSame, add1, mul1, sub0), shape: wide + " and mul exits; " + retry},
+		{name: "P09", kind: "production", c1: calc(kSame, add1, mulSleep, sub0), c2: calc(kSame, add1, mul1, sub0), timeout: "3s", shape: wide + " and mul sleeps past the timeout; " + retry},
+		{name: "P10", kind: "production", c1: calc(kSame, add1, mul1, sub0), c2: calc(kSame, add1, mul1, sub0), fail: true, shape: wide + ", its coverage run fails; the same edit again"},
+		// production edits, the tree red before (a failing test added)
+		{name: "P11", kind: "production", pre: red, c1: calc(kOne, add1, mul0, subAbs), c2: calc(kOne, add2, mul0, subAbs), shape: narrow + "; " + else2},
+		{name: "P12", kind: "production", pre: red, c1: calc(kSame, add1, mul0, subAbs), c2: calc(kSame, add2, mul0, subAbs), shape: wide + " and the function the test asks for; " + else2},
+		{name: "P13", kind: "production", pre: red, c1: calc(kSame, add1, mul0, subAbs, twice0), c2: calc(kSame, add1, mul0, subAbs), shape: wide + ", the function asked for and one no test runs; the same without that one"},
+		{name: "P14", kind: "production", pre: red, c1: calc(kSame, add1, mul0, sub0), c2: calc(kSame, add2, mul0, sub0), shape: wide + "; " + else2},
+		{name: "P15", kind: "production", pre: red, c1: calc(kSame, add1, mulBad, sub0), c2: calc(kSame, add1, mul1, sub0), shape: wide + " and mul broken; " + retry},
+		{name: "P16", kind: "production", pre: red, c1: calc(kBad, add1, mul0, sub0), c2: calc(kSame, add1, mul0, sub0), shape: wide + ", not building; the line fixed"},
+		{name: "P17", kind: "production", pre: red, c1: calc(kSame, add1, mulExit, sub0), c2: calc(kSame, add1, mul1, sub0), shape: wide + " and mul exits; " + retry},
+		{name: "P18", kind: "production", pre: red, c1: calc(kOne, add1, mul0, subRm), c2: calc(kOne, add2, mul0, subRm), shape: "a statement deleted; " + else2},
+		// production edits, the tree amber before
+		{name: "P19", kind: "production", pre: amber, c1: calc(kSame, add1, mul0, sub0), c2: calc(kSame, add1, mul0, sub0, neg0), shape: wide + "; the missing function, wrong"},
+		{name: "P20", kind: "production", pre: amber, c1: calc(kSame, add1, mul0, sub0, neg0), c2: calc(kSame, add2, mul0, sub0, neg0), shape: wide + " and the missing function, wrong; " + else2},
+		{name: "P21", kind: "production", pre: amber, c1: calc(kSame, add1, mul0, sub0, neg1), c2: calc(kSame, add1, mul0, sub0, neg0), shape: wide + " and the missing function, right; the same, wrong"},
+		{name: "P22", kind: "production", pre: broken, c1: calc(kOne, add2, mul0, sub0), c2: calc(kOne, add2, mul1, sub0), shape: narrow + " (the build fixed); another function (mul)"},
+		{name: "P23", kind: "production", pre: broken, c1: calc(kSame, add1, mul0, sub0), c2: calc(kSame, add1, mul1, sub0), shape: wide + " (the build fixed); another function (mul)"},
+		{name: "P24", kind: "production", nowarm: true, files: map[string]string{"calc.toy": kOne + add0 + mul0 + sub0}, c1: calc(kOne, add1, mul0, sub0), c2: calc(kOne, add2, mul0, sub0), shape: "no test in the tree, no warm-up"},
+		{name: "P25", kind: "production", pre: red, c1: calc(kSame, add1, mulSleep, sub0), c2: calc(kSame, add1, mul1, sub0), timeout: "3s", shape: wide + " and mul sleeps past the timeout; " + retry},
+		{name: "P26", kind: "production", pre: amber, c1: calc(kSame, add1, mul0, sub0, negSleep), c2: calc(kSame, add1, mul0, sub0, neg0), timeout: "3s", shape: wide + " and the missing function, sleeping past the timeout; the same, wrong"},
+		// test edits
+		{name: "T01", kind: "test", c1: test(mxTest, mxTAbs), c2: calc(kOne, add1, mul0, subAbs), shape: "a failing test added; the production it asks for"},
+		{name: "T02", kind: "test", c1: test(mxTest, mxTNeg), c2: calc(kOne, add1, mul0, sub0, neg0), shape: "a test of a missing function; that function, wrong"},
+		{name: "T03", kind: "test", c1: test(mxTest, "test_add2() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"), c2: calc(kOne, add2, mul0, sub0), shape: "a passing test added; " + else2},
+		{name: "T04", kind: "test", c1: test(strings.Replace(mxTest, "\"$(mul 2 3)\" = 6", "\"$(mul 2 3)\" != 7", 1)), c2: calc(kOne, add2, mul0, sub0), shape: "a check weakened; " + else2},
+		{name: "T05", kind: "test", c1: test(strings.Replace(mxTest, "[ \"$(add 2 3)\" = 5 ]", "[ 5 = \"$(add 2 3)\" ]", 1)), c2: calc(kOne, add2, mul0, sub0), shape: "a check turned around; " + else2},
+		{name: "T06", kind: "test", files: map[string]string{"calc.toy": kOne + add0 + mul0 + sub0 + inc0, "calc_test.toy": mxTest}, warm: &mxStep{"calc.toy", kOne + add1 + mul0 + sub0 + inc0},
+			c1: test(mxTest, "test_inc() {\n\t[ \"$(inc 1)\" = 2 ]\n}\n"), c2: calc(kOne, add2, mul0, sub0, inc0), shape: "a test of a committed function no test ran; " + else2},
+		{name: "T07", kind: "test", pre: red, c1: test(mxTest, "test_abs() {\n\t[ \"$(sub 3 5)\" = -2 ]\n}\n"), c2: calc(kOne, add2, mul0, sub0), shape: "the red test made to pass; " + else2},
+		{name: "T08", kind: "test", pre: red, c1: test(mxTest, mxTAbs, mxTAbs2), c2: calc(kOne, add2, mul0, sub0), shape: "a second failing test; " + else2},
+		{name: "T09", kind: "test", pre: []mxStep{test(mxTest, mxTAbs), calc(kSame, add1, mul0, sub0)}, c1: test(mxTest, mxTAbs, mxTAbs2), c2: calc(kSame, add2, mul0, sub0), shape: "a second failing test, after a wide production edit left a proven map; " + else2},
+		{name: "T10", kind: "test", pre: amber, c1: test(mxTest, mxTNeg, mxTAbs), c2: calc(kOne, add1, mul0, sub0, neg1), shape: "a failing test added to a tree not building; the missing function"},
+		{name: "T11", kind: "test", c1: test(mxTest, "test_slow() {\n\tsleep 30\n}\n"), c2: calc(kOne, add2, mul0, sub0), timeout: "3s", shape: "a test added that sleeps past the timeout; " + else2},
+		{name: "T12", kind: "test", c1: test(". ./calc.toy\n"), c2: calc(kOne, add2, mul0, sub0), shape: "every test deleted; " + else2},
+	}
+}
+
+// steps are the allowed edits before check 1: the warm-up, then pre.
+func (sc mxCase) steps() []mxStep {
+	if sc.nowarm {
+		return sc.pre
+	}
+	warm := mxStep{"calc.toy", kOne + add1 + mul0 + sub0}
+	if sc.warm != nil {
+		warm = *sc.warm
+	}
+	return append([]mxStep{warm}, sc.pre...)
+}
+
+// mxSame: two trees hold the same files, git's own aside.
+func mxSame(a, b map[string]string) bool {
+	for _, m := range []map[string]string{a, b} {
+		for k, v := range m {
+			if !strings.HasPrefix(k, ".git/") && (a[k] != v || b[k] != v) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// watching is toy that records the units each coverage run was asked for
+// (nil: all) and the tests each run by name was, and whose coverage runs of
+// named units fail while fail is set.
+type watching struct {
+	toy.Toy
+	asked *[][]lang.Unit
+	named *[]string
+	fail  *bool
+}
+
+func (k watching) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
+	*k.asked = append(*k.asked, slices.Clone(only))
+	if *k.fail && only != nil {
+		return &lang.Analysis{Argv: []string{"false"}}
+	}
+	return k.Toy.Units(limit, only)
+}
+
+func (k watching) NamedTestsCommand(limit time.Duration, tests []string) []string {
+	*k.named = append(*k.named, tests...)
+	return k.Toy.NamedTestsCommand(limit, tests)
+}
+
+// mxOut is what one scenario gave in one mode.
+type mxOut struct {
+	Case, Mode, Kind, Shape string
+	Before, After           string   // check 1's states, from the probe
+	V                       []string // verdict cause after, of check 1 and 2
+	ProvenBefore            int
+	ProvenAfter1            int
+	ProvenAfter2            int
+	Proven1                 []map[string]any // check 1's "spike proven" rows
+	Proven2                 []map[string]any
+	Units1                  []map[string]any // check 1's "spike units" rows
+	Cov1                    []map[string]any
+	Choice2                 []map[string]any // check 2's "spike choice" rows
+	Units2                  []map[string]any // check 2's "spike units" rows
+	Refresh2                []map[string]any
+	Cov2                    []map[string]any // check 2's "coverage map" rows
+	Asked2                  []string         // check 2's coverage runs, as asked
+	Moved1, Moved2          bool             // the last-green record changed
+	Failing                 []string         // units failing in a full run of check 2's tree
+	Unbuilt                 bool             // that tree does not build: no unit to compare
+	NoChoice                bool             // check 2 made no choice of affected tests
+	Uncovered               []string         // failing, and neither chosen nor run by name
+	ProvenOfTree            bool             // check 2 left a proven map of its tree
+	CarriedWrong            []string         // failing, and passed in that proven map
+	CarriedFailed           []string         // passing, and failed in that proven map: it reruns
+	Missing                 []string         // in the full run, and not in that proven map
+	LG                      string           // a hash of the last green's map: its tree, units, results, blocks
+	LGOfTree                bool             // the last green's map is of check 2's tree
+	LGWrong                 []string         // failing, and passed in that map of this tree
+}
+
+func mxEnv(t *testing.T, sc mxCase, mode string) (root, cache, metrics string) {
+	t.Helper()
+	cache = t.TempDir()
+	metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("TODD_METRICS", metrics)
+	t.Setenv("TODD_TEST_TIMEOUT", cmp.Or(sc.timeout, "60s"))
+	t.Setenv("TODD_SPIKE_R", mode)
+	t.Setenv("TODD_SPIKE_N", "0")
+	files := sc.files
+	if files == nil {
+		files = map[string]string{"calc.toy": kOne + add0 + mul0 + sub0, "calc_test.toy": mxTest}
+	}
+	return fixture.Committed(t, files), cache, metrics
+}
+
+func mxRows(path string) []map[string]any {
+	b, _ := os.ReadFile(path)
+	var out []map[string]any
+	for line := range strings.Lines(string(b)) {
+		var r map[string]any
+		if json.Unmarshal([]byte(line), &r) == nil {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func mxPick(rows []map[string]any, msg string) []map[string]any {
+	out := []map[string]any{}
+	for _, r := range rows {
+		if r["msg"] == msg {
+			delete(r, "time")
+			delete(r, "level")
+			delete(r, "check_id")
+			delete(r, "msg")
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// mxRecord is a hash of the last-green files in the cache.
+func mxRecord(cache string) string {
+	h := sha256.New()
+	_ = filepath.WalkDir(cache, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasPrefix(d.Name(), "last-green") {
+			b, _ := os.ReadFile(path)
+			h.Write([]byte(d.Name()))
+			h.Write(b)
+		}
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func mxLabel(s judge.State, problem string) string {
+	if problem != "" {
+		return "run failed"
+	}
+	if s.Cause != "" {
+		return s.Result.String() + "/" + s.Cause
+	}
+	return s.Result.String()
+}
+
+// mxProbe is the state of the tree before check 1 and with its edit, as
+// the result package says it, in a fixture of its own.
+func mxProbe(t *testing.T, sc mxCase) (before, after string) {
+	t.Helper()
+	root, _, _ := mxEnv(t, sc, "off")
+	var asked [][]lang.Unit
+	var named []string
+	fail := false
+	l := watching{asked: &asked, named: &named, fail: &fail}
+	for _, s := range sc.steps() {
+		if v := Check(git.Adapter{}, l, runner.LoadConfig(), root, s.file, s.content); v.Verdict != "allow" {
+			t.Fatalf("probe: %s: %s %s (%s)", s.file, v.Verdict, v.Cause, v.Reason)
+		}
+		fixture.WriteFiles(t, root, map[string]string{s.file: s.content})
+	}
+	c := runner.ForEdit(runner.LoadConfig(), l, root)
+	files := map[string]string{sc.c1.file: sc.c1.content}
+	b, problem := result.BeforeOf(git.Adapter{}, l, c, root, files)
+	before = mxLabel(b, problem)
+	fail = sc.fail
+	var a judge.State
+	switch {
+	case sc.kind == "test":
+		a, problem = result.State(git.Adapter{}, l, c, root, files, false)
+	case b.Result == lang.Green:
+		a, problem = result.AfterGreen(git.Adapter{}, l, c, root, files)
+	default:
+		a, problem = result.State(git.Adapter{}, l, c, root, files, true)
+	}
+	return before, mxLabel(a, problem)
+}
+
+func mxRun(t *testing.T, sc mxCase, mode string) mxOut {
+	t.Helper()
+	root, cache, metrics := mxEnv(t, sc, mode)
+	var asked [][]lang.Unit
+	var named []string
+	fail := false
+	l := watching{asked: &asked, named: &named, fail: &fail}
+	o := mxOut{Case: sc.name, Mode: mode, Kind: sc.kind, Shape: sc.shape}
+	check := func(s mxStep) judge.Verdict {
+		return Check(git.Adapter{}, l, runner.LoadConfig(), root, s.file, s.content)
+	}
+	for _, s := range sc.steps() {
+		if v := check(s); v.Verdict != "allow" {
+			t.Fatalf("mode %q: before check 1, %s: %s %s (%s)", mode, s.file, v.Verdict, v.Cause, v.Reason)
+		}
+		fixture.WriteFiles(t, root, map[string]string{s.file: s.content})
+	}
+	o.ProvenBefore = len(covcache.Proven(root))
+	for i, s := range []mxStep{sc.c1, sc.c2} {
+		rec, from := mxRecord(cache), len(mxRows(metrics))
+		asked, named = nil, nil
+		fail = sc.fail && i == 0
+		v := check(s)
+		fail = false
+		o.V = append(o.V, strings.TrimSpace(v.Verdict+" "+v.Cause+" "+v.After))
+		rows := mxRows(metrics)[from:]
+		moved := mxRecord(cache) != rec
+		if i == 0 {
+			o.Proven1, o.Moved1 = mxPick(rows, "spike proven"), moved
+			o.Units1, o.Cov1 = mxPick(rows, "spike units"), mxPick(rows, "coverage map")
+			o.ProvenAfter1 = len(covcache.Proven(root))
+			if v.Verdict == "allow" {
+				fixture.WriteFiles(t, root, map[string]string{s.file: s.content})
+			}
+			continue
+		}
+		o.Moved2 = moved
+		o.Choice2, o.Units2 = mxPick(rows, "spike choice"), mxPick(rows, "spike units")
+		o.Refresh2, o.Cov2 = mxPick(rows, "spike refresh"), mxPick(rows, "coverage map")
+		o.Proven2 = mxPick(rows, "spike proven")
+		for _, a := range asked {
+			o.Asked2 = append(o.Asked2, names(a))
+		}
+	}
+	o.ProvenAfter2 = len(covcache.Proven(root))
+	// The full run of check 2's tree, whatever its verdict.
+	fixture.WriteFiles(t, root, map[string]string{sc.c2.file: sc.c2.content})
+	argv := toy.Toy{}.TestCommand(0)
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir = root
+	stdout, _ := cmd.Output() // the records are on stdout, whatever the exit
+	full := toy.Toy{}.UnitResults(stdout)
+	o.NoChoice = len(o.Units2) == 0
+	covered := func(u lang.UnitID) bool {
+		if slices.Contains(named, u[1]) {
+			return true
+		}
+		for _, r := range o.Units2 {
+			if r["all"] == true {
+				return true
+			}
+			list, _ := r["units"].([]any)
+			for _, a := range list {
+				if a == u[0]+":" || a == u[0]+":"+u[1] {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for u, passed := range full {
+		if passed {
+			continue
+		}
+		o.Failing = append(o.Failing, u[0]+":"+u[1])
+		if u[1] == "" {
+			o.Unbuilt = true
+		} else if !o.NoChoice && !covered(u) {
+			o.Uncovered = append(o.Uncovered, u[0]+":"+u[1])
+		}
+	}
+	now, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range covcache.Proven(root) {
+		if !mxSame(p.Tree.Files, now.Files) {
+			continue
+		}
+		o.ProvenOfTree = true
+		held := map[lang.UnitID]bool{}
+		for _, u := range p.Map.Units {
+			held[lang.UnitID{u.Package, u.Test}] = true
+			passed, ok := full[lang.UnitID{u.Package, u.Test}]
+			if ok && !passed && !u.Failed {
+				o.CarriedWrong = append(o.CarriedWrong, u.Package+":"+u.Test)
+			}
+			if ok && passed && u.Failed {
+				o.CarriedFailed = append(o.CarriedFailed, u.Package+":"+u.Test)
+			}
+		}
+		for u := range full {
+			if u[1] != "" && !held[u] {
+				o.Missing = append(o.Missing, u[0]+":"+u[1])
+			}
+		}
+	}
+	if lg, ok := base.Map(root); ok {
+		var lines []string
+		for f, h := range lg.Tree.Files {
+			if !strings.HasPrefix(f, ".git/") {
+				lines = append(lines, "file "+f+" "+h)
+			}
+		}
+		o.LGOfTree = mxSame(lg.Tree.Files, now.Files)
+		for _, u := range lg.Map.Units {
+			line := "unit " + u.Package + ":" + u.Test
+			if u.Failed {
+				line += " failed"
+			}
+			for _, b := range u.Ran {
+				line += " " + b.File + ":" + strconv.Itoa(b.From) + "-" + strconv.Itoa(b.To)
+			}
+			lines = append(lines, line)
+			if passed, ok := full[lang.UnitID{u.Package, u.Test}]; o.LGOfTree && ok && !passed && !u.Failed {
+				o.LGWrong = append(o.LGWrong, u.Package+":"+u.Test)
+			}
+		}
+		slices.Sort(lines)
+		sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+		o.LG = hex.EncodeToString(sum[:8])
+	}
+	slices.Sort(o.Failing)
+	slices.Sort(o.Uncovered)
+	return o
+}
+
+// The state matrix (#1633 spike, step E). SPIKE_MATRIX_OUT: a file that
+// gets one JSON line per scenario and mode.
+func TestSpike1633Matrix(t *testing.T) {
+	out := os.Getenv("SPIKE_MATRIX_OUT")
+	for _, sc := range mxCases() {
+		t.Run(sc.name, func(t *testing.T) {
+			before, after := mxProbe(t, sc)
+			off := mxRun(t, sc, "off")
+			on := mxRun(t, sc, "r3")
+			for _, o := range []*mxOut{&off, &on} {
+				o.Before, o.After = before, after
+				b, _ := json.Marshal(o)
+				t.Logf("%s", b)
+				if out != "" {
+					f, err := os.OpenFile(out, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, _ = f.Write(append(b, '\n'))
+					_ = f.Close()
+				}
+			}
+			if !slices.Equal(off.V, on.V) {
+				t.Errorf("verdicts differ: off %v, r3 %v", off.V, on.V)
+			}
+			if off.Moved1 != on.Moved1 || off.Moved2 != on.Moved2 {
+				t.Errorf("the last green moved: off %v %v, r3 %v %v", off.Moved1, off.Moved2, on.Moved1, on.Moved2)
+			}
+			if off.NoChoice != on.NoChoice {
+				t.Errorf("check 2 chose affected tests: off %v, r3 %v", !off.NoChoice, !on.NoChoice)
+			}
+			for _, u := range on.Uncovered {
+				if !slices.Contains(off.Uncovered, u) {
+					t.Errorf("soundness miss: %s fails in the full run of check 2's tree; r3 neither chose it nor ran it by name, off did", u)
+				}
+			}
+			if len(on.CarriedWrong) > 0 {
+				t.Errorf("soundness miss: the proven map of check 2's tree holds %v as passed, the full run fails them", on.CarriedWrong)
+			}
+			if len(on.LGWrong) > 0 {
+				t.Errorf("soundness miss: the last green's map, of check 2's tree, holds %v as passed, the full run fails them", on.LGWrong)
+			}
+			if off.ProvenAfter2 != 0 {
+				t.Errorf("off saved %d proven maps", off.ProvenAfter2)
+			}
+		})
+	}
+}

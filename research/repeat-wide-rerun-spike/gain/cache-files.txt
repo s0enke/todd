@@ -1,0 +1,18 @@
+# json files of the project's cache dir after c6 in mode r3 (bytes, name), from the find/ls listing gain-d.sh writes (cache-files-r3)
+55006542 head-map.json
+2 killers.json
+55006770 last-green-map.json
+4175386 last-green.json
+54174581 map-49ab6b3790a354b0696f8aab3862d6ff9d26ab982144a71a8b6d5ee7768c9cec.json
+54174518 map-ace81302ee46631cf50813ec423b873bca39e52cc62244bd2a603168f0ac6dcd.json
+54174581 map-ba50167aa7bb3283c20f93f919faa4aacd1b204d8830731ec5d2519b0ce496c6.json
+690085 maps.json
+55006833 proven-49ab6b3790a354b0696f8aab3862d6ff9d26ab982144a71a8b6d5ee7768c9cec.json
+55006770 proven-ace81302ee46631cf50813ec423b873bca39e52cc62244bd2a603168f0ac6dcd.json
+55006833 proven-ba50167aa7bb3283c20f93f919faa4aacd1b204d8830731ec5d2519b0ce496c6.json
+690094 proven-maps.json
+30 skipbase.json
+# du -sh of the whole cache dir after c1 (gain-a.sh):
+385M
+# commit of the project clone (gain-a.sh):
+6c6bc84eb8c632975901ca73f42c0d0f8b9928ff

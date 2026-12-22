@@ -1,0 +1,13 @@
+exit=0 secs=508
+test events: pass 4372, fail 0, skip 0
+corpus (TestCorpus/...): pass 149, fail 0
+failing:
+  none
+spike tests and TestStateAffectedReadsHeadMap:
+  pass TestSpike1633Gate
+  pass TestSpike1633IncompleteRunProvesNothing
+  pass TestSpike1633Matrix
+  pass TestSpike1633Q96
+  pass TestSpike1633RefreshFromProven
+  pass TestSpike1633UndoAndApply
+  pass TestStateAffectedReadsHeadMap

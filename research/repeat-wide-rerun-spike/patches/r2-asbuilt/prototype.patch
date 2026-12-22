@@ -1,0 +1,682 @@
+diff --git a/internal/check/spike1633_test.go b/internal/check/spike1633_test.go
+new file mode 100644
+index 00000000..a81abd3e
+--- /dev/null
++++ b/internal/check/spike1633_test.go
+@@ -0,0 +1,278 @@
++package check
++
++import (
++	"fmt"
++	"slices"
++	"testing"
++	"time"
++
++	"github.com/s0enke/todd/internal/covcache"
++	"github.com/s0enke/todd/internal/fixture"
++	"github.com/s0enke/todd/internal/git"
++	"github.com/s0enke/todd/internal/lang"
++	"github.com/s0enke/todd/internal/lang/toy"
++	"github.com/s0enke/todd/internal/runner"
++)
++
++// SPIKE #1633: tests that fail if the choice of affected tests against the
++// nearest proven map ("R") is unsound. Each scenario runs twice: with
++// TODD_SPIKE_R=off (the last green's map only, as today) and with R.
++
++// asking is toy that records the units each coverage run was asked for
++// (nil: all).
++type asking struct {
++	toy.Toy
++	asked *[][]lang.Unit
++}
++
++func (k asking) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
++	*k.asked = append(*k.asked, slices.Clone(only))
++	return k.Toy.Units(limit, only)
++}
++
++// runs says whether a coverage run asked for units runs test: by name, with
++// its package whole, or as all (nil).
++func runs(units []lang.Unit, test string) bool {
++	return units == nil || slices.ContainsFunc(units, func(u lang.Unit) bool { return u.Test == "" || u.Test == test })
++}
++
++// names is units for a message.
++func names(units []lang.Unit) string {
++	if units == nil {
++		return "all"
++	}
++	var out []string
++	for _, u := range units {
++		out = append(out, u.Package+":"+u.Test)
++	}
++	return fmt.Sprint(out)
++}
++
++const (
++	q96Calc = "cap() {\n\techo 10\n}\ntotal() {\n\techo $(($1 + $2))\n}\nother() {\n\techo $(($1 * 2))\n}\n"
++	q96Test = ". ./calc.toy\ntest_cap() {\n\t[ \"$(cap)\" = 10 ]\n}\ntest_total() {\n\t[ \"$(total 1 2)\" = 3 ]\n}\ntest_other() {\n\t[ \"$(other 2)\" = 4 ]\n}\n"
++	// check 1: total calls cap, with the same results; other changes too.
++	q96Calls = "cap() {\n\techo 10\n}\ntotal() {\n\techo $(($1 + $2 + $(cap) - 10))\n}\nother() {\n\techo $(($1 + $1))\n}\n"
++	// check 2: only cap differs from check 1's tree, and breaks.
++	q96Broken = "cap() {\n\techo 11\n}\ntotal() {\n\techo $(($1 + $2 + $(cap) - 10))\n}\nother() {\n\techo $(($1 + $1))\n}\n"
++)
++
++// q96 is Q96's counter-example: a test edit turns the tree red, check 1 (a
++// production edit on red, allowed, not green) makes total call cap, check 2
++// breaks cap. It returns each check's verdict and cause, the units check
++// 2's coverage run was asked for, and the proven maps after check 1.
++func q96(t *testing.T, mode string) (verdicts []string, last []lang.Unit, proven int) {
++	t.Setenv("XDG_CACHE_HOME", t.TempDir())
++	t.Setenv("TODD_TEST_TIMEOUT", "60s")
++	t.Setenv("TODD_SPIKE_R", mode)
++	root := fixture.Committed(t, map[string]string{"calc.toy": q96Calc, "calc_test.toy": q96Test})
++	var asked [][]lang.Unit
++	l := asking{asked: &asked}
++	step := func(file, content string, write bool) {
++		t.Helper()
++		got := Check(git.Adapter{}, l, runner.LoadConfig(), root, file, content)
++		verdicts = append(verdicts, got.Verdict+" "+got.Cause+" "+got.After)
++		if write != (got.Verdict == "allow") {
++			t.Fatalf("mode %q: %s: got %s %q (%s), allowed %v wanted", mode, file, got.Verdict, got.Cause, got.Reason, write)
++		}
++		if write {
++			fixture.WriteFiles(t, root, map[string]string{file: content})
++		}
++	}
++	step("calc_test.toy", q96Test+"test_big() {\n\t[ \"$(total 1 2)\" = 99 ]\n}\n", true)
++	step("calc.toy", q96Calls, true)
++	proven = len(covcache.Proven(root))
++	asked = nil
++	step("calc.toy", q96Broken, false)
++	if len(asked) == 0 {
++		t.Fatalf("mode %q: check 2 made no coverage run", mode)
++	}
++	return verdicts, asked[len(asked)-1], proven
++}
++
++// Q96's counter-example, adapted (#1633 spike, test i). Check 2's diff from
++// check 1's tree touches only cap, and the last green's map does not know
++// that total calls cap: test_total runs all the same, since the proven map
++// is of check 1's tree, where it ran cap. test_other, which only the last
++// green's map finds, does not run: the proven map was the choice. The
++// verdicts are those of the last green's choice.
++func TestSpike1633Q96(t *testing.T) {
++	off, offLast, offProven := q96(t, "off")
++	on, onLast, onProven := q96(t, "")
++	t.Logf("off: %v, check 2 asked %s, %d proven", off, names(offLast), offProven)
++	t.Logf("on:  %v, check 2 asked %s, %d proven", on, names(onLast), onProven)
++
++	if !slices.Equal(off, on) {
++		t.Errorf("verdicts differ: off %v, on %v", off, on)
++	}
++	if want := "deny breaks-passing-test "; on[2] != want {
++		t.Errorf("check 2: got %q, want %q", on[2], want)
++	}
++	if !runs(onLast, "test_total") || !runs(onLast, "test_cap") {
++		t.Errorf("check 2 with R asked %s: test_total and test_cap must run", names(onLast))
++	}
++	if runs(onLast, "test_other") {
++		t.Errorf("check 2 with R asked %s: test_other shows the last green's map was the choice", names(onLast))
++	}
++	if !runs(offLast, "test_other") {
++		t.Errorf("check 2 without R asked %s: test_other runs against the last green", names(offLast))
++	}
++	if offProven != 0 || onProven != 1 {
++		t.Errorf("proven maps after check 1: %d without R, %d with; want 0 and 1", offProven, onProven)
++	}
++}
++
++const (
++	undoCalc = "add() {\n\techo $(($1 + $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\n"
++	undoTest = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\n"
++	// check 1, denied (untested-change): a new file with a new function.
++	undoExtra = "twice() {\n\techo $(($1 * 2))\n}\n"
++	// check 2: another edit, without the new file.
++	undoMul = "add() {\n\techo $(($1 + $2))\n}\nmul() {\n\techo $(($2 * $1))\n}\n"
++)
++
++// undo is a denied Write of a new file, then another edit that does not
++// contain it. It returns each check's verdict, the units check 2's coverage
++// run was asked for, and the proven maps after check 1; root is left at
++// check 2's tree.
++func undo(t *testing.T, mode string) (verdicts []string, last []lang.Unit, proven []covcache.Cache, root string) {
++	t.Setenv("XDG_CACHE_HOME", t.TempDir())
++	t.Setenv("TODD_TEST_TIMEOUT", "60s")
++	t.Setenv("TODD_SPIKE_R", mode)
++	root = fixture.Committed(t, map[string]string{"calc.toy": undoCalc, "calc_test.toy": undoTest})
++	var asked [][]lang.Unit
++	l := asking{asked: &asked}
++	got := Check(git.Adapter{}, l, runner.LoadConfig(), root, "extra.toy", undoExtra)
++	verdicts = append(verdicts, got.Verdict+" "+got.Cause+" "+got.After)
++	proven = covcache.Proven(root)
++	asked = nil
++	got = Check(git.Adapter{}, l, runner.LoadConfig(), root, "calc.toy", undoMul)
++	verdicts = append(verdicts, got.Verdict+" "+got.Cause+" "+got.After)
++	if len(asked) == 0 {
++		t.Fatalf("mode %q: check 2 made no coverage run", mode)
++	}
++	fixture.WriteFiles(t, root, map[string]string{"calc.toy": undoMul})
++	return verdicts, asked[len(asked)-1], proven, root
++}
++
++// A denied Write of a new file, then another edit without it (#1633 spike,
++// test ii): the denied tree was never written, so check 2's tree differs
++// from the proven map's by the undo of edit 1 and by edit 2. The tests
++// either side affects run: read against the proven map of the denied tree,
++// the package runs whole (a file of it is gone), so test_add and test_mul
++// both run; the last green's map asks for less (test_mul) and is
++// the choice. The verdicts are those of the last green's choice.
++func TestSpike1633UndoAndApply(t *testing.T) {
++	off, offLast, _, _ := undo(t, "off")
++	on, onLast, proven, root := undo(t, "")
++	t.Logf("off: %v, check 2 asked %s", off, names(offLast))
++	t.Logf("on:  %v, check 2 asked %s, %d proven", on, names(onLast), len(proven))
++
++	if !slices.Equal(off, on) {
++		t.Errorf("verdicts differ: off %v, on %v", off, on)
++	}
++	if want := "deny untested-change "; on[0] != want {
++		t.Errorf("check 1: got %q, want %q", on[0], want)
++	}
++	if want := "allow refactor green"; on[1] != want {
++		t.Errorf("check 2: got %q, want %q", on[1], want)
++	}
++	if !runs(onLast, "test_mul") {
++		t.Errorf("check 2 with R asked %s: test_mul must run", names(onLast))
++	}
++	if len(proven) != 1 {
++		t.Fatalf("the denied check left %d proven maps, want 1", len(proven))
++	}
++	// The denied tree's map, read for check 2's tree: both sides.
++	l, c := toy.Toy{}, runner.LoadConfig()
++	now, err := covcache.Scan(git.Adapter{}, root, l)
++	if err != nil {
++		t.Fatal(err)
++	}
++	now.Toolchain = runner.MapToolchain(l, c, root)
++	if _, ok := proven[0].Tree.Files["extra.toy"]; !ok || proven[0].Deps == nil {
++		t.Errorf("the proven map is not of the denied tree with its deps: files %v, deps %v", proven[0].Tree.Files, proven[0].Deps)
++	}
++	deps := func() (test, build map[string][]string) { d, _ := l.ParseDeps(nil); return d, d }
++	units := covcache.AffectedWith(proven[0], now, root, runner.Standing(git.Adapter{}, l, c, root, nil), runner.Conversions(git.Adapter{}, l, c, root, nil), deps)
++	t.Logf("against the proven map: %s", names(units))
++	if !runs(units, "test_add") || !runs(units, "test_mul") {
++		t.Errorf("against the proven map of the denied tree: %s; test_add (undo) and test_mul (edit) are affected", names(units))
++	}
++}
++
++// failingAfter is toy whose coverage runs fail after the first ok ones.
++type failingAfter struct {
++	toy.Toy
++	maps *int
++	ok   int
++}
++
++func (k failingAfter) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
++	if *k.maps++; *k.maps > k.ok {
++		return &lang.Analysis{Argv: []string{"false"}}
++	}
++	return k.Toy.Units(limit, only)
++}
++
++// A check whose coverage run was incomplete leaves no proven map (#1633
++// spike, test iii): a run that fails (todd's error) and a build that fails.
++// The same edit with a complete run leaves one.
++func TestSpike1633IncompleteRunProvesNothing(t *testing.T) {
++	calc := "add() {\n\techo $(($1 + $2))\n}\n"
++	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
++	edit := "add() {\n\techo $(($2 + $1))\n}\n"
++	for _, k := range []struct {
++		name    string
++		l       func(maps *int) lang.Language
++		content string
++		want    string
++		proven  int
++	}{
++		{"complete", func(maps *int) lang.Language { return failingAfter{maps: maps, ok: 99} }, edit, "allow refactor", 1},
++		{"run fails", func(maps *int) lang.Language { return failingAfter{maps: maps, ok: 1} }, edit, "deny todd-error", 0},
++		{"build fails", func(maps *int) lang.Language { return failingAfter{maps: maps, ok: 99} }, "add() {\n\techo $((\n", "allow amber", 0},
++	} {
++		t.Run(k.name, func(t *testing.T) {
++			t.Setenv("XDG_CACHE_HOME", t.TempDir())
++			t.Setenv("TODD_TEST_TIMEOUT", "60s")
++			t.Setenv("TODD_SPIKE_R", "")
++			root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": test})
++			var maps int
++
++			got := Check(git.Adapter{}, k.l(&maps), runner.LoadConfig(), root, "calc.toy", k.content)
++
++			t.Logf("got %s %q after %q (%s), %d map runs", got.Verdict, got.Cause, got.After, got.Reason, maps)
++			if k.want != "" && got.Verdict+" "+got.Cause != k.want {
++				t.Errorf("got %s %q (%s), want %s", got.Verdict, got.Cause, got.Reason, k.want)
++			}
++			if n := len(covcache.Proven(root)); n != k.proven {
++				t.Errorf("%d proven maps, want %d", n, k.proven)
++			}
++		})
++	}
++}
++
++// R2 (#1633 spike): with the map refresh reading the proven map too, the
++// verdicts are still those of the last green's choice, and check 2 of
++// Q96's counter-example still runs test_total and test_cap.
++func TestSpike1633RefreshFromProven(t *testing.T) {
++	off, _, _ := q96(t, "off")
++	on, onLast, onProven := q96(t, "r2")
++	t.Logf("q96 r2: %v, check 2 asked %s, %d proven", on, names(onLast), onProven)
++	if !slices.Equal(off, on) {
++		t.Errorf("q96 verdicts differ: off %v, r2 %v", off, on)
++	}
++	if !runs(onLast, "test_total") || !runs(onLast, "test_cap") {
++		t.Errorf("q96 check 2 with R2 asked %s: test_total and test_cap must run", names(onLast))
++	}
++	offU, _, _, _ := undo(t, "off")
++	onU, onULast, _, _ := undo(t, "r2")
++	t.Logf("undo r2: %v, check 2 asked %s", onU, names(onULast))
++	if !slices.Equal(offU, onU) {
++		t.Errorf("undo verdicts differ: off %v, r2 %v", offU, onU)
++	}
++	if !runs(onULast, "test_mul") {
++		t.Errorf("undo check 2 with R2 asked %s: test_mul must run", names(onULast))
++	}
++}
+diff --git a/internal/covcache/proven.go b/internal/covcache/proven.go
+new file mode 100644
+index 00000000..bc93fdb0
+--- /dev/null
++++ b/internal/covcache/proven.go
+@@ -0,0 +1,55 @@
++package covcache
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"os"
++)
++
++// SPIKE #1633. Proven maps: a map of its own tree in which every unit's
++// result at that tree is known (it ran there, or AffectedWith against
++// another proven map said it is unaffected), with the tree's Deps. They are
++// kept apart from the kept maps (maps.json), whose results are not proven
++// for their tree (#1419).
++const (
++	provenMaps  = 3
++	provenIndex = "proven-maps.json"
++)
++
++// SaveProven writes c as the newest proven map of the project at root and
++// keeps up to provenMaps of them, as Save does for the kept maps.
++func SaveProven(root string, c Cache) error {
++	b, _ := json.Marshal(c.Tree.Files)
++	sum := sha256.Sum256(b)
++	name := "proven-" + hex.EncodeToString(sum[:]) + ".json"
++	if err := Write(root, name, c); err != nil {
++		return err
++	}
++	idx := []entry{{File: name, Files: c.Tree.Files}}
++	was, _ := Read[[]entry](root, provenIndex)
++	for _, e := range was {
++		switch {
++		case e.File == name:
++		case len(idx) < provenMaps:
++			idx = append(idx, e)
++		default:
++			if path, err := file(root, e.File); err == nil {
++				_ = os.Remove(path)
++			}
++		}
++	}
++	return Write(root, provenIndex, idx)
++}
++
++// Proven reads the proven maps of the project at root, newest first.
++func Proven(root string) []Cache {
++	idx, _ := Read[[]entry](root, provenIndex)
++	var out []Cache
++	for _, e := range idx {
++		if c, ok := Read[Cache](root, e.File); ok {
++			out = append(out, c)
++		}
++	}
++	return out
++}
+diff --git a/internal/result/aftergreen.go b/internal/result/aftergreen.go
+index 431c8a55..c022e3db 100644
+--- a/internal/result/aftergreen.go
++++ b/internal/result/aftergreen.go
+@@ -47,8 +47,9 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
+ 		return s, ""
+ 	}
+ 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
+-	units := affectedUnits(vcs, l, c, root, shadow)
+-	_, ran, timedOut, failed := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
++	ch := chosen(vcs, l, c, root, shadow) // SPIKE #1633
++	units := ch.units
++	m, ran, timedOut, failed := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
+ 	switch {
+ 	case timedOut:
+ 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
+@@ -73,6 +74,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
+ 		var r lang.Result
+ 		var cause string
+ 		var results map[lang.UnitID]bool
++		ch.prove(l, c, root, m, ran) // SPIKE #1633
+ 		r, cause, results, problem = settle(vcs, l, c, root, files, shadow, ran)
+ 		s.Units = results
+ 		runs = append(runs, judge.Run{Result: r, Cause: cause})
+diff --git a/internal/result/proven.go b/internal/result/proven.go
+new file mode 100644
+index 00000000..02dfe478
+--- /dev/null
++++ b/internal/result/proven.go
+@@ -0,0 +1,166 @@
++package result
++
++import (
++	"math"
++	"os"
++	"slices"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/s0enke/todd/internal/base"
++	"github.com/s0enke/todd/internal/covcache"
++	"github.com/s0enke/todd/internal/lang"
++	"github.com/s0enke/todd/internal/runner"
++	"github.com/s0enke/todd/internal/vcs"
++)
++
++// SPIKE #1633 ("R"): the affected tests of a check against the nearest
++// proven map instead of only the last green's.
++
++// choice is a check's affected tests (empty for none, nil for all) and the
++// map they were chosen against.
++type choice struct {
++	units   []lang.Unit
++	from    covcache.Cache // the map units were chosen against
++	now     covcache.Tree  // the check's tree
++	ok      bool           // from and now are set: a proven map can follow
++	listing func() ([]byte, error)
++}
++
++// chosen is the smallest of covcache.AffectedWith against the last green's
++// map and against each proven map: each is sound by itself. A tie goes to
++// the last green. TODD_SPIKE_R=off is the choice of today (affectedUnits).
++func chosen(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) choice {
++	if os.Getenv("TODD_SPIKE_R") == "off" {
++		return choice{units: affectedUnits(vcs, l, c, root, shadow)}
++	}
++	start := time.Now()
++	lg, ok := base.Map(root)
++	if !ok {
++		return choice{}
++	}
++	now, err := mapTree(vcs, l, c, root, shadow)
++	if err != nil {
++		return choice{}
++	}
++	var listMs int64 = -1
++	listing := sync.OnceValues(func() ([]byte, error) {
++		t := time.Now()
++		stdout, _, _, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
++		listMs = time.Since(t).Milliseconds()
++		return stdout, err
++	})
++	deps := func() (map[string][]string, map[string][]string) { return splitOf(l, listing) }
++	standing := runner.Standing(vcs, l, c, shadow, nil)
++	conversions := runner.Conversions(vcs, l, c, shadow, nil)
++	ch := choice{from: lg, now: now, ok: true, listing: listing}
++	ch.units = covcache.AffectedWith(lg, now, shadow, standing, conversions, deps)
++	best := weight(ch.units, lg.Map)
++	lgWeight, lgMs := best, time.Since(start).Milliseconds()
++	picked := "last-green"
++	read := time.Now()
++	proven := covcache.Proven(root)
++	readMs := time.Since(read).Milliseconds()
++	var weights []int
++	for _, p := range proven {
++		units := covcache.AffectedWith(p, now, shadow, standing, conversions, deps)
++		w := weight(units, p.Map)
++		weights = append(weights, w)
++		if w < best {
++			best, picked = w, "proven"
++			ch.units, ch.from = units, p
++		}
++	}
++	c.LogLine("spike choice", "ms", time.Since(start).Milliseconds(), "last_green_ms", lgMs, "read_ms", readMs, "list_ms", listMs, "picked", picked, "last_green", lgWeight, "proven", weights, "asked", len(ch.units), "all", ch.units == nil)
++	return ch
++}
++
++// weight is how many units of m the affected units run: a whole package
++// counts each of its units, an entry m has no unit of counts one; all (nil)
++// is the most.
++func weight(units []lang.Unit, m lang.CoverageMap) int {
++	if units == nil {
++		return math.MaxInt
++	}
++	n := 0
++	hit := make([]bool, len(units))
++	for _, u := range m.Units {
++		runs := false
++		for i, a := range units {
++			if covers(a, u) {
++				runs, hit[i] = true, true
++			}
++		}
++		if runs {
++			n++
++		}
++	}
++	for _, h := range hit {
++		if !h {
++			n++
++		}
++	}
++	return n
++}
++
++// covers says whether the asked unit a runs u: its package whole, the test
++// itself, or a data set of it (covcache.Forget's rule).
++func covers(a, u lang.Unit) bool {
++	return a.Package == u.Package && (a.Test == "" || a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/"))
++}
++
++// prove saves the proven map of the check's tree after its coverage run
++// gave m and ran ran: the units that ran with their own results, the others
++// carried from the map they were chosen against, and the tree's Deps. It
++// saves none if a test asked by name did not run: its result is not known.
++func (ch choice) prove(l lang.Language, c runner.Config, root string, m lang.CoverageMap, ran []lang.Unit) {
++	if !ch.ok {
++		return
++	}
++	start := time.Now()
++	stdout, err := ch.listing()
++	deps, perr := l.ParseDeps(stdout)
++	if err != nil || perr != nil {
++		c.LogLine("spike proven", "saved", false, "why", "deps")
++		return
++	}
++	var pkgs []string
++	if t, ok := l.(lang.TestPackager); ok {
++		pkgs, _ = t.ParseTestPackages(stdout)
++	}
++	proven := m // all ran: the run's map is the tree's
++	if ch.units != nil {
++		var whole []string
++		for _, a := range ch.units {
++			if a.Test == "" {
++				whole = append(whole, a.Package)
++			} else if !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covers(a, u) }) {
++				c.LogLine("spike proven", "saved", false, "why", "unrun", "package", a.Package, "test", a.Test)
++				return
++			}
++		}
++		asked := append(slices.Clone(ch.units), ran...) // a rerun test's data sets are the run's
++		proven = covcache.Merge(covcache.Moved(covcache.Forget(ch.from.Map, asked), ch.from.Tree, ch.now), lang.CoverageMap{Units: ran, Unseen: m.Unseen, Packages: m.Packages}, whole...)
++	}
++	err = covcache.SaveProven(root, covcache.Cache{Tree: ch.now, Map: proven, Deps: deps, TestPackages: pkgs})
++	c.LogLine("spike proven", "saved", err == nil, "ms", time.Since(start).Milliseconds(), "units", len(proven.Units), "ran", len(ran))
++}
++
++// splitOf is splitDeps from a listing already made.
++func splitOf(l lang.Language, listing func() ([]byte, error)) (test, build map[string][]string) {
++	stdout, err := listing()
++	test, perr := l.ParseDeps(stdout)
++	if err != nil || perr != nil {
++		return nil, nil
++	}
++	b, ok := l.(lang.BuildDeps)
++	if !ok {
++		return test, test
++	}
++	build, err = b.ParseBuildDeps(stdout)
++	if err != nil {
++		return nil, nil
++	}
++	return test, build
++}
+diff --git a/internal/result/result.go b/internal/result/result.go
+index 63ae077d..02bb136a 100644
+--- a/internal/result/result.go
++++ b/internal/result/result.go
+@@ -7,6 +7,7 @@ import (
+ 	"maps"
+ 	"os"
+ 	"slices"
++	"strings"
+ 
+ 	"github.com/s0enke/todd/internal/base"
+ 	"github.com/s0enke/todd/internal/covcache"
+@@ -135,7 +136,13 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
+ 			return s, ""
+ 		}
+ 	}
+-	units := affectedUnits(vcs, l, c, root, shadow)
++	var ch choice // SPIKE #1633
++	if affected || strings.Contains(os.Getenv("TODD_SPIKE_R"), "before") {
++		ch = chosen(vcs, l, c, root, shadow)
++	} else {
++		ch.units = affectedUnits(vcs, l, c, root, shadow)
++	}
++	units := ch.units
+ 	switch {
+ 	case units != nil && len(units) == 0:
+ 		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
+@@ -143,7 +150,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
+ 		var r lang.Result
+ 		var cause string
+ 		var results map[lang.UnitID]bool
+-		r, cause, results, problem = coverageResult(vcs, l, c, root, files, shadow, units)
++		r, cause, results, problem = coverageResultOf(vcs, l, c, root, files, shadow, ch)
+ 		if r, cause, counting = count(r, cause, results); counting != "" {
+ 			return s, counting
+ 		}
+@@ -179,7 +186,14 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
+ // as a failure; if none of units ran (or none at all), every test runs
+ // (#277).
+ func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
+-	_, ran, timedOut, problem := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
++	return coverageResultOf(vcs, l, c, root, files, shadow, choice{units: units})
++}
++
++// coverageResultOf is coverageResult of a choice, which a complete run
++// proves (SPIKE #1633).
++func coverageResultOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, ch choice) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
++	units := ch.units
++	m, ran, timedOut, problem := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
+ 	switch {
+ 	case timedOut:
+ 		return lang.Amber, "timeout", nil, ""
+@@ -190,6 +204,7 @@ func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string,
+ 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
+ 		return r, cause, results, problem
+ 	}
++	ch.prove(l, c, root, m, ran)
+ 	return settle(vcs, l, c, root, files, shadow, ran)
+ }
+ 
+diff --git a/internal/runner/run.go b/internal/runner/run.go
+index d452dae1..12bfd0c1 100644
+--- a/internal/runner/run.go
++++ b/internal/runner/run.go
+@@ -410,6 +410,7 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
+ 	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
+ 	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
+ 	only := append([]lang.Unit(nil), units...) // never the caller's array
++	cached = spikeBase(vcs, l, c, root, files, shadow, cached, now)
+ 	// The stale entries by cause, for the coverage map line (#1015).
+ 	var causes []any
+ 	if !all {
+diff --git a/internal/runner/spike1633.go b/internal/runner/spike1633.go
+new file mode 100644
+index 00000000..2ac5770c
+--- /dev/null
++++ b/internal/runner/spike1633.go
+@@ -0,0 +1,63 @@
++package runner
++
++import (
++	"math"
++	"os"
++	"strings"
++	"time"
++
++	"github.com/s0enke/todd/internal/covcache"
++	"github.com/s0enke/todd/internal/lang"
++	"github.com/s0enke/todd/internal/vcs"
++)
++
++// SPIKE #1633 ("R2"), only with r2 in TODD_SPIKE_R: the map refresh reads
++// the proven map with the fewest stale units instead of the nearest kept
++// map, if it has fewer. A proven map is a map of its own tree too.
++func spikeBase(v vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, nearest covcache.Cache, now covcache.Tree) covcache.Cache {
++	if !strings.Contains(os.Getenv("TODD_SPIKE_R"), "r2") {
++		return nearest
++	}
++	start := time.Now()
++	standing, conversions := Standing(v, l, c, root, files), Conversions(v, l, c, root, files)
++	count := func(k covcache.Cache) int {
++		if len(k.Map.Units) == 0 {
++			return math.MaxInt
++		}
++		stale, _, every := covcache.StaleWith(k, now, shadow, standing, conversions)
++		if every {
++			return math.MaxInt
++		}
++		n := 0
++		hit := make([]bool, len(stale))
++		for _, u := range k.Map.Units {
++			runs := false
++			for i, a := range stale {
++				if a.Package == u.Package && (a.Test == "" || a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/")) {
++					runs, hit[i] = true, true
++				}
++			}
++			if runs {
++				n++
++			}
++		}
++		for _, h := range hit {
++			if !h {
++				n++
++			}
++		}
++		return n
++	}
++	best, n := nearest, count(nearest)
++	first, picked := n, "nearest"
++	var weights []int
++	for _, p := range covcache.Proven(root) {
++		w := count(p)
++		weights = append(weights, w)
++		if w < n {
++			best, n, picked = p, w, "proven"
++		}
++	}
++	c.LogLine("spike refresh", "ms", time.Since(start).Milliseconds(), "picked", picked, "nearest", first, "proven", weights)
++	return best
++}

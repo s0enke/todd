@@ -1,0 +1,190 @@
+package result
+
+import (
+	"math"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
+)
+
+// SPIKE #1633 ("R"): the affected tests of a check against the nearest
+// proven map instead of only the last green's.
+
+// choice is a check's affected tests (empty for none, nil for all) and the
+// map they were chosen against.
+type choice struct {
+	units   []lang.Unit
+	from    covcache.Cache // the map units were chosen against
+	now     covcache.Tree  // the check's tree
+	ok      bool           // from and now are set: a proven map can follow
+	listing func() ([]byte, error)
+}
+
+// chosen is the smallest of covcache.AffectedWith against the last green's
+// map and against each proven map: each is sound by itself. A tie goes to
+// the last green. TODD_SPIKE_R=off is the choice of today (affectedUnits).
+func chosen(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) choice {
+	ch := choose(vcs, l, c, root, shadow)
+	names := []string{}
+	for _, u := range ch.units {
+		names = append(names, u.Package+":"+u.Test)
+	}
+	// for the state matrix: the choice of every mode, off too
+	c.LogLine("spike units", "mode", os.Getenv("TODD_SPIKE_R"), "units", names, "all", ch.units == nil)
+	return ch
+}
+
+// choose is chosen without its metrics line of the units.
+func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) choice {
+	if os.Getenv("TODD_SPIKE_R") == "off" {
+		return choice{units: affectedUnits(vcs, l, c, root, shadow)}
+	}
+	start := time.Now()
+	lg, ok := base.Map(root)
+	if !ok {
+		return choice{}
+	}
+	now, err := mapTree(vcs, l, c, root, shadow)
+	if err != nil {
+		return choice{}
+	}
+	var listMs int64 = -1
+	listing := sync.OnceValues(func() ([]byte, error) {
+		t := time.Now()
+		stdout, _, _, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
+		listMs = time.Since(t).Milliseconds()
+		return stdout, err
+	})
+	deps := func() (map[string][]string, map[string][]string) { return splitOf(l, listing) }
+	standing := runner.Standing(vcs, l, c, shadow, nil)
+	conversions := runner.Conversions(vcs, l, c, shadow, nil)
+	ch := choice{from: lg, now: now, ok: true, listing: listing}
+	ch.units = covcache.AffectedWith(lg, now, shadow, standing, conversions, deps)
+	best := weight(ch.units, lg.Map)
+	lgWeight, lgMs := best, time.Since(start).Milliseconds()
+	// r3: the gate. A narrow choice against the last green reads no proven
+	// map; with r3s it saves none either.
+	gate := "none"
+	if mode := os.Getenv("TODD_SPIKE_R"); strings.Contains(mode, "r3") {
+		if gate = "open"; best <= covcache.SpikeThreshold() {
+			ch.ok = !strings.Contains(mode, "r3s")
+			c.LogLine("spike choice", "ms", time.Since(start).Milliseconds(), "last_green_ms", lgMs, "read_ms", 0, "list_ms", listMs, "picked", "last-green", "gate", "closed", "last_green", lgWeight, "asked", len(ch.units), "all", false)
+			return ch
+		}
+	}
+	picked := "last-green"
+	read := time.Now()
+	proven := covcache.Proven(root)
+	readMs := time.Since(read).Milliseconds()
+	var weights []int
+	for _, p := range proven {
+		units := covcache.AffectedWith(p, now, shadow, standing, conversions, deps)
+		w := weight(units, p.Map)
+		weights = append(weights, w)
+		if w < best {
+			best, picked = w, "proven"
+			ch.units, ch.from = units, p
+		}
+	}
+	c.LogLine("spike choice", "ms", time.Since(start).Milliseconds(), "last_green_ms", lgMs, "read_ms", readMs, "list_ms", listMs, "picked", picked, "gate", gate, "last_green", lgWeight, "proven", weights, "asked", len(ch.units), "all", ch.units == nil)
+	return ch
+}
+
+// weight is how many units of m the affected units run: a whole package
+// counts each of its units, an entry m has no unit of counts one; all (nil)
+// is the most.
+func weight(units []lang.Unit, m lang.CoverageMap) int {
+	if units == nil {
+		return math.MaxInt
+	}
+	n := 0
+	hit := make([]bool, len(units))
+	for _, u := range m.Units {
+		runs := false
+		for i, a := range units {
+			if covers(a, u) {
+				runs, hit[i] = true, true
+			}
+		}
+		if runs {
+			n++
+		}
+	}
+	for _, h := range hit {
+		if !h {
+			n++
+		}
+	}
+	return n
+}
+
+// covers says whether the asked unit a runs u: its package whole, the test
+// itself, or a data set of it (covcache.Forget's rule).
+func covers(a, u lang.Unit) bool {
+	return a.Package == u.Package && (a.Test == "" || a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/"))
+}
+
+// prove saves the proven map of the check's tree after its coverage run
+// gave m and ran ran: the units that ran with their own results, the others
+// carried from the map they were chosen against, and the tree's Deps. It
+// saves none if a test asked by name did not run: its result is not known.
+func (ch choice) prove(l lang.Language, c runner.Config, root string, m lang.CoverageMap, ran []lang.Unit) {
+	if !ch.ok {
+		return
+	}
+	start := time.Now()
+	stdout, err := ch.listing()
+	listMs := time.Since(start).Milliseconds() // the deps run, if the choice made none
+	deps, perr := l.ParseDeps(stdout)
+	if err != nil || perr != nil {
+		c.LogLine("spike proven", "saved", false, "why", "deps")
+		return
+	}
+	var pkgs []string
+	if t, ok := l.(lang.TestPackager); ok {
+		pkgs, _ = t.ParseTestPackages(stdout)
+	}
+	proven := m // all ran: the run's map is the tree's
+	if ch.units != nil {
+		var whole []string
+		for _, a := range ch.units {
+			if a.Test == "" {
+				whole = append(whole, a.Package)
+			} else if !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covers(a, u) }) {
+				c.LogLine("spike proven", "saved", false, "why", "unrun", "package", a.Package, "test", a.Test)
+				return
+			}
+		}
+		asked := append(slices.Clone(ch.units), ran...) // a rerun test's data sets are the run's
+		proven = covcache.Merge(covcache.Moved(covcache.Forget(ch.from.Map, asked), ch.from.Tree, ch.now), lang.CoverageMap{Units: ran, Unseen: m.Unseen, Packages: m.Packages}, whole...)
+	}
+	write := time.Now()
+	err = covcache.SaveProven(root, covcache.Cache{Tree: ch.now, Map: proven, Deps: deps, TestPackages: pkgs})
+	c.LogLine("spike proven", "saved", err == nil, "ms", time.Since(start).Milliseconds(), "list_ms", listMs, "write_ms", time.Since(write).Milliseconds(), "units", len(proven.Units), "ran", len(ran))
+}
+
+// splitOf is splitDeps from a listing already made.
+func splitOf(l lang.Language, listing func() ([]byte, error)) (test, build map[string][]string) {
+	stdout, err := listing()
+	test, perr := l.ParseDeps(stdout)
+	if err != nil || perr != nil {
+		return nil, nil
+	}
+	b, ok := l.(lang.BuildDeps)
+	if !ok {
+		return test, test
+	}
+	build, err = b.ParseBuildDeps(stdout)
+	if err != nil {
+		return nil, nil
+	}
+	return test, build
+}

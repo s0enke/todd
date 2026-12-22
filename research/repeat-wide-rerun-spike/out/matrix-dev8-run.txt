@@ -1,0 +1,47 @@
+# go test output of the matrix run (dev.sh dev8 -count=1 -run TestSpike1633 -v ./internal/check), without the
+# 76 JSON rows (they are matrix-dev8.jsonl) and the per-cell RUN/PASS lines
+=== RUN   TestSpike1633Matrix
+--- PASS: TestSpike1633Matrix (379.58s)
+=== RUN   TestSpike1633Q96
+    spike1633_test.go:102: off: [allow red red allow red red deny breaks-passing-test ], check 2 asked [.:test_cap .:test_total .:test_other .:test_big], 0 proven
+    spike1633_test.go:103: on:  [allow red red allow red red deny breaks-passing-test ], check 2 asked [.:test_cap .:test_total .:test_big], 1 proven
+--- PASS: TestSpike1633Q96 (0.95s)
+=== RUN   TestSpike1633UndoAndApply
+    spike1633_test.go:168: off: [deny untested-change  allow refactor green], check 2 asked [.:test_mul]
+    spike1633_test.go:169: on:  [deny untested-change  allow refactor green], check 2 asked [.:test_mul], 1 proven
+    spike1633_test.go:198: against the proven map: [.: .:]
+--- PASS: TestSpike1633UndoAndApply (0.62s)
+=== RUN   TestSpike1633IncompleteRunProvesNothing
+=== RUN   TestSpike1633IncompleteRunProvesNothing/complete/mode=
+    spike1633_test.go:247: got allow "refactor" after "green" (), 2 map runs
+=== RUN   TestSpike1633IncompleteRunProvesNothing/complete/mode=r3
+    spike1633_test.go:247: got allow "refactor" after "green" (), 2 map runs
+=== RUN   TestSpike1633IncompleteRunProvesNothing/run_fails/mode=
+    spike1633_test.go:247: got deny "todd-error" after "" (todd could not build the coverage map (test command failed (exit 1): )), 2 map runs
+=== RUN   TestSpike1633IncompleteRunProvesNothing/run_fails/mode=r3
+    spike1633_test.go:247: got deny "todd-error" after "" (todd could not build the coverage map (test command failed (exit 1): )), 2 map runs
+=== RUN   TestSpike1633IncompleteRunProvesNothing/build_fails/mode=
+    spike1633_test.go:247: got allow "amber" after "amber/compile-error" (), 1 map runs
+=== RUN   TestSpike1633IncompleteRunProvesNothing/build_fails/mode=r3
+    spike1633_test.go:247: got allow "amber" after "amber/compile-error" (), 1 map runs
+--- PASS: TestSpike1633IncompleteRunProvesNothing (0.87s)
+    --- PASS: TestSpike1633IncompleteRunProvesNothing/complete/mode= (0.22s)
+    --- PASS: TestSpike1633IncompleteRunProvesNothing/complete/mode=r3 (0.21s)
+    --- PASS: TestSpike1633IncompleteRunProvesNothing/run_fails/mode= (0.12s)
+    --- PASS: TestSpike1633IncompleteRunProvesNothing/run_fails/mode=r3 (0.12s)
+    --- PASS: TestSpike1633IncompleteRunProvesNothing/build_fails/mode= (0.10s)
+    --- PASS: TestSpike1633IncompleteRunProvesNothing/build_fails/mode=r3 (0.10s)
+=== RUN   TestSpike1633RefreshFromProven
+    spike1633_test.go:265: q96 r2: [allow red red allow red red deny breaks-passing-test ], check 2 asked [.:test_cap .:test_total .:test_big], 1 proven
+    spike1633_test.go:274: undo r2: [deny untested-change  allow refactor green], check 2 asked [.:test_mul]
+--- PASS: TestSpike1633RefreshFromProven (1.55s)
+=== RUN   TestSpike1633Gate
+    spike1633_test.go:295: q96 r3 N=0: [allow red red allow red red deny breaks-passing-test ], check 2 asked [.:test_cap .:test_total .:test_big], 1 proven
+    spike1633_test.go:307: undo r3 N=0: [deny untested-change  allow refactor green], check 2 asked [.:test_mul]
+    spike1633_test.go:295: q96 r3s N=0: [allow red red allow red red deny breaks-passing-test ], check 2 asked [.:test_cap .:test_total .:test_big], 1 proven
+    spike1633_test.go:307: undo r3s N=0: [deny untested-change  allow refactor green], check 2 asked [.:test_mul]
+    spike1633_test.go:318: q96 r3 N=50: [allow red red allow red red deny breaks-passing-test ], check 2 asked [.:test_cap .:test_total .:test_other .:test_big], 1 proven
+    spike1633_test.go:318: q96 r3s N=50: [allow red red allow red red deny breaks-passing-test ], check 2 asked [.:test_cap .:test_total .:test_other .:test_big], 0 proven
+--- PASS: TestSpike1633Gate (3.60s)
+PASS
+ok  	github.com/s0enke/todd/internal/check	387.165s

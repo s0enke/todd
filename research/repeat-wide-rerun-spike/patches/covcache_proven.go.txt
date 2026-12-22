@@ -1,0 +1,97 @@
+package covcache
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"strconv"
+	"sync"
+	"time"
+)
+
+// SPIKE #1633. Proven maps: a map of its own tree in which every unit's
+// result at that tree is known (it ran there, or AffectedWith against
+// another proven map said it is unaffected), with the tree's Deps. They are
+// kept apart from the kept maps (maps.json), whose results are not proven
+// for their tree (#1419).
+const (
+	provenMaps  = 3
+	provenIndex = "proven-maps.json"
+)
+
+// SpikeThreshold is the gate of variant r3 (TODD_SPIKE_N, 50 if unset): a
+// check reads proven maps only if the last green's choice, or the nearest
+// kept map's refresh, runs more units than this.
+func SpikeThreshold() int {
+	if n, err := strconv.Atoi(os.Getenv("TODD_SPIKE_N")); err == nil {
+		return n
+	}
+	return 50
+}
+
+// SaveProven writes c as the newest proven map of the project at root and
+// keeps up to provenMaps of them, as Save does for the kept maps.
+func SaveProven(root string, c Cache) error {
+	b, _ := json.Marshal(c.Tree.Files)
+	sum := sha256.Sum256(b)
+	name := "proven-" + hex.EncodeToString(sum[:]) + ".json"
+	if path, err := file(root, name); err == nil {
+		provenRead.Delete(path)
+	}
+	if err := Write(root, name, c); err != nil {
+		return err
+	}
+	idx := []entry{{File: name, Files: c.Tree.Files}}
+	was, _ := Read[[]entry](root, provenIndex)
+	for _, e := range was {
+		switch {
+		case e.File == name:
+		case len(idx) < provenMaps:
+			idx = append(idx, e)
+		default:
+			if path, err := file(root, e.File); err == nil {
+				_ = os.Remove(path)
+			}
+		}
+	}
+	return Write(root, provenIndex, idx)
+}
+
+// provenRead holds each proven map file this process has read, by its
+// path, with the file's time and size: a check reads each one once, for
+// the choice and for the refresh (r3). The values are shared: read only.
+var provenRead sync.Map
+
+type readProven struct {
+	mod  time.Time
+	size int64
+	c    Cache
+}
+
+// Proven reads the proven maps of the project at root, newest first.
+func Proven(root string) []Cache {
+	idx, _ := Read[[]entry](root, provenIndex)
+	var out []Cache
+	for _, e := range idx {
+		path, err := file(root, e.File)
+		if err != nil {
+			continue
+		}
+		st, err := os.Stat(path)
+		if err != nil {
+			continue
+		}
+		if v, ok := provenRead.Load(path); ok {
+			if r := v.(readProven); r.mod.Equal(st.ModTime()) && r.size == st.Size() {
+				out = append(out, r.c)
+				continue
+			}
+		}
+		if c, ok := Read[Cache](root, e.File); ok {
+			provenRead.Store(path, readProven{st.ModTime(), st.Size(), c})
+			out = append(out, c)
+		}
+	}
+	return out
+}
