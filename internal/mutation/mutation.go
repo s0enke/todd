@@ -253,7 +253,8 @@ func storedRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]s
 }
 
 // caughtCommand is the store key of Caught's pass-one run of package dir
-// (#1096): the helper's fingerprint and each mutant's id with its tests.
+// (#1096): the helper's fingerprint and each mutant's id with its tests, and
+// those that reach it through a child process, if any (#1740).
 // It holds no limit: the timing run measures it anew in each check (#1743).
 // Nor does it hold an order: the mutants by id, each one's tests sorted, as
 // the callers take both from maps.
@@ -263,6 +264,9 @@ func caughtCommand(po lang.PassOner, dir string, run lang.PassOneRun) outcomes.C
 	slices.SortFunc(ms, func(a, b lang.PassOneMutant) int { return strings.Compare(a.Mutant.ID, b.Mutant.ID) })
 	for _, m := range ms {
 		argv = append(argv, m.Mutant.ID, strings.Join(slices.Sorted(slices.Values(m.Tests)), " "))
+		if len(m.ByChild) > 0 { // none: the key as before #1740
+			argv = append(argv, "by child", strings.Join(slices.Sorted(slices.Values(m.ByChild)), " "))
+		}
 	}
 	return func(func([]lang.Unit) time.Duration) []string { return argv }
 }

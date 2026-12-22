@@ -27,11 +27,7 @@ func plansOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files m
 	ats := make([]lang.Mutant, len(mutants))
 	lines := make([]lang.Line, len(mutants))
 	for i, m := range mutants {
-		src, ok := files[filepath.Clean(m.File)]
-		if !ok {
-			b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: no statement lines, as an unparsed file
-			src = string(b)
-		}
+		src := sourceOf(files, m, root)
 		ats[i] = AtStatement(l, []byte(src), m)
 		lines[i] = lang.Line{File: ats[i].File, Line: ats[i].Line}
 	}
@@ -46,6 +42,17 @@ func plansOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files m
 		plans[i], fulls[i] = covcache.PlanAgainst(covering[lines[i]], killers[m.ID]), covcache.PlanAgainst(covering[lines[i]], lang.UnitID{})
 	}
 	return plans, fulls, dropped, ""
+}
+
+// sourceOf is the source of m's file from files, or read under root when the
+// edit did not change it.
+func sourceOf(files map[string]string, m lang.Mutant, root string) string {
+	src, ok := files[filepath.Clean(m.File)]
+	if !ok {
+		b, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: no statement lines, as an unparsed file
+		src = string(b)
+	}
+	return src
 }
 
 // askedOnce is standing asked once, for all of lines, the first time a
