@@ -18,21 +18,6 @@ func headTestPackages(root string) ([]string, string) {
 	return head.TestPackages, ""
 }
 
-// lastGreenTestPackages are the test packages the last green marks for the
-// edit check: its map's, else HEAD's (no run); with no map, those of a
-// listing of HEAD's tree (Q104, #1684).
-func lastGreenTestPackages(vcs vcs.VCS, l lang.Language, t lang.TestPackager, c runner.Config, root string) ([]string, string) {
-	if m, ok := base.Map(root); ok {
-		return m.TestPackages, ""
-	}
-	dir, done, problem := baseCopy(vcs, l, root, "HEAD")
-	if problem != "" {
-		return nil, problem
-	}
-	defer done()
-	return base.TestPackagesIn(l, t, c, dir)
-}
-
 // judgedKinds is l with the test packages that both the listing of the
 // tree the check judges (root with files set to their content) and the
 // last green mark (Q104, #1684): an edit that marks a dir of production
