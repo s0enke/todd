@@ -146,6 +146,11 @@ func runPatterns(tests []string) []string {
 	return slices.Sorted(maps.Keys(runGroups(units)))
 }
 
+// without is tests, less those in out.
+func without(tests, out []string) []string {
+	return slices.DeleteFunc(slices.Clone(tests), func(t string) bool { return slices.Contains(out, t) })
+}
+
 // FirstFailureCommand is UnitsCommand that stops at the first failing test
 // (Q80): go test -failfast, and no go test after a failed one.
 func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {

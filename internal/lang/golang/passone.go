@@ -148,6 +148,7 @@ type passOne struct {
 	checked bool
 	tests   []string        // the selected tests, nil for all the package's
 	testsOf [][]string      // each mutant's own tests (#1148), in place of tests
+	childOf [][]string      // those of testsOf that reach it through a child process (#1740)
 	limit   time.Duration   // the per-mutant limit core sends (#1135)
 	limitOf []time.Duration // each mutant's own limit (#1094), zero: limit
 	cpu     time.Duration   // the run's CPU limit (#1439), zero: none
@@ -175,6 +176,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 		e.Diff, e.ID = pm.Mutant.Diff, pm.Mutant.ID
 		b, _ := json.Marshal(e)
 		p.mutants, p.entries, p.testsOf = append(p.mutants, pm.Mutant), append(p.entries, b), append(p.testsOf, pm.Tests)
+		p.childOf = append(p.childOf, pm.ByChild)
 		p.limitOf = append(p.limitOf, pm.Limit)
 		p.cpuOf = append(p.cpuOf, pm.CPULimit)
 	}
@@ -284,6 +286,9 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	}
 	for i, ts := range tests {
 		planned[i].Runs = runPatterns(ts)
+	}
+	for i, child := range p.childOf {
+		planned[i].Runs, planned[i].ChildRuns = runPatterns(without(tests[i], child)), runPatterns(child)
 	}
 	for i, m := range p.mutants {
 		if dir := filepath.ToSlash(filepath.Dir(m.File)); dir != pkg {
