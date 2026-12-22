@@ -187,6 +187,15 @@ func (s Selection) plannedMap() lang.CoverageMap {
 		w.Ran, w.Failed = slices.Concat(w.Ran, u.Ran), w.Failed || u.Failed
 		w.Elapsed, w.CPU = summed(w.Elapsed, u.Elapsed), summed(w.CPU, u.CPU)
 	}
+	// A top-level test's name runs its data sets of their own names too (roborev 2986).
+	for i := range m.Units {
+		w := &m.Units[i]
+		for _, v := range m.Units {
+			if v.Package == w.Package && v.Test != w.Test && lang.TopTest(v.Test) == w.Test {
+				w.Elapsed, w.CPU = summed(w.Elapsed, v.Elapsed), summed(w.CPU, v.CPU)
+			}
+		}
+	}
 	return m
 }
 

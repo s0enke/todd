@@ -68,6 +68,29 @@ func TestPassOnePlanMergedDirect(t *testing.T) {
 	}
 }
 
+// A unit planned by its top-level test's name carries the times of that
+// test's data sets planned by their own names too, as that name runs them
+// (roborev 2986); a data set of the same name in another package is
+// another test.
+func TestPassOnePlanMergedOwnNamed(t *testing.T) {
+	m := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove"}
+	for _, pkg := range []string{".", "other"} {
+		y := mergedUnit("test_add/y", 9, 30*time.Second)
+		y.Package = pkg
+		limit := runner.Limit(31 * time.Second)
+		if pkg != "." {
+			limit = runner.Limit(time.Second)
+		}
+
+		run := mergedPlan(t, m, []lang.Unit{mergedUnit("test_add/x", 10, time.Second), y}, []lang.UnitID{{".", "test_add"}, {pkg, "test_add/y"}})
+
+		want := []lang.PassOneMutant{{Mutant: m, Tests: []string{"test_add"}, Limit: limit, CPULimit: limit}}
+		if !reflect.DeepEqual(run, want) {
+			t.Errorf("test_add/y in %s: run %+v; want %+v", pkg, run, want)
+		}
+	}
+}
+
 // The merged unit is untimed when one of its data sets is: the run's
 // limit (roborev 2983).
 func TestPassOnePlanMergedUntimed(t *testing.T) {
