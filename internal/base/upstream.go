@@ -1,13 +1,8 @@
 package base
 
 import (
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// VCS is the VCS port of base's git questions, until rf inject passes it
-// as a parameter (interim, #1668).
-var VCS vcs.VCS = git.Adapter{}
 
 // UpstreamMoved is the upstream base now, and the files upstream delivered
 // when it moved from r's (#1254): those git changed between the two bases
