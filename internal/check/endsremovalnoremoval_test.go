@@ -43,6 +43,7 @@ func TestEndsRemovalNeedsARemoval(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 			root := fixture.Committed(t, map[string]string{"fee.toy": fee, "fee_test.toy": tests})
 			if err := base.Save(root, base.Record{
 				Files:    map[string]string{"fee.toy": hash(fee), "fee_test.toy": hash(tests)},
