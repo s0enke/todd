@@ -56,7 +56,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
 			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
 				argv: func(f string) []string {
-					argv, _ := s.run(pkg, []string{f}).Mutation(pkg, []string{f})
+					argv, _ := keyed(s.run(pkg, []string{f})).Mutation(pkg, []string{f})
 					return argv
 				},
 				survivors: s.l.ParseSurvivors,
@@ -69,6 +69,16 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 			return PassOneBy(vcs, map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
 		},
 	})
+}
+
+// keyed is mutator m for a store key: a run of some tests with no limit
+// (Q84's 0), so a measured limit leaves no trace in the key (#1743); the
+// run itself keeps its limit. Any other m is its own key.
+func keyed(m lang.Language) lang.Language {
+	if r, ok := m.(running); ok {
+		return running{Language: r.Language, t: r.t, tests: r.tests}
+	}
+	return m
 }
 
 // mappedRuns are a mapped pass one's runs of a package: none says whether
@@ -210,8 +220,8 @@ type mappedRun struct {
 // the detection map oc, with r's runs: production are mutated's production
 // files, ids the package's test ids. It gives the mutants on lines keep
 // accepts that no test of pkg detects. A function's answer is keyed on
-// r's argv for it alone, with its test selection and limit (#1237): a run
-// of other tests is another answer. The key is per function, not per run,
+// r's argv for it alone, with its test selection (#1237) and no limit
+// (#1743): a run of other tests is another answer. The key is per function, not per run,
 // so a run of another set of functions takes each one's answer (#657).
 func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
 	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
