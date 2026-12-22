@@ -253,8 +253,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	// The CPU baseline (#1047): each mutant runs under Q84's rule on the
 	// package's CPU time (a copy of runner.Limit, which this stdlib-only
-	// helper cannot import), and its wall limit widens 4×, as load stretches
-	// the wall time but not the CPU time. Without a CPU limit both stay.
+	// helper cannot import), and in the queue its wall limit widens 4×, as load
+	// stretches the wall time but not the CPU time; a rerun alone keeps the
+	// planned one (#1741). Without a CPU limit both stay.
 	// An entry that carries todd's CPU limit, from its tests' CPU times in
 	// the map (#1439), keeps it; the baseline measures, after the type
 	// check, only when an entry the check kept carries none.
@@ -274,11 +275,6 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 					plan[i].CPULimitMs = limit
 				}
 			}
-		}
-	}
-	for i := range plan {
-		if plan[i].CPULimitMs != 0 {
-			plan[i].LimitMs *= 4
 		}
 	}
 	var buildPlan []mutant
@@ -320,6 +316,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	runMutant := func(m mutant) string {
 		if removed[m.N] {
 			return "skipped"
+		}
+		if m.CPULimitMs != 0 && rr.reruns != "alone" { // runs beside it stretch its wall time (#1741)
+			m.LimitMs *= 4
 		}
 		if !buildFailed && switched[m.N] {
 			return rr.switched(m, pkg)
