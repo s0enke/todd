@@ -1,0 +1,22 @@
+exit=1 secs=296
+test events: pass 4359, fail 9, skip 0
+corpus (TestCorpus/...): pass 149, fail 0
+failing:
+  github.com/s0enke/todd/internal/result (package)
+  github.com/s0enke/todd/internal/result TestAfterGreen
+  github.com/s0enke/todd/internal/result TestAfterGreen/affected_test_fails
+  github.com/s0enke/todd/internal/result TestAfterGreen/affected_test_passes
+  github.com/s0enke/todd/internal/result TestAfterGreen/no_affected_test
+  github.com/s0enke/todd/internal/result TestRedEditCoverageRunFallsBack
+  github.com/s0enke/todd/internal/result TestRedEditCoverageRunFallsBack/a_unit_panics
+  github.com/s0enke/todd/internal/result TestRedEditGreenInOneRun
+  github.com/s0enke/todd/internal/result TestRedEditOneCoverageRun
+  github.com/s0enke/todd/internal/result TestRedEditOneCoverageRun/an_affected_unit_fails
+spike tests and TestStateAffectedReadsHeadMap:
+  pass TestSpike1633Gate
+  pass TestSpike1633IncompleteRunProvesNothing
+  pass TestSpike1633Matrix
+  pass TestSpike1633Q96
+  pass TestSpike1633RefreshFromProven
+  pass TestSpike1633UndoAndApply
+  pass TestStateAffectedReadsHeadMap

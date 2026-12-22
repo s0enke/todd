@@ -1,0 +1,7 @@
+exit=0 secs=351
+test events: pass 4322, fail 0, skip 0
+corpus (TestCorpus/...): pass 149, fail 0
+failing:
+  none
+spike tests and TestStateAffectedReadsHeadMap:
+  pass TestStateAffectedReadsHeadMap

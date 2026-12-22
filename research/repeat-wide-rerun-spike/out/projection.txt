@@ -1,0 +1,63 @@
+log: 2908 checks, 256063 s; production 1596, with a coverage row 1126; window 6.47 days
+narrow rows of production checks (0 < units < 10, stale): 110, median 4058.5 ms (used); of all checks: 383, median 4215.0 ms
+far checks 277: firsts 106 (13255 s), repeats 171 (23568 s)
+repeats with no earlier complete far check in the stretch (not reached): 1 (130 s)
+  reached only through an older check of the stretch (the previous one was incomplete): 2
+reached, and trigger labels equal the previous far check's: 152 (20917 s); labels differ: 18 (2521 s)
+
+N = 10
+| variant | repeats counted | n | gate open / closed | gross saving s | overhead s | net s | net % of check time | min/day (6.47 d) | min/day (7 d) |
+|---|---|---|---|---|---|---|---|---|---|
+| r3 as measured here | all reached | 170 | 991 / 135 | 22749 | 7131 | 15617 | 6.1 | 40.2 | 37.2 |
+| r3 scaled /1.4 | all reached | 170 | 991 / 135 | 22749 | 5094 | 17655 | 6.9 | 45.5 | 42.0 |
+| r3 scaled /5.2 | all reached | 170 | 991 / 135 | 22749 | 1371 | 21377 | 8.3 | 55.1 | 50.9 |
+| r3s as measured here | all reached | 170 | 991 / 135 | 22749 | 6937 | 15812 | 6.2 | 40.7 | 37.6 |
+| r3s scaled /1.4 | all reached | 170 | 991 / 135 | 22749 | 4955 | 17794 | 6.9 | 45.8 | 42.4 |
+| r3s scaled /5.2 | all reached | 170 | 991 / 135 | 22749 | 1334 | 21415 | 8.4 | 55.2 | 51.0 |
+| r3 as measured here | same labels | 152 | 991 / 135 | 20301 | 7131 | 13169 | 5.1 | 33.9 | 31.4 |
+| r3 scaled /1.4 | same labels | 152 | 991 / 135 | 20301 | 5094 | 15207 | 5.9 | 39.2 | 36.2 |
+| r3 scaled /5.2 | same labels | 152 | 991 / 135 | 20301 | 1371 | 18929 | 7.4 | 48.8 | 45.1 |
+| r3s as measured here | same labels | 152 | 991 / 135 | 20301 | 6937 | 13364 | 5.2 | 34.4 | 31.8 |
+| r3s scaled /1.4 | same labels | 152 | 991 / 135 | 20301 | 4955 | 15346 | 6.0 | 39.5 | 36.5 |
+| r3s scaled /5.2 | same labels | 152 | 991 / 135 | 20301 | 1334 | 18966 | 7.4 | 48.9 | 45.2 |
+
+N = 50
+| variant | repeats counted | n | gate open / closed | gross saving s | overhead s | net s | net % of check time | min/day (6.47 d) | min/day (7 d) |
+|---|---|---|---|---|---|---|---|---|---|
+| r2 as built (+14 s on the 1126 with a coverage row) | all reached | 170 | 774 / 352 | 22749 | 15764 | 6985 | 2.7 | 18.0 | 16.6 |
+| r2 as built (+14 s on all 1596 production checks) | all reached | 170 | 774 / 352 | 22749 | 22344 | 405 | 0.2 | 1.0 | 1.0 |
+| r2 as built, scaled /1.4 | all reached | 170 | 774 / 352 | 22749 | 11260 | 11489 | 4.5 | 29.6 | 27.4 |
+| r2 as built, scaled /5.2 | all reached | 170 | 774 / 352 | 22749 | 3032 | 19717 | 7.7 | 50.8 | 46.9 |
+| r3 as measured here | all reached | 170 | 774 / 352 | 22749 | 5925 | 16824 | 6.6 | 43.3 | 40.1 |
+| r3 scaled /1.4 | all reached | 170 | 774 / 352 | 22749 | 4232 | 18517 | 7.2 | 47.7 | 44.1 |
+| r3 scaled /5.2 | all reached | 170 | 774 / 352 | 22749 | 1139 | 21609 | 8.4 | 55.7 | 51.5 |
+| r3s as measured here | all reached | 170 | 774 / 352 | 22749 | 5418 | 17331 | 6.8 | 44.6 | 41.3 |
+| r3s scaled /1.4 | all reached | 170 | 774 / 352 | 22749 | 3870 | 18879 | 7.4 | 48.6 | 44.9 |
+| r3s scaled /5.2 | all reached | 170 | 774 / 352 | 22749 | 1042 | 21707 | 8.5 | 55.9 | 51.7 |
+| r2 as built (+14 s on the 1126 with a coverage row) | same labels | 152 | 774 / 352 | 20301 | 15764 | 4537 | 1.8 | 11.7 | 10.8 |
+| r2 as built (+14 s on all 1596 production checks) | same labels | 152 | 774 / 352 | 20301 | 22344 | -2043 | -0.8 | -5.3 | -4.9 |
+| r2 as built, scaled /1.4 | same labels | 152 | 774 / 352 | 20301 | 11260 | 9041 | 3.5 | 23.3 | 21.5 |
+| r2 as built, scaled /5.2 | same labels | 152 | 774 / 352 | 20301 | 3032 | 17269 | 6.7 | 44.5 | 41.1 |
+| r3 as measured here | same labels | 152 | 774 / 352 | 20301 | 5925 | 14376 | 5.6 | 37.0 | 34.2 |
+| r3 scaled /1.4 | same labels | 152 | 774 / 352 | 20301 | 4232 | 16068 | 6.3 | 41.4 | 38.3 |
+| r3 scaled /5.2 | same labels | 152 | 774 / 352 | 20301 | 1139 | 19161 | 7.5 | 49.4 | 45.6 |
+| r3s as measured here | same labels | 152 | 774 / 352 | 20301 | 5418 | 14883 | 5.8 | 38.3 | 35.4 |
+| r3s scaled /1.4 | same labels | 152 | 774 / 352 | 20301 | 3870 | 16431 | 6.4 | 42.3 | 39.1 |
+| r3s scaled /5.2 | same labels | 152 | 774 / 352 | 20301 | 1042 | 19259 | 7.5 | 49.6 | 45.9 |
+
+N = 200
+| variant | repeats counted | n | gate open / closed | gross saving s | overhead s | net s | net % of check time | min/day (6.47 d) | min/day (7 d) |
+|---|---|---|---|---|---|---|---|---|---|
+| r3 as measured here | all reached | 170 | 543 / 583 | 22749 | 4641 | 18108 | 7.1 | 46.6 | 43.1 |
+| r3 scaled /1.4 | all reached | 170 | 543 / 583 | 22749 | 3315 | 19434 | 7.6 | 50.1 | 46.3 |
+| r3 scaled /5.2 | all reached | 170 | 543 / 583 | 22749 | 892 | 21856 | 8.5 | 56.3 | 52.0 |
+| r3s as measured here | all reached | 170 | 543 / 583 | 22749 | 3801 | 18948 | 7.4 | 48.8 | 45.1 |
+| r3s scaled /1.4 | all reached | 170 | 543 / 583 | 22749 | 2715 | 20034 | 7.8 | 51.6 | 47.7 |
+| r3s scaled /5.2 | all reached | 170 | 543 / 583 | 22749 | 731 | 22018 | 8.6 | 56.7 | 52.4 |
+| r3 as measured here | same labels | 152 | 543 / 583 | 20301 | 4641 | 15660 | 6.1 | 40.3 | 37.3 |
+| r3 scaled /1.4 | same labels | 152 | 543 / 583 | 20301 | 3315 | 16986 | 6.6 | 43.8 | 40.4 |
+| r3 scaled /5.2 | same labels | 152 | 543 / 583 | 20301 | 892 | 19408 | 7.6 | 50.0 | 46.2 |
+| r3s as measured here | same labels | 152 | 543 / 583 | 20301 | 3801 | 16500 | 6.4 | 42.5 | 39.3 |
+| r3s scaled /1.4 | same labels | 152 | 543 / 583 | 20301 | 2715 | 17586 | 6.9 | 45.3 | 41.9 |
+| r3s scaled /5.2 | same labels | 152 | 543 / 583 | 20301 | 731 | 19570 | 7.6 | 50.4 | 46.6 |
+

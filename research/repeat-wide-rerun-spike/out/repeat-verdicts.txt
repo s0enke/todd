@@ -1,0 +1,20 @@
+check time of the window: 256063 s
+first far checks: 106, far coverage-map 13255 s, 5.2 % of check time
+  allow  red                          32    3706 s
+  allow  refactor                     26    3239 s
+  allow  amber                        23    3161 s
+  deny   amber-passes                  6     843 s
+  deny   untested-change               5     810 s
+  deny   over-implemented              7     717 s
+  deny   breaks-passing-test           4     438 s
+  deny   test-weakened                 2     216 s
+  deny   todd-error                    1     126 s
+repeat far checks: 171, far coverage-map 23568 s, 9.2 % of check time
+  allow  red                          97   13391 s
+  deny   over-implemented             39    5200 s
+  allow  amber                        17    2584 s
+  deny   breaks-passing-test           6     843 s
+  allow  refactor                      5     652 s
+  deny   amber-passes                  2     316 s
+  deny   test-weakened                 2     293 s
+  deny   todd-error                    3     292 s

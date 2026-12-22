@@ -148,7 +148,7 @@ The reuse rules are in [mutation-result-cache.md](mutation-result-cache.md). Thi
 
   The first family is the one todd's "last verified green" idea belongs to.
 - **testmon's baseline is per test, not per tree.** Deselected tests keep their older rows, so the store mixes each test's own last run. That is sound for selection, because each row describes what that test ran. A verdict about a cycle needs one consistent tree instead (I).
-- **Jest and Vitest have no record at all.** `--watch` recomputes "changed since HEAD" on every run, as todd does today. The VCS ref is the only baseline they know.
+- **Jest and Vitest have no record at all.** `--watch` recomputes "changed since HEAD" on every run, as todd does today. The VCS ref is the only baseline they know. Outdated for Vitest since v5.1.0 (checked 2026-12-22): the experimental `--since-last-run` selects against each test file's own last run and reruns a failed file "until it passes" ([cli.md L277-L295](https://github.com/vitest-dev/vitest/blob/v5.1.2/docs/guide/cli.md#L277-L295)); see [incremental-test-selection-prior-art.md](incremental-test-selection-prior-art.md).
 
 ## 4. Mapping to todd
 

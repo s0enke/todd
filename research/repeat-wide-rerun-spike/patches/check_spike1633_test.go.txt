@@ -1,0 +1,329 @@
+package check
+
+import (
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// SPIKE #1633: tests that fail if the choice of affected tests against the
+// nearest proven map ("R") is unsound. Each scenario runs twice: with
+// TODD_SPIKE_R=off (the last green's map only, as today) and with R.
+
+// asking is toy that records the units each coverage run was asked for
+// (nil: all).
+type asking struct {
+	toy.Toy
+	asked *[][]lang.Unit
+}
+
+func (k asking) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
+	*k.asked = append(*k.asked, slices.Clone(only))
+	return k.Toy.Units(limit, only)
+}
+
+// runs says whether a coverage run asked for units runs test: by name, with
+// its package whole, or as all (nil).
+func runs(units []lang.Unit, test string) bool {
+	return units == nil || slices.ContainsFunc(units, func(u lang.Unit) bool { return u.Test == "" || u.Test == test })
+}
+
+// names is units for a message.
+func names(units []lang.Unit) string {
+	if units == nil {
+		return "all"
+	}
+	var out []string
+	for _, u := range units {
+		out = append(out, u.Package+":"+u.Test)
+	}
+	return fmt.Sprint(out)
+}
+
+const (
+	q96Calc = "cap() {\n\techo 10\n}\ntotal() {\n\techo $(($1 + $2))\n}\nother() {\n\techo $(($1 * 2))\n}\n"
+	q96Test = ". ./calc.toy\ntest_cap() {\n\t[ \"$(cap)\" = 10 ]\n}\ntest_total() {\n\t[ \"$(total 1 2)\" = 3 ]\n}\ntest_other() {\n\t[ \"$(other 2)\" = 4 ]\n}\n"
+	// check 1: total calls cap, with the same results; other changes too.
+	q96Calls = "cap() {\n\techo 10\n}\ntotal() {\n\techo $(($1 + $2 + $(cap) - 10))\n}\nother() {\n\techo $(($1 + $1))\n}\n"
+	// check 2: only cap differs from check 1's tree, and breaks.
+	q96Broken = "cap() {\n\techo 11\n}\ntotal() {\n\techo $(($1 + $2 + $(cap) - 10))\n}\nother() {\n\techo $(($1 + $1))\n}\n"
+)
+
+// q96 is Q96's counter-example: a test edit turns the tree red, check 1 (a
+// production edit on red, allowed, not green) makes total call cap, check 2
+// breaks cap. It returns each check's verdict and cause, the units check
+// 2's coverage run was asked for, and the proven maps after check 1.
+func q96(t *testing.T, mode string) (verdicts []string, last []lang.Unit, proven int) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("TODD_SPIKE_R", mode)
+	root := fixture.Committed(t, map[string]string{"calc.toy": q96Calc, "calc_test.toy": q96Test})
+	var asked [][]lang.Unit
+	l := asking{asked: &asked}
+	step := func(file, content string, write bool) {
+		t.Helper()
+		got := Check(git.Adapter{}, l, runner.LoadConfig(), root, file, content)
+		verdicts = append(verdicts, got.Verdict+" "+got.Cause+" "+got.After)
+		if write != (got.Verdict == "allow") {
+			t.Fatalf("mode %q: %s: got %s %q (%s), allowed %v wanted", mode, file, got.Verdict, got.Cause, got.Reason, write)
+		}
+		if write {
+			fixture.WriteFiles(t, root, map[string]string{file: content})
+		}
+	}
+	step("calc_test.toy", q96Test+"test_big() {\n\t[ \"$(total 1 2)\" = 99 ]\n}\n", true)
+	step("calc.toy", q96Calls, true)
+	proven = len(covcache.Proven(root))
+	asked = nil
+	step("calc.toy", q96Broken, false)
+	if len(asked) == 0 {
+		t.Fatalf("mode %q: check 2 made no coverage run", mode)
+	}
+	return verdicts, asked[len(asked)-1], proven
+}
+
+// Q96's counter-example, adapted (#1633 spike, test i). Check 2's diff from
+// check 1's tree touches only cap, and the last green's map does not know
+// that total calls cap: test_total runs all the same, since the proven map
+// is of check 1's tree, where it ran cap. test_other, which only the last
+// green's map finds, does not run: the proven map was the choice. The
+// verdicts are those of the last green's choice.
+func TestSpike1633Q96(t *testing.T) {
+	off, offLast, offProven := q96(t, "off")
+	on, onLast, onProven := q96(t, "")
+	t.Logf("off: %v, check 2 asked %s, %d proven", off, names(offLast), offProven)
+	t.Logf("on:  %v, check 2 asked %s, %d proven", on, names(onLast), onProven)
+
+	if !slices.Equal(off, on) {
+		t.Errorf("verdicts differ: off %v, on %v", off, on)
+	}
+	if want := "deny breaks-passing-test "; on[2] != want {
+		t.Errorf("check 2: got %q, want %q", on[2], want)
+	}
+	if !runs(onLast, "test_total") || !runs(onLast, "test_cap") {
+		t.Errorf("check 2 with R asked %s: test_total and test_cap must run", names(onLast))
+	}
+	if runs(onLast, "test_other") {
+		t.Errorf("check 2 with R asked %s: test_other shows the last green's map was the choice", names(onLast))
+	}
+	if !runs(offLast, "test_other") {
+		t.Errorf("check 2 without R asked %s: test_other runs against the last green", names(offLast))
+	}
+	if offProven != 0 || onProven != 1 {
+		t.Errorf("proven maps after check 1: %d without R, %d with; want 0 and 1", offProven, onProven)
+	}
+}
+
+const (
+	undoCalc = "add() {\n\techo $(($1 + $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\n"
+	undoTest = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\n"
+	// check 1, denied (untested-change): a new file with a new function.
+	undoExtra = "twice() {\n\techo $(($1 * 2))\n}\n"
+	// check 2: another edit, without the new file.
+	undoMul = "add() {\n\techo $(($1 + $2))\n}\nmul() {\n\techo $(($2 * $1))\n}\n"
+)
+
+// undo is a denied Write of a new file, then another edit that does not
+// contain it. It returns each check's verdict, the units check 2's coverage
+// run was asked for, and the proven maps after check 1; root is left at
+// check 2's tree.
+func undo(t *testing.T, mode string) (verdicts []string, last []lang.Unit, proven []covcache.Cache, root string) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("TODD_SPIKE_R", mode)
+	root = fixture.Committed(t, map[string]string{"calc.toy": undoCalc, "calc_test.toy": undoTest})
+	var asked [][]lang.Unit
+	l := asking{asked: &asked}
+	got := Check(git.Adapter{}, l, runner.LoadConfig(), root, "extra.toy", undoExtra)
+	verdicts = append(verdicts, got.Verdict+" "+got.Cause+" "+got.After)
+	proven = covcache.Proven(root)
+	asked = nil
+	got = Check(git.Adapter{}, l, runner.LoadConfig(), root, "calc.toy", undoMul)
+	verdicts = append(verdicts, got.Verdict+" "+got.Cause+" "+got.After)
+	if len(asked) == 0 {
+		t.Fatalf("mode %q: check 2 made no coverage run", mode)
+	}
+	fixture.WriteFiles(t, root, map[string]string{"calc.toy": undoMul})
+	return verdicts, asked[len(asked)-1], proven, root
+}
+
+// A denied Write of a new file, then another edit without it (#1633 spike,
+// test ii): the denied tree was never written, so check 2's tree differs
+// from the proven map's by the undo of edit 1 and by edit 2. The tests
+// either side affects run: read against the proven map of the denied tree,
+// the package runs whole (a file of it is gone), so test_add and test_mul
+// both run; the last green's map asks for less (test_mul) and is
+// the choice. The verdicts are those of the last green's choice.
+func TestSpike1633UndoAndApply(t *testing.T) {
+	off, offLast, _, _ := undo(t, "off")
+	on, onLast, proven, root := undo(t, "")
+	t.Logf("off: %v, check 2 asked %s", off, names(offLast))
+	t.Logf("on:  %v, check 2 asked %s, %d proven", on, names(onLast), len(proven))
+
+	if !slices.Equal(off, on) {
+		t.Errorf("verdicts differ: off %v, on %v", off, on)
+	}
+	if want := "deny untested-change "; on[0] != want {
+		t.Errorf("check 1: got %q, want %q", on[0], want)
+	}
+	if want := "allow refactor green"; on[1] != want {
+		t.Errorf("check 2: got %q, want %q", on[1], want)
+	}
+	if !runs(onLast, "test_mul") {
+		t.Errorf("check 2 with R asked %s: test_mul must run", names(onLast))
+	}
+	if len(proven) != 1 {
+		t.Fatalf("the denied check left %d proven maps, want 1", len(proven))
+	}
+	// The denied tree's map, read for check 2's tree: both sides.
+	l, c := toy.Toy{}, runner.LoadConfig()
+	now, err := covcache.Scan(git.Adapter{}, root, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now.Toolchain = runner.MapToolchain(l, c, root)
+	if _, ok := proven[0].Tree.Files["extra.toy"]; !ok || proven[0].Deps == nil {
+		t.Errorf("the proven map is not of the denied tree with its deps: files %v, deps %v", proven[0].Tree.Files, proven[0].Deps)
+	}
+	deps := func() (test, build map[string][]string) { d, _ := l.ParseDeps(nil); return d, d }
+	units := covcache.AffectedWith(proven[0], now, root, runner.Standing(git.Adapter{}, l, c, root, nil), runner.Conversions(git.Adapter{}, l, c, root, nil), deps)
+	t.Logf("against the proven map: %s", names(units))
+	if !runs(units, "test_add") || !runs(units, "test_mul") {
+		t.Errorf("against the proven map of the denied tree: %s; test_add (undo) and test_mul (edit) are affected", names(units))
+	}
+}
+
+// failingAfter is toy whose coverage runs fail after the first ok ones.
+type failingAfter struct {
+	toy.Toy
+	maps *int
+	ok   int
+}
+
+func (k failingAfter) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
+	if *k.maps++; *k.maps > k.ok {
+		return &lang.Analysis{Argv: []string{"false"}}
+	}
+	return k.Toy.Units(limit, only)
+}
+
+// A check whose coverage run was incomplete leaves no proven map (#1633
+// spike, test iii): a run that fails (todd's error) and a build that fails.
+// The same edit with a complete run leaves one.
+func TestSpike1633IncompleteRunProvesNothing(t *testing.T) {
+	calc := "add() {\n\techo $(($1 + $2))\n}\n"
+	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
+	edit := "add() {\n\techo $(($2 + $1))\n}\n"
+	for _, k := range []struct {
+		name    string
+		l       func(maps *int) lang.Language
+		content string
+		want    string
+		proven  int
+	}{
+		{"complete", func(maps *int) lang.Language { return failingAfter{maps: maps, ok: 99} }, edit, "allow refactor", 1},
+		{"run fails", func(maps *int) lang.Language { return failingAfter{maps: maps, ok: 1} }, edit, "deny todd-error", 0},
+		{"build fails", func(maps *int) lang.Language { return failingAfter{maps: maps, ok: 99} }, "add() {\n\techo $((\n", "allow amber", 0},
+	} {
+	  for _, mode := range []string{"", "r3"} { // r3 with the gate at 0: the fixture has one unit
+		t.Run(k.name+"/mode="+mode, func(t *testing.T) {
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("TODD_TEST_TIMEOUT", "60s")
+			t.Setenv("TODD_SPIKE_R", mode)
+			t.Setenv("TODD_SPIKE_N", "0")
+			root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": test})
+			var maps int
+
+			got := Check(git.Adapter{}, k.l(&maps), runner.LoadConfig(), root, "calc.toy", k.content)
+
+			t.Logf("got %s %q after %q (%s), %d map runs", got.Verdict, got.Cause, got.After, got.Reason, maps)
+			if k.want != "" && got.Verdict+" "+got.Cause != k.want {
+				t.Errorf("got %s %q (%s), want %s", got.Verdict, got.Cause, got.Reason, k.want)
+			}
+			if n := len(covcache.Proven(root)); n != k.proven {
+				t.Errorf("%d proven maps, want %d", n, k.proven)
+			}
+		})
+	  }
+	}
+}
+
+// R2 (#1633 spike): with the map refresh reading the proven map too, the
+// verdicts are still those of the last green's choice, and check 2 of
+// Q96's counter-example still runs test_total and test_cap.
+func TestSpike1633RefreshFromProven(t *testing.T) {
+	off, _, _ := q96(t, "off")
+	on, onLast, onProven := q96(t, "r2")
+	t.Logf("q96 r2: %v, check 2 asked %s, %d proven", on, names(onLast), onProven)
+	if !slices.Equal(off, on) {
+		t.Errorf("q96 verdicts differ: off %v, r2 %v", off, on)
+	}
+	if !runs(onLast, "test_total") || !runs(onLast, "test_cap") {
+		t.Errorf("q96 check 2 with R2 asked %s: test_total and test_cap must run", names(onLast))
+	}
+	offU, _, _, _ := undo(t, "off")
+	onU, onULast, _, _ := undo(t, "r2")
+	t.Logf("undo r2: %v, check 2 asked %s", onU, names(onULast))
+	if !slices.Equal(offU, onU) {
+		t.Errorf("undo verdicts differ: off %v, r2 %v", offU, onU)
+	}
+	if !runs(onULast, "test_mul") {
+		t.Errorf("undo check 2 with R2 asked %s: test_mul must run", names(onULast))
+	}
+}
+
+// r3 (#1633 spike): the gate. With the threshold at 0 every choice that
+// runs a unit reads the proven maps: the verdicts are those of the last
+// green's choice, check 2 of Q96's counter-example runs test_total and
+// test_cap and not test_other (the proven map was the choice). With the
+// threshold above the fixture's units the gate stays closed: the choice is
+// the last green's, as without R, and a proven map is saved all the same;
+// with r3s a closed gate saves none.
+func TestSpike1633Gate(t *testing.T) {
+	off, offLast, _ := q96(t, "off")
+	t.Setenv("TODD_SPIKE_N", "0")
+	for _, mode := range []string{"r3", "r3s"} {
+		on, onLast, onProven := q96(t, mode)
+		t.Logf("q96 %s N=0: %v, check 2 asked %s, %d proven", mode, on, names(onLast), onProven)
+		if !slices.Equal(off, on) {
+			t.Errorf("q96 %s verdicts differ: off %v, on %v", mode, off, on)
+		}
+		if !runs(onLast, "test_total") || !runs(onLast, "test_cap") {
+			t.Errorf("q96 %s check 2 asked %s: test_total and test_cap must run", mode, names(onLast))
+		}
+		if runs(onLast, "test_other") || onProven != 1 {
+			t.Errorf("q96 %s check 2 asked %s with %d proven maps: the gate did not open", mode, names(onLast), onProven)
+		}
+		offU, _, _, _ := undo(t, "off")
+		onU, onULast, _, _ := undo(t, mode)
+		t.Logf("undo %s N=0: %v, check 2 asked %s", mode, onU, names(onULast))
+		if !slices.Equal(offU, onU) {
+			t.Errorf("undo %s verdicts differ: off %v, on %v", mode, offU, onU)
+		}
+		if !runs(onULast, "test_mul") {
+			t.Errorf("undo %s check 2 asked %s: test_mul must run", mode, names(onULast))
+		}
+	}
+	t.Setenv("TODD_SPIKE_N", "50")
+	for mode, proven := range map[string]int{"r3": 1, "r3s": 0} {
+		on, onLast, onProven := q96(t, mode)
+		t.Logf("q96 %s N=50: %v, check 2 asked %s, %d proven", mode, on, names(onLast), onProven)
+		if !slices.Equal(off, on) {
+			t.Errorf("q96 %s closed verdicts differ: off %v, on %v", mode, off, on)
+		}
+		if names(onLast) != names(offLast) {
+			t.Errorf("q96 %s closed: check 2 asked %s, without R %s", mode, names(onLast), names(offLast))
+		}
+		if onProven != proven {
+			t.Errorf("q96 %s closed: %d proven maps, want %d", mode, onProven, proven)
+		}
+	}
+}

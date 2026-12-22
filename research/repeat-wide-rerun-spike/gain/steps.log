@@ -1,0 +1,36 @@
+c0	mode=	exit=0	secs=1016	metrics_from=1	deny refactor-breaks-tests after=
+c1	mode=	exit=0	secs=642	metrics_from=15582	deny untested-change after=
+== mode r
+c2-r	mode=	exit=0	secs=446	metrics_from=31155	deny untested-change after=
+c3-r	mode=	exit=0	secs=24	metrics_from=39912	allow amber after=amber/compile-error
+c4-r	mode=	exit=0	secs=48	metrics_from=39918	allow amber after=red
+c5-r	mode=	exit=0	secs=68	metrics_from=39936	allow red after=green
+c6-r	mode=	exit=0	secs=50	metrics_from=39956	deny refactor-breaks-tests after=
+== mode off
+c2-off	mode=off	exit=0	secs=617	metrics_from=39970	deny untested-change after=
+c3-off	mode=off	exit=0	secs=9	metrics_from=55541	allow amber after=amber/compile-error
+c4-off	mode=off	exit=0	secs=623	metrics_from=55547	allow amber after=red
+c5-off	mode=off	exit=0	secs=654	metrics_from=71126	allow red after=green
+c6-off	mode=off	exit=0	secs=44	metrics_from=86707	deny refactor-breaks-tests after=
+== mode r2
+c2-r2	mode=r2	exit=0	secs=63	metrics_from=86718	deny untested-change after=
+c3-r2	mode=r2	exit=0	secs=9	metrics_from=86729	allow amber after=amber/compile-error
+c4-r2	mode=r2	exit=0	secs=57	metrics_from=86735	allow amber after=red
+c5-r2	mode=r2	exit=0	secs=93	metrics_from=86754	allow red after=green
+c6-r2	mode=r2	exit=0	secs=58	metrics_from=86778	deny refactor-breaks-tests after=
+== mode r3 (N=50)
+c2-r3	mode=r3	exit=0	secs=51	metrics_from=86793	deny untested-change after=
+c3-r3	mode=r3	exit=0	secs=9	metrics_from=86802	allow amber after=amber/compile-error
+c4-r3	mode=r3	exit=0	secs=49	metrics_from=86808	allow amber after=red
+c5-r3	mode=r3	exit=0	secs=72	metrics_from=86827	allow red after=green
+c6-r3	mode=r3	exit=0	secs=46	metrics_from=86848	deny refactor-breaks-tests after=
+== narrow checks from the snapshot after c5
+n1-off	mode=off	exit=0	secs=45	metrics_from=86863	deny refactor-breaks-tests after=
+n1-r3	mode=r3	exit=0	secs=49	metrics_from=86874	deny refactor-breaks-tests after=
+n1-r3s	mode=r3s	exit=0	secs=50	metrics_from=86889	deny refactor-breaks-tests after=
+n2-off	mode=off	exit=0	secs=44	metrics_from=86902	deny refactor-breaks-tests after=
+n2-r3	mode=r3	exit=0	secs=46	metrics_from=86913	deny refactor-breaks-tests after=
+n2-r3s	mode=r3s	exit=0	secs=48	metrics_from=86928	deny refactor-breaks-tests after=
+n3-off	mode=off	exit=0	secs=46	metrics_from=86941	deny refactor-breaks-tests after=
+n3-r3	mode=r3	exit=0	secs=47	metrics_from=86952	deny refactor-breaks-tests after=
+n3-r3s	mode=r3s	exit=0	secs=45	metrics_from=86967	deny refactor-breaks-tests after=

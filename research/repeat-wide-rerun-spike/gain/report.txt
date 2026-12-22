@@ -1,0 +1,320 @@
+c0: deny refactor-breaks-tests after= | secs=1016
+   check ms=1015907 verdict=deny cause=refactor-breaks-tests
+   map   ms=975017 cached=full units=3959 total=3959 {'timed_out': False}
+   map   ms=5791 cached=stale units=1 total=3959 {'timed_out': False, 'by_func': 1}
+   choice ms=3206 last_green_ms=3206 read_ms=0 list_ms=-1 picked=last-green last_green=1 proven=None asked=1 all=False
+   proven msg=spike proven saved=True ms=1475 units=3959 ran=1
+   tool runs: n=7 sum_ms=993963
+      965894 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+       25612 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1343 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         437 ms exit=0 go list -e -deps -test -json ./...
+         433 ms exit=0 go list -e -deps -test -json ./...
+c1: deny untested-change after= | secs=642
+   check ms=642001 verdict=deny cause=untested-change
+   map   ms=600213 cached=stale units=2560 total=3959 {'timed_out': False, 'by_dir': 1710}
+   choice ms=5536 last_green_ms=3717 read_ms=766 list_ms=427 picked=last-green last_green=2560 proven=[2560] asked=16 all=False
+   proven msg=spike proven saved=True ms=351 units=3959 ran=2560
+   tool runs: n=5 sum_ms=614417
+      592021 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+       21545 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+         427 ms exit=0 go list -e -deps -test -json ./...
+         415 ms exit=0 go list -e -deps -test -json ./...
+           9 ms exit=0 sh -c go version && go env -json -changed
+c2-r: deny untested-change after= | secs=446
+   check ms=446051 verdict=deny cause=untested-change
+   map   ms=402450 cached=stale units=1710 total=3959 {'timed_out': False, 'by_dir': 1710}
+   choice ms=7598 last_green_ms=3702 read_ms=1525 list_ms=407 picked=proven last_green=2560 proven=[0, 2560] asked=0 all=False
+   proven msg=spike proven saved=True ms=427 units=3959 ran=1710
+   tool runs: n=5 sum_ms=417302
+      395254 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+       21213 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+         418 ms exit=0 go list -e -deps -test -json ./...
+         407 ms exit=0 go list -e -deps -test -json ./...
+          10 ms exit=0 sh -c go version && go env -json -changed
+c3-r: allow amber after=amber/compile-error | secs=24
+   check ms=23910 verdict=allow cause=amber
+   tool runs: n=3 sum_ms=21757
+       21341 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+         407 ms exit=0 go list -e -deps -test -json ./...
+           9 ms exit=0 sh -c go version && go env -json -changed
+c4-r: allow amber after=red | secs=48
+   check ms=47800 verdict=allow cause=amber
+   map   ms=5669 cached=stale units=1 total=3960 {'timed_out': False, 'by_test': 1}
+   choice ms=9181 last_green_ms=3757 read_ms=2351 list_ms=433 picked=proven last_green=2560 proven=[1, 1, 2560] asked=1 all=False
+   proven msg=spike proven saved=True ms=983 units=3960 ran=1
+   tool runs: n=6 sum_ms=27991
+       20624 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        5435 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        1348 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         433 ms exit=0 go list -e -deps -test -json ./...
+         142 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+c5-r: allow red after=green | secs=68
+   check ms=67829 verdict=allow cause=red
+   map   ms=5655 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=9055 last_green_ms=3767 read_ms=2381 list_ms=443 picked=proven last_green=2560 proven=[1, 1, 1] asked=2 all=False
+   proven msg=spike proven saved=True ms=981 units=3960 ran=1
+   tool runs: n=8 sum_ms=27355
+       21729 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        2451 ms exit=0 go run ./.todd-passone/main.go ./.todd-passone/plan.go ./.todd-passone/onebuild.go ./.todd-passone/typecheck.g
+        1314 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         620 ms exit=0 sh -c set -e export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe
+         443 ms exit=0 go list -e -deps -test -json ./...
+c6-r: deny refactor-breaks-tests after= | secs=50
+   check ms=50483 verdict=deny cause=refactor-breaks-tests
+   map   ms=5545 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=8474 last_green_ms=3156 read_ms=2310 list_ms=-1 picked=last-green last_green=1 proven=[1, 1, 1] asked=1 all=False
+   proven msg=spike proven saved=True ms=1387 units=3960 ran=1
+   tool runs: n=6 sum_ms=28721
+       21092 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        5716 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1257 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         402 ms exit=0 go list -e -deps -test -json ./...
+         245 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+c2-off: deny untested-change after= | secs=617
+   check ms=617085 verdict=deny cause=untested-change
+   map   ms=578586 cached=stale units=2560 total=3959 {'timed_out': False, 'by_dir': 1710}
+   tool runs: n=5 sum_ms=590918
+      570024 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+       20046 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+         437 ms exit=0 go list -e -deps -test -json ./...
+         401 ms exit=0 go list -e -deps -test -json ./...
+          10 ms exit=0 sh -c go version && go env -json -changed
+c3-off: allow amber after=amber/compile-error | secs=9
+   check ms=8939 verdict=allow cause=amber
+   tool runs: n=3 sum_ms=6771
+        6395 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+         367 ms exit=0 go list -e -deps -test -json ./...
+           9 ms exit=0 sh -c go version && go env -json -changed
+c4-off: allow amber after=red | secs=623
+   check ms=623157 verdict=allow cause=amber
+   map   ms=585307 cached=stale units=2561 total=3960 {'timed_out': False, 'by_test': 1}
+   tool runs: n=6 sum_ms=604869
+      576158 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+       21459 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        6621 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+         455 ms exit=0 go list -e -deps -test -json ./...
+         167 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+c5-off: allow red after=green | secs=654
+   check ms=653927 verdict=allow cause=red
+   map   ms=597370 cached=stale units=2561 total=3960 {'timed_out': False, 'by_func': 1}
+   tool runs: n=8 sum_ms=614413
+      587789 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+       22271 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        2330 ms exit=0 go run ./.todd-passone/main.go ./.todd-passone/plan.go ./.todd-passone/onebuild.go ./.todd-passone/typecheck.g
+         848 ms exit=0 sh -c set -e export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe
+         429 ms exit=0 go list -e -deps -test -json ./...
+c6-off: deny refactor-breaks-tests after= | secs=44
+   check ms=43858 verdict=deny cause=refactor-breaks-tests
+   map   ms=5740 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   tool runs: n=5 sum_ms=27759
+       19832 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6333 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1326 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         255 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+          13 ms exit=0 sh -c go version && go env -json -changed
+c2-r2: deny untested-change after= | secs=63
+   check ms=63366 verdict=deny cause=untested-change
+   choice ms=7454 last_green_ms=3759 read_ms=1609 list_ms=441 picked=proven last_green=2560 proven=[0, 2560] asked=0 all=False
+   proven msg=spike proven saved=True ms=970 units=3959 ran=0
+   proven msg=spike refresh ms=4604 picked=nearest nearest=0 proven=[0, 1]
+   proven msg=spike refresh ms=4627 picked=proven nearest=1710 proven=[0, 1710]
+   proven msg=spike refresh ms=6292 picked=nearest nearest=0 proven=[0, 0, 1710]
+   tool runs: n=4 sum_ms=21253
+       20415 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+         441 ms exit=0 go list -e -deps -test -json ./...
+         389 ms exit=0 go list -e -deps -test -json ./...
+           8 ms exit=0 sh -c go version && go env -json -changed
+c3-r2: allow amber after=amber/compile-error | secs=9
+   check ms=8831 verdict=allow cause=amber
+   tool runs: n=3 sum_ms=6577
+        6197 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+         371 ms exit=0 go list -e -deps -test -json ./...
+           9 ms exit=0 sh -c go version && go env -json -changed
+c4-r2: allow amber after=red | secs=57
+   check ms=56718 verdict=allow cause=amber
+   map   ms=12065 cached=stale units=1 total=3960 {'timed_out': False, 'by_test': 1}
+   choice ms=9377 last_green_ms=3738 read_ms=2363 list_ms=426 picked=proven last_green=2560 proven=[1, 1, 2560] asked=1 all=False
+   proven msg=spike proven saved=True ms=1059 units=3960 ran=1
+   proven msg=spike refresh ms=6371 picked=nearest nearest=1 proven=[1, 1, 1711]
+   tool runs: n=6 sum_ms=29988
+       21654 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestSpike1633|TestManifest)$ ./...
+        6406 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        1336 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         426 ms exit=0 go list -e -deps -test -json ./...
+         154 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+c5-r2: allow red after=green | secs=93
+   check ms=92548 verdict=allow cause=red
+   map   ms=12059 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=9112 last_green_ms=3799 read_ms=2367 list_ms=421 picked=proven last_green=2560 proven=[1, 1, 1] asked=2 all=False
+   proven msg=spike proven saved=True ms=979 units=3960 ran=1
+   proven msg=spike refresh ms=6339 picked=nearest nearest=1 proven=[1, 1, 1]
+   proven msg=spike refresh ms=6504 picked=nearest nearest=0 proven=[0, 1, 1]
+   proven msg=spike refresh ms=6498 picked=nearest nearest=0 proven=[0, 1, 1]
+   proven msg=spike refresh ms=6175 picked=nearest nearest=0 proven=[0, 1, 1]
+   tool runs: n=8 sum_ms=26698
+       21038 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestSpike1633|TestManifest)$ ./...
+        2529 ms exit=0 go run ./.todd-passone/main.go ./.todd-passone/plan.go ./.todd-passone/onebuild.go ./.todd-passone/typecheck.g
+        1289 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         634 ms exit=0 sh -c set -e export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe
+         421 ms exit=0 go list -e -deps -test -json ./...
+c6-r2: deny refactor-breaks-tests after= | secs=58
+   check ms=57878 verdict=deny cause=refactor-breaks-tests
+   map   ms=12105 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=8711 last_green_ms=3249 read_ms=2412 list_ms=-1 picked=last-green last_green=1 proven=[1, 1, 1] asked=1 all=False
+   proven msg=spike proven saved=True ms=1480 units=3960 ran=1
+   proven msg=spike refresh ms=6498 picked=nearest nearest=1 proven=[1, 1, 1]
+   tool runs: n=6 sum_ms=29181
+       21182 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        5939 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1359 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         442 ms exit=0 go list -e -deps -test -json ./...
+         250 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+c2-r3: deny untested-change after= | secs=51
+   check ms=51300 verdict=deny cause=untested-change
+   choice ms=7774 last_green_ms=3871 read_ms=1762 list_ms=470 picked=proven gate=open last_green=2560 proven=[0, 2560] asked=0 all=False
+   proven msg=spike proven saved=True ms=977 list_ms=0 write_ms=206 units=3959 ran=0
+   proven msg=spike refresh ms=2097 picked=proven gate=open nearest=1710 proven=[0, 1710]
+   tool runs: n=4 sum_ms=20818
+       19669 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+         649 ms exit=0 go list -e -deps -test -json ./...
+         470 ms exit=0 go list -e -deps -test -json ./...
+          30 ms exit=0 sh -c go version && go env -json -changed
+c3-r3: allow amber after=amber/compile-error | secs=9
+   check ms=8776 verdict=allow cause=amber
+   tool runs: n=3 sum_ms=6527
+        6077 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+         440 ms exit=0 go list -e -deps -test -json ./...
+          10 ms exit=0 sh -c go version && go env -json -changed
+c4-r3: allow amber after=red | secs=49
+   check ms=49090 verdict=allow cause=amber
+   map   ms=5869 cached=stale units=1 total=3960 {'timed_out': False, 'by_test': 1}
+   choice ms=9424 last_green_ms=3854 read_ms=2464 list_ms=404 picked=proven gate=open last_green=2560 proven=[1, 1, 2560] asked=1 all=False
+   proven msg=spike proven saved=True ms=1011 list_ms=0 write_ms=238 units=3960 ran=1
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=6 sum_ms=28742
+       20491 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        6170 ms exit=1 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        1493 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         404 ms exit=0 go list -e -deps -test -json ./...
+         175 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+c5-r3: allow red after=green | secs=72
+   check ms=71630 verdict=allow cause=red
+   map   ms=6404 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=13090 last_green_ms=5552 read_ms=3545 list_ms=1151 picked=proven gate=open last_green=2560 proven=[1, 1, 1] asked=2 all=False
+   proven msg=spike proven saved=True ms=997 list_ms=0 write_ms=235 units=3960 ran=1
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=8 sum_ms=26151
+       18996 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^(TestManifest|TestSpike1633)$ ./...
+        2682 ms exit=0 go run ./.todd-passone/main.go ./.todd-passone/plan.go ./.todd-passone/onebuild.go ./.todd-passone/typecheck.g
+        1394 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+        1150 ms exit=0 go list -e -deps -test -json ./...
+        1079 ms exit=0 sh -c set -e export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe
+c6-r3: deny refactor-breaks-tests after= | secs=46
+   check ms=45888 verdict=deny cause=refactor-breaks-tests
+   map   ms=5814 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=3286 last_green_ms=3286 read_ms=0 list_ms=-1 picked=last-green gate=closed last_green=1 asked=1 all=False
+   proven msg=spike proven saved=True ms=1428 list_ms=419 write_ms=254 units=3960 ran=1
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=6 sum_ms=28914
+       20492 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6350 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1382 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         419 ms exit=0 go list -e -deps -test -json ./...
+         261 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+n1-off: deny refactor-breaks-tests after= | secs=45
+   check ms=45097 verdict=deny cause=refactor-breaks-tests
+   map   ms=5802 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   tool runs: n=5 sum_ms=29083
+       21238 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6165 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1382 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         289 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+           9 ms exit=0 sh -c go version && go env -json -changed
+n1-r3: deny refactor-breaks-tests after= | secs=49
+   check ms=48983 verdict=deny cause=refactor-breaks-tests
+   map   ms=7031 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=3905 last_green_ms=3905 read_ms=0 list_ms=-1 picked=last-green gate=closed last_green=1 asked=1 all=False
+   proven msg=spike proven saved=True ms=1811 list_ms=530 write_ms=313 units=3960 ran=1
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=6 sum_ms=28757
+       19716 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6528 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1703 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         530 ms exit=0 go list -e -deps -test -json ./...
+         271 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+n1-r3s: deny refactor-breaks-tests after= | secs=50
+   check ms=49640 verdict=deny cause=refactor-breaks-tests
+   map   ms=5998 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=3285 last_green_ms=3285 read_ms=0 list_ms=-1 picked=last-green gate=closed last_green=1 asked=1 all=False
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=5 sum_ms=31675
+       21257 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        8753 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1383 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         267 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+          15 ms exit=0 sh -c go version && go env -json -changed
+n2-off: deny refactor-breaks-tests after= | secs=44
+   check ms=44119 verdict=deny cause=refactor-breaks-tests
+   map   ms=5871 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   tool runs: n=5 sum_ms=27500
+       20269 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        5609 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1326 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         287 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+           9 ms exit=0 sh -c go version && go env -json -changed
+n2-r3: deny refactor-breaks-tests after= | secs=46
+   check ms=46001 verdict=deny cause=refactor-breaks-tests
+   map   ms=5731 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=3424 last_green_ms=3424 read_ms=0 list_ms=-1 picked=last-green gate=closed last_green=1 asked=1 all=False
+   proven msg=spike proven saved=True ms=1448 list_ms=433 write_ms=250 units=3960 ran=1
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=6 sum_ms=28921
+       20736 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6119 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1369 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         433 ms exit=0 go list -e -deps -test -json ./...
+         255 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+n2-r3s: deny refactor-breaks-tests after= | secs=48
+   check ms=47761 verdict=deny cause=refactor-breaks-tests
+   map   ms=6557 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=3791 last_green_ms=3791 read_ms=0 list_ms=-1 picked=last-green gate=closed last_green=1 asked=1 all=False
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=5 sum_ms=30039
+       21827 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6441 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1479 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         282 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+          10 ms exit=0 sh -c go version && go env -json -changed
+n3-off: deny refactor-breaks-tests after= | secs=46
+   check ms=46533 verdict=deny cause=refactor-breaks-tests
+   map   ms=5782 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   tool runs: n=5 sum_ms=29118
+       19963 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        7542 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1327 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         271 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+          15 ms exit=0 sh -c go version && go env -json -changed
+n3-r3: deny refactor-breaks-tests after= | secs=47
+   check ms=46710 verdict=deny cause=refactor-breaks-tests
+   map   ms=5869 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=3227 last_green_ms=3227 read_ms=0 list_ms=-1 picked=last-green gate=closed last_green=1 asked=1 all=False
+   proven msg=spike proven saved=True ms=1440 list_ms=425 write_ms=259 units=3960 ran=1
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=6 sum_ms=29473
+       21100 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6319 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1385 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         425 ms exit=0 go list -e -deps -test -json ./...
+         235 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+n3-r3s: deny refactor-breaks-tests after= | secs=45
+   check ms=44261 verdict=deny cause=refactor-breaks-tests
+   map   ms=5766 cached=stale units=1 total=3960 {'timed_out': False, 'by_func': 1}
+   choice ms=3257 last_green_ms=3257 read_ms=0 list_ms=-1 picked=last-green gate=closed last_green=1 asked=1 all=False
+   proven msg=spike refresh ms=0 picked=nearest gate=closed nearest=1
+   tool runs: n=5 sum_ms=27701
+       19717 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        6316 ms exit=0 go test -json -trimpath -count=1 -timeout 25m0s -run ^()$ ./...
+        1368 ms exit=0 sh -c GOFLAGS="-trimpath $GOFLAGS" exec "$@" sh go run ./.todd-units/main.go 25m0s
+         291 ms exit=123 sh -c d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; while 
+           9 ms exit=0 sh -c go version && go env -json -changed

@@ -1,0 +1,122 @@
+package runner
+
+import (
+	"math"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/vcs"
+)
+
+// SPIKE #1633 ("R2"), only with r2 in TODD_SPIKE_R: the map refresh reads
+// the proven map with the fewest stale units instead of the nearest kept
+// map, if it has fewer. A proven map is a map of its own tree too.
+func spikeBase(v vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, nearest covcache.Cache, now covcache.Tree) covcache.Cache {
+	if !strings.Contains(os.Getenv("TODD_SPIKE_R"), "r2") {
+		return nearest
+	}
+	start := time.Now()
+	standing, conversions := Standing(v, l, c, root, files), Conversions(v, l, c, root, files)
+	count := func(k covcache.Cache) int {
+		if len(k.Map.Units) == 0 {
+			return math.MaxInt
+		}
+		stale, _, every := covcache.StaleWith(k, now, shadow, standing, conversions)
+		if every {
+			return math.MaxInt
+		}
+		n := 0
+		hit := make([]bool, len(stale))
+		for _, u := range k.Map.Units {
+			runs := false
+			for i, a := range stale {
+				if a.Package == u.Package && (a.Test == "" || a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/")) {
+					runs, hit[i] = true, true
+				}
+			}
+			if runs {
+				n++
+			}
+		}
+		for _, h := range hit {
+			if !h {
+				n++
+			}
+		}
+		return n
+	}
+	best, n := nearest, count(nearest)
+	first, picked := n, "nearest"
+	var weights []int
+	for _, p := range covcache.Proven(root) {
+		w := count(p)
+		weights = append(weights, w)
+		if w < n {
+			best, n, picked = p, w, "proven"
+		}
+	}
+	c.LogLine("spike refresh", "ms", time.Since(start).Milliseconds(), "picked", picked, "nearest", first, "proven", weights)
+	return best
+}
+
+// staleCount is how many units of k's map its stale entries run: a whole
+// package counts each of its units, an entry the map has no unit of counts
+// one; every unit (or no map) is the most.
+func staleCount(k covcache.Cache, stale []lang.Unit, every bool) int {
+	if every || len(k.Map.Units) == 0 {
+		return math.MaxInt
+	}
+	n := 0
+	hit := make([]bool, len(stale))
+	for _, u := range k.Map.Units {
+		runs := false
+		for i, a := range stale {
+			if a.Package == u.Package && (a.Test == "" || a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/")) {
+				runs, hit[i] = true, true
+			}
+		}
+		if runs {
+			n++
+		}
+	}
+	for _, h := range hit {
+		if !h {
+			n++
+		}
+	}
+	return n
+}
+
+// spikeGate is the refresh of variant r3 (r3 in TODD_SPIKE_R): what
+// CoverageRun found stale against the nearest kept map stays, unless it
+// runs more units than the threshold and a proven map has fewer stale
+// units; then that map is the refresh's. Below the threshold no proven map
+// is read and nothing else runs: the count is of values CoverageRun has.
+func spikeGate(c Config, root, shadow string, nearest covcache.Cache, now covcache.Tree, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), stale []lang.Unit, by map[string]int, every bool) (covcache.Cache, []lang.Unit, map[string]int, bool) {
+	if !strings.Contains(os.Getenv("TODD_SPIKE_R"), "r3") {
+		return nearest, stale, by, every
+	}
+	start := time.Now()
+	n := staleCount(nearest, stale, every)
+	if n <= covcache.SpikeThreshold() {
+		if n > 0 { // nothing stale: no row, as no run
+			c.LogLine("spike refresh", "ms", time.Since(start).Milliseconds(), "picked", "nearest", "gate", "closed", "nearest", n)
+		}
+		return nearest, stale, by, every
+	}
+	first, picked := n, "nearest"
+	var weights []int
+	for _, p := range covcache.Proven(root) {
+		s, b, e := covcache.StaleWith(p, now, shadow, standing, conversions)
+		w := staleCount(p, s, e)
+		weights = append(weights, w)
+		if w < n {
+			nearest, stale, by, every, n, picked = p, s, b, e, w, "proven"
+		}
+	}
+	c.LogLine("spike refresh", "ms", time.Since(start).Milliseconds(), "picked", picked, "gate", "open", "nearest", first, "proven", weights)
+	return nearest, stale, by, every
+}
