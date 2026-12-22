@@ -136,7 +136,9 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // report names as killed is caught and done; one that every report of its
 // runs names as survived is not caught, and done. A run that fails, or a
 // mutant a report does not name, leaves it to its own run, as is a mutant
-// whose run the outcome store has (#1739). Core
+// whose run the outcome store has (#1739). A run cut off at
+// TODD_MUTATION_TIMEOUT settles the mutants its helper named before the cut,
+// and is never stored (#1732). Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
 // A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
@@ -773,6 +775,9 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
+	}
+	if cm, ok := mutator.(cutMutation); ok {
+		_ = os.Remove(filepath.Join(shadow, cm.CutFile())) // only this run's verdicts count (roborev 3001)
 	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
 	_, stderr, exit, timedOut, err := c.RunWithinStderr(shadow, c.MutationTimeout, argv)
