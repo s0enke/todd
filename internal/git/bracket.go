@@ -135,14 +135,21 @@ func (s Store) tree(id string) (tree, refs string, err error) {
 
 // copyIndex starts index from the agent's: its stat data saves hashing
 // every file again, and the files it tracks count though .gitignore lists
-// them.
+// them. The copy keeps the agent's index time (#1776): git reads an entry
+// that is not older than its index by content ("racy git"), and with the
+// copy's own later time it would trust the stat data of a same-size change
+// made in the second of the entry. The time is read before the content:
+// git replaces the index by a rename, and an older time with a newer
+// content only makes more entries racy.
 func (s Store) copyIndex(index string) error {
 	out, _ := s.plain("rev-parse", "--path-format=absolute", "--git-path", "index") // outside a repo, git add fails too
-	b, err := os.ReadFile(strings.TrimSpace(string(out)))
-	if err != nil {
+	agents := strings.TrimSpace(string(out))
+	info, statErr := os.Stat(agents)
+	b, err := os.ReadFile(agents)
+	if errors.Join(statErr, err) != nil {
 		return nil // a repo with no index yet: start empty
 	}
-	return os.WriteFile(index, b, os.ModePerm) // a temp file in the store; the umask trims the mode
+	return errors.Join(os.WriteFile(index, b, os.ModePerm), os.Chtimes(index, info.ModTime(), info.ModTime())) // a temp file in the store; the umask trims the mode
 }
 
 // git runs git in Root on index and the store's objects, which fall back
