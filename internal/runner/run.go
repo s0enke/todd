@@ -163,6 +163,7 @@ type OutcomeCache struct {
 	Lang        lang.Language
 	Root        string
 	once        sync.Once
+	mu          sync.Mutex // c for Lookups, which may come while a check past its deadline still runs (#1775)
 	c           *outcomes.Check
 	printed     sync.Once
 	fingerprint []byte // the toolchain fingerprint's stdout
@@ -176,9 +177,20 @@ func (oc *OutcomeCache) Start(vcs vcs.VCS, c Config) *outcomes.Check {
 	}
 	oc.once.Do(func() {
 		oc.fingerprinted(c)
-		oc.c = outcomes.StartWith(vcs, c.Cache, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, oc.fingerprint, oc.ran)
+		started := outcomes.StartWith(vcs, c.Cache, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, oc.fingerprint, oc.ran)
+		oc.mu.Lock()
+		oc.c = started
+		oc.mu.Unlock()
 	})
 	return oc.c
+}
+
+// Lookups is the count of the check's store lookups and their total time
+// (#1591): none before the cache starts.
+func (oc *OutcomeCache) Lookups() (int, time.Duration) {
+	oc.mu.Lock()
+	defer oc.mu.Unlock()
+	return oc.c.Lookups()
 }
 
 // Toolchain fingerprints the check's toolchain for the coverage map

@@ -25,6 +25,10 @@ import (
 // content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
 func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
+		if c.Outcomes != nil { // the check got as far as its outcome cache
+			lookups, took := c.Outcomes.Lookups()
+			c.LogLine("store lookups", "lookups", lookups, "ms", took.Milliseconds()) // the key's cost (#1591)
+		}
 		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
 	if l == nil {

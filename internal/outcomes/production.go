@@ -10,8 +10,8 @@ func (c *Check) Production(test func(path string) bool) *Check {
 	if c == nil {
 		return nil
 	}
-	p := *c
+	p := &Check{store: c.store, base: c.base, clock: c.clock, origin: c.counter()} // its own tree parts, c's lookups (#1591)
 	p.base.Tree = maps.Clone(c.base.Tree)
 	maps.DeleteFunc(p.base.Tree, func(path, _ string) bool { return test(path) })
-	return &p
+	return p
 }
