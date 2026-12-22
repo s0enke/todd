@@ -46,7 +46,7 @@ type Analysis struct {
 // run where coverage cannot see it (Q105): their lines are covered through
 // the lines standing for them too.
 type CoverageMap struct {
-	Units    []Unit
+	Units  []Unit
 	Unseen []string
 	// Packages is every package the map has units of, or the last run
 	// listed: package -> its dir, relative to the root (#821). Go's runs
@@ -328,12 +328,6 @@ type TestPackager interface {
 	WithTestPackages(dirs []string) Language
 	// TestPackages are the dirs WithTestPackages set (#1684): the test
 	// packages a check decided for the tree it judges.
-	TestPackages() []string
-}
-
-// TestPackaged is an adapter that gives back the dirs WithTestPackages set
-// (#1684): the test packages a check decided for the tree it judges.
-type TestPackaged interface {
 	TestPackages() []string
 }
 
