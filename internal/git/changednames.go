@@ -1,9 +1,6 @@
 package git
 
-import (
-	"os/exec"
-	"strings"
-)
+import "strings"
 
 // ChangedNames are the files git's diff against rev names (with diffOpts),
 // and the untracked ones it does not ignore, slash-separated and relative to
@@ -15,9 +12,7 @@ func ChangedNames(root, rev string, diffOpts ...string) (names []string, ok bool
 		append(append([]string{"diff", "--name-only", "-z"}, diffOpts...), rev),
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
-		git := exec.Command("git", args...)
-		git.Dir = root
-		if b, err := git.Output(); err == nil {
+		if b, err := command(root, args...).Output(); err == nil {
 			out = append(out, b...)
 		} else {
 			ok = false

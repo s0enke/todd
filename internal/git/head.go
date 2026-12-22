@@ -2,7 +2,6 @@ package git
 
 import (
 	"bytes"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -18,7 +17,7 @@ import (
 // gives the tree's listing, cat-file blob none, so the listing is not
 // HEAD's content (#1635).
 func AtHead(root, path string, content []byte) bool {
-	head, err := exec.Command("git", "-C", root, "cat-file", "blob", "HEAD:./"+filepath.ToSlash(path)).Output()
+	head, err := command(root, "cat-file", "blob", "HEAD:./"+filepath.ToSlash(path)).Output()
 	return err == nil && bytes.Equal(head, content)
 }
 
@@ -27,7 +26,7 @@ func AtHead(root, path string, content []byte) bool {
 // from HEAD, staged or not, or deleted since. A file new since HEAD is not
 // one; without a repo or a commit there are none.
 func OffHead(root string) []string {
-	out, _ := exec.Command("git", "-C", root, "diff", "--name-only", "--relative", "--no-renames", "--diff-filter=a", "-z", "HEAD", "--").Output()
+	out, _ := command(root, "diff", "--name-only", "--relative", "--no-renames", "--diff-filter=a", "-z", "HEAD", "--").Output()
 	var files []string
 	for f := range bytes.SplitSeq(out, []byte{0}) {
 		if len(f) > 0 {
@@ -51,8 +50,7 @@ func Blobs(root, rev string, names []string) map[string]string {
 			in.WriteString(rev + ":./" + n + "\n")
 		}
 	}
-	cmd := exec.Command("git", "cat-file", "--batch")
-	cmd.Dir = root
+	cmd := command(root, "cat-file", "--batch")
 	cmd.Stdin = strings.NewReader(in.String())
 	out, err := cmd.Output()
 	if err != nil {

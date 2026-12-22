@@ -37,11 +37,13 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var baseTree, after string
+	var baseTree, inBase string
+	var after []byte
 
 	err = s.WithBase(c.Before, func(base string) {
-		baseTree = strings.TrimSpace(fixture.GitRaw(t, dir, "rev-parse", base+"^{tree}"))
-		after = fixture.GitRaw(t, dir, "show", c.After+":a.go")
+		inBase = base
+		baseTree = Out(dir, "rev-parse", base+"^{tree}")
+		after, _ = Show(c.After, "a.go", dir)
 	})
 
 	if err != nil {
@@ -50,8 +52,11 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 	if baseTree != c.Before {
 		t.Errorf("base's tree %s, want the tree before %s", baseTree, c.Before)
 	}
-	if after != "package a\n// by bash\n" {
+	if string(after) != "package a\n// by bash\n" {
 		t.Errorf("a.go in the tree after: %q", after)
+	}
+	if got := Out(dir, "rev-parse", "--verify", "-q", inBase+"^{commit}"); got != "" {
+		t.Errorf("git in the repo reads base %s after f, want it not to", got)
 	}
 	if env, set := os.LookupEnv("GIT_ALTERNATE_OBJECT_DIRECTORIES"); env != wasEnv || set != wasSet {
 		t.Errorf("GIT_ALTERNATE_OBJECT_DIRECTORIES %q (set %v) after, want %q (set %v)", env, set, wasEnv, wasSet)

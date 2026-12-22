@@ -2,7 +2,6 @@ package git
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -47,10 +46,10 @@ func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 	}
 	go func() {
 		defer close(bDone)
-		_ = b.s.WithBase(b.before, func(string) {
+		_ = b.s.WithBase(b.before, func(base string) {
 			close(bIn)
 			<-aDone
-			bSaw = os.Getenv("GIT_ALTERNATE_OBJECT_DIRECTORIES")
+			bSaw = Out(b.s.Root, "rev-parse", base+"^{tree}")
 		})
 	}()
 	// Without one call after the other, b's f is in while a's runs.
@@ -61,7 +60,7 @@ func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 	close(release)
 	<-bDone
 
-	if want := filepath.Join(b.s.Dir, "objects"); bSaw != want {
-		t.Errorf("b's f saw GIT_ALTERNATE_OBJECT_DIRECTORIES %q after a's call ended, want %q", bSaw, want)
+	if bSaw != b.before {
+		t.Errorf("git in b's repo read base's tree as %q after a's call ended, want the tree before %s", bSaw, b.before)
 	}
 }

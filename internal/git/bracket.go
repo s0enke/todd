@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -101,29 +100,17 @@ func (s Store) File(tree, path string) ([]byte, error) {
 }
 
 // WithBase runs f with base, a commit of tree, that git in the repo can
-// read, as it can the store's other trees (#1469): the store's objects are
-// git's alternates (GIT_ALTERNATE_OBJECT_DIRECTORIES) while f runs, so the
-// repo's objects stay as they are. The env is the process's: f runs with
-// nothing else running git in it. withBase makes concurrent calls in one
-// process (the corpus's parallel scenarios) run one after the other; a hook
-// is one process per call.
+// read, as it can the store's other trees (#1469): while f runs, the
+// store's objects are the alternates of each git command of this package in
+// the repo and its worktrees, in the command's own env (#1571), so the
+// repo's objects stay as they are and git in another repo of the process
+// does not see them.
 func (s Store) WithBase(tree string, f func(base string)) error {
-	withBase.Lock()
-	defer withBase.Unlock()
 	out, err := s.git(s.storeIndex(), "-c", "user.name=todd", "-c", "user.email=todd@localhost", "commit-tree", "--no-gpg-sign", "-m", "before a Bash call", tree)
 	if err != nil {
 		return err
 	}
-	const alternates = "GIT_ALTERNATE_OBJECT_DIRECTORIES"
-	was, set := os.LookupEnv(alternates)
-	defer func() {
-		if set {
-			_ = os.Setenv(alternates, was)
-		} else {
-			_ = os.Unsetenv(alternates)
-		}
-	}()
-	_ = os.Setenv(alternates, filepath.Join(s.Dir, "objects")) // a valid name and value
+	defer showObjects(s.Root, filepath.Join(s.Dir, "objects"))()
 	f(strings.TrimSpace(string(out)))
 	return nil
 }
@@ -187,9 +174,6 @@ func (s Store) storeIndex() string {
 func (s Store) callFile(id string) string {
 	return filepath.Join(s.Dir, "call-"+hash(id))
 }
-
-// withBase serialises WithBase within a process.
-var withBase sync.Mutex
 
 // run is cmd's stdout, or an error with its stderr.
 func run(cmd *exec.Cmd) ([]byte, error) {
