@@ -10,7 +10,7 @@ import (
 )
 
 // decidedIDs is onlyIDs that gives back its marked dirs as the test
-// packages the check decided (lang.TestPackaged).
+// packages the check decided (lang.TestPackager).
 type decidedIDs struct{ onlyIDs }
 
 func (d decidedIDs) TestPackages() []string { return d.marked }
