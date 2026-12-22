@@ -101,23 +101,8 @@ func TestNotInACopy(t *testing.T) {
 			if !strings.Contains(problem, c.wantProblem) || (problem == "") != (c.wantProblem == "") {
 				t.Fatalf("problem %q, want one with %q", problem, c.wantProblem)
 			}
-			var line struct {
-				Event, Problem          string
-				Mutants                 int
-				CopyMs, BuildMs, TestMs *int64
-			}
-			if err := load(filepath.Join(root, ".todd-passone", "progress.jsonl"), &line); err != nil {
-				t.Fatal(err)
-			}
-			if line.Event != "tree" || line.Mutants != 2 || line.Problem != problem || line.CopyMs == nil || line.BuildMs == nil {
-				t.Errorf("progress %+v, want the tree's line for 2 mutants with the copy's and the build's ms and problem %q", line, problem)
-			} else if line.TestMs == nil {
-				if c.extra == "" {
-					t.Error("no testMs, though the copy built")
-				}
-			} else if sum := *line.CopyMs + *line.BuildMs + *line.TestMs; sum > wall {
-				t.Errorf("the steps took %d ms of %d ms; want each step's own time", sum, wall)
-			}
+			built := c.extra == ""
+			checkTreeLine(t, root, problem, built, wall)
 			if problem != "" {
 				return
 			}
@@ -128,6 +113,28 @@ func TestNotInACopy(t *testing.T) {
 				t.Error("no test ms for the child's runs")
 			}
 		})
+	}
+}
+
+// checkTreeLine checks the progress line of a copy for 2 mutants that took
+// wall ms: its problem, and each step's own time, the tests' if it built.
+func checkTreeLine(t *testing.T, root string, problem string, built bool, wall int64) {
+	var line struct {
+		Event, Problem          string
+		Mutants                 int
+		CopyMs, BuildMs, TestMs *int64
+	}
+	if err := load(filepath.Join(root, ".todd-passone", "progress.jsonl"), &line); err != nil {
+		t.Fatal(err)
+	}
+	if line.Event != "tree" || line.Mutants != 2 || line.Problem != problem || line.CopyMs == nil || line.BuildMs == nil {
+		t.Errorf("progress %+v, want the tree's line for 2 mutants with the copy's and the build's ms and problem %q", line, problem)
+	} else if line.TestMs == nil {
+		if built {
+			t.Error("no testMs, though the copy built")
+		}
+	} else if sum := *line.CopyMs + *line.BuildMs + *line.TestMs; sum > wall {
+		t.Errorf("the steps took %d ms of %d ms; want each step's own time", sum, wall)
 	}
 }
 
