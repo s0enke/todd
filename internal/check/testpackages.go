@@ -18,6 +18,18 @@ func headTestPackages(root string) ([]string, string) {
 	return head.TestPackages, ""
 }
 
+// revTestPackages are the test packages that one listing of a copy of the
+// tree at rev marks, the checkpoint's last green (Q104, #1684); a problem
+// if the tree can't be copied or the listing fails.
+func revTestPackages(vcs vcs.VCS, l lang.Language, c runner.Config, root, rev string) ([]string, string) {
+	dir, done, problem := baseCopy(vcs, l, root, rev)
+	if problem != "" {
+		return nil, problem
+	}
+	defer done()
+	return base.TestPackagesIn(l, l.(lang.TestPackager), c, dir)
+}
+
 // judgedKinds is l with the test packages that both the listing of the
 // tree the check judges (root with files set to their content) and the
 // last green mark (Q104, #1684): an edit that marks a dir of production

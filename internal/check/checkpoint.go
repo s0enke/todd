@@ -50,8 +50,8 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	}
 	headMap(vcs, l, c, root) // HEAD's map of HEAD's own kinds
 	// A testing helper's code is test code where the candidate tree's
-	// listing and HEAD's both mark its dir (#1684).
-	l, problem := judgedKinds(vcs, l, c, root, nil, func() ([]string, string) { return headTestPackages(root) })
+	// listing and the base's tree's both mark its dir (#1684).
+	l, problem := judgedKinds(vcs, l, c, root, nil, func() ([]string, string) { return revTestPackages(vcs, l, c, root, c.Base) })
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
