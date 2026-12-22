@@ -118,14 +118,15 @@ func caughtSettledIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 	return out, settled, ""
 }
 
-// passOneCaught decides through pass one each mutant that has units, all of
-// one test package, whatever package its file is in (#1148): one helper run
-// per test package, each mutant against its own tests at c's limit, and at
-// the CPU limit of the map's CPU times of its units (#1439). A mutant
-// the report names as killed is caught, one it names as survived is not, and
-// both are done. A run that fails, or a mutant the report does not name, is
-// left to its own run, as is a mutant whose units span test packages, and
-// one whose run the outcome store has (#1739). Core
+// passOneCaught decides through pass one each mutant that has units,
+// whatever package its file is in (#1148): one helper run per test package,
+// each mutant against its own tests of that package at c's limit, and at
+// the CPU limit of the map's CPU times of its units (#1439). A mutant whose
+// units span test packages joins the run of each (#1739). A mutant one
+// report names as killed is caught and done; one that every report of its
+// runs names as survived is not caught, and done. A run that fails, or a
+// mutant a report does not name, leaves it to its own run, as is a mutant
+// whose run the outcome store has (#1739). Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
 // A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
@@ -135,12 +136,19 @@ func caughtSettledIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
+	runs, survivedIn := make([]int, len(mutants)), make([]int, len(mutants)) // a mutant's runs, and those whose report names it survived
 	for i, m := range mutants {
 		us := units(m)
 		var problem string
 		srcs[i], problem = applied(root, files, m)
-		if problem == "" && len(us) > 0 && !slices.ContainsFunc(us, func(u lang.Unit) bool { return packages[u.Package] != packages[us[0].Package] }) && !storedRun(vcs, l, c, files, m, srcs[i], us) {
-			groups[packages[us[0].Package]] = append(groups[packages[us[0].Package]], i)
+		if problem != "" || storedRun(vcs, l, c, files, m, srcs[i], us) {
+			continue
+		}
+		for _, u := range us {
+			if dir := packages[u.Package]; !slices.Contains(groups[dir], i) {
+				groups[dir] = append(groups[dir], i)
+				runs[i]++
+			}
 		}
 	}
 	for dir, is := range groups {
@@ -151,6 +159,9 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			run.Mutated[mutants[i].ID] = srcs[i]
 			var tests []string
 			for _, u := range units(mutants[i]) {
+				if packages[u.Package] != dir {
+					continue
+				}
 				tests = append(tests, u.Test)
 				if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 					seen[k] = true
@@ -177,13 +188,21 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 				continue
 			}
 			isM := func(x lang.Mutant) bool { return x.ID == mutants[i].ID }
-			k := slices.ContainsFunc(killed, isM)
-			out[i], done[i] = k, k || slices.ContainsFunc(survived, isM)
-			if done[i] {
-				named[k]++
+			switch {
+			case slices.ContainsFunc(killed, isM):
+				out[i], done[i] = true, true
+				named[true]++
+			case slices.ContainsFunc(survived, isM):
+				survivedIn[i]++
+				named[false]++
 			}
 		}
 		c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", named[true], "survived", named[false], "removed", nRemoved, "fallback", len(is)-named[true]-named[false]-nRemoved, "problem", problem)
+	}
+	for i := range mutants {
+		if runs[i] > 0 && survivedIn[i] == runs[i] {
+			done[i] = true // every run names it survived: not caught
+		}
 	}
 }
 
