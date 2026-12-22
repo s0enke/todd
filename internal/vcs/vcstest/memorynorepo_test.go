@@ -7,7 +7,7 @@ import "testing"
 func TestMemoryWithNoRepoFailsOnAnUnpinnedForm(t *testing.T) {
 	f := &failed{TB: t}
 
-	got := Memory{T: f, Top: "/repo", Files: []string{"a.go"}, NoRepo: true}.IgnoredBy("/repo", "a.go\r\n")
+	got := Memory{T: f, Top: "/repo", Paths: []string{"a.go"}, NoRepo: true}.IgnoredBy("/repo", "a.go\r\n")
 
 	if f.msg == "" {
 		t.Errorf("IgnoredBy = %v, want the test failed", got)

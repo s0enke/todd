@@ -22,7 +22,7 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 	if !s.NoRepo && !s.NoCommit {
 		revs.Head, revs.Earlier = "head", "earlier"
 	}
-	m := Memory{T: t, Top: top, Files: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
+	m := Memory{T: t, Top: top, Paths: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
 	if revs.Head == "" {
 		return m, revs
 	}

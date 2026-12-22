@@ -18,7 +18,7 @@ import (
 type Memory struct {
 	T      testing.TB
 	Top    string            // the repo top's dir
-	Files  []string          // the repo's files, tracked and untracked, by slash path from Top
+	Paths  []string          // the repo's files, tracked and untracked, by slash path from Top
 	NoRepo bool              // no repo holds Files
 	HeadID string            // the commit of HEAD; "" without a commit or a repo
 	AtHead map[string]string // HEAD's content of each tracked file, by slash path from Top
@@ -112,7 +112,7 @@ func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
 		if m.NoRepo {
 			continue
 		}
-		for _, f := range m.Files {
+		for _, f := range m.Paths {
 			if (f == line || path.Base(f) == line) && strings.HasPrefix(f, under) {
 				set[strings.TrimPrefix(f, under)] = true
 			}
@@ -127,7 +127,7 @@ func (m Memory) pinned(line string) bool {
 	if line != path.Clean(line) || strings.HasPrefix(line, ".") || strings.HasPrefix(line, "/") || strings.ContainsAny(line, "*?[\\!# \r\xef\xbb\xbf") {
 		return false
 	}
-	for _, f := range m.Files {
+	for _, f := range m.Paths {
 		if strings.Contains("/"+f, "/"+line+"/") {
 			return false // a dir
 		}
