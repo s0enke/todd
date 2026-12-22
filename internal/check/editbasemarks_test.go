@@ -32,7 +32,7 @@ func TestEditCheckTakesTheMarksOfTheBasesTree(t *testing.T) {
 
 	v := checkEdit(git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "fixture/fixture.toy", "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")
 
-	if v.Verdict != "deny" || v.Cause == "todd-error" {
+	if v.Verdict != "deny" || v.Cause != "untested-change" { // as corpus helper/marker-added-with-code
 		t.Errorf("got %+v, want the production gate's deny", v)
 	}
 }
