@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"hash"
 	"io/fs"
 	"maps"
 	"os"
@@ -82,26 +83,40 @@ type Command func(limit func([]lang.Unit) time.Duration) []string
 // Key identifies the run: a hash over each input, length-prefixed so no
 // two inputs run into each other. The command gets the limit 0.
 func (r Run) Key() [32]byte {
+	return commandKey(r.treeState(), r.Command)
+}
+
+// treeState is the key's hash over every input but the command: one for
+// all runs of a check with the same files set (#1591).
+func (r Run) treeState() hash.Cloner {
 	tree := Tree{}
 	maps.Copy(tree, r.Tree)
 	for f, content := range r.Files {
 		tree[f] = sum([]byte(content))
 	}
-	h := sha256.New()
-	field := func(s string) { _, _ = fmt.Fprintf(h, "%d:%s\n", len(s), s) } // a hash write never fails
-	field(r.Root)
+	h := sha256.New().(hash.Cloner) // the standard library's hashes clone
+	field(h, r.Root)
 	for _, f := range slices.Sorted(maps.Keys(tree)) {
-		field(f)
-		field(tree[f])
+		field(h, f)
+		field(h, tree[f])
 	}
-	field(r.Fingerprint)
-	field(r.ExecPrefix)
+	field(h, r.Fingerprint)
+	field(h, r.ExecPrefix)
 	for _, kv := range r.Env {
-		field(kv)
+		field(h, kv)
 	}
-	field("command")
-	for _, a := range r.Command(func([]lang.Unit) time.Duration { return 0 }) {
-		field(a)
+	return h
+}
+
+// commandKey is the key of the run of command from state, its treeState.
+func commandKey(state hash.Cloner, command Command) [32]byte {
+	h, _ := state.Clone() // sha256's clone never fails
+	field(h, "command")
+	for _, a := range command(func([]lang.Unit) time.Duration { return 0 }) {
+		field(h, a)
 	}
 	return [32]byte(h.Sum(nil))
 }
+
+// field writes s to h, length-prefixed.
+func field(h hash.Hash, s string) { _, _ = fmt.Fprintf(h, "%d:%s\n", len(s), s) } // a hash write never fails

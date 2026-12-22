@@ -1,14 +1,24 @@
 package outcomes
 
 import (
+	"fmt"
+	"hash"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Check is the outcome cache of one check: the store and the inputs all
 // its runs share. A nil Check keeps nothing and finds nothing.
 type Check struct {
-	store *Store
-	base  Run
+	store  *Store
+	base   Run
+	mu     sync.Mutex
+	trees  map[string]hash.Cloner // the key's tree part by files set (#1591)
+	hashed int                    // the tree parts hashed
 }
 
 // Fingerprinted runs the adapter's toolchain fingerprint with run: its
@@ -36,14 +46,37 @@ func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool
 		return nil
 	}
 	base.Tree, base.Fingerprint = tree, string(fingerprint)
-	return &Check{Open(dir), base}
+	return &Check{store: Open(dir), base: base}
 }
 
-// key is the key of the check's run with files set and command.
+// key is the key of the check's run with files set and command. The tree
+// part is hashed once for each files set (#1591): a lookup then hashes
+// only its command.
 func (c *Check) key(files map[string]string, command Command) [32]byte {
-	r := c.base
-	r.Files, r.Command = files, command
-	return r.Key()
+	set := filesSet(files)
+	c.mu.Lock()
+	state, ok := c.trees[set]
+	if !ok {
+		r := c.base
+		r.Files = files
+		state = r.treeState()
+		if c.trees == nil {
+			c.trees = map[string]hash.Cloner{}
+		}
+		c.trees[set] = state
+		c.hashed++
+	}
+	c.mu.Unlock()
+	return commandKey(state, command)
+}
+
+// filesSet names a files set by each path and its content's hash.
+func filesSet(files map[string]string) string {
+	var b strings.Builder
+	for _, f := range slices.Sorted(maps.Keys(files)) {
+		_, _ = fmt.Fprintf(&b, "%d:%s\n%s\n", len(f), f, sum([]byte(files[f]))) // a Builder write never fails
+	}
+	return b.String()
 }
 
 // Get is the stored outcome of the run with files set and command.
