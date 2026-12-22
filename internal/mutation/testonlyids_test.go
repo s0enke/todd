@@ -39,6 +39,9 @@ func (o onlyIDs) WithTestPackages(dirs []string) lang.Language {
 	return o
 }
 
+// TestPackages are the dirs marked, as the check decided them (#1684).
+func (o onlyIDs) TestPackages() []string { return o.marked }
+
 // onlyReach is onlyIDs with ids by reach (reachIDer).
 type onlyReach struct{ onlyIDs }
 
