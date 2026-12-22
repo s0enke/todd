@@ -38,6 +38,18 @@ func TestUpstreamBaseContract(t *testing.T) {
 	}
 }
 
+// The in-memory adapter gives each Files row git's answer (#1668).
+func TestFilesContract(t *testing.T) {
+	for _, r := range FilesRows {
+		t.Run(r.Name, func(t *testing.T) {
+			m, _ := r.State.Memory(t, "/repo")
+			if err := r.Check(m, "/repo"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
 // The in-memory adapter gives each Delivered row git's answer (#1668).
 func TestDeliveredContract(t *testing.T) {
 	for _, r := range DeliveredRows {

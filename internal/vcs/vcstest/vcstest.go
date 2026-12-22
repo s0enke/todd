@@ -47,6 +47,39 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 	return m, revs
 }
 
+// FilesRow is one Files question about a State and git's answer.
+type FilesRow struct {
+	Name  string
+	State State
+	Root  string   // the project root, a slash path from the repo top; "" = the top
+	Want  []string // Files' answer, relative to Root, in path order
+	Fails bool     // Files answers false: outside a repo
+}
+
+// FilesRows are the contract rows of Files.
+var FilesRows = []FilesRow{
+	{Name: "tracked and untracked", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}}, Want: []string{"a.go", "b.go"}},
+	{Name: "an ignored file", State: State{Tracked: []string{"a.go"}, Ignored: []string{"c.go"}}, Want: []string{"a.go"}},
+	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/b.go"}, Untracked: []string{"sub/c.go"}}, Root: "sub", Want: []string{"b.go", "c.go"}},
+	{Name: "a tracked file gone on disk", State: State{Tracked: []string{"a.go", "b.go"}, Gone: []string{"b.go"}}, Want: []string{"a.go", "b.go"}},
+	{Name: "staged, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Want: []string{"a.go"}},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Fails: true},
+}
+
+// Check asks v the row's question about the project at Root below top,
+// the dir of the row's state, and tells an answer that is not Want, in
+// any order, and one in or outside a repo that the row is not.
+func (r FilesRow) Check(v vcs.VCS, top string) error {
+	got, ok := v.Files(filepath.Join(top, filepath.FromSlash(r.Root)))
+	if ok == r.Fails {
+		return fmt.Errorf("Files(%q) in a repo: %v, want %v", r.Root, ok, !r.Fails)
+	}
+	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) {
+		return fmt.Errorf("Files(%q) = %q, want %q", r.Root, got, r.Want)
+	}
+	return nil
+}
+
 // DeliveredRow is one Delivered question about a State and git's answer.
 type DeliveredRow struct {
 	Name     string

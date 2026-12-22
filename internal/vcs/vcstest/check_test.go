@@ -85,6 +85,44 @@ func TestUpstreamBaseCheckTellsAWrongAnswer(t *testing.T) {
 	}
 }
 
+// filesAt answers Files with its files of a root; a root it lacks is
+// outside a repo. It is asked no other question.
+type filesAt struct {
+	vcs.VCS
+	at map[string][]string
+}
+
+func (f filesAt) Files(root string) ([]string, bool) {
+	files, ok := f.at[root]
+	return files, ok
+}
+
+// A Files row's Check asks the row's root and tells an answer that is not
+// the row's, in any order, and one in or outside a repo that the row is
+// not (#1668).
+func TestFilesCheckTellsAWrongAnswer(t *testing.T) {
+	v := filesAt{at: map[string][]string{"/repo/sub": {"b.go", "a.go"}, "/repo/empty": {}}}
+	for _, r := range []FilesRow{
+		{Name: "right", Root: "sub", Want: []string{"a.go", "b.go"}},
+		{Name: "right outside a repo", Root: "other", Fails: true},
+	} {
+		if err := r.Check(v, "/repo"); err != nil {
+			t.Errorf("Check of a right answer (%s): %v", r.Name, err)
+		}
+	}
+	for _, r := range []FilesRow{
+		{Name: "a file fewer", Root: "sub", Want: []string{"a.go"}},
+		{Name: "another file", Root: "sub", Want: []string{"a.go", "c.go"}},
+		{Name: "another root", Want: []string{"a.go", "b.go"}},
+		{Name: "in a repo", Root: "sub", Fails: true},
+		{Name: "in a repo, with no file", Root: "empty", Fails: true},
+	} {
+		if err := r.Check(v, "/repo"); err == nil {
+			t.Errorf("Check of a wrong answer (%s): no error", r.Name)
+		}
+	}
+}
+
 // deliveredAt answers Delivered with its files, keyed "root@from..to";
 // it is asked no other question.
 type deliveredAt struct {

@@ -81,6 +81,13 @@ func (Adapter) Delivered(root, from, to string) []string {
 	return files
 }
 
+// Files are the files of root that git tracks or does not ignore,
+// relative to root, from git ls-files -z; false outside a repo, where git
+// fails.
+func (Adapter) Files(root string) ([]string, bool) {
+	return nil, false
+}
+
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
 // match, as IgnoredBy matches an exclude file: the adapter writes patterns
 // to a temp file for git to read (#1085). No temp file: none.

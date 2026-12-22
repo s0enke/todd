@@ -28,4 +28,8 @@ type VCS interface {
 	// upstream move delivered. One gone at to counts when it is gone on
 	// disk too. None without a repo or either commit.
 	Delivered(root, from, to string) []string
+	// Files are the files of root that the repo tracks or does not
+	// ignore, by slash path relative to root, in no set order; false
+	// outside a repo.
+	Files(root string) ([]string, bool)
 }

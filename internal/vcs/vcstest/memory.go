@@ -30,6 +30,25 @@ type Memory struct {
 	OnDisk    map[string]string // the content on disk of each file, by slash path from Top
 }
 
+// Files are the Paths under root, relative to root; false with NoRepo.
+func (m Memory) Files(root string) ([]string, bool) {
+	if m.NoRepo {
+		return nil, false
+	}
+	rel, _ := filepath.Rel(m.Top, root)
+	under := ""
+	if rel != "." {
+		under = filepath.ToSlash(rel) + "/"
+	}
+	var files []string
+	for _, p := range m.Paths {
+		if strings.HasPrefix(p, under) {
+			files = append(files, strings.TrimPrefix(p, under))
+		}
+	}
+	return files, true
+}
+
 // Delivered are the files, named from root, whose content differs between
 // the commits from and to, HeadID or EarlierID, and whose OnDisk content
 // is to's; one gone at to counts when it is gone on disk too. None at any
