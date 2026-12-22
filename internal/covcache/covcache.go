@@ -308,7 +308,7 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		return nil, nil, nil, true
 	}
 	for _, l := range lines {
-		for _, u := range covering[l] { // a unit twice runs once (runner's once)
+		for _, u := range covering[l] { // a unit twice is in AffectedWith once (#1774)
 			add(u, "by_unseen")
 		}
 	}
@@ -763,7 +763,7 @@ func AffectedWith(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 	}
 	fallback := packagesIn(c.Map.Packages, dirs)
 	if len(fallback) == 0 && !ImportsChanged(c, now) {
-		return stale
+		return once(stale)
 	}
 	listed, build := deps()
 	if listed == nil {
@@ -787,7 +787,21 @@ func AffectedWith(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 			}
 		}
 	}
-	return outsideWhole(stale)
+	return outsideWhole(once(stale))
+}
+
+// once is units without the repeats of a unit, each in its first place
+// (#1774): a units run looks each one up in the outcome store.
+func once(units []lang.Unit) []lang.Unit {
+	seen := map[lang.UnitID]bool{}
+	return slices.DeleteFunc(units, func(u lang.Unit) bool {
+		k := lang.UnitID{u.Package, u.Test}
+		if seen[k] {
+			return true
+		}
+		seen[k] = true
+		return false
+	})
 }
 
 // outsideWhole drops from units each one of a package that units also run
