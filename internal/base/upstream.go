@@ -6,7 +6,12 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
+
+// VCS is the VCS port of base's git questions, until rf inject passes it
+// as a parameter (interim, #1668).
+var VCS vcs.VCS = git.Adapter{}
 
 // UpstreamMoved is the upstream base now, and the files upstream delivered
 // when it moved from r's (#1254): those git changed between the two bases
@@ -15,7 +20,7 @@ import (
 // rename is both names. None without a repo, an upstream or r's base. Git
 // runs once for the diff and once to hash the files on disk.
 func (r Record) UpstreamMoved(root string) (string, []string) {
-	now := git.UpstreamBase(root)
+	now := VCS.UpstreamBase(root)
 	raw := strings.FieldsFunc(git.Out(root, "diff", "--raw", "--no-abbrev", "--no-renames", "--relative", "-z", r.Base, now), func(c rune) bool { return c == 0 })
 	blob := map[string]string{} // the new base's blob of a path; none when it is gone there
 	var names, on []string
