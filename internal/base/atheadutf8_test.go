@@ -17,7 +17,7 @@ func TestAtHeadKeepsNoContentThatIsNotUTF8(t *testing.T) {
 	files := map[string]string{"bin.dat": "\xff\xfe2\n"}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 
-	r = atHead(root, r, files)
+	r = atHead(VCS, root, r, files)
 
 	if _, err := r.File(root, "bin.dat"); !errors.Is(err, ErrNoContent) {
 		t.Errorf("got %v, want %v", err, ErrNoContent)

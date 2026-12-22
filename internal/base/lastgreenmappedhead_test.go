@@ -23,7 +23,7 @@ func TestLastGreenMappedSetsBackAFileThatIsNoCode(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"})
 	files := map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "2\n"}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
-	if err := Save(root, atHead(root, r, files)); err != nil {
+	if err := Save(root, atHead(VCS, root, r, files)); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "3\n")

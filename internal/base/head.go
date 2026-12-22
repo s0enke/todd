@@ -6,7 +6,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
+
+// VCS is the VCS port of base's git questions, until rf inject passes it
+// as a parameter (interim, #1668).
+var VCS vcs.VCS = git.Adapter{}
 
 // maxKept is the largest content of a file that is no code the record
 // keeps (#1624); above it the record keeps only the hash.
@@ -20,8 +25,8 @@ const maxKept = 1 << 20
 // byte, so other content stays hash-only. OffHead marks what it keeps:
 // Record.File gives none of it through a link (roborev 2122). Without a
 // commit no blob is HEAD's, so each such file is kept.
-func atHead(root string, r Record, files map[string]string) Record {
-	r.Head = git.Out(root, "rev-parse", "-q", "--verify", "HEAD")
+func atHead(vcs vcs.VCS, root string, r Record, files map[string]string) Record {
+	r.Head = vcs.Head(root)
 	var names []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		h, listed := r.Files[f]

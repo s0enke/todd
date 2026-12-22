@@ -30,7 +30,7 @@ func TestRecordGivesNoContentOfALink(t *testing.T) {
 	files := map[string]string{"data.txt": "2\n"}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 
-	r = atHead(root, r, files)
+	r = atHead(VCS, root, r, files)
 
 	if _, err := r.File(root, "data.txt"); !errors.Is(err, ErrNoContent) {
 		t.Errorf("got %v, want %v", err, ErrNoContent)
@@ -55,7 +55,7 @@ func TestRecordGivesNoContentUnderALinkToADirectory(t *testing.T) {
 	files := map[string]string{"d/x": "2\n"}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 
-	r = atHead(root, r, files)
+	r = atHead(VCS, root, r, files)
 
 	if _, err := r.File(root, "d/x"); !errors.Is(err, ErrNoContent) {
 		t.Errorf("got %v, want %v", err, ErrNoContent)

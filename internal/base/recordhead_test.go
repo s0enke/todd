@@ -27,7 +27,7 @@ func TestAtHeadKeepsTheContentHeadDoesNotHave(t *testing.T) {
 	}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 
-	r = atHead(root, r, files)
+	r = atHead(VCS, root, r, files)
 
 	for _, tc := range []struct {
 		file string
@@ -50,7 +50,7 @@ func TestTreeSetsBackTheContentTheRecordKeeps(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
 	files := map[string]string{"data.txt": "2\n"}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
-	r = atHead(root, r, files)
+	r = atHead(VCS, root, r, files)
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "3\n")
 
 	dir, problem := Tree(git.Adapter{}, root, r)
