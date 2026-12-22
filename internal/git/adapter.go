@@ -46,7 +46,7 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 // UpstreamBase is the merge base of the HEAD of the repo that holds root
 // with its upstream; "" without a repo, an upstream or a merge base.
 func (Adapter) UpstreamBase(root string) string {
-	return UpstreamBase(root)
+	return Out(root, "merge-base", "HEAD", "@{upstream}")
 }
 
 // Delivered are the files, named from root, that git changed between the
