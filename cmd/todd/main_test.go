@@ -52,7 +52,7 @@ func TestHookPreShowsCheckLog(t *testing.T) {
 	os.Stdin, os.Stdout = in, out
 	defer func() { os.Stdin, os.Stdout = was, wasOut }()
 
-	hookPre(git.Adapter{})
+	hookPre(checkEdit, git.Adapter{})
 
 	b, _ := os.ReadFile(stdout)
 	var got struct{ SystemMessage string }
@@ -98,7 +98,7 @@ func TestHookPreAllowShowsCheckLog(t *testing.T) {
 	os.Stdin, os.Stdout = in, out
 	defer func() { os.Stdin, os.Stdout = was, wasOut }()
 
-	hookPre(git.Adapter{})
+	hookPre(checkEdit, git.Adapter{})
 
 	b, _ := os.ReadFile(stdout)
 	var got struct{ SystemMessage string }
