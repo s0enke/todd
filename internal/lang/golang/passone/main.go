@@ -614,7 +614,13 @@ func inputs() (config, []mutant, []entry, string) {
 // non-empty return is the build's output, so the mutant does not compile and
 // is skipped.
 func build(pkg, overlay, out string) string {
+	return buildIn("", pkg, overlay, out)
+}
+
+// buildIn is build in dir, a copy of the tree (#1740); empty: here.
+func buildIn(dir, pkg, overlay, out string) string {
 	cmd := exec.Command("go", "test", "-c", "-overlay="+overlay, "-o", out, "./"+pkg)
+	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOFLAGS="+uncovered(os.Getenv("GOFLAGS")))
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return string(b)
@@ -647,6 +653,14 @@ func realCPUBaseline(root string, plan []mutant, pkg string) (ms int64, ok bool)
 		return
 	}
 	return cpuOf(filepath.Join(root, pkg), time.Duration(wall)*time.Millisecond, bin)
+}
+
+// logProgress adds line to the run's progress file under root (#1344).
+func logProgress(root string, line map[string]any) {
+	b, _ := json.Marshal(line)
+	f, _ := os.OpenFile(filepath.Join(root, ".todd-passone", "progress.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	_, _ = f.Write(append(b, '\n'))
+	_ = f.Close()
 }
 
 // realRunner wires run's steps to the toolchain: a baseline run of the
@@ -699,12 +713,7 @@ func realRunner(root string) runner {
 			defer mu.Unlock()
 			return buildMs, testMs
 		},
-		progress: func(line map[string]any) {
-			b, _ := json.Marshal(line)
-			f, _ := os.OpenFile(filepath.Join(root, ".todd-passone", "progress.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-			_, _ = f.Write(append(b, '\n'))
-			_ = f.Close()
-		},
+		progress: func(line map[string]any) { logProgress(root, line) },
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
 			return typeCheck(root, pkg, plan)
 		},
@@ -719,6 +728,19 @@ func realRunner(root string) runner {
 		},
 		vetStats:    func() (int, int64) { return views, vetMs },
 		vetFindings: func() map[string]int { return analyzers },
+		tree: func(plan []mutant, pkg string) string {
+			problem, line := childTree(root, treeOf(root), treeOf(root)+".test", pkg, plan)
+			line["event"], line["mutants"], line["problem"] = "tree", len(plan), problem
+			logProgress(root, line)
+			return problem
+		},
+		child: func(m mutant, pkg string) string {
+			m.Runs = m.ChildRuns
+			start := time.Now()
+			v := switchedRun(filepath.Join(treeOf(root), pkg), treeOf(root)+".test", m, cpuRun(m, runBinCPU))
+			timed(&testMs, start)
+			return v
+		},
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
 			start := time.Now()
