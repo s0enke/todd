@@ -464,8 +464,9 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 }
 
 // CoverageUnits is the real run of a coverage map: it writes the files of
-// only's units (every unit if nil) into shadow, runs them with coverage and
-// parses the output. It reads no kept map and saves none.
+// the adapter's units command (l.Units) into shadow, runs it for only's
+// units (every unit if nil) with coverage and parses the output. It reads
+// no kept map and saves none.
 func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
 	a := l.Units(c.TestTimeout, once(only))
 	werr := WriteFiles(shadow, a.Files)
