@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -14,11 +15,42 @@ import (
 // Check is the outcome cache of one check: the store and the inputs all
 // its runs share. A nil Check keeps nothing and finds nothing.
 type Check struct {
-	store  *Store
-	base   Run
-	mu     sync.Mutex
-	trees  map[string]hash.Cloner // the key's tree part by files set (#1591)
-	hashed int                    // the tree parts hashed
+	store   *Store
+	base    Run
+	mu      sync.Mutex
+	trees   map[string]hash.Cloner // the key's tree part by files set (#1591)
+	hashed  int                    // the tree parts hashed
+	lookups int                    // the Gets and Reports
+	took    time.Duration          // their total time
+	clock   func() time.Time       // time.Now when nil
+}
+
+// Lookups is the count of the check's store lookups (Get, Report) and their
+// total time (#1591).
+func (c *Check) Lookups() (int, time.Duration) {
+	if c == nil {
+		return 0, 0
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lookups, c.took
+}
+
+// now is the check's clock.
+func (c *Check) now() time.Time {
+	if c.clock == nil {
+		return time.Now()
+	}
+	return c.clock()
+}
+
+// looked counts a lookup that started at start.
+func (c *Check) looked(start time.Time) {
+	end := c.now()
+	c.mu.Lock()
+	c.lookups++
+	c.took += end.Sub(start)
+	c.mu.Unlock()
 }
 
 // Fingerprinted runs the adapter's toolchain fingerprint with run: its
@@ -84,6 +116,7 @@ func (c *Check) Get(files map[string]string, command Command) (Outcome, bool) {
 	if c == nil {
 		return Outcome{}, false
 	}
+	defer c.looked(c.now())
 	return c.store.Get(c.key(files, command))
 }
 
@@ -93,6 +126,7 @@ func (c *Check) Report(files map[string]string, command Command) ([]byte, bool) 
 	if c == nil {
 		return nil, false
 	}
+	defer c.looked(c.now())
 	return c.store.Report(c.key(files, command))
 }
 
