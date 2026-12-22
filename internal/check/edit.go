@@ -48,9 +48,9 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		return judge.Allow("test-not-built")
 	}
 	// A testing helper's code is test code (#629) where the judged tree's
-	// listing and the last green both mark its dir (#1684).
+	// listing and the last green's own tree both mark its dir (#1684).
 	l, problem := judgedKinds(vcs, l, c, root, map[string]string{file: content}, func() ([]string, string) {
-		return lastGreenTestPackages(vcs, l, l.(lang.TestPackager), c, root)
+		return base.LastGreenTestPackages(vcs, l, l.(lang.TestPackager), c, root)
 	})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
