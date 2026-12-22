@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -25,7 +26,7 @@ func replaceByLink(t *testing.T, at, to string) {
 // greenAt is the record of files, at root's HEAD.
 func greenAt(root string, files map[string]string) Record {
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
-	return atHead(VCS, root, r, files)
+	return atHead(git.Adapter{}, root, r, files)
 }
 
 // The record marks the content atHead keeps, which is of no code: the check

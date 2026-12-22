@@ -5,13 +5,8 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// VCS is the VCS port of base's git questions, until rf inject passes it
-// as a parameter (interim, #1668).
-var VCS vcs.VCS = git.Adapter{}
 
 // maxKept is the largest content of a file that is no code the record
 // keeps (#1624); above it the record keeps only the hash.
