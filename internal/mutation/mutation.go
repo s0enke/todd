@@ -514,9 +514,10 @@ func partsOf(vcs vcs.VCS, l, listingMut lang.Language, p lang.Partitioner, c run
 // The mutator's own argv carries pkg and funcs and tells a plain run from a
 // diff-mode / test-selecting one (#1102), so they do not collide; the
 // suffix keeps the helper's report apart from the wrapper's and, with the
-// fingerprint, from an older helper's (#1099).
+// fingerprint, from an older helper's (#1099). It holds the run's test
+// selection, not its limit (#1743).
 func helperArgv(mutator lang.Language, po lang.PassOner, cov lang.CoverageMap, pkg string, funcs []string) []string {
-	argv, _ := mutator.Mutation(pkg, funcs)
+	argv, _ := keyed(mutator).Mutation(pkg, funcs)
 	suffix := "pass-one helper"
 	suffix += " " + po.PassOneFingerprint()
 	// A planned run's report is apart from a listing run's (#1094).
