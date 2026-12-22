@@ -1,4 +1,4 @@
-package check
+package base
 
 import (
 	"path/filepath"
@@ -6,18 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
-
-// listingOf is toy whose dependency listing is the shell script in it.
-type listingOf struct {
-	toy.Toy
-	script string
-}
-
-func (k listingOf) DepsCommand() []string { return []string{"sh", "-c", k.script} }
 
 // A listing that times out, never starts or exits non-zero after printing
 // gives no kind: the kind is unknown, never production (#1684).
@@ -43,7 +34,7 @@ func TestListingThatTimesOutOrNeverStartsIsAProblem(t *testing.T) {
 			}
 			l := listingOf{script: tc.script}
 
-			dirs, problem := base.TestPackagesIn(l, l, c, tc.dir(t))
+			dirs, problem := TestPackagesIn(l, l, c, tc.dir(t))
 
 			if dirs != nil || !strings.Contains(problem, tc.want) {
 				t.Errorf("got %v, %q; want no dirs and a problem with %q", dirs, problem, tc.want)
@@ -51,3 +42,11 @@ func TestListingThatTimesOutOrNeverStartsIsAProblem(t *testing.T) {
 		})
 	}
 }
+
+// listingOf is toy whose dependency listing is the shell script in it.
+type listingOf struct {
+	toy.Toy
+	script string
+}
+
+func (k listingOf) DepsCommand() []string { return []string{"sh", "-c", k.script} }
