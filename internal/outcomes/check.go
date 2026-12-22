@@ -23,10 +23,12 @@ type Check struct {
 	lookups int                    // the Gets and Reports
 	took    time.Duration          // their total time
 	clock   func() time.Time       // time.Now when nil
+	origin  *Check                 // the check Production derived this one from, which counts its lookups
 }
 
 // Lookups is the count of the check's store lookups (Get, Report) and their
-// total time (#1591).
+// total time (#1591), those of the checks Production derives from it
+// included.
 func (c *Check) Lookups() (int, time.Duration) {
 	if c == nil {
 		return 0, 0
@@ -34,6 +36,14 @@ func (c *Check) Lookups() (int, time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.lookups, c.took
+}
+
+// counter is the check that counts c's lookups: its origin, else c.
+func (c *Check) counter() *Check {
+	if c.origin != nil {
+		return c.origin
+	}
+	return c
 }
 
 // now is the check's clock.
@@ -44,13 +54,14 @@ func (c *Check) now() time.Time {
 	return c.clock()
 }
 
-// looked counts a lookup that started at start.
+// looked counts a lookup that started at start, on c's counter.
 func (c *Check) looked(start time.Time) {
 	end := c.now()
-	c.mu.Lock()
-	c.lookups++
-	c.took += end.Sub(start)
-	c.mu.Unlock()
+	o := c.counter()
+	o.mu.Lock()
+	o.lookups++
+	o.took += end.Sub(start)
+	o.mu.Unlock()
 }
 
 // Fingerprinted runs the adapter's toolchain fingerprint with run: its
