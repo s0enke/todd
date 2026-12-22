@@ -15,14 +15,32 @@ import (
 // grows past what git was asked.
 type Memory struct {
 	T      testing.TB
-	Top    string   // the repo top's dir
-	Files  []string // the repo's files, tracked and untracked, by slash path from Top
-	NoRepo bool     // no repo holds Files
-	HeadID string   // the commit of HEAD; "" without a commit or a repo
+	Top    string            // the repo top's dir
+	Files  []string          // the repo's files, tracked and untracked, by slash path from Top
+	NoRepo bool              // no repo holds Files
+	HeadID string            // the commit of HEAD; "" without a commit or a repo
+	AtHead map[string]string // HEAD's content of each tracked file, by slash path from Top
 }
 
 // Head is HEAD's commit, HeadID, for any root in the repo.
 func (m Memory) Head(root string) string { return m.HeadID }
+
+// Blobs are the AtHead content of names, relative to root (path ->
+// content), when rev is HEAD's commit; none at any other rev. Without a
+// commit AtHead is empty.
+func (m Memory) Blobs(root, rev string, names []string) map[string]string {
+	at := map[string]string{}
+	if rev != m.HeadID {
+		return at
+	}
+	rel, _ := filepath.Rel(m.Top, root)
+	for _, n := range names {
+		if c, ok := m.AtHead[path.Join(filepath.ToSlash(rel), n)]; ok {
+			at[n] = c
+		}
+	}
+	return at
+}
 
 // IgnoredBy are the Files under root that patterns match, by slash path
 // relative to root. A root outside Top, by its path relative to Top, fails T.

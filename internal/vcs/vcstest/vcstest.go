@@ -21,8 +21,53 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 	if !s.NoRepo && !s.NoCommit {
 		revs.Head = "head"
 	}
-	m := Memory{T: t, Top: top, Files: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head}
+	m := Memory{T: t, Top: top, Files: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}}
+	if revs.Head == "" {
+		return m, revs
+	}
+	for _, f := range s.Tracked {
+		m.AtHead[f] = f + "\n"
+		if c, ok := s.Content[f]; ok {
+			m.AtHead[f] = c
+		}
+	}
 	return m, revs
+}
+
+// BlobsRow is one Blobs question about a State and git's answer.
+type BlobsRow struct {
+	Name  string
+	State State
+	Root  string            // the project root, a slash path from the repo top; "" = the top
+	Rev   Rev               // the commit asked about
+	Names []string          // the paths asked for, relative to Root
+	Want  map[string]string // Blobs' answer; nil = none
+}
+
+// BlobsRows are the contract rows of Blobs.
+var BlobsRows = []BlobsRow{
+	{Name: "a file at HEAD", State: State{Tracked: []string{"a.go", "b.go"}}, Rev: HeadRev, Names: []string{"a.go"}, Want: map[string]string{"a.go": "a.go\n"}},
+	{Name: "a file's own content", State: State{Tracked: []string{"a.go"}, Content: map[string]string{"a.go": "x\n"}}, Rev: HeadRev, Names: []string{"a.go"}, Want: map[string]string{"a.go": "x\n"}},
+	{Name: "HEAD's content, not the disk's", State: State{Tracked: []string{"a.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: HeadRev, Names: []string{"a.go"}, Want: map[string]string{"a.go": "a.go\n"}},
+	{Name: "a name HEAD lacks", State: State{Tracked: []string{"a.go"}, Untracked: []string{"new.go"}}, Rev: HeadRev, Names: []string{"new.go", "nope.go"}},
+	{Name: "a dir", State: State{Tracked: []string{"d/a.go"}}, Rev: HeadRev, Names: []string{"d"}},
+	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/a.go"}}, Root: "sub", Rev: HeadRev, Names: []string{"a.go"}, Want: map[string]string{"a.go": "sub/a.go\n"}},
+	{Name: "no rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev, Names: []string{"a.go"}},
+	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Rev: NoRev, Names: []string{"a.go"}},
+}
+
+// Check asks v the row's question about the project at Root below top,
+// the dir of the row's state, and tells an answer that is not Want, and
+// revs without an id of Rev.
+func (r BlobsRow) Check(v vcs.VCS, top string, revs Revs) error {
+	rev := revs.Of(r.Rev)
+	if r.Rev != NoRev && rev == "" {
+		return fmt.Errorf("no id of the row's commit %d", r.Rev)
+	}
+	if got := v.Blobs(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.Names); !maps.Equal(got, r.Want) {
+		return fmt.Errorf("Blobs(%q, %q, %q) = %v, want %v", r.Root, rev, r.Names, got, r.Want)
+	}
+	return nil
 }
 
 // HeadRow is one Head question about a State and git's answer.

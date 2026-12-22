@@ -52,3 +52,44 @@ func TestHeadCheckTellsAWrongAnswer(t *testing.T) {
 		t.Error("Check with no id of the row's commit: no error")
 	}
 }
+
+// blobsAt answers Blobs with its content of each name, keyed
+// "root@rev:name"; it is asked no other question.
+type blobsAt struct {
+	vcs.VCS
+	at map[string]string
+}
+
+func (b blobsAt) Blobs(root, rev string, names []string) map[string]string {
+	got := map[string]string{}
+	for _, n := range names {
+		if c, ok := b.at[root+"@"+rev+":"+n]; ok {
+			got[n] = c
+		}
+	}
+	return got
+}
+
+// A Blobs row's Check asks the row's root, rev and names and tells an
+// answer that is not the row's, and revs without an id of its rev (#1668).
+func TestBlobsCheckTellsAWrongAnswer(t *testing.T) {
+	v := blobsAt{at: map[string]string{"/repo/sub@c1:a.go": "x\n", "/repo/sub@:a.go": "x\n"}}
+	revs := Revs{Head: "c1", Earlier: "c0"}
+	want := map[string]string{"a.go": "x\n"}
+	if err := (BlobsRow{Name: "right", Root: "sub", Rev: HeadRev, Names: []string{"a.go"}, Want: want}).Check(v, "/repo", revs); err != nil {
+		t.Errorf("Check of a right answer: %v", err)
+	}
+	for _, r := range []BlobsRow{
+		{Name: "another content", Root: "sub", Rev: HeadRev, Names: []string{"a.go"}, Want: map[string]string{"a.go": "y\n"}},
+		{Name: "the earlier commit", Root: "sub", Rev: EarlierRev, Names: []string{"a.go"}, Want: want},
+		{Name: "another root", Rev: HeadRev, Names: []string{"a.go"}, Want: want},
+		{Name: "no names", Root: "sub", Rev: HeadRev, Want: want},
+	} {
+		if err := r.Check(v, "/repo", revs); err == nil {
+			t.Errorf("Check of a wrong answer (%s): no error", r.Name)
+		}
+	}
+	if err := (BlobsRow{Name: "no id", Root: "sub", Rev: HeadRev, Names: []string{"a.go"}, Want: want}).Check(v, "/repo", Revs{}); err == nil {
+		t.Error("Check with no id of the row's rev: no error")
+	}
+}

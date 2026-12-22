@@ -15,4 +15,8 @@ type VCS interface {
 	// Head is the commit of the HEAD of the repo that holds root; ""
 	// without a commit or a repo.
 	Head(root string) string
+	// Blobs are the content at the commit rev of names, relative to root
+	// (path -> content), as git stores it; a name with no file there is
+	// not in it. None without rev or a repo.
+	Blobs(root, rev string, names []string) map[string]string
 }

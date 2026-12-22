@@ -16,6 +16,12 @@ func (Adapter) Head(root string) string {
 	return Out(root, "rev-parse", "-q", "--verify", "HEAD")
 }
 
+// Blobs are the blobs at rev of names, relative to root (path -> content);
+// a name with no blob there is not in it. None without rev or a repo.
+func (Adapter) Blobs(root, rev string, names []string) map[string]string {
+	return Blobs(root, rev, names)
+}
+
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
 // match, as IgnoredBy matches an exclude file: the adapter writes patterns
 // to a temp file for git to read (#1085). No temp file: none.

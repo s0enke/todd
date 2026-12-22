@@ -25,3 +25,15 @@ func TestHeadContract(t *testing.T) {
 		})
 	}
 }
+
+// The in-memory adapter gives each Blobs row git's answer (#1668).
+func TestBlobsContract(t *testing.T) {
+	for _, r := range BlobsRows {
+		t.Run(r.Name, func(t *testing.T) {
+			m, revs := r.State.Memory(t, "/repo")
+			if err := r.Check(m, "/repo", revs); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
