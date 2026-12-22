@@ -163,10 +163,14 @@ func (s Selection) passes(u lang.Unit) bool {
 
 // plannedMap is the map pass one plans its mutants by (#1094): only the
 // units that may run, so no mutant runs against a test that fails after
-// the edit, which detects every mutant (#1622).
+// the edit, which detects every mutant (#1622), each named by the name it
+// runs by (roborev 2980).
 func (s Selection) plannedMap() lang.CoverageMap {
 	m := s.f.Map
 	m.Units = slices.DeleteFunc(slices.Clone(m.Units), func(u lang.Unit) bool { return !s.passes(u) })
+	for i, u := range m.Units {
+		m.Units[i].Test, _ = s.passing(u)
+	}
 	return m
 }
 
