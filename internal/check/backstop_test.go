@@ -38,6 +38,7 @@ func TestCheckEndsAtTheBackstop(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2")})
 	l := stuckToy{started: new(atomic.Bool), release: make(chan struct{})}
 	c := runner.ConfigFrom([]string{"TODD_DEADLINE=1h"})
+	c.KillGrace = 100 * time.Millisecond // the run's stop: kill 0.1 s, pipe 1.1 s (#996)
 	asked := make(chan time.Duration, 1)
 	c.After = func(d time.Duration) <-chan time.Time { // every limit fires at once
 		select {
@@ -66,8 +67,8 @@ func TestCheckEndsAtTheBackstop(t *testing.T) {
 	}
 	select {
 	case d := <-asked:
-		if d > time.Hour+8*time.Second || d < time.Hour+7*time.Second {
-			t.Errorf("backstop at %v, want the deadline plus 8s", d)
+		if want := time.Hour + 2200*time.Millisecond; d > want || d < want-50*time.Millisecond {
+			t.Errorf("backstop at %v, want the deadline plus the run's kill and pipe grace plus 1s (%v)", d, want)
 		}
 	default:
 		t.Error("no backstop timer")

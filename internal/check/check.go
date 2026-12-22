@@ -47,17 +47,21 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 		if time.Now().After(c.Until) {
 			v = late
 		}
-	case <-after(time.Until(c.Until) + backstopGrace): // work in todd's own process past the deadline (#1775)
+	case <-after(backstop(c)): // work in todd's own process past the deadline (#1775)
 		v = late
 	}
 	return headHint(l, committedOr(l, v, root, file, content), root)
 }
 
-// backstopGrace is how long past the deadline Check waits for the edit
-// check (Q141): a tool run's stop, its kill grace (3 s), then its pipe
-// grace (4 s), plus 1 s. A stopped tool run is gone by then and ends by
-// its own path; the backstop ends work in todd's own process.
-const backstopGrace = 8 * time.Second
+// backstop is how long Check waits for the edit check (Q141): to the
+// deadline, then a tool run's stop, its kill grace and then its pipe grace,
+// plus 1 s (8 s past the deadline by default). A stopped tool run is gone
+// by then and ends by its own path; the backstop ends work in todd's own
+// process.
+func backstop(c runner.Config) time.Duration {
+	kill, pipe := c.Graces()
+	return time.Until(c.Until) + kill + pipe + time.Second
+}
 
 // headHint adds to a test-passes deny the way back to the last commit
 // (#1575, ADR 0012): the test files git can put back to HEAD.
