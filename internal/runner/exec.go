@@ -23,7 +23,9 @@ type Exec struct {
 	Until time.Time
 	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
 	// After is the limit's timer, time.After if nil: a test fires it on an
-	// event (#817). The kill grace stays on the real clock.
+	// event (#817). The kill grace stays on the real clock. check.Check
+	// takes its backstop from it too (Q141), so a fake that fires for every
+	// duration also ends the check.
 	After func(time.Duration) <-chan time.Time
 	// CheckID names the check each logged line belongs to (#802); "" outside
 	// one.

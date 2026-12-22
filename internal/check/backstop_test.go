@@ -16,17 +16,23 @@ import (
 // stuckToy is toy whose first Shape blocks until release closes: work in
 // todd's own process that does not look at the deadline (#1775). Only the
 // edit check asks for a Shape, so Check's own steps around it never block.
+// Every Shape is the same, so the released edit check ends at once as
+// code-unchanged, with no tool run; its second Shape closes ended.
 type stuckToy struct {
 	toy.Toy
-	started *atomic.Bool
+	calls   *atomic.Int32
 	release chan struct{}
+	ended   chan struct{}
 }
 
-func (s stuckToy) Shape(src []byte) (lang.Shape, error) {
-	if s.started.CompareAndSwap(false, true) {
+func (s stuckToy) Shape([]byte) (lang.Shape, error) {
+	switch s.calls.Add(1) {
+	case 1:
 		<-s.release
+	case 2:
+		defer close(s.ended)
 	}
-	return s.Toy.Shape(src)
+	return lang.Shape{}, nil
 }
 
 // In-process work past the deadline ends the check with the deadline deny
@@ -35,8 +41,9 @@ func (s stuckToy) Shape(src []byte) (lang.Shape, error) {
 // grace; red, it fails at its own limit.
 func TestCheckEndsAtTheBackstop(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2")})
-	l := stuckToy{started: new(atomic.Bool), release: make(chan struct{})}
+	l := stuckToy{calls: new(atomic.Int32), release: make(chan struct{}), ended: make(chan struct{})}
 	c := runner.ConfigFrom([]string{"TODD_DEADLINE=1h"})
 	c.KillGrace = 100 * time.Millisecond // the run's stop: kill 0.1 s, pipe 1.1 s (#996)
 	asked := make(chan time.Duration, 1)
@@ -49,15 +56,14 @@ func TestCheckEndsAtTheBackstop(t *testing.T) {
 		fire <- time.Now()
 		return fire
 	}
-	done := make(chan judge.Verdict, 1)
-	t.Cleanup(func() { close(l.release); <-done }) // no goroutine stays
+	t.Cleanup(func() { close(l.release); <-l.ended }) // the released edit check has ended
 
+	done := make(chan judge.Verdict, 1)
 	go func() { done <- Check(git.Adapter{}, l, c, root, "calc.toy", toyTreeAdd("$1 * $2")) }()
 
 	var got judge.Verdict
 	select {
 	case got = <-done:
-		done <- got // for the cleanup
 	case <-time.After(2 * time.Second):
 		t.Fatal("the check did not end at the backstop")
 	}
