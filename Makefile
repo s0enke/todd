@@ -33,13 +33,19 @@ lint: volume
 vuln: volume
 	$(COMPOSE) go go run $(VULN) ./...
 
-# The refactoring tools CLAUDE.md names are in the refactor image: gopls
-# runs and answers its version, rf is on the PATH. CI runs it, so a broken
+# The refactoring tools CLAUDE.md names are in the refactor image: the
+# gopls and rf that PATH gives are the image's pins (go version -m reads
+# the module version a Go binary was built from, #1652), and gopls runs
+# and answers its version. Decoy gopls and rf over /go/bin stand for a
+# volume's own: they fail the check unless the image's PATH puts its pins
+# first (CI's volume is empty). CI runs it, so a broken
 # pin or image shows in a PR, not at a builder's rename (#1630). rf's dry
 # run of a rename changes a php-tagged and a census-tagged file with no
 # flag from the caller: the service sets the tags (#1683).
 refactor-tools: volume
-	$(COMPOSE) refactor sh -c 'gopls version && command -v rf'
+	d=$$(mktemp -d) && touch $$d/gopls $$d/rf && chmod +x $$d/gopls $$d/rf && \
+	$(COMPOSE) -v $$d:/go/bin:ro refactor sh -c 'pin() { p=$$(command -v $$1); v=$$(go version -m "$$p" | while read k m v x; do [ "$$k" = mod ] && echo "$$v"; done); [ "$$v" = "$$2" ] || { echo "$$1: $$p is $$v, the image pins $$2" >&2; return 1; }; }; pin gopls "$$GOPLS_VERSION" && pin rf "$$RF_VERSION" && gopls version'; \
+	s=$$?; rm -rf $$d; exit $$s
 	$(COMPOSE) -w /w/internal/lang/php refactor sh -c "rf -diff 'mv PHP PHPx' > /tmp/rf.diff && grep -q '^+++ new/internal/lang/php/fingerprint_test.go$$' /tmp/rf.diff"
 	$(COMPOSE) -w /w/internal/lang/golang/passone refactor sh -c "rf -diff 'mv switchFile switchFileX' > /tmp/rf.diff && grep -q '^+++ new/internal/lang/golang/passone/census_test.go$$' /tmp/rf.diff"
 
@@ -55,7 +61,9 @@ HOST_ARCH   := $(subst aarch64,arm64,$(subst x86_64,amd64,$(shell uname -m)))
 REMOTE_TARGETS ?=
 # The guard's exec prefix: the words of TODD_EXEC before docker compose
 # (a remote prefix and its host, or none). install builds the guard's image
-# through it, once, so the guard's runs need no --build (#668).
+# through it, once, so the guard's runs need no --build (#668). It builds
+# the refactor image on the local host, where todd-refactor runs it with no
+# --build, so a new pin or PATH reaches it after each merge (#1652).
 GUARD_PREFIX ?= $(shell set -- $$TODD_EXEC; while [ -n "$$1" ] && [ "$$1" != docker ]; do printf '%s ' "$$1"; shift; done)
 install: volume
 	mkdir -p $(INSTALL_DIR)
@@ -67,6 +75,7 @@ install: volume
 	  chmod 755 $(INSTALL_DIR)/todd-$$t.new && mv $(INSTALL_DIR)/todd-$$t.new $(INSTALL_DIR)/todd-$$t || exit 1; \
 	done
 	$(GUARD_PREFIX)docker compose build --quiet php
+	docker compose build --quiet refactor
 
 # install from main on GitHub, if $(INSTALL_DIR)/todd.rev doesn't hold main's
 # commit yet (#1455). The builder runs it at session start: pullcord restarts
