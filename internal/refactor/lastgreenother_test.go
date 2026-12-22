@@ -34,6 +34,7 @@ func TestLastGreenJudgesOtherChangedTestFile(t *testing.T) {
 // its keep assertion.
 func judgedWithMovedTest(t *testing.T, moved string) judge.Verdict {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
 	const a = ". ./round.toy\ntest_other() {\n\t[ \"$(round 25)\" = 30 ]\n}\n"
@@ -58,8 +59,8 @@ func judgedWithMovedTest(t *testing.T, moved string) judge.Verdict {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Amber: a_test.toy broken, and test_round moved to a new file without
-	// its keep assertion.
+	// Red: test_other in a_test.toy fails its assertion, and test_round moved
+	// to a new file without its keep assertion.
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 30 ]", "= 99 ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), ". ./round.toy\n. ./keep.toy\ntest_noop() {\n\t:\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, moved), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
