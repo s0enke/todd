@@ -61,7 +61,9 @@ HOST_ARCH   := $(subst aarch64,arm64,$(subst x86_64,amd64,$(shell uname -m)))
 REMOTE_TARGETS ?=
 # The guard's exec prefix: the words of TODD_EXEC before docker compose
 # (a remote prefix and its host, or none). install builds the guard's image
-# through it, once, so the guard's runs need no --build (#668).
+# through it, once, so the guard's runs need no --build (#668). It builds
+# the refactor image on the local host, where todd-refactor runs it with no
+# --build, so a new pin or PATH reaches it after each merge (#1652).
 GUARD_PREFIX ?= $(shell set -- $$TODD_EXEC; while [ -n "$$1" ] && [ "$$1" != docker ]; do printf '%s ' "$$1"; shift; done)
 install: volume
 	mkdir -p $(INSTALL_DIR)
@@ -73,6 +75,7 @@ install: volume
 	  chmod 755 $(INSTALL_DIR)/todd-$$t.new && mv $(INSTALL_DIR)/todd-$$t.new $(INSTALL_DIR)/todd-$$t || exit 1; \
 	done
 	$(GUARD_PREFIX)docker compose build --quiet php
+	docker compose build --quiet refactor
 
 # install from main on GitHub, if $(INSTALL_DIR)/todd.rev doesn't hold main's
 # commit yet (#1455). The builder runs it at session start: pullcord restarts
