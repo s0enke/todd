@@ -26,6 +26,7 @@ func (storedDeclared) Fingerprint() []string { return []string{"echo", "toy"} }
 // check of the same edit on one store takes the first check's run.
 func TestDeclarationsMetricsLineStored(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	test := func(check string) string {
 		return ". ./calc.toy\ntest_add() {\n\t" + check + "\n}\n\ntest_limit() {\n\t[ \"$LIMIT\" = 10 ]\n}\n"
 	}
