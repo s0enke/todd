@@ -124,7 +124,8 @@ func caughtSettledIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // the CPU limit of the map's CPU times of its units (#1439). A mutant
 // the report names as killed is caught, one it names as survived is not, and
 // both are done. A run that fails, or a mutant the report does not name, is
-// left to its own run, as is a mutant whose units span test packages. Core
+// left to its own run, as is a mutant whose units span test packages, and
+// one whose run the outcome store has (#1739). Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
 // A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
@@ -138,7 +139,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 		us := units(m)
 		var problem string
 		srcs[i], problem = applied(root, files, m)
-		if problem == "" && len(us) > 0 && !slices.ContainsFunc(us, func(u lang.Unit) bool { return packages[u.Package] != packages[us[0].Package] }) {
+		if problem == "" && len(us) > 0 && !slices.ContainsFunc(us, func(u lang.Unit) bool { return packages[u.Package] != packages[us[0].Package] }) && !storedRun(vcs, l, c, files, m, srcs[i], us) {
 			groups[packages[us[0].Package]] = append(groups[packages[us[0].Package]], i)
 		}
 	}
@@ -184,6 +185,19 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 		}
 		c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", named[true], "survived", named[false], "removed", nRemoved, "fallback", len(is)-named[true]-named[false]-nRemoved, "problem", problem)
 	}
+}
+
+// storedRun says whether the outcome store has the run of mutant m, from
+// source src, against us, as MutantResult looks it up: its own run then
+// takes the stored outcome and needs no helper run (#1739). A hit that
+// MutantResult would not take (a confirmation run, another root's store)
+// costs a helper run and changes no verdict: the mutant's own run decides it.
+func storedRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]string, m lang.Mutant, src string, us []lang.Unit) bool {
+	set := map[string]string{}
+	maps.Copy(set, files)
+	set[filepath.Clean(m.File)] = src
+	_, ok := c.Outcomes.Start(vcs, c).Get(set, runner.UnitsOutcomeCommand(l, c, us))
+	return ok
 }
 
 // confirmLimit times the unmutated run of all, past the outcome store
