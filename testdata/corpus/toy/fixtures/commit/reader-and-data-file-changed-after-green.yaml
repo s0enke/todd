@@ -2,8 +2,8 @@ base: calc
 files:
   # A weak check of add: its mutants of s survive at every step. limit
   # reads conf.txt, whose format changes after the last green. sub makes
-  # the Bash step change two code files, so it takes the tree route, which
-  # writes no record (roborev 2212, 2215).
+  # the Bash step change two code files, so it takes the tree route (roborev
+  # 2212, 2215); since #1565 its kept green tree moves the record.
   calc.toy: |
     add() {
     	s=$1
