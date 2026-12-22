@@ -23,6 +23,7 @@ func (fingerprinted) Fingerprint() []string { return []string{"echo", "toy"} }
 // their total time (#1591), joined to the check by check_id.
 func TestCheckLogsStoreLookups(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
