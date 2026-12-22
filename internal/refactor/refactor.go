@@ -176,7 +176,8 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 				old, _ := since.File(root, f)
 				var ok bool
 				if back[mu], ok = mutation.MovedBack(mu, string(old), k); !ok {
-					return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green: it spans a line changed since the last green (#1194)"
+					reason := spanningMutantReason(mu)
+					return nil, reason
 				}
 			}
 			unchanged = append(unchanged, mu)
@@ -200,6 +201,11 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		v = lostSince(vcs, l, chosen, c, root, file, old, content, cov, was, confirm)
 	}
 	return otherTestsSince(vcs, l, chosen, c, root, file, content, since, cov, was, v, confirm)
+}
+
+func spanningMutantReason(mu lang.Mutant) string {
+	reason := "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green: it spans a line changed since the last green (#1194)"
+	return reason
 }
 
 func addChangedTests(since cycle.Base, vcs vcs.VCS, root string, edits map[string][]byte, l lang.Language) {
