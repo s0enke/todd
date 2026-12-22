@@ -15,7 +15,7 @@ import (
 func TestBlobs(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"a.txt": "a\n\nb", "d/x.txt": "x\n", "c.txt": "c\n", "n\nl.txt": "n\n"})
 
-	got := Blobs(root, "HEAD", []string{"a.txt", "d", "n\nl.txt", "a b", "c.txt", "e f"})
+	got := Adapter{}.Blobs(root, "HEAD", []string{"a.txt", "d", "n\nl.txt", "a b", "c.txt", "e f"})
 
 	want := map[string]string{"a.txt": "a\n\nb", "c.txt": "c\n"}
 	if !reflect.DeepEqual(got, want) {
@@ -36,7 +36,7 @@ func TestBlobsWithoutARev(t *testing.T) {
 		}
 	}
 
-	if got := Blobs(root, "", []string{"a.txt"}); len(got) != 0 {
+	if got := (Adapter{}).Blobs(root, "", []string{"a.txt"}); len(got) != 0 {
 		t.Errorf("got %q, want none", got)
 	}
 }

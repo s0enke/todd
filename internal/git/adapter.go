@@ -3,6 +3,7 @@ package git
 import (
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Adapter is the Git adapter as one value: its methods answer the VCS
@@ -16,10 +17,30 @@ func (Adapter) Head(root string) string {
 	return Out(root, "rev-parse", "-q", "--verify", "HEAD")
 }
 
-// Blobs are the blobs at rev of names, relative to root (path -> content);
-// a name with no blob there is not in it. None without rev or a repo.
+// Blobs are the blobs at rev of names, relative to root (path -> content),
+// from one git cat-file --batch; a name git has no blob of is not in it,
+// nor is one with a newline, which the batch can't ask for. None without
+// rev or git, or when git fails.
 func (Adapter) Blobs(root, rev string, names []string) map[string]string {
-	return Blobs(root, rev, names)
+	at := map[string]string{}
+	var in strings.Builder
+	var asked []string
+	for _, n := range names {
+		if rev != "" && !strings.Contains(n, "\n") {
+			asked = append(asked, n)
+			in.WriteString(rev + ":./" + n + "\n")
+		}
+	}
+	cmd := command(root, "cat-file", "--batch")
+	cmd.Stdin = strings.NewReader(in.String())
+	out, err := cmd.Output()
+	if err != nil {
+		return at // a failed batch: what came may be cut short (roborev 2083)
+	}
+	for n, b := range batchOut(out, asked) {
+		at[n] = b
+	}
+	return at
 }
 
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
