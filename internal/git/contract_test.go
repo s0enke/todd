@@ -45,6 +45,18 @@ func TestUpstreamBaseContract(t *testing.T) {
 	}
 }
 
+// The Git adapter gives each Delivered row real git's answer (#1668).
+func TestDeliveredContract(t *testing.T) {
+	for _, r := range vcstest.DeliveredRows {
+		t.Run(r.Name, func(t *testing.T) {
+			dir := repoOf(t, r.State)
+			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
 // The Git adapter gives each Blobs row real git's answer (#1668).
 func TestBlobsContract(t *testing.T) {
 	for _, r := range vcstest.BlobsRows {

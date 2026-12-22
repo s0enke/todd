@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/vcs"
@@ -25,13 +26,68 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 	if revs.Head == "" {
 		return m, revs
 	}
+	m.EarlierID, m.AtEarlier, m.OnDisk = revs.Earlier, s.Earlier, map[string]string{}
 	for _, f := range s.Tracked {
 		m.AtHead[f] = f + "\n"
 		if c, ok := s.Content[f]; ok {
 			m.AtHead[f] = c
 		}
+		m.OnDisk[f] = m.AtHead[f]
+	}
+	for _, f := range s.Untracked {
+		m.OnDisk[f] = f + "\n"
+		if c, ok := s.Content[f]; ok {
+			m.OnDisk[f] = c
+		}
+	}
+	maps.Copy(m.OnDisk, s.Disk)
+	for _, f := range s.Gone {
+		delete(m.OnDisk, f)
 	}
 	return m, revs
+}
+
+// DeliveredRow is one Delivered question about a State and git's answer.
+type DeliveredRow struct {
+	Name     string
+	State    State
+	Root     string   // the project root, a slash path from the repo top; "" = the top
+	From, To Rev      // the commits asked about
+	Want     []string // Delivered's answer, relative to Root, in path order; nil = none
+}
+
+// DeliveredRows are the contract rows of Delivered.
+var DeliveredRows = []DeliveredRow{
+	{Name: "a file changed, on disk as at to", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, From: EarlierRev, To: HeadRev, Want: []string{"a.go"}},
+	{Name: "a changed file edited on disk", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Disk: map[string]string{"a.go": "mine\n"}}, From: EarlierRev, To: HeadRev},
+	{Name: "an unchanged file", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a\n", "b.go": "b.go\n"}}, From: EarlierRev, To: HeadRev, Want: []string{"a.go"}},
+	{Name: "a file new at to", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a.go\n"}}, From: EarlierRev, To: HeadRev, Want: []string{"b.go"}},
+	{Name: "an empty file new at to", State: State{Tracked: []string{"a.go", "e.go"}, Content: map[string]string{"e.go": ""}, Earlier: map[string]string{"a.go": "a.go\n"}}, From: EarlierRev, To: HeadRev, Want: []string{"e.go"}},
+	{Name: "a file gone at to and on disk", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a.go\n", "b.go": "b\n"}}, From: EarlierRev, To: HeadRev, Want: []string{"b.go"}},
+	{Name: "a file gone at to, empty on disk", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Content: map[string]string{"b.go": ""}, Earlier: map[string]string{"a.go": "a.go\n", "b.go": "b\n"}}, From: EarlierRev, To: HeadRev},
+	{Name: "an empty file at to, gone on disk", State: State{Tracked: []string{"a.go"}, Content: map[string]string{"a.go": ""}, Earlier: map[string]string{"a.go": "a\n"}, Gone: []string{"a.go"}}, From: EarlierRev, To: HeadRev},
+	{Name: "a rename is both names", State: State{Tracked: []string{"b.go"}, Content: map[string]string{"b.go": "x\n"}, Earlier: map[string]string{"a.go": "x\n"}}, From: EarlierRev, To: HeadRev, Want: []string{"a.go", "b.go"}},
+	{Name: "back to the earlier commit", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Disk: map[string]string{"a.go": "a\n"}}, From: HeadRev, To: EarlierRev, Want: []string{"a.go"}},
+	{Name: "an untracked file as at to", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Earlier: map[string]string{"a.go": "a.go\n", "b.go": "b.go\n"}}, From: HeadRev, To: EarlierRev, Want: []string{"b.go"}},
+	{Name: "an untracked file with to's content", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Content: map[string]string{"b.go": "b\n"}, Earlier: map[string]string{"a.go": "a.go\n", "b.go": "b\n"}}, From: HeadRev, To: EarlierRev, Want: []string{"b.go"}},
+	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/a.go"}, Earlier: map[string]string{"a.go": "b\n", "sub/a.go": "a\n"}}, Root: "sub", From: EarlierRev, To: HeadRev, Want: []string{"a.go"}},
+	{Name: "no from commit", State: State{Tracked: []string{"a.go"}}, From: NoRev, To: HeadRev},
+	{Name: "no to commit", State: State{Tracked: []string{"a.go"}, Gone: []string{"a.go"}}, From: HeadRev, To: NoRev},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, From: NoRev, To: NoRev},
+}
+
+// Check asks v the row's question about the project at Root below top,
+// the dir of the row's state, with revs' ids of From and To, and tells an
+// answer that is not Want, and revs without an id of From or To.
+func (r DeliveredRow) Check(v vcs.VCS, top string, revs Revs) error {
+	from, to := revs.Of(r.From), revs.Of(r.To)
+	if (r.From != NoRev && from == "") || (r.To != NoRev && to == "") {
+		return fmt.Errorf("no id of the row's commits %d..%d", r.From, r.To)
+	}
+	if got := v.Delivered(filepath.Join(top, filepath.FromSlash(r.Root)), from, to); !slices.Equal(got, r.Want) {
+		return fmt.Errorf("Delivered(%q, %d, %d) = %q, want %q", r.Root, r.From, r.To, got, r.Want)
+	}
+	return nil
 }
 
 // BlobsRow is one Blobs question about a State and git's answer.

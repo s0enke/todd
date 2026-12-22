@@ -49,6 +49,12 @@ func (Adapter) UpstreamBase(root string) string {
 	return UpstreamBase(root)
 }
 
+// Delivered are the files, named from root, that git changed between the
+// commits from and to whose content on disk is to's blob.
+func (Adapter) Delivered(root, from, to string) []string {
+	return Delivered(root, from, to)
+}
+
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
 // match, as IgnoredBy matches an exclude file: the adapter writes patterns
 // to a temp file for git to read (#1085). No temp file: none.

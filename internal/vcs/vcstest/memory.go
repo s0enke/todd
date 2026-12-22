@@ -1,8 +1,10 @@
 package vcstest
 
 import (
+	"maps"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,6 +24,45 @@ type Memory struct {
 	AtHead map[string]string // HEAD's content of each tracked file, by slash path from Top
 
 	UpstreamID string // the merge base of HEAD with its upstream; "" without one
+
+	EarlierID string            // the commit before HEAD; "" without one
+	AtEarlier map[string]string // EarlierID's content of each file, by slash path from Top
+	OnDisk    map[string]string // the content on disk of each file, by slash path from Top
+}
+
+// Delivered are the files, named from root, whose content differs between
+// the commits from and to, HeadID or EarlierID, and whose OnDisk content
+// is to's; one gone at to counts when it is gone on disk too. None at any
+// other commit.
+func (m Memory) Delivered(root, from, to string) []string {
+	at := map[string]map[string]string{m.HeadID: m.AtHead, m.EarlierID: m.AtEarlier}
+	a, okFrom := at[from]
+	b, okTo := at[to]
+	if !okFrom || !okTo {
+		return nil
+	}
+	rel, _ := filepath.Rel(m.Top, root)
+	under := ""
+	if rel != "." {
+		under = filepath.ToSlash(rel) + "/"
+	}
+	paths := map[string]bool{}
+	for p := range a {
+		paths[p] = true
+	}
+	for p := range b {
+		paths[p] = true
+	}
+	var files []string
+	for _, p := range slices.Sorted(maps.Keys(paths)) {
+		was, inFrom := a[p]
+		now, inTo := b[p]
+		disk, onDisk := m.OnDisk[p]
+		if strings.HasPrefix(p, under) && (inFrom != inTo || was != now) && onDisk == inTo && disk == now {
+			files = append(files, strings.TrimPrefix(p, under))
+		}
+	}
+	return files
 }
 
 // Head is HEAD's commit, HeadID, for any root in the repo.

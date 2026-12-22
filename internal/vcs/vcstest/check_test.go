@@ -85,6 +85,50 @@ func TestUpstreamBaseCheckTellsAWrongAnswer(t *testing.T) {
 	}
 }
 
+// deliveredAt answers Delivered with its files, keyed "root@from..to";
+// it is asked no other question.
+type deliveredAt struct {
+	vcs.VCS
+	at map[string][]string
+}
+
+func (d deliveredAt) Delivered(root, from, to string) []string {
+	return d.at[root+"@"+from+".."+to]
+}
+
+// A Delivered row's Check asks the row's root and commits and tells an
+// answer that is not the row's, and revs without an id of a commit
+// (#1668).
+func TestDeliveredCheckTellsAWrongAnswer(t *testing.T) {
+	v := deliveredAt{at: map[string][]string{"/repo/sub@c0..c1": {"a.go"}, "/repo/sub@..c1": {"a.go"}, "/repo/sub@c0..": {"a.go"}}}
+	revs := Revs{Head: "c1", Earlier: "c0"}
+	if err := (DeliveredRow{Name: "right", Root: "sub", From: EarlierRev, To: HeadRev, Want: []string{"a.go"}}).Check(v, "/repo", revs); err != nil {
+		t.Errorf("Check of a right answer: %v", err)
+	}
+	for _, r := range []DeliveredRow{
+		{Name: "another file", Root: "sub", From: EarlierRev, To: HeadRev, Want: []string{"b.go"}},
+		{Name: "none", Root: "sub", From: EarlierRev, To: HeadRev},
+		{Name: "another root", From: EarlierRev, To: HeadRev, Want: []string{"a.go"}},
+		{Name: "other commits", Root: "sub", From: HeadRev, To: EarlierRev, Want: []string{"a.go"}},
+	} {
+		if err := r.Check(v, "/repo", revs); err == nil {
+			t.Errorf("Check of a wrong answer (%s): no error", r.Name)
+		}
+	}
+	for _, r := range []DeliveredRow{
+		{Name: "no id of from", Root: "sub", From: EarlierRev, To: HeadRev, Want: []string{"a.go"}},
+		{Name: "no id of to", Root: "sub", From: EarlierRev, To: HeadRev, Want: []string{"a.go"}},
+	} {
+		ids := Revs{Head: "c1"}
+		if r.Name == "no id of to" {
+			ids = Revs{Earlier: "c0"}
+		}
+		if err := r.Check(v, "/repo", ids); err == nil {
+			t.Errorf("Check with %s: no error", r.Name)
+		}
+	}
+}
+
 // blobsAt answers Blobs with its content of each name, keyed
 // "root@rev:name"; it is asked no other question.
 type blobsAt struct {

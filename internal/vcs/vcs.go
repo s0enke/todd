@@ -23,4 +23,9 @@ type VCS interface {
 	// root with its upstream; "" without a repo, an upstream or a merge
 	// base.
 	UpstreamBase(root string) string
+	// Delivered are the files, named from root, that changed between the
+	// commits from and to and whose content on disk is to's: what an
+	// upstream move delivered. One gone at to counts when it is gone on
+	// disk too. None without a repo or either commit.
+	Delivered(root, from, to string) []string
 }
