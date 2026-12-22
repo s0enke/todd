@@ -55,7 +55,13 @@ func TestHookPreDeniesAtTheBackstop(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	calls, release, ended := new(atomic.Int32), make(chan struct{}), make(chan struct{})
-	t.Cleanup(func() { close(release); <-ended }) // the released edit check has ended
+	t.Cleanup(func() { // the released edit check has ended; a hook that never started it does not hang the test
+		close(release)
+		select {
+		case <-ended:
+		case <-time.After(5 * time.Second):
+		}
+	})
 	stuck := func(v vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 		c.After = func(time.Duration) <-chan time.Time {
 			fire := make(chan time.Time, 1)
@@ -89,7 +95,7 @@ func TestHookPreDeniesAtTheBackstop(t *testing.T) {
 	var got hookDecision
 	_ = json.Unmarshal(b, &got)
 	want := "todd-error: the check took longer than TODD_DEADLINE (1h0m0s): try the edit again, finished runs are kept; if it ends here again, tell the maintainer"
-	if d := got.HookSpecificOutput; d.PermissionDecision != "deny" || !strings.HasPrefix(d.PermissionDecisionReason, want) {
+	if d := got.HookSpecificOutput; d.PermissionDecision != "deny" || d.PermissionDecisionReason != want {
 		t.Errorf("stdout %q; want deny %q", b, want)
 	}
 	m, _ := os.ReadFile(metrics)
