@@ -205,9 +205,9 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 		return nil, nil
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
+	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
 	d, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
+	if err != nil || exit != 0 || timedOut || perr != nil {
 		return nil, nil
 	}
 	t, ok := l.(lang.TestPackager)
