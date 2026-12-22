@@ -157,6 +157,45 @@ func TestJudgeBashOfAPutBackTreeCallWritesNoMap(t *testing.T) {
 	}
 }
 
+// A kept code-unchanged call ran no test, so it leaves the record and its
+// map where they were while a file that is no code differs from the record
+// (roborev 2827): no run saw data.txt's new content, changed before the
+// call, so the check's own comparison with the tree before it misses it.
+func TestJudgeBashOfACodeUnchangedCallBesideADataChangeMovesNoRecord(t *testing.T) {
+	if (toy.Toy{}).Classify("data.txt") != lang.Other {
+		t.Fatal("data.txt is code")
+	}
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
+	files := keptBashFiles(map[string]string{"data.txt": "a\n"})
+	root := fixture.Committed(t, files)
+	r, _ := base.Next(toy.Toy{}, base.Record{}, files, base.Step{Allowed: true, Green: true, Judged: true})
+	if err := base.Save(root, r); err != nil {
+		t.Fatal(err)
+	}
+	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "b\n") // kept unjudged: no code
+	s := git.Store{Root: root, Dir: t.TempDir()}
+	if err := s.Snapshot("call"); err != nil {
+		t.Fatal(err)
+	}
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
+	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"# a note\n")
+
+	got := JudgeBash(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+
+	if got.Route != "tree" || got.Verdict.Cause != "code-unchanged" || got.Reason != "" {
+		t.Fatalf("got route %q, %s %q, put back %q; want tree, allow code-unchanged, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
+	}
+	r, _ = base.Load(s.Root)
+	if changed := r.ChangedBy(git.Adapter{}, s.Root); !slices.Equal(changed, []string{"calc.toy", "calc_test.toy", "data.txt"}) {
+		t.Errorf("files that differ from the record: %v, want calc.toy calc_test.toy data.txt", changed)
+	}
+	if _, ok := covcache.Read[covcache.Cache](s.Root, "last-green-map.json"); ok {
+		t.Error("a map beside the record, want none")
+	}
+}
+
 // A kept call that deletes one code file takes the tree route and moves
 // the record to the tree without it.
 func TestJudgeBashOfAKeptDeletionMovesTheRecord(t *testing.T) {

@@ -88,7 +88,26 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 // mapped on the tree on disk (base.LastGreenMapped): the next refactor
 // reads it. A run with a problem leaves the map behind; the next check that
 // reads it says so. A skipped check ran nothing and moves nothing.
+//
+// A code-unchanged check ran nothing either, so the record and its map stay
+// unless every file that differs from the record is one of the call's
+// (roborev 2827): the record takes no content that no run saw. The call's
+// changes are code files only, and greenBefore let no other code file
+// differ, so this means no file that is no code differs from the record.
+// Known gap: the next tree call then finds a tree that is not green.
 func treeRecorded(v vcs.VCS, l lang.Language, cfg runner.Config, root string, c vcs.Call, cause string) {
+	if cause == "code-unchanged" {
+		r, _ := base.Load(root)
+		called := map[string]bool{}
+		for _, ch := range c.Changes {
+			called[ch.Path] = true
+		}
+		for _, f := range r.ChangedBy(v, root) {
+			if !called[f] {
+				return
+			}
+		}
+	}
 	path := c.Changes[0].Path // any one of the call's files: the record is of the tree on disk
 	content := runner.Removed
 	if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path))); err == nil {
