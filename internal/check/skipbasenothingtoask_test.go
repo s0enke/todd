@@ -23,6 +23,7 @@ func TestSkipBaseRunsNothingWithNothingToAsk(t *testing.T) {
 		"only the changed test's": {{".", "test_add"}: false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir()) // the cache dir on macOS: not the user's
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{
 				"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",

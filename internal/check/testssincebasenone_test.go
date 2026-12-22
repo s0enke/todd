@@ -1,6 +1,7 @@
 package check
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -10,11 +11,12 @@ import (
 )
 
 // A change with no test file in it is green before any copy of the base:
-// a base git cannot list is then no problem.
+// a project that cannot be copied is then no problem.
 func TestTestsSinceBaseWithNoTestChangedMakesNoBaseCopy(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "a\n"})
 	c := runner.LoadConfig()
-	c.Base = "no-such-rev"
+	c.Base = "HEAD"
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) // git lists the changes, the copy fails
 
 	got := testsSinceBase(git.Adapter{}, toy.Toy{}, c, root)
 
