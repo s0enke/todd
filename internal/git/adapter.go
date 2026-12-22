@@ -85,7 +85,11 @@ func (Adapter) Delivered(root, from, to string) []string {
 // relative to root, from git ls-files -z; false outside a repo, where git
 // fails.
 func (Adapter) Files(root string) ([]string, bool) {
-	return nil, false
+	out, err := Files(root)
+	if err != nil {
+		return nil, false
+	}
+	return strings.FieldsFunc(string(out), func(c rune) bool { return c == 0 }), true
 }
 
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
