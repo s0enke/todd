@@ -10,6 +10,12 @@ import (
 // and gives it to the core.
 type Adapter struct{}
 
+// Head is the commit of the HEAD of the repo that holds root; "" without a
+// commit or a repo.
+func (Adapter) Head(root string) string {
+	return Out(root, "rev-parse", "-q", "--verify", "HEAD")
+}
+
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
 // match, as IgnoredBy matches an exclude file: the adapter writes patterns
 // to a temp file for git to read (#1085). No temp file: none.

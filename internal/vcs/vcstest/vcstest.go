@@ -9,9 +9,52 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"testing"
 
 	"github.com/s0enke/todd/internal/vcs"
 )
+
+// Memory is s as the in-memory adapter of the repo top top, and the ids it
+// gives s's commits.
+func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
+	var revs Revs
+	if !s.NoRepo && !s.NoCommit {
+		revs.Head = "head"
+	}
+	m := Memory{T: t, Top: top, Files: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head}
+	return m, revs
+}
+
+// HeadRow is one Head question about a State and git's answer.
+type HeadRow struct {
+	Name  string
+	State State
+	Root  string // the project root, a slash path from the repo top; "" = the top
+	Want  Rev    // the commit Head answers
+}
+
+// HeadRows are the contract rows of Head.
+var HeadRows = []HeadRow{
+	{Name: "a commit", State: State{Tracked: []string{"a.go"}}, Want: HeadRev},
+	{Name: "the commit after an earlier one", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Want: HeadRev},
+	{Name: "a root below the repo top", State: State{Tracked: []string{"sub/a.go"}}, Root: "sub", Want: HeadRev},
+	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Want: NoRev},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Want: NoRev},
+}
+
+// Check asks v the row's question about the project at Root below top,
+// the dir of the row's state, and tells an answer that is not revs' id of
+// Want, and revs without an id of Want.
+func (r HeadRow) Check(v vcs.VCS, top string, revs Revs) error {
+	want := revs.Of(r.Want)
+	if r.Want != NoRev && want == "" {
+		return fmt.Errorf("no id of the row's commit %d", r.Want)
+	}
+	if got := v.Head(filepath.Join(top, filepath.FromSlash(r.Root))); got != want {
+		return fmt.Errorf("Head(%q) = %q, want %q", r.Root, got, want)
+	}
+	return nil
+}
 
 // State is a repository: its files by slash path from the repo top. A
 // file's content is its path and a newline, unless Content gives another.
@@ -43,11 +86,8 @@ type Revs struct{ Head, Earlier string }
 
 // Of is r's id; "" for NoRev.
 func (v Revs) Of(r Rev) string {
-	switch r {
-	case HeadRev:
+	if r == HeadRev {
 		return v.Head
-	case EarlierRev:
-		return v.Earlier
 	}
 	return ""
 }

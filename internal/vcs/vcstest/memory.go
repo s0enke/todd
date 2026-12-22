@@ -18,7 +18,11 @@ type Memory struct {
 	Top    string   // the repo top's dir
 	Files  []string // the repo's files, tracked and untracked, by slash path from Top
 	NoRepo bool     // no repo holds Files
+	HeadID string   // the commit of HEAD; "" without a commit or a repo
 }
+
+// Head is HEAD's commit, HeadID, for any root in the repo.
+func (m Memory) Head(root string) string { return m.HeadID }
 
 // IgnoredBy are the Files under root that patterns match, by slash path
 // relative to root. A root outside Top, by its path relative to Top, fails T.

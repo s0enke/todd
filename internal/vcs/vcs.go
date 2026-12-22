@@ -12,4 +12,7 @@ type VCS interface {
 	// syntax, match, tracked and untracked, by slash path relative to
 	// root. Outside a repo: none.
 	IgnoredBy(root, patterns string) map[string]bool
+	// Head is the commit of the HEAD of the repo that holds root; ""
+	// without a commit or a repo.
+	Head(root string) string
 }

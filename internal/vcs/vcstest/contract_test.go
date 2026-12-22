@@ -13,3 +13,15 @@ func TestContract(t *testing.T) {
 		})
 	}
 }
+
+// The in-memory adapter gives each Head row git's answer (#1668).
+func TestHeadContract(t *testing.T) {
+	for _, r := range HeadRows {
+		t.Run(r.Name, func(t *testing.T) {
+			m, revs := r.State.Memory(t, "/repo")
+			if err := r.Check(m, "/repo", revs); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
