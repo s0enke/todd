@@ -435,11 +435,7 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	if all {
 		only, kind = nil, "full"
 	}
-	a := l.Units(c.TestTimeout, once(only))
-	werr := WriteFiles(shadow, a.Files)
-	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
-	LogFailures(l, c.Exec, stdout)
-	cov, perr := l.ParseUnits(stdout)
+	werr, timedOut, err, cov, perr := CoverageUnits(l, c, only, shadow)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		problem = "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
 		c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", timedOut, "problem", problem}, causes...)...)
@@ -465,6 +461,15 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
 	return cov, ran, false, ""
+}
+
+func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
+	a := l.Units(c.TestTimeout, once(only))
+	werr := WriteFiles(shadow, a.Files)
+	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
+	LogFailures(l, c.Exec, stdout)
+	cov, perr := l.ParseUnits(stdout)
+	return werr, timedOut, err, cov, perr
 }
 
 // once is units without repeats, in their order, and without a data set of
