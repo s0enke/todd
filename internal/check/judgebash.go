@@ -3,6 +3,7 @@ package check
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
@@ -67,6 +68,9 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 	if putBack {
 		b.Reason = putBackReason(b.Reason, s.PutBack(c))
 	}
+	if checked && !putBack && b.Verdict.Cause != "skipped" {
+		treeRecorded(v, l, cfg, root, c, b.Verdict.Cause)
+	}
 	kinds := map[lang.Kind]int{}
 	for _, ch := range c.Changes {
 		kinds[l.Classify(ch.Path)]++
@@ -74,6 +78,44 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 	cfg.LogLine("bash bracket", "route", b.Route, "production", kinds[lang.Production], "test", kinds[lang.Test],
 		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
 	return b
+}
+
+// treeRecorded moves the record of the project at root to the tree on disk
+// after call c, kept by the tree check with cause (#1565). That check keeps
+// only a green tree, so the call is a green step, and the record moves as an
+// edit's green verdict moves it (base.Recorded). The check's runs were in
+// a worktree whose maps are gone, so the map beside the record is then
+// mapped on the tree on disk (base.LastGreenMapped): the next refactor
+// reads it. A run with a problem leaves the map behind; the next check that
+// reads it says so. A skipped check ran nothing and moves nothing.
+//
+// A code-unchanged check ran nothing either, so the record and its map stay
+// unless every file that differs from the record is one of the call's
+// (roborev 2827): the record takes no content that no run saw. The call's
+// changes are code files only, and greenBefore let no other code file
+// differ, so this means no file that is no code differs from the record.
+// Known gap: the next tree call then finds a tree that is not green.
+func treeRecorded(v vcs.VCS, l lang.Language, cfg runner.Config, root string, c vcs.Call, cause string) {
+	if cause == "code-unchanged" {
+		r, _ := base.Load(root)
+		called := map[string]bool{}
+		for _, ch := range c.Changes {
+			called[ch.Path] = true
+		}
+		for _, f := range r.ChangedBy(v, root) {
+			if !called[f] {
+				return
+			}
+		}
+	}
+	path := c.Changes[0].Path // any one of the call's files: the record is of the tree on disk
+	content := runner.Removed
+	if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path))); err == nil {
+		content = string(b)
+	}
+	cfg = runner.WithRoot(cfg, root)
+	base.Recorded(v, l, cfg, root, path, content, judge.Allowed(cause, judge.State{Result: lang.Green}))
+	_ = base.LastGreenMapped(v, l, cfg, root)
 }
 
 // putBackReason is the answer to a put-back for reason that ended with

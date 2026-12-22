@@ -1185,6 +1185,21 @@ bash/multi-file-refactor:
   steps:
     - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
 
+bash/two-tree-calls:
+  intent: a kept call of the tree route moves the last green to the tree on disk, as an edit's green verdict moves it, so the next call of the tree route starts green and is judged against the tree after the first (#1565)
+  languages: [toy]
+  steps:
+    - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: add a comment line after each function, expect: allow, cause: code-unchanged, after: green}
+
+bash/tree-call-then-own-wrong-test:
+  intent: after a kept call of the tree route, the fix of an own wrong test is judged against the tree after the call (#1565, #1694); with the last green left before the call, production code differs from it and the fix is denied test-passes (Q116)
+  languages: [toy]
+  steps:
+    - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a test with a wrong expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the test's expectation, expect: allow, cause: refactor, after: green}
+
 # Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
 # the last green. The step is no edit that todd judges, so it has no
 # expect, cause or after, and its fixture step names no file.
@@ -1199,7 +1214,7 @@ commit/untested-branch-after-commit:
     - {kind: edit, does: add an early return for large input to the other function, expect: deny, cause: untested-change, after: green}
 
 commit/reader-and-data-file-changed-after-green:
-  intent: "the sequence of #1575 (#1632): a green edit writes the record; one Bash call changes a reader, the format of the data file it reads, which the last green's reader cannot read, and a second code file, so it takes the tree route and writes no record; a commit moves HEAD; then a test rename, and a production refactor, whose allow judges the tests changed since the last green at the last green's copy (ChangedTestsSince, #1579), as #1575's edit of corpus.go did. The copy sets the data file back from the record's Head (#1624), so the renamed test's old detections are not lost there and the refactor is allowed. A copy that kept the data file as on disk would fail the test with no mutant there: a todd-error that names the data file (#1589, #1632)"
+  intent: "the sequence of #1575 (#1632): a green edit writes the record; one Bash call changes a reader, the format of the data file it reads, which the last green's reader cannot read, and a second code file, so it takes the tree route; its kept green tree moves the record (#1565); a commit moves HEAD; then a test rename, and a production refactor, all allowed. Since #1565 the rename moves the record too (no production file differs from it), so the refactor finds no test changed since the last green and makes no copy of it: the scenario no longer reaches ChangedTestsSince at the last green's copy (#1579), nor the data file set back from the record's Head (#1624, #1632). #1760 finds a sequence that does"
   languages: [toy]
   steps:
     - {kind: edit, does: quote the sum, expect: allow, cause: refactor, after: green}
