@@ -1185,6 +1185,21 @@ bash/multi-file-refactor:
   steps:
     - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
 
+bash/two-tree-calls:
+  intent: a kept call of the tree route moves the last green to the tree on disk, as an edit's green verdict moves it, so the next call of the tree route starts green and is judged against the tree after the first (#1565)
+  languages: [toy]
+  steps:
+    - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: add a comment line after each function, expect: allow, cause: code-unchanged, after: green}
+
+bash/tree-call-then-own-wrong-test:
+  intent: after a kept call of the tree route, the fix of an own wrong test is judged against the tree after the call (#1565, #1694); with the last green left before the call, production code differs from it and the fix is denied test-passes (Q116)
+  languages: [toy]
+  steps:
+    - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a test with a wrong expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the test's expectation, expect: allow, cause: refactor, after: green}
+
 # Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
 # the last green. The step is no edit that todd judges, so it has no
 # expect, cause or after, and its fixture step names no file.
