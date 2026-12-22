@@ -5,18 +5,10 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// headTestPackages are the test packages HEAD's map marks, the checkpoint's
-// last green (Q104, #1684): none without a map, so production.
-func headTestPackages(root string) ([]string, string) {
-	head, _ := covcache.LoadHead(root)
-	return head.TestPackages, ""
-}
 
 // revTestPackages are the test packages that one listing of a copy of the
 // tree at rev marks, the checkpoint's last green (Q104, #1684); a problem
