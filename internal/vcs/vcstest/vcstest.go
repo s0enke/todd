@@ -13,11 +13,43 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// State is a repository: its files by slash path from the repo top.
+// State is a repository: its files by slash path from the repo top. A
+// file's content is its path and a newline, unless Content gives another.
 type State struct {
 	Tracked   []string // committed in HEAD
 	Untracked []string // on disk only
 	NoRepo    bool     // the files lie in a dir that no repo holds
+
+	Content  map[string]string // the content of a Tracked or Untracked file, in HEAD and on disk
+	Earlier  map[string]string // the files of a commit before HEAD, with their content; nil: HEAD is the first
+	NoCommit bool              // the repo has no commit: Tracked are staged only
+	Upstream Rev               // the commit HEAD's upstream branch points at; NoRev: no upstream
+	Disk     map[string]string // the content on disk of a file, where it is not HEAD's
+	Gone     []string          // Tracked files deleted on disk
+	Ignored  []string          // untracked files on disk that the repo's exclude file lists
+}
+
+// Rev names a commit of a State; the adapter of a row gives its id (Revs).
+type Rev int
+
+const (
+	NoRev      Rev = iota // no commit
+	HeadRev               // HEAD
+	EarlierRev            // the commit before HEAD (State.Earlier)
+)
+
+// Revs are an adapter's ids of a State's commits.
+type Revs struct{ Head, Earlier string }
+
+// Of is r's id; "" for NoRev.
+func (v Revs) Of(r Rev) string {
+	switch r {
+	case HeadRev:
+		return v.Head
+	case EarlierRev:
+		return v.Earlier
+	}
+	return ""
 }
 
 // Row is one question about a State and git's answer.
