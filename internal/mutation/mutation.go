@@ -50,7 +50,14 @@ func Caught(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]s
 // CaughtSettled is Caught with how many mutants pass one settled, so no run
 // of their own followed (#1350).
 func CaughtSettled(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, int, string) {
-	return caughtSettledIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
+	out, settled, _, problem := caughtCountedIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
+	return out, settled, problem
+}
+
+// CaughtCounted is CaughtSettled with how many of the other mutants took
+// their run's outcome from the store (#1739), so no run followed either.
+func CaughtCounted(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, int, int, string) {
+	return caughtCountedIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
 }
 
 // caughtIn is Caught with an optional per-unit-set limit cache. A
@@ -59,15 +66,16 @@ func CaughtSettled(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[s
 // timing the same set for every mutant (#549). A nil cache times every call,
 // as a plain Caught does.
 func caughtIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, string) {
-	out, _, problem := caughtSettledIn(vcs, l, c, packages, root, files, mutants, units, timed, mu)
+	out, _, _, problem := caughtCountedIn(vcs, l, c, packages, root, files, mutants, units, timed, mu)
 	return out, problem
 }
 
-// caughtSettledIn is caughtIn with how many mutants pass one settled.
-func caughtSettledIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, int, string) {
+// caughtCountedIn is caughtIn with how many mutants pass one settled, and how
+// many of the others took their outcome from the store.
+func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, timed map[string]time.Duration, mu *sync.Mutex) ([]bool, int, int, string) {
 	out := make([]bool, len(mutants))
 	if len(mutants) == 0 {
-		return out, 0, ""
+		return out, 0, 0, ""
 	}
 	var all []lang.Unit
 	seen := map[lang.UnitID]bool{}
@@ -93,6 +101,7 @@ func caughtSettledIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 		}
 	}
 	problems := make([]string, len(mutants))
+	hit := make([]bool, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
 	runner.Parallel(len(mutants), limit, func(i int) {
 		if done[i] {
@@ -107,15 +116,22 @@ func caughtSettledIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 			return
 		}
 		set[filepath.Clean(m.File)] = mutated
-		r := MutantResult(vcs, problems, i, l, c, root, set, units, m)
+		var r lang.Result
+		r, hit[i] = mutantResultHit(vcs, problems, i, l, c, root, set, units, m)
 		out[i] = r != lang.Green
 	})
-	for _, problem := range problems {
-		if problem != "" {
-			return nil, settled, problem
+	stored := 0
+	for _, h := range hit {
+		if h {
+			stored++
 		}
 	}
-	return out, settled, ""
+	for _, problem := range problems {
+		if problem != "" {
+			return nil, settled, stored, problem
+		}
+	}
+	return out, settled, stored, ""
 }
 
 // passOneCaught decides through pass one each mutant that has units,
@@ -1199,6 +1215,13 @@ func tiers(units []lang.Unit) (fast, slow []lang.Unit) {
 // ends (Q74). A confirmation run (Q89) takes none and runs alone. A run in
 // which no test ran caught nothing: Green (#707).
 func MutantResult(vcs vcs.VCS, problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) lang.Result {
+	r, _ := mutantResultHit(vcs, problems, i, l, c, root, set, units, m)
+	return r
+}
+
+// mutantResultHit is MutantResult with whether its result came from the
+// store (#1739).
+func mutantResultHit(vcs vcs.VCS, problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) (lang.Result, bool) {
 	if c.Outcomes != nil && c.Outcomes.Root != root {
 		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
 	}
@@ -1206,7 +1229,7 @@ func MutantResult(vcs vcs.VCS, problems []string, i int, l lang.Language, c runn
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
 	if o, ok := oc.Get(set, command); ok && !c.Confirm {
 		c.LogLine("store hit", "store", "mutant", "file", m.File, "mutant", m.ID)
-		return o.Result
+		return o.Result, true
 	}
 	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
 		return runner.UnitsRunBy(vcs, l, c, root, set, units(m))
@@ -1215,9 +1238,9 @@ func MutantResult(vcs vcs.VCS, problems []string, i int, l lang.Language, c runn
 	oc.Put(set, command, o)
 	problems[i] = problem
 	if !Detected(o.Result, o.Cause) {
-		return lang.Green
+		return lang.Green, false
 	}
-	return r
+	return r, false
 }
 
 // AtStatement is mutant m, from source src, at the start of its statement,
