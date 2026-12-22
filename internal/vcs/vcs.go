@@ -12,4 +12,24 @@ type VCS interface {
 	// syntax, match, tracked and untracked, by slash path relative to
 	// root. Outside a repo: none.
 	IgnoredBy(root, patterns string) map[string]bool
+	// Head is the commit of the HEAD of the repo that holds root; ""
+	// without a commit or a repo.
+	Head(root string) string
+	// Blobs are the content at the commit rev of names, relative to root
+	// (path -> content), as git stores it; a name with no file there is
+	// not in it. None without rev or a repo.
+	Blobs(root, rev string, names []string) map[string]string
+	// UpstreamBase is the merge base of the HEAD of the repo that holds
+	// root with its upstream; "" without a repo, an upstream or a merge
+	// base.
+	UpstreamBase(root string) string
+	// Delivered are the files, named from root, that changed between the
+	// commits from and to and whose content on disk is to's: what an
+	// upstream move delivered. One gone at to counts when it is gone on
+	// disk too. None without a repo or either commit.
+	Delivered(root, from, to string) []string
+	// Files are the files of root that the repo tracks or does not
+	// ignore, by slash path relative to root, in no set order; false
+	// outside a repo.
+	Files(root string) ([]string, bool)
 }

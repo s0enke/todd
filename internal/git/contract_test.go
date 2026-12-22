@@ -3,6 +3,7 @@ package git
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -20,22 +21,130 @@ func TestContract(t *testing.T) {
 	}
 }
 
-// repoOf makes s in a temp dir and gives the dir: its Tracked files
-// committed, its Untracked ones on disk; with NoRepo no repo at all.
+// The Git adapter gives each Head row real git's answer (#1668).
+func TestHeadContract(t *testing.T) {
+	for _, r := range vcstest.HeadRows {
+		t.Run(r.Name, func(t *testing.T) {
+			dir := repoOf(t, r.State)
+			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// The Git adapter gives each UpstreamBase row real git's answer (#1668).
+func TestUpstreamBaseContract(t *testing.T) {
+	for _, r := range vcstest.UpstreamBaseRows {
+		t.Run(r.Name, func(t *testing.T) {
+			dir := repoOf(t, r.State)
+			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// The Git adapter gives each Files row real git's answer (#1668).
+func TestFilesContract(t *testing.T) {
+	for _, r := range vcstest.FilesRows {
+		t.Run(r.Name, func(t *testing.T) {
+			if err := r.Check(Adapter{}, repoOf(t, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// The Git adapter gives each Delivered row real git's answer (#1668).
+func TestDeliveredContract(t *testing.T) {
+	for _, r := range vcstest.DeliveredRows {
+		t.Run(r.Name, func(t *testing.T) {
+			dir := repoOf(t, r.State)
+			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// The Git adapter gives each Blobs row real git's answer (#1668).
+func TestBlobsContract(t *testing.T) {
+	for _, r := range vcstest.BlobsRows {
+		t.Run(r.Name, func(t *testing.T) {
+			dir := repoOf(t, r.State)
+			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// repoOf makes s in a temp dir and gives the dir: its Earlier files
+// committed first, then its Tracked files committed as HEAD (staged only
+// with NoCommit), its upstream branch set, its Ignored ones in the exclude
+// file and on disk, its Untracked ones on disk, then its Disk content and
+// its Gone files; with NoRepo no repo at all.
 func repoOf(t *testing.T, s vcstest.State) string {
 	t.Helper()
 	dir := t.TempDir()
-	if !s.NoRepo {
-		files := map[string]string{}
-		for _, f := range s.Tracked {
-			files[f] = f + "\n"
+	content := func(f string) string {
+		if c, ok := s.Content[f]; ok {
+			return c
 		}
-		dir = fixture.Committed(t, files)
+		return f + "\n"
+	}
+	if !s.NoRepo {
+		fixture.Git(t, dir, "init", "-q")
+		if s.Earlier != nil {
+			fixture.WriteFiles(t, dir, s.Earlier)
+			fixture.Git(t, dir, "add", "-A")
+			fixture.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "earlier")
+			for f := range s.Earlier {
+				_ = os.Remove(filepath.Join(dir, f))
+			}
+		}
+		for _, f := range s.Tracked {
+			fixture.WriteFile(t, filepath.Join(dir, f), content(f))
+		}
+		fixture.Git(t, dir, "add", "-A")
+		if !s.NoCommit {
+			fixture.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "head")
+		}
+		if up := map[vcstest.Rev]string{vcstest.HeadRev: "HEAD", vcstest.EarlierRev: "HEAD~1"}[s.Upstream]; up != "" {
+			fixture.Git(t, dir, "branch", "-q", "up", up)
+			fixture.Git(t, dir, "branch", "-q", "--set-upstream-to=up")
+		}
+		if len(s.Ignored) > 0 {
+			fixture.WriteFile(t, filepath.Join(dir, ".git", "info", "exclude"), strings.Join(s.Ignored, "\n")+"\n")
+		}
+		for _, f := range s.Ignored {
+			fixture.WriteFile(t, filepath.Join(dir, f), content(f))
+		}
 	}
 	for _, f := range s.Untracked {
-		fixture.WriteFile(t, filepath.Join(dir, f), f+"\n")
+		fixture.WriteFile(t, filepath.Join(dir, f), content(f))
+	}
+	for f, c := range s.Disk {
+		fixture.WriteFile(t, filepath.Join(dir, f), c)
+	}
+	for _, f := range s.Gone {
+		_ = os.Remove(filepath.Join(dir, f))
 	}
 	return dir
+}
+
+// revsOf are the ids of the commits of s, which repoOf made in dir.
+func revsOf(t *testing.T, dir string, s vcstest.State) vcstest.Revs {
+	t.Helper()
+	var v vcstest.Revs
+	if !s.NoRepo && !s.NoCommit {
+		v.Head = fixture.Git(t, dir, "rev-parse", "HEAD")
+		if s.Earlier != nil {
+			v.Earlier = fixture.Git(t, dir, "rev-parse", "HEAD~1")
+		}
+	}
+	return v
 }
 
 // The adapter writes the patterns to a temp file for git; if it cannot

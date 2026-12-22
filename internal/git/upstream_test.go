@@ -22,10 +22,10 @@ func TestUpstreamBase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := UpstreamBase(clone), strings.TrimSpace(string(head)); got != want {
+	if got, want := (Adapter{}).UpstreamBase(clone), strings.TrimSpace(string(head)); got != want {
 		t.Errorf("UpstreamBase of the clone = %q, want HEAD %q", got, want)
 	}
-	if got := UpstreamBase(origin); got != "" {
+	if got := (Adapter{}).UpstreamBase(origin); got != "" {
 		t.Errorf("UpstreamBase without an upstream = %q, want none", got)
 	}
 }

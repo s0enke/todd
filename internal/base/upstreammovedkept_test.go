@@ -1,24 +1,23 @@
 package base
 
 import (
-	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A file upstream deleted that is still on disk was not delivered (#1254).
 func TestUpstreamMovedDeletedKeptOnDisk(t *testing.T) {
-	origin := fixture.Committed(t, map[string]string{"a.go": "package a\n", "gone.go": "package a\n\nvar G = 1\n"})
-	clone := filepath.Join(t.TempDir(), "clone")
-	fixture.Git(t, origin, "clone", "-q", origin, clone)
-	r := Record{Base: fixture.Git(t, clone, "rev-parse", "HEAD")}
-	fixture.Git(t, origin, "rm", "-q", "gone.go")
-	fixture.Git(t, origin, "commit", "-q", "-m", "delete")
-	fixture.Git(t, clone, "pull", "-q", "--ff-only")
-	fixture.WriteFile(t, filepath.Join(clone, "gone.go"), "package a\n\nvar G = 1\n")
+	m, revs := vcstest.State{
+		Tracked:   []string{"a.go"},
+		Untracked: []string{"gone.go"},
+		Content:   map[string]string{"gone.go": "package a\n\nvar G = 1\n"},
+		Earlier:   map[string]string{"a.go": "a.go\n", "gone.go": "package a\n\nvar G = 1\n"},
+		Upstream:  vcstest.HeadRev,
+	}.Memory(t, "/repo")
+	r := Record{Base: revs.Earlier}
 
-	if _, files := r.UpstreamMoved(clone); files != nil {
+	if _, files := r.UpstreamMoved(m, "/repo"); files != nil {
 		t.Errorf("UpstreamMoved files %v, want none", files)
 	}
 }

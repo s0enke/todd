@@ -1,11 +1,7 @@
 package base
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
-
-	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // UpstreamMoved is the upstream base now, and the files upstream delivered
@@ -14,30 +10,8 @@ import (
 // from root as the record's are. One gone from both counts too, and a
 // rename is both names. None without a repo, an upstream or r's base. Git
 // runs once for the diff and once to hash the files on disk.
-func (r Record) UpstreamMoved(root string) (string, []string) {
-	now := git.UpstreamBase(root)
-	raw := strings.FieldsFunc(git.Out(root, "diff", "--raw", "--no-abbrev", "--no-renames", "--relative", "-z", r.Base, now), func(c rune) bool { return c == 0 })
-	blob := map[string]string{} // the new base's blob of a path; none when it is gone there
-	var names, on []string
-	for i := 0; i < len(raw); i += 2 {
-		name, id := raw[i+1], strings.Fields(raw[i])[3]
-		names = append(names, name)
-		if strings.Trim(id, "0") != "" {
-			blob[name] = id
-		}
-		if info, err := os.Stat(filepath.Join(root, name)); err == nil && info.Mode().IsRegular() { // git hashes no directory (a submodule), and fails on all
-			on = append(on, name)
-		}
-	}
-	disk := map[string]string{}
-	for i, id := range strings.Fields(git.Out(root, append([]string{"hash-object", "--"}, on...)...)) {
-		disk[on[i]] = id
-	}
-	var files []string
-	for _, name := range names {
-		if blob[name] == disk[name] {
-			files = append(files, name)
-		}
-	}
+func (r Record) UpstreamMoved(vcs vcs.VCS, root string) (string, []string) {
+	now, from := vcs.UpstreamBase(root), r.Base
+	files := vcs.Delivered(root, from, now)
 	return now, files
 }

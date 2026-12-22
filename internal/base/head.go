@@ -5,7 +5,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // maxKept is the largest content of a file that is no code the record
@@ -20,8 +20,8 @@ const maxKept = 1 << 20
 // byte, so other content stays hash-only. OffHead marks what it keeps:
 // Record.File gives none of it through a link (roborev 2122). Without a
 // commit no blob is HEAD's, so each such file is kept.
-func atHead(root string, r Record, files map[string]string) Record {
-	r.Head = git.Out(root, "rev-parse", "-q", "--verify", "HEAD")
+func atHead(vcs vcs.VCS, root string, r Record, files map[string]string) Record {
+	r.Head = vcs.Head(root)
 	var names []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		h, listed := r.Files[f]
@@ -29,7 +29,7 @@ func atHead(root string, r Record, files map[string]string) Record {
 			names = append(names, f)
 		}
 	}
-	at := git.Blobs(root, r.Head, names)
+	at := vcs.Blobs(root, r.Head, names)
 	for _, f := range names {
 		if b, ok := at[f]; !ok || b != files[f] {
 			r.Contents[r.Files[f]] = files[f]

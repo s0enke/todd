@@ -18,7 +18,7 @@ func TestBlobsWhenGitFails(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	if got := Blobs(t.TempDir(), "HEAD", []string{"a"}); len(got) != 0 {
+	if got := (Adapter{}).Blobs(t.TempDir(), "HEAD", []string{"a"}); len(got) != 0 {
 		t.Errorf("got %q, want none", got)
 	}
 }

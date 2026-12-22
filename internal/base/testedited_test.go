@@ -49,7 +49,7 @@ func TestTestEdited(t *testing.T) {
 			if tc.moves {
 				files := map[string]string{"calc.toy": add, "calc_test.toy": edit}
 				want, _ = Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
-				want = atHead(root, want, files) // the record names HEAD's commit (#1624)
+				want = atHead(git.Adapter{}, root, want, files) // the record names HEAD's commit (#1624)
 			}
 			got, _ := Load(root)
 			kept, _ := covcache.Read[covcache.Cache](root, "last-green-map.json")

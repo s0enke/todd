@@ -15,7 +15,7 @@ func TestMemoryFailsOnAnUnpinnedForm(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := &failed{TB: t}
-			got := Memory{T: f, Top: "/repo", Files: []string{"a.go", "d/a.go"}}.IgnoredBy(c.root, c.patterns)
+			got := Memory{T: f, Top: "/repo", Paths: []string{"a.go", "d/a.go"}}.IgnoredBy(c.root, c.patterns)
 			if f.msg == "" {
 				t.Errorf("IgnoredBy(%q, %q) = %v, want the test failed", c.root, c.patterns, got)
 			}

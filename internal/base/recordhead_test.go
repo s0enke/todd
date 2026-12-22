@@ -10,14 +10,15 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // The record names HEAD's commit at the green and keeps the content of a
 // file it lists only the hash of when HEAD's blob is another, up to 1 MiB
 // (#1624).
 func TestAtHeadKeepsTheContentHeadDoesNotHave(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"same.txt": "s\n", "data.txt": "1\n"})
+	root := t.TempDir()
+	m, revs := vcstest.State{Tracked: []string{"same.txt", "data.txt"}, Content: map[string]string{"same.txt": "s\n", "data.txt": "1\n"}}.Memory(t, root)
 	files := map[string]string{
 		"same.txt": "s\n",
 		"data.txt": "2\n",
@@ -27,7 +28,7 @@ func TestAtHeadKeepsTheContentHeadDoesNotHave(t *testing.T) {
 	}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 
-	r = atHead(root, r, files)
+	r = atHead(m, root, r, files)
 
 	for _, tc := range []struct {
 		file string
@@ -38,8 +39,8 @@ func TestAtHeadKeepsTheContentHeadDoesNotHave(t *testing.T) {
 			t.Errorf("%s: got %d bytes, %v; want its content kept: %v", tc.file, len(b), err, tc.err == nil)
 		}
 	}
-	if head := fixture.Git(t, root, "rev-parse", "HEAD"); r.Head != head {
-		t.Errorf("got Head %q, want %q", r.Head, head)
+	if r.Head != revs.Head {
+		t.Errorf("got Head %q, want %q", r.Head, revs.Head)
 	}
 }
 
@@ -50,7 +51,7 @@ func TestTreeSetsBackTheContentTheRecordKeeps(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
 	files := map[string]string{"data.txt": "2\n"}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
-	r = atHead(root, r, files)
+	r = atHead(git.Adapter{}, root, r, files)
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "3\n")
 
 	dir, problem := Tree(git.Adapter{}, root, r)

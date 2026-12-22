@@ -7,10 +7,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 )
 
-// listsNew is a VCS port whose .toddignore answer is new.toy.
-type listsNew struct{}
+// listsNew is a VCS port whose .toddignore answer is new.toy; git answers
+// its other questions.
+type listsNew struct{ git.Adapter }
 
 func (listsNew) IgnoredBy(string, string) map[string]bool { return map[string]bool{"new.toy": true} }
 
