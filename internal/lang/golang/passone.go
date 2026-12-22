@@ -1,6 +1,7 @@
 package golang
 
 import (
+	"bytes"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
@@ -13,6 +14,39 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
 )
+
+// CutFile is where the helper writes each final verdict as it has it
+// (#1732); todd reads it after a run cut off at TODD_MUTATION_TIMEOUT.
+func (passOne) CutFile() string {
+	return ".todd-passone/verdicts.jsonl"
+}
+
+// CutReport is the helper's verdicts file b as a report of those verdicts
+// (#1732): the killed, escaped and type-check removed mutants by their
+// listing entries, read as the helper's report is. A last line the cut tore
+// off ends the read.
+func (passOne) CutReport(b []byte) []byte {
+	var r struct {
+		Killed  []json.RawMessage `json:"killed"`
+		Escaped []json.RawMessage `json:"escaped"`
+		Removed []json.RawMessage `json:"typeCheckRemovedMutants"`
+	}
+	lists := map[string]*[]json.RawMessage{"killed": &r.Killed, "escaped": &r.Escaped, "removed": &r.Removed}
+	for d := json.NewDecoder(bytes.NewReader(b)); ; {
+		var line struct {
+			Verdict string
+			Entry   json.RawMessage
+		}
+		if d.Decode(&line) != nil {
+			break
+		}
+		if l, ok := lists[line.Verdict]; ok {
+			*l = append(*l, line.Entry)
+		}
+	}
+	out, _ := json.Marshal(r)
+	return out
+}
 
 // passOneHelper is the embedded source of todd's pass-one helper (#1090),
 // written into the shadow as .todd-passone/main.go and run there.

@@ -153,6 +153,10 @@ type runner struct {
 	// split is the build and test ms of the mutants' runs so far.
 	progress func(line map[string]any)
 	split    func() (buildMs, testMs int64)
+	// verdict takes each mutant's final verdict as run has it (#1732):
+	// removed, killed or escaped, with its listing entry, so a run cut off
+	// midway keeps the verdicts it found; nil takes none.
+	verdict func(v string, e entry)
 	// reruns is what becomes of a mutant that timed out in the queue: ""
 	// reruns it alone after the queue (#1092); "defer" lists it as timed out
 	// for todd to rerun once no other package runs; "alone" is that rerun,
@@ -233,6 +237,20 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		removed, typeCheckProblem = rr.typeCheck(plan, pkg)
 	}
 	typeCheckMs := time.Since(start).Milliseconds()
+	resolve := func(m mutant, v string) { // a final verdict (#1732)
+		switch {
+		case rr.verdict == nil:
+		case v == "killed" || v == "cpulimit":
+			rr.verdict("killed", byID[m.ID])
+		case v == "escaped" || v == "removed":
+			rr.verdict(v, byID[m.ID])
+		}
+	}
+	for _, m := range plan {
+		if removed[m.N] {
+			resolve(m, "removed")
+		}
+	}
 	// The CPU baseline (#1047): each mutant runs under Q84's rule on the
 	// package's CPU time (a copy of runner.Limit, which this stdlib-only
 	// helper cannot import), and its wall limit widens 4×, as load stretches
@@ -313,11 +331,12 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	done := 0
 	parallel(len(plan), workers, func(i int) {
 		verdicts[i] = runMutant(plan[i])
+		mu.Lock()
+		defer mu.Unlock()
+		resolve(plan[i], verdicts[i])
 		if rr.progress == nil {
 			return
 		}
-		mu.Lock()
-		defer mu.Unlock()
 		done++
 		buildMs, testMs := rr.split()
 		rr.progress(map[string]any{"event": "progress", "done": done, "buildMs": buildMs, "testMs": testMs})
@@ -335,6 +354,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		}
 		if rr.reruns == "alone" {
 			verdicts[i] = "killed"
+			resolve(plan[i], verdicts[i])
 			continue
 		}
 		reruns++
@@ -343,6 +363,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		} else {
 			verdicts[i] = v
 		}
+		resolve(plan[i], verdicts[i])
 		if rr.progress != nil {
 			buildMs, testMs := rr.split()
 			rr.progress(map[string]any{"event": "rerun", "done": reruns, "buildMs": buildMs, "testMs": testMs})
@@ -603,7 +624,17 @@ func realRunner(root string) runner {
 		defer mu.Unlock()
 		*ms += time.Since(start).Milliseconds()
 	}
+	// The verdicts as run has them (#1732), afresh: no verdict of an earlier
+	// run. The helper holds the file open until it ends.
+	verdicts, _ := os.Create(filepath.Join(root, ".todd-passone", "verdicts.jsonl"))
 	return runner{
+		verdict: func(v string, e entry) {
+			b, _ := json.Marshal(struct {
+				Verdict string `json:"verdict"`
+				Entry   entry  `json:"entry"`
+			}{v, e})
+			_, _ = verdicts.Write(append(b, '\n')) // one whole line per write
+		},
 		baseline: func(pkg string) string { return realBaseline(pkg) },
 		mutant: func(m mutant, _ entry, pkg string) string {
 			n := strconv.Itoa(m.N)
