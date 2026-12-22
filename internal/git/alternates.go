@@ -43,10 +43,16 @@ func showObjects(root, objects string) (done func()) {
 }
 
 // command is git with args in dir, with the objects shown for dir's repo as
-// its alternates.
+// its alternates. With none shown, it asks git nothing more.
 func command(dir string, args ...string) *exec.Cmd {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
+	shown.Lock()
+	none := len(shown.objects) == 0
+	shown.Unlock()
+	if none {
+		return cmd
+	}
 	repo := commonDir(dir)
 	shown.Lock()
 	defer shown.Unlock()
