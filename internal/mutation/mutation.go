@@ -38,24 +38,18 @@ func List(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 // (#335; Q56 times only the test binary, these runs build it too): a
 // mutant that hangs times out, which counts as caught.
 //
-// It sends the mutants whose units are all of one test package through one
-// pass-one run of that package, each mutant against its own
-// tests, when l is a lang.PassOner and c.PassOne is on (#1148). packages maps
+// It sends each mutant through the pass-one run of each test package its
+// units are in, against its tests of that package, when l is a
+// lang.PassOner and c.PassOne is on (#1148, #1739). packages maps
 // a unit's package to its dir, as a coverage map's Packages does; a nil map
 // runs every mutant alone.
 func Caught(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	return caughtIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
 }
 
-// CaughtSettled is Caught with how many mutants pass one settled, so no run
-// of their own followed (#1350).
-func CaughtSettled(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, int, string) {
-	out, settled, _, problem := caughtCountedIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
-	return out, settled, problem
-}
-
-// CaughtCounted is CaughtSettled with how many of the other mutants took
-// their run's outcome from the store (#1739), so no run followed either.
+// CaughtCounted is Caught with how many mutants pass one settled, and how
+// many of the other mutants took their run's outcome from the store
+// (#1739), so no run followed either.
 func CaughtCounted(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, int, int, string) {
 	return caughtCountedIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
 }
@@ -226,7 +220,8 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 // source src, against us, as MutantResult looks it up: its own run then
 // takes the stored outcome and needs no helper run (#1739). A hit that
 // MutantResult would not take (a confirmation run, another root's store)
-// costs a helper run and changes no verdict: the mutant's own run decides it.
+// sends the mutant to an own run in place of pass one and changes no
+// verdict: that run decides it.
 func storedRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]string, m lang.Mutant, src string, us []lang.Unit) bool {
 	set := map[string]string{}
 	maps.Copy(set, files)

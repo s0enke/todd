@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// CaughtCounted is CaughtSettled with how many mutants took their run's
+// CaughtCounted counts apart how many mutants took their run's
 // outcome from the store (#1739), so the declarations line counts as runs
 // only the mutants that ran. The first check stores m1's run; the second
 // takes it and runs m2.
