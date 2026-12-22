@@ -35,6 +35,7 @@ import (
 type block struct {
 	File     string
 	From, To int
+	Child    bool `json:",omitempty"` // a child process of the test ran it (#1740)
 }
 
 type unit struct {
@@ -246,11 +247,12 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	child, _ := os.MkdirTemp(dir, "child-") // its child processes' counters (#1740); no folder: blocks says so
 	var out bytes.Buffer
 	test := exec.Command(u.binary, "-test.v=test2json", "-test.count=1", "-test.run="+runPattern(u.Test),
 		"-test.timeout="+timeout, "-test.gocoverdir="+dir)
 	test.Dir = u.dir
-	test.Env = coverEnv(dir)
+	test.Env = coverEnv(child)
 	test.Stdout = &out
 	start := time.Now()
 	u.Failed = test.Run() != nil
@@ -280,12 +282,34 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	}
 	u.sets = direct(u.Test, names)
 	u.gone = !names[u.Test]
-	u.Ran, err = blocks(u, dir, dirs)
-	return err
+	byTest, testErr := blocks(u, dir, dirs)
+	byChild, childErr := blocks(u, child, dirs)
+	u.Ran = merged(byTest, byChild)
+	return errors.Join(testErr, childErr)
 }
 
-// blocks reads the counters in dir: the blocks unit u ran.
+// merged are the blocks a test ran, each once: Child is set on what a child
+// process ran, also if the test process ran it too (#1740).
+func merged(byTest, byChild []block) []block {
+	var ran []block
+	for _, b := range byTest {
+		if !slices.Contains(byChild, b) {
+			ran = append(ran, b)
+		}
+	}
+	for _, b := range byChild {
+		b.Child = true
+		ran = append(ran, b)
+	}
+	return ran
+}
+
+// blocks reads the counters in dir: the blocks unit u ran. An empty dir, as
+// the children's of a test that starts none, needs no covdata run.
 func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
+	if files, err := os.ReadDir(dir); len(files) == 0 {
+		return nil, err
+	}
 	profile := dir + ".txt"
 	if b, err := exec.Command("go", "tool", "covdata", "textfmt", "-i="+dir, "-o="+profile).CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("covdata %s %s: %w\n%s", u.Package, u.Test, err, b)

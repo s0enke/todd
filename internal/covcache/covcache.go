@@ -31,6 +31,9 @@ type Tree struct {
 	// Toolchain fingerprints the toolchain that runs the tree's tests
 	// (#967); empty without one.
 	Toolchain string
+	// Children: the tree's map says what child processes ran (lang.Block's
+	// Child, #1740); false on a map from before it.
+	Children bool
 }
 
 // TestFile is a test file as its tests and the rest see it (#227).
@@ -69,7 +72,7 @@ type declarer interface {
 // A lang.Vendored adapter's folder is left out: the exec prefix mounts it
 // during a run (#286). So is what .toddignore lists (Q78).
 func Scan(vcs vcs.VCS, root string, l Shaper) (Tree, error) {
-	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}, Decls: map[string][]lang.Decl{}}
+	t := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]TestFile{}, Decls: map[string][]lang.Decl{}, Children: true}
 	var vendor string
 	if v, ok := l.(lang.Vendored); ok {
 		vendor, _ = v.Vendor()
@@ -267,7 +270,7 @@ func StaleWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[l
 // and those whose changed consts or types got no answer.
 func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
 	whole, dirs, changed, tests, consts, types, all := changes(c, now)
-	if all || c.Tree.Toolchain != now.Toolchain {
+	if all || c.Tree.Toolchain != now.Toolchain || c.Tree.Children != now.Children {
 		return nil, nil, nil, true
 	}
 	users := constUsers(c, now, consts, standing, dirs)
