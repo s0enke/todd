@@ -20,6 +20,8 @@ func (d decidedIDs) TestPackages() []string { return d.marked }
 // check decided and the map lacks gives its shapes, a dir only the map has
 // gives none.
 func TestPackageTestIDsTakeTheDecidedTestPackages(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir()) // macOS's os.UserCacheDir ignores it: HOME too
+	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n",
