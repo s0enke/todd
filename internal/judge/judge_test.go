@@ -114,7 +114,8 @@ func TestRefactorTests(t *testing.T) {
 }
 
 // RefactorTests names the lost mutants in order, not in map order: eight
-// come out in order by chance once in 40320.
+// fit one map group, whose iteration only rotates, so they come out in
+// order by chance once in 8 (TestRefactorTestsManyLostInOrder uses 64).
 func TestRefactorTestsLostInOrder(t *testing.T) {
 	lost := map[lang.Mutant]bool{}
 	var names []string
