@@ -34,21 +34,34 @@ func (h headAt) Head(root string) string { return h.at[root] }
 // A Head row's Check asks the row's root and tells an answer that is not
 // the adapter's id of the row's commit (#1668).
 func TestHeadCheckTellsAWrongAnswer(t *testing.T) {
-	v := headAt{at: map[string]string{"/repo/sub": "c1"}}
-	revs := Revs{Head: "c1", Earlier: "c0"}
-	if err := (HeadRow{Name: "right", Root: "sub", Want: HeadRev}).Check(v, "/repo", revs); err != nil {
+	tellsWrong(t, headAt{at: map[string]string{"/repo/sub": "c1"}}, Revs{Head: "c1", Earlier: "c0"},
+		HeadRow{Name: "right", Root: "sub", Want: HeadRev},
+		HeadRow{Name: "no id", Root: "other", Want: HeadRev},
+		HeadRow{Name: "the earlier commit", Root: "sub", Want: EarlierRev},
+		HeadRow{Name: "no commit", Root: "sub", Want: NoRev},
+		HeadRow{Name: "another root", Want: HeadRev},
+	)
+}
+
+// revRow is a row whose Check takes the ids of the state's commits.
+type revRow interface {
+	Check(v vcs.VCS, top string, revs Revs) error
+}
+
+// tellsWrong asserts that right's Check of v passes with revs, that each
+// wrong row's Check fails with revs, and that noID's Check fails with no
+// ids.
+func tellsWrong[R revRow](t *testing.T, v vcs.VCS, revs Revs, right, noID R, wrong ...R) {
+	t.Helper()
+	if err := right.Check(v, "/repo", revs); err != nil {
 		t.Errorf("Check of a right answer: %v", err)
 	}
-	for _, r := range []HeadRow{
-		{Name: "the earlier commit", Root: "sub", Want: EarlierRev},
-		{Name: "no commit", Root: "sub", Want: NoRev},
-		{Name: "another root", Want: HeadRev},
-	} {
+	for i, r := range wrong {
 		if err := r.Check(v, "/repo", revs); err == nil {
-			t.Errorf("Check of a wrong answer (%s): no error", r.Name)
+			t.Errorf("Check of wrong answer %d: no error", i)
 		}
 	}
-	if err := (HeadRow{Name: "no id", Root: "other", Want: HeadRev}).Check(v, "/repo", Revs{}); err == nil {
+	if err := noID.Check(v, "/repo", Revs{}); err == nil {
 		t.Error("Check with no id of the row's commit: no error")
 	}
 }
@@ -66,23 +79,13 @@ func (u upstreamAt) UpstreamBase(root string) string { return u.at[root] }
 // is not the adapter's id of the row's commit, and revs without an id of
 // it (#1668).
 func TestUpstreamBaseCheckTellsAWrongAnswer(t *testing.T) {
-	v := upstreamAt{at: map[string]string{"/repo/sub": "c0"}}
-	revs := Revs{Head: "c1", Earlier: "c0"}
-	if err := (UpstreamBaseRow{Name: "right", Root: "sub", Want: EarlierRev}).Check(v, "/repo", revs); err != nil {
-		t.Errorf("Check of a right answer: %v", err)
-	}
-	for _, r := range []UpstreamBaseRow{
-		{Name: "HEAD", Root: "sub", Want: HeadRev},
-		{Name: "no merge base", Root: "sub", Want: NoRev},
-		{Name: "another root", Want: EarlierRev},
-	} {
-		if err := r.Check(v, "/repo", revs); err == nil {
-			t.Errorf("Check of a wrong answer (%s): no error", r.Name)
-		}
-	}
-	if err := (UpstreamBaseRow{Name: "no id", Root: "other", Want: EarlierRev}).Check(v, "/repo", Revs{}); err == nil {
-		t.Error("Check with no id of the row's commit: no error")
-	}
+	tellsWrong(t, upstreamAt{at: map[string]string{"/repo/sub": "c0"}}, Revs{Head: "c1", Earlier: "c0"},
+		UpstreamBaseRow{Name: "right", Root: "sub", Want: EarlierRev},
+		UpstreamBaseRow{Name: "no id", Root: "other", Want: EarlierRev},
+		UpstreamBaseRow{Name: "HEAD", Root: "sub", Want: HeadRev},
+		UpstreamBaseRow{Name: "no merge base", Root: "sub", Want: NoRev},
+		UpstreamBaseRow{Name: "another root", Want: EarlierRev},
+	)
 }
 
 // filesAt answers Files with its files of a root; a root it lacks is
