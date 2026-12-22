@@ -168,8 +168,8 @@ func TestSwitchTreeLink(t *testing.T) {
 }
 
 // The copy's run with no mutant takes every child test of the plan at once,
-// each pattern one time, under four times the longest limit: its builds find
-// a cold cache (#1740).
+// each pattern one time, under four times the sum of the limits of the mutants
+// that add a pattern: its builds find a cold cache (#1740).
 func TestTreeRun(t *testing.T) {
 	pattern, limit := treeRun([]mutant{
 		{LimitMs: 1000, ChildRuns: []string{"^(TestA)$", "^(TestB)$/^(x)$"}},
