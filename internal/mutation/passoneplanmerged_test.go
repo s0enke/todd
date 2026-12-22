@@ -54,6 +54,20 @@ func TestPassOnePlanMergedDataSets(t *testing.T) {
 	}
 }
 
+// A mutant that one data set covers directly, with its top-level test
+// passing, is planned by that test's name at the limit of all its data
+// sets: the name runs them all (roborev 2983).
+func TestPassOnePlanMergedDirect(t *testing.T) {
+	m := lang.Mutant{ID: "m1", File: "calc.toy", Line: 9, Mutator: "statement/remove"}
+
+	run := mergedPlan(t, m, []lang.Unit{mergedUnit("test_add/x", 9, time.Second), mergedUnit("test_add/y", 10, 30*time.Second)}, []lang.UnitID{{".", "test_add"}})
+
+	want := []lang.PassOneMutant{{Mutant: m, Tests: []string{"test_add"}, Limit: runner.Limit(31 * time.Second), CPULimit: runner.Limit(31 * time.Second)}}
+	if !reflect.DeepEqual(run, want) {
+		t.Errorf("run %+v; want %+v", run, want)
+	}
+}
+
 // The merged unit is untimed when one of its data sets is: the run's
 // limit (roborev 2983).
 func TestPassOnePlanMergedUntimed(t *testing.T) {
