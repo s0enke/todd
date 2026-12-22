@@ -3,7 +3,6 @@ package mutation
 import (
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -34,8 +33,8 @@ func passOnePlan(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 				continue
 			}
 			units = append(units, u)
-			if top, _, _ := strings.Cut(u.Test, "/"); !slices.Contains(tests, top) {
-				tests = append(tests, top)
+			if !slices.Contains(tests, u.Test) { // the name it runs by: the selection's (#1622)
+				tests = append(tests, u.Test)
 			}
 		}
 		if len(units) == 0 {
