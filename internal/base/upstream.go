@@ -15,8 +15,8 @@ var VCS vcs.VCS = git.Adapter{}
 // from root as the record's are. One gone from both counts too, and a
 // rename is both names. None without a repo, an upstream or r's base. Git
 // runs once for the diff and once to hash the files on disk.
-func (r Record) UpstreamMoved(root string) (string, []string) {
-	now, from := VCS.UpstreamBase(root), r.Base
-	files := git.Delivered(root, from, now)
+func (r Record) UpstreamMoved(vcs vcs.VCS, root string) (string, []string) {
+	now, from := vcs.UpstreamBase(root), r.Base
+	files := vcs.Delivered(root, from, now)
 	return now, files
 }

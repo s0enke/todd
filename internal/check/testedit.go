@@ -45,7 +45,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	after.RemovalTests = endsRemoval(vcs, l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
 	if r, ok := base.Load(root); ok {                                // production is the tree's: a test edit does not touch it (#1104)
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1246)
-		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
+		after.UpstreamMoved = upstreamMoved(vcs, c, root, r) // named beside them (#1254)
 		after.ProdAtLastGreen = base.ProdSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 		last, _ := r.File(root, file) // not there at the last green: none
 		old, _ := os.ReadFile(filepath.Join(root, file))
@@ -86,8 +86,8 @@ func testEdited(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conte
 
 // upstreamMoved are the files upstream delivered when its base under the
 // last green r moved, logged on a metrics line with both bases (#1254).
-func upstreamMoved(c runner.Config, root string, r base.Record) []string {
-	now, files := r.UpstreamMoved(root)
+func upstreamMoved(vcs vcs.VCS, c runner.Config, root string, r base.Record) []string {
+	now, files := r.UpstreamMoved(vcs, root)
 	if len(files) > 0 {
 		c.LogLine("last green upstream moved", "old", r.Base, "new", now, "files", files)
 	}

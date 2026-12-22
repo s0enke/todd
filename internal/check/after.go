@@ -25,7 +25,7 @@ func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
 func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
 	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
-		after.UpstreamMoved = upstreamMoved(c, root, r)      // named beside them (#1254)
+		after.UpstreamMoved = upstreamMoved(vcs, c, root, r) // named beside them (#1254)
 		after.TestsAtLastGreen = base.TestsSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 	}
 	o := transition(vcs, l, c, root, lang.Production, before, after)
