@@ -197,12 +197,14 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			removed = po.PassOneStats(b).TypeCheckRemovedMutants
 		} else {
 			start := time.Now()
-			b, problem = Report(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run has no report: it names none
+			b, problem = reportCut(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run names none; a cut one, the verdicts it had (#1732)
 			if problem == "" {
 				removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
 				if !unconfirmedIn(l, b) {
 					oc.PutReport(files, command, b) // only a report with no open timeout (Q74, #1096)
 				}
+			} else {
+				removed = po.PassOneStats(b).TypeCheckRemovedMutants // never stored
 			}
 		}
 		killed, _ := l.ParseMutation(b)
@@ -740,6 +742,25 @@ func logProgress(c runner.Config, pkg, path string) {
 // carries files of its own (filesMutation) has them written into the shadow
 // too; a write that fails surfaces as the run's own failure below.
 func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
+	b, problem := reportCut(vcs, l, mutator, c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, problem
+	}
+	return b, ""
+}
+
+// cutMutation is a mutator that writes each final verdict to its CutFile as
+// it has it (#1732); CutReport reads that file as a report of those verdicts.
+type cutMutation interface {
+	CutFile() string
+	CutReport(file []byte) []byte
+}
+
+// reportCut is Report with, beside the problem of a run cut off at
+// TODD_MUTATION_TIMEOUT, the report of the verdicts a cutMutation wrote
+// before the cut (#1732), read before the shadow copy is removed; nil for
+// another mutator.
+func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return nil, problem
@@ -761,7 +782,12 @@ func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg st
 	var failed runner.ErrTestCommand
 	switch {
 	case timedOut:
-		return nil, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.MutationTimeout.String() + ")"
+		var cut []byte
+		if cm, ok := mutator.(cutMutation); ok {
+			b, _ := os.ReadFile(filepath.Join(shadow, cm.CutFile()))
+			cut = cm.CutReport(b)
+		}
+		return cut, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.MutationTimeout.String() + ")"
 	case errors.As(err, &failed):
 		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.Exit, failed.Stderr)
 	case err != nil:
