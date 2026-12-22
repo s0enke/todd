@@ -407,11 +407,9 @@ func sources(root, dir string, files map[string]string) map[string]string {
 // files in place, by path: every test may use them (#1011). Their own tests
 // are left out: no other package's test binary holds them.
 func testOnlyShapes(l lang.Language, root string, files map[string]string) []lang.Shape {
-	var dirs []string // an adapter that gives none back: no test-only package known
-	if p, ok := l.(lang.TestPackaged); ok {
-		dirs = p.TestPackages()
-	}
+	var dirs []string // an adapter that lists none: no test-only package known
 	if t, ok := l.(lang.TestPackager); ok {
+		dirs = t.TestPackages()
 		l = t.WithTestPackages(nil) // the raw kind: a test package's code is its production
 	}
 	var shapes []lang.Shape

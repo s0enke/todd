@@ -326,6 +326,9 @@ type TestPackager interface {
 	// WithTestPackages is the adapter with the code files in these dirs as
 	// test code.
 	WithTestPackages(dirs []string) Language
+	// TestPackages are the dirs WithTestPackages set (#1684): the test
+	// packages a check decided for the tree it judges.
+	TestPackages() []string
 }
 
 // TestPackaged is an adapter that gives back the dirs WithTestPackages set

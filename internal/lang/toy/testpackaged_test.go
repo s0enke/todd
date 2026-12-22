@@ -11,9 +11,9 @@ import (
 // for none.
 func TestTestPackagesAreTheDirsSet(t *testing.T) {
 	for _, dirs := range [][]string{{"fixture", "helper"}, nil} {
-		p, ok := Toy{}.WithTestPackages(dirs).(lang.TestPackaged)
+		p, ok := Toy{}.WithTestPackages(dirs).(lang.TestPackager)
 		if !ok {
-			t.Fatal("toy is no lang.TestPackaged")
+			t.Fatal("toy is no lang.TestPackager")
 		}
 		if got := p.TestPackages(); !reflect.DeepEqual(got, dirs) {
 			t.Errorf("TestPackages() = %#v, want %#v", got, dirs)
