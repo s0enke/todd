@@ -34,12 +34,30 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
 	c = runner.ForEdit(c, l, root)
-	v := checkEdit(vcs, l, c, root, file, content)
-	if time.Now().After(c.Until) {
-		v = judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): raise it, and the hook's timeout above it")
+	after := c.After
+	if after == nil {
+		after = time.After
+	}
+	late := judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): try the edit again, finished runs are kept; if it ends here again, tell the maintainer")
+	edit := make(chan judge.Verdict, 1)
+	go func() { edit <- checkEdit(vcs, l, c, root, file, content) }()
+	var v judge.Verdict
+	select {
+	case v = <-edit:
+		if time.Now().After(c.Until) {
+			v = late
+		}
+	case <-after(time.Until(c.Until) + backstopGrace): // work in todd's own process past the deadline (#1775)
+		v = late
 	}
 	return headHint(l, committedOr(l, v, root, file, content), root)
 }
+
+// backstopGrace is how long past the deadline Check waits for the edit
+// check (Q141): a tool run's stop, its kill grace (3 s), then its pipe
+// grace (4 s), plus 1 s. A stopped tool run is gone by then and ends by
+// its own path; the backstop ends work in todd's own process.
+const backstopGrace = 8 * time.Second
 
 // headHint adds to a test-passes deny the way back to the last commit
 // (#1575, ADR 0012): the test files git can put back to HEAD.
