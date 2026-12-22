@@ -164,14 +164,38 @@ func (s Selection) passes(u lang.Unit) bool {
 // plannedMap is the map pass one plans its mutants by (#1094): only the
 // units that may run, so no mutant runs against a test that fails after
 // the edit, which detects every mutant (#1622), each named by the name it
-// runs by (roborev 2980).
+// runs by (roborev 2980). The units of one name are one unit (roborev
+// 2983): the name runs them all, so their lines are its lines and their
+// times sum, untimed if one is.
 func (s Selection) plannedMap() lang.CoverageMap {
 	m := s.f.Map
-	m.Units = slices.DeleteFunc(slices.Clone(m.Units), func(u lang.Unit) bool { return !s.passes(u) })
-	for i, u := range m.Units {
-		m.Units[i].Test, _ = s.passing(u)
+	m.Units = m.Units[:0:0] // nil stays nil: a run without a map
+	at := map[lang.UnitID]int{}
+	for _, u := range s.f.Map.Units {
+		name, ok := s.passing(u)
+		if !ok {
+			continue
+		}
+		i, seen := at[lang.UnitID{u.Package, name}]
+		if !seen {
+			at[lang.UnitID{u.Package, name}] = len(m.Units)
+			u.Test = name
+			m.Units = append(m.Units, u)
+			continue
+		}
+		w := &m.Units[i]
+		w.Ran, w.Failed = slices.Concat(w.Ran, u.Ran), w.Failed || u.Failed
+		w.Elapsed, w.CPU = summed(w.Elapsed, u.Elapsed), summed(w.CPU, u.CPU)
 	}
 	return m
+}
+
+// summed is a and b's sum, zero if one is zero or less: not measured.
+func summed(a, b time.Duration) time.Duration {
+	if a <= 0 || b <= 0 {
+		return 0
+	}
+	return a + b
 }
 
 // passing is the name u runs by and whether it may run: its top-level
