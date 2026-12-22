@@ -203,8 +203,11 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	return otherTestsSince(vcs, l, chosen, c, root, file, content, since, cov, was, v, confirm)
 }
 
+// spanningMutantReason is the todd-error for a mutant of a kept line that
+// spans a changed line (#1194). Only one that pass two left missed comes
+// here, so a test that detects it is the way out (Q135, #1643).
 func spanningMutantReason(mu lang.Mutant) string {
-	reason := "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green: it spans a line changed since the last green (#1194)"
+	reason := "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green: it spans a line changed since the last green (#1194), and no test detects it: add a test that detects it in a step of its own, then make the same edit again"
 	return reason
 }
 
