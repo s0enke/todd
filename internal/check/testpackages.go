@@ -1,10 +1,8 @@
 package check
 
 import (
-	"fmt"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
@@ -32,7 +30,7 @@ func lastGreenTestPackages(vcs vcs.VCS, l lang.Language, t lang.TestPackager, c 
 		return nil, problem
 	}
 	defer done()
-	return testPackagesIn(l, t, c, dir)
+	return base.TestPackagesIn(l, t, c, dir)
 }
 
 // judgedKinds is l with the test packages that both the listing of the
@@ -73,19 +71,5 @@ func listedTestPackages(vcs vcs.VCS, l lang.Language, t lang.TestPackager, c run
 		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	return testPackagesIn(l, t, c, shadow)
-}
-
-// testPackagesIn are the test packages t's listing of the tree in dir
-// gives; a problem if the listing fails, times out or does not parse.
-func testPackagesIn(l lang.Language, t lang.TestPackager, c runner.Config, dir string) ([]string, string) {
-	argv := l.DepsCommand()
-	stdout, exit, timedOut, err := c.Run(dir, c.TestTimeout, argv)
-	if err == nil && exit == 0 && !timedOut {
-		var dirs []string
-		if dirs, err = t.ParseTestPackages(stdout); err == nil {
-			return dirs, ""
-		}
-	}
-	return nil, fmt.Sprintf("the dependency listing %q failed (exit %d, timed out %v, %v), so a testing helper's kind is unknown (Q104): fix what makes it fail, or go back to the last commit with git restore", strings.Join(argv, " "), exit, timedOut, err)
+	return base.TestPackagesIn(l, t, c, shadow)
 }

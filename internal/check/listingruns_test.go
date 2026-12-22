@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -42,7 +43,7 @@ func TestListingThatTimesOutOrNeverStartsIsAProblem(t *testing.T) {
 			}
 			l := listingOf{script: tc.script}
 
-			dirs, problem := testPackagesIn(l, l, c, tc.dir(t))
+			dirs, problem := base.TestPackagesIn(l, l, c, tc.dir(t))
 
 			if dirs != nil || !strings.Contains(problem, tc.want) {
 				t.Errorf("got %v, %q; want no dirs and a problem with %q", dirs, problem, tc.want)
