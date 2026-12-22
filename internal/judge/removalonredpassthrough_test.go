@@ -8,7 +8,9 @@ import (
 
 // removalOnRed takes up only a final outcome of an edit that only deletes:
 // any other outcome comes back as it went in, though the units would make
-// a removal.
+// a removal. Transition never passes the "not final" state (a non-final
+// outcome of breaksPassing comes with a unit unknown before): the case
+// pins the helper's own contract.
 func TestRemovalOnRedPassesThrough(t *testing.T) {
 	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"calc", "TestA"}: true}}
 	units := map[lang.UnitID]bool{{"calc", "TestA"}: false}
