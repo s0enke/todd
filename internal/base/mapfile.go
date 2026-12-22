@@ -179,7 +179,7 @@ func moved(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Verdic
 func nextRecord(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Verdict, judged bool) (Record, bool) {
 	next, files, moves := nextTree(vcs, l, root, file, content, v, judged)
 	if moves {
-		next = atHead(VCS, root, next, files)
+		next = atHead(vcs, root, next, files)
 	}
 	return next, moves
 }

@@ -41,7 +41,7 @@ func Of(vcs vcs.VCS, l Classifier, root string) cycle.Base {
 	}
 	files := onDisk(vcs, root, vendorOf(l)...)
 	t0, _ := Next(l, Record{}, files, Step{})
-	t0 = atHead(VCS, root, t0, files)
+	t0 = atHead(vcs, root, t0, files)
 	_ = covcache.Write(root, t0File, t0) // not saved: the next check is a first run again
 	return t0
 }
