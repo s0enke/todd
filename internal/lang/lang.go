@@ -328,6 +328,12 @@ type TestPackager interface {
 	WithTestPackages(dirs []string) Language
 }
 
+// TestPackaged is an adapter that gives back the dirs WithTestPackages set
+// (#1684): the test packages a check decided for the tree it judges.
+type TestPackaged interface {
+	TestPackages() []string
+}
+
 // Reclassified is an adapter that can say whether a file's kind is not its
 // raw one because #629 reclassified it (a test package's code). An adapter
 // that does not implement it has reclassified nothing, so raw == classified.

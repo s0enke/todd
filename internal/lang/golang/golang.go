@@ -38,6 +38,9 @@ func (g Go) WithTestPackages(dirs []string) lang.Language {
 	return g
 }
 
+// TestPackages are the dirs WithTestPackages set (#1684).
+func (g Go) TestPackages() []string { return g.testPackages }
+
 // Reclassified reports whether #629 reclassified path from Production to
 // Test: a .go file, not a _test.go, in a test package (#1053). Its types are
 // used by tests in importing packages that a one-dir search misses (#1070).
