@@ -19,9 +19,9 @@ import (
 func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 	var revs Revs
 	if !s.NoRepo && !s.NoCommit {
-		revs.Head = "head"
+		revs.Head, revs.Earlier = "head", "earlier"
 	}
-	m := Memory{T: t, Top: top, Files: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}}
+	m := Memory{T: t, Top: top, Files: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
 	if revs.Head == "" {
 		return m, revs
 	}
@@ -134,7 +134,42 @@ func (v Revs) Of(r Rev) string {
 	if r == HeadRev {
 		return v.Head
 	}
+	if r == EarlierRev {
+		return v.Earlier
+	}
 	return ""
+}
+
+// UpstreamBaseRow is one UpstreamBase question about a State and git's
+// answer.
+type UpstreamBaseRow struct {
+	Name  string
+	State State
+	Root  string // the project root, a slash path from the repo top; "" = the top
+	Want  Rev    // the merge base UpstreamBase answers
+}
+
+// UpstreamBaseRows are the contract rows of UpstreamBase.
+var UpstreamBaseRows = []UpstreamBaseRow{
+	{Name: "an upstream at HEAD", State: State{Tracked: []string{"a.go"}, Upstream: HeadRev}, Want: HeadRev},
+	{Name: "an upstream behind HEAD", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Upstream: EarlierRev}, Want: EarlierRev},
+	{Name: "a root below the repo top", State: State{Tracked: []string{"sub/a.go"}, Upstream: HeadRev}, Root: "sub", Want: HeadRev},
+	{Name: "no upstream", State: State{Tracked: []string{"a.go"}}, Want: NoRev},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Want: NoRev},
+}
+
+// Check asks v the row's question about the project at Root below top,
+// the dir of the row's state, and tells an answer that is not revs' id of
+// Want, and revs without an id of Want.
+func (r UpstreamBaseRow) Check(v vcs.VCS, top string, revs Revs) error {
+	want := revs.Of(r.Want)
+	if r.Want != NoRev && want == "" {
+		return fmt.Errorf("no id of the row's commit %d", r.Want)
+	}
+	if got := v.UpstreamBase(filepath.Join(top, filepath.FromSlash(r.Root))); got != want {
+		return fmt.Errorf("UpstreamBase(%q) = %q, want %q", r.Root, got, want)
+	}
+	return nil
 }
 
 // Row is one question about a State and git's answer.

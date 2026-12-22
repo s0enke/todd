@@ -53,6 +53,38 @@ func TestHeadCheckTellsAWrongAnswer(t *testing.T) {
 	}
 }
 
+// upstreamAt answers UpstreamBase with its merge base of a root; it is
+// asked no other question.
+type upstreamAt struct {
+	vcs.VCS
+	at map[string]string
+}
+
+func (u upstreamAt) UpstreamBase(root string) string { return u.at[root] }
+
+// An UpstreamBase row's Check asks the row's root and tells an answer that
+// is not the adapter's id of the row's commit, and revs without an id of
+// it (#1668).
+func TestUpstreamBaseCheckTellsAWrongAnswer(t *testing.T) {
+	v := upstreamAt{at: map[string]string{"/repo/sub": "c0"}}
+	revs := Revs{Head: "c1", Earlier: "c0"}
+	if err := (UpstreamBaseRow{Name: "right", Root: "sub", Want: EarlierRev}).Check(v, "/repo", revs); err != nil {
+		t.Errorf("Check of a right answer: %v", err)
+	}
+	for _, r := range []UpstreamBaseRow{
+		{Name: "HEAD", Root: "sub", Want: HeadRev},
+		{Name: "no merge base", Root: "sub", Want: NoRev},
+		{Name: "another root", Want: EarlierRev},
+	} {
+		if err := r.Check(v, "/repo", revs); err == nil {
+			t.Errorf("Check of a wrong answer (%s): no error", r.Name)
+		}
+	}
+	if err := (UpstreamBaseRow{Name: "no id", Root: "other", Want: EarlierRev}).Check(v, "/repo", Revs{}); err == nil {
+		t.Error("Check with no id of the row's commit: no error")
+	}
+}
+
 // blobsAt answers Blobs with its content of each name, keyed
 // "root@rev:name"; it is asked no other question.
 type blobsAt struct {

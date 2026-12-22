@@ -19,4 +19,8 @@ type VCS interface {
 	// (path -> content), as git stores it; a name with no file there is
 	// not in it. None without rev or a repo.
 	Blobs(root, rev string, names []string) map[string]string
+	// UpstreamBase is the merge base of the HEAD of the repo that holds
+	// root with its upstream; "" without a repo, an upstream or a merge
+	// base.
+	UpstreamBase(root string) string
 }

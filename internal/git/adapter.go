@@ -43,6 +43,12 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 	return at
 }
 
+// UpstreamBase is the merge base of the HEAD of the repo that holds root
+// with its upstream; "" without a repo, an upstream or a merge base.
+func (Adapter) UpstreamBase(root string) string {
+	return UpstreamBase(root)
+}
+
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
 // match, as IgnoredBy matches an exclude file: the adapter writes patterns
 // to a temp file for git to read (#1085). No temp file: none.

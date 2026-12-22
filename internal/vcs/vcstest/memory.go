@@ -20,10 +20,15 @@ type Memory struct {
 	NoRepo bool              // no repo holds Files
 	HeadID string            // the commit of HEAD; "" without a commit or a repo
 	AtHead map[string]string // HEAD's content of each tracked file, by slash path from Top
+
+	UpstreamID string // the merge base of HEAD with its upstream; "" without one
 }
 
 // Head is HEAD's commit, HeadID, for any root in the repo.
 func (m Memory) Head(root string) string { return m.HeadID }
+
+// UpstreamBase is UpstreamID, for any root in the repo.
+func (m Memory) UpstreamBase(root string) string { return m.UpstreamID }
 
 // Blobs are the AtHead content of names, relative to root (path ->
 // content), when rev is HEAD's commit; none at any other rev. Without a
