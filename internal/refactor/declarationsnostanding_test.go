@@ -26,6 +26,7 @@ func (u unstanding) Units(limit time.Duration, only []lang.Unit) *lang.Analysis 
 // declarationsIn builds no map for it (#1554).
 func TestDeclarationsWithoutStandingBuildNoMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	tests := func(check string) string { return ". ./calc.toy\ntest_add() {\n\t" + check + "\n}\n" }
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",

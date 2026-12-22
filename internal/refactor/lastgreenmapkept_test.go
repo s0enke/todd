@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
@@ -20,6 +20,7 @@ import (
 // block stays (#1554).
 func TestLastGreenMapDropsADeletedLine(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	calc := sha256.Sum256([]byte(toyCalc))
 	tests := sha256.Sum256([]byte(toyTests))
@@ -38,7 +39,11 @@ func TestLastGreenMapDropsADeletedLine(t *testing.T) {
 
 	cov, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, since)
 
-	if problem != "" || len(cov.Units) != 2 || !slices.Equal(cov.Units[0].Ran, []lang.Block{{File: "calc.toy", From: 3, To: 3}}) || len(cov.Units[1].Ran) != 0 {
-		t.Errorf("map %+v, problem %q; want test_add with calc.toy:3, test_sub with no block", cov.Units, problem)
+	want := []lang.Unit{
+		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
+		{Package: ".", Test: "test_sub"},
+	}
+	if problem != "" || !reflect.DeepEqual(cov.Units, want) {
+		t.Errorf("map %+v, problem %q; want %+v", cov.Units, problem, want)
 	}
 }

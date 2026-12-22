@@ -1,6 +1,7 @@
 package refactor
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -17,15 +18,16 @@ func (r *countedRun) run(lang.Language, runner.Config, string, map[string]string
 }
 
 // With no unit to run, the plain run is not called at all: given no
-// units, it would run every unit (#1554).
+// units, it would run every unit (#1554). Each mutant stays, with the
+// mutant it was moved from.
 func TestPassingAtEveryCallsNoRunWithoutAUnit(t *testing.T) {
-	m := lang.Mutant{ID: "m"}
+	m, f := lang.Mutant{ID: "m"}, lang.Mutant{ID: "f"}
 	units := map[lang.Mutant][]lang.Unit{m: {{Package: ".", Test: "test_a"}}}
 	r := &countedRun{}
 
-	moved, _, problem := passingAtEveryBy(r.run, false, toy.Toy{}, headConfig(), t.TempDir(), []lang.Mutant{m}, []lang.Mutant{m}, units)
+	moved, from, problem := passingAtEveryBy(r.run, false, toy.Toy{}, headConfig(), t.TempDir(), []lang.Mutant{m}, []lang.Mutant{f}, units)
 
-	if problem != "" || r.calls != 0 || len(moved) != 1 {
-		t.Errorf("%d calls, moved %v, problem %q; want no call and m moved", r.calls, moved, problem)
+	if problem != "" || r.calls != 0 || !slices.Equal(moved, []lang.Mutant{m}) || !slices.Equal(from, []lang.Mutant{f}) {
+		t.Errorf("%d calls, moved %v from %v, problem %q; want no call and m from f", r.calls, moved, from, problem)
 	}
 }

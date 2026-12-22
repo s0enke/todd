@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -21,6 +22,17 @@ import (
 // back: through the file it left, which still names it at the last green
 // (#1192). The edited file sorts before it.
 func TestLastGreenJudgesOtherChangedTestFile(t *testing.T) {
+	got := judgedWithMovedTest(t, "moved_test.toy")
+
+	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
+		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)
+	}
+}
+
+// judgedWithMovedTest is the verdict on a_test.toy's edit back to the last
+// green, after test_round left b_test.toy for the new file moved without
+// its keep assertion.
+func judgedWithMovedTest(t *testing.T, moved string) judge.Verdict {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
@@ -50,15 +62,11 @@ func TestLastGreenJudgesOtherChangedTestFile(t *testing.T) {
 	// its keep assertion.
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 30 ]", "= 99 ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), ". ./round.toy\n. ./keep.toy\ntest_noop() {\n\t:\n}\n")
-	fixture.WriteFile(t, filepath.Join(root, "moved_test.toy"), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
+	fixture.WriteFile(t, filepath.Join(root, moved), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
 	c := headConfig()
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
 		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
 	}
 
-	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, every)
-
-	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
-		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)
-	}
+	return lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, every)
 }
