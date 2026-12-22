@@ -34,7 +34,7 @@ func atHead(vcs vcs.VCS, root string, r Record, files map[string]string) Record 
 			names = append(names, f)
 		}
 	}
-	at := git.Blobs(root, r.Head, names)
+	at := vcs.Blobs(root, r.Head, names)
 	for _, f := range names {
 		if b, ok := at[f]; !ok || b != files[f] {
 			r.Contents[r.Files[f]] = files[f]
