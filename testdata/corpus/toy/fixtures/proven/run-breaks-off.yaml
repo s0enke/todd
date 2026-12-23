@@ -1,0 +1,27 @@
+base: calc
+files:
+  calc.toy: |
+    add() {
+    	echo $(($1 + $2))
+    }
+    sub() {
+    	echo $(($1 - $2))
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }
+    test_sub() {
+    	[ "$(sub 5 3)" = 2 ]
+    }
+steps:
+  - file: calc.toy
+    old: "\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n"
+    new: "\tplus $1 $2\n}\nsub() {\n\techo $(($1 + $2))\n"
+  - file: calc.toy
+    old: "\tplus $1 $2\n"
+    new: "\techo $(($2 + $1))\n"
+  - file: calc.toy
+    old: "\tplus $1 $2\n}\nsub() {\n\techo $(($1 + $2))\n"
+    new: "\techo $(($2 + $1))\n}\nsub() {\n\techo $((0 - $2 + $1))\n"

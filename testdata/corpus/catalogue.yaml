@@ -1223,6 +1223,35 @@ bash/tree-call-then-own-wrong-test:
     - {kind: edit, does: add a test with a wrong expectation, expect: allow, cause: red, after: red}
     - {kind: edit, does: fix the test's expectation, expect: allow, cause: refactor, after: green}
 
+# Proven maps (#1770, Q140): a check may pick its affected tests against the
+# map of a run since the last green, which reuses the results of the tests it
+# does not pick. The reuse changes no verdict: each scenario has a denied
+# step that a build which reuses an unproven result does not deny so. The
+# fixtures are small, so every production edit opens the gate. PHP has no
+# package links, so its runs save no proven map yet (#1838): its fixtures pin
+# the test results after each step.
+
+proven/call-the-map-cannot-see:
+  intent: one edit makes a function call another, the next breaks the callee; the last green's map does not know that the caller's test runs the callee, and the test must still run (Q96's counter-example)
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: make a function call another and rewrite two more with the same results, expect: allow, cause: red, after: red}
+    - {kind: edit, does: change the called function so only its caller's test fails, expect: deny, cause: breaks-passing-test, after: red}
+
+proven/run-breaks-off:
+  intent: a run that breaks off proves nothing, so a test it never finished is no carried pass and the next edit is denied for it
+  steps:
+    - {kind: edit, does: call a missing function in one function and break another, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: repair the call and leave the other function broken, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+    - {kind: edit, does: repair both functions, expect: allow, cause: refactor, after: green}
+
+proven/denied-then-different:
+  intent: a denied edit was never written, so the next edit differs from the denied tree by the undo and by its own change; a test the denied run showed failing stays failed until a run shows it pass
+  steps:
+    - {kind: edit, does: break two functions, expect: deny, cause: refactor-breaks-tests, after: green}
+    - {kind: edit, does: break only the second function and rewrite a third with the same results, expect: deny, cause: refactor-breaks-tests, after: green}
+    - {kind: edit, does: rewrite the second and the third function with the same results, expect: allow, cause: refactor, after: green}
+
 # Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
 # the last green. The step is no edit that todd judges, so it has no
 # expect, cause or after, and its fixture step names no file.

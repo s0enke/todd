@@ -1,0 +1,57 @@
+base: calc
+files:
+  calc.go: |
+    package calc
+
+    func Add(a, b int) int { return a + b }
+
+    func Mul(a, b int) int { return a * b }
+
+    func Total(price int) int { return price + 10 }
+
+    func Fee() int { return 10 }
+
+    func Sub(a, b int) int { return 0 }
+  calc_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) != 5 {
+    		t.Fatal("want 5")
+    	}
+    }
+
+    func TestMul(t *testing.T) {
+    	if Mul(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+
+    func TestTotal(t *testing.T) {
+    	if Total(5) != 15 {
+    		t.Fatal("want 15")
+    	}
+    }
+
+    func TestFee(t *testing.T) {
+    	if Fee() < 10 {
+    		t.Fatal("want at least 10")
+    	}
+    }
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestSub(t *testing.T) {
+      	if Sub(5, 3) != 2 {
+      		t.Fatal("want 2")
+      	}
+      }
+  - file: calc.go
+    old: "return a + b }\n\nfunc Mul(a, b int) int { return a * b }\n\nfunc Total(price int) int { return price + 10 }\n"
+    new: "return b + a }\n\nfunc Mul(a, b int) int { return b * a }\n\nfunc Total(price int) int { return price + Fee() }\n"
+  - file: calc.go
+    old: "return 10 }"
+    new: "return 11 }"
