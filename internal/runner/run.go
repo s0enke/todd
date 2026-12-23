@@ -442,16 +442,16 @@ func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, 
 	var cached covcache.Cache // not read if all
 	if !all {
 		standing, conversions := Standing(vcs, l, c, root, files), Conversions(vcs, l, c, root, files) // an unseen file through standing lines (#920)
-		var stale staleness
-		cached, stale = refreshBase(c, root, now, func(from covcache.Cache) (s staleness) {
-			s.units, s.by, s.every = covcache.StaleWith(from, now, shadow, standing, conversions)
+		var stale Staleness
+		cached, stale = refreshBase(c, root, now, func(from covcache.Cache) (s Staleness) {
+			s.Units, s.By, s.Every = covcache.StaleWith(from, now, shadow, standing, conversions)
 			return s
 		})
-		all = stale.every
-		only = append(only, stale.units...)
+		all = stale.Every
+		only = append(only, stale.Units...)
 		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
-			if stale.by[k] > 0 {
-				causes = append(causes, k, stale.by[k])
+			if stale.By[k] > 0 {
+				causes = append(causes, k, stale.By[k])
 			}
 		}
 	}
