@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -66,7 +67,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		s.Units = results
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	case len(units) > 0 && !slices.ContainsFunc(ran, func(u lang.Unit) bool {
-		return slices.ContainsFunc(units, func(a lang.Unit) bool { return covers(a, u) })
+		return slices.ContainsFunc(units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
 	}):
 		// None of them is left (#277): all tests say whether the project has
 		// any, and the plain run's results name the tests that failed (#1000).

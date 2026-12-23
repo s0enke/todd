@@ -2,7 +2,6 @@ package result
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -34,7 +33,7 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	default:
 		why = saveProven(l, list, root, now, ch, ran, m)
 	}
-	c.LogLine("proven map", "gate", gate, "asked", weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why)
+	c.LogLine("proven map", "gate", gate, "asked", covcache.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why)
 	return ran, timedOut, problem
 }
 
@@ -50,7 +49,7 @@ func lost(ch choice, now covcache.Tree, ran []lang.Unit) bool {
 		has[lang.UnitID{u.Package, u.Test}] = true
 	}
 	return slices.ContainsFunc(covcache.Forget(ch.from.Map, covcache.Gone(ch.from, now)).Units, func(u lang.Unit) bool {
-		asked := ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covers(a, u) })
+		asked := ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
 		return asked && !has[lang.UnitID{u.Package, u.Test}]
 	})
 }
@@ -97,37 +96,10 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 	return ""
 }
 
-// weight is how many units a run of the affected units (every unit if nil)
-// asks for: those of m it covers, and one for each that covers none, such
-// as a new test.
-func weight(units []lang.Unit, m lang.CoverageMap) int {
-	if units == nil {
-		return len(m.Units)
-	}
-	n := 0
-	for _, u := range m.Units {
-		if slices.ContainsFunc(units, func(a lang.Unit) bool { return covers(a, u) }) {
-			n++
-		}
-	}
-	for _, a := range units {
-		if !slices.ContainsFunc(m.Units, func(u lang.Unit) bool { return covers(a, u) }) {
-			n++
-		}
-	}
-	return n
-}
-
 // complete says whether ran has a result at all, and one for each of units
 // (every unit if nil) asked for by name.
 func complete(units, ran []lang.Unit) bool {
 	return len(ran) > 0 && !slices.ContainsFunc(units, func(a lang.Unit) bool {
-		return a.Test != "" && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covers(a, u) })
+		return a.Test != "" && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covcache.Covers(a, u) })
 	})
-}
-
-// covers says whether a run of a runs u: a itself, a data set of it, or a
-// test of the package that a names whole.
-func covers(a, u lang.Unit) bool {
-	return a.Package == u.Package && (a.Test == "" || a.Test == u.Test || strings.HasPrefix(u.Test, a.Test+"/"))
 }
