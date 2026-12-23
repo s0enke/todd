@@ -45,8 +45,8 @@ func TestCoverageRunEnvironment(t *testing.T) {
 			}
 			c.Env, c.ExecPrefix = tc.env, tc.prefix
 
-			_, ran, _, problem := CoverageRun(git.Adapter{}, toy.Toy{}, c, root, nil, nil, false)
-			_, again, _, problemAgain := CoverageRun(git.Adapter{}, toy.Toy{}, c, root, nil, nil, false)
+			_, ran, _, problem := coverageRun(git.Adapter{}, toy.Toy{}, c, root, nil, nil, false)
+			_, again, _, problemAgain := coverageRun(git.Adapter{}, toy.Toy{}, c, root, nil, nil, false)
 
 			want := 0
 			if tc.runs {

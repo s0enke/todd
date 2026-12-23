@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"sync"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
@@ -48,7 +49,7 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 	}
 	if cached, ok := covcache.Load(root); ok && problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
-			cached.Deps, cached.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
+			cached.Deps, cached.TestPackages = depsListed(l, func() ([]byte, int, bool, error) { return c.List(shadow, l.DepsCommand()) }) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
 		_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
@@ -135,15 +136,25 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 			return s, ""
 		}
 	}
-	units := affectedUnits(vcs, l, c, root, shadow)
+	var ch choice
+	if affected {
+		if ch, problem = choose(vcs, l, c, root, files); problem != "" {
+			return s, problem
+		}
+		defer func() { _ = os.RemoveAll(ch.dir) }()
+	} else {
+		ch.units = affectedUnits(vcs, l, c, root, shadow)
+	}
+	units := ch.units
 	switch {
 	case units != nil && len(units) == 0:
 		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
 	case affected:
+		ran, timedOut, failed := chosenRun(vcs, l, c, root, files, ch)
 		var r lang.Result
 		var cause string
 		var results map[lang.UnitID]bool
-		r, cause, results, problem = coverageResult(vcs, l, c, root, files, shadow, units)
+		r, cause, results, problem = coverageResult(vcs, l, c, root, files, shadow, units, ran, timedOut, failed)
 		if r, cause, counting = count(r, cause, results); counting != "" {
 			return s, counting
 		}
@@ -169,24 +180,26 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	return s, problem
 }
 
-// coverageResult is the affected run of a production edit on a red tree:
-// one coverage run of units (every unit if nil) that refreshes the map too,
-// as on green (Q91, #990). Each unit it ran says whether it passed, so Q67
-// sees a test the edit breaks. A run killed at the test timeout is amber.
-// The plain run still tells what coverage cannot: a run that fails, e.g. on
-// a build failure here or elsewhere (#221, #222), runs units plainly;
-// failed units run again plainly for the result, as a panic (amber) reads
-// as a failure; if none of units ran (or none at all), every test runs
-// (#277).
-func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
-	ran, timedOut, problem := coverageRun(vcs, l, c, root, files, units)
+// coverageResult is the result of a production edit on a red tree from its
+// coverage run of units (every unit if nil), which refreshes the map too, as
+// on green (Q91, #990): ran, timedOut and failed are the units it ran,
+// whether it was killed at the test timeout, and its problem. Each unit it
+// ran says whether it passed, so Q67 sees a test the edit breaks. A run
+// killed at the test timeout is amber. The plain run still tells what
+// coverage cannot: a run that fails, e.g. on a build failure here or
+// elsewhere (#221, #222), runs units plainly; failed units run again plainly
+// for the result, as a panic (amber) reads as a failure; if none of units
+// ran (or none at all), every test runs (#277).
+func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units, ran []lang.Unit, timedOut bool, failed string) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	switch {
 	case timedOut:
 		return lang.Amber, "timeout", nil, ""
-	case problem != "":
+	case failed != "":
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 		return r, cause, results, problem
-	case !slices.ContainsFunc(ran, func(u lang.Unit) bool { return units == nil || slices.ContainsFunc(units, same(u)) }):
+	case !slices.ContainsFunc(ran, func(u lang.Unit) bool {
+		return units == nil || slices.ContainsFunc(units, func(a lang.Unit) bool { return covers(a, u) })
+	}):
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
 		return r, cause, results, problem
 	}
@@ -269,11 +282,23 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 // or package list.
 func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(root); ok {
-		if now, err := mapTree(vcs, l, c, root, shadow); err == nil {
-			return covcache.AffectedWith(cached, now, shadow, runner.Standing(vcs, l, c, shadow, nil), runner.Conversions(vcs, l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
-		}
+		return affectedBy(vcs, l, c, root, shadow)(cached)
 	}
 	return nil
+}
+
+// affectedBy gives the units of a map that the code in dir, a copy of root,
+// may affect against the map's own tree: empty for none, nil for all. The
+// maps share one package listing, also if it fails (#1768).
+func affectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) func(covcache.Cache) []lang.Unit {
+	now, err := mapTree(vcs, l, c, root, dir)
+	deps := sync.OnceValues(func() (test, build map[string][]string) { return splitDeps(l, c, dir) })
+	return func(m covcache.Cache) []lang.Unit {
+		if err == nil {
+			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
+		}
+		return nil
+	}
 }
 
 // mapTree is shadow's tree as a coverage map of root sees it: its files
@@ -284,35 +309,14 @@ func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string)
 	return now, err
 }
 
-// packageDeps is the adapter's dependency tree of the project in dir and,
-// for a lang.TestPackager, its test packages (#629), from one listing; nil
-// if it cannot be listed.
-func packageDeps(l lang.Language, c runner.Config, dir string) (map[string][]string, []string) {
-	return depsListed(l, func() ([]byte, int, bool, error) { return c.List(dir, l.DepsCommand()) })
-}
-
-// depsListed is packageDeps from list, the listing of the project.
-func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[string][]string, []string) {
-	stdout, _, _, err := list()
-	deps, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
-		return nil, nil
-	}
-	t, ok := l.(lang.TestPackager)
-	if !ok {
-		return deps, nil
-	}
-	dirs, _ := t.ParseTestPackages(stdout) // the stream ParseDeps read: none if it does not parse
-	return deps, dirs
-}
-
-// splitDeps is packageDeps and, from the same run, what each package's own
-// build links, for a lang.BuildDeps adapter (#716); for another, the test
-// deps stand for both. nil, nil if either cannot be listed.
+// splitDeps is the dependency tree of the project in dir and, from the same
+// run, what each package's own build links, for a lang.BuildDeps adapter
+// (#716); for another, the test deps stand for both. nil, nil if either
+// cannot be listed.
 func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[string][]string) {
-	stdout, _, _, err := c.List(dir, l.DepsCommand())
+	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
 	test, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
+	if err != nil || exit != 0 || timedOut || perr != nil {
 		return nil, nil
 	}
 	b, ok := l.(lang.BuildDeps)

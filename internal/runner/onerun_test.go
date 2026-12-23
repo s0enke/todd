@@ -69,7 +69,7 @@ func TestCoverageRunRunsGivenUnits(t *testing.T) {
 			}
 			asked = nil
 
-			m, ran, timedOut, problem := CoverageRun(git.Adapter{}, l, c, root, nil, tc.units, tc.every)
+			m, ran, timedOut, problem := coverageRun(git.Adapter{}, l, c, root, nil, tc.units, tc.every)
 
 			var names []string
 			for _, u := range ran {

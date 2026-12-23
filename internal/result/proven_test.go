@@ -106,6 +106,15 @@ func hundred() []lang.Unit {
 	return units
 }
 
+// passes is what a coverage run prints if each of units passed.
+func passes(units []lang.Unit) string {
+	var cov strings.Builder
+	for _, u := range units {
+		fmt.Fprintf(&cov, "package %s\npass %s\n", u.Package, u.Test)
+	}
+	return cov.String()
+}
+
 // A coverage run saves a proven map if the affected tests are more than 1
 // in 100 of the last green's units, a whole package counting each of its
 // units, and the run was complete (#1767, Q140). The log says so, or why
@@ -118,6 +127,7 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 		}
 		return units
 	}
+	inRoot := slices.DeleteFunc(hundred(), func(u lang.Unit) bool { return u.Package != "." })
 	for _, c := range []struct {
 		name     string
 		units    []lang.Unit
@@ -128,10 +138,10 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 		{"2 in 100", named("test_add", "test_1"), wideRun{cov: "pass test_add\nfail test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 1},
 		{"1 in 100", named("test_1"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "closed", Asked: 1, Ran: 1, Why: "gate-closed"}, 0},
 		{"no affected test", named(), wideRun{}, provenRow{Gate: "closed", Why: "gate-closed"}, 0},
-		{"a whole package", []lang.Unit{{Package: "."}}, wideRun{cov: "pass test_add\n"}, provenRow{Gate: "open", Asked: 99, Ran: 1, Saved: true}, 1},
-		{"a table and its data sets", named("test_tab"), wideRun{cov: "pass test_tab/c\n"}, provenRow{Gate: "open", Asked: 2, Ran: 1, Saved: true}, 1},
+		{"a whole package", []lang.Unit{{Package: "."}}, wideRun{cov: passes(inRoot)}, provenRow{Gate: "open", Asked: 99, Ran: 99, Saved: true}, 1},
+		{"a table and its data sets", named("test_tab"), wideRun{cov: "pass test_tab/a\npass test_tab/b\npass test_tab/c\n"}, provenRow{Gate: "open", Asked: 2, Ran: 3, Saved: true}, 1},
 		{"a test the map does not have", named("test_1", "test_new"), wideRun{cov: "pass test_1\npass test_new\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 1},
-		{"every test", nil, wideRun{cov: "pass test_add\n"}, provenRow{Gate: "open", Asked: 100, Ran: 1, Saved: true}, 1},
+		{"every test", nil, wideRun{cov: passes(hundred())}, provenRow{Gate: "open", Asked: 100, Ran: 100, Saved: true}, 1},
 		{"every test, none ran", nil, wideRun{}, provenRow{Gate: "open", Asked: 100, Why: "unrun"}, 0},
 		{"a test without a result", named("test_1", "test_2"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 1, Why: "unrun"}, 0},
 		{"a failed run", named("test_1", "test_2"), wideRun{cov: toyNoMap}, provenRow{Gate: "open", Asked: 2, Why: "run-failed"}, 0},
@@ -181,24 +191,23 @@ func (k askedWide) Units(d time.Duration, units []lang.Unit) *lang.Analysis {
 }
 
 // The coverage run asks for the affected units, and for every unit (nil) if
-// all are affected. One of 99 units opens the gate; a whole package without
-// a result, such as a deleted one, does not make the run incomplete: only a
-// test asked for by name must report one.
+// all are affected. One of 99 units opens the gate.
 func TestCoverageRunAsksForItsUnits(t *testing.T) {
 	add := lang.Unit{Package: ".", Test: "test_add"}
 	for _, c := range []struct {
 		name  string
 		units []lang.Unit
+		ran   []lang.Unit // the units with a result
 		asked int
 	}{
-		{"one unit", []lang.Unit{add}, 1},
-		{"a whole package without a result", []lang.Unit{add, {Package: "other"}}, 2},
-		{"every unit", nil, 99},
+		{"one unit", []lang.Unit{add}, []lang.Unit{add}, 1},
+		{"a whole package", []lang.Unit{add, {Package: "other"}}, []lang.Unit{add, {Package: "other", Test: "test_1"}}, 2},
+		{"every unit", nil, hundred()[:99], 99},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			var seen []lang.Unit
-			l := askedWide{wideRun{cov: "pass test_add\n", log: log}, &seen}
+			l := askedWide{wideRun{cov: passes(c.ran), log: log}, &seen}
 			lastGreenOf(t, l, root, hundred()[:99])
 			conf := config()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
@@ -221,7 +230,7 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 			if !slices.EqualFunc(seen, c.units, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {
 				t.Errorf("asked for %v, want %v", seen, c.units)
 			}
-			want := []provenRow{{Msg: "proven map", Gate: "open", Asked: c.asked, LastGreen: 99, Ran: 1, Saved: true}}
+			want := []provenRow{{Msg: "proven map", Gate: "open", Asked: c.asked, LastGreen: 99, Ran: len(c.ran), Saved: true}}
 			if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
 				t.Errorf("log %+v, want %+v", got, want)
 			}
@@ -249,17 +258,17 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
-			l := wideRun{cov: "pass test_add\n", log: log}
+			l := wideRun{cov: passes(hundred()), log: log}
 			conf := config()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 			c.setup(t, l, root)
 
 			ran, timedOut, problem := coverageRun(git.Adapter{}, l, conf, root, map[string]string{"calc.toy": toySwap}, nil)
 
-			if len(ran) != 1 || timedOut || problem != "" {
-				t.Errorf("ran %v, timed out %v, problem %q; want the run's one unit", ran, timedOut, problem)
+			if len(ran) != 100 || timedOut || problem != "" {
+				t.Errorf("ran %v, timed out %v, problem %q; want the run's 100 units", ran, timedOut, problem)
 			}
-			c.want.Msg, c.want.Ran = "proven map", 1
+			c.want.Msg, c.want.Ran = "proven map", 100
 			if got := provenRows(t, conf.Metrics); !slices.Equal(got, []provenRow{c.want}) {
 				t.Errorf("log %+v, want %+v", got, c.want)
 			}
@@ -267,22 +276,6 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 				t.Errorf("%d proven maps, want none", len(got))
 			}
 		})
-	}
-}
-
-// A project that cannot be copied is the check's problem, in the copy's own
-// words, and nothing runs.
-func TestCoverageRunCannotCopy(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "gone")
-	_, want := runner.ShadowWith(git.Adapter{}, root, nil)
-	if want == "" {
-		t.Fatal("a missing project was copied")
-	}
-
-	ran, timedOut, problem := coverageRun(git.Adapter{}, wideRun{cov: "pass test_add\n"}, config(), root, nil, nil)
-
-	if len(ran) != 0 || timedOut || problem != want {
-		t.Errorf("ran %v, timed out %v, problem %q; want %q", ran, timedOut, problem, want)
 	}
 }
 
@@ -298,7 +291,7 @@ func (k listsCalc) DepsCommand() []string {
 // package links of the run's copy, which its results are of (#1767).
 func TestProvenMapIsOfTheRunsCopy(t *testing.T) {
 	root, log := toyProject(t)
-	l := listsCalc{wideRun{cov: "pass test_add\n", log: log}}
+	l := listsCalc{wideRun{cov: passes(hundred()), log: log}}
 	lastGreenOf(t, l, root, hundred())
 	if err := os.WriteFile(filepath.Join(root, "calc.toy"), []byte(toySwap), 0o644); err != nil {
 		t.Fatal(err)
@@ -327,7 +320,7 @@ func (k leavesProfile) Units(time.Duration, []lang.Unit) *lang.Analysis {
 // leaves in its copy.
 func TestProvenMapTakesTheChecksListing(t *testing.T) {
 	root, log := toyProject(t)
-	l := leavesProfile{wideRun{cov: "pass test_add\n", log: log}}
+	l := leavesProfile{wideRun{cov: passes(hundred()), log: log}}
 	lastGreenOf(t, l, root, hundred())
 	conf := config()
 	conf.Listings = &runner.Listings{}
@@ -439,19 +432,16 @@ func TestProvenMapHasNoKeptResults(t *testing.T) {
 	}
 }
 
-// A proven map has the run's results and, for the units not affected, those
-// of the last green's map, on the lines of the run's tree (#1767); a data
-// set and a package's test that did not come back are gone. It has the
-// tree's files, package links and test packages, and what its tests run in
-// (Q88).
+// A proven map has the run's results, those of new tests too, and, for the
+// units not affected, those of the last green's map, on the lines of the
+// run's tree (#1767). It has the tree's files, package links and test
+// packages, and what its tests run in (Q88).
 func TestProvenMapHoldsTheRunsTree(t *testing.T) {
 	root, log := toyProject(t)
 	l := wideRun{cov: "ran calc.toy 5\nfail test_add\npass test_tab/b\npackage other\npass test_new\n", log: log}
 	lastGreenOf(t, l, root, []lang.Unit{
 		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 		{Package: ".", Test: "test_keep", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
-		{Package: ".", Test: "test_tab/a"},
-		{Package: "other", Test: "test_old"},
 	})
 	content := "neg() {\n\techo 1\n}\n" + toyCalc // add moves 3 lines down
 
