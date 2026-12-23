@@ -22,11 +22,19 @@ import (
 //     subtests: it looks for a unit of the test's own name. The judgement
 //     then reads the older map's units of that test, and can allow a lost
 //     kill (Q111, #1848). Lacks gives it.
+//   - Moved lets a test file new since the map pass in a package none of
+//     whose units ran a changed production file, also if a new test there
+//     runs one (Q111).
+//   - Moved does not know which tests an edit changes: one of them changed
+//     since the map passes if none of its units ran a changed file (Q111).
 //   - Against a base that is no record (cycle.Rev), Moved finds no test
 //     file new since the map: such a base does not list its files.
 //   - Before the first last green, the map is HEAD's and the base T0
-//     (#560). Moved checks one against the other; refactor's
+//     (#560). Moved checks one against the other, so a test file of T0
+//     that HEAD does not have counts as new since the map; refactor's
 //     unchangedSince asks Stale only with a record.
+//   - Stale passes over a file the base gives no content of (ErrNoContent),
+//     e.g. content HEAD does not have, reached through a link now.
 type GreenMap struct {
 	covcache.Cache
 	held  bool // there is a map
@@ -113,7 +121,11 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 // (path -> content) needs and the map lacks; "" with none. Of a test file
 // the map has, those are the tests with a unit that ran one of them
 // (#1382); of one new since the map, each, if its package is one of those
-// units' or of the changed files, or one the map can't tell (#1318).
+// units' or of the changed files, or one the map can't tell (#1318). That
+// package is the one at the file's own dir (testedit.PackageOf): the
+// nearest dir above, as covcache.PackageOf gives, may be another package.
+// A test with a unit is matched by name only, so a changed test that shares
+// its name with one of another package that ran a changed file is unread too.
 func (g GreenMap) unread(changed map[string]string) string {
 	if len(changed) == 0 {
 		return ""

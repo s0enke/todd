@@ -37,8 +37,8 @@ type Tree struct {
 	Children bool
 }
 
-// Holds says whether t has file (slash-separated) with this content: the
-// one comparison of a map's version of a file with another (#1331).
+// Holds says whether t has file (slash-separated) with this content
+// (#1331).
 func (t Tree) Holds(file string, content []byte) bool {
 	return t.Files[file] == FileHash(content)
 }
