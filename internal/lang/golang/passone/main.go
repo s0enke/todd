@@ -474,6 +474,14 @@ func runBin(dir string, limit time.Duration, env []string, bin string, args ...s
 // so does a ulimit that fails, as sh then kills itself before the binary
 // runs.
 func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+	o, _ := runBinUsed(dir, limit, cpu, env, bin, args...)
+	return o
+}
+
+// runBinUsed is runBinCPU with the run's CPU time (user + sys) as well
+// (#1499). It counts the binary and the children it reaped: a child that a
+// limit's kill ended, or that outlived the binary, is not in it.
+func runBinUsed(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) (o outcome, used time.Duration) {
 	var budget time.Duration
 	if cpu != 0 {
 		secs := cpuSeconds(cpu)
@@ -489,18 +497,19 @@ func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, a
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	if err := cmd.Run(); err != nil && cmd.ProcessState == nil {
-		return outcome{}
+		return
 	}
 	ps := cmd.ProcessState
 	ws := ps.Sys().(syscall.WaitStatus)
 	timedOut := ctx.Err() == context.DeadlineExceeded
+	used = ps.UserTime() + ps.SystemTime()
 	return outcome{
 		exited:     ps.Exited(),
 		code:       ps.ExitCode(),
 		signaled:   ws.Signaled(),
 		timedOut:   timedOut,
-		cpuLimited: cpu != 0 && ws.Signaled() && !timedOut && spent(ps.UserTime()+ps.SystemTime(), budget),
-	}
+		cpuLimited: cpu != 0 && ws.Signaled() && !timedOut && spent(used, budget),
+	}, used
 }
 
 // cpuOf runs bin in dir under the wall limit and reads its CPU time (user +
