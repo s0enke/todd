@@ -238,10 +238,11 @@ red/weaken-helper-test-only-package:
 # edit scenarios add a comment line to a production file, which leaves it
 # changed since the last green by its bytes, and a red test of a stub in
 # that package. A file is test code where the listing of the tree a check
-# judges and the last green both mark its dir. Known gaps: one Bash call
-# that removes a helper file together with its last caller is put back
-# (#1676); two Bash calls, the test file first and then the helper, are put
-# back at step 2 (#1565).
+# judges and the check's base both mark its dir. Known gap: a checkpoint or
+# tree check that changes only test code replays the changed files one at a
+# time in path order, so a helper file changed together with a test that
+# depends on it can be denied test-passes: a removal, a rename, or an
+# addition whose test sorts first (#1676).
 
 helper/take-back-red-test:
   intent: deleting the red test of the helper's stub takes the cycle's own test back (Q117); the stub is test code there too, so no gate names its lines (#1684)
@@ -256,13 +257,20 @@ helper/remove-helper-file-and-test:
   intent: one Bash call removes a helper file and its test file, both of the last green, and the helper package keeps its other file; the tree check runs only on a tree that is the last green (Q23), so nothing else changed. It takes the helper file as test code too, so the call loses no test and is kept (#1684)
   languages: [toy]
   steps:
-    - {kind: bash, does: remove a helper file and its test file, expect: allow, cause: refactor, after: green, pending: "#1676"}
+    - {kind: bash, does: remove a helper file and its test file, expect: allow, cause: refactor, after: green, pending: "#1676"} # with the tree check's listing: deny test-passes; the files are judged one at a time (#1676)
+
+helper/remove-test-then-helper:
+  intent: the way out of #1676 for a removal, in two Bash calls, the test file first and then the helper file it called; the first kept call moves the last green (#1565), so the second starts green (#1684)
+  languages: [toy]
+  steps:
+    - {kind: bash, does: remove the helper's test file, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: remove the helper file, expect: allow, cause: refactor, after: green}
 
 helper/marker-added-with-code:
   intent: one edit marks a dir that was production at the last green as a testing helper and adds code no test runs; a file is test code only if the last green marks its dir too, so the edit meets the production gate (Q104, #1684)
   languages: [toy]
   steps:
-    - {kind: edit, does: mark a production dir as a testing helper and add an untested function, expect: deny, cause: untested-change, after: green} # with the tree check's listing: deny test-passes; the files are judged one at a time (#1676)
+    - {kind: edit, does: mark a production dir as a testing helper and add an untested function, expect: deny, cause: untested-change, after: green}
 
 helper/make-red-test-pass:
   intent: an edit of the helper that makes its red test pass is a test edit to green, denied; the way out is to take the red test back, change the helper while green, and add the test again (Q135, #1684)

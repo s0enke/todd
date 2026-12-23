@@ -10,9 +10,10 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// The checkpoint takes a testing helper's kind from the listing of the tree
-// it judges, with or without a stored map that marks its dir (#1684): a
-// function no test runs, added to the helper, is a test-only change.
+// The checkpoint takes a testing helper's kind from the listings of the tree
+// it judges and of its base; HEAD's map is no source, so the kind is the
+// same with and without one that marks the dir (#1684): a function no test
+// runs, added to the helper, is a test-only change.
 func TestCheckpointTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
