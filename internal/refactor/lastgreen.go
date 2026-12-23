@@ -176,6 +176,8 @@ func passTwo(vcs vcs.VCS, l lang.Language, c runner.Config, root string, after m
 	return left, problem
 }
 
+// passingNow is the coverage map of the tree after the edit (after set) with
+// only the units that pass there.
 func passingNow(maps testrun.Maps, root string, after map[string]string) lang.CoverageMap {
 	now, _ := testrun.UnitsMap(maps, root, after) // none: no unit, so all are left for the last green
 	var passing []lang.Unit
