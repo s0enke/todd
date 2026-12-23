@@ -10,8 +10,6 @@ import (
 // the last green did not move (#1575, roborev 1774): its reason is in the
 // hint, on its own line.
 func TestAllowHintNamesWhatTheCheckSaidOfCommittedContent(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
 	v := judge.Verdict{Verdict: "allow", Cause: "committed-content", Reason: "the check said test-passes: x; the last green did not move"}
 
 	got := allowHint(v, nil)
