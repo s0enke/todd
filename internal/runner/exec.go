@@ -56,6 +56,12 @@ func (c Exec) Run(dir string, timeout time.Duration, argv []string) (stdout []by
 	return c.RunWithin(dir, timeout+watchdogGrace, argv)
 }
 
+// RunTests is Run, saying as RunLimited does which limit stopped a run that
+// timed out (#1829).
+func (c Exec) RunTests(dir string, timeout time.Duration, argv []string) (Ran, error) {
+	return c.RunLimited(dir, timeout+watchdogGrace, argv)
+}
+
 // Ran is what a run of RunLimited gave.
 type Ran struct {
 	Stdout     []byte

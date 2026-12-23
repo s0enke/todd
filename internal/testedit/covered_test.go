@@ -122,7 +122,7 @@ func TestCoveredTimeout(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 1 2\n}\n",
 	})
 	c := runner.Config{TestTimeout: 4 * time.Minute}
-	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
+	c.After = func(time.Duration) <-chan time.Time { return time.After(0) } // the limit is over at once
 
 	_, problem := Covered(git.Adapter{}, slowCoverage{}, c, root, ".", "calc_test.toy", ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n")
 
