@@ -65,15 +65,18 @@ func Covered(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg, file, con
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	argv, profile := l.Coverage(pkg, names)
-	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, argv)
-	runner.LogFailures(l, c.Exec, stdout)
+	ran, err := c.RunTests(shadow, c.TestTimeout, argv)
+	runner.LogFailures(l, c.Exec, ran.Stdout)
 	switch {
-	case timedOut:
+	case ran.TimedOut:
+		if ran.AtDeadline {
+			return nil, "the coverage run was stopped at the check's deadline, TODD_DEADLINE (" + c.Deadline.String() + ")"
+		}
 		return nil, "the coverage run took longer than TODD_TEST_TIMEOUT (" + c.TestTimeout.String() + ")"
 	case err != nil:
 		return nil, "todd could not run the coverage run (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
-	case exit != 0:
-		return nil, fmt.Sprintf("the coverage run failed (exit %d)", exit)
+	case ran.Exit != 0:
+		return nil, fmt.Sprintf("the coverage run failed (exit %d)", ran.Exit)
 	}
 	b, err := os.ReadFile(filepath.Join(shadow, profile))
 	if err != nil {
