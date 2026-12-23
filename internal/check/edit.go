@@ -23,10 +23,8 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
 	}
-	raw := l.Classify(file)                        // the adapter's own kind, before #629 reclassification
-	l = classified(vcs, l, c, root, file, content) // a testing helper's code is test code (#629)
-	kind := l.Classify(file)
-	if kind == lang.Other {
+	raw := l.Classify(file) // the adapter's own kind, before #629 reclassification
+	if raw == lang.Other {
 		if filepath.Clean(file) == ".toddignore" {
 			return toddignored(vcs, l, root, content)
 		}
@@ -38,19 +36,31 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	if cycle.CodeUnchangedBy(l, root, file, content) {
 		return judge.Allow("code-unchanged")
 	}
-	if kind == lang.Test {
-		// Only a _test.go file (raw Test): nothing outside its package can use
-		// what it adds, so one dir's tests are every use, and an addition no test
-		// names (#1052) or a method the flip analysis proves adds no interface
-		// (#1054) runs nothing. A test package (#629, raw Production reclassified)
-		// is imported from other dirs, so it keeps the judged path.
-		if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(vcs, l, c, root, file, content)) {
-			return judge.Allow("unused-addition")
+	// Only a _test.go file (raw Test): nothing outside its package can use
+	// what it adds, so one dir's tests are every use, and an addition no test
+	// names (#1052) or a method the flip analysis proves adds no interface
+	// (#1054) runs nothing. A test package (#629, raw Production reclassified)
+	// is imported from other dirs, so it keeps the judged path.
+	if raw == lang.Test && (testedit.UnusedAddition(l, root, file, content) || flipUnused(vcs, l, c, root, file, content)) {
+		return judge.Allow("unused-addition")
+	}
+	if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
+		return judge.Allow("test-not-built")
+	}
+	// A testing helper's code is test code (#629) where the judged tree's
+	// listing and the last green's own tree both mark its dir (#1684).
+	l, problem := judgedKinds(vcs, l, c, root, map[string]string{file: content}, func() ([]string, string) {
+		return base.LastGreenTestPackages(vcs, l, l.(lang.TestPackager), c, root)
+	})
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if l.Classify(file) == lang.Test {
+		v := checkTest(vcs, l, c, root, file, content)
+		if raw == lang.Production && v.Cause == "test-passes" { // a testing helper: a way out that needs no commit (Q135)
+			v.Reason += ". A testing helper is test code (Q104), so no red test earns its change: take the red test back, and any production code no test runs with it, change the helper while the tests are green, then add the test again (#1684)"
 		}
-		if raw == lang.Test && testNotBuilt(vcs, l, c, root, file, content) { // no build compiles it: it runs no test (#1410)
-			return judge.Allow("test-not-built")
-		}
-		return checkTest(vcs, l, c, root, file, content)
+		return v
 	}
 	before, problem := result.BeforeOf(vcs, l, c, root, map[string]string{file: content})
 	if problem != "" {

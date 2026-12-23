@@ -2,7 +2,6 @@ package check
 
 import (
 	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/s0enke/todd/internal/base"
@@ -11,29 +10,55 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// classified is l with the test packages of root's tree with file set to
-// content (#629), if file's package is one: the map of the last green, else
-// HEAD's, marks it, and a listing of that tree confirms it (a production
-// package may import it now). Otherwise l, and without a run if the map
-// does not mark it. ponytail: a package production in the map that only
-// tests build against now stays production until the next green saves it.
-func classified(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) lang.Language {
-	t, ok := l.(lang.TestPackager)
-	if !ok || l.Classify(file) != lang.Production {
-		return l
-	}
-	if m, ok := base.Map(root); !ok || !slices.Contains(m.TestPackages, filepath.Dir(file)) {
-		return l
-	}
-	shadow, problem := runner.ShadowWith(vcs, root, map[string]string{file: content}, runner.VendorOf(l)...)
+// revTestPackages are the test packages that one listing of a copy of the
+// tree at rev marks, the checkpoint's last green (Q104, #1684); a problem
+// if the tree can't be copied or the listing fails.
+func revTestPackages(vcs vcs.VCS, l lang.Language, c runner.Config, root, rev string) ([]string, string) {
+	dir, done, problem := baseCopy(vcs, l, root, rev)
 	if problem != "" {
-		return l
+		return nil, problem
+	}
+	defer done()
+	return base.TestPackagesIn(l, l.(lang.TestPackager), c, dir)
+}
+
+// judgedKinds is l with the test packages that both the listing of the
+// tree the check judges (root with files set to their content) and the
+// last green mark (Q104, #1684): an edit that marks a dir of production
+// code meets the production gate until a green saves the mark. lastGreen
+// is asked only when the judged tree has a test package. l if it has no
+// test packages; a problem if the tree can't be copied, the listing fails
+// or the last green's fact is unknown (Q128).
+func judgedKinds(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, lastGreen func() ([]string, string)) (lang.Language, string) {
+	t, ok := l.(lang.TestPackager)
+	if !ok {
+		return l, ""
+	}
+	judged, problem := listedTestPackages(vcs, l, t, c, root, files)
+	if len(judged) == 0 { // a problem comes with no dirs
+		return l, problem
+	}
+	marked, problem := lastGreen()
+	if problem != "" {
+		return l, problem
+	}
+	var dirs []string
+	for _, d := range judged {
+		if slices.Contains(marked, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	return t.WithTestPackages(dirs), ""
+}
+
+// listedTestPackages are the test packages t's listing gives for root with
+// files set to their content; a problem if the tree can't be copied or the
+// listing fails, times out or does not parse.
+func listedTestPackages(vcs vcs.VCS, l lang.Language, t lang.TestPackager, c runner.Config, root string, files map[string]string) ([]string, string) {
+	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
+	if problem != "" {
+		return nil, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, exit, _, _ := c.Run(shadow, c.TestTimeout, l.DepsCommand())
-	if exit != 0 {
-		return l
-	}
-	dirs, _ := t.ParseTestPackages(stdout) // a run that fails to start or times out, or a stream that does not parse, has none
-	return t.WithTestPackages(dirs)        // file's package not among them: production, as a production package imports it now
+	return base.TestPackagesIn(l, t, c, shadow)
 }

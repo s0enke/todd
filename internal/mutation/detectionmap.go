@@ -12,7 +12,6 @@ import (
 
 	"golang.org/x/sync/semaphore"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
@@ -404,16 +403,17 @@ func sources(root, dir string, files map[string]string) map[string]string {
 }
 
 // testOnlyShapes are the shapes of the code of every test-only package
-// (Q93, from the last green's map), with files in place, by path: every
-// test may use them (#1011). Their own tests are left out: no other
-// package's test binary holds them.
+// (Q93, the ones the check decided for the tree it judges, #1684), with
+// files in place, by path: every test may use them (#1011). Their own tests
+// are left out: no other package's test binary holds them.
 func testOnlyShapes(l lang.Language, root string, files map[string]string) []lang.Shape {
+	var dirs []string // an adapter that lists none: no test-only package known
 	if t, ok := l.(lang.TestPackager); ok {
-		l = t.WithTestPackages(nil) // an edit to one classified its code as test code
+		dirs = t.TestPackages()
+		l = t.WithTestPackages(nil) // the raw kind: a test package's code is its production
 	}
-	m, _ := base.Map(root) // no map: no test-only package known
 	var shapes []lang.Shape
-	for _, dir := range m.TestPackages {
+	for _, dir := range dirs {
 		srcs := sources(root, dir, files)
 		for _, path := range slices.Sorted(maps.Keys(srcs)) {
 			if l.Classify(path) == lang.Production {

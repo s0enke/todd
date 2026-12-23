@@ -156,6 +156,8 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	m.Map = covcache.Merge(covcache.Forget(cov, read), lang.CoverageMap{Unseen: cov.Unseen, Packages: cov.Packages, Units: ran}) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
+	// the tree's own listing, never the old map's (#1684)
+	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 	_ = covcache.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
 	return v
 }
@@ -203,16 +205,19 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 		return nil, nil
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, _, _, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
+	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
 	d, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
+	if err != nil || exit != 0 || timedOut || perr != nil {
 		return nil, nil
 	}
 	t, ok := l.(lang.TestPackager)
 	if !ok {
 		return d, nil
 	}
-	dirs, _ := t.ParseTestPackages(stdout) // the stream ParseDeps read: none if it does not parse
+	dirs, err := t.ParseTestPackages(stdout) // the stream ParseDeps read
+	if err != nil {
+		return nil, nil // a failed listing: no deps, so a reader lists again (#1684)
+	}
 	return d, dirs
 }
 

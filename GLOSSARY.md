@@ -55,11 +55,15 @@ _Avoid_: feature deletion, dead-code removal (that one breaks no test)
 ## Code
 
 **Production code**:
-A code file under a project root that is not a test file (Go: `*.go` not ending in `_test.go`). Only edits to production code need red.
+A code file under a project root that is not a test file (Go: `*.go` not ending in `_test.go`) and not part of a testing helper. Only edits to production code need red.
 _Avoid_: source, impl, prod files (in prose)
 
 **Test file**:
 A code file holding tests (Go: `*_test.go`).
+
+**Testing helper**:
+A package whose non-test files import `testing` (toy: a built, non-test `.toy` file in its dir has the exact line `#toy:testing`), that is no main package and that no production package builds against (Q104). Its files are test code in every check of one tree: the edit check, the checkpoint and the tree check. A file is test code where the language's dependency listing of the tree the check judges and the check's base (the edit check: the last green) both mark its dir (#1684). Its lines are not mutated.
+_Avoid_: test package (Go's `_test` package is another thing), fixture package, fake (a fake may be production)
 
 **Dirty test**:
 A test in a test file changed since the last green, new test files included. On a tree that isn't green, the dirty and the affected tests run; the dirty tests tell red from amber.

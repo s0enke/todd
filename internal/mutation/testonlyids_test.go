@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -39,6 +38,9 @@ func (o onlyIDs) WithTestPackages(dirs []string) lang.Language {
 	return o
 }
 
+// TestPackages are the dirs marked, as the check decided them (#1684).
+func (o onlyIDs) TestPackages() []string { return o.marked }
+
 // onlyReach is onlyIDs with ids by reach (reachIDer).
 type onlyReach struct{ onlyIDs }
 
@@ -59,9 +61,6 @@ func TestPackageTestIDsTakeTestOnlyCode(t *testing.T) {
 		"helper/h.toy":      "helped() {\n\techo 1\n}\n",
 		"helper/h_test.toy": "test_helped() {\n\thelped\n}\n",
 	})
-	if err := covcache.SaveHead(root, covcache.Cache{TestPackages: []string{"helper"}}); err != nil {
-		t.Fatal(err)
-	}
 	want, err := ided{}.Shape([]byte(edited))
 	if err != nil {
 		t.Fatal(err)

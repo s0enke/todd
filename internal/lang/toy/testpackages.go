@@ -58,3 +58,11 @@ func (k Toy) WithTestPackages(dirs []string) lang.Language {
 	k.testPackages = strings.Join(dirs, "\n")
 	return k
 }
+
+// TestPackages are the dirs WithTestPackages set (#1684); nil for none.
+func (k Toy) TestPackages() []string {
+	if k.testPackages == "" {
+		return nil
+	}
+	return strings.Split(k.testPackages, "\n")
+}

@@ -46,7 +46,7 @@ type Analysis struct {
 // run where coverage cannot see it (Q105): their lines are covered through
 // the lines standing for them too.
 type CoverageMap struct {
-	Units    []Unit
+	Units  []Unit
 	Unseen []string
 	// Packages is every package the map has units of, or the last run
 	// listed: package -> its dir, relative to the root (#821). Go's runs
@@ -326,6 +326,9 @@ type TestPackager interface {
 	// WithTestPackages is the adapter with the code files in these dirs as
 	// test code.
 	WithTestPackages(dirs []string) Language
+	// TestPackages are the dirs WithTestPackages set (#1684): the test
+	// packages a check decided for the tree it judges.
+	TestPackages() []string
 }
 
 // Reclassified is an adapter that can say whether a file's kind is not its
