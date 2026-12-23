@@ -18,8 +18,8 @@ import (
 // open, if the units are more than 1 in 100 of those of the last green's
 // map.
 func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
+	from, known := base.Map(root) // before the run: a check of another session may move it meanwhile
 	m, ran, timedOut, problem := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
-	from, known := base.Map(root)
 	asked := weight(units, from.Map)
 	gate, why := "open", ""
 	switch {
@@ -88,13 +88,10 @@ func weight(units []lang.Unit, m lang.CoverageMap) int {
 	return n
 }
 
-// complete says whether each of units asked for by name has a result in
-// ran; if every unit was asked for (nil), whether any has.
+// complete says whether ran has a result at all, and one for each of units
+// (every unit if nil) asked for by name.
 func complete(units, ran []lang.Unit) bool {
-	if units == nil {
-		return len(ran) > 0
-	}
-	return !slices.ContainsFunc(units, func(a lang.Unit) bool {
+	return len(ran) > 0 && !slices.ContainsFunc(units, func(a lang.Unit) bool {
 		return a.Test != "" && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covers(a, u) })
 	})
 }

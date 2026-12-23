@@ -288,6 +288,105 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 	}
 }
 
+// A run of whole packages that reports no test at all proves nothing: the
+// verdict runs every test then (#277), and no proven map is saved.
+func TestCoverageRunOfWholePackagesNoneRan(t *testing.T) {
+	root, log := toyProject(t)
+	l := wideRun{log: log}
+	lastGreenOf(t, l, root, hundred())
+	conf := config()
+	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+	shadow, problem := runner.ShadowWith(git.Adapter{}, root, nil)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+
+	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, shadow, []lang.Unit{{Package: "."}})
+
+	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 99, LastGreen: 100, Why: "unrun"}}
+	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
+		t.Errorf("log %+v, want %+v", got, want)
+	}
+}
+
+// greenMoves is wideRun whose last green moves while its coverage run is on,
+// as a check of another session moves it.
+type greenMoves struct {
+	wideRun
+	move func()
+}
+
+func (k greenMoves) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
+	k.move()
+	return k.wideRun.ParseUnits(stdout)
+}
+
+// The affected units are those against the last green's map from before the
+// run: the gate and the carried results take that map too, also if the last
+// green moves during the run.
+func TestCoverageRunTakesTheLastGreenFromBeforeIt(t *testing.T) {
+	root, log := toyProject(t)
+	l := greenMoves{wideRun: wideRun{cov: "pass test_add\npass test_1\n", log: log}}
+	l.move = func() { lastGreenOf(t, l.wideRun, root, []lang.Unit{{Package: ".", Test: "test_add"}}) }
+	lastGreenOf(t, l.wideRun, root, hundred())
+	conf := config()
+	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+	shadow, problem := runner.ShadowWith(git.Adapter{}, root, nil)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+
+	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, shadow, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_1"}})
+
+	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 2, LastGreen: 100, Ran: 2, Saved: true}}
+	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
+		t.Errorf("log %+v, want %+v", got, want)
+	}
+	if proven := provenIn(root); len(proven) != 1 || len(proven[0].Map.Units) != 100 {
+		t.Errorf("%d proven maps, want one with the 100 units of the last green before the run", len(proven))
+	}
+}
+
+// A kept map's results are not proven for its tree (Q140): the proven map
+// takes a unit that did not run from the last green's map, never from the
+// kept map that the run brought up to date.
+func TestProvenMapHasNoKeptResults(t *testing.T) {
+	root, log := toyProject(t)
+	l := wideRun{cov: "pass test_add\n", log: log}
+	add, keep := lang.Unit{Package: ".", Test: "test_add"}, lang.Unit{Package: ".", Test: "test_keep"}
+	lastGreenOf(t, l, root, []lang.Unit{add, keep})
+	shadow, problem := runner.ShadowWith(git.Adapter{}, root, nil)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	tree, err := covcache.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree.Environment = runner.MapEnvironment(l, config(), root)
+	kept := lang.CoverageMap{Units: []lang.Unit{add, {Package: ".", Test: "test_keep", Failed: true}, {Package: ".", Test: "test_kept_only"}}, Packages: map[string]string{".": "."}}
+	if err := covcache.Save(root, covcache.Cache{Tree: tree, Map: kept}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, shadow, []lang.Unit{add})
+
+	proven := provenIn(root)
+	if len(proven) != 1 {
+		t.Fatalf("%d proven maps, want 1", len(proven))
+	}
+	got := map[string]bool{}
+	for _, u := range proven[0].Map.Units {
+		got[u.Test] = u.Failed
+	}
+	if want := map[string]bool{"test_add": false, "test_keep": false}; !maps.Equal(got, want) {
+		t.Errorf("units (failed) %v, want %v", got, want)
+	}
+}
+
 // A proven map has the run's results and, for the units not affected, those
 // of the last green's map, on the lines of the run's tree (#1767); a data
 // set and a package's test that did not come back are gone. It has the
