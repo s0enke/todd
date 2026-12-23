@@ -147,6 +147,10 @@ _Avoid_: git wrapper, git helpers (those are the Git adapter's insides)
 `internal/git`: the VCS port answered by git. `git.Adapter` answers `vcs.VCS`, `git.Store` answers `vcs.Store`; they are the only places that run git for the port. Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
 _Avoid_: git client, VCS adapter (the port can get other adapters)
 
+**Test run port**:
+`internal/testrun`: what the core asks of the project's test runs (#1597). Its first question: the coverage map of a tree (`testrun.Maps`). The question names the tree (the root and the files set over it) and the units whose results the caller needs of this very tree; the answer says which units ran. Whether an answer comes from a kept map is the caching adapter's affair (`internal/testrun/cached`), which decorates the plain run; the core cannot tell. The in-memory adapter (`testruntest.Maps`) gives a canned answer for unit tests, which then start no process.
+_Avoid_: map cache, runner (that is the package that runs the tests)
+
 **Configurator**:
 `cmd/todd/configurator.go`: the one place that builds the adapters and hands them to the core. Compile-time checks there (`var _ vcs.VCS = git.Adapter{}`, `var _ vcs.Store = git.Store{}`) pin that an adapter implements its port.
 _Avoid_: container, wiring, main (main calls it)

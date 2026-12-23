@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -121,12 +122,9 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 		}
 	}
 	files := map[string]string{file: content}
-	var ran []lang.Unit
-	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
-	if problem == "" {
-		defer func() { _ = os.RemoveAll(shadow) }()
-		_, _, ran, _, problem = runner.CoverageRunIn(vcs, l, c, root, shadow, files, read, false)
-	}
+	q := testrun.MapQ{Root: root, Files: files, Also: read}
+	a := runner.Maps(vcs, l, c).Map(q)
+	ran, problem := a.Ran, a.Problem
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(vcs, l, root, file, content, v)
 	}

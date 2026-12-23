@@ -34,8 +34,9 @@ func OfLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	if !maybe {
 		return nil, nil, nil, ""
 	}
-	before, timedOut, problem := runner.CoverageMap(vcs, l, c, root, nil)
-	if problem != "" && !timedOut { // a run of it would only time out again
+	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root})
+	before, problem := a.Map, a.Problem
+	if problem != "" && !a.TimedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
 		if prev, _ := result.State(vcs, l, c, root, nil, false); prev.Cause == "compile-error" {
 			return nil, nil, nil, ""
