@@ -296,34 +296,12 @@ func affectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string)
 	}
 }
 
-// affectedIn is affectedBy with a tree that no caller takes.
-func affectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string, _ func() ([]byte, error)) (covcache.Tree, func(covcache.Cache) []lang.Unit) {
-	return covcache.Tree{}, affectedBy(vcs, l, c, root, dir)
-}
-
 // mapTree is shadow's tree as a coverage map of root sees it: its files
 // and what its tests run in (#967, #1786), as a coverage run records them.
 func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (covcache.Tree, error) {
 	now, err := covcache.Scan(vcs, shadow, l)
 	now.Environment = runner.MapEnvironment(l, c, root) // another environment's map is stale
 	return now, err
-}
-
-// packagesOf is the adapter's dependency tree of the project that list lists
-// and, for a lang.TestPackager, its test packages (#629), from the one
-// listing; nil if it cannot be listed.
-func packagesOf(l lang.Language, list func() ([]byte, error)) (map[string][]string, []string) {
-	stdout, err := list()
-	deps, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
-		return nil, nil
-	}
-	t, ok := l.(lang.TestPackager)
-	if !ok {
-		return deps, nil
-	}
-	dirs, _ := t.ParseTestPackages(stdout) // the stream ParseDeps read: none if it does not parse
-	return deps, dirs
 }
 
 // splitDeps is the dependency tree of the project in dir and, from the same
