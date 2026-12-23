@@ -159,8 +159,9 @@ type passOne struct {
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
 // run.Listing, each mutant's mutated file from run.Mutated, which core applies
 // (#1137), and run.Checked set when todd ran the tests run names unmutated and
-// they passed: the preamble's run of the package (#1090), or caughtIn's timing
-// run of the mutants' units (#1205). Each mutant runs against
+// they passed: in the coverage run (#1790), the preamble's run of the package
+// (#1090), or caughtIn's timing run of the mutants' units (#1205). Each mutant
+// runs against
 // run.Tests (nil: all the package's tests), stopped after run.Limit, the limit
 // core sends (#1102, #497, #1135). A run that carries run.Mutants, with
 // run.Listing left nil, lists those mutants in the order given, each planned

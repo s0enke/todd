@@ -588,8 +588,9 @@ type config struct {
 	Pkg     string
 	Workers int
 	// Checked: todd ran the tests this run names unmutated and they passed:
-	// the preamble's run of the package (#1090), or caughtIn's timing run of
-	// the mutants' units (#1205). The helper takes that as its baseline.
+	// in the coverage run (#1790), the preamble's run of the package (#1090),
+	// or caughtIn's timing run of the mutants' units (#1205). The helper takes
+	// that as its baseline.
 	Checked bool
 	// CPULimit: limit each mutant run on CPU time from one measured unmutated
 	// run, with the wall limit widened for hangs that burn no CPU (#1047).
@@ -799,9 +800,9 @@ func realRunner(root string) runner {
 
 // runnerFor wires run's steps to the toolchain for cfg. A checked run skips
 // the baseline: todd already ran the tests this run names unmutated and they
-// passed, in the preamble's run of the package (#1090) or caughtIn's timing
-// run of the mutants' units (#1205), so a second unmutated run would only
-// repeat that.
+// passed, in the coverage run (#1790), the preamble's run of the package
+// (#1090) or caughtIn's timing run of the mutants' units (#1205), so a second
+// unmutated run would only repeat that.
 func runnerFor(root string, cfg config) runner {
 	rr := realRunner(root)
 	rr.reruns = cfg.Reruns

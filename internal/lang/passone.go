@@ -4,11 +4,13 @@ import "time"
 
 // PassOneRun is what todd decides for a pass-one run of a package through the
 // embedded helper (#1090, #1118): the mutants its Listing lists, and Checked
-// set when todd ran the tests this run names unmutated and they passed: the
+// set when todd ran the tests this run names unmutated and they passed: in
+// the coverage run, as the test run port's answer says (#1790), the
 // preamble's run of the package (#1090), or caughtIn's timing run of the
-// mutants' units (#1205). The helper takes that as its baseline. Each mutant runs against Tests (nil: all the
-// package's tests), stopped after Limit, which core always sets: Q84's limit
-// for the preamble's timed run, or a selection's (#1102, #497, #1135).
+// mutants' units (#1205). The helper takes that as its baseline. Each mutant
+// runs against Tests (nil: all the package's tests), stopped after Limit,
+// which core always sets: Q84's limit for the answer's times or the
+// preamble's timed run, or a selection's (#1102, #497, #1135).
 // Mutants, set with Listing left nil, are the run's mutants, each against its
 // own tests at Limit (#1148): mutant i's verdict is entry i's. Mutated is each
 // mutant's file with its diff applied, by mutant ID: core applies the diffs

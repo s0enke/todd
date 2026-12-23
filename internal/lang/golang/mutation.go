@@ -45,7 +45,8 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // package (#974): --todd-prepare writes the tests' time and its own time
 // to .todd-preamble.json and stops before mutago, and Go turns the tests'
 // time into the limit by Q84's rule (#754); --todd-checked skips the
-// self-check, which the preamble ran.
+// self-check: the preamble ran it, or a rerun alone after a helper run trusts
+// the test run port's answer, whose tests ran with the same exit rule (#1790).
 const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
@@ -318,7 +319,8 @@ func (Go) Rerun(argv []string, id string) []string {
 }
 
 // Planned is the run's argv planned in one place (#400): a rerun of one
-// mutant (Rerun) and, after the preamble, the limit core gives it (#1136)
+// mutant (Rerun) and, with the tests checked by the preamble or the test run
+// port's answer (#1790), the limit core gives it (#1136)
 // for both a timed 0 and a rerun's alone, with the self-check skipped;
 // todd's own limit stays. mutation composes neither.
 func (g Go) Planned(argv []string, run lang.MutationRun) []string {
