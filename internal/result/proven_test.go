@@ -355,7 +355,7 @@ func TestCoverageRunTakesTheLastGreenFromBeforeIt(t *testing.T) {
 	conf := config()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 
-	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, []lang.Unit{{Package: ".", Test: "test_add"},{Package: ".", Test: "test_1"}})
+	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_1"}})
 
 	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 2, LastGreen: 100, Ran: 2, Saved: true}}
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
@@ -420,7 +420,7 @@ func TestProvenMapHoldsTheRunsTree(t *testing.T) {
 	})
 	content := "neg() {\n\techo 1\n}\n" + toyCalc // add moves 3 lines down
 
-	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": content},[]lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_tab"}, {Package: "other"}})
+	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": content}, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_tab"}, {Package: "other"}})
 
 	proven := provenIn(root)
 	if len(proven) != 1 {
