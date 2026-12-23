@@ -27,6 +27,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 			const calc = "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n\nfunc Sub(a, b int) int {\n\treturn a - b\n}\n"
 			files := map[string]string{
 				"go.mod":        "module example.com/calc\n\ngo 1.24\n",
