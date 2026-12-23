@@ -79,8 +79,8 @@ coverage map, the detection map and stored outcomes each belong to one tree.
   A stored pass of one test says nothing of its package's other tests (Q67,
   #415 amendment). A confirmation run must bypass the store (Q89).
 - Flag a new consumer that checks "is this map still the record's?" with
-  its own rule; that rule is already copied in several places
-  ([modularity review 2026-12-15](docs/modularity-review/2026-12-15/modularity-review.md),
+  its own rule: `base.GreenMap` answers that (#1331,
+  [modularity review 2026-12-15](docs/modularity-review/2026-12-15/modularity-review.md),
   issue 2).
 
 **4. A narrowed check that now lets something through.** A false-block fix

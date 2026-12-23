@@ -1,8 +1,6 @@
 package base
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 	"path/filepath"
 
@@ -30,8 +28,7 @@ func Touched(vcs vcs.VCS, root string, b cycle.Base, m covcache.Cache, files map
 	}
 	for f := range ran {
 		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))) // gone: changed since b
-		sum := sha256.Sum256(now)
-		if m.Tree.Files[f] != hex.EncodeToString(sum[:]) {
+		if !m.Tree.Holds(f, now) {
 			touched[f] = true
 		}
 	}

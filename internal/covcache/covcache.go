@@ -37,6 +37,12 @@ type Tree struct {
 	Children bool
 }
 
+// Holds says whether t has file (slash-separated) with this content
+// (#1331).
+func (t Tree) Holds(file string, content []byte) bool {
+	return t.Files[file] == FileHash(content)
+}
+
 // TestFile is a test file as its tests and the rest see it (#227).
 type TestFile struct {
 	NonTests string            // everything but the tests, as the adapter prints it
