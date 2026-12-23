@@ -27,11 +27,11 @@ func (m sized) cache() covcache.Cache {
 }
 
 // staleness is what m leaves stale: its first units.
-func (m sized) staleness() Staleness {
+func (m sized) staleness() staleness {
 	if m.every {
-		return Staleness{Every: true}
+		return staleness{every: true}
 	}
-	return Staleness{Units: m.cache().Map.Units[:m.stale]}
+	return staleness{units: m.cache().Map.Units[:m.stale]}
 }
 
 // sizedMaps is a store of kept, none if it is nil, and proven.
@@ -55,14 +55,14 @@ func (s sizedMaps) Proven(string) (proven []covcache.Cache) {
 }
 
 // staleOf finds the map of the store that from is, and what it leaves.
-func (s sizedMaps) staleOf(from covcache.Cache) Staleness {
+func (s sizedMaps) staleOf(from covcache.Cache) staleness {
 	for _, m := range s.proven {
 		if reflect.DeepEqual(m.cache(), from) {
 			return m.staleness()
 		}
 	}
 	if s.kept == nil {
-		return Staleness{Every: true}
+		return staleness{every: true}
 	}
 	return s.kept.staleness()
 }
@@ -71,7 +71,7 @@ func (s sizedMaps) staleOf(from covcache.Cache) Staleness {
 // map's; every unit is all of them.
 func TestStalenessSizeOfNoUnits(t *testing.T) {
 	from := sized{name: "kept", units: 2}.cache()
-	if none, every := (Staleness{}).size(from), (Staleness{Every: true}).size(from); none != 0 || every != 2 {
+	if none, every := (staleness{}).size(from), (staleness{every: true}).size(from); none != 0 || every != 2 {
 		t.Errorf("no units: %d, every unit: %d; want 0 and 2", none, every)
 	}
 }
@@ -102,9 +102,9 @@ func TestRefreshBasePicksTheMap(t *testing.T) {
 			store, row := sizedMaps{c.kept, c.proven}, ""
 			log := func(msg string, args ...any) { row += fmt.Sprint(msg, " ", args) }
 
-			from, stale := RefreshBase(store, log, "/root", covcache.Tree{}, store.staleOf)
+			from, stale := refreshBase(store, log, "/root", covcache.Tree{}, store.staleOf)
 
-			want, left := covcache.Cache{}, Staleness{Every: true}
+			want, left := covcache.Cache{}, staleness{every: true}
 			if c.want != nil {
 				want, left = c.want.cache(), c.want.staleness()
 			}

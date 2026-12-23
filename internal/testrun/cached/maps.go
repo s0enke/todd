@@ -49,16 +49,16 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	var causes []any
 	var kept covcache.Cache // not read if all
 	if !all {
-		var stale Staleness
-		kept, stale = RefreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left Staleness) {
-			left.Units, left.By, left.Every = covcache.StaleWith(from, s.Now, s.Dir, s.Standing, s.Conversions) // an unseen file through standing lines (#920)
+		var stale staleness
+		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left staleness) {
+			left.units, left.by, left.every = covcache.StaleWith(from, s.Now, s.Dir, s.Standing, s.Conversions) // an unseen file through standing lines (#920)
 			return left
 		})
-		all = stale.Every
-		only = append(only, stale.Units...)
+		all = stale.every
+		only = append(only, stale.units...)
 		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
-			if stale.By[k] > 0 {
-				causes = append(causes, k, stale.By[k])
+			if stale.by[k] > 0 {
+				causes = append(causes, k, stale.by[k])
 			}
 		}
 	}
