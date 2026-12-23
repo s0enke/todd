@@ -171,11 +171,16 @@ func TestPassesStoredKeepsOnlyPasses(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root}
 
-	a := passesStored{ranBoth{}, git.Adapter{}, c}.Units(root, nil, nil)
+	files := map[string]string{"calc.toy": "edited\n"}
+
+	a := passesStored{ranBoth{}, git.Adapter{}, c}.Units(root, files, nil)
 
 	c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root} // the next check
-	known, rest := storedResults(git.Adapter{}, c, nil, a.Ran)
+	known, rest := storedResults(git.Adapter{}, c, files, a.Ran)
 	if !known[lang.UnitID{".", "test_add"}] || !slices.Equal(namesOf(rest), []string{"test_sub"}) {
 		t.Errorf("stored %v, not stored %v; want the pass stored and test_sub not", known, namesOf(rest))
+	}
+	if known, _ := storedResults(git.Adapter{}, c, nil, a.Ran); len(known) != 0 {
+		t.Errorf("stored %v for the tree without the files set, want nothing", known)
 	}
 }
