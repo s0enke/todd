@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -18,6 +19,6 @@ func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 		return nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(own) }()
-	wide := known && isWide(weight(units, from.Map), len(from.Map.Units)) // no map: nothing says how wide the run is
+	wide := known && covcache.Wide(covcache.Weight(units, from.Map), len(from.Map.Units)) // no map: nothing says how wide the run is
 	return chosenRun(vcs, l, c, root, files, choice{units: units, from: from, lastGreen: len(from.Map.Units), wide: wide, dir: own})
 }

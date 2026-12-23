@@ -1,0 +1,56 @@
+package runner
+
+import (
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// staleness is what a map leaves to run again for a tree, as
+// covcache.StaleWith says it.
+type staleness struct {
+	units []lang.Unit
+	by    map[string]int
+	every bool
+}
+
+// size is how many units of from's map a run of s asks for.
+func (s staleness) size(from covcache.Cache) int {
+	if !s.every && len(s.units) == 0 {
+		return 0 // no units are none here, not all
+	}
+	return covcache.Weight(s.units, from.Map)
+}
+
+// refreshBase is the map the coverage map refresh of now starts from, and
+// what it leaves stale: the nearest kept map of root or, its gate open, the
+// proven map with the fewest stale units, if it has fewer (#1769, Q140). The
+// gate is open if the kept map's are more than 1 in 100 of its units. The
+// log says how many each map leaves; nothing if the kept map leaves none.
+// Without a kept map every unit is stale and no proven map is read.
+func refreshBase(c Config, root string, now covcache.Tree, staleOf func(covcache.Cache) staleness) (from covcache.Cache, stale staleness) {
+	from, _ = covcache.Nearest(root, now) // none yet: every unit is stale
+	stale = staleOf(from)
+	kept := stale.size(from)
+	if kept == 0 {
+		return from, stale
+	}
+	gate, picked, proven := "closed", "kept", []int{}
+	if covcache.Wide(kept, len(from.Map.Units)) {
+		gate = "open"
+		fewest := kept
+		for _, p := range covcache.Proven(root) {
+			s := staleOf(p)
+			if s.every {
+				continue // it cannot answer, such as one of another environment
+			}
+			n := s.size(p)
+			proven = append(proven, n)
+			if n < fewest {
+				fewest, picked = n, "proven"
+				from, stale = p, s
+			}
+		}
+	}
+	c.LogLine("map refresh", "gate", gate, "picked", picked, "kept", kept, "proven", proven)
+	return from, stale
+}

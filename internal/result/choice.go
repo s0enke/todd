@@ -39,8 +39,8 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	if known { // else every unit
 		ch.units = affected(from)
 	}
-	greenAsks := weight(ch.units, from.Map)
-	ch.wide = isWide(greenAsks, ch.lastGreen)
+	greenAsks := covcache.Weight(ch.units, from.Map)
+	ch.wide = covcache.Wide(greenAsks, ch.lastGreen)
 	gate, picked, proven := "closed", "last-green", []int{}
 	if ch.wide {
 		gate = "open"
@@ -51,7 +51,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 				continue // it cannot answer, such as one of another environment
 			}
 			units = topTests(units)
-			asks := weight(units, p.Map)
+			asks := covcache.Weight(units, p.Map)
 			proven = append(proven, asks)
 			if asks < fewest {
 				fewest, picked = asks, "proven"
@@ -70,15 +70,9 @@ func topTests(units []lang.Unit) []lang.Unit {
 	tops := []lang.Unit{} // none is not all
 	for _, u := range units {
 		top := lang.Unit{Package: u.Package, Test: lang.TopTest(u.Test)}
-		if !slices.ContainsFunc(tops, func(a lang.Unit) bool { return covers(a, top) }) {
+		if !slices.ContainsFunc(tops, func(a lang.Unit) bool { return covcache.Covers(a, top) }) {
 			tops = append(tops, top)
 		}
 	}
 	return tops
-}
-
-// isWide says whether a run that asks for asks units is wide, the gate open:
-// more than 1 in 100 of those of the last green's map.
-func isWide(asks, lastGreen int) bool {
-	return asks*100 > lastGreen
 }
