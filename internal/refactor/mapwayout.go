@@ -2,6 +2,7 @@ package refactor
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/s0enke/todd/internal/cycle"
@@ -13,26 +14,23 @@ import (
 // (Q135, #1689) for an edit of file, by the code files changed since then,
 // or the other files if no code file is: back at the last green, an edit is
 // judged against the tree on disk and reads no such map. A step that changes
-// production or a second code file needs that map (one edit covers one file,
-// so the next one starts from amber), and the next green production edit
-// writes it.
+// production or a second file needs that map (one edit covers one file, so
+// the next one may start from amber or red), and the next green production
+// edit writes it.
 func mapWayOut(vcs vcs.VCS, l lang.Language, root, file string, since cycle.Base) string {
 	changed := since.ChangedBy(vcs, root)
 	var files []string
-	needsMap := l.Classify(file) == lang.Production
 	for _, f := range changed {
-		if l.Classify(f) == lang.Other {
-			continue
+		if l.Classify(f) != lang.Other {
+			files = append(files, f)
 		}
-		files = append(files, f)
-		needsMap = needsMap || f != filepath.ToSlash(file)
 	}
 	if len(files) == 0 {
 		files = changed
 	}
-	then := "make the whole change in one edit"
-	if needsMap {
-		then = "make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again"
+	then := "make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again"
+	if l.Classify(file) != lang.Production && slices.Equal(files, []string{filepath.ToSlash(file)}) {
+		then = "make the whole change in one edit"
 	}
-	return ": put " + strings.Join(files, " ") + " back to the last green's content (git checkout HEAD -- <file>, if that content is committed), then " + then + " (#1689)"
+	return ": put " + strings.Join(files, " ") + " back to the last green's content (git checkout HEAD -- <file>, if that content is committed; delete a file that is new since then), then " + then + " (#1689)"
 }

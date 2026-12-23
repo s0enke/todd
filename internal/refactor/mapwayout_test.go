@@ -22,7 +22,7 @@ func TestStaleLastGreenMapNamesTheWayOut(t *testing.T) {
 		test  = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n"
 		red   = test + "test_red() {\n\t[ \"$(round 25)\" = 99 ]\n}\n" // the tree before the edit
 		stale = "the last green's map is of another version of round.toy (#1187): put "
-		back  = " back to the last green's content (git checkout HEAD -- <file>, if that content is committed), then "
+		back  = " back to the last green's content (git checkout HEAD -- <file>, if that content is committed; delete a file that is new since then), then "
 	)
 	for _, tc := range []struct {
 		name    string

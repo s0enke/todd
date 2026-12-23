@@ -13,22 +13,20 @@ import (
 )
 
 // The way out fits the edit under judgement and the files changed (#1689):
-// a production edit with a changed test is no one edit, so it needs the map
+// a file changed besides the edited one is no one edit, so it needs the map
 // written again; with no code file changed, the other files go back.
 func TestStaleLastGreenMapWayOutFitsTheEdit(t *testing.T) {
 	const (
 		round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 		test  = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n"
 		stale = "the last green's map is of another version of round.toy (#1187): put "
-		back  = " back to the last green's content (git checkout HEAD -- <file>, if that content is committed), then "
+		again = " back to the last green's content (git checkout HEAD -- <file>, if that content is committed; delete a file that is new since then), then make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"
 	)
 	for _, tc := range []struct {
 		name, changed, file, content, want string
 	}{
-		{"a production edit", "round_test.toy", "round.toy", "# Rounds.\n" + round,
-			stale + "round_test.toy" + back + "make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"},
-		{"no code file changed", "rounds.txt", "round_test.toy", test + "# All.\n",
-			stale + "rounds.txt" + back + "make the whole change in one edit (#1689)"},
+		{"a production edit", "round_test.toy", "round.toy", "# Rounds.\n" + round, stale + "round_test.toy" + again},
+		{"no code file changed", "rounds.txt", "round_test.toy", test + "# All.\n", stale + "rounds.txt" + again},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
