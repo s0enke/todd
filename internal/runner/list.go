@@ -1,0 +1,77 @@
+package runner
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"io/fs"
+	"os"
+	"sync"
+)
+
+// Listings keeps a check's dependency listings (List, #1834).
+type Listings struct {
+	mu   sync.Mutex        // held while a listing runs: the next one may be the same
+	kept map[string][]byte // by listed tree and command
+}
+
+// List runs argv, an adapter's dependency listing, in dir. A check lists
+// each tree once (#1834): another tree of the same content, such as a
+// second shadow copy, gets the first one's output. That output may name the
+// first tree's dir (go list does), so an adapter reads its paths only
+// relative to the module's dir in the same output. A listing that fails,
+// exits non-zero or times out is not kept, nor one of a tree that can't be
+// read.
+func (c Config) List(dir string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	if c.Listings == nil {
+		return c.Run(dir, c.TestTimeout, argv)
+	}
+	c.Listings.mu.Lock()
+	defer c.Listings.mu.Unlock()
+	key, unread := listingKey(dir, argv)
+	if kept, ok := c.Listings.kept[key]; ok {
+		return kept, 0, false, nil
+	}
+	stdout, exit, timedOut, err = c.Run(dir, c.TestTimeout, argv)
+	if unread == nil && err == nil && exit == 0 && !timedOut {
+		if c.Listings.kept == nil {
+			c.Listings.kept = map[string][]byte{}
+		}
+		c.Listings.kept[key] = stdout
+	}
+	return stdout, exit, timedOut, err
+}
+
+// listingKey is the hash of argv and the tree in dir: each path with its
+// type and its content or link target, then the error that ended the walk,
+// so a part of a tree has no whole tree's key. Left out are the
+// permissions, which a copy may set itself, and .git, a folder or a linked
+// worktree's file.
+func listingKey(dir string, argv []string) (string, error) {
+	h := sha256.New()
+	_, _ = fmt.Fprintf(h, "%q\n", argv)
+	tree := os.DirFS(dir)
+	err := fs.WalkDir(tree, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Name() == ".git" {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		var content []byte
+		switch {
+		case d.Type()&fs.ModeSymlink != 0:
+			var target string
+			target, err = fs.ReadLink(tree, path)
+			content = []byte(target)
+		case d.Type().IsRegular():
+			content, err = fs.ReadFile(tree, path)
+		}
+		_, _ = fmt.Fprintf(h, "%v %q %x\n", d.Type(), path, sha256.Sum256(content))
+		return err
+	})
+	_, _ = fmt.Fprint(h, err)
+	return string(h.Sum(nil)), err
+}
