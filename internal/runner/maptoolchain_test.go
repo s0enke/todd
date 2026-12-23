@@ -20,7 +20,7 @@ func TestMapToolchain(t *testing.T) {
 	check := c
 	check.Outcomes = &OutcomeCache{Lang: mapPrinted{}, Root: root}
 
-	inCheck, checkpoint := MapToolchain(mapPrinted{}, check, root), MapToolchain(mapPrinted{}, c, root)
+	inCheck, checkpoint := MapEnvironment(mapPrinted{}, check, root), MapEnvironment(mapPrinted{}, c, root)
 
 	if inCheck == "" || inCheck != checkpoint {
 		t.Errorf("in a check %q, in a checkpoint %q; want the same, not empty", inCheck, checkpoint)

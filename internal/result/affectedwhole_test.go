@@ -63,7 +63,7 @@ func TestAfterGreenWholePackageUnitRan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head.Toolchain = runner.MapToolchain(l, config(), root)
+	head.Environment = runner.MapEnvironment(l, config(), root)
 	if err := covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}},
 		Packages: map[string]string{".": "."},

@@ -14,11 +14,11 @@ import (
 // With the same ones it stands.
 func TestCoverageRunEnvironment(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		env         []string
-		prefix      string
-		beforeMaps1 bool // the saved map holds no environment
-		runs        bool
+		name   string
+		env    []string
+		prefix string
+		before bool // the saved map holds no environment
+		runs   bool
 	}{
 		{"the same", []string{"A=1"}, "env B=1", false, false},
 		{"another env", []string{"A=2"}, "env B=1", false, true},
@@ -36,9 +36,9 @@ func TestCoverageRunEnvironment(t *testing.T) {
 			if _, _, problem := CoverageMap(git.Adapter{}, toy.Toy{}, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
-			if tc.beforeMaps1 {
+			if tc.before {
 				saved, _ := covcache.Load(root)
-				saved.Tree.Toolchain = ""
+				saved.Tree.Environment = ""
 				if err := covcache.Save(root, saved); err != nil {
 					t.Fatal(err)
 				}

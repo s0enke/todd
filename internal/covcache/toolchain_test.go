@@ -19,9 +19,9 @@ func TestStaleThroughToolchain(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			was := cached()
-			was.Tree.Toolchain = "go1.25"
+			was.Tree.Environment = "go1.25"
 			now := cached().Tree
-			now.Toolchain = c.now
+			now.Environment = c.now
 
 			stale, all := StaleThrough(was, now, t.TempDir(), func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil })
 

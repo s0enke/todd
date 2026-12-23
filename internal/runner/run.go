@@ -204,11 +204,11 @@ func (oc *OutcomeCache) Toolchain(c Config) string {
 	return string(oc.fingerprint)
 }
 
-// MapToolchain is what a coverage map of root is built in: the outcome
+// MapEnvironment is what a coverage map of root is built in: the outcome
 // key's toolchain fingerprint (#967), exec prefix and env (#1786). The
 // fingerprint is the check's, else (a checkpoint) its own, so both agree
 // on the maps they share.
-func MapToolchain(l lang.Language, c Config, root string) string {
+func MapEnvironment(l lang.Language, c Config, root string) string {
 	oc := c.Outcomes
 	if oc == nil {
 		oc = &OutcomeCache{Lang: l, Root: root}
@@ -428,9 +428,9 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	if err != nil {
 		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
-	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
-	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
-	only := append([]lang.Unit(nil), units...) // never the caller's array
+	now.Environment = MapEnvironment(l, c, root) // another environment's map is stale (#967, #1786)
+	cached, _ := covcache.Nearest(root, now)     // none yet: StaleThrough says every unit
+	only := append([]lang.Unit(nil), units...)   // never the caller's array
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
 	if !all {
