@@ -164,6 +164,10 @@ type runner struct {
 	// split is the build and test ms of the mutants' runs so far.
 	progress func(line map[string]any)
 	split    func() (buildMs, testMs int64)
+	// used is the wall and CPU ms of the test runs of the mutant numbered n
+	// since it was last asked (#1499), for its progress line; nil: the line
+	// names no mutant.
+	used func(n int) (wallMs, cpuMs int64)
 	// verdict takes each mutant's final verdict as run has it (#1732):
 	// removed, killed or escaped, with its listing entry, so a run cut off
 	// midway keeps the verdicts it found; nil takes none.
@@ -358,28 +362,39 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		if removed[m.N] {
 			return "skipped"
 		}
-		if m.CPULimitMs != 0 && rr.reruns != "alone" { // runs beside it stretch its wall time (#1741)
-			m.LimitMs *= 4
-		}
 		if !buildFailed && switched[m.N] {
 			return withChild(m, func(m mutant, _ entry, pkg string) string { return rr.switched(m, pkg) })
 		}
 		return withChild(m, rr.mutant)
 	}
+	// ran is the progress line of event for m, which ran under its wall limit
+	// (#1499).
+	ran := func(event string, done int, m mutant) map[string]any {
+		buildMs, testMs := rr.split()
+		line := map[string]any{"event": event, "done": done, "buildMs": buildMs, "testMs": testMs}
+		if rr.used != nil {
+			line["mutant"], line["limitMs"] = m.ID, m.LimitMs
+			line["wallMs"], line["cpuMs"] = rr.used(m.N)
+		}
+		return line
+	}
 	verdicts := make([]string, len(plan))
 	var mu sync.Mutex
 	done := 0
 	parallel(len(plan), workers, func(i int) {
-		verdicts[i] = runMutant(plan[i])
+		m := plan[i]
+		if m.CPULimitMs != 0 && rr.reruns != "alone" { // runs beside it stretch its wall time (#1741)
+			m.LimitMs *= 4
+		}
+		verdicts[i] = runMutant(m)
 		mu.Lock()
 		defer mu.Unlock()
-		resolve(plan[i], verdicts[i])
+		resolve(m, verdicts[i])
 		if rr.progress == nil {
 			return
 		}
 		done++
-		buildMs, testMs := rr.split()
-		rr.progress(map[string]any{"event": "progress", "done": done, "buildMs": buildMs, "testMs": testMs})
+		rr.progress(ran("progress", done, m))
 	})
 	// A mutant that timed out in the queue reruns alone, in sequence, after the
 	// queue drains (#1092): one slow only under load passes now, one that hangs
@@ -405,8 +420,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		}
 		resolve(plan[i], verdicts[i])
 		if rr.progress != nil {
-			buildMs, testMs := rr.split()
-			rr.progress(map[string]any{"event": "rerun", "done": reruns, "buildMs": buildMs, "testMs": testMs})
+			rr.progress(ran("rerun", reruns, plan[i]))
 		}
 	}
 	rep := assemble(plan, byID, verdicts)
