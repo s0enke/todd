@@ -82,6 +82,46 @@ func TestListRunsOncePerTree(t *testing.T) {
 	}
 }
 
+// A listing taken before a run is of the tree from before it (#1834), also
+// if the run leaves a file there: it is kept for that tree, and one kept for
+// that tree answers it.
+func TestListingIsOfTheTreeBeforeARun(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		listedFirst bool // the clean tree, before the listing is called
+	}{
+		{"the clean tree is listed after it", false},
+		{"the clean tree is listed before it", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			log := filepath.Join(t.TempDir(), "log")
+			c := Config{TestTimeout: time.Minute, Listings: &Listings{}}
+			argv := []string{"sh", "-c", `echo run >> "$0"; echo listed`, log}
+			used, clean := t.TempDir(), t.TempDir()
+
+			list := c.Listing(used, argv)
+			if _, err := os.Stat(log); err == nil {
+				t.Error("it ran before it was called")
+			}
+			fixture.WriteFile(t, filepath.Join(used, "profile"), "x")
+			lists := []func() ([]byte, int, bool, error){list, c.Listing(clean, argv)}
+			if tc.listedFirst {
+				lists[0], lists[1] = lists[1], lists[0]
+			}
+			for _, list := range lists {
+				if stdout, exit, timedOut, err := list(); string(stdout) != "listed\n" || exit != 0 || timedOut || err != nil {
+					t.Errorf("got %q, exit %d, timed out %v, %v; want the listing", stdout, exit, timedOut, err)
+				}
+			}
+
+			b, _ := os.ReadFile(log)
+			if runs := strings.Count(string(b), "run"); runs != 1 {
+				t.Errorf("%d runs, want 1", runs)
+			}
+		})
+	}
+}
+
 // Listings of one tree at the same time run once too (#1834): the others
 // wait for the first.
 func TestListRunsOnceAtTheSameTime(t *testing.T) {

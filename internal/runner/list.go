@@ -22,30 +22,41 @@ type Listings struct {
 // exits non-zero or times out is not kept, nor one of a tree that can't be
 // read.
 func (c Config) List(dir string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
+	return c.Listing(dir, argv)()
+}
+
+// Listing is List of the tree dir holds now, which runs when it is called:
+// a test run in between may leave files in dir (a coverage profile), and
+// the listing still counts as the one of the tree without them.
+func (c Config) Listing(dir string, argv []string) func() (stdout []byte, exit int, timedOut bool, err error) {
+	run := func() ([]byte, int, bool, error) { return c.Run(dir, c.TestTimeout, argv) }
 	if c.Listings == nil {
-		return c.Run(dir, c.TestTimeout, argv)
+		return run
 	}
-	c.Listings.mu.Lock()
-	defer c.Listings.mu.Unlock()
-	key, unread := listingKey(dir, argv)
-	if kept, ok := c.Listings.kept[key]; ok {
-		return kept, 0, false, nil
+	key, err := listingKey(dir, argv)
+	if err != nil {
+		return run
 	}
-	stdout, exit, timedOut, err = c.Run(dir, c.TestTimeout, argv)
-	if unread == nil && err == nil && exit == 0 && !timedOut {
-		if c.Listings.kept == nil {
-			c.Listings.kept = map[string][]byte{}
+	return func() ([]byte, int, bool, error) {
+		c.Listings.mu.Lock()
+		defer c.Listings.mu.Unlock()
+		if kept, ok := c.Listings.kept[key]; ok {
+			return kept, 0, false, nil
 		}
-		c.Listings.kept[key] = stdout
+		stdout, exit, timedOut, err := run()
+		if err == nil && exit == 0 && !timedOut {
+			if c.Listings.kept == nil {
+				c.Listings.kept = map[string][]byte{}
+			}
+			c.Listings.kept[key] = stdout
+		}
+		return stdout, exit, timedOut, err
 	}
-	return stdout, exit, timedOut, err
 }
 
 // listingKey is the hash of argv and the tree in dir: each path with its
-// type and its content or link target, then the error that ended the walk,
-// so a part of a tree has no whole tree's key. Left out are the
-// permissions, which a copy may set itself, and .git, a folder or a linked
-// worktree's file.
+// type and its content or link target. Left out are the permissions, which
+// a copy may set itself, and .git, a folder or a linked worktree's file.
 func listingKey(dir string, argv []string) (string, error) {
 	h := sha256.New()
 	_, _ = fmt.Fprintf(h, "%q\n", argv)
@@ -72,6 +83,5 @@ func listingKey(dir string, argv []string) (string, error) {
 		_, _ = fmt.Fprintf(h, "%v %q %x\n", d.Type(), path, sha256.Sum256(content))
 		return err
 	})
-	_, _ = fmt.Fprint(h, err)
 	return string(h.Sum(nil)), err
 }

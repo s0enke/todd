@@ -30,12 +30,17 @@ func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 		return nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(own) }()
-	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, own, files, units, units == nil)
 	asked := weight(units, from.Map)
 	gate, why := "open", ""
-	switch {
-	case !known || asked*100 <= len(from.Map.Units): // no map: nothing says how wide the run was
+	var list func() ([]byte, int, bool, error)
+	if !known || asked*100 <= len(from.Map.Units) { // no map: nothing says how wide the run is
 		gate, why = "closed", "gate-closed"
+	} else {
+		list = c.Listing(own, l.DepsCommand()) // before the run, which may leave files in own (#1834)
+	}
+	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, own, files, units, units == nil)
+	switch {
+	case list == nil:
 	case timedOut:
 		why = "timeout"
 	case problem != "":
@@ -43,17 +48,17 @@ func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 	case !complete(units, ran):
 		why = "unrun"
 	default:
-		why = saveProven(l, c, root, own, now, from, units, ran, m)
+		why = saveProven(l, list, root, now, from, units, ran, m)
 	}
 	c.LogLine("proven map", "gate", gate, "asked", asked, "last_green_units", len(from.Map.Units), "ran", len(ran), "saved", why == "", "why", why)
 	return ran, timedOut, problem
 }
 
-// saveProven saves the proven map of now, the tree of the run's copy in
-// shadow: the results of ran, which m has too, and from's for the units not
-// affected. It says why it could not, "" if it did.
-func saveProven(l lang.Language, c runner.Config, root, shadow string, now covcache.Tree, from covcache.Cache, units, ran []lang.Unit, m lang.CoverageMap) (why string) {
-	deps, testPackages := packageDeps(l, c, shadow)
+// saveProven saves the proven map of now, the tree of the run's copy that
+// list lists: the results of ran, which m has too, and from's for the units
+// not affected. It says why it could not, "" if it did.
+func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covcache.Tree, from covcache.Cache, units, ran []lang.Unit, m lang.CoverageMap) (why string) {
+	deps, testPackages := depsListed(l, list)
 	if deps == nil {
 		return "deps"
 	}
