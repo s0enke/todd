@@ -30,6 +30,7 @@ func TestRetryBreaksATestTheProvenMapCarries(t *testing.T) {
 	}{{"on green", onGreen}, {"on red", onRed}} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // macOS: os.UserCacheDir does not read XDG_CACHE_HOME
 			root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": test})
 			l := toy.Toy{}
 			base.Of(git.Adapter{}, l, root) // T0 (#560)
