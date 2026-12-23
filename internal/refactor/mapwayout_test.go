@@ -14,8 +14,8 @@ import (
 )
 
 // The todd-error about the last green's map names the way out: the code
-// files changed since then to put back, and a green production edit only
-// when production is among them (Q135, #1689).
+// files changed since then to put back, and a green production edit unless
+// the edited test file is the only one of them (Q135, #1689).
 func TestStaleLastGreenMapNamesTheWayOut(t *testing.T) {
 	const (
 		round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
