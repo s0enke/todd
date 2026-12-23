@@ -502,7 +502,10 @@ type Language interface {
 	// NamedTestsCommand builds every package, like TestCommand, but runs
 	// only the tests with these names, in any package (none if empty).
 	NamedTestsCommand(limit time.Duration, tests []string) []string
-	// DepsCommand lists the project's packages and their dependencies.
+	// DepsCommand lists the project's packages and their dependencies. A
+	// check may read the listing of another copy of the same tree (#1834),
+	// so what reads the output takes no path in it as one of the dir at
+	// hand: only relative to the project's root in the same output.
 	DepsCommand() []string
 	// ParseDeps reads its stdout: each package of the project -> the
 	// packages its tests build with, itself included.
