@@ -15,11 +15,16 @@ import (
 // complete run leaves a proven map of that copy's tree, whatever its results
 // (#1767, Q140); the log says whether, or why not.
 func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, ch choice) (ran []lang.Unit, timedOut bool, problem string) {
-	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, ch.dir, files, ch.units, ch.units == nil)
 	gate, why := "open", ""
-	switch {
-	case !ch.wide:
+	var list func() ([]byte, int, bool, error)
+	if !ch.wide {
 		gate, why = "closed", "gate-closed"
+	} else {
+		list = c.Listing(ch.dir, l.DepsCommand()) // before the run, which may leave files in the copy (#1834)
+	}
+	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, ch.dir, files, ch.units, ch.units == nil)
+	switch {
+	case list == nil:
 	case timedOut:
 		why = "timeout"
 	case problem != "":
@@ -27,17 +32,25 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	case !complete(ch.units, ran):
 		why = "unrun"
 	default:
-		why = saveProven(l, root, now, ch, ran, m)
+		why = saveProven(l, list, root, now, ch, ran, m)
 	}
 	c.LogLine("proven map", "gate", gate, "asked", weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why)
 	return ran, timedOut, problem
 }
 
-// saveProven saves the proven map of now, the tree of ch's copy: the
-// results of ran, which m has too, and the chosen map's for the units not
-// affected. It says why it could not, "" if it did.
-func saveProven(l lang.Language, root string, now covcache.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
-	deps, testPackages := packagesOf(l, ch.list)
+// depsListed is packagesOf from list, a listing with its exit.
+func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[string][]string, []string) {
+	return packagesOf(l, func() ([]byte, error) {
+		stdout, _, _, err := list()
+		return stdout, err
+	})
+}
+
+// saveProven saves the proven map of now, the tree of ch's copy that list
+// lists: the results of ran, which m has too, and the chosen map's for the
+// units not affected. It says why it could not, "" if it did.
+func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covcache.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
+	deps, testPackages := depsListed(l, list)
 	if deps == nil {
 		return "deps"
 	}

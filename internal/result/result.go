@@ -282,23 +282,26 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 // or package list.
 func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(root); ok {
-		_, affected := affectedIn(vcs, l, c, root, shadow, listing(l, c, shadow))
-		return affected(cached)
+		return affectedBy(vcs, l, c, root, shadow)(cached)
 	}
 	return nil
 }
 
-// affectedIn gives now, the tree of dir, a copy of root, and affected: the
-// units of a map that the code in dir may affect against the map's own
-// tree, empty for none, nil for all. list is dir's listing.
-func affectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string, list func() ([]byte, error)) (now covcache.Tree, affected func(covcache.Cache) []lang.Unit) {
+// affectedBy gives the units of a map that the code in dir, a copy of root,
+// may affect against the map's own tree: empty for none, nil for all.
+func affectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) func(covcache.Cache) []lang.Unit {
 	now, err := mapTree(vcs, l, c, root, dir)
-	return now, func(m covcache.Cache) []lang.Unit {
+	return func(m covcache.Cache) []lang.Unit {
 		if err == nil {
-			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, list) }) // dir holds the edit: an unseen file through standing lines (#920)
+			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, dir) }) // dir holds the edit: an unseen file through standing lines (#920)
 		}
 		return nil
 	}
+}
+
+// affectedIn is affectedBy with a tree that no caller takes.
+func affectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string, _ func() ([]byte, error)) (covcache.Tree, func(covcache.Cache) []lang.Unit) {
+	return covcache.Tree{}, affectedBy(vcs, l, c, root, dir)
 }
 
 // mapTree is shadow's tree as a coverage map of root sees it: its files
@@ -326,12 +329,12 @@ func packagesOf(l lang.Language, list func() ([]byte, error)) (map[string][]stri
 	return deps, dirs
 }
 
-// splitDeps is the dependency tree of packagesOf and, from the same list,
-// what each package's own build links, for a lang.BuildDeps adapter (#716);
-// for another, the test deps stand for both. nil, nil if either cannot be
-// listed.
-func splitDeps(l lang.Language, list func() ([]byte, error)) (test, build map[string][]string) {
-	stdout, err := list()
+// splitDeps is the dependency tree of the project in dir and, from the same
+// run, what each package's own build links, for a lang.BuildDeps adapter
+// (#716); for another, the test deps stand for both. nil, nil if either
+// cannot be listed.
+func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[string][]string) {
+	stdout, _, _, err := c.List(dir, l.DepsCommand())
 	test, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
 		return nil, nil
