@@ -128,24 +128,38 @@ func TestRefreshBase(t *testing.T) {
 			if problem != "" || !slices.Equal(asked, c.asked) {
 				t.Errorf("asked %q, problem %q; want %q", asked, problem, c.asked)
 			}
-			from := ""
-			for _, u := range m.Units {
-				if u.Test == "kept" || u.Test == "a" || u.Test == "b" || u.Test == "c" {
-					from += u.Test
-				}
-			}
+			from := builtFrom(m)
 			if from != c.from {
 				t.Errorf("from the map %q, want %q", from, c.from)
 			}
-			row := ""
-			for _, r := range records(t, conf.Metrics) {
-				if r["msg"] == "map refresh" {
-					row += fmt.Sprintf("%v %v %v %v", r["gate"], r["picked"], r["kept"], r["proven"])
-				}
-			}
+			row := refreshRow(t, conf)
 			if row != c.row {
 				t.Errorf("log %q, want %q", row, c.row)
 			}
 		})
 	}
+}
+
+// builtFrom is the name of the refreshMap whose units m took over, "" if
+// none.
+func builtFrom(m lang.CoverageMap) string {
+	from := ""
+	for _, u := range m.Units {
+		if u.Test == "kept" || u.Test == "a" || u.Test == "b" || u.Test == "c" {
+			from += u.Test
+		}
+	}
+	return from
+}
+
+// refreshRow is what the log at conf.Metrics says of the map refresh: gate,
+// picked, kept and proven, "" without such a line.
+func refreshRow(t *testing.T, conf Config) string {
+	row := ""
+	for _, r := range records(t, conf.Metrics) {
+		if r["msg"] == "map refresh" {
+			row += fmt.Sprintf("%v %v %v %v", r["gate"], r["picked"], r["kept"], r["proven"])
+		}
+	}
+	return row
 }
