@@ -252,12 +252,6 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, provenRow{Gate: "open", Asked: 100, LastGreen: 100, Why: "write"}},
-		{"no tree", func(t *testing.T, l lang.Language, root, shadow string) {
-			lastGreenOf(t, l, root, hundred())
-			if err := os.RemoveAll(shadow); err != nil {
-				t.Fatal(err)
-			}
-		}, provenRow{Gate: "open", Asked: 100, LastGreen: 100, Why: "tree"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
@@ -285,6 +279,56 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 				t.Errorf("%d proven maps, want none", len(got))
 			}
 		})
+	}
+}
+
+// A project that cannot be copied is the check's problem, in the copy's own
+// words, and nothing runs.
+func TestCoverageRunCannotCopy(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "gone")
+	_, want := runner.ShadowWith(git.Adapter{}, root, nil)
+	if want == "" {
+		t.Fatal("a missing project was copied")
+	}
+
+	ran, timedOut, problem := coverageRun(git.Adapter{}, wideRun{cov: "pass test_add\n"}, config(), root, nil, "", nil)
+
+	if len(ran) != 0 || timedOut || problem != want {
+		t.Errorf("ran %v, timed out %v, problem %q; want %q", ran, timedOut, problem, want)
+	}
+}
+
+// listsCalc is wideRun whose package listing notes the calc.toy it finds.
+type listsCalc struct{ wideRun }
+
+func (k listsCalc) DepsCommand() []string {
+	return []string{"sh", "-c", `cat calc.toy > "$1"`, "sh", k.log}
+}
+
+// The coverage run's copy is made after the check's: another session may
+// change a file in between. The proven map has the tree and the package
+// links of the run's copy, which its results are of (#1767).
+func TestProvenMapIsOfTheRunsCopy(t *testing.T) {
+	root, log := toyProject(t)
+	l := listsCalc{wideRun{cov: "pass test_add\n", log: log}}
+	lastGreenOf(t, l, root, hundred())
+	shadow, problem := runner.ShadowWith(git.Adapter{}, root, nil)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	if err := os.WriteFile(filepath.Join(root, "calc.toy"), []byte(toySwap), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, shadow, nil)
+
+	proven := provenIn(root)
+	if len(proven) != 1 || proven[0].Tree.Files["calc.toy"] != covcache.FileHash([]byte(toySwap)) {
+		t.Errorf("%d proven maps, want one of the tree with the change", len(proven))
+	}
+	if listed, _ := os.ReadFile(log); string(listed) != toySwap {
+		t.Errorf("listed the packages of a copy with calc.toy %q, want %q", listed, toySwap)
 	}
 }
 

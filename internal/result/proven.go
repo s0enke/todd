@@ -1,6 +1,7 @@
 package result
 
 import (
+	"os"
 	"slices"
 	"strings"
 
@@ -18,8 +19,13 @@ import (
 // open, if the units are more than 1 in 100 of those of the last green's
 // map.
 func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
-	from, known := base.Map(root) // before the run: a check of another session may move it meanwhile
-	m, ran, timedOut, problem := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
+	from, known := base.Map(root)                                              // before the run: a check of another session may move it meanwhile
+	own, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...) // no test ran in it yet
+	if problem != "" {
+		return nil, false, problem
+	}
+	defer func() { _ = os.RemoveAll(own) }()
+	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, own, files, units, units == nil)
 	asked := weight(units, from.Map)
 	gate, why := "open", ""
 	switch {
@@ -32,20 +38,16 @@ func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 	case !complete(units, ran):
 		why = "unrun"
 	default:
-		why = saveProven(vcs, l, c, root, shadow, from, units, ran, m)
+		why = saveProven(l, c, root, own, now, from, units, ran, m)
 	}
 	c.LogLine("proven map", "gate", gate, "asked", asked, "last_green_units", len(from.Map.Units), "ran", len(ran), "saved", why == "", "why", why)
 	return ran, timedOut, problem
 }
 
-// saveProven saves the proven map of shadow's tree: the results of ran,
-// which m has too, and from's for the units not affected. It says why it
-// could not, "" if it did.
-func saveProven(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string, from covcache.Cache, units, ran []lang.Unit, m lang.CoverageMap) (why string) {
-	now, err := mapTree(vcs, l, c, root, shadow)
-	if err != nil {
-		return "tree"
-	}
+// saveProven saves the proven map of now, the tree of the run's copy in
+// shadow: the results of ran, which m has too, and from's for the units not
+// affected. It says why it could not, "" if it did.
+func saveProven(l lang.Language, c runner.Config, root, shadow string, now covcache.Tree, from covcache.Cache, units, ran []lang.Unit, m lang.CoverageMap) (why string) {
 	deps, testPackages := packageDeps(l, c, shadow)
 	if deps == nil {
 		return "deps"
