@@ -23,7 +23,7 @@ func TestHelperRunCPULimit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			l := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, ""}, "", ""}
 
-			por, problem := helperRunOf(git.Adapter{}, l, runner.Config{}, t.TempDir(), ".", nil, []byte("7"), nil, tc.pl)
+			por, problem := helperRunOf(git.Adapter{}, l, runner.Config{}, t.TempDir(), ".", nil, nil, tc.pl)
 
 			if problem != "" {
 				t.Fatal(problem)

@@ -406,6 +406,18 @@ type helperRun struct {
 	cpu      time.Duration // the CPU limit beside limit (#1439); zero: none
 	selected bool
 	cov      lang.CoverageMap
+
+	unmutated unmutated // a selected run's own limit wins over its limit
+}
+
+// unmutated is what a mutant run knows of its tests with no mutant in place
+// (#1788): checked, they ran and passed; limit, each mutant's time limit by
+// Q84's rule of their time. The prepare run fills it; without one, it is
+// zero and the adapter checks and times the tests itself.
+type unmutated struct {
+	checked bool
+	limit   time.Duration
+	file    []byte // the prepare run's file, only for the adapter (lang.MutationRun)
 }
 
 // setOf is SetBy with mutatorFor's mutator for a run of some of funcs, and
@@ -469,11 +481,11 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 			return nil, nil, problem
 		}
 	}
-	pre, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
+	un, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
 	if problem != "" {
 		return nil, nil, problem
 	}
-	passOne := eligible && pre != nil
+	passOne := eligible && un.checked
 	path := "wrapper"
 	if passOne {
 		path = "helper"
@@ -483,7 +495,8 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 	}
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
 	if passOne {
-		more, b, own, problem := helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, pre, listingBytes, pl)
+		pl.unmutated = un
+		more, b, own, problem := helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, listingBytes, pl)
 		if problem != "" {
 			return nil, own, problem
 		}
@@ -501,10 +514,10 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 			argv = p.Part(argv)
 			maps.Copy(in, parts[i])
 		}
-		reports[i], problems[i] = Report(vcs, l, rerunning{m, planned(l, argv, lang.MutationRun{Prepared: pre}), report}, c, root, pkg, in, shards[i])
+		reports[i], problems[i] = Report(vcs, l, rerunning{m, planned(l, argv, lang.MutationRun{Prepared: un.file, Limit: un.limit}), report}, c, root, pkg, in, shards[i])
 	})
 	for _, i := range run {
-		more, b, problem := shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], pre, reports[i], problems[i])
+		more, b, problem := shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, reports[i], problems[i])
 		if problem != "" {
 			return nil, nil, problem
 		}
@@ -516,10 +529,10 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 
 // shardRead reads report b of m's run of funcs, or its problem, into a set
 // once resolved, with the resolved report (#974).
-func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, pre, b []byte, problem string) (map[lang.Mutant]bool, []byte, string) {
+func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, un unmutated, b []byte, problem string) (map[lang.Mutant]bool, []byte, string) {
 	if problem == "" {
 		logPassOne(l, m, c, b)
-		b, problem = resolved(vcs, l, m, c, root, pkg, files, funcs, b, pre)
+		b, problem = resolvedWith(vcs, l, m, c, root, pkg, files, funcs, b, un, nil)
 	}
 	if problem != "" {
 		return nil, nil, problem
@@ -586,8 +599,8 @@ func helperArgv(mutator lang.Language, po lang.PassOner, cov lang.CoverageMap, p
 // mutants, and reads its report b into set (#1090). own is the helper's
 // report as it read before the reruns alone, given beside a problem of
 // those reruns or of resolving (#1605); nil beside any other problem.
-func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, pre, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b, own []byte, problem string) {
-	por, problem := helperRunOf(vcs, l, c, root, pkg, files, pre, listingBytes, pl)
+func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b, own []byte, problem string) {
+	por, problem := helperRunOf(vcs, l, c, root, pkg, files, listingBytes, pl)
 	if problem != "" {
 		return nil, nil, nil, problem
 	}
@@ -602,7 +615,7 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 		done, problem = timedOutAlone(vcs, l, po, c, root, pkg, files, funcs, por, s.TimedOut)
 	}
 	if problem == "" {
-		b, problem = resolvedWith(vcs, l, mutator, c, root, pkg, files, funcs, b, pre, done)
+		b, problem = resolvedWith(vcs, l, mutator, c, root, pkg, files, funcs, b, pl.unmutated, done)
 	}
 	if problem != "" {
 		return nil, nil, own, problem
@@ -611,11 +624,10 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 	return set, b, nil, problem
 }
 
-// helperRunOf is the pass-one helper's run of pl, with pre the preamble's
-// file and listingBytes the listing of the mutants it runs (#1090, #1102).
-func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, files map[string]string, pre, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
-	t0, _, _ := l.(lang.Preparer).Times(pre) // the tests' timed run, as planned's base (#1075)
-	por := lang.PassOneRun{Listing: listingBytes, Checked: true, Limit: runner.Limit(t0)}
+// helperRunOf is the pass-one helper's run of pl, with listingBytes the
+// listing of the mutants it runs (#1090, #1102).
+func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, files map[string]string, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
+	por := lang.PassOneRun{Listing: listingBytes, Checked: pl.unmutated.checked, Limit: pl.unmutated.limit}
 	if c.Slots != nil { // other packages run beside it: todd reruns its timeouts alone (#1427)
 		por.Reruns = "defer"
 	}
@@ -667,46 +679,40 @@ func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms
 
 // preambled runs the preamble of mutatorFor's run of the first shard to run,
 // once before the runs (#974), when l is a lang.Preparer and some shard
-// runs (a listing runs no test): pre is the preamble's file, which
-// l.Planned turns a run's argv, or a rerun's, into one after it, and
+// runs (a listing runs no test): un says the tests are checked, and holds the
+// limit by Q84's rule of their timed run (#1136) and the preamble's file;
 // preamble is its wall time, its tests' timed run and its own time for the
-// pass 1 run line (#1075). Otherwise
-// pre is nil.
-func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (pre []byte, preamble []any, problem string) {
+// pass 1 run line (#1075). Otherwise un is zero.
+func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (un unmutated, preamble []any, problem string) {
 	p, ok := l.(lang.Preparer)
 	if !ok || len(run) == 0 {
-		return nil, nil, ""
+		return unmutated{}, nil, ""
 	}
 	funcs := shards[run[0]]
 	mutator := mutatorFor(funcs)
 	if _, listed := mutator.(listing); listed {
-		return nil, nil, ""
+		return unmutated{}, nil, ""
 	}
 	argv, _ := mutator.Mutation(pkg, funcs)
 	preArgv, file := p.Preamble(argv)
 	start := time.Now()
 	b, problem := Report(vcs, l, rerunning{mutator, preArgv, file}, c, root, pkg, files, funcs)
 	if problem != "" {
-		return nil, nil, problem
+		return unmutated{}, nil, problem
 	}
 	ms := time.Since(start).Milliseconds()
 	timed, own, err := p.Times(b)
 	if err != nil {
-		return nil, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
+		return unmutated{}, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return b, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
+	return unmutated{checked: true, limit: runner.Limit(timed), file: b}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
 }
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner
-// (#400): a rerun alone (run.Mutant) and, after a preamble (run.Prepared),
-// prepared at the limit core computes by Q84's rule of the preamble's timed
-// run (#1136). Otherwise the argv runs unchanged, so mutation composes
-// neither across the lang boundary.
+// (#400): a rerun alone (run.Mutant) and, with the tests checked, at the
+// limit core gives (run.Limit, #1136). Otherwise the argv runs unchanged, so
+// mutation composes neither across the lang boundary.
 func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
-	if p, ok := l.(lang.Preparer); ok && run.Prepared != nil {
-		timed, _, _ := p.Times(run.Prepared) // validated by preambled
-		run.Limit = runner.Limit(timed)
-	}
 	if pl, ok := l.(lang.Planner); ok {
 		return pl.Planned(argv, run)
 	}
@@ -820,14 +826,6 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 	return b, ""
 }
 
-// resolved is report b of mutator's run with each unconfirmed mutant rerun
-// alone, prepared (#974), under Q77's lock, and judged by its rerun
-// (#754), when l is a lang.Resolver. A report that does not read stays b:
-// Parse names it.
-func resolved(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte) ([]byte, string) {
-	return resolvedWith(vcs, l, mutator, c, root, pkg, files, funcs, b, pre, nil)
-}
-
 // timedOutAlone reruns a deferring helper's timed-out mutants ms of run por
 // in one helper run of their own, alone (#1427): their reports by id, for
 // resolvedWith. None: no run.
@@ -867,9 +865,12 @@ func aloneRun(por lang.PassOneRun, ms []lang.Mutant) lang.PassOneRun {
 	return run
 }
 
-// resolvedWith is resolved with done, the reports of reruns made already
-// by mutant id: the helper's rerun alone of its timed-out mutants (#1427).
-func resolvedWith(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte, done map[string][]byte) ([]byte, string) {
+// resolvedWith is report b of mutator's run with each unconfirmed mutant
+// rerun alone, at un's limit (#974, #1788), under Q77's lock, and judged by
+// its rerun (#754), when l is a lang.Resolver. A report that does not read
+// stays b: Parse names it. done are the reports of reruns made already by
+// mutant id: the helper's rerun alone of its timed-out mutants (#1427).
+func resolvedWith(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, un unmutated, done map[string][]byte) ([]byte, string) {
 	r, ok := l.(lang.Resolver)
 	if !ok {
 		return b, ""
@@ -886,7 +887,7 @@ func resolvedWith(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, 
 	var problem string
 	if len(ms) > 0 { // nothing to rerun keeps the package's slot (#1427)
 		alone(c, func() {
-			problem = rerunAlone(vcs, l, mutator, c, root, pkg, files, funcs, ms, argv, report, pre, reruns)
+			problem = rerunAlone(vcs, l, mutator, c, root, pkg, files, funcs, ms, argv, report, un, reruns)
 		})
 	}
 	if problem != "" {
@@ -901,9 +902,9 @@ func resolvedWith(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, 
 
 // rerunAlone reruns each of ms, mutator's run argv writing report, into
 // reruns by id (#754).
-func rerunAlone(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, ms []lang.Mutant, argv []string, report string, pre []byte, reruns map[string][]byte) string {
+func rerunAlone(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, ms []lang.Mutant, argv []string, report string, un unmutated, reruns map[string][]byte) string {
 	for _, m := range ms {
-		rb, problem := Report(vcs, l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Prepared: pre}), report}, c, root, pkg, files, funcs)
+		rb, problem := Report(vcs, l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Prepared: un.file, Limit: un.limit}), report}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return problem
 		}
