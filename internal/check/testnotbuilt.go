@@ -39,7 +39,7 @@ func testNotBuilt(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, con
 // builtTestFiles are the test files l's listing of the tree in dir says a
 // test build compiles; ok is false if the listing fails or does not parse.
 func builtTestFiles(l lang.Language, b lang.BuiltTestFileser, c runner.Config, dir string) (map[string]bool, bool) {
-	stdout, exit, timedOut, err := c.Run(dir, c.TestTimeout, l.DepsCommand())
+	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
 	if err != nil || exit != 0 || timedOut {
 		return nil, false
 	}

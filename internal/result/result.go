@@ -288,7 +288,12 @@ func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string)
 // for a lang.TestPackager, its test packages (#629), from one listing; nil
 // if it cannot be listed.
 func packageDeps(l lang.Language, c runner.Config, dir string) (map[string][]string, []string) {
-	stdout, _, _, err := c.Run(dir, c.TestTimeout, l.DepsCommand())
+	return depsListed(l, func() ([]byte, int, bool, error) { return c.List(dir, l.DepsCommand()) })
+}
+
+// depsListed is packageDeps from list, the listing of the project.
+func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[string][]string, []string) {
+	stdout, _, _, err := list()
 	deps, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
 		return nil, nil
@@ -305,7 +310,7 @@ func packageDeps(l lang.Language, c runner.Config, dir string) (map[string][]str
 // build links, for a lang.BuildDeps adapter (#716); for another, the test
 // deps stand for both. nil, nil if either cannot be listed.
 func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[string][]string) {
-	stdout, _, _, err := c.Run(dir, c.TestTimeout, l.DepsCommand())
+	stdout, _, _, err := c.List(dir, l.DepsCommand())
 	test, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
 		return nil, nil

@@ -15,7 +15,7 @@ import (
 // gives; a problem if the listing fails, times out or does not parse.
 func TestPackagesIn(l lang.Language, t lang.TestPackager, c runner.Config, dir string) ([]string, string) {
 	argv := l.DepsCommand()
-	stdout, exit, timedOut, err := c.Run(dir, c.TestTimeout, argv)
+	stdout, exit, timedOut, err := c.List(dir, argv)
 	if err == nil && exit == 0 && !timedOut {
 		var dirs []string
 		if dirs, err = t.ParseTestPackages(stdout); err == nil {

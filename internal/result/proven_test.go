@@ -315,6 +315,41 @@ func TestProvenMapIsOfTheRunsCopy(t *testing.T) {
 	}
 }
 
+// leavesProfile is wideRun whose coverage run leaves a file in the tree.
+type leavesProfile struct{ wideRun }
+
+func (k leavesProfile) Units(time.Duration, []lang.Unit) *lang.Analysis {
+	return &lang.Analysis{Argv: []string{"sh", "-c", `echo x > profile; printf %s "$0"`, k.cov}}
+}
+
+// The proven map's listing is of the tree the run began with (#1834): if
+// the check listed that tree before, the run lists nothing, whatever it
+// leaves in its copy.
+func TestProvenMapTakesTheChecksListing(t *testing.T) {
+	root, log := toyProject(t)
+	l := leavesProfile{wideRun{cov: "pass test_add\n", log: log}}
+	lastGreenOf(t, l, root, hundred())
+	conf := config()
+	conf.Listings = &runner.Listings{}
+	shadow, problem := runner.ShadowWith(git.Adapter{}, root, nil)
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	if _, _, _, err := conf.List(shadow, l.DepsCommand()); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, nil)
+
+	if got := len(provenIn(root)); got != 1 {
+		t.Errorf("%d proven maps, want 1", got)
+	}
+	if got := len(runs(t, log)); got != 1 {
+		t.Errorf("%d package listings, want the check's one", got)
+	}
+}
+
 // A run of whole packages that reports no test at all proves nothing: the
 // verdict runs every test then (#277), and no proven map is saved.
 func TestCoverageRunOfWholePackagesNoneRan(t *testing.T) {

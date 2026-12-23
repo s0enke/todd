@@ -33,6 +33,9 @@ type Config struct {
 	Bad error
 	// Outcomes is the check's outcome cache; nil outside one.
 	Outcomes *OutcomeCache
+	// Listings are the check's dependency listings (List, #1834); nil
+	// outside one.
+	Listings *Listings
 	// Base is the git tree-ish the check finds its changes against (#557):
 	// HEAD for the hook and, until #280, for checkpoints.
 	Base string
