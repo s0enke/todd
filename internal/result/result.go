@@ -269,11 +269,23 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 // or package list.
 func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(root); ok {
-		if now, err := mapTree(vcs, l, c, root, shadow); err == nil {
-			return covcache.AffectedWith(cached, now, shadow, runner.Standing(vcs, l, c, shadow, nil), runner.Conversions(vcs, l, c, shadow, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, c, shadow) }) // shadow holds the edit: an unseen file through standing lines (#920)
-		}
+		_, affected := affectedIn(vcs, l, c, root, shadow, listing(l, c, shadow))
+		return affected(cached)
 	}
 	return nil
+}
+
+// affectedIn gives now, the tree of dir, a copy of root, and affected: the
+// units of a map that the code in dir may affect against the map's own
+// tree, empty for none, nil for all. list is dir's listing.
+func affectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string, list func() ([]byte, error)) (now covcache.Tree, affected func(covcache.Cache) []lang.Unit) {
+	now, err := mapTree(vcs, l, c, root, dir)
+	return now, func(m covcache.Cache) []lang.Unit {
+		if err == nil {
+			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), func() (map[string][]string, map[string][]string) { return splitDeps(l, list) }) // dir holds the edit: an unseen file through standing lines (#920)
+		}
+		return nil
+	}
 }
 
 // mapTree is shadow's tree as a coverage map of root sees it: its files
@@ -288,12 +300,12 @@ func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string)
 // for a lang.TestPackager, its test packages (#629), from one listing; nil
 // if it cannot be listed.
 func packageDeps(l lang.Language, c runner.Config, dir string) (map[string][]string, []string) {
-	return depsListed(l, func() ([]byte, int, bool, error) { return c.List(dir, l.DepsCommand()) })
+	return packagesOf(l, listing(l, c, dir))
 }
 
-// depsListed is packageDeps from list, the listing of the project.
-func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[string][]string, []string) {
-	stdout, _, _, err := list()
+// packagesOf is packageDeps from list, a listing of the project.
+func packagesOf(l lang.Language, list func() ([]byte, error)) (map[string][]string, []string) {
+	stdout, err := list()
 	deps, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
 		return nil, nil
@@ -306,11 +318,12 @@ func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[st
 	return deps, dirs
 }
 
-// splitDeps is packageDeps and, from the same run, what each package's own
-// build links, for a lang.BuildDeps adapter (#716); for another, the test
-// deps stand for both. nil, nil if either cannot be listed.
-func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[string][]string) {
-	stdout, _, _, err := c.List(dir, l.DepsCommand())
+// splitDeps is the dependency tree of packagesOf and, from the same list,
+// what each package's own build links, for a lang.BuildDeps adapter (#716);
+// for another, the test deps stand for both. nil, nil if either cannot be
+// listed.
+func splitDeps(l lang.Language, list func() ([]byte, error)) (test, build map[string][]string) {
+	stdout, err := list()
 	test, perr := l.ParseDeps(stdout)
 	if err != nil || perr != nil {
 		return nil, nil
