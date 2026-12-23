@@ -34,7 +34,7 @@ func TestRedEditCoverageRunFallsBack(t *testing.T) {
 			s, problem := State(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, units: c.units, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
 
 			want := []string{"dirty", "map", "units"}
-			if got := runs(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, want) {
+			if got := testRuns(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, want) {
 				t.Errorf("got %v %q %q, runs %v; want %v %q, runs %v", s.Result, s.Cause, problem, got, c.result, c.cause, want)
 			}
 		})
