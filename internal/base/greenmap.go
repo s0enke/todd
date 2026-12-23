@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -18,7 +19,7 @@ import (
 //     map has: it has no unit in the map (Q111, #1846). Lacks gives it.
 //   - Moved does not see that a test changed since the map if the map has
 //     only units of its data sets (TestX/case): it looks for a unit of the
-//     test's own name. Lacks gives it.
+//     test's own name (#1848). Lacks gives it.
 //   - Against a base that is no record (cycle.Rev), Moved finds no test
 //     file new since the map: such a base does not list its files.
 //   - Before the first last green, the map is HEAD's and the base T0
@@ -127,8 +128,7 @@ func (g GreenMap) unread(changed map[string]string) string {
 		}
 	}
 	for _, f := range g.newTestFiles() {
-		pkg, _ := covcache.PackageOf(g.Map.Packages, f)
-		if at := g.Map.Packages[pkg]; (at == filepath.ToSlash(filepath.Dir(f)) || at == f) && !pkgs[pkg] { // else a dir above holds it: not its package
+		if pkg := testedit.PackageOf(g.Map, f); pkg != "" && !pkgs[pkg] {
 			continue
 		}
 		if lacks := g.Lacks(f); len(lacks) > 0 {
