@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -44,7 +45,7 @@ func Covered(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg, file, con
 		}
 	}
 	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
-		cov, problem := runner.UnitsMap(vcs, l, c, root, nil)
+		cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, nil)
 		if problem != "" {
 			return nil, problem
 		}

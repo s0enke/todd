@@ -21,6 +21,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -1078,7 +1079,7 @@ func SurvivingAllTests(vcs vcs.VCS, l lang.Language, c runner.Config, root strin
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
 func DetectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
-	cov, problem := runner.UnitsMap(vcs, l, c, root, files)
+	cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}

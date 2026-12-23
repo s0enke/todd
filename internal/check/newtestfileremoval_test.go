@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // A removal's end after a green test edit added a test file is a
@@ -31,7 +32,7 @@ func TestGreenProductionEditClearsTheDenyOfANewTestFile(t *testing.T) {
 	)
 	root := fixture.Committed(t, map[string]string{"fee.toy": fee, "fee_test.toy": keptTest + guardTest})
 	c := runner.LoadConfig()
-	if _, problem := runner.UnitsMap(git.Adapter{}, toy.Toy{}, c, root, nil); problem != "" {
+	if _, problem := testrun.UnitsMap(runner.Maps(git.Adapter{}, toy.Toy{}, c), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 	head, _ := covcache.Load(root)

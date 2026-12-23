@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -169,7 +170,7 @@ func lostSinceOf(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runner.Co
 // after the edit (after set) detects either (#1028), as mutation.PassTwo
 // does but for the failing ones: a broken test fails on every mutant.
 func passTwo(vcs vcs.VCS, l lang.Language, c runner.Config, root string, after map[string]string, missed []lang.Mutant) ([]lang.Mutant, string) {
-	now, _ := runner.UnitsMap(vcs, l, c, root, after) // none: no unit, so all are left for the last green
+	now, _ := testrun.UnitsMap(runner.Maps(vcs, l, c), root, after) // none: no unit, so all are left for the last green
 	var passing []lang.Unit
 	for _, u := range now.Units {
 		if !u.Failed {

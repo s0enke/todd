@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // A missed mutant's run before the edit needs the package's tests from the
@@ -23,7 +24,7 @@ func TestOfMissedMutantWithoutAMap(t *testing.T) {
 
 	got := OfGated(git.Adapter{}, k, c, root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
-	_, problem := runner.UnitsMap(git.Adapter{}, k, c, root, nil)
+	_, problem := testrun.UnitsMap(runner.Maps(git.Adapter{}, k, c), root, nil)
 	if got.Verdict != "deny" || got.Cause != "todd-error" || problem == "" || got.Reason != problem {
 		t.Errorf("got %s %q (%s), want deny todd-error: %s", got.Verdict, got.Cause, got.Reason, problem)
 	}
