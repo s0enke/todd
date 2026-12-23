@@ -277,10 +277,10 @@ func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow s
 }
 
 // mapTree is shadow's tree as a coverage map of root sees it: its files
-// and the toolchain (#967), as covcache.Scan reads them.
+// and what its tests run in (#967, #1786), as a coverage run records them.
 func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (covcache.Tree, error) {
 	now, err := covcache.Scan(vcs, shadow, l)
-	now.Toolchain = runner.MapToolchain(l, c, root) // another toolchain's map is stale
+	now.Environment = runner.MapEnvironment(l, c, root) // another environment's map is stale
 	return now, err
 }
 

@@ -21,7 +21,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 		name, saved string
 		runs        bool
 	}{
-		{"the same toolchain", "cover toolchain\n", false},
+		{"the same toolchain", MapEnvironment(coverPrinted{}, LoadConfig(), t.TempDir()), false},
 		{"another toolchain", "old\n", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,7 +35,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 				t.Fatal(problem)
 			}
 			saved, _ := covcache.Load(root)
-			saved.Tree.Toolchain = tc.saved
+			saved.Tree.Environment = tc.saved
 			if err := covcache.Save(root, saved); err != nil {
 				t.Fatal(err)
 			}

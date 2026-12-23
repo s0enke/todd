@@ -112,7 +112,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tree.Toolchain = runner.MapToolchain(toy.Toy{}, runner.LoadConfig(), root)
+	tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.LoadConfig(), root)
 	line2 := []lang.Block{{File: "fee.toy", From: 2, To: 2}}
 	if err := covcache.Save(root, covcache.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
 		t.Fatal(err)

@@ -177,7 +177,7 @@ func (oc *OutcomeCache) Start(vcs vcs.VCS, c Config) *outcomes.Check {
 	}
 	oc.once.Do(func() {
 		oc.fingerprinted(c)
-		started := outcomes.StartWith(vcs, c.Cache, outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}, oc.fingerprint, oc.ran)
+		started := outcomes.StartWith(vcs, c.Cache, oc.run(c), oc.fingerprint, oc.ran)
 		oc.mu.Lock()
 		oc.c = started
 		oc.mu.Unlock()
@@ -204,15 +204,24 @@ func (oc *OutcomeCache) Toolchain(c Config) string {
 	return string(oc.fingerprint)
 }
 
-// MapToolchain is the toolchain a coverage map of root is built with
-// (#967): the check's, else (a checkpoint) its own fingerprint's, so
-// both agree on the maps they share.
-func MapToolchain(l lang.Language, c Config, root string) string {
+// MapEnvironment is what a coverage map of root is built in: the outcome
+// key's toolchain fingerprint (#967), exec prefix and env (#1786). The
+// fingerprint is the check's, else (a checkpoint) its own, so both agree
+// on the maps they share.
+func MapEnvironment(l lang.Language, c Config, root string) string {
 	oc := c.Outcomes
 	if oc == nil {
 		oc = &OutcomeCache{Lang: l, Root: root}
 	}
-	return oc.Toolchain(c)
+	r := oc.run(c)
+	r.Fingerprint = oc.Toolchain(c)
+	return r.Environment()
+}
+
+// run is the part of the check's runs that c gives, for the outcome key
+// and the coverage map alike.
+func (oc *OutcomeCache) run(c Config) outcomes.Run {
+	return outcomes.Run{Root: oc.Root, ExecPrefix: c.ExecPrefix, Env: c.Env}
 }
 
 // fingerprinted runs the toolchain fingerprint once per check (#967).
@@ -419,9 +428,9 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	if err != nil {
 		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
-	now.Toolchain = MapToolchain(l, c, root)   // another toolchain's map is stale (#967)
-	cached, _ := covcache.Nearest(root, now)   // none yet: StaleThrough says every unit
-	only := append([]lang.Unit(nil), units...) // never the caller's array
+	now.Environment = MapEnvironment(l, c, root) // another environment's map is stale (#967, #1786)
+	cached, _ := covcache.Nearest(root, now)     // none yet: StaleThrough says every unit
+	only := append([]lang.Unit(nil), units...)   // never the caller's array
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
 	if !all {
