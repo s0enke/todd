@@ -407,13 +407,13 @@ type helperRun struct {
 	selected bool
 	cov      lang.CoverageMap
 
-	unmutated unmutated
+	unmutated unmutated // a selected run's own limit wins over its limit
 }
 
 // unmutated is what a mutant run knows of its tests with no mutant in place
 // (#1788): checked, they ran and passed; limit, each mutant's time limit by
-// Q84's rule of their time. The prepare run fills both; without one, both
-// are zero and the adapter checks and times the tests itself.
+// Q84's rule of their time. The prepare run fills it; without one, it is
+// zero and the adapter checks and times the tests itself.
 type unmutated struct {
 	checked bool
 	limit   time.Duration
@@ -679,11 +679,10 @@ func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms
 
 // preambled runs the preamble of mutatorFor's run of the first shard to run,
 // once before the runs (#974), when l is a lang.Preparer and some shard
-// runs (a listing runs no test): un says the tests are checked and holds the
-// limit by Q84's rule of their timed run (#1136), and
+// runs (a listing runs no test): un says the tests are checked, and holds the
+// limit by Q84's rule of their timed run (#1136) and the preamble's file;
 // preamble is its wall time, its tests' timed run and its own time for the
-// pass 1 run line (#1075). Otherwise
-// un is zero.
+// pass 1 run line (#1075). Otherwise un is zero.
 func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (un unmutated, preamble []any, problem string) {
 	p, ok := l.(lang.Preparer)
 	if !ok || len(run) == 0 {
