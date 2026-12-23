@@ -56,29 +56,51 @@ func (c Exec) Run(dir string, timeout time.Duration, argv []string) (stdout []by
 	return c.RunWithin(dir, timeout+watchdogGrace, argv)
 }
 
-// RunWithinStderr is RunWithin with the tail of stderr of a command that
-// failed after printing (#948). A command that failed logs the last 50
-// lines of its stderr as a "tool stderr" line (#940): display only.
-func (c Exec) RunWithinStderr(dir string, limit time.Duration, argv []string) (stdout []byte, stderr string, exit int, timedOut bool, err error) {
+// Ran is what a run of RunLimited gave.
+type Ran struct {
+	Stdout     []byte
+	Stderr     string // the tail, of a command that failed after printing
+	Exit       int
+	TimedOut   bool // killed at its own limit or the check's deadline
+	AtDeadline bool // the check's deadline came before its own limit: with TimedOut, it stopped the run (#1742)
+}
+
+// RunLimited is RunWithin with the tail of stderr of a command that failed
+// after printing (#948), and which limit stopped a run that timed out
+// (#1742). A command that failed logs the last 50 lines of its stderr as a
+// "tool stderr" line (#940): display only.
+func (c Exec) RunLimited(dir string, limit time.Duration, argv []string) (Ran, error) {
 	var all string
-	stdout, exit, timedOut, err = c.runWithin(dir, limit, argv, &all)
+	var ran Ran
+	var err error
+	ran.Stdout, ran.Exit, ran.TimedOut, err = c.runWithin(dir, limit, argv, &all, &ran.AtDeadline)
 	if all != "" {
 		c.LogLine("tool stderr", "argv", argv, "stderr", lastLines(all, 50))
 	}
-	return stdout, tail(all, 3), exit, timedOut, err
+	ran.Stderr = tail(all, 3)
+	return ran, err
+}
+
+// RunWithinStderr is RunLimited without telling the limits apart.
+func (c Exec) RunWithinStderr(dir string, limit time.Duration, argv []string) (stdout []byte, stderr string, exit int, timedOut bool, err error) {
+	ran, err := c.RunLimited(dir, limit, argv)
+	return ran.Stdout, ran.Stderr, ran.Exit, ran.TimedOut, err
 }
 
 // RunWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
 func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
-	return c.runWithin(dir, limit, argv, new(string))
+	return c.runWithin(dir, limit, argv, new(string), new(bool))
 }
 
 // runWithin is RunWithin, putting the stderr of a command that failed in
-// *failedStderr.
-func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedStderr *string) (stdout []byte, exit int, timedOut bool, err error) {
+// *failedStderr, and in *atDeadline whether the check's deadline comes
+// before limit: the one that stops a run that times out (#1742).
+func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedStderr *string, atDeadline *bool) (stdout []byte, exit int, timedOut bool, err error) {
 	if !c.Until.IsZero() {
+		own := limit
 		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
+		*atDeadline = limit != own
 	}
 	start := time.Now()
 	defer func() {

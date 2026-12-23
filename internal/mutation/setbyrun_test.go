@@ -25,7 +25,7 @@ func TestSetByTimedOut(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{"src/Calc.php": "<?php\n"})
 	c := runner.Config{MutationTimeout: 4 * time.Minute}
-	c.Until = time.Now().Add(time.Second) // the check's deadline stops it, not the 4 m
+	c.After = func(time.Duration) <-chan time.Time { return time.After(0) } // the 4 m are over at once
 
 	_, problem := SetBy(git.Adapter{}, fixture.Vendoring{}, plainSelection(sleeping{}, c, root), c, nil, root, "src", nil, nil)
 

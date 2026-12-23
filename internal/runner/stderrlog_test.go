@@ -54,7 +54,7 @@ func TestRunWithinStderrLogsTheTail(t *testing.T) {
 			metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 			argv := []string{"sh", "-c", tc.script}
 
-			_, _, _, _, _ = Exec{Metrics: metrics, CheckID: "c1"}.RunWithinStderr(t.TempDir(), time.Minute, argv)
+			_, _ = Exec{Metrics: metrics, CheckID: "c1"}.RunLimited(t.TempDir(), time.Minute, argv)
 
 			rows := stderrRows(t, metrics)
 			if !tc.logged {
