@@ -25,7 +25,7 @@ var changedBy = []struct{ cause, what string }{
 
 // allowHint is the hint of an allow v whose check logged log: allowContext,
 // and the wide rerun's line (#1447).
-func allowHint(v judge.Verdict, log []byte, root string) string {
+func allowHint(v judge.Verdict, log []byte) string {
 	s := allowContext(v, log)
 	if v.Cause == "committed-content" { // what the check said, and the last green stays (#1575)
 		s += "\ntodd: " + v.Reason

@@ -14,7 +14,7 @@ func TestAllowHintNamesWhatTheCheckSaidOfCommittedContent(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	v := judge.Verdict{Verdict: "allow", Cause: "committed-content", Reason: "the check said test-passes: x; the last green did not move"}
 
-	got := allowHint(v, nil, t.TempDir())
+	got := allowHint(v, nil)
 
 	if want := "todd allow: committed-content · after: \ntodd: the check said test-passes: x; the last green did not move"; got != want {
 		t.Errorf("hint %q, want %q", got, want)

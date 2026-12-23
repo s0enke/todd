@@ -88,7 +88,7 @@ func judgeBash(vcs vcs.VCS, root string, s vcs.Store, language lang.Language, cf
 	case b.Reason != "":
 		return bashAnswer{reason: b.Reason}
 	case b.Route == "write": // the check's metrics lines go to the user too, as an Edit's do
-		return bashAnswer{context: allowHint(b.Verdict, b.Log, root), log: string(b.Log)}
+		return bashAnswer{context: allowHint(b.Verdict, b.Log), log: string(b.Log)}
 	case b.Verdict.Cause != "": // the tree check kept it
 		return bashAnswer{context: "todd judged this Bash change: kept, " + b.Verdict.Cause}
 	}
