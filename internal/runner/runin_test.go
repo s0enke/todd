@@ -38,6 +38,7 @@ func TestCoverageRunInGivesItsTree(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	l, c := oneUnit{}, LoadConfig()
+	c.Env, c.ExecPrefix = []string{"A=1"}, "env B=1" // so that the tree's environment is not empty
 	for _, tc := range []struct {
 		name string
 		ran  []string

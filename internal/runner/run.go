@@ -429,7 +429,8 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 
 // CoverageRunIn is CoverageRun in shadow, a copy of root with files set that
 // no test ran in yet and that the caller removes. now is the tree it
-// scanned there: ran's results are of that tree (#1767).
+// scanned there: ran's results are of that tree (#1767). The "coverage map"
+// line's ms is this call's time, without the making of the copy.
 func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covcache.Tree, ran []lang.Unit, timedOut bool, problem string) {
 	start := time.Now()
 	now, err := covcache.Scan(vcs, shadow, l)
