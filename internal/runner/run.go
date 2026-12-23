@@ -436,17 +436,22 @@ func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, 
 		return lang.CoverageMap{}, now, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
 	now.Environment = MapEnvironment(l, c, root) // another environment's map is stale (#967, #1786)
-	cached, _ := covcache.Nearest(root, now)     // none yet: StaleThrough says every unit
 	only := append([]lang.Unit(nil), units...)   // never the caller's array
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
+	var cached covcache.Cache // not read if all
 	if !all {
-		stale, by, every := covcache.StaleWith(cached, now, shadow, Standing(vcs, l, c, root, files), Conversions(vcs, l, c, root, files)) // an unseen file through standing lines (#920)
-		all = every
-		only = append(only, stale...)
+		standing, conversions := Standing(vcs, l, c, root, files), Conversions(vcs, l, c, root, files) // an unseen file through standing lines (#920)
+		var stale staleness
+		cached, stale = refreshBase(c, root, now, func(from covcache.Cache) (s staleness) {
+			s.units, s.by, s.every = covcache.StaleWith(from, now, shadow, standing, conversions)
+			return s
+		})
+		all = stale.every
+		only = append(only, stale.units...)
 		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
-			if by[k] > 0 {
-				causes = append(causes, k, by[k])
+			if stale.by[k] > 0 {
+				causes = append(causes, k, stale.by[k])
 			}
 		}
 	}

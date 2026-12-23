@@ -35,7 +35,7 @@ func Covers(a, u lang.Unit) bool {
 }
 
 // Wide says whether a run that asks for asks units is wide, the gate open:
-// more than 1 in 100 of those of the last green's map.
+// more than 1 in 100 of the total units of its map.
 func Wide(asks, total int) bool {
 	return asks*100 > total
 }
