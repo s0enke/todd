@@ -16,6 +16,9 @@ import (
 // record's (#1331). Known gaps:
 //   - Moved lets a test pass that is new since the map in a test file the
 //     map has: it has no unit in the map (Q111, #1846). Lacks gives it.
+//   - Moved does not see that a test changed since the map if the map has
+//     only units of its data sets (TestX/case): it looks for a unit of the
+//     test's own name. Lacks gives it.
 //   - Against a base that is no record (cycle.Rev), Moved finds no test
 //     file new since the map: such a base does not list its files.
 //   - Before the first last green, the map is HEAD's and the base T0

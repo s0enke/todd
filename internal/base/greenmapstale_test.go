@@ -12,6 +12,7 @@ import (
 // record of the files green, for a project in a directory of its own.
 func greenMapOf(t *testing.T, green, mapped map[string]string, units []lang.Unit) GreenMap {
 	t.Helper()
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := t.TempDir()
 	m := covcache.Cache{

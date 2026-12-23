@@ -16,6 +16,7 @@ import (
 // (#1318): the map has nothing of its test, so a removal in its package
 // can't be judged on the map, and todd names the test.
 func TestLastGreenMapLacksATestOfANewFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	shapes, err := toy.Toy{}.Tests([]byte(toyTests))

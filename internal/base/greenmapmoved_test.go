@@ -175,6 +175,7 @@ type keepless struct{ lang.Language }
 // to move.
 func TestGreenMapMovedWithoutMapOrKeeper(t *testing.T) {
 	const want = "todd has no map of the last green that it can move through this removal"
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	if _, problem := MapAgainst(toy.Toy{}, t.TempDir(), Record{}).Moved(git.Adapter{}); problem != want {
 		t.Errorf("no map: problem = %q, want %q", problem, want)
