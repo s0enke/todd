@@ -47,8 +47,13 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
-	units := affectedUnits(vcs, l, c, root, shadow)
-	ran, timedOut, failed := coverageRun(vcs, l, c, root, files, units)
+	ch, problem := choose(vcs, l, c, root, files)
+	if problem != "" {
+		return s, problem
+	}
+	defer func() { _ = os.RemoveAll(ch.dir) }()
+	units := ch.units
+	ran, timedOut, failed := chosenRun(vcs, l, c, root, files, ch)
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})

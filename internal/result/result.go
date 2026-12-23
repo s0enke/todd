@@ -135,15 +135,25 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 			return s, ""
 		}
 	}
-	units := affectedUnits(vcs, l, c, root, shadow)
+	var ch choice
+	if affected {
+		if ch, problem = choose(vcs, l, c, root, files); problem != "" {
+			return s, problem
+		}
+		defer func() { _ = os.RemoveAll(ch.dir) }()
+	} else {
+		ch.units = affectedUnits(vcs, l, c, root, shadow)
+	}
+	units := ch.units
 	switch {
 	case units != nil && len(units) == 0:
 		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
 	case affected:
+		ran, timedOut, failed := chosenRun(vcs, l, c, root, files, ch)
 		var r lang.Result
 		var cause string
 		var results map[lang.UnitID]bool
-		r, cause, results, problem = coverageResult(vcs, l, c, root, files, shadow, units)
+		r, cause, results, problem = ranResult(vcs, l, c, root, files, shadow, units, ran, timedOut, failed)
 		if r, cause, counting = count(r, cause, results); counting != "" {
 			return s, counting
 		}
@@ -180,10 +190,16 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 // (#277).
 func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	ran, timedOut, problem := coverageRun(vcs, l, c, root, files, units)
+	return ranResult(vcs, l, c, root, files, shadow, units, ran, timedOut, problem)
+}
+
+// ranResult is coverageResult from its coverage run of units: the units it
+// ran, whether it was killed at the test timeout, and its problem.
+func ranResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units, ran []lang.Unit, timedOut bool, failed string) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	switch {
 	case timedOut:
 		return lang.Amber, "timeout", nil, ""
-	case problem != "":
+	case failed != "":
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 		return r, cause, results, problem
 	case !slices.ContainsFunc(ran, func(u lang.Unit) bool { return units == nil || slices.ContainsFunc(units, same(u)) }):
