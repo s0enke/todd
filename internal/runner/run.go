@@ -399,12 +399,6 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 	}
 }
 
-// UnitsMap is CoverageMap without telling a timeout apart.
-func UnitsMap(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) (lang.CoverageMap, string) {
-	m, _, problem := CoverageMap(vcs, l, c, root, files)
-	return m, problem
-}
-
 // CoverageMap runs each test unit alone with coverage in a shadow copy of
 // root (with files set) and returns the code each one ran. Any failure is
 // one problem: the map is all or nothing; timedOut says the run was killed
