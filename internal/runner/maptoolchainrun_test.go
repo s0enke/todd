@@ -40,7 +40,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			_, ran, _, problem := CoverageRun(git.Adapter{}, l, c, root, nil, nil, false)
+			_, ran, _, problem := coverageRun(git.Adapter{}, l, c, root, nil, nil, false)
 
 			if (len(ran) > 0) != tc.runs || problem != "" {
 				t.Errorf("ran %v, problem %q; want units run: %v", ran, problem, tc.runs)

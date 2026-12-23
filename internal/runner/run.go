@@ -412,28 +412,23 @@ func UnitsMap(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 // at the test timeout. The map is cached (#145): only the units the
 // changes since the cached map may affect run again.
 func CoverageMap(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) (m lang.CoverageMap, timedOut bool, problem string) {
-	m, _, timedOut, problem = CoverageRun(vcs, l, c, root, files, nil, false)
+	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
+	if problem != "" {
+		return lang.CoverageMap{}, false, problem
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	m, _, _, timedOut, problem = CoverageRunIn(vcs, l, c, root, shadow, files, nil, false)
 	return m, timedOut, problem
 }
 
-// CoverageRun is CoverageMap that also runs units, every unit if all, in
-// the same run as the map's stale units, each once (Q91, #548). ran are
-// the units this run gave results for: their pass or fail is the tree's.
-// A run killed at the test timeout is timedOut with a problem.
-func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
-	if problem != "" {
-		return lang.CoverageMap{}, nil, false, problem
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	m, _, ran, timedOut, problem = CoverageRunIn(vcs, l, c, root, shadow, files, units, all)
-	return m, ran, timedOut, problem
-}
-
-// CoverageRunIn is CoverageRun in shadow, a copy of root with files set that
-// no test ran in yet and that the caller removes. now is the tree it
-// scanned there: ran's results are of that tree (#1767). The "coverage map"
-// line's ms is this call's time, without the making of the copy.
+// CoverageRunIn is CoverageMap in shadow, a copy of root with files set that
+// no test ran in yet and that the caller removes. It also runs units, every
+// unit if all, in the same run as the map's stale units, each once (Q91,
+// #548). ran are the units this run gave results for: their pass or fail is
+// the tree's. A run killed at the test timeout is timedOut with a problem.
+// now is the tree it scanned in shadow: ran's results are of that tree
+// (#1767). The "coverage map" line's ms is this call's time, without the
+// making of the copy.
 func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covcache.Tree, ran []lang.Unit, timedOut bool, problem string) {
 	start := time.Now()
 	now, err := covcache.Scan(vcs, shadow, l)

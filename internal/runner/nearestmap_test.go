@@ -25,7 +25,7 @@ func TestCoverageRunReadsTheNearestMap(t *testing.T) {
 	}
 	asked = nil
 
-	_, _, _, problem := CoverageRun(git.Adapter{}, l, c, root, nil, nil, false)
+	_, _, _, problem := coverageRun(git.Adapter{}, l, c, root, nil, nil, false)
 
 	if problem != "" || len(asked) > 0 {
 		t.Errorf("asked %v, problem %q; want no run", asked, problem)
