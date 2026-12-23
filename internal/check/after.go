@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -68,7 +69,7 @@ func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file str
 	tree[file] = content
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
-	cov, problem := runner.UnitsMap(vcs, l, c, root, tree)
+	cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, tree)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}

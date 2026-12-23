@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -43,11 +44,12 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 // HeadMap builds the coverage map of root's tree and saves it as the map of
 // HEAD, the tree root holds. A problem comes with an empty map, none saved.
 func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang.CoverageMap, timedOut bool) {
-	m, timedOut, problem := runner.CoverageMap(vcs, l, c, root, nil)
-	if timedOut {
+	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root})
+	m = a.Map
+	if a.TimedOut {
 		return m, true
 	}
-	if cached, ok := covcache.Load(root); ok && problem == "" {
+	if cached, ok := covcache.Load(root); ok && a.Problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
 			cached.Deps, cached.TestPackages = depsListed(l, func() ([]byte, int, bool, error) { return c.List(shadow, l.DepsCommand()) }) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
