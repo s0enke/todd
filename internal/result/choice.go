@@ -39,7 +39,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 		ch.units = affected(from)
 	}
 	lastGreen := weight(ch.units, from.Map)
-	ch.wide = lastGreen*100 > ch.lastGreen
+	ch.wide = isWide(lastGreen, ch.lastGreen)
 	gate, picked, proven := "closed", "last-green", []int{}
 	if ch.wide {
 		gate = "open"
@@ -59,4 +59,10 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	}
 	c.LogLine("affected choice", "gate", gate, "picked", picked, "last_green", lastGreen, "proven", proven)
 	return ch, ""
+}
+
+// isWide says whether a run that asks for asks units is wide, the gate open:
+// more than 1 in 100 of those of the last green's map.
+func isWide(asks, lastGreen int) bool {
+	return asks*100 > lastGreen
 }

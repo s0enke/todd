@@ -18,6 +18,6 @@ func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 		return nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(own) }()
-	wide := known && weight(units, from.Map)*100 > len(from.Map.Units) // no map: nothing says how wide the run is
+	wide := known && isWide(weight(units, from.Map), len(from.Map.Units)) // no map: nothing says how wide the run is
 	return chosenRun(vcs, l, c, root, files, choice{units: units, from: from, lastGreen: len(from.Map.Units), wide: wide, dir: own, list: listing(l, c, own)})
 }
