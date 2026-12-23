@@ -126,12 +126,12 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 		return true
 	}
 	// The hint says where the tree is now (#173), which mutants needed
-	// pass 2 (#250) and why a wide map rerun repeats until green (#1447).
+	// pass 2 (#250) and why a map rerun was wide (#1447).
 	// No permissionDecision: "allow" would skip the user's permission prompt.
 	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":     "PreToolUse",
-			"additionalContext": allowHint(v, log, root),
+			"additionalContext": allowHint(v, log),
 		},
 		"systemMessage": string(log),
 	})
