@@ -22,6 +22,7 @@ import (
 // and its verdict is the gate's.
 func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	const sign = "sign() {\n\tif [ $1 -lt 0 ]; then\n\t\techo neg\n\telse\n\t\techo pos\n\tfi\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
 	const a = ". ./keep.toy\ntest_other() {\n\t[ \"$(keep)\" = kept ]\n}\n"
