@@ -1,0 +1,22 @@
+# The test lives in its own package and sources greet.toy in its body, so it
+# runs the line outside greet too, beside checkout in shop.toy. Only this
+# test checks greet (#1825).
+base: shop
+files:
+  greet.toy: |
+    greeting=hello
+    greet() {
+    	echo "$greeting"
+    }
+  e2e_test.toy: |
+    . ./shop.toy
+  e2e/checkout_test.toy: |
+    . ./shop.toy
+    test_checkout_and_greet() {
+    	. ./greet.toy
+    	[ "$(checkout 5)" = 11 ] && [ "$(greet)" = hello ] || { echo checkout; return 1; }
+    }
+steps:
+  - file: e2e/checkout_test.toy
+    old: "[ \"$(greet)\" = hello ]"
+    new: "greet"
