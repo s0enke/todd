@@ -40,12 +40,7 @@ func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
 				filepath.Join(bin, "go"): "#!/bin/sh\ncase \"$1 $2\" in\n\"test -c\") for a; do [ \"$prev\" = -o ] && cp '" + binary + "' \"$a\"; prev=$a; done; exit 0 ;;\n" +
 					"test*) echo \"go $*\" >> '" + log + "' ;;\n*) exit 1 ;;\nesac\n",
 			} {
-				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
-					t.Fatal(err)
-				}
+				writeExecutable(t, path, content)
 			}
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			t.Setenv("TODD_MUTANT", "")
@@ -74,5 +69,14 @@ func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
 				t.Errorf("report %s, %v; want the mutant killed", b, err)
 			}
 		})
+	}
+}
+
+func writeExecutable(t *testing.T, path string, content string) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+		t.Fatal(err)
 	}
 }

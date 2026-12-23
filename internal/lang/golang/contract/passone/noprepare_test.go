@@ -76,19 +76,29 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 			detected, survived, line := run("helper")
 			wantDetected, wantSurvived, wrapperLine := run("wrapper")
 
-			if line["preamble ms"] != nil || line["preamble why"] != nil {
-				t.Errorf("the helper's run has a prepare run: %v", line)
-			}
-			if wrapperLine["preamble ms"] == nil {
-				t.Errorf("the wrapper's run has no prepare run: %v", wrapperLine)
-			}
-			if len(detected) == 0 || !maps.Equal(detected, wantDetected) {
-				t.Errorf("detected by mutator: %v, want the wrapper's %v, some", byMutator(detected), byMutator(wantDetected))
-			}
-			if len(survived) == 0 || !maps.Equal(survived, wantSurvived) {
-				t.Errorf("survived by mutator: %v, want the wrapper's %v, some", byMutator(survived), byMutator(wantSurvived))
-			}
+			wantPrepareRunOnlyInWrapper(t, line, wrapperLine)
+			wantWrappersMutants(t, detected, wantDetected, survived, wantSurvived)
 		})
+	}
+}
+
+func wantPrepareRunOnlyInWrapper(t *testing.T, line map[string]any, wrapperLine map[string]any) {
+	if line["preamble ms"] != nil || line["preamble why"] != nil {
+		t.Errorf("the helper's run has a prepare run: %v", line)
+	}
+	if wrapperLine["preamble ms"] == nil {
+		t.Errorf("the wrapper's run has no prepare run: %v", wrapperLine)
+	}
+}
+
+// wantWrappersMutants wants the helper's detected and survived mutants to be
+// the wrapper's, some of each.
+func wantWrappersMutants(t *testing.T, detected map[lang.Mutant]bool, wantDetected map[lang.Mutant]bool, survived map[lang.Mutant]bool, wantSurvived map[lang.Mutant]bool) {
+	if len(detected) == 0 || !maps.Equal(detected, wantDetected) {
+		t.Errorf("detected by mutator: %v, want the wrapper's %v, some", byMutator(detected), byMutator(wantDetected))
+	}
+	if len(survived) == 0 || !maps.Equal(survived, wantSurvived) {
+		t.Errorf("survived by mutator: %v, want the wrapper's %v, some", byMutator(survived), byMutator(wantSurvived))
 	}
 }
 

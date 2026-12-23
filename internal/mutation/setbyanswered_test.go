@@ -74,9 +74,7 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 
 			set, _, problem := setByAsking(port, git.Adapter{}, l, NewSelection(l, c, root, tc.facts), c, parseStatus("e"), root, ".", tree, nil)
 
-			if problem != "" || !reflect.DeepEqual(setIDs(set), []string{"e1", "t1"}) {
-				t.Errorf("set %v, problem %q; want e1 and t1, none", setIDs(set), problem)
-			}
+			wantE1AndT1(t, problem, set)
 			if !reflect.DeepEqual(port.Asked, tc.asked) {
 				t.Errorf("asked %+v, want %+v", port.Asked, tc.asked)
 			}
@@ -91,12 +89,7 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 					t.Errorf("helper run (reruns %q) checked %v, tests %v, limits %v and %v; want checked, %v, %v and %v", run.Reruns, run.Checked, run.Tests, run.Limit, run.CPULimit, tc.tests, tc.limit, tc.cpu)
 				}
 			}
-			var alone []lang.MutationRun
-			for _, run := range reruns {
-				if run.Mutant != "" {
-					alone = append(alone, run)
-				}
-			}
+			alone := mutatorsAlone(reruns)
 			if len(alone) != 1 || alone[0].Mutant != "u1" || alone[0].Limit != tc.limit || (alone[0].Prepared != nil) != tc.prepares {
 				t.Errorf("reruns alone %+v; want u1's at %v, with the prepare run's file: %v", alone, tc.limit, tc.prepares)
 			}
@@ -106,4 +99,21 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			}
 		})
 	}
+}
+
+func wantE1AndT1(t *testing.T, problem string, set map[lang.Mutant]bool) {
+	if problem != "" || !reflect.DeepEqual(setIDs(set), []string{"e1", "t1"}) {
+		t.Errorf("set %v, problem %q; want e1 and t1, none", setIDs(set), problem)
+	}
+}
+
+// mutatorsAlone are those of the mutator's runs that rerun one mutant alone.
+func mutatorsAlone(reruns []lang.MutationRun) []lang.MutationRun {
+	var alone []lang.MutationRun
+	for _, run := range reruns {
+		if run.Mutant != "" {
+			alone = append(alone, run)
+		}
+	}
+	return alone
 }
