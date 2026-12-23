@@ -56,7 +56,11 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		return judge.Denied("todd-error", problem)
 	}
 	if l.Classify(file) == lang.Test {
-		return checkTest(vcs, l, c, root, file, content)
+		v := checkTest(vcs, l, c, root, file, content)
+		if raw == lang.Production && v.Cause == "test-passes" { // a testing helper: a way out that needs no commit (Q135)
+			v.Reason += ". A testing helper is test code (Q104), so no red test earns its change: take the red test back, change the helper while the tests are green, then add the test again (#1684)"
+		}
+		return v
 	}
 	before, problem := result.BeforeOf(vcs, l, c, root, map[string]string{file: content})
 	if problem != "" {
