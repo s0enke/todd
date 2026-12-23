@@ -140,16 +140,7 @@ func TestChoose(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if c.green != nil {
-				if err := covcache.SaveHead(root, c.green.in(t, root)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for _, p := range c.proven {
-				if err := covcache.SaveProven(root, p.in(t, root)); err != nil {
-					t.Fatal(err)
-				}
-			}
+			saveMaps(t, root, c.green, c.proven)
 			if c.after != nil {
 				c.after(t, root)
 			}
@@ -163,14 +154,7 @@ func TestChoose(t *testing.T) {
 			if problem != "" {
 				t.Fatal(problem)
 			}
-			var units []string
-			if ch.units != nil {
-				units = []string{}
-			}
-			for _, u := range ch.units {
-				units = append(units, u.Test)
-			}
-			if !reflect.DeepEqual(units, c.want) {
+			if units := testsOf(ch.units); !reflect.DeepEqual(units, c.want) {
 				t.Errorf("units %q, want %q", units, c.want)
 			}
 			from := ""
@@ -180,13 +164,7 @@ func TestChoose(t *testing.T) {
 			if from != c.from {
 				t.Errorf("against the map %q, want %q", from, c.from)
 			}
-			c.row.Msg = "affected choice"
-			if c.row.Proven == nil {
-				c.row.Proven = []int{}
-			}
-			if got := choiceRows(t, conf.Metrics); !reflect.DeepEqual(got, []choiceRow{c.row}) {
-				t.Errorf("log %+v, want %+v", got, c.row)
-			}
+			wantChoiceRow(t, conf.Metrics, c.row)
 			if open := c.row.Gate == "open"; ch.wide != open {
 				t.Errorf("wide %v, want %v", ch.wide, open)
 			}
@@ -197,6 +175,47 @@ func TestChoose(t *testing.T) {
 				t.Errorf("the copy has calc.toy %q, want the edit's", calc)
 			}
 		})
+	}
+}
+
+// saveMaps saves green, if any, as the last green's map of root and proven,
+// oldest first, as its proven maps.
+func saveMaps(t *testing.T, root string, green *built, proven []built) {
+	t.Helper()
+	if green != nil {
+		if err := covcache.SaveHead(root, green.in(t, root)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range proven {
+		if err := covcache.SaveProven(root, p.in(t, root)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// testsOf are the tests of units: empty for none, nil for nil.
+func testsOf(units []lang.Unit) []string {
+	if units == nil {
+		return nil
+	}
+	tests := []string{}
+	for _, u := range units {
+		tests = append(tests, u.Test)
+	}
+	return tests
+}
+
+// wantChoiceRow checks that want is the one choice in the metrics file path;
+// a nil Proven stands for no candidate.
+func wantChoiceRow(t *testing.T, path string, want choiceRow) {
+	t.Helper()
+	want.Msg = "affected choice"
+	if want.Proven == nil {
+		want.Proven = []int{}
+	}
+	if got := choiceRows(t, path); !reflect.DeepEqual(got, []choiceRow{want}) {
+		t.Errorf("log %+v, want %+v", got, want)
 	}
 }
 
