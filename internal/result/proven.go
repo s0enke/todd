@@ -1,38 +1,14 @@
 package result
 
 import (
-	"os"
 	"slices"
 	"strings"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// coverageRun is the coverage run of a production edit's affected units
-// (every unit if nil), in a copy of root with files set. A wide and
-// complete run leaves a proven map of that copy's tree, whatever its results
-// (#1767, Q140); the log says whether, or why not. It is wide, its gate
-// open, if the units are more than 1 in 100 of those of the last green's
-// map.
-//
-// The caller chose units against its own read of the last green, in its own
-// copy. If another session moves the last green or edits root before the
-// reads here, a carried result can be of another tree: #1768 has to close
-// this before a check reads proven maps.
-func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
-	from, known := base.Map(root)                                              // before the run: a check of another session may move it meanwhile
-	own, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...) // no test ran in it yet
-	if problem != "" {
-		return nil, false, problem
-	}
-	defer func() { _ = os.RemoveAll(own) }()
-	wide := known && weight(units, from.Map)*100 > len(from.Map.Units) // no map: nothing says how wide the run is
-	return chosenRun(vcs, l, c, root, files, choice{units: units, from: from, lastGreen: len(from.Map.Units), wide: wide, dir: own, list: listing(l, c, own)})
-}
 
 // chosenRun is the coverage run of a production edit's affected units, as
 // ch has them, in ch's copy of root with files set. If ch's gate is open, a

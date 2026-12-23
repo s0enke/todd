@@ -48,7 +48,7 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 	}
 	if cached, ok := covcache.Load(root); ok && problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
-			cached.Deps, cached.TestPackages = packageDeps(l, c, shadow) // HEAD's, for import changes (Q66)
+			cached.Deps, cached.TestPackages = packagesOf(l, listing(l, c, shadow)) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
 		_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)
@@ -153,7 +153,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		var r lang.Result
 		var cause string
 		var results map[lang.UnitID]bool
-		r, cause, results, problem = ranResult(vcs, l, c, root, files, shadow, units, ran, timedOut, failed)
+		r, cause, results, problem = coverageResult(vcs, l, c, root, files, shadow, units, ran, timedOut, failed)
 		if r, cause, counting = count(r, cause, results); counting != "" {
 			return s, counting
 		}
@@ -179,23 +179,17 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	return s, problem
 }
 
-// coverageResult is the affected run of a production edit on a red tree:
-// one coverage run of units (every unit if nil) that refreshes the map too,
-// as on green (Q91, #990). Each unit it ran says whether it passed, so Q67
-// sees a test the edit breaks. A run killed at the test timeout is amber.
-// The plain run still tells what coverage cannot: a run that fails, e.g. on
-// a build failure here or elsewhere (#221, #222), runs units plainly;
-// failed units run again plainly for the result, as a panic (amber) reads
-// as a failure; if none of units ran (or none at all), every test runs
-// (#277).
-func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
-	ran, timedOut, problem := coverageRun(vcs, l, c, root, files, units)
-	return ranResult(vcs, l, c, root, files, shadow, units, ran, timedOut, problem)
-}
-
-// ranResult is coverageResult from its coverage run of units: the units it
-// ran, whether it was killed at the test timeout, and its problem.
-func ranResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units, ran []lang.Unit, timedOut bool, failed string) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
+// coverageResult is the result of a production edit on a red tree from its
+// coverage run of units (every unit if nil), which refreshes the map too, as
+// on green (Q91, #990): ran, timedOut and failed are the units it ran,
+// whether it was killed at the test timeout, and its problem. Each unit it
+// ran says whether it passed, so Q67 sees a test the edit breaks. A run
+// killed at the test timeout is amber. The plain run still tells what
+// coverage cannot: a run that fails, e.g. on a build failure here or
+// elsewhere (#221, #222), runs units plainly; failed units run again plainly
+// for the result, as a panic (amber) reads as a failure; if none of units
+// ran (or none at all), every test runs (#277).
+func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units, ran []lang.Unit, timedOut bool, failed string) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
 	switch {
 	case timedOut:
 		return lang.Amber, "timeout", nil, ""
@@ -312,14 +306,9 @@ func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string)
 	return now, err
 }
 
-// packageDeps is the adapter's dependency tree of the project in dir and,
-// for a lang.TestPackager, its test packages (#629), from one listing; nil
-// if it cannot be listed.
-func packageDeps(l lang.Language, c runner.Config, dir string) (map[string][]string, []string) {
-	return packagesOf(l, listing(l, c, dir))
-}
-
-// packagesOf is packageDeps from list, a listing of the project.
+// packagesOf is the adapter's dependency tree of the project that list lists
+// and, for a lang.TestPackager, its test packages (#629), from the one
+// listing; nil if it cannot be listed.
 func packagesOf(l lang.Language, list func() ([]byte, error)) (map[string][]string, []string) {
 	stdout, err := list()
 	deps, perr := l.ParseDeps(stdout)

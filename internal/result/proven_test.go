@@ -270,22 +270,6 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 	}
 }
 
-// A project that cannot be copied is the check's problem, in the copy's own
-// words, and nothing runs.
-func TestCoverageRunCannotCopy(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "gone")
-	_, want := runner.ShadowWith(git.Adapter{}, root, nil)
-	if want == "" {
-		t.Fatal("a missing project was copied")
-	}
-
-	ran, timedOut, problem := coverageRun(git.Adapter{}, wideRun{cov: "pass test_add\n"}, config(), root, nil, nil)
-
-	if len(ran) != 0 || timedOut || problem != want {
-		t.Errorf("ran %v, timed out %v, problem %q; want %q", ran, timedOut, problem, want)
-	}
-}
-
 // listsCalc is wideRun whose package listing notes the calc.toy it finds.
 type listsCalc struct{ wideRun }
 

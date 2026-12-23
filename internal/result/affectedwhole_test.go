@@ -42,7 +42,7 @@ func TestCoverageResultWholePackageUnit(t *testing.T) {
 			l := toyCanned{all: toyGreen, cov: c.cov, units: c.rerun, log: log}
 
 			ran, timedOut, failed := coverageRun(git.Adapter{}, l, config(), root, files, c.units)
-			r, _, _, problem := ranResult(git.Adapter{}, l, config(), root, files, shadow, c.units, ran, timedOut, failed)
+			r, _, _, problem := coverageResult(git.Adapter{}, l, config(), root, files, shadow, c.units, ran, timedOut, failed)
 
 			if got := runs(t, log); problem != "" || r != lang.Green || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q, runs %v; want green, runs %v", r, problem, got, c.runs)
