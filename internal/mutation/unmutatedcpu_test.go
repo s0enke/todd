@@ -59,8 +59,9 @@ func TestUnmutatedCPU(t *testing.T) {
 		{"one failed before and passes now", []testrun.MapA{answer([]lang.Unit{add, other}, add, red, other), answer([]lang.Unit{sub}, add, sub, other)}, []testrun.MapQ{first, again}, nil, 16 * time.Second, ""},
 		{"one failed before and fails now", []testrun.MapA{answer(nil, add, red), answer([]lang.Unit{red}, add, red)}, []testrun.MapQ{first, again}, &plainA{lang.Red, ""}, 0, fail},
 		{"one has no CPU time", []testrun.MapA{answer(nil, add, lang.Unit{Package: "m/calc", Test: "TestSub"})}, []testrun.MapQ{first}, nil, 0, ""},
-		{"no map", []testrun.MapA{{Problem: "no map"}}, []testrun.MapQ{first}, nil, 0, "no map"},
-		{"no map of the run again", []testrun.MapA{answer(nil, add, red), {Problem: "no map"}}, []testrun.MapQ{first, again}, nil, 0, "no map"},
+		{"no map", []testrun.MapA{{Problem: "no map"}}, []testrun.MapQ{first}, nil, 0, ""},
+		{"a map with a problem", []testrun.MapA{{Map: answer(nil, add).Map, Problem: "timeout"}}, []testrun.MapQ{first}, nil, 0, ""},
+		{"no map of the run again", []testrun.MapA{answer(nil, add, red), {Problem: "no map"}}, []testrun.MapQ{first, again}, nil, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := &answersInTurn{answers: tc.answers}
