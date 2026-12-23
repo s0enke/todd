@@ -41,7 +41,7 @@ The last tree a verdict found green after judging every change since the last gr
 _Avoid_: HEAD, last commit, baseline, cycle start
 
 **Proven map**:
-The coverage map of a tree that a production edit's check ran, saved after a complete run whatever the verdict (Q140). It holds the results of that run and, for the tests the edit did not affect, those of the map the check picked them against. A later check picks its affected tests against the last green's map or a proven map, each compared with its own tree, and takes the one that asks for the fewest. It answers only which tests to run: what a verdict judges stays on the last green.
+The coverage map of a tree that a production edit's check ran, saved after a complete run whatever the verdict (Q140). It holds the results of that run and, for the tests the edit did not affect, those of the map the check picked them against. It knows each test of that map that the tree still has: a run that leaves one without a result is not complete. Proven maps are saved and read only when the edit is wide: it affects more than 1 in 100 of the units in the last green's map. The check of a wide edit then picks its affected tests against the last green's map or a proven map, each compared with its own tree, and takes the one that asks for the fewest. A proven map asks for whole top-level tests, never for a single data set. It answers only which tests to run: what a verdict judges stays on the last green.
 _Avoid_: last green (that one needs a green verdict), kept map (the map refresh writes that one too, so its results are not proven for its tree)
 
 **Skip base**:
