@@ -26,6 +26,7 @@ func (s staleness) size(from covcache.Cache) int {
 // proven map with the fewest stale units, if it has fewer (#1769, Q140). The
 // gate is open if the kept map's are more than 1 in 100 of its units. The
 // log says how many each map leaves; nothing if the kept map leaves none.
+// Without a kept map every unit is stale and no proven map is read.
 func refreshBase(c Config, root string, now covcache.Tree, staleOf func(covcache.Cache) staleness) (from covcache.Cache, stale staleness) {
 	from, _ = covcache.Nearest(root, now) // none yet: every unit is stale
 	stale = staleOf(from)
