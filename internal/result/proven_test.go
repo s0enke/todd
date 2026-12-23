@@ -159,7 +159,7 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 			}
 			defer func() { _ = os.RemoveAll(shadow) }()
 
-			_, _, _ = coverageRun(git.Adapter{}, l, conf, root, files, shadow, c.units)
+			_, _, _ = coverageRun(git.Adapter{}, l, conf, root, files, c.units)
 
 			c.want.Msg, c.want.LastGreen = "proven map", 100
 			if got := provenRows(t, conf.Metrics); !slices.Equal(got, []provenRow{c.want}) {
@@ -222,7 +222,7 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, shadow, c.units)
+			_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, c.units)
 
 			if !slices.EqualFunc(seen, c.units, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {
 				t.Errorf("asked for %v, want %v", seen, c.units)
@@ -236,8 +236,8 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 }
 
 // Without a map of the last green nothing says how wide the run was: the
-// gate is closed. A proven map that cannot be written, or whose tree cannot
-// be read, is not saved, and the log says which.
+// gate is closed. A proven map that cannot be written is not saved, and the
+// log says so.
 func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -266,7 +266,7 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 			defer func() { _ = os.RemoveAll(shadow) }()
 			c.setup(t, l, root, shadow)
 
-			ran, timedOut, problem := coverageRun(git.Adapter{}, l, conf, root, files, shadow, nil)
+			ran, timedOut, problem := coverageRun(git.Adapter{}, l, conf, root, files, nil)
 
 			if len(ran) != 1 || timedOut || problem != "" {
 				t.Errorf("ran %v, timed out %v, problem %q; want the run's one unit", ran, timedOut, problem)
@@ -291,7 +291,7 @@ func TestCoverageRunCannotCopy(t *testing.T) {
 		t.Fatal("a missing project was copied")
 	}
 
-	ran, timedOut, problem := coverageRun(git.Adapter{}, wideRun{cov: "pass test_add\n"}, config(), root, nil, "", nil)
+	ran, timedOut, problem := coverageRun(git.Adapter{}, wideRun{cov: "pass test_add\n"}, config(), root, nil, nil)
 
 	if len(ran) != 0 || timedOut || problem != want {
 		t.Errorf("ran %v, timed out %v, problem %q; want %q", ran, timedOut, problem, want)
@@ -321,7 +321,7 @@ func TestProvenMapIsOfTheRunsCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, shadow, nil)
+	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, nil)
 
 	proven := provenIn(root)
 	if len(proven) != 1 || proven[0].Tree.Files["calc.toy"] != covcache.FileHash([]byte(toySwap)) {
@@ -346,7 +346,7 @@ func TestCoverageRunOfWholePackagesNoneRan(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 
-	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, shadow, []lang.Unit{{Package: "."}})
+	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, []lang.Unit{{Package: "."}})
 
 	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 99, LastGreen: 100, Why: "unrun"}}
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
@@ -382,7 +382,7 @@ func TestCoverageRunTakesTheLastGreenFromBeforeIt(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 
-	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, shadow, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_1"}})
+	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_1"}})
 
 	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 2, LastGreen: 100, Ran: 2, Saved: true}}
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
@@ -416,7 +416,7 @@ func TestProvenMapHasNoKeptResults(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, shadow, []lang.Unit{add})
+	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, []lang.Unit{add})
 
 	proven := provenIn(root)
 	if len(proven) != 1 {
@@ -453,7 +453,7 @@ func TestProvenMapHoldsTheRunsTree(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 
-	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, files, shadow, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_tab"}, {Package: "other"}})
+	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, files, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_tab"}, {Package: "other"}})
 
 	proven := provenIn(root)
 	if len(proven) != 1 {

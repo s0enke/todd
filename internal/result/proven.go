@@ -13,12 +13,12 @@ import (
 )
 
 // coverageRun is the coverage run of a production edit's affected units
-// (every unit if nil), in root with files set, as shadow has them. A wide
-// and complete run leaves a proven map of its tree, whatever its results
+// (every unit if nil), in a copy of root with files set. A wide and
+// complete run leaves a proven map of that copy's tree, whatever its results
 // (#1767, Q140); the log says whether, or why not. It is wide, its gate
 // open, if the units are more than 1 in 100 of those of the last green's
 // map.
-func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
+func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
 	from, known := base.Map(root)                                              // before the run: a check of another session may move it meanwhile
 	own, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...) // no test ran in it yet
 	if problem != "" {
