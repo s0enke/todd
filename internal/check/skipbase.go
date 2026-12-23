@@ -51,7 +51,7 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	m, _ := base.Map(root)                                             // none: a changed test's package is unknown
+	m, _ := base.Map(l, c, root)                                       // none: a changed test's package is unknown
 	changed := result.CodeChangedUnits(vcs, l, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
 	own := func(u lang.UnitID) bool {                                  // a changed test's own unit; any package's when its package is unknown (#1207)
 		return slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })

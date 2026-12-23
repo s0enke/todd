@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -18,7 +19,7 @@ func TestLastGreenMappedLeavesOutACodeFileNewSince(t *testing.T) {
 
 	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat new.toy || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(root)
+	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, no new.toy", problem, m.Deps)
 	}

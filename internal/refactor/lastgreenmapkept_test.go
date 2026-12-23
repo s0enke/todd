@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The last green's map moves through a production file's deletion
@@ -37,7 +38,7 @@ func TestLastGreenMapDropsADeletedLine(t *testing.T) {
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	cov, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, since)
+	cov, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
 
 	want := []lang.Unit{
 		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

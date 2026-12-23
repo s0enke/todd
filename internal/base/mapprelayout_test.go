@@ -6,6 +6,8 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // laidOutMap is a map whose tree has calc.go with the functions funcs,
@@ -28,6 +30,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 		last, head *covcache.Cache
 		want       *covcache.Cache
 	}{
+		"no map":                                     {},
 		"the last green's, before Layout":            {last: ptr(laidOutMap("TestLast", old))},
 		"the last green's, with Layout":              {last: ptr(laidOutMap("TestLast", laid)), want: ptr(laidOutMap("TestLast", laid))},
 		"the last green's, one function without":     {last: ptr(laidOutMap("TestLast", partly))},
@@ -36,6 +39,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 		"the last green's before Layout, HEAD's not": {last: ptr(laidOutMap("TestLast", old)), head: ptr(laidOutMap("TestHead", laid)), want: ptr(laidOutMap("TestHead", laid))},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			if tc.last != nil {
@@ -48,7 +52,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got, ok := Map(root)
+			got, ok := Map(toy.Toy{}, runner.Config{}, root)
 			if ok != (tc.want != nil) || ok && !reflect.DeepEqual(got, *tc.want) {
 				t.Errorf("got %v (%v), want %v", got, ok, tc.want)
 			}

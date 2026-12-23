@@ -103,7 +103,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	// the map then leaves, less those that pass plainly at the base (#1514);
 	// a problem there is the check's problem.
 	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
-		m, _ := base.Map(root) // none: every failure counts
+		m, _ := base.Map(l, c, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, edit), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var stdout []byte
@@ -283,7 +283,7 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 // empty for none, nil for all: no map, shadow unreadable, or no usable map
 // or package list.
 func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
-	if cached, ok := base.Map(root); ok {
+	if cached, ok := base.Map(l, c, root); ok {
 		return affectedBy(vcs, l, c, root, shadow)(cached)
 	}
 	return nil
@@ -345,7 +345,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := base.Map(root)                  // none: StaleThrough says all
+	head, _ := base.Map(l, c, root)            // none: StaleThrough says all
 	now, _ := mapTree(vcs, l, c, root, shadow) // ShadowWith just read each file of it
 	// an unseen file through standing lines (#920)
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))

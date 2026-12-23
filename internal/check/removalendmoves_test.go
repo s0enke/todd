@@ -29,7 +29,7 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 	if err := base.Save(root, last); err != nil {
 		t.Fatal(err)
 	}
-	c := runner.LoadConfig()
+	c := runner.WithRoot(runner.LoadConfig(), root)
 	removed := "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\n"
 	if v := Check(git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
 		t.Fatalf("deletion: got %+v, want allow removal", v)
@@ -41,7 +41,7 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 	v := checkTest(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
 
 	r, _ := base.Load(root)
-	m, _ := base.Map(root)
+	m, _ := base.Map(toy.Toy{}, c, root)
 	sum := sha256.Sum256([]byte(removed))
 	h := hex.EncodeToString(sum[:])
 	if v.Verdict != "allow" || r.Files["fee.toy"] != h || m.Tree.Files["fee.toy"] != h {

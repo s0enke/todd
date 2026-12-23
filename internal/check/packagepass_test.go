@@ -47,13 +47,16 @@ func TestTransitionTakesAStoredPackagePass(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"other_test.toy": "test_other() {\n\t:\n}\n"})
-	if err := covcache.Write(root, "last-green-map.json", covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_other"}}}}); err != nil {
-		t.Fatal(err)
-	}
 	ran := filepath.Join(t.TempDir(), "ran")
 	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: passing{pass: true, ran: ran}, Root: root}
+	if err := covcache.Write(root, "last-green-map.json", covcache.Cache{
+		Tree: covcache.Tree{Environment: runner.MapEnvironment(passing{ran: ran}, c, root)},
+		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_other"}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, problem := runner.UnitsResult(git.Adapter{}, passing{pass: true, ran: ran}, c, root, nil, []lang.Unit{{Package: ".", Test: "test_other"}}); problem != "" {
 		t.Fatal(problem)
 	}

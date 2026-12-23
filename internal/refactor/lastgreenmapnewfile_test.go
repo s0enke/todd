@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A green test edit that adds a test file moves the record and not the map
@@ -40,7 +41,7 @@ func TestLastGreenMapLacksATestOfANewFile(t *testing.T) {
 	since := base.Of(git.Adapter{}, toy.Toy{}, root) // the last green has more_test.toy
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, since)
+	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
 
 	if want := "todd has no map of the last green's test_more to judge it against (#1315)"; problem != want {
 		t.Errorf("problem = %q, want %q", problem, want)

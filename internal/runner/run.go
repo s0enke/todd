@@ -32,6 +32,9 @@ type Config struct {
 	Bad error
 	// Outcomes is the check's outcome cache; nil outside one.
 	Outcomes *OutcomeCache
+	// Checkpoint keeps a checkpoint's toolchain fingerprint for
+	// MapEnvironment (#1833); it stores no outcomes. Nil outside one.
+	Checkpoint *OutcomeCache
 	// Listings are the check's dependency listings (List, #1834); nil
 	// outside one.
 	Listings *Listings
@@ -208,13 +211,10 @@ func (oc *OutcomeCache) Toolchain(c Config) string {
 
 // MapEnvironment is what a coverage map of root is built in: the outcome
 // key's toolchain fingerprint (#967), exec prefix and env (#1786). The
-// fingerprint is the check's, else (a checkpoint) its own, so both agree
-// on the maps they share.
+// fingerprint is the check's, else the checkpoint's, else its own, so all
+// agree on the maps they share.
 func MapEnvironment(l lang.Language, c Config, root string) string {
-	oc := c.Outcomes
-	if oc == nil {
-		oc = &OutcomeCache{Lang: l, Root: root}
-	}
+	oc := cmp.Or(c.Outcomes, c.Checkpoint, &OutcomeCache{Lang: l, Root: root})
 	r := oc.run(c)
 	r.Fingerprint = oc.Toolchain(c)
 	return r.Environment()

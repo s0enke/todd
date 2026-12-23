@@ -78,13 +78,13 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 				{Package: "p", Test: "test_p", Elapsed: 2 * time.Millisecond},
 				{Package: "q", Test: "test_q", Elapsed: time.Millisecond},
 			}}
-			if err := covcache.Write(root, "last-green-map.json", covcache.Cache{Map: m}); err != nil {
-				t.Fatal(err)
-			}
 			k := firstPassing{pass: tc.pass, ran: filepath.Join(t.TempDir(), "ran")}
 			c := runner.LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
+			if err := covcache.Write(root, "last-green-map.json", covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(k, c, root)}, Map: m}); err != nil {
+				t.Fatal(err)
+			}
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 			if tc.late {
 				c.Until = time.Now().Add(-time.Second)

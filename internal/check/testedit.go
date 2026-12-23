@@ -60,7 +60,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	})
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
 		since := base.For(vcs, l, root, c)
-		if cov, p := refactor.LastGreenMap(vcs, l, root, since); p == "" {
+		if cov, p := refactor.LastGreenMap(vcs, l, c, root, since); p == "" {
 			return base.RemovalEndedRun(vcs, l, c, root, file, content, v, cov, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 		}
 	}
@@ -100,7 +100,7 @@ func upstreamMoved(vcs vcs.VCS, c runner.Config, root string, r base.Record) []s
 // which. With no removal since then it is no step of one (#1753).
 func endsRemoval(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
 	since := base.For(vcs, l, root, c) // the last green (Q86), else T0 (#560)
-	ran, removal := removedSince(l, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
+	ran, removal := ranRemovedSince(l, c, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 	if !removal {
 		return false
 	}
@@ -112,15 +112,15 @@ func endsRemoval(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, cont
 	return removalTests(l, broken, old, []byte(content))
 }
 
-// removedSince is ranRemoved for the production files now (path ->
+// ranRemovedSince is ranRemoved for the production files now (path ->
 // content) changed since the last green since: the units that ran a line
 // the removal since then deleted, if all of it deletes (#1003).
-func removedSince(l lang.Language, root string, since cycle.Base, now map[string]string) (map[lang.UnitID]bool, bool) {
+func ranRemovedSince(l lang.Language, c runner.Config, root string, since cycle.Base, now map[string]string) (map[lang.UnitID]bool, bool) {
 	was := map[string]string{}
 	for f := range now {
 		b, _ := since.File(root, f) // a new file: none
 		was[f] = string(b)
 	}
-	m, _ := base.Map(root)
+	m, _ := base.Map(l, c, root)
 	return ranRemoved(l, m, was, now)
 }

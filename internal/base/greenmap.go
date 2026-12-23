@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -36,11 +37,15 @@ type GreenMap struct {
 	since cycle.Base
 }
 
-// MapAgainst is root's map of the last green, to check against since.
-func MapAgainst(l lang.Language, root string, since cycle.Base) GreenMap {
-	m, ok := Map(root)
+// MapAgainst is root's map of the last green for a check with c (Map),
+// to check against since.
+func MapAgainst(l lang.Language, c runner.Config, root string, since cycle.Base) GreenMap {
+	m, ok := Map(l, c, root)
 	return GreenMap{Cache: m, held: ok, l: l, root: root, since: since}
 }
+
+// Held says whether there is a map.
+func (g GreenMap) Held() bool { return g.held }
 
 // Stale is the first production file, by name, the map ran at another
 // version than the last green's; "" with none. A test file may differ, as a

@@ -32,7 +32,7 @@ func TestLastGreenMappedLeavesOutADirectory(t *testing.T) {
 
 	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat zz.toy || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(root)
+	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, no zz.toy", problem, m.Deps)
 	}

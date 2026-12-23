@@ -48,6 +48,9 @@ type State struct {
 	// another version of it, so whether the edit only deletes could not be
 	// told (#1297).
 	RemovalStale string
+	// RemovalUnmapped: there is no last green's map of the check's
+	// environment, so whether the edit only deletes could not be told (#1833).
+	RemovalUnmapped bool
 	// ChangedSinceLastGreen: the files that differ from the last green's
 	// record, by this cycle or by git (a merge, a checkout), so a deny that
 	// reads the last green can name them (#1246, #1247).
@@ -151,6 +154,9 @@ func removalHint(after State) string {
 	if !after.Deletion {
 		if after.RemovalJudged {
 			return ". Removing a feature? Make this edit only delete, then delete the tests that go red."
+		}
+		if after.RemovalUnmapped {
+			return ". Not judged as a removal: todd has no map of the last green in this environment. Removing a feature? Make a green edit that changes production code, more than its comments (it maps the tree), then make this edit again (#1833)."
 		}
 		if after.RemovalStale != "" {
 			return ". Not judged as a removal: " + after.RemovalStale + " differs from the last green (changed since by a commit, a checkout or another branch)."

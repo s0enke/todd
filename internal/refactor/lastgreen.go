@@ -42,7 +42,7 @@ type lastGreenRun interface {
 // the code the deleted tests ran.
 func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
 	since := base.For(vcs, l, root, c)
-	cov, problem := LastGreenMap(vcs, l, root, since)
+	cov, problem := LastGreenMap(vcs, l, c, root, since)
 	if problem != "" {
 		return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, file, since))
 	}
@@ -263,7 +263,7 @@ func confirmedAtLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root 
 // (of) detect it there.
 func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool, passing func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string), run func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
 	since := base.For(vcs, l, root, c)
-	m, _ := base.Map(root) // LastGreenMap had it
+	m, _ := base.Map(l, c, root) // the caller read it in this check: LastGreenMap or MapAgainst
 	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved, from []lang.Mutant
@@ -415,9 +415,10 @@ func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, 
 	return mutation.PassOneMappedBy(r.vcs, targets, l, r.s, c, root, after, keep)
 }
 
-// LastGreenMap is the last green's map moved to the tree as it is (#1026),
-// through each production file changed since, which must only delete, or
-// why it can't (base.GreenMap.Moved, #1331).
-func LastGreenMap(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) (lang.CoverageMap, string) {
-	return base.MapAgainst(l, root, since).Moved(vcs)
+// LastGreenMap is the last green's map for a check with c (base.Map),
+// moved to the tree as it is (#1026), through each production file changed
+// since, which must only delete, or why it can't (base.GreenMap.Moved,
+// #1331).
+func LastGreenMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string, since cycle.Base) (lang.CoverageMap, string) {
+	return base.MapAgainst(l, c, root, since).Moved(vcs)
 }

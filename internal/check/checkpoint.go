@@ -31,6 +31,7 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	c = runner.WithRoot(c, root)
 	c.Base = "HEAD" // until #280
 	c.Listings = &runner.Listings{}
+	c.Checkpoint = &runner.OutcomeCache{Lang: l, Root: root}
 	l = parsing.Wrap(l, root, func(stdin []byte, argv []string) ([]byte, error) {
 		c := c
 		c.Stdin = stdin

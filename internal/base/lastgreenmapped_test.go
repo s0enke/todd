@@ -45,7 +45,7 @@ func TestLastGreenMappedMapsTheLastGreensTree(t *testing.T) {
 	if problem != "" {
 		t.Fatalf("problem %q, want none", problem)
 	}
-	m, _ := Map(root)
+	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if want, _ := (toy.Toy{}).Tests([]byte(green)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("map's tests %v, want the last green's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
 	}
@@ -71,7 +71,7 @@ func TestLastGreenMappedReturnsTheRunsProblem(t *testing.T) {
 	if problem == "" {
 		t.Error("no problem, want the run's")
 	}
-	if m, ok := Map(root); ok {
+	if m, ok := Map(toy.Toy{}, runner.LoadConfig(), root); ok {
 		t.Errorf("map %+v, want none", m)
 	}
 }

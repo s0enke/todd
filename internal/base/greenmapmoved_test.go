@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 const (
@@ -177,11 +178,11 @@ func TestGreenMapMovedWithoutMapOrKeeper(t *testing.T) {
 	const want = "todd has no map of the last green that it can move through this removal"
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	if _, problem := MapAgainst(toy.Toy{}, t.TempDir(), Record{}).Moved(git.Adapter{}); problem != want {
+	if _, problem := MapAgainst(toy.Toy{}, runner.Config{}, t.TempDir(), Record{}).Moved(git.Adapter{}); problem != want {
 		t.Errorf("no map: problem = %q, want %q", problem, want)
 	}
 	g := greenMapOf(t, nil, nil, nil)
-	if _, problem := MapAgainst(keepless{toy.Toy{}}, g.root, Record{}).Moved(git.Adapter{}); problem != want {
+	if _, problem := MapAgainst(keepless{toy.Toy{}}, runner.Config{}, g.root, Record{}).Moved(git.Adapter{}); problem != want {
 		t.Errorf("no keeper: problem = %q, want %q", problem, want)
 	}
 }
