@@ -196,11 +196,16 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	now, problem := runner.UnitsMap(vcs, l, c, root, map[string]string{file: content})
 	chosen := selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem}), vcs: vcs}
 	// A production edit (#1579): only the test files changed since.
+	judged := editsSince(vcs, l, root, file, old, content, since, cov)
+	edited := map[string]string{file: content}
+	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
-	if l.Classify(file) == lang.Test {
-		v = lostSince(vcs, l, chosen, c, root, file, old, content, cov, was, confirm)
+	for _, e := range judged {
+		if v = lostSinceOf(vcs, l, run, c, root, edited, e.pkg, e.tests, cov, was, confirm); v.Verdict != "allow" {
+			return v
+		}
 	}
-	return otherTestsSince(vcs, l, chosen, c, root, file, content, since, cov, was, v, confirm)
+	return v
 }
 
 // spanningMutantReason is the todd-error for a mutant of a kept line that
@@ -222,8 +227,8 @@ func addChangedTests(since cycle.Base, vcs vcs.VCS, root string, edits map[strin
 // ChangedTestsSince judges an edit of file to content, before its green
 // verdict moves the last green (#1579): each test file changed since then,
 // also by a step todd did not see, is judged from its content there to
-// disk, on the tree with the edit, as otherTestsSince does. For a test
-// edit, file is judged from its content there to content (lostSince). One
+// disk, on the tree with the edit (editsSince, sharedRun). For a test
+// edit, file is judged from its content there to content. One
 // new since has nothing that was green. None changed: no run. A judging
 // logs one "changed tests since" line, unless the map run has a problem.
 func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {

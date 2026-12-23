@@ -73,6 +73,37 @@ func otherTestsSince(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runne
 	if v.Verdict != "allow" {
 		return v
 	}
+	for _, e := range otherEditsSince(vcs, l, root, file, since, cov) {
+		if w := lostSinceOf(vcs, l, mutator, c, root, map[string]string{file: content}, e.pkg, e.tests, cov, was, confirm); w.Verdict != "allow" {
+			return w
+		}
+	}
+	return v
+}
+
+// editedTests are the tests of package pkg that the change of one test file
+// touches (nil: all of pkg's; empty: none, #1158).
+type editedTests struct {
+	pkg   string
+	tests []string
+}
+
+// editsSince are the edited tests of the edit of file from old, its content
+// at the last green, to content if file is a test file, then those of the
+// other test files changed since (otherEditsSince).
+func editsSince(vcs vcs.VCS, l lang.Language, root, file string, old []byte, content string, since cycle.Base, cov lang.CoverageMap) []editedTests {
+	var edits []editedTests
+	if l.Classify(file) == lang.Test {
+		pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
+		edits = append(edits, editedTests{pkg: pkg, tests: tests})
+	}
+	return append(edits, otherEditsSince(vcs, l, root, file, since, cov)...)
+}
+
+// otherEditsSince are the edited tests of each test file other than file
+// changed since the last green, from it to disk, in the files' order.
+func otherEditsSince(vcs vcs.VCS, l lang.Language, root, file string, since cycle.Base, cov lang.CoverageMap) []editedTests {
+	var edits []editedTests
 	for _, f := range since.ChangedBy(vcs, root) {
 		if f == filepath.ToSlash(file) || l.Classify(f) != lang.Test {
 			continue
@@ -87,11 +118,9 @@ func otherTestsSince(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runne
 			named, _ := l.Tests(old)
 			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
 		}
-		if w := lostSinceOf(vcs, l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm); w.Verdict != "allow" {
-			return w
-		}
+		edits = append(edits, editedTests{pkg: pkg, tests: tests})
 	}
-	return v
+	return edits
 }
 
 // lostSince judges the edit of file from old to content by cov, a map of
