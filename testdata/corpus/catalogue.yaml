@@ -260,11 +260,11 @@ helper/remove-helper-file-and-test:
     - {kind: bash, does: remove a helper file and its test file, expect: allow, cause: refactor, after: green, pending: "#1676"} # with the tree check's listing: deny test-passes; the files are judged one at a time (#1676)
 
 helper/remove-test-then-helper:
-  intent: the way out of #1676 for a removal, in two Bash calls, the test file first and then the helper file it called; the first kept call moves the last green (#1565), so the second starts green (#1684)
+  intent: a removal in two Bash calls, the test file first and then the helper file it called; the first kept call moves the last green (#1565), so the second should start green (#1684)
   languages: [toy]
   steps:
     - {kind: bash, does: remove the helper's test file, expect: allow, cause: refactor, after: green}
-    - {kind: bash, does: remove the helper file, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: remove the helper file, expect: allow, cause: refactor, after: green, pending: "#1832"} # put back: git's index still lists the test file, so the tree counts as not green (#1832)
 
 helper/marker-added-with-code:
   intent: one edit marks a dir that was production at the last green as a testing helper and adds code no test runs; a file is test code only if the last green marks its dir too, so the edit meets the production gate (Q104, #1684)

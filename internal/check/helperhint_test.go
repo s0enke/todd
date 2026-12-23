@@ -62,7 +62,7 @@ func TestTestPassesOfAHelperEditNamesTheWayOut(t *testing.T) {
 
 			got := Check(git.Adapter{}, toy.Toy{}, conf, root, tc.file, tc.content)
 
-			hint := ". A testing helper is test code (Q104), so no red test earns its change: take the red test back, change the helper while the tests are green, then add the test again (#1684)"
+			hint := ". A testing helper is test code (Q104), so no red test earns its change: take the red test back, and any production code no test runs with it, change the helper while the tests are green, then add the test again (#1684)"
 			if tc.hint && !strings.HasPrefix(got.Reason, "test passes without new code") {
 				t.Errorf("reason %q lost what the check found", got.Reason)
 			}
