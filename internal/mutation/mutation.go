@@ -600,7 +600,7 @@ func helperArgv(mutator lang.Language, po lang.PassOner, cov lang.CoverageMap, p
 // report as it read before the reruns alone, given beside a problem of
 // those reruns or of resolving (#1605); nil beside any other problem.
 func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b, own []byte, problem string) {
-	por, problem := helperRunOf(vcs, l, c, root, pkg, files, nil, listingBytes, pl)
+	por, problem := helperRunOf(vcs, l, c, root, pkg, files, listingBytes, pl)
 	if problem != "" {
 		return nil, nil, nil, problem
 	}
@@ -626,7 +626,7 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 
 // helperRunOf is the pass-one helper's run of pl, with listingBytes the
 // listing of the mutants it runs (#1090, #1102).
-func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, files map[string]string, pre, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
+func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, files map[string]string, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
 	por := lang.PassOneRun{Listing: listingBytes, Checked: pl.unmutated.checked, Limit: pl.unmutated.limit}
 	if c.Slots != nil { // other packages run beside it: todd reruns its timeouts alone (#1427)
 		por.Reruns = "defer"
