@@ -18,8 +18,10 @@ import (
 //   - Moved lets a test pass that is new since the map in a test file the
 //     map has: it has no unit in the map (Q111, #1846). Lacks gives it.
 //   - Moved does not see that a test changed since the map if the map has
-//     only units of its data sets (TestX/case): it looks for a unit of the
-//     test's own name (#1848). Lacks gives it.
+//     only units of its data sets (TestX/case), as of every Go test with
+//     subtests: it looks for a unit of the test's own name. The judgement
+//     then reads the older map's units of that test, and can allow a lost
+//     kill (Q111, #1848). Lacks gives it.
 //   - Against a base that is no record (cycle.Rev), Moved finds no test
 //     file new since the map: such a base does not list its files.
 //   - Before the first last green, the map is HEAD's and the base T0
