@@ -11,10 +11,10 @@ type mapPrinted struct{ toy.Toy }
 
 func (mapPrinted) Fingerprint() []string { return []string{"echo", "toolchain"} }
 
-// A coverage map's toolchain is the check's, and without a check's outcome
-// cache (a checkpoint) its own fingerprint's: both build maps into one
-// cache dir, so they agree (#967).
-func TestMapToolchain(t *testing.T) {
+// A coverage map's environment has the check's toolchain, and without a
+// check's outcome cache (a checkpoint) its own fingerprint's: both build
+// maps into one cache dir, so they agree (#967).
+func TestMapEnvironment(t *testing.T) {
 	root := t.TempDir()
 	c := LoadConfig()
 	check := c
