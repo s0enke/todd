@@ -11,9 +11,11 @@ import (
 )
 
 // coverageRun is chosenRun of units a test names, against the last green's
-// map: choose's own choice names the units the map says.
+// map: choose's own choice names the units the map says. c is config() or
+// differs from it only outside the environment; its clock is for the run,
+// so the map's fingerprint takes config()'s.
 func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
-	from, known := base.Map(root)                                              // before the run: a check of another session may move it meanwhile
+	from, known := base.Map(l, config(), root)                                 // before the run: a check of another session may move it meanwhile
 	own, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...) // no test ran in it yet
 	if problem != "" {
 		return nil, false, problem

@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Before the first last green the map is HEAD's and the base T0 (#560): a
@@ -30,7 +31,7 @@ func TestLastGreenMapOfAnotherVersionThanT0(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# moved\n"+toyCalc)
 
-	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
+	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
 
 	if want := "the last green's map is of another version of calc.toy"; problem != want {
 		t.Errorf("problem = %q, want %q", problem, want)

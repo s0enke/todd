@@ -17,6 +17,10 @@ func removal(l lang.Language, m covcache.Cache, file string, old, new []byte, af
 	if !ok {
 		return after
 	}
+	if len(m.Tree.Files) == 0 { // no map: a mapped tree has files (#1833)
+		after.RemovalUnmapped = true
+		return after
+	}
 	if !m.Tree.Holds(file, old) { // the deny says so (#1297)
 		after.RemovalStale = file
 		return after

@@ -114,7 +114,7 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
-	m := base.MapAgainst(l, root, since)
+	m := base.MapAgainst(l, c, root, since)
 	if _, ok := base.Load(root); ok { // before the first last green: HEAD's map against T0, not checked here
 		if f := m.Stale(); f != "" {
 			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)"+mapWayOut(vcs, l, root, file, since))
@@ -124,7 +124,12 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
 	addChangedTests(since, vcs, root, edits, l)
 	for _, f := range slices.Sorted(maps.Keys(edits)) {
-		was, _ := since.File(root, f)
+		was, err := since.File(root, f)
+		if !m.Held() && err == nil && l.Classify(f) == lang.Test { // which tests its helpers reach is unknown (#1833)
+			if adds, err := testedit.OnlyAdds(l, was, edits[f]); !adds || err != nil {
+				return judge.Denied("todd-error", "todd has no map of the last green to judge "+f+" against, changed since then (#1833)"+mapWayOut(vcs, l, root, file, since))
+			}
+		}
 		named, _ := l.Tests(was)
 		is, _ := l.Tests(edits[f])
 		for _, name := range m.Lacks(f) {
@@ -241,9 +246,10 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	start := time.Now()
 	// A green test edit moves the record and leaves the map behind
 	// (base.TestEdited): a test of the last green the map lacks is mapped
-	// there first (roborev 1810).
-	m := base.MapAgainst(l, root, since)
-	behind := slices.ContainsFunc(tests, func(f string) bool { return len(m.Lacks(f)) > 0 })
+	// there first (roborev 1810). With no map of the check's environment, the
+	// last green is mapped there: a file of helpers has no test to lack (#1833).
+	m := base.MapAgainst(l, c, root, since)
+	behind := !m.Held() || slices.ContainsFunc(tests, func(f string) bool { return len(m.Lacks(f)) > 0 })
 	var mapMs int64
 	if behind {
 		mapped := time.Now()

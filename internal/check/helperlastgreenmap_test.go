@@ -38,7 +38,7 @@ func TestAmberToGreenAfterAGreenHelperEditIsJudged(t *testing.T) {
 	edited := strings.Replace(helper, "echo 5", "echo $((2 + 3))", 1)
 	step("fake/fake.toy", edited, "refactor")
 	r, _ := base.Load(root)
-	if m, ok := base.Map(root); !ok || r.Files["fake/fake.toy"] == m.Tree.Files["fake/fake.toy"] {
+	if m, ok := base.Map(toy.Toy{}, runner.WithRoot(runner.LoadConfig(), root), root); !ok || r.Files["fake/fake.toy"] == m.Tree.Files["fake/fake.toy"] {
 		t.Fatal("the last green's map is of the edited helper: the test shows nothing")
 	}
 

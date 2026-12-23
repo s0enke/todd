@@ -122,7 +122,7 @@ func TestMap(t *testing.T) {
 				}
 			}
 
-			got, ok := Map(root)
+			got, ok := Map(toy.Toy{}, runner.Config{}, root)
 
 			if ok != tc.ok || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got %v, %v; want %v, %v", got, ok, tc.want, tc.ok)

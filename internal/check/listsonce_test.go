@@ -118,7 +118,7 @@ func TestEditCheckListsTheJudgedTreeOnce(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)
 			}
 
-			if m, ok := base.Map(root); !ok || m.Deps == nil || len(m.TestPackages) != 1 {
+			if m, ok := base.Map(toy.Toy{}, runner.WithRoot(runner.LoadConfig(), root), root); !ok || m.Deps == nil || len(m.TestPackages) != 1 {
 				t.Errorf("map %v with deps %v and test packages %q, want the helper's", ok, m.Deps, m.TestPackages)
 			}
 			if n := l.listed(tc.judged...); n != 1 {

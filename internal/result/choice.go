@@ -32,7 +32,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 		return choice{}, problem
 	}
 	ch.dir = dir
-	from, known := base.Map(root)
+	from, known := base.Map(l, c, root)
 	ch.from = from
 	ch.lastGreen = len(from.Map.Units)
 	affected := affectedBy(vcs, l, c, root, dir)

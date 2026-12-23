@@ -224,6 +224,7 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 		return
 	}
 	defer done()
+	c.Checkpoint = nil // it keeps root's toolchain fingerprint; the copy has its own (#1833)
 	_, _ = result.HeadMap(vcs, l, c, base)
 	if head, ok := covcache.LoadHead(base); ok {
 		_ = covcache.SaveHead(root, head)

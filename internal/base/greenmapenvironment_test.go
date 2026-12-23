@@ -1,0 +1,40 @@
+package base
+
+import (
+	"testing"
+
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// A map built in another environment than the check's is not held against
+// the last green, and nothing moves through a removal (#1833).
+func TestMapAgainstInEnvironment(t *testing.T) {
+	for name, tc := range map[string]struct {
+		built   string // the version of the toolchain that built the map
+		held    bool
+		problem string
+	}{
+		"the same": {"1", true, ""},
+		"another":  {"2", false, "todd has no map of the last green that it can move through this removal"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			root := t.TempDir()
+			c := runner.LoadConfig()
+			m := covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)}}
+			if err := covcache.Write(root, mapFile, m); err != nil {
+				t.Fatal(err)
+			}
+
+			g := MapAgainst(toolchained{Toy: toy.Toy{}, version: "1"}, c, root, Record{})
+
+			if _, problem := g.Moved(git.Adapter{}); g.Held() != tc.held || problem != tc.problem {
+				t.Errorf("held %v, problem %q; want %v, %q", g.Held(), problem, tc.held, tc.problem)
+			}
+		})
+	}
+}

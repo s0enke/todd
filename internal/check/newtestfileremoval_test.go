@@ -36,6 +36,7 @@ func TestGreenProductionEditClearsTheDenyOfANewTestFile(t *testing.T) {
 		t.Fatal(problem)
 	}
 	head, _ := covcache.Load(root)
+	head.Tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.WithRoot(c, root), root) // the checks'
 	if err := covcache.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}

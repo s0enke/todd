@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // greenMapOf is a map of the files mapped, with these units, against the
@@ -33,7 +34,7 @@ func greenMapOf(t *testing.T, green, mapped map[string]string, units []lang.Unit
 		t.Fatal(err)
 	}
 	record, _ := Next(toy.Toy{}, Record{}, green, Step{})
-	return MapAgainst(toy.Toy{}, root, record)
+	return MapAgainst(toy.Toy{}, runner.Config{}, root, record)
 }
 
 // The map is of another version than its record if a production file it ran

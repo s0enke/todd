@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // An edit that only adds an import to a Go test file that was not at the
@@ -39,7 +40,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"calc.go": hash(calc), "calc_test.go": hash(test)}},
+		Tree: covcache.Tree{Files: map[string]string{"calc.go": hash(calc), "calc_test.go": hash(test)}, Environment: runner.MapEnvironment(golang.Go{}, headConfig(), root)},
 		Map: lang.CoverageMap{Packages: map[string]string{"calc": "."}, Units: []lang.Unit{
 			{Package: "calc", Test: "TestDouble", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
 		}},

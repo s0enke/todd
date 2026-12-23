@@ -75,7 +75,7 @@ func TestJudgeBashOfTwoFilesKeptMapsTheTree(t *testing.T) {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, allow refactor, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
 	}
 	r, _ := base.Load(s.Root)
-	m, ok := base.Map(s.Root)
+	m, ok := base.Map(toy.Toy{}, runner.WithRoot(runner.LoadConfig(), s.Root), s.Root)
 	for _, f := range []string{"calc.toy", "sub.toy"} {
 		if !ok || m.Tree.Files[f] != r.Files[f] {
 			t.Errorf("the map's %s is %q, want the record's %q (map found: %v)", f, m.Tree.Files[f], r.Files[f], ok)
