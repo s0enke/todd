@@ -81,12 +81,6 @@ func (c Exec) RunLimited(dir string, limit time.Duration, argv []string) (Ran, e
 	return ran, err
 }
 
-// RunWithinStderr is RunLimited without telling the limits apart.
-func (c Exec) RunWithinStderr(dir string, limit time.Duration, argv []string) (stdout []byte, stderr string, exit int, timedOut bool, err error) {
-	ran, err := c.RunLimited(dir, limit, argv)
-	return ran.Stdout, ran.Stderr, ran.Exit, ran.TimedOut, err
-}
-
 // RunWithin runs argv behind the exec prefix from dir and returns its
 // stdout and exit code. timedOut: killed after limit.
 func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout []byte, exit int, timedOut bool, err error) {

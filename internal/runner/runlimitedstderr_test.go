@@ -7,7 +7,7 @@ import (
 
 // A command that fails after printing keeps its stdout and gives the tail
 // of its stderr too (#948): a tool's reason is in its stderr.
-func TestRunWithinStderrKeepsTheTail(t *testing.T) {
+func TestRunLimitedKeepsTheTail(t *testing.T) {
 	ran, err := Exec{}.RunLimited(t.TempDir(), time.Minute, []string{"sh", "-c", "echo out; printf 'a\\nb\\nc\\nd\\n' >&2; exit 1"})
 
 	if string(ran.Stdout) != "out\n" || ran.Stderr != "b | c | d" || ran.Exit != 1 || ran.TimedOut || err != nil {
