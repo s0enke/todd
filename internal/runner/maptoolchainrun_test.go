@@ -21,7 +21,7 @@ func TestCoverageRunToolchain(t *testing.T) {
 		name, saved string
 		runs        bool
 	}{
-		{"the same toolchain", "cover toolchain\n", false},
+		{"the same toolchain", MapToolchain(coverPrinted{}, LoadConfig(), t.TempDir()), false},
 		{"another toolchain", "old\n", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

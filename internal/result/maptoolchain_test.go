@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // resultPrinted is toy with a toolchain fingerprint.
@@ -31,7 +32,7 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head.Toolchain = "result toolchain\n"
+	head.Toolchain = runner.MapToolchain(l, config(), root)
 	if err := covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}}},
 		Packages: map[string]string{".": "."},
