@@ -164,6 +164,10 @@ type runner struct {
 	// split is the build and test ms of the mutants' runs so far.
 	progress func(line map[string]any)
 	split    func() (buildMs, testMs int64)
+	// used is the wall and CPU ms of the test runs of the mutant numbered n
+	// since it was last asked (#1499), for its progress line; nil: the line
+	// names no mutant.
+	used func(n int) (wallMs, cpuMs int64)
 	// verdict takes each mutant's final verdict as run has it (#1732):
 	// removed, killed or escaped, with its listing entry, so a run cut off
 	// midway keeps the verdicts it found; nil takes none.
@@ -358,28 +362,39 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		if removed[m.N] {
 			return "skipped"
 		}
-		if m.CPULimitMs != 0 && rr.reruns != "alone" { // runs beside it stretch its wall time (#1741)
-			m.LimitMs *= 4
-		}
 		if !buildFailed && switched[m.N] {
 			return withChild(m, func(m mutant, _ entry, pkg string) string { return rr.switched(m, pkg) })
 		}
 		return withChild(m, rr.mutant)
 	}
+	// ran is the progress line of event for m, which ran under its wall limit
+	// (#1499).
+	ran := func(event string, done int, m mutant) map[string]any {
+		buildMs, testMs := rr.split()
+		line := map[string]any{"event": event, "done": done, "buildMs": buildMs, "testMs": testMs}
+		if rr.used != nil {
+			line["mutant"], line["limitMs"] = m.ID, m.LimitMs
+			line["wallMs"], line["cpuMs"] = rr.used(m.N)
+		}
+		return line
+	}
 	verdicts := make([]string, len(plan))
 	var mu sync.Mutex
 	done := 0
 	parallel(len(plan), workers, func(i int) {
-		verdicts[i] = runMutant(plan[i])
+		m := plan[i]
+		if m.CPULimitMs != 0 && rr.reruns != "alone" { // runs beside it stretch its wall time (#1741)
+			m.LimitMs *= 4
+		}
+		verdicts[i] = runMutant(m)
 		mu.Lock()
 		defer mu.Unlock()
-		resolve(plan[i], verdicts[i])
+		resolve(m, verdicts[i])
 		if rr.progress == nil {
 			return
 		}
 		done++
-		buildMs, testMs := rr.split()
-		rr.progress(map[string]any{"event": "progress", "done": done, "buildMs": buildMs, "testMs": testMs})
+		rr.progress(ran("progress", done, m))
 	})
 	// A mutant that timed out in the queue reruns alone, in sequence, after the
 	// queue drains (#1092): one slow only under load passes now, one that hangs
@@ -405,8 +420,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		}
 		resolve(plan[i], verdicts[i])
 		if rr.progress != nil {
-			buildMs, testMs := rr.split()
-			rr.progress(map[string]any{"event": "rerun", "done": reruns, "buildMs": buildMs, "testMs": testMs})
+			rr.progress(ran("rerun", reruns, plan[i]))
 		}
 	}
 	rep := assemble(plan, byID, verdicts)
@@ -474,6 +488,14 @@ func runBin(dir string, limit time.Duration, env []string, bin string, args ...s
 // so does a ulimit that fails, as sh then kills itself before the binary
 // runs.
 func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+	o, _ := runBinUsed(dir, limit, cpu, env, bin, args...)
+	return o
+}
+
+// runBinUsed is runBinCPU with the run's CPU time (user + sys) as well
+// (#1499). It counts the binary and the children it reaped: a child that a
+// limit's kill ended, or that outlived the binary, is not in it.
+func runBinUsed(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) (o outcome, used time.Duration) {
 	var budget time.Duration
 	if cpu != 0 {
 		secs := cpuSeconds(cpu)
@@ -489,18 +511,19 @@ func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, a
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	if err := cmd.Run(); err != nil && cmd.ProcessState == nil {
-		return outcome{}
+		return
 	}
 	ps := cmd.ProcessState
 	ws := ps.Sys().(syscall.WaitStatus)
 	timedOut := ctx.Err() == context.DeadlineExceeded
+	used = ps.UserTime() + ps.SystemTime()
 	return outcome{
 		exited:     ps.Exited(),
 		code:       ps.ExitCode(),
 		signaled:   ws.Signaled(),
 		timedOut:   timedOut,
-		cpuLimited: cpu != 0 && ws.Signaled() && !timedOut && spent(ps.UserTime()+ps.SystemTime(), budget),
-	}
+		cpuLimited: cpu != 0 && ws.Signaled() && !timedOut && spent(used, budget),
+	}, used
 }
 
 // cpuOf runs bin in dir under the wall limit and reads its CPU time (user +
@@ -678,6 +701,22 @@ func realRunner(root string) runner {
 		defer mu.Unlock()
 		*ms += time.Since(start).Milliseconds()
 	}
+	// The wall and CPU time of each mutant's test runs since used was last
+	// asked for it (#1499); metered is runBinCPU that adds a run of m to them.
+	type times struct{ wall, cpu time.Duration }
+	runs := map[int]times{}
+	metered := func(m mutant) func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+		return func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+			start := time.Now()
+			o, used := runBinUsed(dir, limit, cpu, env, bin, args...)
+			wall := time.Since(start)
+			mu.Lock()
+			defer mu.Unlock()
+			sum := runs[m.N]
+			runs[m.N] = times{sum.wall + wall, sum.cpu + used}
+			return o
+		}
+	}
 	// The verdicts as run has them (#1732), afresh: no verdict of an earlier
 	// run. The helper holds the file open until it ends.
 	verdicts, _ := os.Create(filepath.Join(root, ".todd-passone", "verdicts.jsonl"))
@@ -704,7 +743,7 @@ func realRunner(root string) runner {
 				return "skipped"
 			}
 			start = time.Now()
-			v := patternRun(filepath.Join(root, pkg), out, nil, m, cpuRun(m, runBinCPU))
+			v := patternRun(filepath.Join(root, pkg), out, nil, m, cpuRun(m, metered(m)))
 			timed(&testMs, start)
 			return v
 		},
@@ -712,6 +751,13 @@ func realRunner(root string) runner {
 			mu.Lock()
 			defer mu.Unlock()
 			return buildMs, testMs
+		},
+		used: func(n int) (wallMs, cpuMs int64) {
+			mu.Lock()
+			defer mu.Unlock()
+			sum := runs[n]
+			delete(runs, n)
+			return sum.wall.Milliseconds(), sum.cpu.Milliseconds()
 		},
 		progress: func(line map[string]any) { logProgress(root, line) },
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
@@ -737,14 +783,14 @@ func realRunner(root string) runner {
 		child: func(m mutant, pkg string) string {
 			m.Runs = m.ChildRuns
 			start := time.Now()
-			v := switchedRun(filepath.Join(treeOf(root), pkg), treeOf(root)+".test", m, cpuRun(m, runBinCPU))
+			v := switchedRun(filepath.Join(treeOf(root), pkg), treeOf(root)+".test", m, cpuRun(m, metered(m)))
 			timed(&testMs, start)
 			return v
 		},
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
 			start := time.Now()
-			v := switchedRun(filepath.Join(root, pkg), bin, m, cpuRun(m, runBinCPU))
+			v := switchedRun(filepath.Join(root, pkg), bin, m, cpuRun(m, metered(m)))
 			timed(&testMs, start)
 			return v
 		},
