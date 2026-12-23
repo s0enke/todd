@@ -88,7 +88,7 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 	return a
 }
 
-// CoverageRunIn is CoverageMap in shadow, a copy of root with files set that
+// CoverageRunIn is Maps' answer in shadow, a copy of root with files set that
 // no test ran in yet and that the caller removes. It also runs units, every
 // unit if all, in the same run as the map's stale units, each once (Q91,
 // #548). ran are the units this run gave results for: their pass or fail is

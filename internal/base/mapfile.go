@@ -72,7 +72,7 @@ func nextTree(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Ver
 // LastGreenMapped writes, beside the record, the coverage map of root's
 // tree as it was at the last green, with that tree's deps (#1579): a green
 // test edit moves the record and leaves the map behind (TestEdited). The
-// run is the map's own (runner.CoverageMap): only the units stale against
+// run is the map's own (runner.Maps): only the units stale against
 // the nearest kept map run. Each changed file is set back as the copy
 // (Tree) and UnitsAtBase set it back (LastGreenFile, #1624): a file new
 // since is not in that tree, one whose content no source gives stays as
