@@ -22,10 +22,12 @@ func (s Staleness) size(from covcache.Cache) int {
 }
 
 // Store keeps the coverage maps of the project at root: Nearest is the kept
-// map with the fewest changed files to now, false if there is none, and
-// Proven are the proven maps, newest first (Q140).
+// map with the fewest changed files to now, false if there is none, Save
+// keeps c as the latest map, and Proven are the proven maps, newest first
+// (Q140).
 type Store interface {
 	Nearest(root string, now covcache.Tree) (covcache.Cache, bool)
+	Save(root string, c covcache.Cache) error
 	Proven(root string) []covcache.Cache
 }
 
