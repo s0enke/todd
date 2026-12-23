@@ -22,9 +22,9 @@ import (
 //     subtests: it looks for a unit of the test's own name. The judgement
 //     then reads the older map's units of that test, and can allow a lost
 //     kill (Q111, #1848). Lacks gives it.
-//   - Moved lets a test file new since the map pass in a package none of
-//     whose units ran a changed production file, also if a new test there
-//     runs one (Q111).
+//   - Moved lets a test file new since the map pass in a package that holds
+//     no changed production file and none of whose units ran one, also if a
+//     new test there runs one (Q111).
 //   - Moved does not know which tests an edit changes: one of them changed
 //     since the map passes if none of its units ran a changed file (Q111).
 //   - Against a base that is no record (cycle.Rev), Moved finds no test
@@ -33,8 +33,6 @@ import (
 //     (#560). Moved checks one against the other, so a test file of T0
 //     that HEAD does not have counts as new since the map; refactor's
 //     unchangedSince asks Stale only with a record.
-//   - Stale passes over a file the base gives no content of (ErrNoContent),
-//     e.g. content HEAD does not have, reached through a link now.
 type GreenMap struct {
 	covcache.Cache
 	held  bool // there is a map
