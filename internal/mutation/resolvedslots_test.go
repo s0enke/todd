@@ -24,7 +24,7 @@ func TestResolvedWaitsForTheOtherPackages(t *testing.T) {
 	}
 	done := make(chan string)
 	go func() {
-		_, problem := resolved(git.Adapter{}, l, resolveRun{}, c, root, ".", nil, nil, []byte("k k1\nu u1\n"), nil)
+		_, problem := resolvedWith(git.Adapter{}, l, resolveRun{}, c, root, ".", nil, nil, []byte("k k1\nu u1\n"), unmutated{}, nil)
 		done <- problem
 	}()
 

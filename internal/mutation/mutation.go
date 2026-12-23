@@ -827,14 +827,6 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 	return b, ""
 }
 
-// resolved is report b of mutator's run with each unconfirmed mutant rerun
-// alone, prepared (#974), under Q77's lock, and judged by its rerun
-// (#754), when l is a lang.Resolver. A report that does not read stays b:
-// Parse names it.
-func resolved(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, b []byte, pre []byte) ([]byte, string) {
-	return resolvedWith(vcs, l, mutator, c, root, pkg, files, funcs, b, unmutated{}, nil)
-}
-
 // timedOutAlone reruns a deferring helper's timed-out mutants ms of run por
 // in one helper run of their own, alone (#1427): their reports by id, for
 // resolvedWith. None: no run.
