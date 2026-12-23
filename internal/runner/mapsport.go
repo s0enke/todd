@@ -53,7 +53,9 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 }
 
 // plainMaps is the coverage run with nothing kept: each unit asked for runs
-// alone with coverage in dir, a shadow copy of the tree.
+// alone with coverage in dir, a shadow copy of the tree. dir already is the
+// question's root with its files set (mapIn's caller makes it), so Units
+// reads neither.
 type plainMaps struct {
 	l   lang.Language
 	c   Config
