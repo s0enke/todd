@@ -226,13 +226,13 @@ type Partitioner interface {
 type MutationRun struct {
 	Mutant   string        // "": every mutant; else only this one, alone (Q77)
 	Prepared []byte        // the preamble's file (Preparer); nil: none ran
-	Limit    time.Duration // after a preamble, each mutant's limit core computed (Q84, #1136); 0: none given
+	Limit    time.Duration // the tests are checked, by a preamble (#1136) or the test run port's answer (#1790, Prepared nil): each mutant's limit core computed (Q84); 0: none given
 }
 
 // Planner is an adapter that plans a mutation run's argv in one place
 // (#400): Planned turns a base mutation run argv into the run MutationRun
-// describes — a rerun alone (Rerun) and, after a preamble, with the limit
-// core gives in Limit — so mutation composes neither across the package
+// describes — a rerun alone (Rerun) and, with the tests checked, with the
+// limit core gives in Limit — so mutation composes neither across the package
 // boundary.
 type Planner interface {
 	Planned(argv []string, run MutationRun) []string

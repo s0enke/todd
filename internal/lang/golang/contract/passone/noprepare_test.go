@@ -61,6 +61,9 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 				if problem != "" {
 					t.Fatal(problem)
 				}
+				if whole := metricsNamed(t, metrics, "selection"); tc.funcs != nil && len(whole) != 0 {
+					t.Errorf("the run of selected tests ran the whole package: %v", whole)
+				}
 				for _, m := range metricsNamed(t, metrics, "pass 1 run") {
 					if m["path"] == mode {
 						return detected, survived, m

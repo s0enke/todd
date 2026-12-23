@@ -12,6 +12,8 @@ import (
 // With the tests checked and a time limit and a CPU limit for the mutant, no
 // test command comes before the first mutant (#1790). Without them, the
 // helper runs the tests twice itself: for the baseline and for its CPU time.
+// The plan has no child tests: those still run once with no mutant, in the
+// copy of the tree (#1740).
 // The fake go command logs each `go test` that runs tests, and builds a test
 // binary that logs its own run and fails.
 func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
