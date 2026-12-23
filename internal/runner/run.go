@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	cachedpkg "github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -442,8 +443,8 @@ func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, 
 	var cached covcache.Cache // not read if all
 	if !all {
 		standing, conversions := Standing(vcs, l, c, root, files), Conversions(vcs, l, c, root, files) // an unseen file through standing lines (#920)
-		var stale Staleness
-		cached, stale = refreshBase(c, root, now, func(from covcache.Cache) (s Staleness) {
+		var stale cachedpkg.Staleness
+		cached, stale = refreshBase(c, root, now, func(from covcache.Cache) (s cachedpkg.Staleness) {
 			s.Units, s.By, s.Every = covcache.StaleWith(from, now, shadow, standing, conversions)
 			return s
 		})
