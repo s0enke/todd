@@ -40,7 +40,7 @@ func newOnlyAddsIn(l lang.Language, c runner.Config, root, file, content string)
 	if !covcache.NewOnlyAdds(is, any) {
 		return false // not for an import: no list lets it in
 	}
-	stdout, exit, _, _ := c.Run(root, c.TestTimeout, l.DepsCommand()) // root is the tree before the edit; a run that errs has no stdout, so no deps
+	stdout, exit, _, _ := c.List(root, l.DepsCommand()) // root is the tree before the edit; a run that errs has no stdout, so no deps
 	if exit != 0 {
 		return false
 	}

@@ -30,7 +30,7 @@ func ListReachBuiltBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 		return nil, nil // no tree with the edit to list: unknown
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, l.DepsCommand())
+	stdout, exit, timedOut, err := c.List(shadow, l.DepsCommand())
 	if err != nil || exit != 0 || timedOut {
 		return nil, nil // a run that errs has no stdout: unknown
 	}
