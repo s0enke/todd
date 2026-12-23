@@ -22,13 +22,21 @@ type Listings struct {
 // exits non-zero or times out is not kept, nor one of a tree that can't be
 // read.
 func (c Config) List(dir string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
-	return c.Listing(dir, argv)()
+	return c.listing(dir, argv, true)()
 }
 
-// Listing is List of the tree dir holds now, which runs when it is called:
-// a test run in between may leave files in dir (a coverage profile), and
-// the listing still counts as the one of the tree without them.
+// Listing is List of the tree dir holds now, for a call after a test run
+// that may leave files in dir (a coverage profile): it gives the listing
+// kept for the tree without them. If there is none it lists dir as it is
+// then, and does not keep that output: it is of a used tree, and others in
+// the check ask for the clean one's.
 func (c Config) Listing(dir string, argv []string) func() (stdout []byte, exit int, timedOut bool, err error) {
+	return c.listing(dir, argv, false)
+}
+
+// listing is List of the tree dir holds now, run when it is called; keep
+// says whether its output is kept for that tree.
+func (c Config) listing(dir string, argv []string, keep bool) func() (stdout []byte, exit int, timedOut bool, err error) {
 	run := func() ([]byte, int, bool, error) { return c.Run(dir, c.TestTimeout, argv) }
 	if c.Listings == nil {
 		return run
@@ -44,7 +52,7 @@ func (c Config) Listing(dir string, argv []string) func() (stdout []byte, exit i
 			return kept, 0, false, nil
 		}
 		stdout, exit, timedOut, err := run()
-		if err == nil && exit == 0 && !timedOut {
+		if keep && err == nil && exit == 0 && !timedOut {
 			if c.Listings.kept == nil {
 				c.Listings.kept = map[string][]byte{}
 			}

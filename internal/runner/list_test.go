@@ -83,15 +83,16 @@ func TestListRunsOncePerTree(t *testing.T) {
 }
 
 // A listing taken before a run is of the tree from before it (#1834), also
-// if the run leaves a file there: it is kept for that tree, and one kept for
-// that tree answers it.
+// if the run leaves a file there: one kept for that tree answers it. Its own
+// output, made of the used tree, is not kept for the clean one.
 func TestListingIsOfTheTreeBeforeARun(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		listedFirst bool // the clean tree, before the listing is called
+		runs        int
 	}{
-		{"the clean tree is listed after it", false},
-		{"the clean tree is listed before it", true},
+		{"the clean tree is listed after it", false, 2},
+		{"the clean tree is listed before it", true, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "log")
@@ -104,7 +105,7 @@ func TestListingIsOfTheTreeBeforeARun(t *testing.T) {
 				t.Error("it ran before it was called")
 			}
 			fixture.WriteFile(t, filepath.Join(used, "profile"), "x")
-			lists := []func() ([]byte, int, bool, error){list, c.Listing(clean, argv)}
+			lists := []func() ([]byte, int, bool, error){list, func() ([]byte, int, bool, error) { return c.List(clean, argv) }}
 			if tc.listedFirst {
 				lists[0], lists[1] = lists[1], lists[0]
 			}
@@ -115,8 +116,8 @@ func TestListingIsOfTheTreeBeforeARun(t *testing.T) {
 			}
 
 			b, _ := os.ReadFile(log)
-			if runs := strings.Count(string(b), "run"); runs != 1 {
-				t.Errorf("%d runs, want 1", runs)
+			if runs := strings.Count(string(b), "run"); runs != tc.runs {
+				t.Errorf("%d runs, want %d", runs, tc.runs)
 			}
 		})
 	}

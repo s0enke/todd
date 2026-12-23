@@ -288,7 +288,7 @@ func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string)
 // for a lang.TestPackager, its test packages (#629), from one listing; nil
 // if it cannot be listed.
 func packageDeps(l lang.Language, c runner.Config, dir string) (map[string][]string, []string) {
-	return depsListed(l, c.Listing(dir, l.DepsCommand()))
+	return depsListed(l, func() ([]byte, int, bool, error) { return c.List(dir, l.DepsCommand()) })
 }
 
 // depsListed is packageDeps from list, the listing of the project.
