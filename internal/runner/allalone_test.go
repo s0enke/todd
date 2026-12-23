@@ -3,6 +3,7 @@ package runner
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -15,11 +16,13 @@ import (
 func TestAllTestsRunAlone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 	k := chance{marker: filepath.Join(t.TempDir(), "ran")}
-	Alone.RLock() // a run in flight
+	c := LoadConfig()
+	c.TestTimeout = 10 * time.Second // a mutant whose run never ends waits this long (#1826)
+	Alone.RLock()                    // a run in flight
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(git.Adapter{}, k, LoadConfig(), root, nil, nil)
+		UnitsOutcome(git.Adapter{}, k, c, root, nil, nil)
 	}()
 
 	waitsForAlone(t, done, "the run of all tests ran beside a run in flight")
