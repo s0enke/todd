@@ -383,7 +383,14 @@ func setByAsking(maps testrun.Maps, vcs vcs.VCS, l lang.Language, s Selection, c
 		if ch := choice(funcs); ch.Tests != nil {
 			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.plannedMap()
 		} else {
-			h.ask = func() (time.Duration, string) { return unmutatedCPU(maps, l, root, cycle.Undiffed(files), pkg) }
+			h.ask = func() (time.Duration, string) {
+				tree := cycle.Undiffed(files)
+				plain := func(units []lang.Unit) (lang.Result, string) {
+					r, _, problem := runner.UnitsResult(vcs, l, c, root, tree, units)
+					return r, problem
+				}
+				return unmutatedCPU(plain, maps, l, root, tree, pkg)
+			}
 		}
 		return h
 	}

@@ -12,9 +12,12 @@ import (
 // unmutatedCPU asks m for the unmutated result of each test that a mutant
 // run of package pkg runs, on root with files set (#1789). It is the CPU
 // limit of that run by Q84's rule on the results' CPU times, zero if one has
-// none. A failed result is a problem. A failure that no run of this tree
-// gave does not count as a result: m is asked once more, to run that test.
-func unmutatedCPU(m testrun.Maps, l lang.Language, root string, files map[string]string, pkg string) (time.Duration, string) {
+// none. A failure that no run of this tree gave does not count as a result:
+// m is asked once more, to run that test. A test can fail under coverage and
+// pass plainly (#118), so plain, a plain run on the same tree, decides on the
+// failed ones: not green is a problem; green gives no limit, as the CPU time
+// of a failed run can be too short.
+func unmutatedCPU(plain func([]lang.Unit) (lang.Result, string), m testrun.Maps, l lang.Language, root string, files map[string]string, pkg string) (time.Duration, string) {
 	q := testrun.MapQ{Root: root, Files: files}
 	a := m.Map(q)
 	units, failed := unmutatedIn(a.Map, l, pkg)
@@ -29,7 +32,11 @@ func unmutatedCPU(m testrun.Maps, l lang.Language, root string, files map[string
 		return 0, a.Problem
 	}
 	if len(failed) > 0 {
-		return 0, "todd: the tests of " + pkg + " fail unmutated"
+		r, problem := plain(failed)
+		if problem == "" && r != lang.Green {
+			problem = "todd: the tests of " + pkg + " fail unmutated"
+		}
+		return 0, problem
 	}
 	return runner.CPULimit(units), ""
 }
