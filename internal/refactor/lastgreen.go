@@ -43,7 +43,7 @@ func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	since := base.For(vcs, l, root, c)
 	cov, problem := LastGreenMap(vcs, l, root, since)
 	if problem != "" {
-		return judge.Denied("todd-error", problem)
+		return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, since))
 	}
 	mutator := runOf(cov)
 	// The edit's tests are those changed since the last green, also in steps
