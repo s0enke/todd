@@ -23,7 +23,9 @@ const mapFile = "last-green-map.json"
 // change since the record: an allow moves the record there (Next), and
 // beside it the kept coverage map nearest that tree (the gate's run built
 // it; a later run may have mapped the last green's tree, #1579) with the
-// deps of that tree (Q66, #559). It returns v.
+// deps of that tree (Q66, #559). The nearest map may be of another tree;
+// Recorded does not check it: each reader does (MapAgainst, #1331), and a
+// map not written would leave an older one. It returns v.
 func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(vcs, l, root, file, content, v, true) {
 		return v

@@ -1,9 +1,6 @@
 package check
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -17,11 +14,10 @@ import (
 // deletion.
 func removal(l lang.Language, m covcache.Cache, file string, old, new []byte, after judge.State) judge.State {
 	d, ok := l.(lang.Deleter)
-	sum := sha256.Sum256(old)
 	if !ok {
 		return after
 	}
-	if m.Tree.Files[file] != hex.EncodeToString(sum[:]) { // the deny says so (#1297)
+	if !m.Tree.Holds(file, old) { // the deny says so (#1297)
 		after.RemovalStale = file
 		return after
 	}
