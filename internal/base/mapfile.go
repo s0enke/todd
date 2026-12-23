@@ -89,7 +89,7 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 			files[f] = runner.Removed // new since; a directory, or a link to one, stays as on main (roborev 2086, 2092, 2098)
 		}
 	}
-	if _, _, problem := runner.CoverageMap(vcs, l, c, root, files); problem != "" {
+	if _, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, files); problem != "" {
 		return problem
 	}
 	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
