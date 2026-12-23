@@ -18,3 +18,5 @@ func (mapFiles) Proven(root string) []covcache.Cache { return covcache.Proven(ro
 func refreshBase(c Config, root string, now covcache.Tree, staleOf func(covcache.Cache) cached.Staleness) (from covcache.Cache, stale cached.Staleness) {
 	return cached.RefreshBase(mapFiles{}, c.LogLine, root, now, staleOf)
 }
+
+func (mapFiles) Save(root string, c covcache.Cache) error { return covcache.Save(root, c) }
