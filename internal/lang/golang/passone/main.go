@@ -701,6 +701,22 @@ func realRunner(root string) runner {
 		defer mu.Unlock()
 		*ms += time.Since(start).Milliseconds()
 	}
+	// The wall and CPU time of each mutant's test runs since used was last
+	// asked for it (#1499); metered is runBinCPU that adds a run of m to them.
+	type times struct{ wall, cpu time.Duration }
+	runs := map[int]times{}
+	metered := func(m mutant) func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+		return func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+			start := time.Now()
+			o, used := runBinUsed(dir, limit, cpu, env, bin, args...)
+			wall := time.Since(start)
+			mu.Lock()
+			defer mu.Unlock()
+			sum := runs[m.N]
+			runs[m.N] = times{sum.wall + wall, sum.cpu + used}
+			return o
+		}
+	}
 	// The verdicts as run has them (#1732), afresh: no verdict of an earlier
 	// run. The helper holds the file open until it ends.
 	verdicts, _ := os.Create(filepath.Join(root, ".todd-passone", "verdicts.jsonl"))
@@ -727,7 +743,7 @@ func realRunner(root string) runner {
 				return "skipped"
 			}
 			start = time.Now()
-			v := patternRun(filepath.Join(root, pkg), out, nil, m, cpuRun(m, runBinCPU))
+			v := patternRun(filepath.Join(root, pkg), out, nil, m, cpuRun(m, metered(m)))
 			timed(&testMs, start)
 			return v
 		},
@@ -735,6 +751,13 @@ func realRunner(root string) runner {
 			mu.Lock()
 			defer mu.Unlock()
 			return buildMs, testMs
+		},
+		used: func(n int) (wallMs, cpuMs int64) {
+			mu.Lock()
+			defer mu.Unlock()
+			sum := runs[n]
+			delete(runs, n)
+			return sum.wall.Milliseconds(), sum.cpu.Milliseconds()
 		},
 		progress: func(line map[string]any) { logProgress(root, line) },
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
@@ -760,14 +783,14 @@ func realRunner(root string) runner {
 		child: func(m mutant, pkg string) string {
 			m.Runs = m.ChildRuns
 			start := time.Now()
-			v := switchedRun(filepath.Join(treeOf(root), pkg), treeOf(root)+".test", m, cpuRun(m, runBinCPU))
+			v := switchedRun(filepath.Join(treeOf(root), pkg), treeOf(root)+".test", m, cpuRun(m, metered(m)))
 			timed(&testMs, start)
 			return v
 		},
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
 			start := time.Now()
-			v := switchedRun(filepath.Join(root, pkg), bin, m, cpuRun(m, runBinCPU))
+			v := switchedRun(filepath.Join(root, pkg), bin, m, cpuRun(m, metered(m)))
 			timed(&testMs, start)
 			return v
 		},
