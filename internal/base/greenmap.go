@@ -124,7 +124,8 @@ func (g GreenMap) unread(changed map[string]string) string {
 		}
 	}
 	for _, f := range g.newTestFiles() {
-		if pkg, ok := covcache.PackageOf(g.Map.Packages, f); ok && !pkgs[pkg] {
+		pkg, _ := covcache.PackageOf(g.Map.Packages, f)
+		if at := g.Map.Packages[pkg]; (at == filepath.ToSlash(filepath.Dir(f)) || at == f) && !pkgs[pkg] { // else a dir above holds it: not its package
 			continue
 		}
 		if lacks := g.Lacks(f); len(lacks) > 0 {
