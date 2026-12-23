@@ -18,6 +18,11 @@ import (
 // (#1767, Q140); the log says whether, or why not. It is wide, its gate
 // open, if the units are more than 1 in 100 of those of the last green's
 // map.
+//
+// The caller chose units against its own read of the last green, in its own
+// copy. If another session moves the last green or edits root before the
+// reads here, a carried result can be of another tree: #1768 has to close
+// this before a check reads proven maps.
 func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
 	from, known := base.Map(root)                                              // before the run: a check of another session may move it meanwhile
 	own, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...) // no test ran in it yet
