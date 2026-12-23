@@ -766,7 +766,7 @@ type cutMutation interface {
 }
 
 // reportCut is Report with, beside the problem of a run cut off at
-// TODD_MUTATION_TIMEOUT, the report of the verdicts a cutMutation wrote
+// TODD_MUTATION_TIMEOUT or the check's deadline, the report of the verdicts a cutMutation wrote
 // before the cut (#1732), read before the shadow copy is removed; nil for
 // another mutator.
 func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
@@ -790,25 +790,28 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		}
 	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
-	_, stderr, exit, timedOut, err := c.RunWithinStderr(shadow, c.MutationTimeout, argv)
+	ran, err := c.RunLimited(shadow, c.MutationTimeout, argv)
 	if pm, ok := mutator.(progressMutation); ok {
 		logProgress(c, pkg, filepath.Join(shadow, pm.ProgressFile()))
 	}
 	var failed runner.ErrTestCommand
 	switch {
-	case timedOut:
+	case ran.TimedOut:
 		var cut []byte
 		if cm, ok := mutator.(cutMutation); ok {
 			b, _ := os.ReadFile(filepath.Join(shadow, cm.CutFile()))
 			cut = cm.CutReport(b)
+		}
+		if ran.AtDeadline {
+			return cut, "the mutation run was stopped at the check's deadline, TODD_DEADLINE (" + c.Deadline.String() + ")"
 		}
 		return cut, "the mutation run took longer than TODD_MUTATION_TIMEOUT (" + c.MutationTimeout.String() + ")"
 	case errors.As(err, &failed):
 		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", failed.Exit, failed.Stderr)
 	case err != nil:
 		return nil, "todd could not run the mutation tool (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
-	case exit != 0:
-		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", exit, stderr)
+	case ran.Exit != 0:
+		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", ran.Exit, ran.Stderr)
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {

@@ -35,7 +35,7 @@ func stderrRows(t *testing.T, path string) []map[string]any {
 // A run that fails logs the last 50 lines of its stderr, with its argv and
 // check id, as a tool run does (#940): the deny's tail is three lines, too
 // few to name a failed test. A run that passes logs none.
-func TestRunWithinStderrLogsTheTail(t *testing.T) {
+func TestRunLimitedLogsTheTail(t *testing.T) {
 	lines := `i=1; while [ $i -le 60 ]; do echo line$i >&2; i=$((i+1)); done`
 	var want []any
 	for i := 11; i <= 60; i++ {
@@ -54,7 +54,7 @@ func TestRunWithinStderrLogsTheTail(t *testing.T) {
 			metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 			argv := []string{"sh", "-c", tc.script}
 
-			_, _, _, _, _ = Exec{Metrics: metrics, CheckID: "c1"}.RunWithinStderr(t.TempDir(), time.Minute, argv)
+			_, _ = Exec{Metrics: metrics, CheckID: "c1"}.RunLimited(t.TempDir(), time.Minute, argv)
 
 			rows := stderrRows(t, metrics)
 			if !tc.logged {
