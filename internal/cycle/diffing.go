@@ -3,6 +3,7 @@ package cycle
 import (
 	"maps"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -33,6 +34,16 @@ func Diffing(l lang.Language, root string, b Base, files map[string]string) (lan
 		return crossDiffing{diffing{l, d}, x}, out
 	}
 	return diffing{l, d}, out
+}
+
+// Undiffed is files without what Diffing adds for its run (#1789): the
+// files of the check alone, for a question about its tree.
+func Undiffed(files map[string]string) map[string]string {
+	out := maps.Clone(files)
+	maps.DeleteFunc(out, func(f, _ string) bool {
+		return f == ".todd-new" || strings.HasPrefix(filepath.ToSlash(f), ".todd-base/")
+	})
+	return out
 }
 
 // diffing is a language adapter whose mutation run is its diff mode in the

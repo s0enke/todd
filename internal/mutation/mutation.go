@@ -364,6 +364,12 @@ func SetBy(vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, parse fun
 // resolving; it is nil otherwise, also when the resolved report does not
 // parse.
 func setByHelperReport(vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
+	return setByAsking(runner.Maps(vcs, l, c), vcs, l, s, c, parse, root, pkg, files, funcs)
+}
+
+// setByAsking is setByHelperReport with maps, the test run port that a run
+// of every test asks for its unmutated results (#1789).
+func setByAsking(maps testrun.Maps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
 	_, selects := s.l.(lang.TestsMutator)
 	choice := func(funcs []string) Choice {
 		if !selects {
@@ -376,6 +382,8 @@ func setByHelperReport(vcs vcs.VCS, l lang.Language, s Selection, c runner.Confi
 		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
 			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.plannedMap()
+		} else {
+			h.ask = func() (time.Duration, string) { return unmutatedCPU(maps, l, root, cycle.Undiffed(files), pkg) }
 		}
 		return h
 	}
@@ -408,7 +416,9 @@ type helperRun struct {
 	selected bool
 	cov      lang.CoverageMap
 
-	unmutated unmutated // a selected run's own limit wins over its limit
+	ask func() (cpu time.Duration, problem string) // for the unmutated results of a run of every test (#1789); nil: not asked
+
+	unmutated unmutated // a selected run's own limits win over its limits
 }
 
 // unmutated is what a mutant run knows of its tests with no mutant in place
@@ -418,7 +428,8 @@ type helperRun struct {
 type unmutated struct {
 	checked bool
 	limit   time.Duration
-	file    []byte // the prepare run's file, only for the adapter (lang.MutationRun)
+	cpu     time.Duration // the run's CPU limit by the same rule, from the test run port's answer (#1789); zero: none
+	file    []byte        // the prepare run's file, only for the adapter (lang.MutationRun)
 }
 
 // setOf is SetBy with mutatorFor's mutator for a run of some of funcs, and
@@ -482,10 +493,17 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 			return nil, nil, problem
 		}
 	}
+	var cpu time.Duration
+	if pl.ask != nil && run != nil {
+		if cpu, problem = pl.ask(); problem != "" {
+			return nil, nil, problem
+		}
+	}
 	un, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
 	if problem != "" {
 		return nil, nil, problem
 	}
+	un.cpu = cpu
 	passOne := eligible && un.checked
 	path := "wrapper"
 	if passOne {
@@ -628,7 +646,7 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 // helperRunOf is the pass-one helper's run of pl, with listingBytes the
 // listing of the mutants it runs (#1090, #1102).
 func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, files map[string]string, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
-	por := lang.PassOneRun{Listing: listingBytes, Checked: pl.unmutated.checked, Limit: pl.unmutated.limit}
+	por := lang.PassOneRun{Listing: listingBytes, Checked: pl.unmutated.checked, Limit: pl.unmutated.limit, CPULimit: pl.unmutated.cpu}
 	if c.Slots != nil { // other packages run beside it: todd reruns its timeouts alone (#1427)
 		por.Reruns = "defer"
 	}
