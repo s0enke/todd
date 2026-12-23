@@ -2,43 +2,79 @@ package mutation
 
 import (
 	"slices"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// unmutatedCPU asks m for the unmutated result of each test that a mutant
-// run of package pkg runs, on root with files set (#1789). It is the CPU
-// limit of that run by Q84's rule on the results' CPU times, zero if one has
-// none or m has no map. A failure that no run of this tree gave does not count as a result:
-// m is asked once more, to run that test. A test can fail under coverage and
-// pass plainly (#118), so plain, a plain run on the same tree, decides on the
-// failed ones: not green is a problem; green gives no limit, as the CPU time
-// of a failed run can be too short.
-func unmutatedCPU(plain func([]lang.Unit) (lang.Result, string), m testrun.Maps, l lang.Language, root string, files map[string]string, pkg string) (time.Duration, string) {
+// answered is what m's answer says of the tests that a mutant run of package
+// pkg runs, on root with files set: tests by name, or every one if nil. With
+// a pass and a time for each of them, they are checked, and Q84's rule on
+// their times gives the limits (#1790). Otherwise why says why the answer
+// cannot stand for the prepare run; no green is assumed. A failure that no
+// run of this tree gave does not count as a result: m is asked once more, to
+// run that test. A test can fail under coverage and pass plainly (#118), so
+// plain, a plain run on the same tree, decides on the failed ones: not green
+// is a problem; green gives no limit, as the times of a failed run can be too
+// short.
+func answered(plain func([]lang.Unit) (lang.Result, string), m testrun.Maps, l lang.Language, root string, files map[string]string, pkg string, tests []string) (un unmutated, why, problem string) {
 	q := testrun.MapQ{Root: root, Files: files}
 	a := m.Map(q)
-	units, failed := unmutatedIn(a.Map, l, pkg)
+	units, failed := unmutatedOf(a.Map, l, pkg, tests)
 	q.Also = slices.DeleteFunc(slices.Clone(failed), func(u lang.Unit) bool {
 		return slices.ContainsFunc(a.Ran, func(r lang.Unit) bool { return r.Package == u.Package && r.Test == u.Test })
 	})
 	if len(q.Also) > 0 {
 		a = m.Map(q)
-		units, failed = unmutatedIn(a.Map, l, pkg)
+		units, failed = unmutatedOf(a.Map, l, pkg, tests)
 	}
-	if a.Problem != "" {
-		return 0, "" // the prepare run still checks the tests: no map stops no run (#1326)
+	if a.Problem != "" { // no map stops no run (#1326)
+		return unmutated{}, "no map: " + a.Problem, ""
 	}
 	if len(failed) > 0 {
 		r, problem := plain(failed)
 		if problem == "" && r != lang.Green {
 			problem = "todd: the tests of " + pkg + " fail unmutated"
 		}
-		return 0, problem
+		if problem != "" {
+			return unmutated{}, "", problem
+		}
+		return unmutated{}, "a test failed under coverage and passes plainly", ""
 	}
-	return runner.CPULimit(units), ""
+	if len(units) == 0 {
+		return unmutated{}, "no test of " + pkg + " in the answer", ""
+	}
+	un.cpu = runner.CPULimit(units)
+	for _, name := range tests {
+		if !slices.ContainsFunc(units, func(u lang.Unit) bool { return runsBy(u, name) }) {
+			return un, "no result of " + name + " in the answer", ""
+		}
+	}
+	limit := runner.UnitsLimit(runner.Config{}, units).UnitTimeout
+	if limit == 0 {
+		return un, "a test has no time in the answer", ""
+	}
+	un.checked, un.limit = true, limit
+	return un, "", ""
+}
+
+// runsBy says whether a run of the test name runs u: its own name, or its
+// top-level test's.
+func runsBy(u lang.Unit, name string) bool {
+	return u.Test == name || lang.TopTest(u.Test) == name
+}
+
+// unmutatedOf is unmutatedIn, of only the units that tests name unless nil.
+func unmutatedOf(cov lang.CoverageMap, l lang.Language, pkg string, tests []string) (units, failed []lang.Unit) {
+	units, failed = unmutatedIn(cov, l, pkg)
+	if tests == nil {
+		return units, failed
+	}
+	other := func(u lang.Unit) bool {
+		return !slices.ContainsFunc(tests, func(name string) bool { return runsBy(u, name) })
+	}
+	return slices.DeleteFunc(units, other), slices.DeleteFunc(failed, other)
 }
 
 // unmutatedIn are the units of cov that a mutant run of package pkg runs,

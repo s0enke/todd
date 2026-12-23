@@ -367,8 +367,9 @@ func setByHelperReport(vcs vcs.VCS, l lang.Language, s Selection, c runner.Confi
 	return setByAsking(runner.Maps(vcs, l, c), vcs, l, s, c, parse, root, pkg, files, funcs)
 }
 
-// setByAsking is setByHelperReport with maps, the test run port that a run
-// of every test asks for its unmutated results (#1789).
+// setByAsking is setByHelperReport with maps, the test run port that a
+// pass-one helper's run asks for the unmutated results of its tests (#1789,
+// #1790).
 func setByAsking(maps testrun.Maps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
 	_, selects := s.l.(lang.TestsMutator)
 	choice := func(funcs []string) Choice {
@@ -380,17 +381,20 @@ func setByAsking(maps testrun.Maps, vcs vcs.VCS, l lang.Language, s Selection, c
 	mutatorFor := func(funcs []string) lang.Language { return s.run(pkg, funcs) }
 	plan := func() helperRun {
 		h := helperRun{listing: s.listing(l)}
-		if ch := choice(funcs); ch.Tests != nil {
+		ch := choice(funcs)
+		if ch.Tests != nil {
 			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.plannedMap()
-		} else if s.f.MapProblem == "" { // else each ask repeats the coverage run that failed
-			h.ask = func() (time.Duration, string) {
-				tree := cycle.Undiffed(files)
-				plain := func(units []lang.Unit) (lang.Result, string) {
-					r, _, problem := runner.UnitsResult(vcs, l, c, root, tree, units)
-					return r, problem
-				}
-				return unmutatedCPU(plain, maps, l, root, tree, pkg)
+		}
+		h.answer = func() (unmutated, string, string) {
+			if s.f.MapProblem != "" { // a question repeats the coverage run that failed
+				return unmutated{}, "no map: " + s.f.MapProblem, ""
 			}
+			tree := cycle.Undiffed(files)
+			plain := func(units []lang.Unit) (lang.Result, string) {
+				r, _, problem := runner.UnitsResult(vcs, l, c, root, tree, units)
+				return r, problem
+			}
+			return answered(plain, maps, l, root, tree, pkg, ch.Tests)
 		}
 		return h
 	}
@@ -423,20 +427,23 @@ type helperRun struct {
 	selected bool
 	cov      lang.CoverageMap
 
-	ask func() (cpu time.Duration, problem string) // for the unmutated results of a run of every test (#1789); nil: not asked
+	// answer is what the test run port's answer says of the run's tests, as
+	// answered gives it (#1790); nil: not asked, as for a listing.
+	answer func() (un unmutated, why, problem string)
 
 	unmutated unmutated // a selected run's own limits win over its limits
 }
 
 // unmutated is what a mutant run knows of its tests with no mutant in place
 // (#1788): checked, they ran and passed; limit, each mutant's time limit by
-// Q84's rule of their time. The prepare run fills it; without one, it is
-// zero and the adapter checks and times the tests itself.
+// Q84's rule of their time. The test run port's answer fills it (#1790), or
+// the prepare run where the answer cannot; without either, it is zero and
+// the adapter checks and times the tests itself.
 type unmutated struct {
 	checked bool
 	limit   time.Duration
 	cpu     time.Duration // the run's CPU limit by the same rule, from the test run port's answer (#1789); zero: none
-	file    []byte        // the prepare run's file, only for the adapter (lang.MutationRun)
+	file    []byte        // the prepare run's file, only for the adapter (lang.MutationRun); nil: none ran
 }
 
 // setOf is SetBy with mutatorFor's mutator for a run of some of funcs, and
@@ -500,17 +507,24 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 			return nil, nil, problem
 		}
 	}
-	var cpu time.Duration
-	if pl.ask != nil && run != nil {
-		if cpu, problem = pl.ask(); problem != "" {
+	var un unmutated
+	var why string
+	if pl.answer != nil && run != nil {
+		if un, why, problem = pl.answer(); problem != "" {
 			return nil, nil, problem
 		}
 	}
-	un, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
-	if problem != "" {
-		return nil, nil, problem
+	var preamble []any
+	if !un.checked { // the answer cannot stand for the prepare run (#1790)
+		cpu := un.cpu
+		if un, preamble, problem = preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run); problem != "" {
+			return nil, nil, problem
+		}
+		un.cpu = cpu
 	}
-	un.cpu = cpu
+	if why != "" {
+		preamble = append(preamble, "preamble why", why)
+	}
 	passOne := eligible && un.checked
 	path := "wrapper"
 	if passOne {
