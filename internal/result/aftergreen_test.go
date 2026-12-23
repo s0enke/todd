@@ -64,7 +64,7 @@ func TestAfterGreen(t *testing.T) {
 
 			s, problem := AfterGreen(git.Adapter{}, l, conf, root, map[string]string{c.file: c.content})
 
-			if got := runs(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, c.runs) {
+			if got := testRuns(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q %q, runs %v; want %v %q, runs %v", s.Result, s.Cause, problem, got, c.result, c.cause, c.runs)
 			}
 		})

@@ -44,7 +44,7 @@ func TestRedEditOneCoverageRun(t *testing.T) {
 
 			s, problem := State(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, units: toyRed, cov: c.cov, log: log}, config(), root, map[string]string{"calc.toy": toySub}, true)
 
-			if got := runs(t, log); problem != "" || s.Result != c.result || !slices.Equal(got, c.runs) {
+			if got := testRuns(t, log); problem != "" || s.Result != c.result || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q, runs %v; want %v, runs %v", s.Result, problem, got, c.result, c.runs)
 			}
 			add := lang.UnitID{".", "test_add"}

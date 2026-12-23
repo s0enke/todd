@@ -72,9 +72,23 @@ func differing(a, b map[string]string) (n int) {
 // checks saving at once: the last index wins and may drop the other's
 // map, which only costs a map run.
 func Save(root string, c Cache) error {
+	return saveIn(root, index, "map-", c)
+}
+
+// SaveProven writes c as the newest proven map of the project at root: a
+// map whose every result is verified for its own tree (#1767, Q140). They
+// are kept as Save keeps its maps, but apart from them: a kept map may
+// hold results of another tree, so none is ever a proven one.
+func SaveProven(root string, c Cache) error {
+	return saveIn(root, "proven-maps.json", "proven-", c)
+}
+
+// saveIn is Save to the maps that the file index lists, each in a file
+// named prefix and the hash of its tree.
+func saveIn(root, index, prefix string, c Cache) error {
 	b, _ := json.Marshal(c.Tree.Files) // sorted keys: one name per tree
 	sum := sha256.Sum256(b)
-	name := "map-" + hex.EncodeToString(sum[:]) + ".json"
+	name := prefix + hex.EncodeToString(sum[:]) + ".json"
 	if err := Write(root, name, c); err != nil {
 		return err
 	}

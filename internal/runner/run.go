@@ -418,15 +418,24 @@ func CoverageMap(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 // the units this run gave results for: their pass or fail is the tree's.
 // A run killed at the test timeout is timedOut with a problem.
 func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, ran []lang.Unit, timedOut bool, problem string) {
-	start := time.Now()
 	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
 	if problem != "" {
 		return lang.CoverageMap{}, nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
+	m, _, ran, timedOut, problem = CoverageRunIn(vcs, l, c, root, shadow, files, units, all)
+	return m, ran, timedOut, problem
+}
+
+// CoverageRunIn is CoverageRun in shadow, a copy of root with files set that
+// no test ran in yet and that the caller removes. now is the tree it
+// scanned there: ran's results are of that tree (#1767). The "coverage map"
+// line's ms is this call's time, without the making of the copy.
+func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covcache.Tree, ran []lang.Unit, timedOut bool, problem string) {
+	start := time.Now()
 	now, err := covcache.Scan(vcs, shadow, l)
 	if err != nil {
-		return lang.CoverageMap{}, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
+		return lang.CoverageMap{}, now, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
 	}
 	now.Environment = MapEnvironment(l, c, root) // another environment's map is stale (#967, #1786)
 	cached, _ := covcache.Nearest(root, now)     // none yet: StaleThrough says every unit
@@ -446,7 +455,7 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	if !all && len(only) == 0 {
 		m := covcache.Moved(cached.Map, cached.Tree, now)
 		_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
-		return m, nil, false, ""
+		return m, now, nil, false, ""
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
 	// stale units, how many ran and how many the map holds, from todd's own
@@ -460,7 +469,7 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		problem = "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
 		c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", timedOut, "problem", problem}, causes...)...)
-		return lang.CoverageMap{}, nil, timedOut, problem
+		return lang.CoverageMap{}, now, nil, timedOut, problem
 	}
 	ran = cov.Units
 	passed := map[lang.UnitID]bool{}
@@ -481,7 +490,7 @@ func CoverageRun(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	}
 	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
-	return cov, ran, false, ""
+	return cov, now, ran, false, ""
 }
 
 // CoverageUnits is the real run of a coverage map: it writes the files of
