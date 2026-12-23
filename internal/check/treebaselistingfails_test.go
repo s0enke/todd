@@ -44,7 +44,7 @@ func TestCheckpointWhoseBaseListingFails(t *testing.T) {
 
 	v := CheckTree(git.Adapter{}, baseUnlisted{}, runner.LoadConfig(), root, "HEAD")
 
-	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "exit 1") || !strings.Contains(v.Reason, "git restore") {
+	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "[ -e broken ]") || !strings.Contains(v.Reason, "git restore") {
 		t.Errorf("got %+v, want todd-error with the command and the way out", v)
 	}
 }
