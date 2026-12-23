@@ -29,13 +29,28 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 		why = "timeout"
 	case problem != "":
 		why = "run-failed"
-	case !complete(ch.units, ran):
+	case !complete(ch.units, ran) || lost(ch, now, ran):
 		why = "unrun"
 	default:
 		why = saveProven(l, list, root, now, ch, ran, m)
 	}
 	c.LogLine("proven map", "gate", gate, "asked", weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why)
 	return ran, timedOut, problem
+}
+
+// lost says whether ran has no result for a unit of the chosen map that the
+// run was asked for and whose test is still in now, such as a data set
+// behind one that panicked. A proven map without it would hide it from the
+// next check (Q140).
+func lost(ch choice, now covcache.Tree, ran []lang.Unit) bool {
+	has := map[lang.UnitID]bool{}
+	for _, u := range ran {
+		has[lang.UnitID{u.Package, u.Test}] = true
+	}
+	return slices.ContainsFunc(covcache.Forget(ch.from.Map, covcache.Gone(ch.from, now)).Units, func(u lang.Unit) bool {
+		asked := ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covers(a, u) })
+		return asked && !has[lang.UnitID{u.Package, u.Test}]
+	})
 }
 
 // depsListed is the adapter's dependency tree of the project that list lists
