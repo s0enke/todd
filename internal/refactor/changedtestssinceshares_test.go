@@ -22,6 +22,7 @@ func TestChangedTestsSinceSharesPassOne(t *testing.T) {
 		"test edit":       {"b_test.toy", strongSub + "# edited\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := twoFilesRoot(t)
 			fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), twoAddTestStrong)

@@ -13,6 +13,7 @@ import (
 // The first changed test file that is not allowed gives the verdict: a
 // later one that keeps its checks doesn't allow it (#1799).
 func TestChangedTestsSinceDeniesWeakenedFirstFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := twoFilesRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n")

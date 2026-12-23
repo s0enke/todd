@@ -58,6 +58,7 @@ func twoFilesRoot(t *testing.T) string {
 // checks, the second lost its one check of sub, which denies with the
 // second file's mutant alone.
 func TestChangedTestsSinceDeniesWeakenedSecondFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := twoFilesRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), twoAddTestStrong)
