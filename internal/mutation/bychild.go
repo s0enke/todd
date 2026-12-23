@@ -12,19 +12,19 @@ import (
 // unit with no block on that line reaches a declaration, or a line another
 // stands for: any block a child ran counts then.
 func byChild(units []lang.Unit, m lang.Mutant) []string {
-	isChild := func(b lang.Block) bool { return b.Child }
+	covers := func(blocks []lang.Block) bool {
+		return len(covcache.Covering([]lang.Unit{{Ran: blocks}}, m)) > 0
+	}
 	var out []string
 	for _, u := range units {
-		var here []lang.Block
+		var kids []lang.Block
 		for _, b := range u.Ran {
-			if len(covcache.Covering([]lang.Unit{{Ran: []lang.Block{b}}}, m)) > 0 {
-				here = append(here, b)
+			if b.Child {
+				kids = append(kids, b)
 			}
 		}
-		if here == nil {
-			here = u.Ran
-		}
-		if slices.ContainsFunc(here, isChild) && !slices.Contains(out, u.Test) {
+		by := covers(kids) || (len(kids) > 0 && !covers(u.Ran))
+		if by && !slices.Contains(out, u.Test) {
 			out = append(out, u.Test)
 		}
 	}
