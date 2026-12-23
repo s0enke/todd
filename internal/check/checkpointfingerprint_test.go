@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -23,8 +24,8 @@ func (l loggedPrint) Fingerprint() []string {
 	return []string{"sh", "-c", `echo run >> "$0"; echo toolchain`, l.log}
 }
 
-// A checkpoint runs the toolchain fingerprint once, however many of its
-// readers compare the environment of a map (#1833).
+// A checkpoint runs the toolchain fingerprint of its tree once, however many
+// of its readers compare the environment of a map (#1833).
 func TestCheckTreeRunsTheFingerprintOnce(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -35,6 +36,9 @@ func TestCheckTreeRunsTheFingerprintOnce(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(test, "= 5 ]", "-eq 5 ]", 1))
 	l := loggedPrint{log: filepath.Join(t.TempDir(), "log")}
+	if err := covcache.SaveHead(root, covcache.Cache{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
+		t.Fatal(err)
+	}
 
 	got := CheckTree(git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
