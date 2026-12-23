@@ -1,6 +1,7 @@
 package refactor
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -61,7 +62,9 @@ func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	confirm := func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string) {
 		return confirmedAtLastGreen(vcs, l, c, root, sources, lost, keep)
 	}
-	return otherTestsSince(vcs, l, mutator, c, root, file, content, since, cov, was, lostSince(vcs, l, mutator, c, root, file, old, content, cov, was, confirm), confirm)
+	pkg, tests := testedit.EditedTestsIn(cov, file, l, old, content, testFilesAt(vcs, l, root, since))
+	v := lostSinceOf(vcs, l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm)
+	return otherTestsSince(vcs, l, mutator, c, root, file, content, since, cov, was, v, confirm)
 }
 
 // otherTestsSince is v, the verdict on the edit of file to content,
@@ -93,10 +96,34 @@ type editedTests struct {
 func editsSince(vcs vcs.VCS, l lang.Language, root, file string, old []byte, content string, since cycle.Base, cov lang.CoverageMap) []editedTests {
 	var edits []editedTests
 	if l.Classify(file) == lang.Test {
-		pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
+		pkg, tests := testedit.EditedTestsIn(cov, file, l, old, content, testFilesAt(vcs, l, root, since))
 		edits = append(edits, editedTests{pkg: pkg, tests: tests})
 	}
 	return append(edits, otherEditsSince(vcs, l, root, file, since, cov)...)
+}
+
+// testFilesAt gives the test files of a dir below root as they were at since
+// (path -> source), of which the last green's map has the lines (#1864); an
+// error if since holds no content of one.
+func testFilesAt(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) func(dir string) (map[string][]byte, error) {
+	return func(dir string) (map[string][]byte, error) {
+		files, _ := testedit.FilesOnDisk(l, root)(dir) // gives no error
+		for _, f := range since.ChangedBy(vcs, root) {
+			name := filepath.FromSlash(f)
+			if filepath.Dir(name) != dir || l.Classify(name) != lang.Test {
+				continue
+			}
+			src, err := since.File(root, f)
+			if errors.Is(err, base.ErrNoContent) {
+				return nil, err
+			}
+			files[name] = src
+			if err != nil { // new since
+				delete(files, name)
+			}
+		}
+		return files, nil
+	}
 }
 
 // otherEditsSince are the edited tests of each test file other than file
@@ -112,7 +139,7 @@ func otherEditsSince(vcs vcs.VCS, l lang.Language, root, file string, since cycl
 			continue
 		}
 		now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-		pkg, tests := testedit.EditedTestsFrom(cov, f, root, l, old, string(now))
+		pkg, tests := testedit.EditedTestsIn(cov, f, l, old, string(now), testFilesAt(vcs, l, root, since))
 		if _, unread := testedit.Changes(l, old, now); os.IsNotExist(err) && unread != nil { // deleted, an edit the language can't read: exactly its tests, not all of pkg's (gap #1196)
 			named, _ := l.Tests(old)
 			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
@@ -122,18 +149,12 @@ func otherEditsSince(vcs vcs.VCS, l lang.Language, root, file string, since cycl
 	return edits
 }
 
-// lostSince judges the edit of file from old to content by cov, a map of
-// the last green: a mutant of a line the edited tests ran there that the
-// tests after it miss, in its package and then in all (pass two), is lost
-// if was says the edited tests detect it there (Q125, #1267).
-func lostSince(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runner.Config, root, file string, old []byte, content string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
-	pkg, tests := testedit.EditedTestsFrom(cov, file, root, l, old, content)
-	return lostSinceOf(vcs, l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm)
-}
-
-// lostSinceOf is lostSince of the tests of pkg (nil: all of pkg's; empty:
-// none, #1158), on the tree with edited set. was runs only the units of
-// those tests at the last green, which keep keeps (Q125, #1267).
+// lostSinceOf judges the edited tests of pkg (nil: all of pkg's; empty:
+// none, #1158) by cov, a map of the last green, on the tree with edited set:
+// a mutant of a line they ran there that the tests after it miss, in its
+// package and then in all (pass two), is lost if was says they detect it
+// there. was runs only their units at the last green, which keep keeps
+// (Q125, #1267).
 func lostSinceOf(vcs vcs.VCS, l lang.Language, mutator lastGreenRun, c runner.Config, root string, edited map[string]string, pkg string, tests []string, cov lang.CoverageMap, was func(sources map[string]string, missed []lang.Mutant, keep func(lang.Unit) bool) (map[lang.Mutant]bool, string), confirm func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string)) judge.Verdict {
 	targets, sources := testedit.RanTargetsIn(l, root, cov, pkg, tests, edited) // cov is of the tree with edited set
 	if mutator.none(targets) && len(targets) > 0 {

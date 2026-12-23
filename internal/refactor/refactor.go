@@ -196,8 +196,10 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// package, and the selection line says why.
 	now, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, map[string]string{file: content})
 	chosen := selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem}), vcs: vcs}
-	// A production edit (#1579): only the test files changed since.
-	judged := editsSince(vcs, l, root, file, old, content, since, cov)
+	// A production edit (#1579): only the test files changed since. Which tests
+	// a changed helper reaches is asked by its lines at the last green, so of
+	// the map as recorded there: cov lacks its changed lines (#1864).
+	judged := editsSince(vcs, l, root, file, old, content, since, m.Map)
 	edited := map[string]string{file: content}
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")

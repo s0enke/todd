@@ -36,17 +36,33 @@ func OnlyAdds(l lang.Language, old, new []byte) (bool, error) {
 // or ran a helper that does, in the test files of file's dir before the
 // edit. whole: something that runs before every test names one.
 func Reached(l lang.Language, units []lang.Unit, pkg, root, file string, e lang.TestFileEdit) (tests []string, whole bool) {
+	return reachedIn(l, units, pkg, file, e, FilesOnDisk(l, root))
+}
+
+// FilesOnDisk gives the test files of a dir below root (path -> source).
+func FilesOnDisk(l lang.Language, root string) func(dir string) (map[string][]byte, error) {
+	return func(dir string) (map[string][]byte, error) {
+		files := map[string][]byte{}
+		entries, _ := os.ReadDir(filepath.Join(root, dir))
+		for _, entry := range entries {
+			if f := filepath.Join(dir, entry.Name()); l.Classify(f) == lang.Test {
+				files[f], _ = os.ReadFile(filepath.Join(root, f))
+			}
+		}
+		return files, nil
+	}
+}
+
+// reachedIn is Reached with the test files of file's dir as filesOf gives
+// them; an error: whole, since what they name is unknown (#1864).
+func reachedIn(l lang.Language, units []lang.Unit, pkg, file string, e lang.TestFileEdit, filesOf func(dir string) (map[string][]byte, error)) (tests []string, whole bool) {
 	tests = covcache.Reaching(units, pkg, file, e.Helpers)
 	if len(e.Decls) == 0 {
 		return tests, false
 	}
-	dir := filepath.Dir(file)
-	files := map[string][]byte{}
-	entries, _ := os.ReadDir(filepath.Join(root, dir)) // file's own dir
-	for _, entry := range entries {
-		if f := filepath.Join(dir, entry.Name()); l.Classify(f) == lang.Test {
-			files[f], _ = os.ReadFile(filepath.Join(root, f))
-		}
+	files, err := filesOf(filepath.Dir(file))
+	if err != nil {
+		return nil, true
 	}
 	// Only a language that tells names them; its old files parse: their
 	// tests ran.
@@ -189,6 +205,13 @@ func EditedTests(cov lang.CoverageMap, file string, root string, l lang.Language
 // EditedTestsFrom is EditedTests against old, the file before the edit as
 // the caller sees it, e.g. at the last green (#1186), instead of on disk.
 func EditedTestsFrom(cov lang.CoverageMap, file string, root string, l lang.Language, old []byte, content string) (string, []string) {
+	return EditedTestsIn(cov, file, l, old, content, FilesOnDisk(l, root))
+}
+
+// EditedTestsIn is EditedTestsFrom with the test files of file's dir as
+// files gives them (path -> source), of which cov's lines are, instead of on
+// disk (#1864). An error: all of pkg's tests.
+func EditedTestsIn(cov lang.CoverageMap, file string, l lang.Language, old []byte, content string, files func(dir string) (map[string][]byte, error)) (string, []string) {
 	pkg := PackageOf(cov, file)
 	var tests []string
 	e, err := Changes(l, old, []byte(content))
@@ -203,7 +226,7 @@ func EditedTestsFrom(cov lang.CoverageMap, file string, root string, l lang.Lang
 		return pkg, nil
 	}
 	if !e.Other {
-		more, whole := Reached(l, cov.Units, pkg, root, file, e) // the tests a changed helper, type or const reaches (#298)
+		more, whole := reachedIn(l, cov.Units, pkg, file, e, files) // the tests a changed helper, type or const reaches (#298)
 		if whole {
 			return pkg, nil
 		}
