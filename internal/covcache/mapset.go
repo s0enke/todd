@@ -83,6 +83,18 @@ func SaveProven(root string, c Cache) error {
 	return saveIn(root, "proven-maps.json", "proven-", c)
 }
 
+// Proven reads the proven maps of the project at root, newest first,
+// without those it cannot read (#1768).
+func Proven(root string) (proven []Cache) {
+	idx, _ := Read[[]entry](root, "proven-maps.json")
+	for _, e := range idx {
+		if c, ok := Read[Cache](root, e.File); ok {
+			proven = append(proven, c)
+		}
+	}
+	return proven
+}
+
 // saveIn is Save to the maps that the file index lists, each in a file
 // named prefix and the hash of its tree.
 func saveIn(root, index, prefix string, c Cache) error {
