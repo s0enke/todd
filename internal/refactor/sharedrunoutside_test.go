@@ -25,9 +25,9 @@ func (f sharedRunOutside) passOne(targets map[string]cycle.Target, _ lang.Langua
 }
 
 // A file whose tests ran a function and a line outside every function is
-// judged on that line's mutants too when another changed file's target is
-// the whole package (#1799, Q117): test_a lost its check of ready, which
-// test_b never made.
+// judged on that line's mutants too in a run shared with another changed
+// file (#1799, #1825, Q117): test_a lost its check of ready, which test_b
+// never made.
 func TestSharedRunJudgesLinesOutsideFunctions(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())

@@ -258,10 +258,16 @@ func RanTargetsIn(l lang.Language, root string, cov lang.CoverageMap, pkg string
 			b = []byte(s)
 		}
 		sources[f] = string(b)
-		// Coverage counts lines in functions only, so each line has one.
+		// nil: the whole package, for a line outside every function, e.g. in
+		// the func literal of a package-level var (#1825).
 		names, _ := l.ChangedFuncs(b, lines)
 		dir := filepath.Dir(f)
-		targets[dir] = cycle.Target{Funcs: append(targets[dir].Funcs, names...)}
+		t := targets[dir]
+		t = cycle.Target{Funcs: append(t.Funcs, names...), Whole: t.Whole || names == nil}
+		if t.Whole {
+			t.Funcs = nil // every function
+		}
+		targets[dir] = t
 	}
 	return targets, sources
 }
