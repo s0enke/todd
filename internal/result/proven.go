@@ -19,11 +19,11 @@ import (
 // map.
 func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (ran []lang.Unit, timedOut bool, problem string) {
 	m, ran, timedOut, problem := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
-	from, _ := base.Map(root) // none: no units, the gate is closed
+	from, known := base.Map(root)
 	asked := weight(units, from.Map)
 	gate, why := "open", ""
 	switch {
-	case asked*100 <= len(from.Map.Units):
+	case !known || asked*100 <= len(from.Map.Units): // no map: nothing says how wide the run was
 		gate, why = "closed", "gate-closed"
 	case timedOut:
 		why = "timeout"

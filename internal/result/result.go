@@ -179,7 +179,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 // as a failure; if none of units ran (or none at all), every test runs
 // (#277).
 func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
-	_, ran, timedOut, problem := runner.CoverageRun(vcs, l, c, root, files, units, units == nil)
+	ran, timedOut, problem := coverageRun(vcs, l, c, root, files, shadow, units)
 	switch {
 	case timedOut:
 		return lang.Amber, "timeout", nil, ""
