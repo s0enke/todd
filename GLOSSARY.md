@@ -40,6 +40,10 @@ _Avoid_: gate run, commit check
 The last tree a verdict found green after judging every change since the last green before it. A commit is not a last green, nor is a green no verdict saw. Before there is one, T0 stands in: the tree before the first transition todd judged. Everything changed since the last green is what the next green verdict judges, including changes no transition made. Code from before T0 is never judged.
 _Avoid_: HEAD, last commit, baseline, cycle start
 
+**Proven map**:
+The coverage map of a tree that a production edit's check ran, saved after a complete run whatever the verdict (Q140). It holds the results of that run and, for the tests the edit did not affect, those of the map the check picked them against. A later check picks its affected tests against the last green's map or a proven map, each compared with its own tree, and takes the one that asks for the fewest. It answers only which tests to run: what a verdict judges stays on the last green.
+_Avoid_: last green (that one needs a green verdict), kept map (the map refresh writes that one too, so its results are not proven for its tree)
+
 **Skip base**:
 The tree before the first production edit since the last full check that was allowed at its dirty run, its tests not building (Q119). The next production edit that runs the tests judges, against it, every failing test unchanged since. That edit's allow, or a green tree, drops it. In code: `base.SkipBase`.
 _Avoid_: T0 (that is **Last green**'s stand-in), baseline, amber start
