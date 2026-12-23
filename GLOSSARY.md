@@ -88,6 +88,13 @@ A small change to production code (e.g. `+` to `-`) that the tests should notice
 A test that ran the line. A line no test can run itself is covered by the tests that ran a line standing for it. For a declaration (a constant, variable, type, field or interface method), those are the lines that use what it declares, also through other declarations, and the tests that name it directly. For code that only a data provider runs, those are the tests that take their data from that provider. An embedded file and its directive stand with the variable they are embedded into.
 _Avoid_: reached (that is a test edit's word for the tests it can affect)
 
+**Child process** (of a test):
+A program that a test starts, often one it built itself. The coverage map says for each line a test ran whether a child process ran it (#1740).
+
+**Copy of the tree**:
+The Go adapter's second copy, inside the shadow copy, with the mutant switches in the source files on disk. Pass one runs a mutant there against the tests whose child process ran its line, so that a program the test builds has the mutant too (Q143).
+_Avoid_: shadow copy (that is the one todd makes for each check)
+
 **Detected**:
 A mutant is detected when the tests fail or time out with it in place. A mutant that does not compile is detected too: no test can let it through (Q114). A timeout counts once a rerun alone times out too (Q77); in the mutation tool's own run it counts at once (#410).
 _Avoid_: killed (go-mutesting's word for failing only)

@@ -31,10 +31,12 @@ type PassOneRun struct {
 // PassOneMutant is a mutant of a pass-one run with the tests it runs against
 // (#1148) and the limit its run stops at (#1094); zero: the run's Limit.
 // CPULimit is its CPU limit from those tests' CPU times (#1439); zero: the
-// run's CPULimit.
+// run's CPULimit. ByChild are those of Tests that reach the mutant through a
+// child process (#1740): the mutant must be in what the child runs too.
 type PassOneMutant struct {
 	Mutant   Mutant
 	Tests    []string
+	ByChild  []string
 	Limit    time.Duration
 	CPULimit time.Duration
 }

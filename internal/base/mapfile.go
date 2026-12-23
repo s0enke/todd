@@ -129,7 +129,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
-	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain}
+	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Toolchain: m.Tree.Toolchain, Children: m.Tree.Children}
 	for f, tf := range now.Tests {
 		pkg, _ := covcache.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {

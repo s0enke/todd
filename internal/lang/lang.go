@@ -71,6 +71,7 @@ type UnitID [2]string
 type Block struct {
 	File     string
 	From, To int
+	Child    bool `json:",omitempty"` // a child process of the test ran it, if the adapter can tell (#1740); Go: also what a test process ran that ends by os.Exit in a test
 }
 
 // Shape is a source file in a form free of positions and formatting: a hash

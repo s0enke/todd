@@ -102,9 +102,16 @@ var passOneVetArm []byte
 //go:embed passone/emptyif.go
 var passOneEmptyIf []byte
 
+// passOneTree is the helper's source for the copy of the tree (#1740): a test
+// that builds what it runs meets the switched sources on the copy's disk. It
+// ships beside the others and compiles with them as one program.
+//
+//go:embed passone/tree.go
+var passOneTree []byte
+
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118, #1119, #1128, #1105, #1272, #1294): main.go and the plan.go, onebuild.go,
-// typecheck.go, astdiff.go, types.go, vetarm.go and emptyif.go that ship beside it. The outcome store folds it into the helper report's key, so a
+// #1118, #1119, #1128, #1105, #1272, #1294, #1740): main.go and the plan.go, onebuild.go,
+// typecheck.go, astdiff.go, types.go, vetarm.go, emptyif.go and tree.go that ship beside it. The outcome store folds it into the helper report's key, so a
 // report an older helper wrote — which the Go toolchain fingerprint does not
 // tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
@@ -117,6 +124,7 @@ func (Go) PassOneFingerprint() string {
 		"types.go":     passOneTypes,
 		"vetarm.go":    passOneVetArm,
 		"emptyif.go":   passOneEmptyIf,
+		"tree.go":      passOneTree,
 	})
 }
 
@@ -140,6 +148,7 @@ type passOne struct {
 	checked bool
 	tests   []string        // the selected tests, nil for all the package's
 	testsOf [][]string      // each mutant's own tests (#1148), in place of tests
+	childOf [][]string      // those of testsOf that reach it through a child process (#1740)
 	limit   time.Duration   // the per-mutant limit core sends (#1135)
 	limitOf []time.Duration // each mutant's own limit (#1094), zero: limit
 	cpu     time.Duration   // the run's CPU limit (#1439), zero: none
@@ -167,6 +176,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 		e.Diff, e.ID = pm.Mutant.Diff, pm.Mutant.ID
 		b, _ := json.Marshal(e)
 		p.mutants, p.entries, p.testsOf = append(p.mutants, pm.Mutant), append(p.entries, b), append(p.testsOf, pm.Tests)
+		p.childOf = append(p.childOf, pm.ByChild)
 		p.limitOf = append(p.limitOf, pm.Limit)
 		p.cpuOf = append(p.cpuOf, pm.CPULimit)
 	}
@@ -176,7 +186,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/tree.go"}, ".todd-passone/report.json"
 }
 
 // ProgressFile is where the helper writes its progress lines as it runs
@@ -239,7 +249,9 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 // the per-mutant limit against the selected tests (#1102) or each mutant against
 // its own tests at its own limit when it carries one (#1094), both carried as
 // the -run patterns UnitsCommand runs them by (#1148); a run with no selection
-// carries no patterns and runs all the package's tests. Then the listing's
+// carries no patterns and runs all the package's tests. A mutant's tests that
+// reach it through a child process are its child_runs (#1740); with those
+// alone, its runs are empty and the helper runs none in-process. Then the listing's
 // entries carried verbatim into the report, and each mutant's overlay — the
 // mutated file core sent for it (#1137), numbered in listing order, with the
 // overlay JSON go's build reads to use it. A mutant core sent none for gets no
@@ -277,6 +289,9 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	for i, ts := range tests {
 		planned[i].Runs = runPatterns(ts)
 	}
+	for i, child := range p.childOf {
+		planned[i].Runs, planned[i].ChildRuns = runPatterns(without(tests[i], child)), runPatterns(child)
+	}
 	for i, m := range p.mutants {
 		if dir := filepath.ToSlash(filepath.Dir(m.File)); dir != pkg {
 			planned[i].Pkg = dir // the helper type-checks it there (#1148)
@@ -293,6 +308,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/types.go":     passOneTypes,
 		".todd-passone/vetarm.go":    passOneVetArm,
 		".todd-passone/emptyif.go":   passOneEmptyIf,
+		".todd-passone/tree.go":      passOneTree,
 		".todd-passone/config.json":  cfg,
 		".todd-passone/plan.json":    plan,
 		".todd-passone/listing.json": listing,

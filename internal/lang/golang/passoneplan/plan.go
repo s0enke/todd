@@ -21,6 +21,9 @@ type PlanEntry struct {
 	CPULimitMs int64 `json:"cpu_limit_ms,omitempty"`
 	// Pkg is the mutant's own package, when it is not the tested one (#1148).
 	Pkg string `json:"pkg,omitempty"`
+	// ChildRuns are the patterns of its tests that reach it through a child
+	// process, which Runs leaves out (#1740).
+	ChildRuns []string `json:"child_runs,omitempty"`
 }
 
 // Plan is the pass-one run plan for mutants (#1090): each mutant by its

@@ -16,7 +16,7 @@ func Kept(m lang.CoverageMap, file string, kept map[int]int) lang.CoverageMap {
 			} else {
 				for l := b.From; l <= b.To; l++ {
 					if n, ok := kept[l]; ok {
-						ran = append(ran, lang.Block{File: file, From: n, To: n})
+						ran = append(ran, lang.Block{File: file, From: n, To: n, Child: b.Child})
 					}
 				}
 			}
