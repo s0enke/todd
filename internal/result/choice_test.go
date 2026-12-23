@@ -155,6 +155,7 @@ func TestChoose(t *testing.T) {
 			}
 			conf := config()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			conf.Listings = &runner.Listings{}
 
 			ch, problem := choose(git.Adapter{}, pinned{toolchain: ours, log: log}, conf, root, map[string]string{"calc.toy": toySwap})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
