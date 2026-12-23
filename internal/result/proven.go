@@ -30,48 +30,51 @@ func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 		return nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(own) }()
-	asked := weight(units, from.Map)
+	wide := known && weight(units, from.Map)*100 > len(from.Map.Units) // no map: nothing says how wide the run is
+	return chosenRun(vcs, l, c, root, files, choice{units: units, from: from, lastGreen: len(from.Map.Units), wide: wide, dir: own, list: listing(l, c, own)})
+}
+
+// chosenRun is the coverage run of a production edit's affected units, as
+// ch has them, in ch's copy of root with files set. If ch's gate is open, a
+// complete run leaves a proven map of that copy's tree, whatever its results
+// (#1767, Q140); the log says whether, or why not.
+func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, ch choice) (ran []lang.Unit, timedOut bool, problem string) {
+	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, ch.dir, files, ch.units, ch.units == nil)
 	gate, why := "open", ""
-	var list func() ([]byte, int, bool, error)
-	if !known || asked*100 <= len(from.Map.Units) { // no map: nothing says how wide the run is
-		gate, why = "closed", "gate-closed"
-	} else {
-		list = c.Listing(own, l.DepsCommand()) // before the run, which may leave files in own (#1834)
-	}
-	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, own, files, units, units == nil)
 	switch {
-	case list == nil:
+	case !ch.wide:
+		gate, why = "closed", "gate-closed"
 	case timedOut:
 		why = "timeout"
 	case problem != "":
 		why = "run-failed"
-	case !complete(units, ran):
+	case !complete(ch.units, ran):
 		why = "unrun"
 	default:
-		why = saveProven(l, list, root, now, from, units, ran, m)
+		why = saveProven(l, root, now, ch, ran, m)
 	}
-	c.LogLine("proven map", "gate", gate, "asked", asked, "last_green_units", len(from.Map.Units), "ran", len(ran), "saved", why == "", "why", why)
+	c.LogLine("proven map", "gate", gate, "asked", weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why)
 	return ran, timedOut, problem
 }
 
-// saveProven saves the proven map of now, the tree of the run's copy that
-// list lists: the results of ran, which m has too, and from's for the units
-// not affected. It says why it could not, "" if it did.
-func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covcache.Tree, from covcache.Cache, units, ran []lang.Unit, m lang.CoverageMap) (why string) {
-	deps, testPackages := depsListed(l, list)
+// saveProven saves the proven map of now, the tree of ch's copy: the
+// results of ran, which m has too, and the chosen map's for the units not
+// affected. It says why it could not, "" if it did.
+func saveProven(l lang.Language, root string, now covcache.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
+	deps, testPackages := packagesOf(l, ch.list)
 	if deps == nil {
 		return "deps"
 	}
-	if units != nil {
+	if ch.units != nil {
 		var whole []string // packages run whole
-		for _, u := range units {
+		for _, u := range ch.units {
 			if u.Test == "" {
 				whole = append(whole, u.Package)
 			}
 		}
 		// m has kept results of other trees: only its run's count here.
 		rerun := lang.CoverageMap{Units: ran, Unseen: m.Unseen, Packages: m.Packages}
-		m = covcache.Merge(covcache.Moved(covcache.Forget(from.Map, slices.Concat(units, ran)), from.Tree, now), rerun, whole...)
+		m = covcache.Merge(covcache.Moved(covcache.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
 	if covcache.SaveProven(root, covcache.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages}) != nil {
 		return "write"
