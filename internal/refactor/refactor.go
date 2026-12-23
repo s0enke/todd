@@ -113,15 +113,10 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
-	m, _ := base.Map(root)
-	r, _ := base.Load(root) // TestsBackToLastGreen had it
-	for _, u := range m.Map.Units {
-		for _, b := range u.Ran {
-			// A green test edit moves the record, not the map (base.TestEdited);
-			// a file git does not list (gitignored) is in the map only.
-			if h, listed := r.Files[b.File]; listed && l.Classify(b.File) == lang.Production && m.Tree.Files[b.File] != h {
-				return judge.Denied("todd-error", "the last green's map is of another version of "+b.File+" (#1187)")
-			}
+	m := base.MapAgainst(l, root, since)
+	if _, ok := base.Load(root); ok { // before the first last green: HEAD's map against T0, not checked here
+		if f := m.Stale(); f != "" {
+			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)")
 		}
 	}
 	// The other test files changed since then too, as they are on disk (#1192).
@@ -131,10 +126,10 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		was, _ := since.File(root, f)
 		named, _ := l.Tests(was)
 		is, _ := l.Tests(edits[f])
-		for _, name := range slices.Sorted(maps.Keys(named)) { // the same edit, the same message
+		for _, name := range m.Lacks(f) {
 			// A test of the last green changed or removed is judged on the map's
 			// coverage of it: none (no map) or an older one's is not the last green's.
-			if is[name] != named[name] && m.Tree.Tests[f].Tests[name] != named[name] {
+			if is[name] != named[name] {
 				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)")
 			}
 		}
@@ -246,17 +241,8 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	// A green test edit moves the record and leaves the map behind
 	// (base.TestEdited): a test of the last green the map lacks is mapped
 	// there first (roborev 1810).
-	m, _ := base.Map(root)
-	behind := false
-	for _, f := range tests {
-		was, _ := since.File(root, f)
-		named, _ := l.Tests(was)
-		for name, src := range named {
-			if m.Tree.Tests[f].Tests[name] != src {
-				behind = true
-			}
-		}
-	}
+	m := base.MapAgainst(l, root, since)
+	behind := slices.ContainsFunc(tests, func(f string) bool { return len(m.Lacks(f)) > 0 })
 	var mapMs int64
 	if behind {
 		mapped := time.Now()
