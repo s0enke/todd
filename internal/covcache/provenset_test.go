@@ -46,6 +46,7 @@ func TestSaveProven(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // macOS: UserCacheDir ignores XDG_CACHE_HOME
 			root := t.TempDir()
 			if err := Save(root, provenOf("kept")); err != nil {
 				t.Fatal(err)
@@ -75,6 +76,7 @@ func TestSaveProven(t *testing.T) {
 // tree stays.
 func TestSaveProvenRemovesTheOldest(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
 	root := t.TempDir()
 	if err := Save(root, provenOf("a")); err != nil {
 		t.Fatal(err)
