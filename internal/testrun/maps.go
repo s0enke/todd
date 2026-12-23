@@ -1,0 +1,37 @@
+// Package testrun is the test run port: what the core asks of the project's
+// test runs (#1597). An adapter implements it; the core knows the port only.
+package testrun
+
+import "github.com/s0enke/todd/internal/lang"
+
+// MapQ asks for the coverage map of a tree: the code each unit ran. Also
+// are units whose results the caller needs of this very tree, every unit if
+// All: they run now, each once (Q91). For the others the map alone counts.
+type MapQ struct {
+	Root  string            // the project's root
+	Files map[string]string // files set over the root's
+	Also  []lang.Unit
+	All   bool
+}
+
+// MapA is the answer to MapQ. Ran are the units a run gave results for:
+// their pass or fail is the tree's. A run killed at the test timeout is
+// TimedOut with a Problem; any failure is one Problem and no map.
+type MapA struct {
+	Map      lang.CoverageMap
+	Ran      []lang.Unit
+	TimedOut bool
+	Problem  string
+}
+
+// Maps answers for the coverage map of a tree.
+type Maps interface {
+	Map(q MapQ) MapA
+}
+
+// UnitsMap asks m for the map of root with files set: the question most of
+// the core asks.
+func UnitsMap(m Maps, root string, files map[string]string) (lang.CoverageMap, string) {
+	a := m.Map(MapQ{Root: root, Files: files})
+	return a.Map, a.Problem
+}
