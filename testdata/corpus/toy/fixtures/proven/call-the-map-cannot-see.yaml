@@ -1,0 +1,45 @@
+base: calc
+files:
+  calc.toy: |
+    add() {
+    	echo $(($1 + $2))
+    }
+    mul() {
+    	echo $(($1 * $2))
+    }
+    total() {
+    	echo $(($1 + 10))
+    }
+    fee() {
+    	echo 10
+    }
+    sub() {
+    	echo 0
+    }
+  calc_test.toy: |
+    . ./calc.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }
+    test_mul() {
+    	[ "$(mul 2 3)" = 6 ]
+    }
+    test_total() {
+    	[ "$(total 5)" = 15 ]
+    }
+    test_fee() {
+    	[ "$(fee)" -ge 10 ]
+    }
+steps:
+  - file: sub_test.toy
+    write: |
+      . ./calc.toy
+      test_sub() {
+      	[ "$(sub 5 3)" = 2 ]
+      }
+  - file: calc.toy
+    old: "\techo $(($1 + $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\ntotal() {\n\techo $(($1 + 10))\n"
+    new: "\techo $(($2 + $1))\n}\nmul() {\n\techo $(($2 * $1))\n}\ntotal() {\n\techo $(($1 + $(fee)))\n"
+  - file: calc.toy
+    old: "\techo 10\n"
+    new: "\techo 11\n"

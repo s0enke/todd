@@ -1,0 +1,54 @@
+base: calc
+files:
+  calc.go: |
+    package calc
+
+    func Add(a, b int) int { return a + b }
+
+    func Sub(a, b int) int { return a - b }
+
+    func Mul(a, b int) int { return a * b }
+  calc_test.go: |
+    package calc
+
+    import "testing"
+
+    func TestAdd(t *testing.T) {
+    	if Add(2, 3) != 5 {
+    		t.Fatal("want 5")
+    	}
+    }
+
+    func TestSub(t *testing.T) {
+    	if Sub(5, 3) != 2 {
+    		t.Fatal("want 2")
+    	}
+    }
+
+    func TestMul(t *testing.T) {
+    	if Mul(2, 3) != 6 {
+    		t.Fatal("want 6")
+    	}
+    }
+
+    func TestMulTwos(t *testing.T) {
+    	if Mul(2, 2) != 4 {
+    		t.Fatal("want 4")
+    	}
+    }
+
+    func TestMulZeros(t *testing.T) {
+    	if Mul(0, 0) != 0 {
+    		t.Fatal("want 0")
+    	}
+    }
+steps:
+  - file: calc.go
+    old: "return a + b }\n\nfunc Sub(a, b int) int { return a - b }\n\nfunc Mul(a, b int) int { return a * b }\n"
+    new: "return a - b }\n\nfunc Sub(a, b int) int { return a - b }\n\nfunc Mul(a, b int) int { return a + b }\n"
+  - file: calc.go
+    old: "return a - b }\n\nfunc Mul(a, b int) int { return a * b }\n"
+    new: "return 0 - b + a }\n\nfunc Mul(a, b int) int { return a + b }\n"
+  - file: calc.go
+    old: "return a - b }\n\nfunc Mul(a, b int) int { return a * b }\n"
+    new: "return 0 - b + a }\n\nfunc Mul(a, b int) int { return b * a }\n"

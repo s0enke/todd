@@ -1,0 +1,48 @@
+base: calc
+files:
+  src/Calc.php: |
+    <?php
+    namespace Kata;
+
+    final class Calc
+    {
+        public static function add(int $a, int $b): int
+        {
+            return $a + $b;
+        }
+
+        public static function sub(int $a, int $b): int
+        {
+            return $a - $b;
+        }
+    }
+  tests/Unit/CalcTest.php: |
+    <?php
+    namespace Tests\Unit;
+
+    require_once __DIR__ . '/../../src/Calc.php';
+
+    use Kata\Calc;
+
+    final class CalcTest extends \Codeception\Test\Unit
+    {
+        public function testAdds(): void
+        {
+            $this->assertSame(5, Calc::add(2, 3));
+        }
+
+        public function testSubtracts(): void
+        {
+            $this->assertSame(2, Calc::sub(5, 3));
+        }
+    }
+steps:
+  - file: src/Calc.php
+    old: "        return $a + $b;\n    }\n\n    public static function sub(int $a, int $b): int\n    {\n        return $a - $b;\n"
+    new: "        return self::plus($a, $b);\n    }\n\n    public static function sub(int $a, int $b): int\n    {\n        return $a + $b;\n"
+  - file: src/Calc.php
+    old: "return self::plus($a, $b);"
+    new: "return $b + $a;"
+  - file: src/Calc.php
+    old: "        return self::plus($a, $b);\n    }\n\n    public static function sub(int $a, int $b): int\n    {\n        return $a + $b;\n"
+    new: "        return $b + $a;\n    }\n\n    public static function sub(int $a, int $b): int\n    {\n        return 0 - $b + $a;\n"
