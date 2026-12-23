@@ -382,7 +382,7 @@ func setByAsking(maps testrun.Maps, vcs vcs.VCS, l lang.Language, s Selection, c
 		h := helperRun{listing: s.listing(l)}
 		if ch := choice(funcs); ch.Tests != nil {
 			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.plannedMap()
-		} else {
+		} else if s.f.MapProblem == "" { // else each ask repeats the coverage run that failed
 			h.ask = func() (time.Duration, string) {
 				tree := cycle.Undiffed(files)
 				plain := func(units []lang.Unit) (lang.Result, string) {
