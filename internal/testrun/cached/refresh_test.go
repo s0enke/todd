@@ -67,6 +67,15 @@ func (s sizedMaps) staleOf(from covcache.Cache) Staleness {
 	return s.kept.staleness()
 }
 
+// No stale units, as covcache.StaleWith gives them (nil), are none of the
+// map's; every unit is all of them.
+func TestStalenessSizeOfNoUnits(t *testing.T) {
+	from := sized{name: "kept", units: 2}.cache()
+	if none, every := (Staleness{}).size(from), (Staleness{Every: true}).size(from); none != 0 || every != 2 {
+		t.Errorf("no units: %d, every unit: %d; want 0 and 2", none, every)
+	}
+}
+
 // The refresh starts from the nearest kept map or, its gate open, from the
 // proven map that leaves strictly fewer stale units (#1769, Q140). The gate
 // is open above 1 in 100. A proven map that leaves every unit is no base.

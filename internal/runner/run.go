@@ -492,10 +492,12 @@ func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, 
 		}
 		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
 	}
-	_ = covcache.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
+	_ = mapFiles{}.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
 	c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
 	return cov, now, ran, false, ""
 }
+
+func (mapFiles) Save(root string, c covcache.Cache) error { return covcache.Save(root, c) }
 
 // CoverageUnits is the real run of a coverage map: it writes the files of
 // the adapter's units command (l.Units) into shadow, runs it for only's
