@@ -21,6 +21,7 @@ func (k noListing) DepsCommand() []string {
 // package listing of the choice's copy, also if it fails, which the check's
 // memo does not keep (#1768).
 func TestChooseListsOnceIfTheListingFails(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
 	if err := covcache.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
 		t.Fatal(err)
@@ -47,6 +48,7 @@ func TestChooseListsOnceIfTheListingFails(t *testing.T) {
 // The choice takes the listing the check already made of the edited tree,
 // and lists nothing itself (#1834).
 func TestChooseTakesTheChecksListing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
 	l := pinned{toolchain: "ours", log: log}
 	if err := covcache.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {

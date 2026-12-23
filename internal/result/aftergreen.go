@@ -65,7 +65,9 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		}
 		s.Units = results
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
-	case len(units) > 0 && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return slices.ContainsFunc(units, same(u)) }):
+	case len(units) > 0 && !slices.ContainsFunc(ran, func(u lang.Unit) bool {
+		return slices.ContainsFunc(units, func(a lang.Unit) bool { return covers(a, u) })
+	}):
 		// None of them is left (#277): all tests say whether the project has
 		// any, and the plain run's results name the tests that failed (#1000).
 		var r lang.Result
@@ -88,14 +90,4 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
-}
-
-// same says whether the affected unit v counts as run by u, a unit the
-// coverage run reported. A unit matches its own test; a whole-package affected
-// unit (Test "") matches any test of its package (#1071), so the run need not
-// fall back to every test (#277) when it reported a test of that package.
-func same(u lang.Unit) func(lang.Unit) bool {
-	return func(v lang.Unit) bool {
-		return v.Package == u.Package && (v.Test == u.Test || v.Test == "")
-	}
 }

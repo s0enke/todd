@@ -70,7 +70,7 @@ func topTests(units []lang.Unit) []lang.Unit {
 	tops := []lang.Unit{} // none is not all
 	for _, u := range units {
 		top := lang.Unit{Package: u.Package, Test: lang.TopTest(u.Test)}
-		if !slices.ContainsFunc(tops, same(top)) {
+		if !slices.ContainsFunc(tops, func(a lang.Unit) bool { return covers(a, top) }) {
 			tops = append(tops, top)
 		}
 	}

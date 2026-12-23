@@ -24,6 +24,7 @@ func TestNoProvenMapThatLostATest(t *testing.T) {
 		{"of a table", []lang.Unit{{Package: ".", Test: "test_tab"}}, "fail test_tab/a\n", provenRow{Asked: 2, Ran: 1}},
 		{"of a package", []lang.Unit{{Package: "."}}, "pass test_add\nfail test_tab/a\n", provenRow{Asked: 3, Ran: 2}},
 		{"of every test", nil, "fail test_tab/a\npass test_tab/b\n", provenRow{Asked: 3, Ran: 2}},
+		{"to a new name of its data set", []lang.Unit{{Package: ".", Test: "test_tab"}}, "pass test_tab/a\npass test_tab/renamed\n", provenRow{Asked: 2, Ran: 2}},
 		{"to another package", []lang.Unit{{Package: "."}}, "pass test_add\nfail test_tab/a\npackage other\npass test_tab/b\n", provenRow{Asked: 3, Ran: 3}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

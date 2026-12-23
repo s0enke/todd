@@ -26,7 +26,13 @@ func TestSplitDepsOfACutListing(t *testing.T) {
 	}{{"whole", "exit 0", true}, {"exits non-zero", "exit 1", false}, {"times out", "exec sleep 30", false}} {
 		t.Run(c.name, func(t *testing.T) {
 			conf := config()
-			conf.TestTimeout = 2 * time.Second
+			if c.name == "times out" {
+				conf.After = func(time.Duration) <-chan time.Time { // the timeout is up at once
+					fired := make(chan time.Time, 1)
+					fired <- time.Time{}
+					return fired
+				}
+			}
 
 			test, build := splitDeps(cutOff{script: c.script}, conf, t.TempDir())
 

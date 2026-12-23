@@ -36,6 +36,7 @@ func TestChooseAsksAProvenMapForWholeTests(t *testing.T) {
 			[]string{"ran_0", "ran_1", "ran_2", "ran_3"}, choiceRow{Gate: "open", Picked: "last-green", LastGreen: 4, Proven: []int{5}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 			root, log := toyProject(t)
 			if err := covcache.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}.in(t, root)); err != nil {
 				t.Fatal(err)

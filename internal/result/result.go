@@ -197,7 +197,9 @@ func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, 
 	case failed != "":
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 		return r, cause, results, problem
-	case !slices.ContainsFunc(ran, func(u lang.Unit) bool { return units == nil || slices.ContainsFunc(units, same(u)) }):
+	case !slices.ContainsFunc(ran, func(u lang.Unit) bool {
+		return units == nil || slices.ContainsFunc(units, func(a lang.Unit) bool { return covers(a, u) })
+	}):
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
 		return r, cause, results, problem
 	}

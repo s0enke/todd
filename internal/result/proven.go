@@ -41,7 +41,9 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 // lost says whether ran has no result for a unit of the chosen map that the
 // run was asked for and whose test is still in now, such as a data set
 // behind one that panicked. A proven map without it would hide it from the
-// next check (Q140).
+// next check (Q140). A data set renamed or dropped counts as lost too, as
+// nothing tells it from one behind a panic. A new top-level test cannot be
+// missed: the adapters that list packages run each one in its own process.
 func lost(ch choice, now covcache.Tree, ran []lang.Unit) bool {
 	has := map[lang.UnitID]bool{}
 	for _, u := range ran {
