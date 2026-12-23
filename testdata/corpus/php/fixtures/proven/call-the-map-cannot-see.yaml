@@ -62,9 +62,22 @@ files:
         }
     }
 steps:
-  - file: tests/Unit/CalcTest.php
-    old: "Calc::fee());\n    }\n"
-    new: "Calc::fee());\n    }\n\n    public function testSubtracts(): void\n    {\n        $this->assertSame(2, Calc::sub(5, 3));\n    }\n"
+  - file: tests/Unit/SubTest.php
+    write: |
+      <?php
+      namespace Tests\Unit;
+
+      require_once __DIR__ . '/../../src/Calc.php';
+
+      use Kata\Calc;
+
+      final class SubTest extends \Codeception\Test\Unit
+      {
+          public function testSubtracts(): void
+          {
+              $this->assertSame(2, Calc::sub(5, 3));
+          }
+      }
   - file: src/Calc.php
     old: "        return $a + $b;\n    }\n\n    public static function mul(int $a, int $b): int\n    {\n        return $a * $b;\n    }\n\n    public static function total(int $price): int\n    {\n        return $price + 10;\n"
     new: "        return $b + $a;\n    }\n\n    public static function mul(int $a, int $b): int\n    {\n        return $b * $a;\n    }\n\n    public static function total(int $price): int\n    {\n        return $price + self::fee();\n"

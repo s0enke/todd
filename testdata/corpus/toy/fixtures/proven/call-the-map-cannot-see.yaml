@@ -31,8 +31,12 @@ files:
     	[ "$(fee)" -ge 10 ]
     }
 steps:
-  - file: calc_test.toy
-    append: "test_sub() {\n\t[ \"$(sub 5 3)\" = 2 ]\n}\n"
+  - file: sub_test.toy
+    write: |
+      . ./calc.toy
+      test_sub() {
+      	[ "$(sub 5 3)" = 2 ]
+      }
   - file: calc.toy
     old: "\techo $(($1 + $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\ntotal() {\n\techo $(($1 + 10))\n"
     new: "\techo $(($2 + $1))\n}\nmul() {\n\techo $(($2 * $1))\n}\ntotal() {\n\techo $(($1 + $(fee)))\n"

@@ -1232,9 +1232,9 @@ bash/tree-call-then-own-wrong-test:
 # the test results after each step.
 
 proven/call-the-map-cannot-see:
-  intent: one edit makes a function call another, the next breaks the callee; the last green's map does not know that the caller's test runs the callee, and the test must still run (Q96's counter-example)
+  intent: one edit makes a function call another, the next breaks the callee; the last green's map does not know that the caller's test runs the callee, and the test must still run (Q96's counter-example); the red test has its own file, as every test of a changed test file runs without the map
   steps:
-    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a test that fails on an assertion in a new file, expect: allow, cause: red, after: red}
     - {kind: edit, does: make a function call another and rewrite two more with the same results, expect: allow, cause: red, after: red}
     - {kind: edit, does: change the called function so only its caller's test fails, expect: deny, cause: breaks-passing-test, after: red}
 
