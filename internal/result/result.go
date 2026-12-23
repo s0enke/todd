@@ -309,9 +309,9 @@ func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string)
 // (#716); for another, the test deps stand for both. nil, nil if either
 // cannot be listed.
 func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[string][]string) {
-	stdout, _, _, err := c.List(dir, l.DepsCommand())
+	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
 	test, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
+	if err != nil || exit != 0 || timedOut || perr != nil {
 		return nil, nil
 	}
 	b, ok := l.(lang.BuildDeps)

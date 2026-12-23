@@ -42,9 +42,9 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 // and, for a lang.TestPackager, its test packages (#629), from the one
 // listing; nil if it cannot be listed.
 func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[string][]string, []string) {
-	stdout, _, _, err := list()
+	stdout, exit, timedOut, err := list()
 	deps, perr := l.ParseDeps(stdout)
-	if err != nil || perr != nil {
+	if err != nil || exit != 0 || timedOut || perr != nil {
 		return nil, nil
 	}
 	t, ok := l.(lang.TestPackager)
