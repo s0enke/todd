@@ -48,10 +48,7 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 	}
 	if cached, ok := covcache.Load(root); ok && problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
-			cached.Deps, cached.TestPackages = packagesOf(l, func() ([]byte, error) { // HEAD's, for import changes (Q66)
-				stdout, _, _, err := c.List(shadow, l.DepsCommand())
-				return stdout, err
-			})
+			cached.Deps, cached.TestPackages = depsListed(l, func() ([]byte, int, bool, error) { return c.List(shadow, l.DepsCommand()) }) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
 		_ = covcache.SaveHead(root, cached) // the clean tree's map is HEAD's (#194)

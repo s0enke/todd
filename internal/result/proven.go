@@ -38,12 +38,21 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	return ran, timedOut, problem
 }
 
-// depsListed is packagesOf from list, a listing with its exit.
+// depsListed is the adapter's dependency tree of the project that list lists
+// and, for a lang.TestPackager, its test packages (#629), from the one
+// listing; nil if it cannot be listed.
 func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[string][]string, []string) {
-	return packagesOf(l, func() ([]byte, error) {
-		stdout, _, _, err := list()
-		return stdout, err
-	})
+	stdout, _, _, err := list()
+	deps, perr := l.ParseDeps(stdout)
+	if err != nil || perr != nil {
+		return nil, nil
+	}
+	t, ok := l.(lang.TestPackager)
+	if !ok {
+		return deps, nil
+	}
+	dirs, _ := t.ParseTestPackages(stdout) // the stream ParseDeps read: none if it does not parse
+	return deps, dirs
 }
 
 // saveProven saves the proven map of now, the tree of ch's copy that list

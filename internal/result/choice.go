@@ -11,12 +11,11 @@ import (
 // choice is what the check of a production edit runs and the map that says
 // so (#1768, Q140).
 type choice struct {
-	units     []lang.Unit            // the affected units: empty for none, nil for all
-	from      covcache.Cache         // the map they are affected against: the other units' results are its own
-	lastGreen int                    // how many units the last green's map has
-	wide      bool                   // the gate is open
-	dir       string                 // a copy of the project with the edit that no test ran in; the caller removes it
-	list      func() ([]byte, error) // dir's package listing
+	units     []lang.Unit    // the affected units: empty for none, nil for all
+	from      covcache.Cache // the map they are affected against: the other units' results are its own
+	lastGreen int            // how many units the last green's map has
+	wide      bool           // the gate is open
+	dir       string         // a copy of the project with the edit that no test ran in; the caller removes it
 }
 
 // choose picks the affected units of an edit that sets files in root: those
@@ -33,8 +32,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	from, known := base.Map(root)
 	ch.from = from
 	ch.lastGreen = len(from.Map.Units)
-	ch.list = listing(l, c, dir)
-	_, affected := affectedIn(vcs, l, c, root, dir, ch.list)
+	affected := affectedBy(vcs, l, c, root, dir)
 	if known { // else every unit
 		ch.units = affected(from)
 	}

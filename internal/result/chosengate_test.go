@@ -29,7 +29,7 @@ func TestChosenRunTakesTheChoicesGateAndListing(t *testing.T) {
 	if _, _, _, err := conf.List(dir, l.DepsCommand()); err != nil {
 		t.Fatal(err)
 	}
-	ch := choice{units: []lang.Unit{{Package: ".", Test: "test_add"}}, lastGreen: 100, wide: true, dir: dir, list: listing(l, conf, dir)}
+	ch := choice{units: []lang.Unit{{Package: ".", Test: "test_add"}}, lastGreen: 100, wide: true, dir: dir}
 
 	_, _, problem = chosenRun(git.Adapter{}, l, conf, root, nil, ch)
 
