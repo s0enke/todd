@@ -100,12 +100,30 @@ func (r Run) treeState() hash.Cloner {
 		field(h, f)
 		field(h, tree[f])
 	}
+	r.environment(h)
+	return h
+}
+
+// environment writes what the run's tools run in to h: the inputs of the
+// key that are neither the project nor the command.
+func (r Run) environment(h hash.Hash) {
 	field(h, r.Fingerprint)
 	field(h, r.ExecPrefix)
 	for _, kv := range r.Env {
 		field(h, kv)
 	}
-	return h
+}
+
+// Environment identifies what the run's tools run in, by the same inputs
+// as the key (#1786): the toolchain fingerprint, the exec prefix and the
+// env. Empty when it has none of them.
+func (r Run) Environment() string {
+	if r.Fingerprint == "" && r.ExecPrefix == "" && len(r.Env) == 0 {
+		return ""
+	}
+	h := sha256.New()
+	r.environment(h)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // commandKey is the key of the run of command from state, its treeState.
