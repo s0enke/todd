@@ -29,10 +29,10 @@ func (f sharedRunNamed) passOne(targets map[string]cycle.Target, _ lang.Language
 	return nil, ""
 }
 
-// A line outside every function hides the functions of its file from the
-// target, so test_a's own target is sub alone. Another changed file that ran
-// ready names it, and test_a is judged on it too (#1799, Q117): it lost its
-// check of ready, which test_b never made.
+// A line outside every function makes test_a's target the whole package
+// (#1825). Joined with another changed file's target, which names ready
+// alone, it still covers ready, and test_a is judged on it (#1799, Q117): it
+// lost its check of ready, which test_b never made.
 func TestSharedRunJudgesFunctionsBesideLinesOutside(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
