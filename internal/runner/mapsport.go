@@ -4,13 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/cached"
-	cachedpkg "github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -99,68 +97,6 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 // (#1767). The "coverage map" line's ms is this call's time, without the
 // making of the copy.
 func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covcache.Tree, ran []lang.Unit, timedOut bool, problem string) {
-	start := time.Now()
-	now, err := covcache.Scan(vcs, shadow, l)
-	if err != nil {
-		return lang.CoverageMap{}, now, nil, false, "todd could not read the shadow copy (" + err.Error() + ")"
-	}
-	now.Environment = MapEnvironment(l, c, root) // another environment's map is stale (#967, #1786)
-	only := append([]lang.Unit(nil), units...)   // never the caller's array
-	// The stale entries by cause, for the coverage map line (#1015).
-	var causes []any
-	var cached covcache.Cache // not read if all
-	if !all {
-		standing, conversions := Standing(vcs, l, c, root, files), Conversions(vcs, l, c, root, files) // an unseen file through standing lines (#920)
-		var stale cachedpkg.Staleness
-		cached, stale = refreshBase(c, root, now, func(from covcache.Cache) (s cachedpkg.Staleness) {
-			s.Units, s.By, s.Every = covcache.StaleWith(from, now, shadow, standing, conversions)
-			return s
-		})
-		all = stale.Every
-		only = append(only, stale.Units...)
-		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
-			if stale.By[k] > 0 {
-				causes = append(causes, k, stale.By[k])
-			}
-		}
-	}
-	if !all && len(only) == 0 {
-		m := covcache.Moved(cached.Map, cached.Tree, now)
-		_ = covcache.Save(root, covcache.Cache{Tree: now, Map: m}) // the map of now: of HEAD if clean (#194)
-		return m, now, nil, false, ""
-	}
-	// Each map run logs one "coverage map" line (#532): in full or only the
-	// stale units, how many ran and how many the map holds, from todd's own
-	// values, and the stale entries by cause; a hit above runs nothing and
-	// logs none.
-	kind := "stale"
-	if all {
-		only, kind = nil, "full"
-	}
-	werr, timedOut, err, cov, perr := CoverageUnits(l, c, only, shadow)
-	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		problem = "todd could not build the coverage map (" + fmt.Sprint(err) + ")"
-		c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", timedOut, "problem", problem}, causes...)...)
-		return lang.CoverageMap{}, now, nil, timedOut, problem
-	}
-	ran = cov.Units
-	passed := map[lang.UnitID]bool{}
-	for _, u := range ran {
-		if !u.Failed {
-			passed[lang.UnitID{u.Package, u.Test}] = true
-		}
-	}
-	putResults(vcs, c, files, passed, "") // a pass is the tree's too (Q98); a failure may be a panic, which a units run tells
-	if only != nil {
-		var whole []string // packages re-run whole
-		for _, u := range only {
-			if u.Test == "" {
-				whole = append(whole, u.Package)
-			}
-		}
-		cov = covcache.Merge(covcache.Moved(covcache.Forget(cached.Map, only), cached.Tree, now), cov, whole...) // a data set gone leaves the map (#227)
-	}
-	_ = mapFiles{}.Save(root, covcache.Cache{Tree: now, Map: cov}) // no cache: the next map is built in full
-	c.LogLine("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(ran), "total", len(cov.Units), "timed_out", false}, causes...)...)
-	return cov, now, ran, false, ""
+	a, now := mapIn(vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
+	return a.Map, now, a.Ran, a.TimedOut, a.Problem
 }
