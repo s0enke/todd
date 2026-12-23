@@ -196,11 +196,16 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	now, problem := runner.UnitsMap(vcs, l, c, root, map[string]string{file: content})
 	chosen := selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem}), vcs: vcs}
 	// A production edit (#1579): only the test files changed since.
+	judged := editsSince(vcs, l, root, file, old, content, since, cov)
+	edited := map[string]string{file: content}
+	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
-	if l.Classify(file) == lang.Test {
-		v = lostSince(vcs, l, chosen, c, root, file, old, content, cov, was, confirm)
+	for _, e := range judged {
+		if v = lostSinceOf(vcs, l, run, c, root, edited, e.pkg, e.tests, cov, was, confirm); v.Verdict != "allow" {
+			return v
+		}
 	}
-	return otherTestsSince(vcs, l, chosen, c, root, file, content, since, cov, was, v, confirm)
+	return v
 }
 
 // spanningMutantReason is the todd-error for a mutant of a kept line that
