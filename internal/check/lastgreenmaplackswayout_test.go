@@ -23,7 +23,7 @@ func TestTheWayOutOfALastGreenMapWithoutATestEndsGreen(t *testing.T) {
 		addTest  = ". ./fee.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 		turned   = ". ./fee.toy\ntest_add() {\n\t[ 5 = \"$(add 2 3)\" ]\n}\n"
 		redTest  = "test_red() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n"
-		wayOut   = " back to the last green's content (git checkout HEAD -- <file>, if that content is committed), then make a green edit of production code (it maps the tree again), then make the change again (#1689)"
+		wayOut   = " back to the last green's content (git checkout HEAD -- <file>, if that content is committed), then make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"
 	)
 	type edit struct{ file, content string }
 	swapped := strings.Replace(fee, "$1 + $2", "$2 + $1", 1)
@@ -66,7 +66,7 @@ func TestTheWayOutOfALastGreenMapWithoutATestEndsGreen(t *testing.T) {
 			}
 
 			step(edit{"fee.toy", fee})
-			fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), addTest)
+			step(edit{"add_test.toy", addTest})
 			step(edit{"fee.toy", swapped})
 			for _, e := range tc.cycle(swapped) {
 				step(e)

@@ -32,7 +32,7 @@ func TestStaleLastGreenMapNamesTheWayOut(t *testing.T) {
 		{"tests only", map[string]string{"README.md": "Rounds.\n", "round_test.toy": red},
 			stale + "round_test.toy" + back + "make the whole change in one edit (#1689)"},
 		{"production too", map[string]string{"README.md": "Rounds.\n", "half.toy": "half() {\n\techo $(($1 / 2))\n}\n", "round_test.toy": red},
-			stale + "half.toy round_test.toy" + back + "make a green edit of production code (it maps the tree again), then make the change again (#1689)"},
+			stale + "half.toy round_test.toy" + back + "make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS

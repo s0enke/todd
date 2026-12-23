@@ -9,22 +9,29 @@ import (
 )
 
 // mapWayOut is the way out a todd-error about the last green's map names
-// (Q135, #1689), by the code files changed since then: back at the last
-// green, an edit is judged against the tree on disk and reads no such map.
-// A step with production changed too needs that map, and the next green
+// (Q135, #1689) for an edit of file, by the code files changed since then,
+// or the other files if no code file is: back at the last green, an edit is
+// judged against the tree on disk and reads no such map. A step that changes
+// production too, there or in file, needs that map, and the next green
 // production edit writes it.
-func mapWayOut(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) string {
+func mapWayOut(vcs vcs.VCS, l lang.Language, root, file string, since cycle.Base) string {
+	changed := since.ChangedBy(vcs, root)
 	var files []string
-	then := "make the whole change in one edit"
-	for _, f := range since.ChangedBy(vcs, root) {
+	production := l.Classify(file) == lang.Production
+	for _, f := range changed {
 		kind := l.Classify(f)
 		if kind == lang.Other {
 			continue
 		}
 		files = append(files, f)
-		if kind == lang.Production {
-			then = "make a green edit of production code (it maps the tree again), then make the change again"
-		}
+		production = production || kind == lang.Production
+	}
+	if len(files) == 0 {
+		files = changed
+	}
+	then := "make the whole change in one edit"
+	if production {
+		then = "make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again"
 	}
 	return ": put " + strings.Join(files, " ") + " back to the last green's content (git checkout HEAD -- <file>, if that content is committed), then " + then + " (#1689)"
 }

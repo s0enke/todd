@@ -116,7 +116,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	m := base.MapAgainst(l, root, since)
 	if _, ok := base.Load(root); ok { // before the first last green: HEAD's map against T0, not checked here
 		if f := m.Stale(); f != "" {
-			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)"+mapWayOut(vcs, l, root, since))
+			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)"+mapWayOut(vcs, l, root, file, since))
 		}
 	}
 	// The other test files changed since then too, as they are on disk (#1192).
@@ -130,7 +130,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 			// A test of the last green changed or removed is judged on the map's
 			// coverage of it: none (no map) or an older one's is not the last green's.
 			if is[name] != named[name] {
-				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)"+mapWayOut(vcs, l, root, since))
+				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)"+mapWayOut(vcs, l, root, file, since))
 			}
 		}
 	}

@@ -32,7 +32,7 @@ func TestTheWayOutOfAStaleLastGreenMapEndsGreen(t *testing.T) {
 		tests    = addTest + zeroTest + freeTest
 		stale    = "the last green's map is of another version of add.toy"
 		back     = " back to the last green's content (git checkout HEAD -- <file>, if that content is committed), then "
-		again    = "make a green edit of production code (it maps the tree again), then make the change again (#1689)"
+		again    = "make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"
 	)
 	type edit struct{ file, content string }
 	for _, tc := range []struct {
