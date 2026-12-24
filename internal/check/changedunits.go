@@ -2,6 +2,7 @@ package check
 
 import (
 	"cmp"
+	"maps"
 	"os"
 	"slices"
 
@@ -18,13 +19,7 @@ import (
 // file's dir, else the one l names (#1917), else "", not known.
 func changedTestUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, m lang.CoverageMap) []lang.UnitID {
 	tests := result.CodeChangedTests(vcs, l, root, b, files)
-	var unmapped []string
-	for f := range tests {
-		if testedit.PackageOf(m, f) == "" {
-			unmapped = append(unmapped, f)
-		}
-	}
-	slices.Sort(unmapped)
+	unmapped := slices.DeleteFunc(slices.Sorted(maps.Keys(tests)), func(f string) bool { return testedit.PackageOf(m, f) != "" })
 	named := testFilePackages(vcs, l, c, root, files, unmapped)
 	var units []lang.UnitID
 	for f, names := range tests {

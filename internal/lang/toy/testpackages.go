@@ -59,6 +59,19 @@ func (k Toy) WithTestPackages(dirs []string) lang.Language {
 	return k
 }
 
+// TestFilePackagesCommand is none: a toy file's package is its dir (#1917).
+func (Toy) TestFilePackagesCommand([]string) []string { return nil }
+
+// ParseTestFilePackages names each file's dir, also of a file no build
+// compiles: toy knows every file's package (#1917).
+func (Toy) ParseTestFilePackages(files []string, _ []byte) (map[string]string, error) {
+	out := map[string]string{}
+	for _, f := range files {
+		out[f] = filepath.Dir(f)
+	}
+	return out, nil
+}
+
 // TestPackages are the dirs WithTestPackages set (#1684); nil for none.
 func (k Toy) TestPackages() []string {
 	if k.testPackages == "" {

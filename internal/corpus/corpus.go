@@ -39,6 +39,9 @@ type Step struct {
 	// Built says whether the listing's build compiles the step's file in
 	// the tree after it (#1409); nil: none to check.
 	Built *bool
+	// Package is the dir of the package of the step's test file, relative
+	// to the root, in the tree after the step (#1917). Empty: none to check.
+	Package string
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
 	// CheckpointCauses. Empty: the checkpoint gives Cause.
