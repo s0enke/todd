@@ -47,6 +47,7 @@ type unit struct {
 	dir, binary   string
 	sets          []string // its data sets: direct subtests that ran
 	gone          bool     // no test of its name ran: a listed data set no test has any more
+	limit         string   // its own test timeout, if todd gave it one (#1458)
 	Output        []string `json:",omitempty"` // what it printed, if it failed (#802)
 }
 
@@ -72,16 +73,19 @@ func run(timeout string) error {
 		return fmt.Errorf("go list: %w", err)
 	}
 	// Only these tests and data sets, by package, if todd lists them (#145);
-	// a package listed with test "" runs whole.
+	// a package listed with test "" runs whole. One listed with a limit stops
+	// at it, not at timeout (#1458).
 	var only map[string][]string
+	limits := map[[2]string]string{} // package and test -> limit
 	if b, err := os.ReadFile(".todd-units/only.json"); err == nil {
-		var names []struct{ Package, Test string }
+		var names []struct{ Package, Test, Limit string }
 		if err := json.Unmarshal(b, &names); err != nil {
 			return fmt.Errorf("only.json: %w", err)
 		}
 		only = map[string][]string{}
 		for _, n := range names {
 			only[n.Package] = append(only[n.Package], n.Test)
+			limits[[2]string{n.Package, n.Test}] = n.Limit
 		}
 	}
 	dirs := map[string]string{} // import path -> dir relative to root
@@ -119,12 +123,12 @@ func run(timeout string) error {
 		}
 		for _, name := range strings.Fields(string(names)) {
 			if only == nil || slices.Contains(only[p.ImportPath], name) || slices.Contains(only[p.ImportPath], "") {
-				units = append(units, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+				units = append(units, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary, limit: limits[[2]string{p.ImportPath, name}]})
 			}
 		}
 		for _, name := range only[p.ImportPath] {
 			if strings.Contains(name, "/") {
-				listed = append(listed, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+				listed = append(listed, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary, limit: limits[[2]string{p.ImportPath, name}]})
 			}
 		}
 	}
@@ -248,6 +252,9 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		return err
 	}
 	child, _ := os.MkdirTemp(dir, "child-") // its child processes' counters (#1740); no folder: blocks says so
+	if u.limit != "" {
+		timeout = u.limit
+	}
 	var out bytes.Buffer
 	test := exec.Command(u.binary, "-test.v=test2json", "-test.count=1", "-test.run="+runPattern(u.Test),
 		"-test.timeout="+timeout, "-test.gocoverdir="+dir, "-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
