@@ -18,6 +18,7 @@ import (
 	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -179,6 +180,113 @@ func build(dir string, tests []string, binary, pkg string) error {
 		return fmt.Errorf("go test -c %s: %w\n%s", pkg, err, b)
 	}
 	return nil
+}
+
+// testPackage is a package with test files.
+type testPackage struct {
+	path, dir string
+	tests     []string // its test files, as go list names them
+	binary    string   // where its test binary goes
+}
+
+// buildAll builds the test binaries of pkgs, at most one per CPU at a time,
+// with their test files as code (asCodeFiles), so the coverage shows their
+// lines too (#224). The cover tool reads no file that is only in an overlay,
+// so the files as code go into the tree, beside the test files, before the
+// builds, and are gone after them (#986). An overlay hides them from the
+// other packages' builds: as code, test files can make an import cycle.
+// Where a package does not build so (an external test that imports its own
+// package, ...), its test files build as they are.
+func buildAll(pkgs []testPackage, tmp string) (err error) {
+	added := map[string]string{} // the files as code, as an overlay that hides them
+	defer func() {
+		for file := range added {
+			err = errors.Join(err, os.Remove(file))
+		}
+	}()
+	overlays := make([]map[string]string, len(pkgs)) // of the test files
+	for i, p := range pkgs {
+		overlays[i] = map[string]string{}
+		for name, src := range asCodeFiles(p.dir, p.tests) {
+			file := filepath.Join(p.dir, name)
+			if src == nil {
+				overlays[i][file] = ""
+				continue
+			}
+			to := file
+			if slices.Contains(p.tests, name) { // it stays a test file: cover does not read it
+				to = filepath.Join(tmp, strconv.Itoa(i)+"_"+name)
+				overlays[i][file] = to
+			}
+			err := writeNew(to, src)
+			if to == file && !errors.Is(err, os.ErrExist) { // never remove a file the tree has
+				added[file] = ""
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return perCPU(len(pkgs), func(i int) error {
+		p := pkgs[i]
+		compile := func(replace map[string]string) ([]byte, error) {
+			overlay := filepath.Join(tmp, strconv.Itoa(i)+"_overlay.json")
+			b, _ := json.Marshal(map[string]any{"Replace": replace}) // strings only: cannot fail
+			written := os.WriteFile(overlay, b, os.ModePerm)
+			out, err := exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-overlay="+overlay, "-o", p.binary, p.path).CombinedOutput()
+			return out, errors.Join(written, err)
+		}
+		replace := maps.Clone(added)
+		maps.DeleteFunc(replace, func(file, _ string) bool { return filepath.Dir(file) == p.dir })
+		maps.Copy(replace, overlays[i])
+		_, err := compile(replace)
+		if err == nil {
+			_, err = os.Stat(p.binary) // test files without tests become code: no test files, go test -c writes nothing
+		}
+		if err == nil {
+			return nil
+		}
+		if b, err := compile(added); err != nil {
+			return fmt.Errorf("go test -c %s: %w\n%s", p.path, err, b)
+		}
+		return nil
+	})
+}
+
+// writeNew writes src to a new file; one that exists is an error.
+func writeNew(file string, src []byte) error {
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, os.ModePerm)
+	_, werr := f.Write(src) // not opened: an error too
+	return errors.Join(err, werr, f.Close())
+}
+
+// asCodeFiles are the test files of the package in dir (as go list names
+// them) as code, by name: x_test.go is nil and x_test_todd.go has its code,
+// unless asCode keeps it; the wrappers are in zz_todd_test.go. None if a
+// file does not parse.
+func asCodeFiles(dir string, tests []string) map[string][]byte {
+	files := map[string][]byte{}
+	var wrappers []string
+	var pkg string
+	for _, name := range tests {
+		src, _ := os.ReadFile(filepath.Join(dir, name)) // unreadable: it does not parse either
+		out, ws, keep, err := asCode(src)
+		if err != nil {
+			return nil
+		}
+		files[name] = out
+		if !keep {
+			files[name] = nil
+			files[strings.TrimSuffix(name, ".go")+"_todd.go"] = out
+		}
+		wrappers = append(wrappers, ws...)
+		f, _ := parser.ParseFile(token.NewFileSet(), "", out, parser.PackageClauseOnly) // asCode parsed it
+		pkg = f.Name.Name
+	}
+	if len(wrappers) > 0 {
+		files["zz_todd_test.go"] = []byte("package " + pkg + "\n\nimport \"testing\"\n\n" + strings.Join(wrappers, "\n") + "\n")
+	}
+	return files
 }
 
 // runAll runs units, each alone and at most one per CPU at a time, with the
