@@ -48,6 +48,10 @@ _Avoid_: last green (that one needs a green verdict), kept map (the map refresh 
 The tree before the first production edit since the last full check that was allowed at its dirty run, its tests not building (Q119). The next production edit that runs the tests judges, against it, every failing test unchanged since. That edit's allow, or a green tree, drops it. In code: `base.SkipBase`.
 _Avoid_: T0 (that is **Last green**'s stand-in), baseline, amber start
 
+**Package of a test file**:
+The package a language's units name for the tests of a file, given by the language with no test run and no coverage map, also for a file no build compiles (#1917). A language may answer "not known". The skip base's judgement asks for it where the coverage map does not place the file. In code: `lang.TestFilePackager`.
+_Avoid_: test package (Go's `_test` package is another thing), dir (only toy's packages are named by their dir)
+
 **Refactor step**:
 A step that keeps the tests green before and after and changes only test code or only production code.
 _Avoid_: cleanup, refactoring phase (todd never declares phases)

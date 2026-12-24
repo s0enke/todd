@@ -60,10 +60,16 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 	if c.T0 && !mapped {
 		noMap = cmp.Or(base.LastGreenMapped(vcs, l, c, root), "todd could not write the coverage map")
 	}
-	changed := result.CodeChangedUnits(vcs, l, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
-	unsure := map[string]struct{}{}                                    // names of failing tests left out that may be another package's
-	own := func(u lang.UnitID) bool {                                  // a changed test's own unit; any package's when its package is unknown (#1207)
-		is := slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })
+	if !slices.Contains(slices.Collect(maps.Values(after.Units)), false) {
+		return v, false // none to judge: the language's command can cost a run (#1917)
+	}
+	changed := changedTestUnits(vcs, l, c, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
+	unsure := map[string]struct{}{}                                // names of failing tests left out that may be another package's
+	own := func(u lang.UnitID) bool {                              // a changed test's own unit; any package's when its package is unknown (#1207)
+		if slices.Contains(changed, u) {
+			return true
+		}
+		is := slices.Contains(changed, lang.UnitID{"", u[1]})
 		if is && noMap != "" && maybeElsewhere(after.Units, u) {
 			unsure[u[1]] = struct{}{}
 		}
@@ -112,8 +118,10 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 
 // maybeElsewhere says whether another package than u's can have a test of
 // u's name: one ran it, or failed as a whole, which hides its tests. Known
-// gap (#1917): a changed test that gives no unit, such as one in a file no
-// build compiles, is not seen, and u is taken for it.
+// gap for a language that does not name the changed test's package
+// (lang.TestFilePackager, #1917; Go: #1921): a changed test that gives no
+// unit, such as one in a file no build compiles, is not seen, and u is taken
+// for it.
 func maybeElsewhere(units map[lang.UnitID]bool, u lang.UnitID) bool {
 	for o, passed := range units {
 		if o[0] != u[0] && (o[1] == u[1] || o[1] == "" && !passed) {

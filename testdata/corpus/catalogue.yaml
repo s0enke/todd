@@ -30,6 +30,14 @@
 # first); kept, none does. The core reruns a function's units on a moved
 # layout, since the coverage map's lines of it no longer hold, so the fact
 # is the adapter's to give right (Q128).
+# Optional package (#1917, an allowed step only): the dir, relative to the
+# root, of the package of the step's test file, also of a file no build
+# compiles. Each adapter's contract suite checks it against the package the
+# adapter names (lang.TestFilePackager; one without it skips the field): the
+# adapter's own coverage map run gives that package this dir, and if the
+# tests of the file have results, they are of that package. The skip base's
+# judgement (Q119) reads the package, so a wrong one is a false allow or a
+# false deny.
 #
 # An outside step (#1425) is a change that lands with no check: a Bash
 # write, a git restore, a branch switch. It has no expect, cause or after;
@@ -344,7 +352,7 @@ red/outside-in:
   languages: [go, toy]
   steps:
     - {kind: edit, does: add an outer test that fails on an assertion, expect: allow, cause: red, after: red, reach: {.: [., geo], geo: [geo]}, built: false}
-    - {kind: edit, does: reword the inner test's failure message, expect: allow, cause: red, after: red}
+    - {kind: edit, does: reword the inner test's failure message, expect: allow, cause: red, after: red, package: geo}
     - {kind: edit, does: replace the inner test's check with a bare call, expect: deny, cause: test-weakened, after: red}
 
 red/fix-red-test:
@@ -733,7 +741,7 @@ refactor/new-unbuilt-test-file:
   intent: a new test file the default build excludes runs no test, so it is allowed with no run and the last green stays (#1410)
   languages: [go, toy]
   steps:
-    - {kind: edit, does: add a failing test in a file only an e2e build compiles, expect: allow, cause: test-not-built, after: green, says: none}
+    - {kind: edit, does: add a failing test in a file only an e2e build compiles, expect: allow, cause: test-not-built, after: green, says: none, package: .}
 
 refactor/remove-e2e-after-untangling:
   intent: after untangling, unit tests with the other part stubbed cover the parts and the wiring, so the end-to-end test written first can go  # maintainer, 2026-10-20

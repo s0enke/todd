@@ -316,6 +316,19 @@ type BuiltTestFileser interface {
 	BuiltTestFiles(stdout []byte) (map[string]bool, error)
 }
 
+// TestFilePackager is an adapter that names the package of a test file with
+// no test run and no coverage map, also of a file no build compiles (#1917).
+type TestFilePackager interface {
+	// TestFilePackagesCommand is the command that tells the packages of
+	// files, relative to the project root; nil if it takes none.
+	TestFilePackagesCommand(files []string) []string
+	// ParseTestFilePackages reads its stdout, nil without a command: each of
+	// files -> its package, as a unit names it; one whose package is not
+	// known is absent. It takes no path in stdout as one of the dir at hand
+	// (DepsCommand).
+	ParseTestFilePackages(files []string, stdout []byte) (map[string]string, error)
+}
+
 // TestPackager is an adapter whose package list says which packages only
 // tests build against: their code is test code (#629).
 type TestPackager interface {

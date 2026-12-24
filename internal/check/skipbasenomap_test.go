@@ -14,8 +14,9 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// mapless is toy whose coverage map run fails.
-type mapless struct{ toy.Toy }
+// mapless is a language whose coverage map run fails, with the methods of
+// lang.Language only: it does not name the package of a test file (#1917).
+type mapless struct{ lang.Language }
 
 func (mapless) Units(time.Duration, []lang.Unit) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"sh", "-c", "exit 1"}}
@@ -28,6 +29,7 @@ func (mapless) Units(time.Duration, []lang.Unit) *lang.Analysis {
 // test_old failed at the skip base too.
 func TestSkipBaseWithoutAMapOfTheLastGreen(t *testing.T) {
 	type units = map[lang.UnitID]bool
+	noMap := mapless{toy.Toy{}}
 	for _, tc := range []struct {
 		name       string
 		l          lang.Language
@@ -36,20 +38,20 @@ func TestSkipBaseWithoutAMapOfTheLastGreen(t *testing.T) {
 		cause      string // "" for none broken
 		reason     string // a part of it
 	}{
-		{"another package ran the name", mapless{}, false, units{{".", "test_add"}: true, {"sub", "test_add"}: false}, "todd-error", "which package's test_add was changed"},
-		{"another package does not build", mapless{}, false, units{{".", ""}: false, {"sub", "test_add"}: false}, "todd-error", "try the edit again"},
-		{"another package with old failures only does not build", mapless{}, false, units{{"old", ""}: false, {"sub", "test_add"}: false}, "todd-error", "try the edit again"},
-		{"the name in a package that does not build", mapless{}, false, units{{".", "test_add"}: true, {"one", ""}: false}, "todd-error", "try the edit again"},
-		{"a test of another name broke", mapless{}, false, units{{".", "test_add"}: true, {"sub", "test_sub"}: false}, "breaks-passing-test", "test_sub passed before"},
-		{"a test of another name broke with it", mapless{}, false, units{{".", "test_add"}: true, {"sub", ""}: false}, "breaks-passing-test", "test_sub passed before"},
-		{"only the changed test fails", mapless{}, false, units{{".", "test_add"}: false, {"sub", "test_sub"}: true}, "", ""},
-		{"the changed test and an old failure", mapless{}, false, units{{".", "test_add"}: false, {"sub", "test_old"}: false}, "", ""},
-		{"the changed test beside a package that passes as a whole", mapless{}, false, units{{".", "test_add"}: false, {"one", ""}: true}, "", ""},
-		{"only the changed test's package does not build", mapless{}, false, units{{".", ""}: false, {"sub", "test_sub"}: true}, "", ""},
-		{"an old failure beside a package that does not build", mapless{}, false, units{{".", ""}: false, {"sub", "test_old"}: false}, "", ""},
+		{"another package ran the name", noMap, false, units{{".", "test_add"}: true, {"sub", "test_add"}: false}, "todd-error", "which package's test_add was changed"},
+		{"another package does not build", noMap, false, units{{".", ""}: false, {"sub", "test_add"}: false}, "todd-error", "try the edit again"},
+		{"another package with old failures only does not build", noMap, false, units{{"old", ""}: false, {"sub", "test_add"}: false}, "todd-error", "try the edit again"},
+		{"the name in a package that does not build", noMap, false, units{{".", "test_add"}: true, {"one", ""}: false}, "todd-error", "try the edit again"},
+		{"a test of another name broke", noMap, false, units{{".", "test_add"}: true, {"sub", "test_sub"}: false}, "breaks-passing-test", "test_sub passed before"},
+		{"a test of another name broke with it", noMap, false, units{{".", "test_add"}: true, {"sub", ""}: false}, "breaks-passing-test", "test_sub passed before"},
+		{"only the changed test fails", noMap, false, units{{".", "test_add"}: false, {"sub", "test_sub"}: true}, "", ""},
+		{"the changed test and an old failure", noMap, false, units{{".", "test_add"}: false, {"sub", "test_old"}: false}, "", ""},
+		{"the changed test beside a package that passes as a whole", noMap, false, units{{".", "test_add"}: false, {"one", ""}: true}, "", ""},
+		{"only the changed test's package does not build", noMap, false, units{{".", ""}: false, {"sub", "test_sub"}: true}, "", ""},
+		{"an old failure beside a package that does not build", noMap, false, units{{".", ""}: false, {"sub", "test_old"}: false}, "", ""},
 		{"the map run has no problem", toy.Toy{}, false, units{{".", "test_add"}: true, {"sub", "test_add"}: false}, "breaks-passing-test", "test_add passed before"},
 		{"the map tells the changed test", toy.Toy{}, false, units{{".", "test_add"}: false, {"sub", "test_add"}: true}, "", ""},
-		{"a checkpoint", mapless{}, true, units{{".", "test_add"}: true, {"sub", "test_add"}: false}, "", ""},
+		{"a checkpoint", noMap, true, units{{".", "test_add"}: true, {"sub", "test_add"}: false}, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS

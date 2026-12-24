@@ -32,6 +32,7 @@ type Row struct {
 	Reach   map[string][]string         // the step's reach fact (#1409); nil: none to check
 	Built   *bool                       // the step's built fact (#1409); nil: none to check
 	Layout  corpus.Layout               // the step's layout fact (#1648); "": none to check
+	Package string                      // the step's package fact (#1917); "": none to check
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
@@ -62,7 +63,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 			if step.Kind == "outside" { // no check judged it (#1425)
 				continue
 			}
-			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Before: before, Step: fx.Steps[i]})
+			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Package: step.Package, Before: before, Step: fx.Steps[i]})
 		}
 	}
 	return rows, nil
@@ -75,7 +76,8 @@ func Rows(language string, ids []string) ([]Row, error) {
 // (checkListing) and its layout fact (checkLayout). Those facts are about
 // the tree after the step, a denied step's too (layout: against the tree
 // before it); after keeps its meaning, the tree as the catalogue leaves
-// it, which a denied step does not change.
+// it, which a denied step does not change. Last, its package fact
+// (checkPackage), in that tree.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if err := tree(dir, r.Files, r.Changes); err != nil {
 		return err
@@ -99,7 +101,10 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if err := r.checkListing(l, dir, env); err != nil {
 		return err
 	}
-	return r.checkLayout(l, dir, env)
+	if err := r.checkLayout(l, dir, env); err != nil {
+		return err
+	}
+	return r.checkPackage(l, dir, env, l.UnitResults(out))
 }
 
 // write writes content to path, making its dir.
