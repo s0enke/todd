@@ -28,13 +28,7 @@ import (
 // go with it, as added ones do, but for directives and +build lines (#1538).
 // A side whose positions a line directive remaps is other (roborev 1597).
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
-	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
-		old = packageClause(new)
-	}
-	deleted := len(new) == 0
-	if deleted { // a deleted file: likewise, with the old one's (#1196)
-		new = packageClause(old)
-	}
+	old, new, deleted := sides(old, new)
 	was, err := nonTestParts(old)
 	if err != nil {
 		return lang.TestFileEdit{}, err
@@ -43,6 +37,25 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	if err != nil {
 		return lang.TestFileEdit{}, err
 	}
+	return editBetween(old, new, was, now, deleted)
+}
+
+// sides are the two sides of an edit with an empty one filled in, and
+// whether the edit deletes the file.
+func sides(old []byte, new []byte) ([]byte, []byte, bool) {
+	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
+		old = packageClause(new)
+	}
+	deleted := len(new) == 0
+	if deleted { // a deleted file: likewise, with the old one's (#1196)
+		new = packageClause(old)
+	}
+	return old, new, deleted
+}
+
+// editBetween is TestFileEdit's answer for the parts was of old and now of
+// new: parts of one key are the same.
+func editBetween(old []byte, new []byte, was nonTest, now nonTest, deleted bool) (lang.TestFileEdit, error) {
 	e := lang.TestFileEdit{Helpers: map[int]bool{}}
 	other := lang.TestFileEdit{Other: true}
 	if remapped(old) || remapped(new) { // its lines can't be read: fail closed (roborev 1597)
@@ -226,8 +239,10 @@ func imports(f nonTest, path string) bool {
 // package clause (no node), each import, each other declaration with its
 // comments, and each comment that belongs to no declaration.
 type nonTest struct {
-	fset  *token.FileSet
-	parts map[string][]ast.Node
+	fset     *token.FileSet
+	parts    map[string][]ast.Node
+	file     *ast.File
+	comments ast.CommentMap // the file's, its tests' too
 }
 
 func nonTestParts(src []byte) (nonTest, error) {
@@ -270,7 +285,7 @@ func nonTestParts(src []byte) (nonTest, error) {
 			}
 		}
 	}
-	return nonTest{fset, parts}, nil
+	return nonTest{fset: fset, parts: parts, file: f, comments: comments}, nil
 }
 
 // remapped says whether a line directive, of either form, moves a position
