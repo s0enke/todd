@@ -88,6 +88,7 @@ func run(timeout string) error {
 	dirs := map[string]string{} // import path -> dir relative to root
 	var units, listed []*unit   // listed: data sets todd named
 	var embedded []string
+	var pkgs []testPackage
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for dec.More() {
 		var p struct {
@@ -108,24 +109,27 @@ func run(timeout string) error {
 		if len(p.TestGoFiles)+len(p.XTestGoFiles) == 0 || only != nil && only[p.ImportPath] == nil {
 			continue
 		}
-		binary := filepath.Join(tmp, strconv.Itoa(len(dirs))+".test")
-		if err := build(p.Dir, slices.Concat(p.TestGoFiles, p.XTestGoFiles), binary, p.ImportPath); err != nil {
-			return err
-		}
-		list := exec.Command(binary, "-test.list", ".")
-		list.Dir = p.Dir
+		pkgs = append(pkgs, testPackage{path: p.ImportPath, dir: p.Dir, tests: slices.Concat(p.TestGoFiles, p.XTestGoFiles),
+			binary: filepath.Join(tmp, strconv.Itoa(len(dirs))+".test")})
+	}
+	if err := buildAll(pkgs, tmp); err != nil {
+		return err
+	}
+	for _, p := range pkgs {
+		list := exec.Command(p.binary, "-test.list", ".")
+		list.Dir = p.dir
 		names, err := list.Output()
 		if err != nil {
-			return fmt.Errorf("%s -test.list: %w", p.ImportPath, err)
+			return fmt.Errorf("%s -test.list: %w", p.path, err)
 		}
 		for _, name := range strings.Fields(string(names)) {
-			if only == nil || slices.Contains(only[p.ImportPath], name) || slices.Contains(only[p.ImportPath], "") {
-				units = append(units, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+			if only == nil || slices.Contains(only[p.path], name) || slices.Contains(only[p.path], "") {
+				units = append(units, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary})
 			}
 		}
-		for _, name := range only[p.ImportPath] {
+		for _, name := range only[p.path] {
 			if strings.Contains(name, "/") {
-				listed = append(listed, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+				listed = append(listed, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary})
 			}
 		}
 	}
