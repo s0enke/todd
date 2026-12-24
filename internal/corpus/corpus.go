@@ -140,6 +140,13 @@ func (s Step) Replayed() bool {
 		(s.Cause == "over-implemented" || s.After == "green")
 }
 
+// Lands says whether the step's change stays in the tree: the tree follows
+// the catalogue's verdict, so an allowed step's does, a denied one's does
+// not.
+func (s Step) Lands() bool {
+	return s.Expect == "allow"
+}
+
 // CheckpointCauses are the causes a checkpoint gives (#276).
 var CheckpointCauses = []string{"over-implemented", "untested-change", "test-weakened"}
 
