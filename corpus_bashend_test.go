@@ -41,7 +41,7 @@ func replayCalls(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture
 	t.Helper()
 	for j := range n {
 		for ch := &fx.Steps[j]; ch != nil; ch = ch.More {
-			if sc.Steps[j].Expect == "allow" {
+			if sc.Steps[j].Lands() {
 				land(t, dir, *ch)
 			}
 		}
