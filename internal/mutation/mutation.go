@@ -390,9 +390,12 @@ func setByAsking(maps testrun.Maps, vcs vcs.VCS, l lang.Language, s Selection, c
 	mutatorFor := func(funcs []string) lang.Language { return s.run(pkg, funcs) }
 	plan := func() helperRun {
 		h := helperRun{listing: s.listing(l)}
+		if selects {
+			h.cov = s.plannedMap()
+		}
 		ch := choice(funcs)
 		if ch.Tests != nil {
-			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.plannedMap()
+			h.tests, h.limit, h.cpu, h.selected = ch.Tests, ch.Limit, ch.CPULimit, true
 		}
 		h.answer = func() (unmutated, string, string) {
 			if s.f.MapProblem != "" { // a question repeats the coverage run that failed
@@ -435,8 +438,9 @@ func (s Selection) run(pkg string, funcs []string) lang.Language {
 }
 
 // helperRun is what the pass-one helper runs (#1102): the mutator whose
-// report lists exactly the run's mutants, and for a run of some tests
-// (selected) those tests, their limit and the map they came from (#1094).
+// report lists exactly the run's mutants, the map that plans each mutant
+// against its own covering tests (#1094), and for a run of some tests
+// (selected) those tests and their limit.
 type helperRun struct {
 	listing  lang.Language
 	tests    []string
