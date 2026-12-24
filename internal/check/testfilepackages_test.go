@@ -36,25 +36,45 @@ func (s scriptPackager) ParseTestFilePackages(_ []string, stdout []byte) (map[st
 	return out, s.err
 }
 
+// surePackager is scriptPackager that names a package for each file, whatever
+// the command printed.
+type surePackager struct{ scriptPackager }
+
+func (surePackager) ParseTestFilePackages(files []string, _ []byte) (map[string]string, error) {
+	out := map[string]string{}
+	for _, f := range files {
+		out[f] = "pkg"
+	}
+	return out, nil
+}
+
 // The language's command runs in the tree with the edit (#1917). One that
-// exits non-zero, times out or does not parse names no package, also if it
-// printed one; nor does one for a tree todd can't copy.
+// can't start, exits non-zero, times out or does not parse names no package,
+// also if the language would name one for its output; nor does one for a tree
+// todd can't copy.
 func TestTestFilePackages(t *testing.T) {
 	const names = `for f in "$@"; do echo "$f $(cat "$f")"; done`
+	expired := func(time.Duration) <-chan time.Time { // the timeout is up at once
+		fired := make(chan time.Time, 1)
+		fired <- time.Time{}
+		return fired
+	}
 	for name, tc := range map[string]struct {
 		l     lang.Language
+		exec  runner.Exec
 		file  string
 		tests []string
 		want  map[string]string
 	}{
-		"the tree with the edit":        {scriptPackager{script: names}, "a_test.x", []string{"a_test.x", "b_test.x"}, map[string]string{"a_test.x": "edited", "b_test.x": "disk"}},
-		"a file the command leaves out": {scriptPackager{script: `echo "$1 pkg"`}, "a_test.x", []string{"a_test.x", "b_test.x"}, map[string]string{"a_test.x": "pkg"}},
-		"no file to ask for":            {scriptPackager{script: `echo "a_test.x pkg"`}, "a_test.x", nil, nil},
-		"a command that exits non-zero": {scriptPackager{script: names + "; exit 1"}, "a_test.x", []string{"a_test.x"}, nil},
-		"a command that times out":      {scriptPackager{script: names + "; exec sleep 60"}, "a_test.x", []string{"a_test.x"}, nil},
-		"output that does not parse":    {scriptPackager{script: names, err: errors.New("cut")}, "a_test.x", []string{"a_test.x"}, nil},
-		"a tree todd can't copy":        {scriptPackager{script: `echo "$1 pkg"`}, "b_test.x/a_test.x", []string{"a_test.x"}, nil},
-		"a language without the fact":   {struct{ lang.Language }{}, "a_test.x", []string{"a_test.x"}, nil},
+		"the tree with the edit":        {scriptPackager{script: names}, runner.Exec{}, "a_test.x", []string{"a_test.x", "b_test.x"}, map[string]string{"a_test.x": "edited", "b_test.x": "disk"}},
+		"a file the command leaves out": {scriptPackager{script: `echo "$1 pkg"`}, runner.Exec{}, "a_test.x", []string{"a_test.x", "b_test.x"}, map[string]string{"a_test.x": "pkg"}},
+		"no file to ask for":            {scriptPackager{script: `echo "a_test.x pkg"`}, runner.Exec{}, "a_test.x", nil, nil},
+		"a command that exits non-zero": {surePackager{scriptPackager{script: "echo printed; exit 1"}}, runner.Exec{}, "a_test.x", []string{"a_test.x"}, nil},
+		"a command that times out":      {surePackager{scriptPackager{script: "exec sleep 60"}}, runner.Exec{After: expired}, "a_test.x", []string{"a_test.x"}, nil},
+		"a command that can't start":    {surePackager{scriptPackager{script: ":"}}, runner.Exec{ExecPrefix: "./no-such-program"}, "a_test.x", []string{"a_test.x"}, nil},
+		"output that does not parse":    {scriptPackager{script: names, err: errors.New("cut")}, runner.Exec{}, "a_test.x", []string{"a_test.x"}, nil},
+		"a tree todd can't copy":        {scriptPackager{script: `echo "$1 pkg"`}, runner.Exec{}, "b_test.x/a_test.x", []string{"a_test.x"}, nil},
+		"a language without the fact":   {struct{ lang.Language }{}, runner.Exec{}, "a_test.x", []string{"a_test.x"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
@@ -64,7 +84,7 @@ func TestTestFilePackages(t *testing.T) {
 				}
 			}
 
-			got := testFilePackages(git.Adapter{}, tc.l, runner.Config{TestTimeout: 2 * time.Second}, root, map[string]string{tc.file: "edited"}, tc.tests)
+			got := testFilePackages(git.Adapter{}, tc.l, runner.Config{Exec: tc.exec, TestTimeout: time.Minute}, root, map[string]string{tc.file: "edited"}, tc.tests)
 
 			if !maps.Equal(got, tc.want) {
 				t.Errorf("testFilePackages = %q, want %q", got, tc.want)

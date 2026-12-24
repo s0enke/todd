@@ -88,12 +88,12 @@ func TestCheckPackage(t *testing.T) {
 		{"not known", answered{script: "true"}, built, "geo", `s/step1: package of geo/geo_test.toy: "", its dir "", want "geo"`},
 		{"the command fails after output", answered{script: "echo geo; exit 1"}, built, "geo", "s/step1: package: the command: exit 1"},
 		{"the command can't start", unstartable{}, built, "geo", "s/step1: package: the command: "},
-		{"the output does not parse",answered{script: "echo geo", err: errors.New("cut")}, built, "geo", "s/step1: package: cut"},
+		{"the output does not parse", answered{script: "echo geo", err: errors.New("cut")}, built, "geo", "s/step1: package: cut"},
 		{"the map does not parse", answered{script: "echo geo", mapErr: errors.New("no map")}, built, "geo", "s/step1: package: the map: no map"},
 		{"no such file", toy.Toy{}, corpus.Change{File: "geo/geo_test.toy", Remove: true}, "geo", "s/step1: package: open "},
 		{"the tests do not parse", testless{}, built, "geo", "s/step1: package: the tests: no tests"},
 		{"the map run's own files", mapFiled{}, built, "geo", ""},
-		{"an adapter without the fact",unlisted{toy.Toy{}}, built, "lib", ""},
+		{"an adapter without the fact", unlisted{toy.Toy{}}, built, "lib", ""},
 		{"no field", answered{script: "exit 1"}, built, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

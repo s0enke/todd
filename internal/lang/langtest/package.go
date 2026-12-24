@@ -14,8 +14,9 @@ import (
 // checkPackage checks the row's package fact (#1917) in dir, Check's tree,
 // so of an allowed step: the package l names for the step's test file has
 // the fact's dir, as l's own coverage map run places its packages. results
-// are the units of Check's run: if it has one of a test of the file, it has
-// one in the named package. An adapter without the fact skips the field.
+// are the units of Check's run: if a package in the fact's dir has one of a
+// test of the file, the named package has it. An adapter without the fact
+// skips the field.
 func (r Row) checkPackage(l lang.Language, dir string, env []string, results map[lang.UnitID]bool) error {
 	p, ok := l.(lang.TestFilePackager)
 	if !ok || r.Package == "" {
@@ -62,7 +63,7 @@ func (r Row) checkPackage(l lang.Language, dir string, env []string, results map
 	}
 	for id := range results {
 		_, its := tests[id[1]]
-		if _, named := results[lang.UnitID{pkg, id[1]}]; its && !named {
+		if _, named := results[lang.UnitID{pkg, id[1]}]; its && !named && m.Packages[id[0]] == r.Package {
 			return fail(" of %s: %q, but the run has no result of its %s there", r.Step.File, pkg, id[1])
 		}
 	}

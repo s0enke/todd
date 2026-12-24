@@ -60,6 +60,9 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 	if c.T0 && !mapped {
 		noMap = cmp.Or(base.LastGreenMapped(vcs, l, c, root), "todd could not write the coverage map")
 	}
+	if !slices.Contains(slices.Collect(maps.Values(after.Units)), false) {
+		return v, false // none to judge: the language's command can cost a run (#1917)
+	}
 	changed := changedTestUnits(vcs, l, c, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
 	unsure := map[string]struct{}{}                                // names of failing tests left out that may be another package's
 	own := func(u lang.UnitID) bool {                              // a changed test's own unit; any package's when its package is unknown (#1207)
