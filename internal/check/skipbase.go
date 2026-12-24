@@ -1,6 +1,7 @@
 package check
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -39,7 +40,9 @@ func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 // their dirty run (#606, Q119): a unit that fails after it, passed at the
 // skip base and whose test is unchanged since was broken by the edits since.
 // The units with no stored result at the skip base (Q88) run in its tree. ok
-// is false when none broke.
+// is false when none broke. An edit's check with no map of the last green
+// that finds none broken, but left out a failing test that may be another
+// package's than the changed one, has no verdict (#1422).
 func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
 	sb, ok := base.SkipBase(root)
 	if !ok {
@@ -51,22 +54,39 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	m, _ := base.Map(l, c, root)                                       // none: a changed test's package is unknown
+	base.EnsureMap(vcs, l, c, root)
+	m, mapped := base.Map(l, c, root) // none: a changed test's package is unknown
+	noMap := ""                       // why an edit's check has none
+	if c.T0 && !mapped {
+		noMap = cmp.Or(base.LastGreenMapped(vcs, l, c, root), "todd could not write the coverage map")
+	}
 	changed := result.CodeChangedUnits(vcs, l, root, sb, files, m.Map) // a code-unchanged file's tests are judged (Q85, #1542)
+	unsure := map[string]struct{}{}                                    // names of failing tests left out that may be another package's
 	own := func(u lang.UnitID) bool {                                  // a changed test's own unit; any package's when its package is unknown (#1207)
-		return slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })
+		is := slices.ContainsFunc(changed, func(d lang.UnitID) bool { return d[1] == u[1] && (d[0] == u[0] || d[0] == "") })
+		if is && noMap != "" && maybeElsewhere(after.Units, u) {
+			unsure[u[1]] = struct{}{}
+		}
+		return is
+	}
+	noneBroken := func() (judge.Verdict, bool) {
+		if len(unsure) == 0 {
+			return judge.Verdict{}, false
+		}
+		names := strings.Join(slices.Sorted(maps.Keys(unsure)), ", ")
+		return judge.Denied("todd-error", noMap+", so it does not know which package's "+names+" was changed, or if the edits to "+strings.Join(edited, ", ")+" broke another package's: try the edit again"), true
 	}
 	removalOwn := func(u lang.UnitID) bool { // a removal's are its own, unbuilt packages too (#1000)
 		return after.Deletion && (u[1] == "" || after.RanDeleted[u])
 	}
 	var failing []lang.Unit
 	for u, passed := range after.Units {
-		if !passed && !own(u) && !removalOwn(u) {
+		if !passed && !removalOwn(u) && !own(u) {
 			failing = append(failing, lang.Unit{Package: u[0], Test: u[1]})
 		}
 	}
 	if len(failing) == 0 {
-		return v, false
+		return noneBroken()
 	}
 	start := time.Now()
 	results, problem := result.UnitsAtBase(vcs, l, c, root, sb, failing)
@@ -84,8 +104,21 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 		}
 	}
 	if len(broken) == 0 {
-		return v, false
+		return noneBroken()
 	}
 	names := strings.Join(slices.Sorted(maps.Keys(broken)), ", ")
 	return judge.Denied("breaks-passing-test", names+" passed before the edits to "+strings.Join(edited, ", ")+": if intended, change "+names+" first so it expects the new behaviour"), true
+}
+
+// maybeElsewhere says whether another package than u's can have a test of
+// u's name: one ran it, or failed as a whole, which hides its tests. Known
+// gap (#1917): a changed test that gives no unit, such as one in a file no
+// build compiles, is not seen, and u is taken for it.
+func maybeElsewhere(units map[lang.UnitID]bool, u lang.UnitID) bool {
+	for o, passed := range units {
+		if o[0] != u[0] && (o[1] == u[1] || o[1] == "" && !passed) {
+			return true
+		}
+	}
+	return false
 }

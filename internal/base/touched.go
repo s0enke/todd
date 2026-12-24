@@ -11,7 +11,7 @@ import (
 
 // Touched are the files a check of root with files set touches (#561):
 // those changed since b, those files sets, and each file a unit of m ran
-// that is not the version m ran, as when m is HEAD's map and b is T0.
+// that is not the version m ran, as when b moved and m did not (TestEdited).
 func Touched(vcs vcs.VCS, root string, b cycle.Base, m covcache.Cache, files map[string]string) map[string]bool {
 	touched := map[string]bool{}
 	for _, f := range b.ChangedBy(vcs, root) {

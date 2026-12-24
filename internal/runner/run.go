@@ -38,6 +38,9 @@ type Config struct {
 	// Listings are the check's dependency listings (List, #1834); nil
 	// outside one.
 	Listings *Listings
+	// LastGreenMap is the check's one run that maps the last green
+	// (base.LastGreenMapped, #1422); nil outside an edit's check.
+	LastGreenMap *Attempt
 	// Base is the git tree-ish the check finds its changes against (#557):
 	// HEAD for the hook and, until #280, for checkpoints.
 	Base string

@@ -28,6 +28,8 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	refresh := func() {
 		if cycle.CodeClean(l, root, c.Base) {
 			_, _ = result.BeforeOf(vcs, l, c, root, nil) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
+		} else {
+			base.EnsureMap(vcs, l, c, root) // as BeforeOf does (#1422)
 		}
 	}
 	after, problem := result.StateThen(vcs, l, c, root, map[string]string{file: content}, false, refresh)

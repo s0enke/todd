@@ -37,7 +37,7 @@ func TestGreenProductionEditClearsTheDenyOfANewTestFile(t *testing.T) {
 	}
 	head, _ := covcache.Load(root)
 	head.Tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.WithRoot(c, root), root) // the checks'
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := covcache.Write(root, "last-green-map.json", head); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), newTest)

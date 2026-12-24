@@ -35,7 +35,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 	r, _ := Load(root) // the record moved just now
 	if m, ok := covcache.Nearest(root, covcache.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = covcache.Write(root, mapFile, m) // not saved: HEAD's map, or every test
+		_ = covcache.Write(root, mapFile, m) // not saved: an older map stays, or with none EnsureMap builds one
 	}
 	return v
 }
@@ -78,7 +78,15 @@ func nextTree(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Ver
 // since is not in that tree, one whose content no source gives stays as
 // on disk (roborev 1825, 2077), and a directory new since, or a link to
 // one, stays in the copy as on disk (roborev 2086, 2092, 2098). It returns the run's problem; the map then stays.
+// An edit's check runs it once (c.LastGreenMap, #1422). A test edit's gate
+// may move the record within the check: Recorded then writes a map itself,
+// and a later call gets the first run's answer, so a reader checks the map
+// (GreenMap).
 func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
+	return c.LastGreenMap.Do(func() string { return mapLastGreen(vcs, l, c, root) })
+}
+
+func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
 	since := For(vcs, l, root, c)
 	files := map[string]string{}
 	for _, f := range since.ChangedBy(vcs, root) {
@@ -229,19 +237,43 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 	return d, dirs
 }
 
-// Map is the coverage map of the last green, for a check of root with c;
-// without one, HEAD's (#194). A map is none if another environment than the
-// check's built it (runner.MapEnvironment, #1833), as is one from before
-// Layout (#1648).
+// Map is the coverage map of the last green, for a check of root with c.
+// An edit's check (c.T0) without one has none (#1422): HEAD's is of another
+// tree. A check with a commit as its base (#562) then has HEAD's (#194). A
+// map is none if another environment than the check's built it
+// (runner.MapEnvironment, #1833), as is one from before Layout (#1648).
 func Map(l lang.Language, c runner.Config, root string) (covcache.Cache, bool) {
 	environment := runner.MapEnvironment(l, c, root)
-	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
-		return m, true
+	if m, ok := ownMap(environment, root); ok || c.T0 {
+		return m, ok
 	}
 	if m, ok := covcache.LoadHead(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covcache.Cache{}, false
+}
+
+// ownMap is the map beside the last green, if environment built it (#1833)
+// and it is not from before Layout (#1648).
+func ownMap(environment, root string) (covcache.Cache, bool) {
+	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+		return m, true
+	}
+	return covcache.Cache{}, false
+}
+
+// EnsureMap builds the map of the last green for an edit's check (c.T0)
+// that finds none of its own (#1422): of the record's tree, or T0's before
+// the first record (LastGreenMapped). HEAD's map is of another tree and a
+// cache, so it is no such map (ADR 0011). A run with a problem writes none.
+// A check with a commit as its base (#562) has HEAD's.
+func EnsureMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
+	if !c.T0 {
+		return
+	}
+	if _, ok := ownMap(runner.MapEnvironment(l, c, root), root); !ok {
+		_ = LastGreenMapped(vcs, l, c, root) // a problem: no map, as Map says
+	}
 }
 
 // preLayout says whether a function of t has no Layout: t is from before

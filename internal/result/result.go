@@ -35,9 +35,11 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
 		if covcache.Green(m) { // a problem comes with an empty map: not green
+			base.EnsureMap(vcs, l, c, root)
 			return judge.State{Result: lang.Green}, ""
 		}
 	}
+	base.EnsureMap(vcs, l, c, root) // the check's readers of the last green's map come after it (#1422)
 	return stateTouching(vcs, l, c, root, nil, files, false, nil, nil)
 }
 
@@ -279,9 +281,8 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 }
 
 // affectedUnits are covcache.AffectedWith for the code in shadow against the
-// map of root's last green, else HEAD's (base.Map: ADR 0007, Q66, #559);
-// empty for none, nil for all: no map, shadow unreadable, or no usable map
-// or package list.
+// map base.Map gives for root (ADR 0007, Q66, #559, #1422); empty for none,
+// nil for all: no map, shadow unreadable, or no usable map or package list.
 func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
 	if cached, ok := base.Map(l, c, root); ok {
 		return affectedBy(vcs, l, c, root, shadow)(cached)
@@ -333,8 +334,8 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 }
 
 // helpersRun is s, the dirty run of a test edit, with the run of each
-// package its edit changes more than tests in (#755, Q59): as the map of
-// the last green, else HEAD's, says (covcache.StaleThrough), or without one (all),
+// package its edit changes more than tests in (#755, Q59): as the map
+// base.Map gives says (covcache.StaleThrough), or without one (all),
 // the packages of the dirty tests if an edited file's other declarations
 // differ from b, the base the dirty tests are found against. A red dirty
 // run stays red. s for an edit that is no test edit.

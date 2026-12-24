@@ -31,7 +31,7 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 			{Package: ".", Test: "test_zero", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}},
 		}},
 	}
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := covcache.Write(root, "last-green-map.json", head); err != nil { // T0 is HEAD's tree
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0

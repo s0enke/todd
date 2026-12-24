@@ -25,10 +25,10 @@ import (
 //     since the map passes if none of its units ran a changed file (Q111).
 //   - Against a base that is no record (cycle.Rev), Moved finds no test
 //     file new since the map: such a base does not list its files.
-//   - Before the first last green, the map is HEAD's and the base T0
-//     (#560). Moved checks one against the other, so a test file of T0
-//     that HEAD does not have counts as new since the map; refactor's
-//     unchangedSince asks Stale only with a record.
+//   - Before the first last green, the base is T0 (#560) and the map T0's
+//     own (EnsureMap, #1422). If the record is lost and its map is not, that
+//     map stays and is checked against T0; refactor's unchangedSince asks
+//     Stale only with a record.
 type GreenMap struct {
 	covcache.Cache
 	held  bool // there is a map

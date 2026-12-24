@@ -10,13 +10,14 @@ import (
 )
 
 // ForEdit is c as a check judges an edit of the project at root with: its
-// deadline from now, an outcome store, its listings, HEAD as the base, and
-// the root for the exec prefix.
+// deadline from now, an outcome store, its listings, its run that maps the
+// last green, HEAD as the base, and the root for the exec prefix.
 func ForEdit(c Config, l lang.Language, root string) Config {
 	c.Until = time.Now().Add(c.Deadline)
 	c.CheckID = time.Now().Format(time.RFC3339Nano) // its lines join to its own (#802)
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	c.Listings = &Listings{}
+	c.LastGreenMap = &Attempt{}
 	c.Base = "HEAD"
 	c.T0 = true // without a record (#560)
 	c = WithRoot(c, root)

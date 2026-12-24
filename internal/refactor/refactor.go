@@ -145,7 +145,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(root, file) // not at the last green: none, so for Go all of its package's tests
 	m := base.MapAgainst(l, c, root, since)
-	if _, ok := base.Load(root); ok { // before the first last green: HEAD's map against T0, not checked here
+	if _, ok := base.Load(root); ok { // before the first last green the map is T0's own (#1422); not checked here, also if it is a lost record's (GreenMap)
 		if f := m.Stale(); f != "" {
 			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)"+mapWayOut(vcs, l, root, file, since))
 		}
