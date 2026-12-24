@@ -142,6 +142,14 @@ amber/breaks-passing-test-beside-a-comment:
     - {kind: edit, does: add a comment line to that package's test file, expect: allow, cause: code-unchanged, after: amber/compile-error, says: none}
     - {kind: edit, does: make the package build, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
 
+amber/breaks-passing-test-beside-a-new-namesake:
+  intent: a new test in a dir the last green's map lacks keeps only its own package's failure out, so a broken test of its name in another package is still judged (#1917)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: break the build of a package on a green tree, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: new passing test in a new dir with the name of that package's test, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: make the package build and break its passing test, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+
 amber/failing-test-beside-a-passing-one:
   intent: a test that failed at the skip base too is not broken, and a passing test its run at the skip base gives with it is not named (#1525)
   steps:

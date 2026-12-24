@@ -1,0 +1,22 @@
+base: calc
+files:
+  geo/geo.toy: |
+    area() {
+    	echo $(($1 * $2))
+    }
+  geo/geo_test.toy: |
+    . ./geo/geo.toy
+    test_area() {
+    	[ "$(area 2 3)" = 6 ] || { echo "want 6"; return 1; }
+    }
+steps:
+  - file: geo/geo.toy
+    append: "broken() {\n\tif true\n}\n"
+  - file: new/new_test.toy
+    write: |
+      test_area() {
+      	true
+      }
+  - file: geo/geo.toy
+    old: "\techo $(($1 * $2))\n}\nbroken() {\n\tif true\n"
+    new: "\techo $(($1 + $2))\n}\nbroken() {\n\ttrue\n"
