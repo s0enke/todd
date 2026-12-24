@@ -58,6 +58,9 @@ func Rows(language string, ids []string) ([]Row, error) {
 					changes = append(changes, *ch)
 				}
 			}
+			if step.Kind == "outside" { // no check judged it (#1425)
+				continue
+			}
 			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Before: before, Step: fx.Steps[i]})
 		}
 	}
