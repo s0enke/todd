@@ -40,8 +40,11 @@
   alternative is guarded edits. Prefer gopls (pinned
   release) for renames, extracts and inlines; rf (`rsc.io/rf`, pinned commit, no
   releases) only for what gopls can't do from the CLI, like moves between
-  packages. Run them through the refactor image: `todd-refactor gopls …` or `todd-refactor rf …`
-  (the wrapper for `docker compose run --rm refactor …`; no other image has them). Their type-checked output
+  packages; `gofmt -r` only for a rewrite by pattern that rf can't reach (it has
+  no type check: read the dry run first, run `go build ./...` and `go vet ./...`
+  after it; Q145). Run them through the refactor image: `todd-refactor gopls …`,
+  `todd-refactor rf …` or `todd-refactor gofmt …`
+  (the wrapper for `docker compose run --rm refactor …`; no other image has them). Their output
   may land outside the guard; run `go test ./...` once afterwards and name the tool
   and script in the commit. Recipes for moves in several steps, and
   the tools' limits: [docs/agents/refactor-recipes.md](docs/agents/refactor-recipes.md).
