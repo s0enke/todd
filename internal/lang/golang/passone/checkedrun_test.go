@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// With the tests checked and a time limit and a CPU limit for the mutant, no
-// test command comes before the first mutant (#1790). Without them, the
-// helper runs the tests twice itself: for the baseline and for its CPU time.
+// With the tests checked, no test command comes before the first mutant
+// (#1790). Without that, the helper runs the tests once itself: for the
+// baseline.
 // The plan has no child tests: those still run once with no mutant, in the
 // copy of the tree (#1740).
 // The fake go command logs each `go test` that runs tests, and builds a test
@@ -19,11 +19,11 @@ import (
 func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
 	const mutantRun = "the mutant's run"
 	for _, tc := range []struct {
-		name, config, plan string
-		want               []string
+		name, config string
+		want         []string
 	}{
-		{"checked, with both limits", `{"Pkg":"calc","Workers":1,"Checked":true,"CPULimit":true}`, `[{"n":1,"mutant":"minus","limit_ms":60000,"cpu_limit_ms":30000}]`, []string{mutantRun}},
-		{"not checked, no CPU limit", `{"Pkg":"calc","Workers":1,"CPULimit":true}`, `[{"n":1,"mutant":"minus","limit_ms":60000}]`, []string{"go test ./calc", "baseline:", mutantRun}},
+		{"checked", `{"Pkg":"calc","Workers":1,"Checked":true}`, []string{mutantRun}},
+		{"not checked", `{"Pkg":"calc","Workers":1}`, []string{"go test ./calc", mutantRun}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, bin := t.TempDir(), t.TempDir()
@@ -33,10 +33,10 @@ func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
 				filepath.Join(root, ".todd-passone/overlays/1.go"):   "package calc\n\nfunc Add(a, b int) int { return a - b }\n",
 				filepath.Join(root, ".todd-passone/overlays/1.json"): `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
 				filepath.Join(root, ".todd-passone/config.json"):     tc.config,
-				filepath.Join(root, ".todd-passone/plan.json"):       tc.plan,
+				filepath.Join(root, ".todd-passone/plan.json"):       `[{"n":1,"mutant":"minus","limit_ms":60000,"cpu_limit_ms":30000}]`,
 				filepath.Join(root, ".todd-passone/listing.json"):    `[{"ID":"minus","Diff":"d1"}]`,
 				filepath.Join(root, ".todd-passone/bin/x"):           "",
-				binary: "#!/bin/sh\necho \"${0##*/}:$TODD_MUTANT\" >> '" + log + "'\n[ \"${0##*/}\" = baseline ]\n",
+				binary: "#!/bin/sh\necho \"${0##*/}:$TODD_MUTANT\" >> '" + log + "'\nexit 1\n",
 				filepath.Join(bin, "go"): "#!/bin/sh\ncase \"$1 $2\" in\n\"test -c\") for a; do [ \"$prev\" = -o ] && cp '" + binary + "' \"$a\"; prev=$a; done; exit 0 ;;\n" +
 					"test*) echo \"go $*\" >> '" + log + "' ;;\n*) exit 1 ;;\nesac\n",
 			} {

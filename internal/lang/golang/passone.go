@@ -283,7 +283,7 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	}
 	for i := range planned {
 		planned[i].CPULimitMs = p.cpu.Milliseconds()
-		if i < len(p.cpuOf) && (p.cpuOf[i] != 0 || p.limitOf[i] != 0) { // its own wall limit: only its own CPU limit (#1439)
+		if i < len(p.cpuOf) && p.cpuOf[i] != 0 { // else the run's: no mutant runs without one (#1791)
 			planned[i].CPULimitMs = p.cpuOf[i].Milliseconds()
 		}
 	}
