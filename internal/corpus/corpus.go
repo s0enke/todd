@@ -123,8 +123,8 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	ids := slices.Sorted(maps.Keys(catalogue))
 	for _, id := range ids {
 		for i, s := range catalogue[id].Steps {
-			if err == nil && s.Kind == "commit" && s.Expect+s.Cause+s.After != "" {
-				err = fmt.Errorf("%s: step %d: commit: want no expect, cause or after, it gets no verdict", id, i+1)
+			if err == nil && (s.Kind == "commit" || s.Kind == "outside") && s.Expect+s.Cause+s.After != "" {
+				err = fmt.Errorf("%s: step %d: %s: want no expect, cause or after, it gets no verdict", id, i+1, s.Kind)
 			}
 			if err == nil && s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
 				err = fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
