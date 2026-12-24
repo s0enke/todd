@@ -142,9 +142,9 @@ func (s Step) Replayed() bool {
 
 // Lands says whether the step's change stays in the tree: the tree follows
 // the catalogue's verdict, so an allowed step's does, a denied one's does
-// not.
+// not. An outside step's does with no verdict (#1425).
 func (s Step) Lands() bool {
-	return s.Expect == "allow"
+	return s.Expect == "allow" || s.Kind == "outside"
 }
 
 // CheckpointCauses are the causes a checkpoint gives (#276).
