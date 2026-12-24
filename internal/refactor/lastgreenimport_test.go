@@ -18,9 +18,9 @@ import (
 )
 
 // An edit that only adds an import to a Go test file that was not at the
-// last green names no test (#1193): read against the file on disk (#1186),
-// not against an empty one, which would name each of its tests as added
-// (#1582), so no mutant needs a passing test to detect it.
+// last green names no test (#1193), so no mutant needs a passing test to
+// detect it. TestLastGreenNewFileComparesDisk pins that the edit is read
+// against the file on disk (#1186).
 func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const mod = "module calc\n\ngo 1.22\n"

@@ -19,8 +19,7 @@ import (
 // weakened against the last green (#1187), but the other test files
 // changed since the last green are still judged (#1192): here test_round,
 // weakened in amber on keep.toy, which this edit leaves alone. Its edit is
-// read against an empty file, for Go all of its package's tests: more runs,
-// the same verdicts (roborev 322).
+// read against an empty file, so each of its tests is an added one (#1582).
 func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
