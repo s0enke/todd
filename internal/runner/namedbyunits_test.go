@@ -158,6 +158,40 @@ func TestNamedByUnitsRunsAnEmptyRestOnce(t *testing.T) {
 	}
 }
 
+// chancePackages is askedPackages whose units run fails the test a of p, which
+// its run by name passes: a failure by chance.
+type chancePackages struct{ askedPackages }
+
+func (chancePackages) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []string {
+	return []string{"sh", "-c", `echo "package p"; echo "fail a"; exit 1`}
+}
+
+// Beside a rest that matches nothing, the taken names' results are those of
+// the runs by name, as a second run by name would give them (#1077).
+func TestNamedByUnitsAnswersAnEmptyRestByName(t *testing.T) {
+	t.Setenv("TODD_EXEC", "") // the tests run on the host
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
+	k := chancePackages{askedPackages{askedNames{asked: filepath.Join(t.TempDir(), "asked")}}}
+	c := LoadConfig()
+	c.Cache = t.TempDir()
+	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
+	Dirty(git.Adapter{}, k, c, nil, root, []string{"a"})
+	UnitsRunBy(git.Adapter{}, k, c, root, nil, []lang.Unit{{Package: "p"}}) // a whole package takes no stored result
+	before := askedLines(t, k.asked)
+	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
+	of := map[string][]lang.UnitID{"a": {{"p", "a"}}}
+
+	if r, _, _ := NamedByUnits(git.Adapter{}, k, c, root, nil, []string{"a"}, func() map[string][]lang.UnitID { return of }); r != lang.Red {
+		t.Fatalf("the units run's stored failure: got %v, want red", r)
+	}
+	r, cause, problem := NamedByUnits(git.Adapter{}, k, c, root, nil, []string{"a", "none_x"}, func() map[string][]lang.UnitID { return of })
+
+	asked := askedLines(t, k.asked)[len(before):]
+	if problem != "" || cause != "" || r != lang.Green || !slices.Equal(asked, []string{"named none_x"}) {
+		t.Errorf("asked %q, got %v %q (problem %q); want none_x once and green", asked, r, cause, problem)
+	}
+}
+
 // A run by name that cannot start is a problem (#1077).
 func TestNamedByUnitsProblem(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "gone")

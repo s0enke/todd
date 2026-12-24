@@ -27,7 +27,7 @@ func NamedResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string, of func() map[string][]lang.UnitID) (r lang.Result, cause, problem string) {
 	known := map[lang.UnitID]bool{}
 	rest := names
-	onlyByUnit := false // a taken name has no result of a run by name
+	var byName []string // the taken names that a run by name stored too
 	store := c.Outcomes.Start(vcs, c)
 	if _, built := store.Get(files, buildsCommand); built {
 		unitsOf := of()
@@ -41,8 +41,8 @@ func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map
 				return false
 			}
 			maps.Copy(known, stored)
-			if _, byName := store.Get(files, namedCommand(n)); !byName {
-				onlyByUnit = true
+			if _, ok := store.Get(files, namedCommand(n)); ok {
+				byName = append(byName, n)
 			}
 			return true
 		})
@@ -50,14 +50,15 @@ func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map
 	if len(known) == 0 {
 		return NamedResult(vcs, l, c, root, files, names)
 	}
-	c.LogLine("store hit", "store", "names by unit", "hits", len(names)-len(rest), "runs", len(rest)) // the hit rate (#698)
+	taken := len(names) - len(rest)
+	c.LogLine("store hit", "store", "names by unit", "hits", taken, "runs", len(rest)) // the hit rate (#698)
 	if len(rest) == 0 {
 		return settled(known), "", ""
 	}
 	r, cause, problem = NamedResult(vcs, l, c, root, files, rest)
 	if cause == "zero-tests" { // no match, or a package that failed before its tests: only a run with a test tells
-		if !onlyByUnit { // each taken name had such a run: another would ask for the same rest
-			return settled(known), "", ""
+		if len(byName) == taken { // each had such a run: its results answer, another run would ask for the same rest
+			names = byName
 		}
 		return NamedResult(vcs, l, c, root, files, names)
 	}
