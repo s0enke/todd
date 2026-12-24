@@ -27,6 +27,10 @@ func (maplessGo) Units(time.Duration, []lang.Unit) *lang.Analysis {
 // not taken for it, though the changed test gives no unit in Go's run: a
 // build constraint excludes its file, it is skipped, or its package's
 // TestMain exits non-zero (#1917). The step that builds again is denied.
+// #1921 asks for these verdicts on real Go, as an exception to Q127: the
+// unit tests in internal/check fake a run without the unit, and the
+// catalogue's rows check no verdict. Only this test shows that Go's real run
+// gives no unit in these cases and that the check then uses go list's answer.
 func TestBrokenTestOfAChangedTestsNameIsFoundWithoutAMap(t *testing.T) {
 	t.Parallel()
 	const (
