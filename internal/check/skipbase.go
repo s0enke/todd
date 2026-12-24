@@ -115,8 +115,10 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 
 // maybeElsewhere says whether another package than u's can have a test of
 // u's name: one ran it, or failed as a whole, which hides its tests. Known
-// gap (#1917): a changed test that gives no unit, such as one in a file no
-// build compiles, is not seen, and u is taken for it.
+// gap for a language that does not name the changed test's package
+// (lang.TestFilePackager, #1917; Go: #1921): a changed test that gives no
+// unit, such as one in a file no build compiles, is not seen, and u is taken
+// for it.
 func maybeElsewhere(units map[lang.UnitID]bool, u lang.UnitID) bool {
 	for o, passed := range units {
 		if o[0] != u[0] && (o[1] == u[1] || o[1] == "" && !passed) {

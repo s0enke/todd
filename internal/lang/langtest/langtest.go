@@ -76,7 +76,8 @@ func Rows(language string, ids []string) ([]Row, error) {
 // (checkListing) and its layout fact (checkLayout). Those facts are about
 // the tree after the step, a denied step's too (layout: against the tree
 // before it); after keeps its meaning, the tree as the catalogue leaves
-// it, which a denied step does not change.
+// it, which a denied step does not change. Last, its package fact
+// (checkPackage), in that tree.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
 	if err := tree(dir, r.Files, r.Changes); err != nil {
 		return err
