@@ -77,6 +77,18 @@ func (p plainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testru
 	return testrun.MapA{Map: cov, Ran: cov.Units}
 }
 
+// setLimits gives each unit of ran the limit of the one of asked that ran it
+// (#1458).
+func setLimits(ran, asked []lang.Unit) {
+	for i, u := range ran {
+		for _, a := range asked {
+			if covcache.Covers(a, u) {
+				ran[i].Limit = a.Limit
+			}
+		}
+	}
+}
+
 // passesStored is inner with the passes of each run stored: a pass is the
 // tree's too (Q98); a failure may be a panic, which a units run tells.
 type passesStored struct {

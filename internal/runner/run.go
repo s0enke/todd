@@ -417,6 +417,7 @@ func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	LogFailures(l, c.Exec, stdout)
 	cov, perr := l.ParseUnits(stdout)
+	setLimits(cov.Units, units)
 	return werr, timedOut, err, cov, perr
 }
 

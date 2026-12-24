@@ -78,8 +78,9 @@ func withTaken(ran []lang.Unit, m lang.CoverageMap, taken map[lang.UnitID]bool) 
 }
 
 // setPassingTimes gives each failed one of units the times of a passing run
-// (#1458): kept's, zero if kept has none, since a failure may come early or
-// at the unit's limit.
+// (#1458): kept's, zero if kept has none, as when every unit was asked for,
+// since a failure may come early. One that its limit cut takes at least that
+// long: its time is the limit, so the next run of it may go on longer.
 func setPassingTimes(units []lang.Unit, kept lang.CoverageMap) {
 	was := map[lang.UnitID]lang.Unit{}
 	for _, u := range kept.Units {
@@ -89,6 +90,9 @@ func setPassingTimes(units []lang.Unit, kept lang.CoverageMap) {
 		if u.Failed {
 			k := was[lang.UnitID{u.Package, u.Test}]
 			units[i].Elapsed, units[i].CPU = k.Elapsed, k.CPU
+			if u.Limit != 0 && u.Elapsed >= u.Limit {
+				units[i].Elapsed = u.Limit
+			}
 		}
 	}
 }
@@ -130,7 +134,7 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	all := q.All
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
-	var kept covcache.Cache // not read if all
+	var kept covcache.Cache // not read if every unit is asked for
 	var taken map[lang.UnitID]bool
 	if !all {
 		var stale staleness
