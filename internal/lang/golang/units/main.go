@@ -184,16 +184,24 @@ func build(dir string, tests []string, binary, pkg string) error {
 // runAll runs units, each alone and at most one per CPU at a time, with the
 // counters of unit i in dir<i>.
 func runAll(units []*unit, dir, timeout string, dirs map[string]string) error {
-	errs := make([]error, len(units))
+	return perCPU(len(units), func(i int) error {
+		return ran(units[i], dir+strconv.Itoa(i), timeout, dirs)
+	})
+}
+
+// perCPU calls do for 0 to n-1, at most one call per CPU at a time, and gives
+// the errors of all of them.
+func perCPU(n int, do func(i int) error) error {
+	errs := make([]error, n)
 	slots := make(chan struct{}, runtime.NumCPU())
 	var wg sync.WaitGroup
-	for i, u := range units {
+	for i := range n {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			errs[i] = ran(u, dir+strconv.Itoa(i), timeout, dirs)
+			errs[i] = do(i)
 		}()
 	}
 	wg.Wait()
