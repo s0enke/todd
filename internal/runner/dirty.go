@@ -18,8 +18,14 @@ import (
 // units run does. stdout is the run's: none if nothing ran.
 func Dirty(vcs vcs.VCS, l lang.Language, c Config, files map[string]string, shadow string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, stdout []byte) {
 	r, cause, units = runNamed(vcs, c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
-		stdout, _, _, _ = c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
+		var exit int
+		var timedOut bool
+		var err error
+		stdout, exit, timedOut, err = c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
 		res, cse := l.Parse(stdout)
+		if !timedOut && err == nil {
+			putBuilds(vcs, c, files, res, cse, exit)
+		}
 		return res, cse, l.UnitResults(stdout)
 	})
 	return r, cause, units, stdout
@@ -69,6 +75,20 @@ func runNamed(vcs vcs.VCS, c Config, files map[string]string, names []string, ru
 // it gave on the tree, in any package, its data sets too.
 func namedCommand(name string) outcomes.Command {
 	return func(func([]lang.Unit) time.Duration) []string { return []string{"named", name} }
+}
+
+// buildsCommand is the key in the store of "every package of the tree
+// builds" (#1077): only a run by name, which builds them all, writes it.
+func buildsCommand(func([]lang.Unit) time.Duration) []string { return []string{"builds"} }
+
+// putBuilds stores that every package of the tree with files set builds
+// (#1077), if a run by name that ended shows it: a test failed on its own, or
+// the run exited 0. Output no one can read gives zero tests too, so the exit
+// code decides there.
+func putBuilds(vcs vcs.VCS, c Config, files map[string]string, r lang.Result, cause string, exit int) {
+	if r == lang.Red && cause == "" || exit == 0 && (r == lang.Green || cause == "zero-tests") {
+		c.Outcomes.Start(vcs, c).Put(files, buildsCommand, outcomes.Outcome{Result: lang.Green})
+	}
 }
 
 // ofName are the units of results that a run of the test name gave.
