@@ -21,7 +21,7 @@ func TestCaughtByChild(t *testing.T) {
 	c.PassOne = true
 	l := newCaughtPassOne("printf 'k m1\\n' > report")
 
-	_, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return units })
+	_, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return units })
 
 	if problem != "" || len(*l.runs) != 1 || !slices.Equal((*l.runs)[0].Mutants[0].ByChild, []string{"test_weak"}) {
 		t.Errorf("runs %+v, problem %q; want one with m1 by test_weak's child", *l.runs, problem)

@@ -25,7 +25,7 @@ func TestCaughtStoredReportKeyHoldsNoOrder(t *testing.T) {
 		{[]lang.Mutant{caughtInMutant("m2"), caughtInMutant("m1")}, map[string][]lang.Unit{"m1": {{Package: ".", Test: "test_weak"}}, "m2": {{Package: ".", Test: "test_weak"}, {Package: ".", Test: "test_add"}}}},
 	} {
 		c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root}
-		if _, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, run.mutants, func(m lang.Mutant) []lang.Unit { return run.units[m.ID] }); problem != "" {
+		if _, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, run.mutants, func(m lang.Mutant) []lang.Unit { return run.units[m.ID] }); problem != "" {
 			t.Fatalf("problem %q", problem)
 		}
 	}

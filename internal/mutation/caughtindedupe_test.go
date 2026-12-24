@@ -24,7 +24,7 @@ func TestCaughtInPassOneJoinsPackageOnce(t *testing.T) {
 	l := newSpanPassOne(map[string]string{".": survived, "other": survived})
 	m := caughtInMutant("m1")
 
-	got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": ".", "other": "other"}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	got, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": ".", "other": "other"}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_weak"}, {Package: ".", Test: "test_weak2"}, {Package: "other", Test: "test_add"}}
 	})
 

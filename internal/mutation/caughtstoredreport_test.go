@@ -48,7 +48,7 @@ func TestCaughtStoresHelperReport(t *testing.T) {
 
 	for i := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root} // a new check on the same store
-		got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, map[string]string{"notes.txt": "edited\n"}, mutants, of)
+		got, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, map[string]string{"notes.txt": "edited\n"}, mutants, of)
 		if problem != "" || !slices.Equal(got, []bool{true, false}) {
 			t.Fatalf("check %d: caught %v, problem %q; want [true false] from the report", i+1, got, problem)
 		}
@@ -83,7 +83,7 @@ func TestCaughtStoredReportKey(t *testing.T) {
 			units   map[string][]lang.Unit
 		}{{[]lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, first}, {tc.second, tc.units}} {
 			c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root}
-			if _, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, run.mutants, func(m lang.Mutant) []lang.Unit { return run.units[m.ID] }); problem != "" {
+			if _, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, run.mutants, func(m lang.Mutant) []lang.Unit { return run.units[m.ID] }); problem != "" {
 				t.Fatalf("%s: problem %q", tc.name, problem)
 			}
 		}
@@ -123,7 +123,7 @@ func TestCaughtStoresNoReportWithOpenTimeout(t *testing.T) {
 
 		for i := range 2 {
 			c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root}
-			if _, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, func(m lang.Mutant) []lang.Unit { return units[m.ID] }); problem != "" {
+			if _, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, func(m lang.Mutant) []lang.Unit { return units[m.ID] }); problem != "" {
 				t.Fatalf("%s: check %d: problem %q", tc.script, i+1, problem)
 			}
 		}
@@ -145,7 +145,7 @@ func TestCaughtStoresNoReportOffRoot(t *testing.T) {
 
 	for i := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: checked}
-		if _, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, func(m lang.Mutant) []lang.Unit { return units[m.ID] }); problem != "" {
+		if _, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, func(m lang.Mutant) []lang.Unit { return units[m.ID] }); problem != "" {
 			t.Fatalf("check %d: problem %q", i+1, problem)
 		}
 	}
@@ -166,7 +166,7 @@ func TestCaughtStoredReportKeepsRemoved(t *testing.T) {
 
 	for i := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root}
-		got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m2"), caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return weak })
+		got, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m2"), caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return weak })
 		if problem != "" || !slices.Equal(got, []bool{true, true}) {
 			t.Errorf("check %d: caught %v, problem %q; want [true true], m2 caught as removed", i+1, got, problem)
 		}
