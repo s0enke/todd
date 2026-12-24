@@ -8,7 +8,6 @@ import (
 	"os"
 	"slices"
 	"sync"
-	"time"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
@@ -154,7 +153,6 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		runs = append(runs, judge.Run{Result: lang.Green}) // no affected test (#194)
 	case affected:
 		ran, timedOut, failed := chosenRun(vcs, l, c, root, files, ch)
-		s.Cut = cutUnits(ran, c.TestTimeout)
 		var r lang.Result
 		var cause string
 		var results map[lang.UnitID]bool
@@ -208,19 +206,6 @@ func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, 
 		return r, cause, results, problem
 	}
 	return settle(vcs, l, c, root, files, shadow, ran)
-}
-
-// cutUnits are the units of a coverage run that their own limit stopped,
-// each with that limit (#1458), less those cut at the test timeout: trying
-// the edit again gives them no longer one.
-func cutUnits(ran []lang.Unit, timeout time.Duration) map[lang.UnitID]time.Duration {
-	cut := map[lang.UnitID]time.Duration{}
-	for _, u := range ran {
-		if u.Cut() && u.Limit < timeout {
-			cut[lang.UnitID{u.Package, u.Test}] = u.Limit
-		}
-	}
-	return cut
 }
 
 // settle is a coverage run's result from the units it ran: the result of
