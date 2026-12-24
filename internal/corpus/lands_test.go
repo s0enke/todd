@@ -11,6 +11,7 @@ func TestStepLands(t *testing.T) {
 	}{
 		{"allow", true},
 		{"deny", false},
+		{"", false}, // a commit step: no verdict (#1640)
 	} {
 		t.Run(c.expect, func(t *testing.T) {
 			if got := (Step{Expect: c.expect}).Lands(); got != c.want {
