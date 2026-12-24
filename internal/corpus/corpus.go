@@ -19,6 +19,7 @@ import (
 type Scenario struct {
 	Intent    string
 	Languages []string // empty: every language with an adapter
+	Record    string   // todd's record at the start (#1699): real, none or stale; empty: real
 	Steps     []Step
 }
 
@@ -165,6 +166,9 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	err := ReadYAML(filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	ids := slices.Sorted(maps.Keys(catalogue))
 	for _, id := range ids {
+		if r := catalogue[id].Record; err == nil && !slices.Contains([]string{"", "real", "none", "stale"}, r) {
+			err = fmt.Errorf("%s: record %q, want real, none or stale", id, r)
+		}
 		for i, s := range catalogue[id].Steps {
 			if err == nil && (s.Kind == "commit" || s.Kind == "outside") && s.Expect+s.Cause+s.After != "" {
 				err = fmt.Errorf("%s: step %d: %s: want no expect, cause or after, it gets no verdict", id, i+1, s.Kind)
