@@ -28,9 +28,17 @@ func (Go) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 		Argv:  trimpath("go", "run", "./"+file, limit.String()),
 	}
 	if only != nil {
-		var names []struct{ Package, Test string }
+		type name struct {
+			Package, Test string
+			Limit         string `json:",omitempty"` // none: limit
+		}
+		var names []name
 		for _, u := range only {
-			names = append(names, struct{ Package, Test string }{u.Package, u.Test})
+			n := name{Package: u.Package, Test: u.Test}
+			if u.Limit != 0 {
+				n.Limit = u.Limit.String()
+			}
+			names = append(names, n)
 		}
 		b, _ := json.Marshal(names) // strings only: cannot fail
 		a.Files[".todd-units/only.json"] = b
