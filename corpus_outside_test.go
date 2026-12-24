@@ -12,7 +12,9 @@ import (
 // A stub written outside todd is judged at the next edit, and red still
 // comes before green (#1425): amber/missing-function with the stub as an
 // outside step. The scenario is inline, as runScenario takes no outside
-// step yet and TestCorpus gives it every toy fixture.
+// step yet and TestCorpus gives it every toy fixture. That is a gap to ADR
+// 0003 (verdicts live in the catalogue), open until the follow-up of #1425
+// teaches runScenario the step and moves the scenario there.
 func TestCorpusOutsideStep(t *testing.T) {
 	t.Parallel()
 	runOutsideScenario(t, corpus.Scenario{Steps: []corpus.Step{
@@ -26,8 +28,9 @@ func TestCorpusOutsideStep(t *testing.T) {
 	}})
 }
 
-// runOutsideScenario runs sc on toy as runScenario does, and an outside
-// step lands with no check.
+// runOutsideScenario runs sc on toy: an edit step, always an allow here, is
+// judged by the check, and an outside step lands with no check. It takes no
+// other kind, no pending and no says.
 func runOutsideScenario(t *testing.T, sc corpus.Scenario, fx corpus.Fixture) {
 	t.Helper()
 	files, err := corpus.Files(corpusDir, "toy", fx)
