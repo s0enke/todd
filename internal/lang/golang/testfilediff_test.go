@@ -8,6 +8,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+var _ lang.TestFileDiffer = Go{}
+
 // The diff of two versions of a _test.go file (#1582): each function of
 // either version, with its lines in the old one, by Shape's rule for "the
 // same" (Q85) and with the directives in it. What is next to the functions

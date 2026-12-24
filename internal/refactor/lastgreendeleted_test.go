@@ -3,7 +3,6 @@ package refactor
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,21 +17,10 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 )
 
-// emptyEditErrs is toy whose test file edit fails on an empty new file, as
-// Go's does on a missing source.
-type emptyEditErrs struct{ toy.Toy }
-
-func (k emptyEditErrs) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
-	if len(new) == 0 {
-		return lang.TestFileEdit{}, errors.New("no package clause")
-	}
-	return k.Toy.TestFileEdit(old, new)
-}
-
 // A test file of the last green deleted in amber steps is judged when
 // another file's edit brings the tests back (#1192): its tests, exactly,
-// are the deleted ones, also where the language can't read an edit to an
-// empty file. A mutant only they detected is lost.
+// are the deleted ones, by the diff to an empty version (#1582). A mutant
+// only they detected is lost.
 func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
@@ -49,7 +37,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 	}{
 		{"its test alone detected a mutant", toy.Toy{}, nil, ". ./keep.toy\ntest_keep() {\n\t[ \"$(keep)\" = kept ]\n}\n",
 			lang.Block{File: "keep.toy", From: 2, To: 2}, "test-weakened", "keep.toy:2"},
-		{"its tests, not the package's", emptyEditErrs{}, []lang.UnitID{}, "test_idle() {\n\t:\n}\n", lang.Block{}, "refactor", ""},
+		{"its tests, not the package's", toy.Toy{},[]lang.UnitID{}, "test_idle() {\n\t:\n}\n", lang.Block{}, "refactor", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
