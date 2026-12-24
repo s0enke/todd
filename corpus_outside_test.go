@@ -13,8 +13,8 @@ import (
 // comes before green (#1425): amber/missing-function with the stub as an
 // outside step. The scenario is inline, as runScenario takes no outside
 // step yet and TestCorpus gives it every toy fixture. That is a gap to ADR
-// 0003 (verdicts live in the catalogue), open until the follow-up of #1425
-// teaches runScenario the step and moves the scenario there.
+// 0003 (verdicts live in the catalogue), open until #1922 teaches
+// runScenario the step and moves the scenario there.
 func TestCorpusOutsideStep(t *testing.T) {
 	t.Parallel()
 	runOutsideScenario(t, corpus.Scenario{Steps: []corpus.Step{
