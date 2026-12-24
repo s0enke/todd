@@ -35,7 +35,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 	r, _ := Load(root) // the record moved just now
 	if m, ok := covcache.Nearest(root, covcache.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = covcache.Write(root, mapFile, m) // not saved: HEAD's map, or every test
+		_ = covcache.Write(root, mapFile, m) // not saved: an older map stays, or with none EnsureMap builds one
 	}
 	return v
 }
@@ -78,8 +78,10 @@ func nextTree(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Ver
 // since is not in that tree, one whose content no source gives stays as
 // on disk (roborev 1825, 2077), and a directory new since, or a link to
 // one, stays in the copy as on disk (roborev 2086, 2092, 2098). It returns the run's problem; the map then stays.
-// An edit's check runs it once (c.LastGreenMap, #1422): its last green moves
-// only at its end.
+// An edit's check runs it once (c.LastGreenMap, #1422). A test edit's gate
+// may move the record within the check: Recorded then writes a map itself,
+// and a later call gets the first run's answer, so a reader checks the map
+// (GreenMap).
 func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
 	return c.LastGreenMap.Do(func() string { return mapLastGreen(vcs, l, c, root) })
 }
