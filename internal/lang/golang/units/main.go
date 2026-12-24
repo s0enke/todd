@@ -260,7 +260,7 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		"-test.timeout="+timeout, "-test.gocoverdir="+dir, "-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
 	test.Dir = u.dir
 	test.Env = coverEnv(child)
-	test.Stdout = &out
+	test.Stdout, test.Stderr = &out, &out // one stream, as go test's: a timeout's goroutines go to stderr (#1458)
 	start := time.Now()
 	u.Failed = test.Run() != nil
 	u.Elapsed = time.Since(start)
