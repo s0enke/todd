@@ -36,7 +36,7 @@ func TestCorpusWithoutRepository(t *testing.T) {
 		if got.Verdict != step.Expect || got.Cause != step.Cause {
 			t.Errorf("step %d (%s): got %s %q, want %s %q (reason %q)", i+1, step.Does, got.Verdict, got.Cause, step.Expect, step.Cause, got.Reason)
 		}
-		if step.Expect == "allow" {
+		if step.Lands() {
 			write(t, filepath.Join(dir, ch.File), content)
 		}
 	}

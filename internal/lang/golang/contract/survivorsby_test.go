@@ -25,7 +25,7 @@ func TestOverImplementedSurvivorsBySetBy(t *testing.T) {
 		t.Fatal(err)
 	}
 	var catalogue map[string]struct {
-		Steps []struct{ Expect, Cause, Pending string }
+		Steps []corpus.Step
 	}
 	readCorpus(t, filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	var ids []string
@@ -45,7 +45,7 @@ func TestOverImplementedSurvivorsBySetBy(t *testing.T) {
 				if denied && survivorsByOnChangedLines(t, golang.Go{}, root, file, content) == 0 {
 					t.Errorf("step %d: no mutant survives on a changed line, want at least one", i+1)
 				}
-				if step.Expect == "allow" {
+				if step.Lands() {
 					fixture.WriteFile(t, filepath.Join(root, file), content)
 				}
 			}

@@ -199,7 +199,7 @@ func replay(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture, n i
 			commit(t, dir)
 			continue
 		}
-		if sc.Steps[j].Expect == "allow" {
+		if sc.Steps[j].Lands() {
 			land(t, dir, fx.Steps[j])
 		}
 	}
@@ -269,7 +269,7 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 
 		// The tree follows the catalogue's verdict, so later steps stay
 		// checked even when this one is pending.
-		if step.Expect == "allow" {
+		if step.Lands() {
 			write(t, filepath.Join(dir, ch.File), content)
 		}
 		// The test result after the step is the contract rows' job (Q100),
@@ -359,9 +359,9 @@ func bashStep(t *testing.T, l lang.Language, dir string, n int, step corpus.Step
 		// The tree follows the catalogue's verdict, so later steps stay
 		// checked even when this one is pending.
 		switch keep := was[file]; {
-		case step.Expect == "allow" && removed[file]:
+		case step.Lands() && removed[file]:
 			_ = os.Remove(path)
-		case step.Expect == "allow":
+		case step.Lands():
 			write(t, path, content)
 		case keep != nil:
 			write(t, path, *keep)
