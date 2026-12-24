@@ -10,19 +10,19 @@ import (
 )
 
 // The dirty tests' failures count by the map then leaves (roborev 501):
-// then saves HEAD's map, which has sub's test_add failed at T0, so the
-// changed test_add in . leaves it out.
+// then saves the last green's map, which has sub's test_add failed at T0,
+// so the changed test_add in . leaves it out.
 func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
-	head, _ := covcache.LoadHead(root)
-	if err := covcache.SaveHead(root, covcache.Cache{}); err != nil {
+	last, _ := covcache.Read[covcache.Cache](root, "last-green-map.json")
+	if err := covcache.Write(root, "last-green-map.json", covcache.Cache{}); err != nil {
 		t.Fatal(err)
 	}
 	c := config()
 	c.T0 = true
 
 	s, problem := StateThen(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
-		if err := covcache.SaveHead(root, head); err != nil {
+		if err := covcache.Write(root, "last-green-map.json", last); err != nil {
 			t.Fatal(err)
 		}
 	})

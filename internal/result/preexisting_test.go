@@ -16,18 +16,18 @@ import (
 // toyFailing is toyTest failing on its assertion.
 const toyFailing = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"
 
-// preexisting is a project whose test_add fails at T0, as HEAD's map has it,
-// running calc.toy (#561).
+// preexisting is a project whose test_add fails at T0, as the last green's
+// map has it, running calc.toy (#561).
 func preexisting(t *testing.T) string {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyFailing})
 	sum := sha256.Sum256([]byte(toyCalc))
-	head := covcache.Cache{
+	last := covcache.Cache{
 		Tree: covcache.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}}},
 	}
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := covcache.Write(root, "last-green-map.json", last); err != nil {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0

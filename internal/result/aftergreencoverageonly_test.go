@@ -14,24 +14,24 @@ import (
 )
 
 // failedUnderCoverage is a project whose test_add passes plainly, but
-// HEAD's map has it failed, running only zero.toy: it failed under
-// coverage alone (#118).
+// the last green's map has it failed, running only zero.toy: it failed
+// under coverage alone (#118).
 func failedUnderCoverage(t *testing.T) string {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyTest})
-	saveFailedHead(t, root, "zero.toy", toyZero)
+	saveFailedLastGreen(t, root, "zero.toy", toyZero)
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0
 	return root
 }
 
-// saveFailedHead saves HEAD's map of root: test_add failed, having run
-// lines 1-3 of file, whose content the map's tree has.
-func saveFailedHead(t *testing.T, root, file, content string) {
+// saveFailedLastGreen saves the last green's map of root: test_add failed,
+// having run lines 1-3 of file, whose content the map's tree has.
+func saveFailedLastGreen(t *testing.T, root, file, content string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(content))
 	ran := []lang.Block{{File: file, From: 1, To: 3}}
-	err := covcache.SaveHead(root, covcache.Cache{
+	err := covcache.Write(root, "last-green-map.json", covcache.Cache{
 		Tree: covcache.Tree{Files: map[string]string{file: hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: ran}}},
 	})

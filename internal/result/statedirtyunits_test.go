@@ -13,22 +13,22 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// preexistingInSub is a project whose sub/test_add fails at T0, as HEAD's
-// map has it, beside a passing test_add in . (#1207).
+// preexistingInSub is a project whose sub/test_add fails at T0, as the last
+// green's map has it, beside a passing test_add in . (#1207).
 func preexistingInSub(t *testing.T) string {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	failing := "test_add() {\n\t[ 1 = 2 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTest, "sub/calc_test.toy": failing})
 	sum := sha256.Sum256([]byte(failing))
-	head := covcache.Cache{
+	last := covcache.Cache{
 		Tree: covcache.Tree{Files: map[string]string{"sub/calc_test.toy": hex.EncodeToString(sum[:])}},
 		Map: lang.CoverageMap{
 			Packages: map[string]string{".": ".", "sub": "sub"},
 			Units:    []lang.Unit{{Package: "sub", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "sub/calc_test.toy", From: 1, To: 3}}}},
 		},
 	}
-	if err := covcache.SaveHead(root, head); err != nil {
+	if err := covcache.Write(root, "last-green-map.json", last); err != nil {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0
