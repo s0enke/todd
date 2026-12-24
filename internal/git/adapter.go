@@ -43,6 +43,21 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 	return at
 }
 
+// File is name, relative to root, as git show gives it at rev; "./" reads
+// it from root, which may be a subdir of the repo. When show fails, git
+// ls-tree says whether rev lacks the file: it then succeeds and lists
+// nothing, and the error is fs.ErrNotExist.
+func (Adapter) File(root, rev, name string) ([]byte, error) {
+	path := "./" + filepath.ToSlash(name)
+	content, err := command(root, "show", rev+":"+path).Output()
+	if err != nil {
+		if listed, lsErr := command(root, "ls-tree", "-z", rev, "--", path).Output(); lsErr == nil && len(listed) == 0 {
+			return nil, os.ErrNotExist
+		}
+	}
+	return content, err
+}
+
 // UpstreamBase is the merge base of the HEAD of the repo that holds root
 // with its upstream; "" without a repo, an upstream or a merge base.
 func (Adapter) UpstreamBase(root string) string {
