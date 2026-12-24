@@ -40,8 +40,9 @@
 # false deny.
 # Optional changed (#1582): the number of tests of the step's test file that
 # the step adds, changes or deletes, in the tree after it against the tree
-# before it, or all, if a version does not parse; a comment or a format
-# change is no difference (Q85). Each adapter's contract suite checks it
+# before it, or all, if the adapter can't tell them (a version does not
+# parse, a test is declared twice, a change reaches each test); a comment or
+# a format change is no difference (Q85). Each adapter's contract suite checks it
 # with the adapter's own diff (lang.DiffTestFile; one without it gives all).
 # The judging since the last green reads the tests from that diff, so a
 # missed one is a false allow.
