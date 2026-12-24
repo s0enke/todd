@@ -244,7 +244,7 @@ func coverEnv(dir string) []string {
 // how long it ran and its data sets. A unit that fails here is marked
 // Failed: coverage may have changed what it ran.
 func ran(u *unit, dir, timeout string, dirs map[string]string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, os.ModePerm); err != nil {
 		return err
 	}
 	child, _ := os.MkdirTemp(dir, "child-") // its child processes' counters (#1740); no folder: blocks says so
