@@ -12,7 +12,7 @@ import (
 // (#1458).
 func TestRanKeepsAFailedUnitsStderr(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "a.test")
-	script := "#!/bin/sh\necho '=== RUN   TestA'\necho 'panic: test timed out after 1s' >&2\nexit 2\n"
+	script := "#!/bin/sh\necho '=== RUN   TestA'\necho 'panic: test timed out after 1s' >&2\necho 'FAIL'\nexit 2\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +20,7 @@ func TestRanKeepsAFailedUnitsStderr(t *testing.T) {
 
 	_ = ran(u, filepath.Join(t.TempDir(), "cov"), "1m", nil) // no counters: reading them fails after the run
 
-	if want := "panic: test timed out after 1s"; !slices.Contains(u.Output, want) {
-		t.Errorf("output %q, want the line %q", u.Output, want)
+	if want := []string{"=== RUN   TestA", "panic: test timed out after 1s", "FAIL"}; !slices.Equal(u.Output, want) {
+		t.Errorf("output %q, want %q", u.Output, want)
 	}
 }

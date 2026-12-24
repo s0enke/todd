@@ -145,7 +145,7 @@ func run(timeout string) error {
 			continue
 		}
 		for _, name := range u.sets {
-			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary}
+			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary, limit: u.limit}
 			sets = append(sets, s)
 			all = append(all, s)
 		}
@@ -261,6 +261,7 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	test.Dir = u.dir
 	test.Env = coverEnv(child)
 	test.Stdout, test.Stderr = &out, &out // one stream, as go test's: a timeout's goroutines go to stderr (#1458)
+	test.WaitDelay = time.Second          // a process it left behind may hold the stream open
 	start := time.Now()
 	u.Failed = test.Run() != nil
 	u.Elapsed = time.Since(start)
