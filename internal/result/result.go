@@ -35,9 +35,11 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
 		if covcache.Green(m) { // a problem comes with an empty map: not green
+			base.EnsureMap(vcs, l, c, root)
 			return judge.State{Result: lang.Green}, ""
 		}
 	}
+	base.EnsureMap(vcs, l, c, root) // the check's readers of the last green's map come after it (#1422)
 	return stateTouching(vcs, l, c, root, nil, files, false, nil, nil)
 }
 

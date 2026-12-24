@@ -229,14 +229,15 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 	return d, dirs
 }
 
-// Map is the coverage map of the last green, for a check of root with c;
-// without one, HEAD's (#194). A map is none if another environment than the
-// check's built it (runner.MapEnvironment, #1833), as is one from before
-// Layout (#1648).
+// Map is the coverage map of the last green, for a check of root with c.
+// An edit's check (c.T0) without one has none (#1422): HEAD's is of another
+// tree. A check with a commit as its base (#562) then has HEAD's (#194). A
+// map is none if another environment than the check's built it
+// (runner.MapEnvironment, #1833), as is one from before Layout (#1648).
 func Map(l lang.Language, c runner.Config, root string) (covcache.Cache, bool) {
 	environment := runner.MapEnvironment(l, c, root)
-	if m, ok := ownMap(environment, root); ok {
-		return m, true
+	if m, ok := ownMap(environment, root); ok || c.T0 {
+		return m, ok
 	}
 	if m, ok := covcache.LoadHead(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
