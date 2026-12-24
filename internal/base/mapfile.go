@@ -78,7 +78,13 @@ func nextTree(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Ver
 // since is not in that tree, one whose content no source gives stays as
 // on disk (roborev 1825, 2077), and a directory new since, or a link to
 // one, stays in the copy as on disk (roborev 2086, 2092, 2098). It returns the run's problem; the map then stays.
+// An edit's check runs it once (c.LastGreenMap, #1422): its last green moves
+// only at its end.
 func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
+	return c.LastGreenMap.Do(func() string { return mapLastGreen(vcs, l, c, root) })
+}
+
+func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
 	since := For(vcs, l, root, c)
 	files := map[string]string{}
 	for _, f := range since.ChangedBy(vcs, root) {
