@@ -403,9 +403,16 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 // CoverageUnits is the real run of a coverage map: it writes the files of
 // the adapter's units command (l.Units) into shadow, runs it for only's
 // units (every unit if nil) with coverage and parses the output. It reads
-// no kept map and saves none.
+// no kept map and saves none. A unit with a time in the coverage map gets its
+// own limit (Q84, #1458), at most the test timeout.
 func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
-	a := l.Units(c.TestTimeout, once(only))
+	units := once(only)
+	for i, u := range units {
+		if u.Elapsed != 0 {
+			units[i].Limit = min(Limit(u.Elapsed), c.TestTimeout)
+		}
+	}
+	a := l.Units(c.TestTimeout, units)
 	werr := WriteFiles(shadow, a.Files)
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	LogFailures(l, c.Exec, stdout)
