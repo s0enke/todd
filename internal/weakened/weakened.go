@@ -136,7 +136,7 @@ func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, ch
 		failed := slices.ContainsFunc(before.Units, func(u lang.Unit) bool { return u.Package == pkg && lang.TopTest(u.Test) == name && u.Failed })
 		if ran && !failed && (after.Units[lang.UnitID{pkg, name}] || !kept) {
 			touched = append(touched, name)
-			unit := lang.Unit{Package: pkg, Test: name}
+			unit := lang.Unit{Package: pkg, Test: name, CPU: mappedCPU(before, pkg, name)}
 			for _, u := range before.Units {
 				if u.Package == pkg && lang.TopTest(u.Test) == name {
 					unit.Ran = append(unit.Ran, u.Ran...) // which lines a child process ran (#1740), before the edit: a test that reaches them otherwise after it costs a run in the copy
@@ -225,6 +225,7 @@ func coveringRuns(vcs vcs.VCS, file string, content string, problem string, l la
 	var alive []lang.Unit
 	for _, u := range units {
 		if after.Units[lang.UnitID{u.Package, u.Test}] {
+			u.CPU = mappedCPU(cov, u.Package, u.Test) // it runs as it is after the edit
 			alive = append(alive, u)
 		}
 	}

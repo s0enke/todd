@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -10,8 +11,9 @@ import (
 )
 
 // A caught pass-one run carries the CPU limit of its mutants' units, each
-// counted once, from their CPU times in the map (#1439); a unit without one
-// leaves the run without a CPU limit.
+// counted once, from their CPU times in the map (#1439). A unit without one
+// leaves the run without a CPU limit: then no helper runs, and each mutant
+// goes to its own run (#1791).
 func TestCaughtPassOneCPULimit(t *testing.T) {
 	root := caughtInRoot(t)
 	add := lang.Unit{Package: ".", Test: "test_add", CPU: 3 * time.Second}
@@ -20,20 +22,24 @@ func TestCaughtPassOneCPULimit(t *testing.T) {
 	c.PassOne = true
 
 	for _, tc := range []struct {
-		name  string
-		units map[string][]lang.Unit
-		want  time.Duration
+		name   string
+		units  map[string][]lang.Unit
+		limits []time.Duration // of the helper runs
 	}{
-		{"timed", map[string][]lang.Unit{"m1": {add}, "m2": {add, weak}}, runner.CPULimit([]lang.Unit{add, weak})},
-		{"untimed", map[string][]lang.Unit{"m1": {add}, "m2": {{Package: ".", Test: "test_weak"}}}, 0},
+		{"timed", map[string][]lang.Unit{"m1": {add}, "m2": {add, weak}}, []time.Duration{runner.CPULimit([]lang.Unit{add, weak})}},
+		{"untimed", map[string][]lang.Unit{"m1": {add}, "m2": {{Package: ".", Test: "test_weak"}}}, nil},
 	} {
 		l := newCaughtPassOne("printf 'k m1\\ns m2\\n' > report")
 		of := func(m lang.Mutant) []lang.Unit { return tc.units[m.ID] }
 
-		Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, of)
+		got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, of)
 
-		if len(*l.runs) != 1 || (*l.runs)[0].CPULimit != tc.want {
-			t.Errorf("%s: runs %+v; want one at CPU limit %s", tc.name, *l.runs, tc.want)
+		var limits []time.Duration
+		for _, r := range *l.runs {
+			limits = append(limits, r.CPULimit)
+		}
+		if !slices.Equal(limits, tc.limits) || len(got) != 2 || problem != "" {
+			t.Errorf("%s: caught %v, problem %q, CPU limits of the helper runs %v; want an answer for each mutant, limits %v", tc.name, got, problem, limits, tc.limits)
 		}
 	}
 }

@@ -132,7 +132,9 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // passOneCaught decides through pass one each mutant that has units,
 // whatever package its file is in (#1148): one helper run per test package,
 // each mutant against its own tests of that package at c's limit, and at
-// the CPU limit of the map's CPU times of its units (#1439). A mutant whose
+// the CPU limit of the map's CPU times of its units (#1439). A package with
+// a unit that has no CPU time gets no helper run: its mutants go to their own
+// runs, as after a failed one (#1791). A mutant whose
 // units span test packages joins the run of each (#1739). A mutant one
 // report names as killed is caught and done; one that every report of its
 // runs names as survived is not caught, and done. A run that fails, or a
@@ -171,7 +173,8 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
 		oc = c.Outcomes.Start(vcs, c)
 	}
-	for dir, is := range groups {
+	for _, dir := range slices.Sorted(maps.Keys(groups)) {
+		is := groups[dir]
 		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: true, Mutated: map[string]string{}}
 		var timed []lang.Unit
 		seen := map[lang.UnitID]bool{}
@@ -194,6 +197,10 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests, ByChild: byChild(here, at)})
 		}
 		run.CPULimit = runner.CPULimit(timed) // the map's CPU times of its units (#1439)
+		if run.CPULimit == 0 {
+			c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", 0, "survived", 0, "removed", 0, "fallback", len(is), "problem", "a test has no CPU time in the map")
+			continue // no helper run without a CPU limit (#1791)
+		}
 		command := caughtCommand(po, dir, run)
 		b, hit := oc.Report(files, command)
 		var problem string
