@@ -39,6 +39,13 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 	a = cached.Maps{
 		Inner: passesStored{plainMaps{l, c, shadow}, vcs, c},
 		Kept:  mapFiles{},
+		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
+			if c.Outcomes != nil && c.Outcomes.Root != q.Root {
+				return nil // another root's tree is no key of the store (#1295)
+			}
+			known, _ := storedResults(vcs, c, q.Files, units)
+			return known
+		},
 		Scan: func(q testrun.MapQ) (cached.Scanned, string) {
 			var err error
 			if now, err = covcache.Scan(vcs, shadow, l); err != nil {
@@ -93,8 +100,9 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 // CoverageRunIn is Maps' answer in shadow, a copy of root with files set that
 // no test ran in yet and that the caller removes. It also runs units, every
 // unit if all, in the same run as the map's stale units, each once (Q91,
-// #548). ran are the units this run gave results for: their pass or fail is
-// the tree's. A run killed at the test timeout is timedOut with a problem.
+// #548), but a unit with a stored pass for the tree and a fresh map entry
+// (#1476). ran are the units this run gave results for and those taken from
+// the store: their pass or fail is the tree's. A run killed at the test timeout is timedOut with a problem.
 // now is the tree it scanned in shadow: ran's results are of that tree
 // (#1767). The "coverage map" line's ms is this call's time, without the
 // making of the copy.

@@ -6,7 +6,8 @@ import "github.com/s0enke/todd/internal/lang"
 
 // MapQ asks for the coverage map of a tree: the code each unit ran. Also
 // are units whose results the caller needs of this very tree, every unit if
-// All: they run now, each once (Q91). For the others the map alone counts.
+// All: each runs now, once (Q91), or has a stored pass for this tree (Q98).
+// For the others the map alone counts.
 type MapQ struct {
 	Root  string            // the project's root
 	Files map[string]string // files set over the root's
@@ -14,8 +15,8 @@ type MapQ struct {
 	All   bool
 }
 
-// MapA is the answer to MapQ. Ran are the units a run gave results for:
-// their pass or fail is the tree's. A run killed at the test timeout is
+// MapA is the answer to MapQ. Ran are the units a run gave results for, now
+// or stored: their pass or fail is the tree's. A run killed at the test timeout is
 // TimedOut with a Problem; any failure is one Problem and no map.
 type MapA struct {
 	Map      lang.CoverageMap

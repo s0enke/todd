@@ -3,6 +3,8 @@
 package cached
 
 import (
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
@@ -29,12 +31,50 @@ type Scanned struct {
 // Maps answers for the coverage map of a tree from the map in Kept it is
 // nearest to (#145): Inner runs only the units that map leaves stale. Scan
 // reads the tree asked for, or says why it cannot, and Log takes the metrics
-// lines.
+// lines. Stored gives those of units that have a stored result for the tree
+// asked for, with whether each passed; nil: none has.
 type Maps struct {
-	Inner Runs
-	Kept  Store
-	Scan  func(q testrun.MapQ) (Scanned, string)
-	Log   func(msg string, args ...any)
+	Inner  Runs
+	Kept   Store
+	Stored func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool
+	Scan   func(q testrun.MapQ) (Scanned, string)
+	Log    func(msg string, args ...any)
+}
+
+// taken are the units asked beside the map that need no run (#1476): each
+// has a stored pass for the tree and an entry in kept that is not failed,
+// and no other unit of the run, asked or stale, runs it anyway.
+func (m Maps) taken(q testrun.MapQ, kept lang.CoverageMap, stale []lang.Unit) map[lang.UnitID]bool {
+	if m.Stored == nil {
+		return nil
+	}
+	mapped := map[lang.UnitID]bool{}
+	for _, u := range kept.Units {
+		mapped[lang.UnitID{u.Package, u.Test}] = !u.Failed
+	}
+	var fresh []lang.Unit
+	for _, u := range q.Also {
+		covers := func(a lang.Unit) bool { return covcache.Covers(a, u) }
+		wider := func(a lang.Unit) bool { return a.Test != u.Test && covers(a) }
+		if mapped[lang.UnitID{u.Package, u.Test}] && !slices.ContainsFunc(stale, covers) && !slices.ContainsFunc(q.Also, wider) {
+			fresh = append(fresh, u)
+		}
+	}
+	known := m.Stored(q, fresh)
+	maps.DeleteFunc(known, func(_ lang.UnitID, passed bool) bool { return !passed })
+	return known
+}
+
+// withTaken is ran and the taken units it lacks, as m, the tree's map, has
+// them.
+func withTaken(ran []lang.Unit, m lang.CoverageMap, taken map[lang.UnitID]bool) []lang.Unit {
+	for _, u := range m.Units {
+		id := lang.UnitID{u.Package, u.Test}
+		if taken[id] && !slices.ContainsFunc(ran, func(r lang.Unit) bool { return lang.UnitID{r.Package, r.Test} == id }) {
+			ran = append(ran, u)
+		}
+	}
+	return ran
 }
 
 func (m Maps) Map(q testrun.MapQ) testrun.MapA {
@@ -48,6 +88,7 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
 	var kept covcache.Cache // not read if all
+	var taken map[lang.UnitID]bool
 	if !all {
 		var stale staleness
 		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left staleness) {
@@ -55,6 +96,13 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 			return left
 		})
 		all = stale.every
+		if !all {
+			taken = m.taken(q, kept.Map, stale.units)
+		}
+		if len(taken) > 0 {
+			only = slices.DeleteFunc(only, func(u lang.Unit) bool { return taken[lang.UnitID{u.Package, u.Test}] })
+			m.Log("store hit", "store", "tests", "hits", len(taken), "runs", len(only)) // the hit rate, as the plain run's (#698)
+		}
 		only = append(only, stale.units...)
 		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
 			if stale.by[k] > 0 {
@@ -65,7 +113,7 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	if !all && len(only) == 0 {
 		moved := covcache.Moved(kept.Map, kept.Tree, s.Now)
 		_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: moved}) // the map of now: of HEAD if clean (#194)
-		return testrun.MapA{Map: moved}
+		return testrun.MapA{Map: moved, Ran: withTaken(nil, moved, taken)}
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
 	// stale units, how many ran and how many the map holds, from todd's own
@@ -91,5 +139,6 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	}
 	_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: a.Map}) // no cache: the next map is built in full
 	m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(a.Map.Units), "timed_out", false}, causes...)...)
+	a.Ran = withTaken(a.Ran, a.Map, taken)
 	return a
 }
