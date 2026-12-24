@@ -32,9 +32,10 @@
 # is the adapter's to give right (Q128).
 #
 # An outside step (#1425) is a change that lands with no check: a Bash
-# write, a git restore, a branch switch. It has only does; its change is
-# the fixture step at its index, as an edit's. Every step loop writes it
-# and moves on, and the contract suites build no row for it. It needs no
+# write, a git restore, a branch switch. It has no expect, cause or after;
+# its change is the fixture step at its index, as an edit's. The checkpoint
+# replay writes it and moves on, and the contract suites build no row for
+# it; the root corpus run (runScenario) takes none yet. It needs no
 # git: todd compares the files with the last green's record at every
 # check, so the next edit's check judges it (Q86, ADR 0011).
 
