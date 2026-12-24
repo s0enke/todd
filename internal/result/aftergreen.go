@@ -55,6 +55,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 	units := ch.units
 	ran, timedOut, failed := chosenRun(vcs, l, c, root, files, ch)
+	s.Cut = cutUnits(ran, c.TestTimeout)
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})
