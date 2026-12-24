@@ -24,10 +24,10 @@ type Row struct {
 	Name    string                      // scenario/step<n>
 	Want    string                      // the step's after: result or result/cause
 	Files   map[string]string           // the fixture's base with its own files
-	Changes []corpus.Change             // the steps up to this one the catalogue allows
+	Changes []corpus.Change             // the changes up to this step that land (Step.Lands)
 	Same    func(got, want string) bool // nil: got must equal Want
 	Mutants corpus.Mutants              // the step's mutation fact (#922); "": none to check
-	Before  []corpus.Change             // the steps before this one the catalogue allows
+	Before  []corpus.Change             // the changes before this step that land (Step.Lands)
 	Step    corpus.Change               // this step's own change
 	Reach   map[string][]string         // the step's reach fact (#1409); nil: none to check
 	Built   *bool                       // the step's built fact (#1409); nil: none to check
@@ -35,7 +35,8 @@ type Row struct {
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
-// the corpus dir of the module the working dir is in.
+// the corpus dir of the module the working dir is in. An outside step
+// builds no row (#1425).
 func Rows(language string, ids []string) ([]Row, error) {
 	dir, err := corpus.Dir()
 	catalogue, _, readErr := corpus.Catalogue(dir) // with no dir, no catalogue either
