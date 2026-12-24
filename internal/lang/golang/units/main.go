@@ -88,7 +88,7 @@ func run(timeout string) error {
 	var units, listed []*unit   // listed: data sets todd named
 	var embedded []string
 	dec := json.NewDecoder(bytes.NewReader(out))
-	for i := 0; dec.More(); i++ {
+	for dec.More() {
 		var p struct {
 			ImportPath, Dir                       string
 			EmbedFiles, TestGoFiles, XTestGoFiles []string
@@ -107,7 +107,7 @@ func run(timeout string) error {
 		if len(p.TestGoFiles)+len(p.XTestGoFiles) == 0 || only != nil && only[p.ImportPath] == nil {
 			continue
 		}
-		binary := filepath.Join(tmp, strconv.Itoa(i)+".test")
+		binary := filepath.Join(tmp, strconv.Itoa(len(dirs))+".test")
 		if err := build(p.Dir, slices.Concat(p.TestGoFiles, p.XTestGoFiles), binary, p.ImportPath); err != nil {
 			return err
 		}
