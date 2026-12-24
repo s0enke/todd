@@ -36,6 +36,7 @@ func TestCoverageRunTakesStoredResults(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // the user cache dir on macOS
 			root := fixture.Committed(t, files)
 			checked := root
 			if tc.another {

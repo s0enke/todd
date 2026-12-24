@@ -104,8 +104,9 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 // cov, the last green's map moved through the removal, with the units the
 // judgement read run again: those of the last green's map that ran a
 // production file of changed (path -> content now) run with coverage on
-// the tree with file set to content (Q91). The fresh units replace the
-// moved ones in cov, and their tests' shapes are the tree's: each unit of
+// the tree with file set to content (Q91), or are taken with their stored
+// pass and fresh entry of the nearest kept map (Q98, #1476). These units
+// replace the moved ones in cov, and their tests' shapes are the tree's: each unit of
 // the map is the tree's.
 // A run with a problem or a failed unit leaves the step a test edit
 // (TestEdited), as does a step that is no allowed green end, which runs
