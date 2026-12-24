@@ -51,6 +51,13 @@ type unit struct {
 	Output        []string `json:",omitempty"` // what it printed, if it failed (#802)
 }
 
+// cut says whether u's own limit stopped it: it failed and ran as long as the
+// limit (#1458).
+func (u *unit) cut() bool {
+	limit, err := time.ParseDuration(u.limit)
+	return err == nil && u.Failed && u.Elapsed >= limit
+}
+
 func main() {
 	if err := run(os.Args[1]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -140,7 +147,7 @@ func run(timeout string) error {
 	// alone (#156). They run the test's own code too: parents run.
 	sets, all := slices.Clone(listed), slices.Clone(listed)
 	for _, u := range units {
-		if len(u.sets) == 0 {
+		if len(u.sets) == 0 || u.cut() { // cut: the sets behind the cut never started, so it stays whole (#1458)
 			all = append(all, u)
 			continue
 		}
