@@ -112,7 +112,8 @@ func TestBlocksSkipsALineWithoutAColon(t *testing.T) {
 	}
 }
 
-// restore gives a file back with the mode it had.
+// restore writes a moved test file back with mode 0o644, the mode of the
+// file here. It does not keep another mode: go ignores it.
 func TestAsCodeDirRestoresTheMode(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"})
