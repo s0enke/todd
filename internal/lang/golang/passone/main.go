@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -37,6 +38,9 @@ type mutant struct {
 	// child process (#1740), which Runs leaves out: they run in the copy of
 	// the tree. With them, an empty Runs is no test.
 	ChildRuns []string `json:"child_runs"`
+	// idleCutMs is when a run of it is asked for the idle cut (#1918): its
+	// planned wall limit, set by the queue when it widens LimitMs. Zero: never.
+	idleCutMs int64
 }
 
 // entry is one mutago listing entry, kept as raw JSON so every field it
@@ -101,13 +105,15 @@ type report struct {
 // outcome is a mutant run's result, read from its process state: whether it
 // exited on its own and with what code, whether a signal ended it, and
 // whether todd's limit timed it out: the wall limit (timedOut) or the CPU
-// limit (cpuLimited, #1047).
+// limit (cpuLimited, #1047). idleCut: todd cut it at its planned wall limit, as
+// it had used almost no CPU time (#1918).
 type outcome struct {
 	exited     bool
 	code       int
 	signaled   bool
 	timedOut   bool
 	cpuLimited bool
+	idleCut    bool
 }
 
 // runner is the steps run needs, as fields so a test fakes them: a baseline
@@ -158,6 +164,9 @@ type runner struct {
 	// since it was last asked (#1499), for its progress line; nil: the line
 	// names no mutant.
 	used func(n int) (wallMs, cpuMs int64)
+	// idleCut is whether the idle cut ended a test run of the mutant numbered
+	// n since it was last asked (#1918), for its progress line; nil: none.
+	idleCut func(n int) bool
 	// verdict takes each mutant's final verdict as run has it (#1732):
 	// removed, killed or escaped, with its listing entry, so a run cut off
 	// midway keeps the verdicts it found; nil takes none.
@@ -178,13 +187,13 @@ type ownBuild struct {
 
 // verdict is mutago's category for a mutant run's outcome: a test binary that
 // exited 0 escaped, one that exited non-zero killed, one that todd's limit
-// timed out is timedout (the helper reruns it alone, #1092), one its CPU limit
-// ended is cpulimit (killed without a rerun, #1047), and one that did not
-// exit for another reason errored, whether a signal ended it or it never
-// started, so its run told nothing.
+// timed out or that the idle cut ended (#1918) is timedout (the helper reruns
+// it alone, #1092), one its CPU limit ended is cpulimit (killed without a
+// rerun, #1047), and one that did not exit for another reason errored, whether
+// a signal ended it or it never started, so its run told nothing.
 func verdict(o outcome) string {
 	switch {
-	case o.timedOut:
+	case o.timedOut || o.idleCut:
 		return "timedout"
 	case o.cpuLimited:
 		return "cpulimit"
@@ -340,6 +349,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 			line["mutant"], line["limitMs"] = m.ID, m.LimitMs
 			line["wallMs"], line["cpuMs"] = rr.used(m.N)
 		}
+		if rr.idleCut != nil && rr.idleCut(m.N) {
+			line["idleCut"] = true
+		}
 		return line
 	}
 	verdicts := make([]string, len(plan))
@@ -347,10 +359,12 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	done := 0
 	// Under a CPU limit (#1047), a mutant's wall limit widens 4× in the queue,
 	// as load stretches the wall time but not the CPU time; a rerun alone keeps
-	// the planned one (#1741).
+	// the planned one (#1741). A run that is idle at the planned limit is not
+	// slow from load, so it is cut there (#1918).
 	parallel(len(plan), workers, func(i int) {
 		m := plan[i]
 		if m.CPULimitMs != 0 && rr.reruns != "alone" { // runs beside it stretch its wall time (#1741)
+			m.idleCutMs = m.LimitMs
 			m.LimitMs *= 4
 		}
 		verdicts[i] = runMutant(m)
@@ -459,6 +473,13 @@ func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, a
 // (#1499). It counts the binary and the children it reaped: a child that a
 // limit's kill ended, or that outlived the binary, is not in it.
 func runBinUsed(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) (o outcome, used time.Duration) {
+	return runBinIdle(dir, limit, 0, cpu, nil, env, bin, args...)
+}
+
+// runBinIdle is runBinUsed with the idle cut (#1918), unless idleAt is zero:
+// when idleAt ends, it takes the CPU time of the run's process from reading,
+// and an idle run ends there.
+func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid int) (time.Duration, bool), env []string, bin string, args ...string) (o outcome, used time.Duration) {
 	var budget time.Duration
 	if cpu != 0 {
 		secs := cpuSeconds(cpu)
@@ -473,20 +494,67 @@ func runBinUsed(dir string, limit, cpu time.Duration, env []string, bin string, 
 	cmd.Env = append(os.Environ(), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	if err := cmd.Run(); err != nil && cmd.ProcessState == nil {
+	if cmd.Start() == nil {
+		if idleAt != 0 {
+			cut := time.AfterFunc(idleAt, func() {
+				if idle(reading(cmd.Process.Pid)) {
+					cancel() // kills the group; does nothing once the run ended
+				}
+			})
+			defer cut.Stop()
+		}
+		_ = cmd.Wait()
+	}
+	if cmd.ProcessState == nil {
 		return
 	}
 	ps := cmd.ProcessState
 	ws := ps.Sys().(syscall.WaitStatus)
-	timedOut := ctx.Err() == context.DeadlineExceeded
+	limited := ctx.Err() // read once: a late cut must not split the outcome
 	used = ps.UserTime() + ps.SystemTime()
 	return outcome{
 		exited:     ps.Exited(),
 		code:       ps.ExitCode(),
 		signaled:   ws.Signaled(),
-		timedOut:   timedOut,
-		cpuLimited: cpu != 0 && ws.Signaled() && !timedOut && spent(used, budget),
+		timedOut:   limited == context.DeadlineExceeded,
+		cpuLimited: cpu != 0 && ws.Signaled() && limited == nil && spent(used, budget),
+		idleCut:    limited == context.Canceled,
 	}, used
+}
+
+// idle is the rule of the idle cut (#1918): a run that has used under 1 s of
+// CPU time at its planned wall limit is not slow from load, so it is cut. With
+// no reading (ok false) it is kept. 1 s is a round number for almost no CPU
+// (Q146).
+func idle(used time.Duration, ok bool) bool {
+	return ok && used < time.Second
+}
+
+// cpuTime is the CPU time (user + sys) the process pid has used so far, with
+// that of the children it reaped, from Linux's /proc (#1918). ok is false when
+// there is no reading: the process is gone, or the system has no /proc.
+func cpuTime(pid int) (used time.Duration, ok bool) {
+	stat, _ := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	return statCPU(string(stat)) // a failed read is an empty line: no reading
+}
+
+// statCPU reads cpuTime from a /proc/<pid>/stat line: utime, stime, cutime and
+// cstime, its fields 14 to 17, in ticks of 10 ms (USER_HZ, 100 on each Linux
+// that Go runs on). Field 2 is the process name in brackets, which can hold
+// spaces and brackets, so the fields count from the last bracket on.
+func statCPU(stat string) (used time.Duration, ok bool) {
+	fields := strings.Fields(stat[strings.LastIndexByte(stat, ')')+1:]) // from field 3 on
+	if len(fields) < 15 {
+		return 0, false
+	}
+	for _, f := range fields[11:15] {
+		ticks, err := strconv.Atoi(f)
+		if err != nil {
+			return 0, false
+		}
+		used += time.Duration(ticks) * 10 * time.Millisecond
+	}
+	return used, true
 }
 
 // cpuRun is run with m's CPU limit (#1047), in the shape patternRun takes.
@@ -628,18 +696,23 @@ func realRunner(root string) runner {
 		*ms += time.Since(start).Milliseconds()
 	}
 	// The wall and CPU time of each mutant's test runs since used was last
-	// asked for it (#1499); metered is runBinCPU that adds a run of m to them.
+	// asked for it (#1499), and whether the idle cut ended the last of them
+	// (#1918); metered is runBinCPU, cut when idle at m's cut point, that adds a
+	// run of m to them.
 	type times struct{ wall, cpu time.Duration }
 	runs := map[int]times{}
+	cuts := map[int]bool{}
 	metered := func(m mutant) func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+		idleAt := time.Duration(m.idleCutMs) * time.Millisecond
 		return func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
 			start := time.Now()
-			o, used := runBinUsed(dir, limit, cpu, env, bin, args...)
+			o, used := runBinIdle(dir, limit, idleAt, cpu, cpuTime, env, bin, args...)
 			wall := time.Since(start)
 			mu.Lock()
 			defer mu.Unlock()
 			sum := runs[m.N]
 			runs[m.N] = times{sum.wall + wall, sum.cpu + used}
+			cuts[m.N] = o.idleCut // a cut ends m's runs, so the last tells
 			return o
 		}
 	}
@@ -647,6 +720,13 @@ func realRunner(root string) runner {
 	// run. The helper holds the file open until it ends.
 	verdicts, _ := os.Create(filepath.Join(root, ".todd-passone", "verdicts.jsonl"))
 	return runner{
+		idleCut: func(n int) bool {
+			mu.Lock()
+			defer mu.Unlock()
+			cut := cuts[n]
+			delete(cuts, n)
+			return cut
+		},
 		verdict: func(v string, e entry) {
 			b, _ := json.Marshal(struct {
 				Verdict string `json:"verdict"`
