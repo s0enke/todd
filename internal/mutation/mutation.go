@@ -29,7 +29,9 @@ import (
 // files set), only of the functions funcs unless nil; no test runs (#223).
 func List(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
 	ls := listing{l}
-	set, problem := setOf(vcs, l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, files, funcs)
+	set, problem := setOf(vcs, l, func([]string) lang.Language {
+		return ls
+	}, c, l.ParseMutation, root, pkg, files, funcs)
 	return slices.Collect(maps.Keys(set)), problem
 }
 
@@ -502,7 +504,7 @@ func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.La
 }
 
 // setOf is setByWrapper of a run that asked no port.
-func setOf(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, _ func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+func setOf(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	slices.Sort(funcs) // the same call, the same command (#347)
 	set, _, problem := setByWrapper(vcs, l, mutatorFor, "", c, parse, root, pkg, files, funcs)
 	return set, problem
@@ -1082,7 +1084,9 @@ func PassOneBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s 
 			return SetBy(vcs, l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
 		}
 		ls := s.listing(l)
-		return setOf(vcs, l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, mutated, names)
+		return setOf(vcs, l, func([]string) lang.Language {
+			return ls
+		}, c, l.ParseMutation, root, pkg, mutated, names)
 	})
 }
 
