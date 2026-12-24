@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -16,9 +15,6 @@ type State struct {
 	Cause  string               // why the result is amber
 	Units  map[lang.UnitID]bool // whether each unit (package, test) passed; one not run is absent
 	Dirty  map[lang.UnitID]bool // the units of the dirty tests' run (Q59): a test edit's red step, not a break (#755)
-	// Cut: the units that their own limit stopped under coverage, each with
-	// that limit (#1458).
-	Cut map[lang.UnitID]time.Duration
 	// TestsAtLastGreen: every test file is the last green's (#643).
 	TestsAtLastGreen bool
 	// ProdAtLastGreen: every production file is the last green's, so a test
@@ -120,7 +116,7 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		case after.Result == lang.Green:
 			return final(Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass"+changedHint(after)))
 		case noRed(after.Cause):
-			return final(Denied("amber/"+after.Cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion"+cutHint(after)))
+			return final(Denied("amber/"+after.Cause, "after this edit the tests broke without an assertion failure and no test can say red: keep a test able to fail on an assertion"))
 		}
 		return final(Allowed("amber", after))
 	}
@@ -131,7 +127,7 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(v)
 	}
 	if after.Result != lang.Green {
-		return final(Denied("refactor-breaks-tests", "after this edit "+failedNames(after)+": a refactor must keep them passing"+removalHint(after)+cutHint(after)))
+		return final(Denied("refactor-breaks-tests", "after this edit "+failedNames(after)+": a refactor must keep them passing"+removalHint(after)))
 	}
 	return Outcome{Next: RefactorCheck}
 }
@@ -274,28 +270,6 @@ func failedNames(s State) string {
 	return list + " fail" + cause
 }
 
-// cutHint names, on a run that timed out, the failed units their own limits
-// stopped (#1458), and the way out for one that hangs and one that only got
-// slower: a cut raises its time in the map, so the next limit is longer. ""
-// with none.
-func cutHint(s State) string {
-	var cut []string
-	for u, limit := range s.Cut {
-		if !s.Units[u] {
-			cut = append(cut, u[0]+" "+u[1]+" ("+limit.String()+")")
-		}
-	}
-	if len(cut) == 0 || s.Cause != "timeout" {
-		return ""
-	}
-	slices.Sort(cut)
-	list := strings.Join(cut[:min(len(cut), MaxListed)], ", ")
-	if len(cut) > MaxListed {
-		list += " and " + strconv.Itoa(len(cut)-MaxListed) + " more"
-	}
-	return "; stopped at the limit, twice the time in the coverage map plus 10 s: " + list + ": a test that hangs needs a fix, for one that only got slower try the edit again, its limit is longer then"
-}
-
 // breaksPassing compares unit by unit on a tree that isn't green (Q67): a
 // unit that failed after the edit and passed before it denies; with none
 // such, one with no result before asks for RunBeforeFailed (#418); ok is
@@ -330,7 +304,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 		unbuilt = slices.Compact(unbuilt)
 		return final(Denied("breaks-build", "this edit stops the tests of "+strings.Join(unbuilt, ", ")+" from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
 	}
-	return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour"+cutHint(after))), true
+	return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour")), true
 }
 
 // testEdit: the result after the edit first, the one before only for green.
@@ -355,7 +329,7 @@ func testEdit(before, after State) Outcome {
 		return final(Allowed("red", after))
 	case lang.Amber:
 		if noRed(after.Cause) {
-			return final(Denied("amber/"+after.Cause, "after this test edit no test can say red: keep a test able to fail on an assertion"+cutHint(after)))
+			return final(Denied("amber/"+after.Cause, "after this test edit no test can say red: keep a test able to fail on an assertion"))
 		}
 		return final(Allowed("amber", after)) // broken code: a test may call code that does not exist yet (ADR 0009)
 	}

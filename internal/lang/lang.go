@@ -65,10 +65,6 @@ type Unit struct {
 	Limit         time.Duration `json:"-"` // asked for in Units: its own test timeout; zero: the run's (#1458)
 }
 
-// Cut says whether u's own limit stopped it: it failed and ran as long as
-// the limit (#1458).
-func (u Unit) Cut() bool { return u.Failed && u.Limit != 0 && u.Elapsed >= u.Limit }
-
 // UnitID is a unit's identity: its package and test (#1230).
 type UnitID [2]string
 

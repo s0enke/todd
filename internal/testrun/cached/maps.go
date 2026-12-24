@@ -90,7 +90,7 @@ func setPassingTimes(units []lang.Unit, kept lang.CoverageMap) {
 		if u.Failed {
 			k := was[lang.UnitID{u.Package, u.Test}]
 			units[i].Elapsed, units[i].CPU = k.Elapsed, k.CPU
-			if u.Cut() {
+			if u.Limit != 0 && u.Elapsed >= u.Limit {
 				units[i].Elapsed = u.Limit
 			}
 		}
