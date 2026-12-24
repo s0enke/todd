@@ -41,6 +41,13 @@ func (Toy) NonTests(src []byte) (string, error) {
 // the test_ functions. A function's layout is the line of each of its code
 // lines relative to its first (#1648). A function with no "}" does not parse.
 func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, err error) {
+	funcs, skeleton, nonTests, _, err = parseTwice(src)
+	return funcs, skeleton, nonTests, err
+}
+
+// parseTwice is parse that also says whether src declares a test twice
+// (#1582): funcs holds the last function of a name, as bash runs it.
+func parseTwice(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, twice bool, err error) {
 	funcs = map[string]lang.Func{}
 	var name, body, layout string
 	var from, n int
@@ -57,6 +64,9 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 			body += line
 			layout += " " + strconv.Itoa(n-from)
 			if line == "}\n" {
+				if _, ok := funcs[name]; ok && isTest(name) {
+					twice = true
+				}
 				funcs[name] = lang.Func{Body: body, Layout: layout, From: from, To: n}
 				if !isTest(name) {
 					nonTests += body
@@ -78,7 +88,7 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 	if name != "" {
 		err = errors.New("toy: " + name + " has no closing }")
 	}
-	return funcs, skeleton, nonTests, err
+	return funcs, skeleton, nonTests, twice, err
 }
 
 // comment: a line inside a function whose first non-blank character is
