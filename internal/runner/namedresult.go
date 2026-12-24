@@ -12,7 +12,7 @@ import (
 // NamedResult runs the tests of names in a shadow copy of root with files set,
 // through the per-tree store (Q88, #1040): the next run of the same tree takes
 // each name's stored result and runs only the names without one. A green or red
-// run stores each name's result; an amber run (a timeout) stores nothing. A run
+// run stores each name's result; an amber run (a timeout) stores none. A run
 // that cannot start, or a shadow that cannot be made, is a problem.
 func NamedResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause, problem string) {
 	r, cause, _, problem = NamedUnits(vcs, l, c, root, files, names)

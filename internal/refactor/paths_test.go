@@ -1,17 +1,11 @@
 package refactor
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // packageTests names the tests of the package's test files: a dir named
@@ -28,27 +22,5 @@ func TestPackageTests(t *testing.T) {
 	}
 	if _, problem := packageTests(toy.Toy{}, root, "missing"); problem == "" {
 		t.Error("a missing package: want a problem")
-	}
-}
-
-// namedResult's run is a shadow copy's: none, no run, a problem. A run
-// cut off at the limit is amber "timeout".
-func TestNamedResult(t *testing.T) {
-	t.Parallel()
-	log := filepath.Join(t.TempDir(), "runs")
-	if _, _, problem := namedResult(git.Adapter{}, toyScripted{named: toyGreen, log: log}, runner.LoadConfig(), filepath.Join(t.TempDir(), "missing"), []string{"test_add"}); problem == "" {
-		t.Error("no shadow copy: want a problem")
-	}
-	if _, err := os.Stat(log); err == nil {
-		t.Error("no shadow copy: want no run")
-	}
-	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
-	c := runner.LoadConfig()
-	c.TestTimeout, c.Until = 100*time.Millisecond, time.Now().Add(time.Second) // the deadline cuts the watchdog's grace
-
-	r, cause, problem := namedResult(git.Adapter{}, toyScripted{namedHangs: true, log: log}, c, root, []string{"test_add"})
-
-	if r != lang.Amber || cause != "timeout" || problem != "" {
-		t.Errorf("got %v %q, problem %q; want amber timeout", r, cause, problem)
 	}
 }

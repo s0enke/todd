@@ -344,7 +344,8 @@ func UnitsRunBy(vcs vcs.VCS, l lang.Language, c Config, root string, files map[s
 // with files set, with whether each unit passed: every units run of a tree
 // goes through it (#593). It takes each named unit's stored result for the
 // tree (Q88, #594) and runs only the rest; it stores each result its run
-// reports. A rest that gives zero tests is gone: the stored results decide.
+// reports of a whole test (ofWhole). A rest that gives zero tests is gone: the
+// stored results decide.
 func UnitsIn(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
 	if c.Outcomes != nil && c.Outcomes.Root != root {
 		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)

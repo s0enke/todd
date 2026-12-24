@@ -521,9 +521,3 @@ func packageTests(l lang.Language, root, dir string) ([]string, string) {
 	}
 	return names, ""
 }
-
-// namedResult runs only the tests of these names in a shadow copy of root,
-// through the per-tree store (Q88, #1040).
-func namedResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, names []string) (r lang.Result, cause, problem string) {
-	return runner.NamedResult(vcs, l, c, root, nil, names)
-}
