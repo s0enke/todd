@@ -223,9 +223,6 @@ func settle(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	if len(failed) == 0 {
 		return lang.Green, "", results, ""
 	}
-	// Their run stops by their times in the map (#1458), at the latest at the
-	// test timeout: it never makes the check wait longer than before.
-	c.UnitTimeout = min(runner.UnitsLimit(c, failed).UnitTimeout, c.TestTimeout)
 	var rerun map[lang.UnitID]bool
 	r, cause, rerun, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, failed)
 	maps.Copy(results, rerun) // the plain result is a unit's truth (#118)
