@@ -93,6 +93,33 @@ func setPassingTimes(units []lang.Unit, kept lang.CoverageMap) {
 	}
 }
 
+// setKeptTimes gives each of units its time in kept, from which its limit
+// comes (#1458): a test with data sets the sum of theirs, none if one has
+// none. A unit kept lacks keeps its own. A package listed whole gets none:
+// the run gives its tests no limit of their own.
+func setKeptTimes(units []lang.Unit, kept lang.CoverageMap) {
+	for i, u := range units {
+		if u.Test == "" {
+			continue
+		}
+		var times []time.Duration
+		for _, k := range kept.Units {
+			if covcache.Covers(u, k) {
+				times = append(times, k.Elapsed)
+			}
+		}
+		if len(times) == 0 {
+			continue
+		}
+		units[i].Elapsed = 0
+		if !slices.Contains(times, 0) {
+			for _, t := range times {
+				units[i].Elapsed += t
+			}
+		}
+	}
+}
+
 func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	start := time.Now()
 	s, problem := m.Scan(q)
@@ -139,6 +166,7 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	if all {
 		only, kind = nil, "full"
 	}
+	setKeptTimes(only, kept.Map)
 	a := m.Inner.Units(q.Root, q.Files, only)
 	if a.Problem != "" {
 		m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
