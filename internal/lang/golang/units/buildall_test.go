@@ -22,8 +22,10 @@ func TestBuildAllBuildsEachPackageAsCodeAlone(t *testing.T) {
 		"go.mod":      "module example.com/m\n\ngo 1.24\n",
 		"a/a.go":      "package a\n\nfunc A() int { return 1 }\n",
 		"a/a_test.go": "package a\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/b\"\n)\n\nfunc TestA(t *testing.T) {\n\tif sum(b.B()) != 3 {\n\t\tt.Fatal()\n\t}\n}\n\nfunc sum(n int) int { return n + A() }\n",
-		// Stays a test file, in the package of the code beside it.
-		"a/example_test.go": "package a_test\n\nfunc ExampleA() {\n\tprintln(0)\n\t// Output:\n}\n",
+		// Stays a test file, in the package of the code beside it: zero is
+		// there as code.
+		"a/example_test.go": "package a_test\n\nfunc ExampleA() {\n\tprintln(zero())\n\t// Output:\n}\n",
+		"a/zero_test.go":    "package a_test\n\nfunc zero() int { return 0 }\n",
 		"b/b.go":            "package b\n\nfunc B() int { return 2 }\n",
 		"b/b_test.go":       "package b_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/a\"\n)\n\nfunc TestB(t *testing.T) {\n\tif a.A() != 1 {\n\t\tt.Fatal()\n\t}\n}\n",
 		// No test: as code, go test -c writes no binary.
@@ -34,7 +36,7 @@ func TestBuildAllBuildsEachPackageAsCodeAlone(t *testing.T) {
 	before := tree(t, root)
 	tmp := t.TempDir()
 	pkgs := []testPackage{
-		{path: "example.com/m/a", dir: filepath.Join(root, "a"), tests: []string{"a_test.go", "example_test.go"}, binary: filepath.Join(tmp, "a.test")},
+		{path: "example.com/m/a", dir: filepath.Join(root, "a"), tests: []string{"a_test.go", "example_test.go", "zero_test.go"}, binary: filepath.Join(tmp, "a.test")},
 		{path: "example.com/m/b", dir: filepath.Join(root, "b"), tests: []string{"b_test.go"}, binary: filepath.Join(tmp, "b.test")},
 		{path: "example.com/m/c", dir: filepath.Join(root, "c"), tests: []string{"c_test.go"}, binary: filepath.Join(tmp, "c.test")},
 	}
@@ -47,8 +49,11 @@ func TestBuildAllBuildsEachPackageAsCodeAlone(t *testing.T) {
 		t.Errorf("tree %q, want %q as before", after, before)
 	}
 	dirs := map[string]string{"example.com/m/a": "a", "example.com/m/b": "b"}
-	for i, want := range []struct{ test, file string }{{"TestA", "a/a_test.go"}, {"TestB", "b/b_test.go"}} {
-		u := &unit{Package: pkgs[i].path, Test: want.test, dir: pkgs[i].dir, binary: pkgs[i].binary}
+	for _, want := range []struct {
+		pkg        testPackage
+		test, file string
+	}{{pkgs[0], "TestA", "a/a_test.go"}, {pkgs[0], "ExampleA", "a/zero_test.go"}, {pkgs[1], "TestB", "b/b_test.go"}} {
+		u := &unit{Package: want.pkg.path, Test: want.test, dir: want.pkg.dir, binary: want.pkg.binary}
 		if err := ran(u, filepath.Join(tmp, want.test), "1m", dirs); err != nil {
 			t.Fatal(err)
 		}
