@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -16,8 +15,8 @@ import (
 
 // A test that fails in the coverage run and passes plainly (#118) does not
 // stop a whole-package mutant run (#1789): a plain run of the failed tests
-// decides. The CPU time of its failed run makes no limit, so the helper's
-// run gets none. A plain run that todd cannot do is the problem.
+// decides. The CPU time of its failed run makes no limit, so the run goes
+// through the wrapper (#1791). A plain run that todd cannot do is the problem.
 func TestSetByAskingSettlesAFailedResultPlainly(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      toolRoot["calc.toy"],
@@ -30,14 +29,12 @@ func TestSetByAskingSettlesAFailedResultPlainly(t *testing.T) {
 		cpu     []time.Duration // of each helper run
 		set     []string
 	}{
-		{"passes plainly", time.Time{}, "", []time.Duration{0}, []string{"e1"}},
+		{"passes plainly", time.Time{}, "", nil, []string{"w1"}},
 		{"no time for the plain run", time.Now().Add(-time.Second), "the check is past TODD_DEADLINE (1m0s)", nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, filepath.Join(dir, "argvs")}, filepath.Join(dir, "log"), "echo 7 > pre"}
 			var runs []lang.PassOneRun
-			l := askingPassOne{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, &runs}
+			l := newFallingBack(t.TempDir(), &runs)
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Deadline: time.Minute}
 			c.Until = tc.until
 			units := []lang.Unit{{Package: ".", Test: "test_add", CPU: time.Second, Failed: true}}
