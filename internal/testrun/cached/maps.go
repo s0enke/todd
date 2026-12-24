@@ -77,6 +77,22 @@ func withTaken(ran []lang.Unit, m lang.CoverageMap, taken map[lang.UnitID]bool) 
 	return ran
 }
 
+// setPassingTimes gives each failed one of units the times of a passing run
+// (#1458): kept's, zero if kept has none, since a failure may come early or
+// at the unit's limit.
+func setPassingTimes(units []lang.Unit, kept lang.CoverageMap) {
+	was := map[lang.UnitID]lang.Unit{}
+	for _, u := range kept.Units {
+		was[lang.UnitID{u.Package, u.Test}] = u
+	}
+	for i, u := range units {
+		if u.Failed {
+			k := was[lang.UnitID{u.Package, u.Test}]
+			units[i].Elapsed, units[i].CPU = k.Elapsed, k.CPU
+		}
+	}
+}
+
 func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	start := time.Now()
 	s, problem := m.Scan(q)
@@ -128,6 +144,8 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 		m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
 		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem}
 	}
+	setPassingTimes(a.Map.Units, kept.Map)
+	setPassingTimes(a.Ran, kept.Map)
 	if only != nil {
 		var whole []string // packages re-run whole
 		for _, u := range only {
