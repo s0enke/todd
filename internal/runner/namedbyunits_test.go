@@ -119,6 +119,45 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 	}
 }
 
+// A rest that matches nothing runs once if a run by name stored every taken
+// name: a second run would ask for the same rest again (#1077).
+func TestNamedByUnitsRunsAnEmptyRestOnce(t *testing.T) {
+	of := map[string][]lang.UnitID{"a": {{"p", "a"}}, "fail_b": {{"p", "fail_b"}}, "c": {{"p", "c"}}}
+	stored := []lang.Unit{{Package: "p", Test: "a"}, {Package: "p", Test: "fail_b"}, {Package: "p", Test: "c"}}
+	for _, tc := range []struct {
+		name   string
+		dirty  []string // the run by name before
+		names  []string
+		asked  []string // by NamedByUnits
+		result lang.Result
+	}{
+		{"stored by name", []string{"a"}, []string{"a", "none_x"}, []string{"named none_x"}, lang.Green},
+		{"a failure stored by name", []string{"fail_b"}, []string{"fail_b", "none_x"}, []string{"named none_x"}, lang.Red},
+		{"the last one only by unit", []string{"a"}, []string{"a", "c", "none_x"}, []string{"named none_x", "named c none_x"}, lang.Green},
+		{"the first one only by unit", []string{"a"}, []string{"c", "a", "none_x"}, []string{"named none_x", "named c none_x"}, lang.Green},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TODD_EXEC", "") // the tests run on the host
+			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
+			k := askedPackages{askedNames{asked: filepath.Join(t.TempDir(), "asked")}}
+			c := LoadConfig()
+			c.Cache = t.TempDir()
+			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
+			Dirty(git.Adapter{}, k, c, nil, root, tc.dirty)
+			UnitsRunBy(git.Adapter{}, k, c, root, nil, stored)
+			before := askedLines(t, k.asked)
+			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
+
+			r, cause, problem := NamedByUnits(git.Adapter{}, k, c, root, nil, tc.names, func() map[string][]lang.UnitID { return of })
+
+			asked := askedLines(t, k.asked)[len(before):]
+			if problem != "" || cause != "" || r != tc.result || !slices.Equal(asked, tc.asked) {
+				t.Errorf("asked %q, got %v %q (problem %q); want %q, %v", asked, r, cause, problem, tc.asked, tc.result)
+			}
+		})
+	}
+}
+
 // A run by name that cannot start is a problem (#1077).
 func TestNamedByUnitsProblem(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "gone")

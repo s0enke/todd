@@ -27,7 +27,9 @@ func NamedResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string, of func() map[string][]lang.UnitID) (r lang.Result, cause, problem string) {
 	known := map[lang.UnitID]bool{}
 	rest := names
-	if _, built := c.Outcomes.Start(vcs, c).Get(files, buildsCommand); built {
+	onlyByUnit := false // a taken name has no result of a run by name
+	store := c.Outcomes.Start(vcs, c)
+	if _, built := store.Get(files, buildsCommand); built {
 		unitsOf := of()
 		rest = slices.DeleteFunc(slices.Clone(names), func(n string) bool {
 			var units []lang.Unit
@@ -39,6 +41,9 @@ func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map
 				return false
 			}
 			maps.Copy(known, stored)
+			if _, byName := store.Get(files, namedCommand(n)); !byName {
+				onlyByUnit = true
+			}
 			return true
 		})
 	}
@@ -51,6 +56,9 @@ func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map
 	}
 	r, cause, problem = NamedResult(vcs, l, c, root, files, rest)
 	if cause == "zero-tests" { // no match, or a package that failed before its tests: only a run with a test tells
+		if !onlyByUnit { // each taken name had such a run: another would ask for the same rest
+			return settled(known), "", ""
+		}
 		return NamedResult(vcs, l, c, root, files, names)
 	}
 	if r == lang.Green { // it comes with no problem

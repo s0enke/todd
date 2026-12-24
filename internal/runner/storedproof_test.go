@@ -12,8 +12,9 @@ import (
 	"github.com/s0enke/todd/internal/outcomes"
 )
 
-// A run asked only for a data set of a test proves nothing of the test
-// itself; every other result it reports is whole (#1077).
+// A run asked for a data set of a test proves nothing of the test itself,
+// also if it was asked for the test or its package too; every other result it
+// reports is whole (#1077).
 func TestOfWhole(t *testing.T) {
 	results := map[lang.UnitID]bool{{"p", "a"}: true, {"p", "a/x"}: true, {"p", "b"}: true}
 	for _, tc := range []struct {
