@@ -48,27 +48,6 @@ func TestRunRunsTheListedTestsOnly(t *testing.T) {
 	}
 }
 
-// A package whose test files hold no test has no test file left as code, and
-// go test -c then writes no binary: build builds the files as they are.
-func TestBuildWritesABinaryWithoutTests(t *testing.T) {
-	dir := t.TempDir()
-	writeFiles(t, dir, map[string]string{
-		"go.mod":         "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":        "package calc\n",
-		"helper_test.go": "package calc\n\nfunc twice(n int) int { return 2 * n }\n",
-	})
-	t.Chdir(dir)
-	binary := filepath.Join(t.TempDir(), "calc.test")
-
-	if err := build(dir, []string{"helper_test.go"}, binary, "example.com/calc"); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, err := os.Stat(binary); err != nil {
-		t.Errorf("build gave no error and no binary: %v", err)
-	}
-}
-
 // A unit gives its slot back: more units than slots all run. These fail at
 // once, since their folder for counters is below a file.
 func TestRunAllRunsMoreUnitsThanSlots(t *testing.T) {
@@ -109,34 +88,6 @@ func TestBlocksSkipsALineWithoutAColon(t *testing.T) {
 
 	if want := []block{{File: "a/a.go", From: 1, To: 3}}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("blocks = %v, %v; want %v", got, err, want)
-	}
-}
-
-// restore writes a moved test file back with mode 0o644, the mode of the
-// file here. It does not keep another mode: go ignores it.
-func TestAsCodeDirRestoresTheMode(t *testing.T) {
-	dir := t.TempDir()
-	writeFiles(t, dir, map[string]string{"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n"})
-	name := filepath.Join(dir, "calc_test.go")
-	before, err := os.Stat(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	restore, err := asCodeDir(dir, []string{"calc_test.go"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := restore(); err != nil {
-		t.Fatal(err)
-	}
-
-	after, err := os.Stat(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after.Mode() != before.Mode() {
-		t.Errorf("mode %v, want %v as before", after.Mode(), before.Mode())
 	}
 }
 

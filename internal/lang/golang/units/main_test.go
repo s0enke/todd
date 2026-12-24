@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,81 +50,6 @@ func TestAsCode(t *testing.T) {
 	if _, _, _, err := asCode([]byte("package")); err == nil {
 		t.Error("a file that does not parse: want an error")
 	}
-}
-
-// A package's test files go in place as code, with their wrappers, and
-// restore puts every file back as it was.
-func TestAsCodeDir(t *testing.T) {
-	dir := t.TempDir()
-	files := map[string]string{
-		"calc.go":        "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
-		"calc_test.go":   "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {}\n",
-		"tagged_test.go": "//go:build php\n\npackage calc_test\n\nimport \"testing\"\n\nfunc TestPHP(t *testing.T) {}\n",
-		"helper_test.go": "package calc\n\nfunc twice(n int) int { return 2 * n }\n", // no tests: its helper needs coverage too
-	}
-	for name, src := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	restore, err := asCodeDir(dir, []string{"calc_test.go", "helper_test.go", "tagged_test.go"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := read(t, dir)
-	want := map[string]string{
-		"calc.go":             files["calc.go"],
-		"calc_test_todd.go":   "package calc\n\nimport \"testing\"\n\nfunc covTestAdd(t *testing.T) {}\n",
-		"helper_test_todd.go": files["helper_test.go"],
-		"tagged_test.go":      "//go:build php\n\npackage calc\n\nimport \"testing\"\n\nfunc TestPHP(t *testing.T) {}\n",
-		"zz_todd_test.go":     "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { covTestAdd(t) }\n",
-	}
-	if !maps.Equal(got, want) {
-		t.Errorf("as code: %q, want %q", got, want)
-	}
-
-	if err := restore(); err != nil {
-		t.Fatal(err)
-	}
-	if got := read(t, dir); !maps.Equal(got, files) {
-		t.Errorf("restored: %q, want %q", got, files)
-	}
-
-	// Only kept files: no wrappers, so no wrapper file (its import would be
-	// unused).
-	if _, err := asCodeDir(dir, []string{"tagged_test.go"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := read(t, dir)["zz_todd_test.go"]; ok {
-		t.Error("a wrapper file without wrappers")
-	}
-
-	broken := t.TempDir()
-	if err := os.WriteFile(filepath.Join(broken, "x_test.go"), []byte("package"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := asCodeDir(broken, []string{"x_test.go"}); err == nil {
-		t.Error("a test file that does not parse: want an error")
-	}
-}
-
-// read is every file in dir by name.
-func read(t *testing.T, dir string) map[string]string {
-	t.Helper()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]string{}
-	for _, e := range entries {
-		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		out[e.Name()] = string(b)
-	}
-	return out
 }
 
 // A file that must stay a test file keeps its tests; only its package
