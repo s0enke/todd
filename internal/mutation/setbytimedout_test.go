@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -68,7 +67,7 @@ func TestSetByRerunsTimedOutAlone(t *testing.T) {
 	l := deferringPassOne{preparingPassOne{preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}, nil}, &runs}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 
-	set, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	set, problem := setByAnswering(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 	if problem != "" {
 		t.Fatal(problem)
 	}

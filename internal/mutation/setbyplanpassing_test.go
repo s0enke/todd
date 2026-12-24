@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -30,7 +29,7 @@ func TestSetByPlansOnlyPassingTests(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 	s := NewSelection(tr, c, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}}})
 
-	if _, problem := SetBy(git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := setByAnswering(l, s, c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 

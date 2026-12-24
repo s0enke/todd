@@ -33,7 +33,7 @@ func plannedKeyed(t *testing.T, suffix, stored string) (map[lang.Mutant]bool, st
 		argv, _ := s.run(".", []string{"add"}).Mutation(".", []string{"add"})
 		return append(argv, "pass-one helper "+l.PassOneFingerprint()+suffix)
 	}, []byte(stored))
-	return SetBy(git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, []string{"add"})
+	return setByAnswering(l, s, c, parseStatus("e"), root, ".", nil, []string{"add"})
 }
 
 // TestSetPassOnePlannedKeyIsApart through SetBy (#1362): a report stored

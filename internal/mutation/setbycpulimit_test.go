@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -28,7 +27,7 @@ func TestSetBySendsTheChoicesCPULimit(t *testing.T) {
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 
-	if _, problem := SetBy(git.Adapter{}, l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := setByAnswering(l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 
