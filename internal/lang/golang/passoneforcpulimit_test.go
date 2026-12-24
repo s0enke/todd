@@ -10,8 +10,7 @@ import (
 )
 
 // A mutant that carries its own CPU limit (#1439) is planned at it; one
-// without is planned at the run's, and with neither at none, so the helper
-// measures one.
+// without is planned at the run's, and with neither at none.
 func TestPassOneForCPULimit(t *testing.T) {
 	m1 := lang.Mutant{File: "calc/calc.go", Line: 3, Mutator: "arithmetic/base", Diff: "d1", ID: "m1"}
 	m2 := lang.Mutant{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"}

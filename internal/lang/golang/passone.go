@@ -159,9 +159,8 @@ type passOne struct {
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
 // run.Listing, each mutant's mutated file from run.Mutated, which core applies
 // (#1137), and run.Checked set when todd ran the tests run names unmutated and
-// they passed: in the coverage run (#1790), the preamble's run of the package
-// (#1090), or caughtIn's timing run of the mutants' units (#1205). Each mutant
-// runs against
+// they passed: in the coverage run (#1790), or in caughtIn's timing run of the
+// mutants' units (#1205). Each mutant runs against
 // run.Tests (nil: all the package's tests), stopped after run.Limit, the limit
 // core sends (#1102, #497, #1135). A run that carries run.Mutants, with
 // run.Listing left nil, lists those mutants in the order given, each planned
@@ -217,8 +216,6 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		VetMs                   int64          `json:"vetMs"`
 		VetFindings             map[string]int `json:"vetFindings"`
 		CPULimited              int            `json:"cpuLimited"`
-		CPUBaselines            int            `json:"cpuBaselines"`
-		CPUBaselineMs           int64          `json:"cpuBaselineMs"`
 		TimedOut                []entry        `json:"timedOut"`
 		OwnBuildMutants         []struct {
 			Entry entry  `json:"entry"`
@@ -240,8 +237,8 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 		TypeCheckRemoved: r.TypeCheckRemoved, TypeCheckRemovedMutants: removed, TypeCheckMs: r.TypeCheckMs,
 		TypeCheckProblem: r.TypeCheckProblem, OwnBuildMutants: own, WholeFallbackOutput: r.WholeFallbackOutput,
 		VetViews: r.VetViews, VetMs: r.VetMs, VetFindings: r.VetFindings,
-		CPULimited: r.CPULimited, CPUBaselines: r.CPUBaselines, CPUBaselineMs: r.CPUBaselineMs,
-		TimedOut: mutants(r.TimedOut),
+		CPULimited: r.CPULimited,
+		TimedOut:   mutants(r.TimedOut),
 	}
 }
 
@@ -263,12 +260,11 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		procs = 1 // a rerun alone: nothing beside it (Q77, #1427)
 	}
 	cfg, _ := json.Marshal(struct {
-		Pkg      string
-		Workers  int
-		Checked  bool
-		CPULimit bool   // each mutant run limited on CPU time (#1047)
-		Reruns   string // what becomes of a wall timeout (#1427)
-	}{pkg, procs, p.checked, true, p.reruns})
+		Pkg     string
+		Workers int
+		Checked bool
+		Reruns  string // what becomes of a wall timeout (#1427)
+	}{pkg, procs, p.checked, p.reruns})
 	tests := p.testsOf
 	if tests == nil {
 		for range p.mutants {
