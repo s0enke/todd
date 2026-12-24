@@ -53,7 +53,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 		var changes []corpus.Change
 		for i, step := range catalogue[id].Steps {
 			before := slices.Clone(changes)
-			if step.Expect == "allow" {
+			if step.Lands() {
 				for ch := &fx.Steps[i]; ch != nil; ch = ch.More { // a bash step's files, one call (#1545)
 					changes = append(changes, *ch)
 				}

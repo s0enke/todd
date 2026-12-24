@@ -45,7 +45,7 @@ func TestOverImplementedSurvivorsBySetBy(t *testing.T) {
 				if denied && survivorsByOnChangedLines(t, golang.Go{}, root, file, content) == 0 {
 					t.Errorf("step %d: no mutant survives on a changed line, want at least one", i+1)
 				}
-				if step.Expect == "allow" {
+				if step.Lands() {
 					fixture.WriteFile(t, filepath.Join(root, file), content)
 				}
 			}
