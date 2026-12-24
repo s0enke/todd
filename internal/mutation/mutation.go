@@ -472,7 +472,7 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 	p, parted := l.(lang.Partitioner)
 	mutator := mutatorFor(funcs)
 	if _, listed := mutator.(listing); listed {
-		parted = false
+		parted, shards = false, [][]string{funcs} // one run: it runs no test
 	}
 	if parted {
 		shards = slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
@@ -1077,9 +1077,17 @@ func (s Selection) choosesNone(pkg string, funcs []string) bool {
 // listing when it lists them (diff mode, #1102), else l's whole package.
 func (s Selection) listing(l lang.Language) lang.Language {
 	if lm, ok := s.l.(listingMutator); ok {
-		return lm.Listing()
+		return listing{ownList{lm.Listing()}}
 	}
 	return listing{l}
+}
+
+// ownList is a language adapter whose mutation run already lists the
+// mutants, so a listing of it is known as one (#1791).
+type ownList struct{ lang.Language }
+
+func (l ownList) MutantList(dir string, funcs []string) ([]string, string) {
+	return l.Mutation(dir, funcs)
 }
 
 // passOneIn is PassOneBy with set's mutants of each package's functions
