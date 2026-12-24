@@ -60,7 +60,7 @@ func TestCaughtInPassOneCut(t *testing.T) {
 		c.KillGrace = time.Millisecond
 		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-		got, problem := Caught(git.Adapter{}, cutPassOne{newCaughtPassOne(tc.script)}, c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
+		got, problem := caughtWithCPU(git.Adapter{}, cutPassOne{newCaughtPassOne(tc.script)}, c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
 
 		if problem != "" || !slices.Equal(got, tc.want) {
 			t.Errorf("%s: caught %v, problem %q; want %v", tc.script, got, problem, tc.want)

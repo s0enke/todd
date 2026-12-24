@@ -86,7 +86,7 @@ func TestCaughtInPassOneSpansTestPackages(t *testing.T) {
 		m := caughtInMutant("m1")
 		want := map[string][]string{".": {tc.tests[0]}, "other": {tc.tests[1]}}
 
-		got, problem := Caught(git.Adapter{}, l, c, map[string]string{".": ".", "other": "other"}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+		got, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": ".", "other": "other"}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 			return []lang.Unit{{Package: ".", Test: tc.tests[0]}, {Package: "other", Test: tc.tests[1]}}
 		})
 

@@ -5,20 +5,19 @@ import "time"
 // PassOneRun is what todd decides for a pass-one run of a package through the
 // embedded helper (#1090, #1118): the mutants its Listing lists, and Checked
 // set when todd ran the tests this run names unmutated and they passed: in
-// the coverage run, as the test run port's answer says (#1790), the
-// preamble's run of the package (#1090), or caughtIn's timing run of the
-// mutants' units (#1205). The helper takes that as its baseline. Each mutant
-// runs against Tests (nil: all the package's tests), stopped after Limit,
-// which core always sets: Q84's limit for the answer's times or the
-// preamble's timed run, or a selection's (#1102, #497, #1135).
+// the coverage run, as the test run port's answer says (#1790), or in
+// caughtIn's timing run of the mutants' units (#1205). The helper takes that
+// as its baseline. Each mutant runs against Tests (nil: all the package's
+// tests), stopped after Limit, which core always sets: Q84's limit for the
+// answer's times, or a selection's (#1102, #497, #1135).
 // Mutants, set with Listing left nil, are the run's mutants, each against its
 // own tests at Limit (#1148): mutant i's verdict is entry i's. Mutated is each
 // mutant's file with its diff applied, by mutant ID: core applies the diffs
 // (#1137), the adapter writes them as overlays.
 //
 // CPULimit is the CPU time a mutant's run may burn, from its tests' CPU
-// times in the coverage map (#1439); zero: none from todd, so the helper
-// measures one.
+// times in the coverage map (#1439). Core gives one for each run (#1791):
+// the helper measures none.
 type PassOneRun struct {
 	Listing  []byte
 	Checked  bool
@@ -60,12 +59,9 @@ type PassOneMutant struct {
 // vet runs: the views' and, when the one build failed, the failed build's
 // (#1276, #1272). VetFindings counts those runs' findings by analyzer.
 // CPULimited is how many mutants their CPU limit ended, detected with no
-// rerun; CPUBaselines how many measuring runs set that limit, and
-// CPUBaselineMs their wall time (#1047).
+// rerun (#1047).
 type PassOneStats struct {
 	CPULimited              int
-	CPUBaselines            int
-	CPUBaselineMs           int64
 	VetViews                int
 	VetMs                   int64
 	VetFindings             map[string]int

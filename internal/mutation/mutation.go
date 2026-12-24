@@ -29,7 +29,9 @@ import (
 // files set), only of the functions funcs unless nil; no test runs (#223).
 func List(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, pkg string, funcs []string) ([]lang.Mutant, string) {
 	ls := listing{l}
-	set, problem := setOf(vcs, l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, files, funcs)
+	set, problem := setOf(vcs, l, func([]string) lang.Language {
+		return ls
+	}, c, l.ParseMutation, root, pkg, files, funcs)
 	return slices.Collect(maps.Keys(set)), problem
 }
 
@@ -132,7 +134,9 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // passOneCaught decides through pass one each mutant that has units,
 // whatever package its file is in (#1148): one helper run per test package,
 // each mutant against its own tests of that package at c's limit, and at
-// the CPU limit of the map's CPU times of its units (#1439). A mutant whose
+// the CPU limit of the map's CPU times of its units (#1439). A package with
+// a unit that has no CPU time gets no helper run: its mutants go to their own
+// runs, as after a failed one (#1791). A mutant whose
 // units span test packages joins the run of each (#1739). A mutant one
 // report names as killed is caught and done; one that every report of its
 // runs names as survived is not caught, and done. A run that fails, or a
@@ -171,7 +175,8 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
 		oc = c.Outcomes.Start(vcs, c)
 	}
-	for dir, is := range groups {
+	for _, dir := range slices.Sorted(maps.Keys(groups)) {
+		is := groups[dir]
 		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: true, Mutated: map[string]string{}}
 		var timed []lang.Unit
 		seen := map[lang.UnitID]bool{}
@@ -194,6 +199,10 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			run.Mutants = append(run.Mutants, lang.PassOneMutant{Mutant: mutants[i], Tests: tests, ByChild: byChild(here, at)})
 		}
 		run.CPULimit = runner.CPULimit(timed) // the map's CPU times of its units (#1439)
+		if run.CPULimit == 0 {
+			c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", 0, "survived", 0, "removed", 0, "fallback", len(is), "problem", "a test has no CPU time in the map")
+			continue // no helper run without a CPU limit (#1791)
+		}
 		command := caughtCommand(po, dir, run)
 		b, hit := oc.Report(files, command)
 		var problem string
@@ -398,7 +407,16 @@ func setByAsking(maps testrun.Maps, vcs vcs.VCS, l lang.Language, s Selection, c
 		}
 		return h
 	}
-	return setOfReport(vcs, l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
+	slices.Sort(funcs) // the same call, the same command (#347)
+	var why string
+	if po, ok := l.(lang.PassOner); ok && c.PassOne {
+		set, own, w, problem := setByHelper(vcs, l, po, mutatorFor(funcs), plan(), c, parse, root, pkg, files, funcs)
+		if w == "" {
+			return set, own, problem
+		}
+		why = w
+	}
+	return setByWrapper(vcs, l, mutatorFor, why, c, parse, root, pkg, files, funcs)
 }
 
 // run is s's language for the mutation run of package pkg's functions
@@ -423,12 +441,12 @@ type helperRun struct {
 	listing  lang.Language
 	tests    []string
 	limit    time.Duration
-	cpu      time.Duration // the CPU limit beside limit (#1439); zero: none
+	cpu      time.Duration // the CPU limit beside limit (#1439); zero: the answer's
 	selected bool
 	cov      lang.CoverageMap
 
 	// answer is what the test run port's answer says of the run's tests, as
-	// answered gives it (#1790); nil: not asked, as for a listing.
+	// answered gives it (#1790).
 	answer func() (un unmutated, why, problem string)
 
 	unmutated unmutated // a selected run's own limits win over its limits
@@ -436,58 +454,83 @@ type helperRun struct {
 
 // unmutated is what a mutant run knows of its tests with no mutant in place
 // (#1788): checked, they ran and passed; limit, each mutant's time limit by
-// Q84's rule of their time. The test run port's answer fills it (#1790), or
-// the prepare run where the answer cannot; without either, it is zero and
-// the adapter checks and times the tests itself.
+// Q84's rule of their time. The test run port's answer fills it for the
+// pass-one helper (#1790), the prepare run for the wrapper (#1791); without
+// either, it is zero and the adapter checks and times the tests itself.
 type unmutated struct {
 	checked bool
 	limit   time.Duration
-	cpu     time.Duration // the run's CPU limit by the same rule, from the test run port's answer (#1789); zero: none
-	file    []byte        // the prepare run's file, only for the adapter (lang.MutationRun); nil: none ran
+	cpu     time.Duration // the helper run's CPU limit by the same rule (#1789); zero for the wrapper
 }
 
-// setOf is SetBy with mutatorFor's mutator for a run of some of funcs, and
-// plan for the pass-one helper's run of them all (#1362).
-func setOf(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	set, _, problem := setOfReport(vcs, l, mutatorFor, plan, c, parse, root, pkg, files, funcs)
+// setByHelper is setByAsking by po's pass-one helper's run of pl, mutator's
+// mutants and tests (#1090): a mutator that wraps l, diff mode (#361) or test
+// selection (#497), restricts both, and pl holds the restricted listing and
+// the selection (#1102). The helper is one run of the whole package, so one
+// store key (#1099), and a stored report needs no answer. The helper runs
+// only with an answer that gives a check and both limits; else why says why
+// not, and the run is the wrapper's (#1791). own is the helper's own report
+// beside a problem, as helperSet gives it.
+func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, pl helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (set map[lang.Mutant]bool, own []byte, why, problem string) {
+	oc := c.Outcomes.Start(vcs, c)
+	command := func(func([]lang.Unit) time.Duration) []string { return helperArgv(mutator, po, pl.cov, pkg, funcs) }
+	logRun := func(stored int, path string) {
+		c.LogLine("pass 1 run", "package", pkg, "shards", 1, "stored", stored, "whole", funcs == nil, "path", path)
+	}
+	set, stored, problem := storedReport(oc, c, parse, files, command)
+	if problem != "" {
+		return nil, nil, "", problem
+	}
+	if stored {
+		logRun(1, "wrapper")
+		return set, nil, "", ""
+	}
+	if pl.unmutated, why, problem = pl.answer(); why != "" || problem != "" {
+		return nil, nil, why, problem
+	}
+	var listingBytes []byte
+	if p, ok := l.(lang.Partitioner); ok {
+		if listingBytes, _, problem = partsOf(vcs, l, pl.listing, p, c, root, pkg, files, funcs, 1); problem != "" {
+			return nil, nil, "", problem
+		}
+	}
+	logRun(0, "helper")
+	set, b, own, problem := helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, listingBytes, pl)
+	if problem != "" {
+		return nil, own, "", problem
+	}
+	oc.PutReport(files, command, b) // store only a report that read, keyed as the re-check reads it (Q74, #350, #1099)
+	return set, nil, "", ""
+}
+
+// setOf is setByWrapper of a run that asked no port.
+func setOf(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	slices.Sort(funcs) // the same call, the same command (#347)
+	set, _, problem := setByWrapper(vcs, l, mutatorFor, "", c, parse, root, pkg, files, funcs)
 	return set, problem
 }
 
-// setOfReport is setOf with, beside a problem, the pass-one helper's own
-// report as it read before its reruns alone (#1605), as helperSet gives it.
-func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, plan func() helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
+// setByWrapper is setByAsking by the mutation tool's own runs, with
+// mutatorFor's mutator for a run of some of the sorted funcs (#1362); it has
+// no report of a helper. why is why the pass-one helper did not run, for the
+// pass 1 run line (#1791); empty: the run was not eligible.
+func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, why string, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, []byte, string) {
 	oc := c.Outcomes.Start(vcs, c)
-	slices.Sort(funcs) // the same call, the same command (#347)
 	procs := runtime.GOMAXPROCS(0)
 	if _, ok := l.(lang.Resolver); !ok {
 		procs = 1 // one run: a timeout under load would count as a kill (Q106)
 	}
 	shards := shardsOf(funcs, procs)
 	p, parted := l.(lang.Partitioner)
-	mutator := mutatorFor(funcs)
-	if _, listed := mutator.(listing); listed {
-		parted = false
+	_, listed := mutatorFor(funcs).(listing)
+	if listed {
+		parted, shards = false, [][]string{funcs} // one run: it runs no test
 	}
 	if parted {
 		shards = slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
 	}
-	po, isPassOner := l.(lang.PassOner)
-	// The helper reproduces the mutator's run (#1090): its mutants and its tests.
-	// A mutator that wraps l — diff mode (#361) or test selection (#497) —
-	// restricts both; plan takes the restricted listing and the selection
-	// from it, so the helper runs exactly that set (#1102).
-	eligible := isPassOner && c.PassOne
-	pl := helperRun{listing: listing{l}}
-	if eligible {
-		shards = [][]string{funcs} // the helper is one run of the whole package, so one store key (#1099)
-		pl = plan()
-	}
-	listingMut, cov := pl.listing, pl.cov
 	command := func(i int) outcomes.Command {
 		return func(func([]lang.Unit) time.Duration) []string {
-			if eligible {
-				return helperArgv(mutator, po, cov, pkg, funcs)
-			}
 			argv, _ := mutatorFor(shards[i]).Mutation(pkg, shards[i])
 			if parted {
 				argv = append(argv, fmt.Sprintf("part %d/%d deal 2", i, len(shards))) // the key only; deal 2: no phantom checksum (#980)
@@ -500,49 +543,24 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 		return nil, nil, problem
 	}
 	var parts []map[string]string
-	var listingBytes []byte
 	if parted && run != nil { // a part to run: the listing splits them
 		var problem string
-		if listingBytes, parts, problem = partsOf(vcs, l, listingMut, p, c, root, pkg, files, funcs, len(shards)); problem != "" {
+		if _, parts, problem = partsOf(vcs, l, listing{l}, p, c, root, pkg, files, funcs, len(shards)); problem != "" {
 			return nil, nil, problem
 		}
 	}
-	var un unmutated
-	var why string
-	if pl.answer != nil && run != nil {
-		if un, why, problem = pl.answer(); problem != "" {
-			return nil, nil, problem
-		}
-	}
-	var preamble []any
-	if !un.checked { // the answer cannot stand for the prepare run (#1790)
-		cpu := un.cpu
-		if un, preamble, problem = preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run); problem != "" {
-			return nil, nil, problem
-		}
-		un.cpu = cpu
+	un, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
+	if problem != "" {
+		return nil, nil, problem
 	}
 	if why != "" {
 		preamble = append(preamble, "preamble why", why)
 	}
-	passOne := eligible && un.checked
 	path := "wrapper"
-	if passOne {
-		path = "helper"
-	}
-	if _, listed := mutator.(listing); listed {
+	if listed {
 		path = "listing"
 	}
 	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
-	if passOne {
-		pl.unmutated = un
-		more, b, own, problem := helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, listingBytes, pl)
-		if problem != "" {
-			return nil, own, problem
-		}
-		oc.PutReport(files, command(run[0]), b) // store only a report that read, keyed as the re-check reads it (Q74, #350, #1099)
-		return more, nil, ""
-	}
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
@@ -554,7 +572,7 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 			argv = p.Part(argv)
 			maps.Copy(in, parts[i])
 		}
-		reports[i], problems[i] = Report(vcs, l, rerunning{m, planned(l, argv, lang.MutationRun{Prepared: un.file, Limit: un.limit}), report}, c, root, pkg, in, shards[i])
+		reports[i], problems[i] = Report(vcs, l, rerunning{m, planned(l, argv, lang.MutationRun{Limit: un.limit}), report}, c, root, pkg, in, shards[i])
 	})
 	for _, i := range run {
 		more, b, problem := shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, reports[i], problems[i])
@@ -586,19 +604,29 @@ func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]by
 func storedSet(oc *outcomes.Check, c runner.Config, parse func([]byte) ([]lang.Mutant, error), files map[string]string, command func(i int) outcomes.Command, n int) (set map[lang.Mutant]bool, run []int, problem string) {
 	set = map[lang.Mutant]bool{}
 	for i := range n {
-		b, ok := oc.Report(files, command(i))
+		more, ok, problem := storedReport(oc, c, parse, files, command(i))
 		if !ok {
 			run = append(run, i)
 			continue
 		}
-		c.LogLine("store hit", "store", "report", "argv", command(i)(nil)) // the hit rate (#698)
-		more, problem := Parse(parse, b)
 		if problem != "" {
 			return nil, nil, problem
 		}
 		maps.Copy(set, more)
 	}
 	return set, run, ""
+}
+
+// storedReport reads the stored report of the run command into set; stored
+// says whether there is one.
+func storedReport(oc *outcomes.Check, c runner.Config, parse func([]byte) ([]lang.Mutant, error), files map[string]string, command outcomes.Command) (set map[lang.Mutant]bool, stored bool, problem string) {
+	b, ok := oc.Report(files, command)
+	if !ok {
+		return nil, false, ""
+	}
+	c.LogLine("store hit", "store", "report", "argv", command(nil)) // the hit rate (#698)
+	set, problem = Parse(parse, b)
+	return set, true, problem
 }
 
 // partsOf is listingMut's listing of funcs, split by p into n parts. The
@@ -672,7 +700,10 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 		por.Reruns = "defer"
 	}
 	if pl.selected {
-		por.Tests, por.Limit, por.CPULimit = pl.tests, pl.limit, pl.cpu
+		por.Tests, por.Limit = pl.tests, pl.limit
+		if pl.cpu != 0 { // else the answer's: no run goes without one (#1791)
+			por.CPULimit = pl.cpu
+		}
 	}
 	// Core applies the listed mutants' diffs (#1137); Parts read the listing
 	// already, so it parses.
@@ -704,7 +735,7 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 // run's wall time. It returns the stats it logged.
 func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) lang.PassOneStats {
 	s := po.PassOneStats(b)
-	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem, "vetViews", s.VetViews, "vetMs", s.VetMs, "vetFindings", s.VetFindings, "cpuLimited", s.CPULimited, "cpuBaselines", s.CPUBaselines, "cpuBaselineMs", s.CPUBaselineMs)
+	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem, "vetViews", s.VetViews, "vetMs", s.VetMs, "vetFindings", s.VetFindings, "cpuLimited", s.CPULimited)
 	if s.WholeFallback {
 		c.LogLine("pass 1 whole fallback", "package", pkg, "output", strings.Join(s.WholeFallbackOutput, "\n"))
 	}
@@ -720,7 +751,7 @@ func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms
 // preambled runs the preamble of mutatorFor's run of the first shard to run,
 // once before the runs (#974), when l is a lang.Preparer and some shard
 // runs (a listing runs no test): un says the tests are checked, and holds the
-// limit by Q84's rule of their timed run (#1136) and the preamble's file;
+// limit by Q84's rule of their timed run (#1136);
 // preamble is its wall time, its tests' timed run and its own time for the
 // pass 1 run line (#1075). Otherwise un is zero.
 func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (un unmutated, preamble []any, problem string) {
@@ -745,7 +776,7 @@ func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lan
 	if err != nil {
 		return unmutated{}, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return unmutated{checked: true, limit: runner.Limit(timed), file: b}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
+	return unmutated{checked: true, limit: runner.Limit(timed)}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
 }
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner
@@ -944,7 +975,7 @@ func resolvedWith(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, 
 // reruns by id (#754).
 func rerunAlone(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, ms []lang.Mutant, argv []string, report string, un unmutated, reruns map[string][]byte) string {
 	for _, m := range ms {
-		rb, problem := Report(vcs, l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Prepared: un.file, Limit: un.limit}), report}, c, root, pkg, files, funcs)
+		rb, problem := Report(vcs, l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Limit: un.limit}), report}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return problem
 		}
@@ -1053,7 +1084,9 @@ func PassOneBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s 
 			return SetBy(vcs, l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
 		}
 		ls := s.listing(l)
-		return setOf(vcs, l, func([]string) lang.Language { return ls }, func() helperRun { return helperRun{listing: ls} }, c, l.ParseMutation, root, pkg, mutated, names)
+		return setOf(vcs, l, func([]string) lang.Language {
+			return ls
+		}, c, l.ParseMutation, root, pkg, mutated, names)
 	})
 }
 
@@ -1071,9 +1104,17 @@ func (s Selection) choosesNone(pkg string, funcs []string) bool {
 // listing when it lists them (diff mode, #1102), else l's whole package.
 func (s Selection) listing(l lang.Language) lang.Language {
 	if lm, ok := s.l.(listingMutator); ok {
-		return lm.Listing()
+		return listing{ownList{lm.Listing()}}
 	}
 	return listing{l}
+}
+
+// ownList is a language adapter whose mutation run already lists the
+// mutants, so a listing of it is known as one (#1791).
+type ownList struct{ lang.Language }
+
+func (l ownList) MutantList(dir string, funcs []string) ([]string, string) {
+	return l.Mutation(dir, funcs)
 }
 
 // passOneIn is PassOneBy with set's mutants of each package's functions

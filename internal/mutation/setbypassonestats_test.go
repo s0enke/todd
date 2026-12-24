@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -31,7 +30,7 @@ func TestSetByPassOneLogsStats(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	if _, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := setByAnswering(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -68,7 +67,7 @@ func TestSetByPassOneLogsStatsMs(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	if _, problem := SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := setByAnswering(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 

@@ -3,6 +3,7 @@ package weakened
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -21,6 +22,16 @@ func (p passOneToy) PassOneFor(run lang.PassOneRun) lang.Language {
 		*p.tests = append(*p.tests, m.Tests)
 	}
 	return passOneToyRun{p}
+}
+
+// ParseUnits gives each unit a CPU time, so a pass-one run has a CPU limit
+// (#1791).
+func (p passOneToy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
+	cov, err := p.toyCanned.ParseUnits(stdout)
+	for i := range cov.Units {
+		cov.Units[i].CPU = time.Second
+	}
+	return cov, err
 }
 
 func (passOneToy) PassOneStats([]byte) lang.PassOneStats { return lang.PassOneStats{} }

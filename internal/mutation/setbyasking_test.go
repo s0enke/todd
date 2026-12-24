@@ -53,7 +53,7 @@ func TestSetByAskingForTheUnmutatedResults(t *testing.T) {
 			l := askingPassOne{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, &runs}
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-			units := []lang.Unit{{Package: ".", Test: "test_add", CPU: time.Second}, {Package: ".", Test: "test_sub", CPU: 2 * time.Second, Failed: tc.failed}}
+			units := []lang.Unit{{Package: ".", Test: "test_add", Elapsed: time.Second, CPU: time.Second}, {Package: ".", Test: "test_sub", Elapsed: time.Second, CPU: 2 * time.Second, Failed: tc.failed}}
 			port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units}, Ran: units}}
 			ask := func() (map[lang.Mutant]bool, []byte, string) {
 				return setByAsking(port, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", extended, nil)
@@ -71,8 +71,8 @@ func TestSetByAskingForTheUnmutatedResults(t *testing.T) {
 			if !reflect.DeepEqual(cpu, tc.cpu) {
 				t.Errorf("helper runs with CPU limits %v, want %v", cpu, tc.cpu)
 			}
-			if _, err := os.Stat(log); os.IsNotExist(err) != tc.failed {
-				t.Errorf("the prepare run's log: %v; want none only after a failed result", err)
+			if _, err := os.Stat(log); !os.IsNotExist(err) {
+				t.Errorf("the prepare run's log: %v; want none", err)
 			}
 			if tc.problem == "" {
 				if _, _, problem := ask(); problem != "" {

@@ -33,12 +33,12 @@ func (answeredPassOne) TestsMutation(string, []string, []string, time.Duration) 
 // Q84's rule, and so do the reruns alone, the helper's of t1 and the
 // mutator's of u1. A run of some tests, as on a removal step, looks only at
 // those, so a red one beside them neither stops it nor is asked for again.
-// An answer that cannot stand for the prepare run keeps it: the time limit
-// then comes from its timed run, and the pass 1 run line says why.
+// A selection with no CPU limit of its own takes the answer's (#1791).
 func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	tree := map[string]string{"calc.toy": "add() {\n\techo 5\n}\n"}
 	add := lang.Unit{Package: ".", Test: "test_add", Elapsed: 3 * time.Second, CPU: time.Second}
+	noCPU := lang.Unit{Package: ".", Test: "test_add", Elapsed: 3 * time.Second}
 	sub := lang.Unit{Package: ".", Test: "test_sub", Elapsed: 4 * time.Second, CPU: 2 * time.Second}
 	red := lang.Unit{Package: ".", Test: "test_sub", Elapsed: 4 * time.Second, CPU: 2 * time.Second, Failed: true}
 	of := func(units ...lang.Unit) lang.CoverageMap {
@@ -46,21 +46,17 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 	}
 	asked := []testrun.MapQ{{Root: root, Files: tree}}
 	for _, tc := range []struct {
-		name     string
-		facts    SelectionFacts
-		answer   testrun.MapA
-		asked    []testrun.MapQ
-		prepares bool
-		why      any
-		tests    []string
-		limit    time.Duration
-		cpu      time.Duration
+		name   string
+		facts  SelectionFacts
+		answer testrun.MapA
+		asked  []testrun.MapQ
+		tests  []string
+		limit  time.Duration
+		cpu    time.Duration
 	}{
-		{"every test passes", SelectionFacts{}, testrun.MapA{Map: of(add, sub)}, asked, false, nil, nil, 24 * time.Second, 16 * time.Second},
-		{"a removal step beside a red test", SelectionFacts{Map: of(add, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, false, nil, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
-		{"the port has a problem", SelectionFacts{}, testrun.MapA{Problem: "exit 1"}, asked, true, "no map: exit 1", nil, 10 * time.Second, 0},
-		{"the selection has a map problem", SelectionFacts{MapProblem: "exit 2"}, testrun.MapA{Map: of(add, sub)}, nil, true, "no map: exit 2", nil, 10 * time.Second, 0},
-		{"no unit of the package", SelectionFacts{}, testrun.MapA{Map: of()}, asked, true, "no test of . in the answer", nil, 10 * time.Second, 0},
+		{"every test passes", SelectionFacts{}, testrun.MapA{Map: of(add, sub)}, asked, nil, 24 * time.Second, 16 * time.Second},
+		{"a removal step beside a red test", SelectionFacts{Map: of(add, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
+		{"the selection has no CPU time", SelectionFacts{Map: of(noCPU, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -78,8 +74,8 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			if !reflect.DeepEqual(port.Asked, tc.asked) {
 				t.Errorf("asked %+v, want %+v", port.Asked, tc.asked)
 			}
-			if _, err := os.Stat(log); os.IsNotExist(err) == tc.prepares {
-				t.Errorf("the prepare run's log: %v; want one: %v", err, tc.prepares)
+			if b, _ := os.ReadFile(log); prepareRan(b) {
+				t.Errorf("the prepare run's log: %q; want no prepare run", b)
 			}
 			if len(runs) != 2 || runs[1].Reruns != "alone" {
 				t.Fatalf("helper runs %+v; want the package's, then t1's rerun alone", runs)
@@ -90,12 +86,12 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 				}
 			}
 			alone := mutatorsAlone(reruns)
-			if len(alone) != 1 || alone[0].Mutant != "u1" || alone[0].Limit != tc.limit || (alone[0].Prepared != nil) != tc.prepares {
-				t.Errorf("reruns alone %+v; want u1's at %v, with the prepare run's file: %v", alone, tc.limit, tc.prepares)
+			if len(alone) != 1 || alone[0].Mutant != "u1" || alone[0].Limit != tc.limit {
+				t.Errorf("reruns alone %+v; want u1's at %v", alone, tc.limit)
 			}
 			lines := preambleRunLines(t, c.Metrics)
-			if len(lines) != 1 || lines[0]["path"] != "helper" || (lines[0]["preamble ms"] != nil) != tc.prepares || lines[0]["preamble why"] != tc.why {
-				t.Errorf("pass 1 run lines %v; want one of the helper, prepared: %v, why %v", lines, tc.prepares, tc.why)
+			if len(lines) != 1 || lines[0]["path"] != "helper" || lines[0]["preamble ms"] != nil || lines[0]["preamble why"] != nil {
+				t.Errorf("pass 1 run lines %v; want one of the helper, with no preamble", lines)
 			}
 		})
 	}

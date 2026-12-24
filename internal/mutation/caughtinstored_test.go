@@ -25,14 +25,14 @@ func TestCaughtInPassOneSkipsStored(t *testing.T) {
 	of := func(m lang.Mutant) []lang.Unit { return units[m.ID] }
 	packages, files := map[string]string{".": "."}, map[string]string{"notes.txt": "edited\n"}
 	c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root}
-	if got, problem := Caught(git.Adapter{}, newCaughtPassOne(""), c, nil, root, files, []lang.Mutant{stored}, of); problem != "" || !slices.Equal(got, []bool{true}) {
+	if got, problem := caughtWithCPU(git.Adapter{}, newCaughtPassOne(""), c, nil, root, files, []lang.Mutant{stored}, of); problem != "" || !slices.Equal(got, []bool{true}) {
 		t.Fatalf("storing check: caught %v, problem %q; want [true]", got, problem)
 	}
 	c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root} // a new check on the same store
 	c.PassOne = true
 	l := newCaughtPassOne("printf 's m1\\nk m2\\n' > report")
 
-	got, problem := Caught(git.Adapter{}, l, c, packages, root, files, []lang.Mutant{stored, fresh}, of)
+	got, problem := caughtWithCPU(git.Adapter{}, l, c, packages, root, files, []lang.Mutant{stored, fresh}, of)
 
 	if problem != "" || !slices.Equal(got, []bool{true, true}) {
 		t.Errorf("caught %v, problem %q; want [true true]: m1 from the store, m2 from pass one", got, problem)

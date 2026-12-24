@@ -35,16 +35,3 @@ func newTiming(t *testing.T, limits *[]time.Duration) timing {
 	dir := t.TempDir()
 	return timing{preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, filepath.Join(dir, "argvs")}, filepath.Join(dir, "log"), "echo 7 > pre"}, &sync.Mutex{}, limits}
 }
-
-// A run without a preamble gets no limit from core (#1136): the adapter keeps
-// its own.
-func TestPlannedWithoutPreambleGivesNoLimit(t *testing.T) {
-	var limits []time.Duration
-	l := newTiming(t, &limits)
-
-	planned(l, []string{"run"}, lang.MutationRun{Mutant: "m1"})
-
-	if len(limits) != 1 || limits[0] != 0 {
-		t.Errorf("planned limits %v; want one run with none", limits)
-	}
-}

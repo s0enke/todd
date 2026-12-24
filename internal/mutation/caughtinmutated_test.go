@@ -18,7 +18,7 @@ func TestCaughtInSendsMutatedFiles(t *testing.T) {
 	c.PassOne = true
 	l := newCaughtPassOne("printf 'k m1\\n' > report")
 
-	_, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit {
+	_, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_weak"}}
 	})
 
@@ -37,7 +37,7 @@ func TestCaughtInReportsAnUnappliableDiff(t *testing.T) {
 	m := caughtInMutant("m1")
 	m.Diff = "@@ -2 +2 @@\n-\tno such line\n+:\n"
 
-	_, problem := Caught(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
+	_, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{m}, func(lang.Mutant) []lang.Unit {
 		return []lang.Unit{{Package: ".", Test: "test_weak"}}
 	})
 

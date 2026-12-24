@@ -25,6 +25,16 @@ func (p declaredPassOne) PassOneFor(lang.PassOneRun) lang.Language {
 	return declaredPassOneRun{report: p.report}
 }
 
+// ParseUnits gives each unit a CPU time, so the pass-one run has a CPU limit
+// (#1791).
+func (p declaredPassOne) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
+	cov, err := p.declared.ParseUnits(stdout)
+	for i := range cov.Units {
+		cov.Units[i].CPU = time.Second
+	}
+	return cov, err
+}
+
 func (p declaredPassOne) PassOneStats([]byte) lang.PassOneStats {
 	return lang.PassOneStats{TypeCheckRemovedMutants: p.removed}
 }

@@ -9,8 +9,8 @@ import (
 )
 
 // TestHelperRunCPULimit (#1439): a run of selected tests carries the
-// selection's CPU limit; a run of every test carries none, so the helper
-// measures its baseline.
+// selection's CPU limit; a run of every test does not, its limit is the
+// answer's (#1789), and none is given here.
 func TestHelperRunCPULimit(t *testing.T) {
 	for _, tc := range []struct {
 		name string

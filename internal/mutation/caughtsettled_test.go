@@ -22,7 +22,7 @@ func TestCaughtSettled(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne = true
 
-	got, settled, _, problem := CaughtCounted(git.Adapter{}, newCaughtPassOne("printf 'k m1\\ns m2\\nk m4\\n' > report"), c, map[string]string{".": ".", "other": "other"}, root, nil, mutants, of)
+	got, settled, _, problem := CaughtCounted(git.Adapter{}, newCaughtPassOne("printf 'k m1\\ns m2\\nk m4\\n' > report"), c, map[string]string{".": ".", "other": "other"}, root, nil, mutants, withCPU(of))
 
 	if problem != "" || settled != 3 || !slices.Equal(got, []bool{true, false, true, true}) {
 		t.Errorf("caught %v, settled %d, problem %q; want [true false true true], 3 settled", got, settled, problem)

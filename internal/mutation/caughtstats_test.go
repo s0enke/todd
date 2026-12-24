@@ -35,7 +35,7 @@ func TestCaughtInLogsPassOneStats(t *testing.T) {
 		c.PassOne = true
 		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-		_, _ = Caught(git.Adapter{}, statsPassOne{newCaughtPassOne(tc.script)}, c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
+		_, _ = caughtWithCPU(git.Adapter{}, statsPassOne{newCaughtPassOne(tc.script)}, c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
 
 		stats, removed := metricsNamed(t, c.Metrics, "pass 1 stats"), metricsNamed(t, c.Metrics, "pass 1 type-check removed")
 		if len(stats) != tc.lines || len(removed) != tc.lines {

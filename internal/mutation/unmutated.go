@@ -10,9 +10,10 @@ import (
 
 // answered is what m's answer says of the tests that a mutant run of package
 // pkg runs, on root with files set: tests by name, or every one if nil. With
-// a pass and a time for each of them, they are checked, and Q84's rule on
-// their times gives the limits (#1790). Otherwise why says why the answer
-// cannot stand for the prepare run; no green is assumed. A failure that no
+// a pass, a time and a CPU time for each of them, they are checked, and Q84's
+// rule on their times gives the limits (#1790, #1791). Otherwise un is zero
+// and why says why the answer cannot stand for the prepare run, so the run
+// goes through the wrapper; no green is assumed. A failure that no
 // run of this tree gave does not count as a result: m is asked once more, to
 // run that test. A test can fail under coverage and pass plainly (#118), so
 // plain, a plain run on the same tree, decides on the failed ones: not green
@@ -45,18 +46,20 @@ func answered(plain func([]lang.Unit) (lang.Result, string), m testrun.Maps, l l
 	if len(units) == 0 {
 		return unmutated{}, "no test of " + pkg + " in the answer", ""
 	}
-	un.cpu = runner.CPULimit(units)
 	for _, name := range tests {
 		if !slices.ContainsFunc(units, func(u lang.Unit) bool { return runsBy(u, name) }) {
-			return un, "no result of " + name + " in the answer", ""
+			return unmutated{}, "no result of " + name + " in the answer", ""
 		}
 	}
 	limit := runner.UnitsLimit(runner.Config{}, units).UnitTimeout
 	if limit == 0 {
-		return un, "a test has no time in the answer", ""
+		return unmutated{}, "a test has no time in the answer", ""
 	}
-	un.checked, un.limit = true, limit
-	return un, "", ""
+	cpu := runner.CPULimit(units)
+	if cpu == 0 {
+		return unmutated{}, "a test has no CPU time in the answer", ""
+	}
+	return unmutated{checked: true, limit: limit, cpu: cpu}, "", ""
 }
 
 // runsBy says whether a run of the test name runs u: its own name, or its
