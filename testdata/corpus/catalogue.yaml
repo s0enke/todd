@@ -1267,6 +1267,14 @@ commit/untested-branch-after-commit:
     - {kind: commit, does: commit the cycle}
     - {kind: edit, does: add an early return for large input to the other function, expect: deny, cause: untested-change, after: green}
 
+commit/between-removal-steps:
+  intent: a removal's red tree is committed before its test is deleted; the removal is still judged against the last green, whose map has the deleted code, not against the map of the new HEAD, which has not (#1422)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: delete the guard a test pins, expect: allow, cause: removal, after: red}
+    - {kind: commit, does: commit the red tree}
+    - {kind: edit, does: delete the test that pinned the guard, expect: allow, cause: refactor, after: green}
+
 commit/reader-and-data-file-changed-after-green:
   intent: "the sequence of #1575 (#1632): a green edit writes the record; one Bash call changes a reader, the format of the data file it reads, which the last green's reader cannot read, and a second code file, so it takes the tree route; its kept green tree moves the record (#1565); a commit moves HEAD; then a test rename, and a production refactor, all allowed. Since #1565 the rename moves the record too (no production file differs from it), so the refactor finds no test changed since the last green and makes no copy of it: the scenario no longer reaches ChangedTestsSince at the last green's copy (#1579), nor the data file set back from the record's Head (#1624, #1632). #1760 finds a sequence that does"
   languages: [toy]
