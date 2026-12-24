@@ -61,6 +61,9 @@ func TestPassOneDetectsACaseLineByAFallThrough(t *testing.T) {
 	if detected["numbers/incrementer"] != 1 || detected["numbers/decrementer"] != 1 || len(survived) != 0 {
 		t.Errorf("case line mutants detected %v, survived %v; want both number mutants detected", detected, survived)
 	}
+	if whole := metricsNamed(t, metrics, "selection"); len(whole) != 0 {
+		t.Errorf("the run of Name fell back to every test: %v", whole)
+	}
 	runs := metricsNamed(t, metrics, "pass 1 run")
 	if len(runs) != 1 || runs[0]["path"] != "helper" || runs[0]["whole"] != false {
 		t.Errorf("pass 1 runs %v, want one of Name through the helper", runs)
