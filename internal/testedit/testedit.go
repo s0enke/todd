@@ -247,6 +247,26 @@ func EditedTestsIn(cov lang.CoverageMap, file string, l lang.Language, old []byt
 	return pkg, tests
 }
 
+// EditedTestsSince is EditedTestsIn by the language's diff of the two
+// versions, old at the last green (Q85, #1582).
+func EditedTestsSince(cov lang.CoverageMap, file string, l lang.Language, old []byte, content string, files func(dir string) (map[string][]byte, error)) (string, []string) {
+	pkg := PackageOf(cov, file)
+	d := lang.DiffTestFile(l, old, []byte(content))
+	tests, all := d.ChangedTests()
+	if all {
+		return pkg, nil
+	}
+	decls := d.ChangedDecls()
+	if r, ok := l.(lang.Reclassified); ok && r.Reclassified(file) && len(decls) > 0 {
+		return pkg, nil // tests of other packages use its types, as in EditedTestsIn (#1069)
+	}
+	reached, whole := reachedIn(l, cov.Units, pkg, file, lang.TestFileEdit{Helpers: d.ChangedHelperLines(), Decls: decls}, files)
+	if whole {
+		return pkg, nil
+	}
+	return pkg, append(append([]string{}, tests...), reached...) // none: empty, not nil (#1158)
+}
+
 // RanTargets are the functions the tests the edit changed, removed or added
 // ran (#298, #97), by package dir (all its package's tests if the edit changes more
 // than tests: helpers other files may use), and the sources of their files.
