@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -495,11 +496,12 @@ func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid i
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	if cmd.Start() == nil {
 		if idleAt != 0 {
-			time.AfterFunc(idleAt, func() {
+			cut := time.AfterFunc(idleAt, func() {
 				if idle(reading(cmd.Process.Pid)) {
 					cancel() // kills the group; does nothing once the run ended
 				}
 			})
+			defer cut.Stop()
 		}
 		_ = cmd.Wait()
 	}
@@ -526,6 +528,33 @@ func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid i
 // (Q146).
 func idle(used time.Duration, ok bool) bool {
 	return ok && used < time.Second
+}
+
+// cpuTime is the CPU time (user + sys) the process pid has used so far, with
+// that of the children it reaped, from Linux's /proc (#1918). ok is false when
+// there is no reading: the process is gone, or the system has no /proc.
+func cpuTime(pid int) (used time.Duration, ok bool) {
+	stat, _ := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	return statCPU(string(stat)) // a failed read is an empty line: no reading
+}
+
+// statCPU reads cpuTime from a /proc/<pid>/stat line: utime, stime, cutime and
+// cstime, its fields 14 to 17, in ticks of 10 ms (USER_HZ, 100 on each Linux
+// that Go runs on). Field 2 is the process name in brackets, which can hold
+// spaces and brackets, so the fields count from the last bracket on.
+func statCPU(stat string) (used time.Duration, ok bool) {
+	fields := strings.Fields(stat[strings.LastIndexByte(stat, ')')+1:]) // from field 3 on
+	if len(fields) < 15 {
+		return 0, false
+	}
+	for _, f := range fields[11:15] {
+		ticks, err := strconv.Atoi(f)
+		if err != nil {
+			return 0, false
+		}
+		used += time.Duration(ticks) * 10 * time.Millisecond
+	}
+	return used, true
 }
 
 // cpuRun is run with m's CPU limit (#1047), in the shape patternRun takes.
@@ -667,18 +696,23 @@ func realRunner(root string) runner {
 		*ms += time.Since(start).Milliseconds()
 	}
 	// The wall and CPU time of each mutant's test runs since used was last
-	// asked for it (#1499); metered is runBinCPU that adds a run of m to them.
+	// asked for it (#1499), and whether the idle cut ended the last of them
+	// (#1918); metered is runBinCPU, cut when idle at m's cut point, that adds a
+	// run of m to them.
 	type times struct{ wall, cpu time.Duration }
 	runs := map[int]times{}
+	cuts := map[int]bool{}
 	metered := func(m mutant) func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
+		idleAt := time.Duration(m.idleCutMs) * time.Millisecond
 		return func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
 			start := time.Now()
-			o, used := runBinUsed(dir, limit, cpu, env, bin, args...)
+			o, used := runBinIdle(dir, limit, idleAt, cpu, cpuTime, env, bin, args...)
 			wall := time.Since(start)
 			mu.Lock()
 			defer mu.Unlock()
 			sum := runs[m.N]
 			runs[m.N] = times{sum.wall + wall, sum.cpu + used}
+			cuts[m.N] = o.idleCut // a cut ends m's runs, so the last tells
 			return o
 		}
 	}
@@ -686,6 +720,13 @@ func realRunner(root string) runner {
 	// run. The helper holds the file open until it ends.
 	verdicts, _ := os.Create(filepath.Join(root, ".todd-passone", "verdicts.jsonl"))
 	return runner{
+		idleCut: func(n int) bool {
+			mu.Lock()
+			defer mu.Unlock()
+			cut := cuts[n]
+			delete(cuts, n)
+			return cut
+		},
 		verdict: func(v string, e entry) {
 			b, _ := json.Marshal(struct {
 				Verdict string `json:"verdict"`

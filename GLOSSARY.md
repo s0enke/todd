@@ -111,6 +111,10 @@ _Avoid_: killed (go-mutesting's word for failing only)
 For one state of the production code: which test detected which mutant, and which mutants no covering test detected. A test is known by its code's shape, so it keeps its detections while its code stays the same; a deleted or changed test loses them. A mutant needs no run when an unchanged test detected it, or when no covering test did.
 _Avoid_: kill map, mutant map, kill matrix (that one holds every detecting test; a detection map may hold only the first)
 
+**Idle cut**:
+Pass one ends a queued mutant run at its planned wall limit when the run has used almost no CPU time. The run reruns alone, and that rerun gives the verdict (Q146).
+_Avoid_: idle timeout, idle limit (the wall limit is the limit; the cut only applies it early)
+
 **Over-implemented**:
 A red production edit that ends green, or a test edit that ends green by taking back the cycle's own tests (Q117), is over-implemented when a production line changed since the last green, in any file, is covered by no test or has a mutant that is not detected: the code does more than the tests demand. The deny lands on that last edit, the only moment todd can act. Cause of the deny (Q4 of the #7 grilling): the agent deletes the extra code or first writes a test that needs it.
 _Avoid_: untested change (that is the refactor rules' word), gold plating
