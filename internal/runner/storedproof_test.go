@@ -4,10 +4,12 @@ import (
 	"maps"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/outcomes"
 )
 
 // A run asked only for a data set of a test proves nothing of the test
@@ -21,8 +23,10 @@ func TestOfWhole(t *testing.T) {
 	}{
 		{"all", nil, false},
 		{"a data set", []lang.Unit{{Package: "p", Test: "a/x"}}, true},
-		{"a data set and the test", []lang.Unit{{Package: "p", Test: "a/x"}, {Package: "p", Test: "a"}}, false},
+		{"the test", []lang.Unit{{Package: "p", Test: "a"}}, false},
+		{"a data set and the test: either may have reported it last", []lang.Unit{{Package: "p", Test: "a/x"}, {Package: "p", Test: "a"}}, true},
 		{"the package", []lang.Unit{{Package: "p"}}, false},
+		{"the package and a data set", []lang.Unit{{Package: "p"}, {Package: "p", Test: "a/x"}}, true},
 		{"another package's data set", []lang.Unit{{Package: "q", Test: "a/x"}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,6 +39,24 @@ func TestOfWhole(t *testing.T) {
 				t.Errorf("got %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+// An entry of the kind "tests" is from before #1077: a run of one data set
+// may have stored its test's pass, so it proves nothing and is not taken.
+func TestStoredResultsTakeNoOldEntry(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
+	c := LoadConfig()
+	c.Cache = t.TempDir()
+	c.Outcomes = &OutcomeCache{Lang: askedNames{}, Root: root} // its fingerprint lets it store
+	old := func(func([]lang.Unit) time.Duration) []string { return []string{"tests", "p", "a"} }
+	c.Outcomes.Start(git.Adapter{}, c).Put(nil, old, outcomes.Outcome{Result: lang.Green, Units: map[lang.UnitID]bool{{"p", "a"}: true}})
+	putResults(git.Adapter{}, c, nil, map[lang.UnitID]bool{{"p", "b"}: true}, "")
+
+	known, rest := storedResults(git.Adapter{}, c, nil, []lang.Unit{{Package: "p", Test: "a"}, {Package: "p", Test: "b"}})
+
+	if want := map[lang.UnitID]bool{{"p", "b"}: true}; !maps.Equal(known, want) || len(rest) != 1 || rest[0].Test != "a" {
+		t.Errorf("took %v, left %v; want %v and a left", known, rest, want)
 	}
 }
 

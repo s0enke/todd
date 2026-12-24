@@ -50,8 +50,11 @@ func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map
 		return settled(known), "", ""
 	}
 	r, cause, problem = NamedResult(vcs, l, c, root, files, rest)
-	if r == lang.Green || cause == "zero-tests" { // neither comes with a problem
-		r, cause = settled(known), ""
+	if cause == "zero-tests" { // no match, or a package that failed before its tests: only a run with a test tells
+		return NamedResult(vcs, l, c, root, files, names)
+	}
+	if r == lang.Green { // it comes with no problem
+		r = settled(known)
 	}
 	return r, cause, problem
 }

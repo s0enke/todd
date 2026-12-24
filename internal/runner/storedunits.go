@@ -31,9 +31,11 @@ func storedResults(vcs vcs.VCS, c Config, files map[string]string, units []lang.
 }
 
 // unitCommand is a unit's key in the store: any run of the tree, the
-// coverage run's too (Q98), gives the same result for it.
+// coverage run's too (Q98), gives the same result for it. Its kind was
+// "tests" until #1077: such an entry may hold a test's pass from a run of
+// one of its data sets, so none is read.
 func unitCommand(u lang.UnitID) outcomes.Command {
-	return func(func([]lang.Unit) time.Duration) []string { return append([]string{"tests"}, u[:]...) }
+	return func(func([]lang.Unit) time.Duration) []string { return append([]string{"whole-tests"}, u[:]...) }
 }
 
 // settled is red if a unit failed, else green.
@@ -47,14 +49,14 @@ func settled(results map[lang.UnitID]bool) lang.Result {
 }
 
 // ofWhole are results, those of a run of units (all if nil), without the
-// tests of which the run was asked for data sets only (#1077): Go reports
-// the test too, but its other data sets did not run.
+// tests of which the run was asked for a data set (#1077): Go reports the
+// test for it too, though its other data sets did not run, and that report
+// may replace the one of a run of the whole test.
 func ofWhole(results map[lang.UnitID]bool, units []lang.Unit) map[lang.UnitID]bool {
 	whole := maps.Clone(results)
 	maps.DeleteFunc(whole, func(id lang.UnitID, _ bool) bool {
 		test := lang.Unit{Package: id[0], Test: id[1]}
-		return slices.ContainsFunc(units, func(u lang.Unit) bool { return covcache.Covers(test, u) }) &&
-			!slices.ContainsFunc(units, func(u lang.Unit) bool { return covcache.Covers(u, test) })
+		return slices.ContainsFunc(units, func(u lang.Unit) bool { return u.Test != test.Test && covcache.Covers(test, u) })
 	})
 	return whole
 }

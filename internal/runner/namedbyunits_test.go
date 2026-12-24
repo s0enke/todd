@@ -69,7 +69,7 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 		{"a red run by name built the tree", []string{"fail_x"}, both, false, []string{"a"}, nil, 1, lang.Green, ""},
 		{"a unit of another package not stored", built, both[:1], false, []string{"a"}, []string{"named a"}, 0, lang.Green, ""},
 		{"only a data set of the test ran", built, dataSet, false, []string{"a"}, []string{"named a"}, 0, lang.Green, ""},
-		{"a data set ran and the whole test", built, append(dataSet[:2:2], both[0]), false, []string{"a"}, nil, 1, lang.Green, ""},
+		{"a data set ran and the whole test", built, append(dataSet[:2:2], both[0]), false, []string{"a"}, []string{"named a"}, 0, lang.Green, ""},
 		{"a data set no map knows failed in the package's run", built, []lang.Unit{{Package: "p"}}, false, []string{"s"}, nil, 1, lang.Red, ""},
 		{"a name of no unit", built, both, false, []string{"d"}, []string{"named d"}, 0, lang.Green, ""},
 		{"a name of no unit beside a stored one", built, both, false, []string{"a", "d"}, []string{"named d"}, 1, lang.Green, ""},
@@ -77,7 +77,7 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 		{"a confirmation run", built, both, true, []string{"a"}, []string{"named a"}, 0, lang.Green, ""},
 		{"a name more", built, both, false, []string{"a", "c"}, []string{"named c"}, 1, lang.Green, ""},
 		{"a stored failure and a name more", built, failing, false, []string{"fail_b", "c"}, []string{"named c"}, 1, lang.Red, ""},
-		{"the rest matched nothing", built, both, false, []string{"a", "none_c"}, []string{"named none_c"}, 1, lang.Green, ""},
+		{"the rest gave no result: nothing matched, or it failed before any test", built, both, false, []string{"a", "none_c"}, []string{"named none_c", "named a none_c"}, 1, lang.Green, ""},
 		{"the rest panicked", built, both, false, []string{"a", "panic_c"}, []string{"named panic_c"}, 1, lang.Amber, "panic"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
