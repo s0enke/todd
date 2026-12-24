@@ -1,7 +1,9 @@
 package runner
 
 import (
+	"maps"
 	"os"
+	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/vcs"
@@ -17,6 +19,43 @@ func NamedResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 	return r, cause, problem
 }
 
+// NamedByUnits is NamedResult that first takes the names whose units each
+// have a stored result for the tree, from any run of it (#1077). of gives
+// every unit a run of a name runs, by name. Units runs build only their own
+// packages, so it takes none, and does not ask of, unless a run by name saw
+// the whole tree build (Q88). A name of no unit runs.
+func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string, of func() map[string][]lang.UnitID) (r lang.Result, cause, problem string) {
+	known := map[lang.UnitID]bool{}
+	rest := names
+	if _, built := c.Outcomes.Start(vcs, c).Get(files, buildsCommand); built {
+		unitsOf := of()
+		rest = slices.DeleteFunc(slices.Clone(names), func(n string) bool {
+			var units []lang.Unit
+			for _, u := range unitsOf[n] {
+				units = append(units, lang.Unit{Package: u[0], Test: u[1]})
+			}
+			stored, left := storedResults(vcs, c, files, units)
+			if len(stored) == 0 || len(left) > 0 {
+				return false
+			}
+			maps.Copy(known, stored)
+			return true
+		})
+	}
+	if len(known) == 0 {
+		return NamedResult(vcs, l, c, root, files, names)
+	}
+	c.LogLine("store hit", "store", "names by unit", "hits", len(names)-len(rest), "runs", len(rest)) // the hit rate (#698)
+	if len(rest) == 0 {
+		return settled(known), "", ""
+	}
+	r, cause, problem = NamedResult(vcs, l, c, root, files, rest)
+	if r == lang.Green || cause == "zero-tests" { // neither comes with a problem
+		r, cause = settled(known), ""
+	}
+	return r, cause, problem
+}
+
 // NamedUnits is NamedResult with each unit's result, run or stored (#1403).
 func NamedUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, problem string) {
 	r, cause, units = runNamed(vcs, c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
@@ -26,7 +65,7 @@ func NamedUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[s
 			return lang.Amber, "shadow", nil
 		}
 		defer func() { _ = os.RemoveAll(shadow) }()
-		stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
+		stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
 		if timedOut {
 			return lang.Amber, "timeout", nil
 		}
@@ -36,6 +75,7 @@ func NamedUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[s
 		}
 		LogFailures(l, c.Exec, stdout)
 		res, cse := l.Parse(stdout)
+		putBuilds(vcs, c, files, res, cse, exit)
 		return res, cse, l.UnitResults(stdout)
 	})
 	if problem != "" {

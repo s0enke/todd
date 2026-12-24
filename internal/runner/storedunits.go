@@ -1,9 +1,11 @@
 package runner
 
 import (
+	"maps"
 	"slices"
 	"time"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/vcs"
@@ -42,6 +44,19 @@ func settled(results map[lang.UnitID]bool) lang.Result {
 		}
 	}
 	return lang.Green
+}
+
+// ofWhole are results, those of a run of units (all if nil), without the
+// tests of which the run was asked for data sets only (#1077): Go reports
+// the test too, but its other data sets did not run.
+func ofWhole(results map[lang.UnitID]bool, units []lang.Unit) map[lang.UnitID]bool {
+	whole := maps.Clone(results)
+	maps.DeleteFunc(whole, func(id lang.UnitID, _ bool) bool {
+		test := lang.Unit{Package: id[0], Test: id[1]}
+		return slices.ContainsFunc(units, func(u lang.Unit) bool { return covcache.Covers(test, u) }) &&
+			!slices.ContainsFunc(units, func(u lang.Unit) bool { return covcache.Covers(u, test) })
+	})
+	return whole
 }
 
 // putResults stores each of results, a run's with its cause, for the tree

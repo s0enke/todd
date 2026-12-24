@@ -359,7 +359,7 @@ func UnitsIn(vcs vcs.VCS, l lang.Language, c Config, root string, files map[stri
 	}
 	r, cause, stdout, problem = Tests(l, c, shadow, rest)
 	results = l.UnitResults(stdout)
-	putResults(vcs, c, files, results, cause)
+	putResults(vcs, c, files, ofWhole(results, rest), cause)
 	if len(known) == 0 {
 		return r, cause, results, stdout, problem
 	}
