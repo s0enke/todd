@@ -37,7 +37,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 	}{
 		{"its test alone detected a mutant", toy.Toy{}, nil, ". ./keep.toy\ntest_keep() {\n\t[ \"$(keep)\" = kept ]\n}\n",
 			lang.Block{File: "keep.toy", From: 2, To: 2}, "test-weakened", "keep.toy:2"},
-		{"its tests, not the package's", toy.Toy{},[]lang.UnitID{}, "test_idle() {\n\t:\n}\n", lang.Block{}, "refactor", ""},
+		{"its tests, not the package's", toy.Toy{}, []lang.UnitID{}, "test_idle() {\n\t:\n}\n", lang.Block{}, "refactor", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())

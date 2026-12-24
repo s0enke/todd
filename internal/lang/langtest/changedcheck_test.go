@@ -26,6 +26,7 @@ func TestCheckChanged(t *testing.T) {
 		{"a comment", nil, comment, "0", ""},
 		{"a changed test", nil, value, "1", ""},
 		{"the step alone, on the changes before it", []corpus.Change{value}, corpus.Change{File: "calc_test.toy", Old: "add 3 2", New: "add 3 2 # sum"}, "1", ""},
+		{"not the changes before the step", []corpus.Change{value}, comment, "0", ""},
 		{"a new file", nil, corpus.Change{File: "new_test.toy", Write: "test_a() {\n\ttrue\n}\ntest_b() {\n\ttrue\n}\n"}, "2", ""},
 		{"a removed file", nil, corpus.Change{File: "calc_test.toy", Remove: true}, "1", ""},
 		{"a step that does not parse", nil, broken, "all", ""},

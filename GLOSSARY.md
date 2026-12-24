@@ -52,6 +52,10 @@ _Avoid_: T0 (that is **Last green**'s stand-in), baseline, amber start
 The package a language's units name for the tests of a file, given by the language with no test run and no coverage map, also for a file no build compiles (#1917). A language may answer "not known". The skip base's judgement asks for it where the coverage map does not place the file. In code: `lang.TestFilePackager`.
 _Avoid_: test package (Go's `_test` package is another thing), dir (only toy's packages are named by their dir)
 
+**Test file diff**:
+What differs between two versions of one test file, given by the language: each function, marked as a test or not, is the same, added, changed or deleted, by the rule that decides "the same code" (Q85). A comment or format change is no difference. Where the language gives none, each test of the package counts as changed. The judging since the last green takes the changed tests from it (#1582). In code: `lang.TestFileDiff`, read through `lang.DiffTestFile`.
+_Avoid_: line diff (that one moves lines, Q121), test edit (the older fact `lang.TestFileEdit`, which other callers still read)
+
 **Refactor step**:
 A step that keeps the tests green before and after and changes only test code or only production code.
 _Avoid_: cleanup, refactoring phase (todd never declares phases)
