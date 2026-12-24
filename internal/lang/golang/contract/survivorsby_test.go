@@ -25,7 +25,7 @@ func TestOverImplementedSurvivorsBySetBy(t *testing.T) {
 		t.Fatal(err)
 	}
 	var catalogue map[string]struct {
-		Steps []struct{ Expect, Cause, Pending string }
+		Steps []corpus.Step
 	}
 	readCorpus(t, filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	var ids []string
