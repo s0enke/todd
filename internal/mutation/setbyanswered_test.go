@@ -46,19 +46,17 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 	}
 	asked := []testrun.MapQ{{Root: root, Files: tree}}
 	for _, tc := range []struct {
-		name     string
-		facts    SelectionFacts
-		answer   testrun.MapA
-		asked    []testrun.MapQ
-		prepares bool
-		why      any
-		tests    []string
-		limit    time.Duration
-		cpu      time.Duration
+		name   string
+		facts  SelectionFacts
+		answer testrun.MapA
+		asked  []testrun.MapQ
+		tests  []string
+		limit  time.Duration
+		cpu    time.Duration
 	}{
-		{"every test passes", SelectionFacts{}, testrun.MapA{Map: of(add, sub)}, asked, false, nil, nil, 24 * time.Second, 16 * time.Second},
-		{"a removal step beside a red test", SelectionFacts{Map: of(add, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, false, nil, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
-		{"the selection has no CPU time", SelectionFacts{Map: of(noCPU, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, false, nil, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
+		{"every test passes", SelectionFacts{}, testrun.MapA{Map: of(add, sub)}, asked, nil, 24 * time.Second, 16 * time.Second},
+		{"a removal step beside a red test", SelectionFacts{Map: of(add, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
+		{"the selection has no CPU time", SelectionFacts{Map: of(noCPU, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -76,8 +74,8 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			if !reflect.DeepEqual(port.Asked, tc.asked) {
 				t.Errorf("asked %+v, want %+v", port.Asked, tc.asked)
 			}
-			if b, _ := os.ReadFile(log); prepareRan(b) != tc.prepares {
-				t.Errorf("the prepare run's log: %q; want a prepare run: %v", b, tc.prepares)
+			if b, _ := os.ReadFile(log); prepareRan(b) {
+				t.Errorf("the prepare run's log: %q; want no prepare run", b)
 			}
 			if len(runs) != 2 || runs[1].Reruns != "alone" {
 				t.Fatalf("helper runs %+v; want the package's, then t1's rerun alone", runs)
@@ -92,8 +90,8 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 				t.Errorf("reruns alone %+v; want u1's at %v", alone, tc.limit)
 			}
 			lines := preambleRunLines(t, c.Metrics)
-			if len(lines) != 1 || lines[0]["path"] != "helper" || (lines[0]["preamble ms"] != nil) != tc.prepares || lines[0]["preamble why"] != tc.why {
-				t.Errorf("pass 1 run lines %v; want one of the helper, prepared: %v, why %v", lines, tc.prepares, tc.why)
+			if len(lines) != 1 || lines[0]["path"] != "helper" || lines[0]["preamble ms"] != nil || lines[0]["preamble why"] != nil {
+				t.Errorf("pass 1 run lines %v; want one of the helper, with no preamble", lines)
 			}
 		})
 	}

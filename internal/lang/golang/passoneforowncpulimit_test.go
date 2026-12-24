@@ -11,7 +11,7 @@ import (
 
 // A mutant planned at its own wall limit, but without a CPU limit of its own,
 // takes the run's (#1791): no mutant runs without one, as the port says.
-func TestPassOneForOwnLimitTakesOwnCPULimit(t *testing.T) {
+func TestPassOneForOwnLimitTakesTheRunsCPULimit(t *testing.T) {
 	m := lang.Mutant{File: "calc/calc.go", Line: 3, Mutator: "arithmetic/base", Diff: "d1", ID: "m1"}
 	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m, Tests: []string{"TestA"}, Limit: 12 * time.Second}}, Limit: 5 * time.Second, CPULimit: 14 * time.Second}
 
