@@ -18,6 +18,7 @@ import (
 	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -87,6 +88,7 @@ func run(timeout string) error {
 	dirs := map[string]string{} // import path -> dir relative to root
 	var units, listed []*unit   // listed: data sets todd named
 	var embedded []string
+	var pkgs []testPackage
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for dec.More() {
 		var p struct {
@@ -107,24 +109,27 @@ func run(timeout string) error {
 		if len(p.TestGoFiles)+len(p.XTestGoFiles) == 0 || only != nil && only[p.ImportPath] == nil {
 			continue
 		}
-		binary := filepath.Join(tmp, strconv.Itoa(len(dirs))+".test")
-		if err := build(p.Dir, slices.Concat(p.TestGoFiles, p.XTestGoFiles), binary, p.ImportPath); err != nil {
-			return err
-		}
-		list := exec.Command(binary, "-test.list", ".")
-		list.Dir = p.Dir
+		pkgs = append(pkgs, testPackage{path: p.ImportPath, dir: p.Dir, tests: slices.Concat(p.TestGoFiles, p.XTestGoFiles),
+			binary: filepath.Join(tmp, strconv.Itoa(len(dirs))+".test")})
+	}
+	if err := buildAll(pkgs, tmp); err != nil {
+		return err
+	}
+	for _, p := range pkgs {
+		list := exec.Command(p.binary, "-test.list", ".")
+		list.Dir = p.dir
 		names, err := list.Output()
 		if err != nil {
-			return fmt.Errorf("%s -test.list: %w", p.ImportPath, err)
+			return fmt.Errorf("%s -test.list: %w", p.path, err)
 		}
 		for _, name := range strings.Fields(string(names)) {
-			if only == nil || slices.Contains(only[p.ImportPath], name) || slices.Contains(only[p.ImportPath], "") {
-				units = append(units, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+			if only == nil || slices.Contains(only[p.path], name) || slices.Contains(only[p.path], "") {
+				units = append(units, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary})
 			}
 		}
-		for _, name := range only[p.ImportPath] {
+		for _, name := range only[p.path] {
 			if strings.Contains(name, "/") {
-				listed = append(listed, &unit{Package: p.ImportPath, Test: name, dir: p.Dir, binary: binary})
+				listed = append(listed, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary})
 			}
 		}
 	}
@@ -157,43 +162,134 @@ func run(timeout string) error {
 	}{all, embedded, dirs})
 }
 
-// build builds the test binary of pkg with its test files as code
-// (asCodeDir), so the coverage shows their lines too (#224), and puts them
-// back right after. Where that does not build (an external test that imports
-// its own package, ...), it builds them as they are.
-func build(dir string, tests []string, binary, pkg string) error {
-	compile := func() ([]byte, error) {
-		return exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-o", binary, pkg).CombinedOutput()
+// testPackage is a package with test files.
+type testPackage struct {
+	path, dir string
+	tests     []string // its test files, as go list names them
+	binary    string   // where its test binary goes
+}
+
+// buildAll builds the test binaries of pkgs, at most one per CPU at a time,
+// with their test files as code (asCodeFiles), so the coverage shows their
+// lines too (#224). The cover tool reads no file that is only in an overlay,
+// so the files as code go into the tree, beside the test files, before the
+// builds, and are gone after them (#986). An overlay hides them from the
+// other packages' builds: as code, test files can make an import cycle.
+// Where a package does not build so (an external test that imports its own
+// package, ...), its test files build as they are.
+func buildAll(pkgs []testPackage, tmp string) (err error) {
+	added := map[string]string{} // the files as code, as an overlay that hides them
+	defer func() {
+		for file := range added {
+			err = errors.Join(err, os.Remove(file))
+		}
+	}()
+	overlays := make([]map[string]string, len(pkgs)) // of the test files
+	for i, p := range pkgs {
+		overlays[i] = map[string]string{}
+		for name, src := range asCodeFiles(p.dir, p.tests) {
+			file := filepath.Join(p.dir, name)
+			if src == nil {
+				overlays[i][file] = ""
+				continue
+			}
+			to := file
+			if slices.Contains(p.tests, name) { // it stays a test file: cover does not read it
+				to = filepath.Join(tmp, strconv.Itoa(i)+"_"+name)
+				overlays[i][file] = to
+			}
+			err := writeNew(to, src)
+			if to == file && !errors.Is(err, os.ErrExist) { // never remove a file the tree has
+				added[file] = ""
+			}
+			if err != nil {
+				return err
+			}
+		}
 	}
-	restore, err := asCodeDir(dir, tests)
-	if err == nil {
-		_, err = compile()
-	}
-	if err == nil {
-		_, err = os.Stat(binary) // test files without tests become code: no test files, go test -c writes nothing
-	}
-	if errors.Join(err, restore()) == nil {
+	return perCPU(len(pkgs), func(i int) error {
+		p := pkgs[i]
+		compile := func(replace map[string]string) ([]byte, error) {
+			overlay := filepath.Join(tmp, strconv.Itoa(i)+"_overlay.json")
+			b, _ := json.Marshal(map[string]any{"Replace": replace}) // strings only: cannot fail
+			written := os.WriteFile(overlay, b, os.ModePerm)
+			out, err := exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-overlay="+overlay, "-o", p.binary, p.path).CombinedOutput()
+			return out, errors.Join(written, err)
+		}
+		replace := maps.Clone(added)
+		maps.DeleteFunc(replace, func(file, _ string) bool { return filepath.Dir(file) == p.dir })
+		maps.Copy(replace, overlays[i])
+		_, err := compile(replace)
+		if err == nil {
+			_, err = os.Stat(p.binary) // test files without tests become code: no test files, go test -c writes nothing
+		}
+		if err == nil {
+			return nil
+		}
+		if b, err := compile(added); err != nil {
+			return fmt.Errorf("go test -c %s: %w\n%s", p.path, err, b)
+		}
 		return nil
+	})
+}
+
+// writeNew writes src to a new file; one that exists is an error.
+func writeNew(file string, src []byte) error {
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, os.ModePerm)
+	_, werr := f.Write(src) // not opened: an error too
+	return errors.Join(err, werr, f.Close())
+}
+
+// asCodeFiles are the test files of the package in dir (as go list names
+// them) as code, by name: x_test.go is nil and x_test_todd.go has its code,
+// unless asCode keeps it; the wrappers are in zz_todd_test.go. None if a
+// file does not parse.
+func asCodeFiles(dir string, tests []string) map[string][]byte {
+	files := map[string][]byte{}
+	var wrappers []string
+	var pkg string
+	for _, name := range tests {
+		src, _ := os.ReadFile(filepath.Join(dir, name)) // unreadable: it does not parse either
+		out, ws, keep, err := asCode(src)
+		if err != nil {
+			return nil
+		}
+		files[name] = out
+		if !keep {
+			files[name] = nil
+			files[strings.TrimSuffix(name, ".go")+"_todd.go"] = out
+		}
+		wrappers = append(wrappers, ws...)
+		f, _ := parser.ParseFile(token.NewFileSet(), "", out, parser.PackageClauseOnly) // asCode parsed it
+		pkg = f.Name.Name
 	}
-	if b, err := compile(); err != nil {
-		return fmt.Errorf("go test -c %s: %w\n%s", pkg, err, b)
+	if len(wrappers) > 0 {
+		files["zz_todd_test.go"] = []byte("package " + pkg + "\n\nimport \"testing\"\n\n" + strings.Join(wrappers, "\n") + "\n")
 	}
-	return nil
+	return files
 }
 
 // runAll runs units, each alone and at most one per CPU at a time, with the
 // counters of unit i in dir<i>.
 func runAll(units []*unit, dir, timeout string, dirs map[string]string) error {
-	errs := make([]error, len(units))
+	return perCPU(len(units), func(i int) error {
+		return ran(units[i], dir+strconv.Itoa(i), timeout, dirs)
+	})
+}
+
+// perCPU calls do for 0 to n-1, at most one call per CPU at a time, and gives
+// the errors of all of them.
+func perCPU(n int, do func(i int) error) error {
+	errs := make([]error, n)
 	slots := make(chan struct{}, runtime.NumCPU())
 	var wg sync.WaitGroup
-	for i, u := range units {
+	for i := range n {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			errs[i] = ran(u, dir+strconv.Itoa(i), timeout, dirs)
+			errs[i] = do(i)
 		}()
 	}
 	wg.Wait()
@@ -339,7 +435,7 @@ func blocks(u *unit, dir string, dirs map[string]string) ([]block, error) {
 			continue
 		}
 		name := path.Base(file)
-		if test, ok := strings.CutSuffix(name, "_test_todd.go"); ok { // a test file as code (asCodeDir)
+		if test, ok := strings.CutSuffix(name, "_test_todd.go"); ok { // a test file as code (asCodeFiles)
 			name = test + "_test.go"
 		}
 		blocks = append(blocks, block{File: path.Join(pkg, name), From: from, To: to})
@@ -387,51 +483,6 @@ func asCode(src []byte) (out []byte, wrappers []string, keep bool, err error) {
 		out = slices.Concat(out[:e.at], []byte(e.new), out[e.at+len(e.old):])
 	}
 	return out, wrappers, keep, nil
-}
-
-// asCodeDir puts the test files of the package in dir (as go list names
-// them) in place as code: x_test.go becomes x_test_todd.go unless asCode
-// keeps it, the wrappers go to zz_todd_test.go. restore puts every file
-// back as it was.
-func asCodeDir(dir string, tests []string) (restore func() error, err error) {
-	originals := map[string][]byte{}
-	var created, wrappers []string
-	restore = func() error {
-		var errs []error
-		for _, name := range created {
-			errs = append(errs, os.Remove(filepath.Join(dir, name)))
-		}
-		for name, src := range originals {
-			errs = append(errs, os.WriteFile(filepath.Join(dir, name), src, 0o644))
-		}
-		return errors.Join(errs...)
-	}
-	var errs []error
-	var pkg []byte
-	for _, name := range tests {
-		src, _ := os.ReadFile(filepath.Join(dir, name)) // unreadable: it does not parse either
-		out, ws, keep, err := asCode(src)
-		if err != nil {
-			return restore, fmt.Errorf("%s: %w", name, err)
-		}
-		originals[name] = src
-		to := name
-		if !keep {
-			to = strings.TrimSuffix(name, ".go") + "_todd.go"
-			created = append(created, to)
-			errs = append(errs, os.Remove(filepath.Join(dir, name)))
-		}
-		errs = append(errs, os.WriteFile(filepath.Join(dir, to), out, 0o644))
-		wrappers = append(wrappers, ws...)
-		f, _ := parser.ParseFile(token.NewFileSet(), "", out, parser.PackageClauseOnly) // asCode parsed it
-		pkg = []byte(f.Name.Name)
-	}
-	if len(wrappers) > 0 {
-		created = append(created, "zz_todd_test.go")
-		src := "package " + string(pkg) + "\n\nimport \"testing\"\n\n" + strings.Join(wrappers, "\n") + "\n"
-		errs = append(errs, os.WriteFile(filepath.Join(dir, "zz_todd_test.go"), []byte(src), 0o644))
-	}
-	return restore, errors.Join(errs...)
 }
 
 // isTest: name has one of the prefixes by go test's rule: then nothing or
