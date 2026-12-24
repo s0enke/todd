@@ -41,12 +41,42 @@ func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg strin
 		case problem != "":
 		case len(names) == 0: // no affected test: green without a run
 		default:
-			before, cause, problem = namedResult(vcs, l, c, root, names)
+			before, cause, problem = runner.NamedByUnits(vcs, l, c, root, nil, names, func() map[string][]lang.UnitID { return unitsOnDisk(vcs, l, c, root) })
 		}
 	} else {
 		before, cause, problem = result.Of(vcs, l, c, root, nil)
 	}
 	return before, cause, problem
+}
+
+// unitsOnDisk are the units of each test name in root's tree (#1077): every
+// test file that declares the name, in the package the coverage map has for
+// the file's dir. A dir the map does not know, or no map, gives package "",
+// of which no result is stored, so the name runs. None if a file cannot be
+// read: it may declare any name. None too for a language without a list of
+// its test files (PHP): there a class can inherit a test no file of it
+// declares.
+func unitsOnDisk(vcs vcs.VCS, l lang.Language, c runner.Config, root string) map[string][]lang.UnitID {
+	tree, err := covcache.Scan(vcs, root, l)
+	if _, ok := l.(lang.BuiltTestFileser); !ok || err != nil {
+		return nil
+	}
+	m, _ := base.Map(l, c, root)
+	units := map[string][]lang.UnitID{}
+	for f := range tree.Files {
+		if l.Classify(f) != lang.Test {
+			continue
+		}
+		read, ok := tree.Tests[f]
+		if !ok {
+			return nil
+		}
+		pkg := testedit.PackageOf(m.Map, f)
+		for name := range read.Tests {
+			units[name] = append(units[name], lang.UnitID{pkg, name})
+		}
+	}
+	return units
 }
 
 // OfGated judges a test edit after which the tests pass (#12), or a
