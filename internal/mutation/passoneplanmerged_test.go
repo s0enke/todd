@@ -91,6 +91,22 @@ func TestPassOnePlanMergedOwnNamed(t *testing.T) {
 	}
 }
 
+// A unit planned by its top-level test's name is untimed when one of that
+// test's data sets planned by their own names is, wherever the map has it
+// (#1797).
+func TestPassOnePlanMergedOwnNamedUntimed(t *testing.T) {
+	m := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove"}
+	x, y, z := mergedUnit("test_add/x", 10, time.Second), mergedUnit("test_add/y", 9, 0), mergedUnit("test_add/z", 9, 30*time.Second)
+	for _, units := range [][]lang.Unit{{x, y, z}, {z, y, x}} {
+		run := mergedPlan(t, m, units, []lang.UnitID{{".", "test_add"}, {".", "test_add/y"}, {".", "test_add/z"}})
+
+		want := []lang.PassOneMutant{{Mutant: m, Tests: []string{"test_add"}}}
+		if !reflect.DeepEqual(run, want) {
+			t.Errorf("units %+v: run %+v; want %+v", units, run, want)
+		}
+	}
+}
+
 // The merged unit is untimed when one of its data sets is: the run's
 // limit (roborev 2983).
 func TestPassOnePlanMergedUntimed(t *testing.T) {
