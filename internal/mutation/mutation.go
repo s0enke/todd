@@ -443,7 +443,6 @@ type unmutated struct {
 	checked bool
 	limit   time.Duration
 	cpu     time.Duration // the run's CPU limit by the same rule, from the test run port's answer (#1789); zero: none
-	file    []byte        // the prepare run's file, only for the adapter (lang.MutationRun); nil: none ran
 }
 
 // setOf is SetBy with mutatorFor's mutator for a run of some of funcs, and
@@ -554,7 +553,7 @@ func setOfReport(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) l
 			argv = p.Part(argv)
 			maps.Copy(in, parts[i])
 		}
-		reports[i], problems[i] = Report(vcs, l, rerunning{m, planned(l, argv, lang.MutationRun{Prepared: un.file, Limit: un.limit}), report}, c, root, pkg, in, shards[i])
+		reports[i], problems[i] = Report(vcs, l, rerunning{m, planned(l, argv, lang.MutationRun{Limit: un.limit}), report}, c, root, pkg, in, shards[i])
 	})
 	for _, i := range run {
 		more, b, problem := shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, reports[i], problems[i])
@@ -720,7 +719,7 @@ func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms
 // preambled runs the preamble of mutatorFor's run of the first shard to run,
 // once before the runs (#974), when l is a lang.Preparer and some shard
 // runs (a listing runs no test): un says the tests are checked, and holds the
-// limit by Q84's rule of their timed run (#1136) and the preamble's file;
+// limit by Q84's rule of their timed run (#1136);
 // preamble is its wall time, its tests' timed run and its own time for the
 // pass 1 run line (#1075). Otherwise un is zero.
 func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (un unmutated, preamble []any, problem string) {
@@ -745,7 +744,7 @@ func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lan
 	if err != nil {
 		return unmutated{}, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return unmutated{checked: true, limit: runner.Limit(timed), file: b}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
+	return unmutated{checked: true, limit: runner.Limit(timed)}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
 }
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner
@@ -944,7 +943,7 @@ func resolvedWith(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, 
 // reruns by id (#754).
 func rerunAlone(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, ms []lang.Mutant, argv []string, report string, un unmutated, reruns map[string][]byte) string {
 	for _, m := range ms {
-		rb, problem := Report(vcs, l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Prepared: un.file, Limit: un.limit}), report}, c, root, pkg, files, funcs)
+		rb, problem := Report(vcs, l, rerunning{mutator, planned(l, argv, lang.MutationRun{Mutant: m.ID, Limit: un.limit}), report}, c, root, pkg, files, funcs)
 		if problem != "" {
 			return problem
 		}

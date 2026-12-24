@@ -28,16 +28,6 @@ func (p preparing) Preamble(argv []string) ([]string, string) {
 	return append([]string{"sh", "-c", fmt.Sprintf(`printf 'preamble %%s\n' "$*" >> %s; %s`, p.log, p.script), "sh"}, argv...), "pre"
 }
 
-func (p preparing) Prepare(b []byte) (func([]string) []string, time.Duration, error) {
-	ms, err := strconv.Atoi(strings.TrimSpace(string(b)))
-	if err != nil {
-		return nil, 0, err
-	}
-	return func(argv []string) []string {
-		return append([]string{"sh", "-c", fmt.Sprintf(`printf 'prepared %%s\n' "$*" >> %s; exec "$@"`, p.log), "sh"}, argv...)
-	}, time.Duration(ms) * time.Millisecond, nil
-}
-
 func (preparing) Times(b []byte) (time.Duration, time.Duration, error) {
 	ms, err := strconv.Atoi(strings.TrimSpace(string(b)))
 	return time.Duration(ms) * time.Millisecond, time.Duration(ms) * time.Millisecond, err
@@ -47,15 +37,18 @@ func (preparing) MutantList(string, []string) ([]string, string) {
 	return []string{"sh", "-c", "echo 'k L1' > report"}, "report"
 }
 
-// Planned: its shardResolving's rerun, then prepared when a preamble ran.
+// Planned: its shardResolving's rerun, then prepared when core gives a limit:
+// the tests are checked, as Go's adapter reads it.
 func (p preparing) Planned(argv []string, run lang.MutationRun) []string {
 	argv = p.shardResolving.Planned(argv, run)
-	if run.Prepared != nil {
-		prepared, _, _ := p.Prepare(run.Prepared)
-		argv = prepared(argv)
+	if run.Limit != 0 {
+		argv = append([]string{"sh", "-c", fmt.Sprintf(`printf 'prepared %%s\n' "$*" >> %s; exec "$@"`, p.log), "sh"}, argv...)
 	}
 	return argv
 }
+
+// prepareRan says whether a preparing's file log has a preamble's line.
+func prepareRan(log []byte) bool { return bytes.Contains(log, []byte("preamble ")) }
 
 // preambleRunLines are the pass 1 run lines of the metrics file path.
 func preambleRunLines(t *testing.T, path string) []map[string]any {

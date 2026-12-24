@@ -78,8 +78,8 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			if !reflect.DeepEqual(port.Asked, tc.asked) {
 				t.Errorf("asked %+v, want %+v", port.Asked, tc.asked)
 			}
-			if _, err := os.Stat(log); os.IsNotExist(err) == tc.prepares {
-				t.Errorf("the prepare run's log: %v; want one: %v", err, tc.prepares)
+			if b, _ := os.ReadFile(log); prepareRan(b) != tc.prepares {
+				t.Errorf("the prepare run's log: %q; want a prepare run: %v", b, tc.prepares)
 			}
 			if len(runs) != 2 || runs[1].Reruns != "alone" {
 				t.Fatalf("helper runs %+v; want the package's, then t1's rerun alone", runs)
@@ -90,8 +90,8 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 				}
 			}
 			alone := mutatorsAlone(reruns)
-			if len(alone) != 1 || alone[0].Mutant != "u1" || alone[0].Limit != tc.limit || (alone[0].Prepared != nil) != tc.prepares {
-				t.Errorf("reruns alone %+v; want u1's at %v, with the prepare run's file: %v", alone, tc.limit, tc.prepares)
+			if len(alone) != 1 || alone[0].Mutant != "u1" || alone[0].Limit != tc.limit {
+				t.Errorf("reruns alone %+v; want u1's at %v", alone, tc.limit)
 			}
 			lines := preambleRunLines(t, c.Metrics)
 			if len(lines) != 1 || lines[0]["path"] != "helper" || (lines[0]["preamble ms"] != nil) != tc.prepares || lines[0]["preamble why"] != tc.why {
