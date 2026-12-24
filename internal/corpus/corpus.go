@@ -24,7 +24,7 @@ type Scenario struct {
 
 // Step is one step of a scenario and what todd says to it.
 type Step struct {
-	Kind    string // edit, bash or commit (git commit -am, no verdict, #1640); stop comes with #8
+	Kind    string // edit, bash, commit (git commit -am, no verdict, #1640) or outside (a change no check judges, #1425); stop comes with #8
 	Does    string
 	Expect  string // allow or deny
 	Cause   string
@@ -123,8 +123,8 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	ids := slices.Sorted(maps.Keys(catalogue))
 	for _, id := range ids {
 		for i, s := range catalogue[id].Steps {
-			if err == nil && s.Kind == "commit" && s.Expect+s.Cause+s.After != "" {
-				err = fmt.Errorf("%s: step %d: commit: want no expect, cause or after, it gets no verdict", id, i+1)
+			if err == nil && (s.Kind == "commit" || s.Kind == "outside") && s.Expect+s.Cause+s.After != "" {
+				err = fmt.Errorf("%s: step %d: %s: want no expect, cause or after, it gets no verdict", id, i+1, s.Kind)
 			}
 			if err == nil && s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
 				err = fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
@@ -142,9 +142,9 @@ func (s Step) Replayed() bool {
 
 // Lands says whether the step's change stays in the tree: the tree follows
 // the catalogue's verdict, so an allowed step's does, a denied one's does
-// not.
+// not. An outside step's does with no verdict (#1425).
 func (s Step) Lands() bool {
-	return s.Expect == "allow"
+	return s.Expect == "allow" || s.Kind == "outside"
 }
 
 // CheckpointCauses are the causes a checkpoint gives (#276).
