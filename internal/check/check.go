@@ -251,7 +251,7 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	}
 	// The copy holds the files git ignores (.env, caches), as the tree a
 	// checkpoint judges does: without them each would be a change.
-	base, done, problem := baseCopy(vcs, l, root, "HEAD")
+	base, done, problem := baseByGit(vcs, l, root, "HEAD")
 	if problem != "" {
 		return
 	}

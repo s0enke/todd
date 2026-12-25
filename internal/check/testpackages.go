@@ -14,7 +14,7 @@ import (
 // tree at rev marks, the checkpoint's last green (Q104, #1684); a problem
 // if the tree can't be copied or the listing fails.
 func revTestPackages(vcs vcs.VCS, l lang.Language, c runner.Config, root, rev string) ([]string, string) {
-	dir, done, problem := baseCopy(vcs, l, root, rev)
+	dir, done, problem := baseByGit(vcs, l, root, rev)
 	if problem != "" {
 		return nil, problem
 	}
