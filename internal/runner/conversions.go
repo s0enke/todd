@@ -27,6 +27,9 @@ func Conversions(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 		defer func() { _ = os.RemoveAll(shadow) }()
 		a := cv.ConversionsCommand(lines)
 		if a.Fresh != "" {
+			if link := linkAbove(shadow, nil, a.Fresh); link != "" {
+				return nil, UnderLinkError{File: a.Fresh, Link: link}
+			}
 			if err := os.RemoveAll(filepath.Join(shadow, a.Fresh)); err != nil {
 				return nil, err
 			}
