@@ -22,6 +22,31 @@ func TestFileReadsTheFileAtRevFromRoot(t *testing.T) {
 	}
 }
 
+// File gives the blob's bytes: no filter of .gitattributes runs, so an ident
+// line is as it was committed, unlike in a checkout (roborev 1774).
+func TestFileRunsNoFilter(t *testing.T) {
+	const committed = "package a\n\nconst id = \"$Id$\"\n"
+	root := fixture.Committed(t, map[string]string{".gitattributes": "a.go ident\n", "a.go": committed})
+
+	got, err := Adapter{}.File(root, "HEAD", "a.go")
+
+	if err != nil || string(got) != committed {
+		t.Errorf("got %q, %v; want %q, no error", got, err, committed)
+	}
+}
+
+// Without git there is no answer: an error, and not a missing file (#1575).
+func TestFileWithoutGitFails(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"a.go": "package a\n"})
+	t.Setenv("PATH", "")
+
+	got, err := Adapter{}.File(root, "HEAD", "a.go")
+
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("got %q, %v; want an error that is not fs.ErrNotExist", got, err)
+	}
+}
+
 // A path that rev has but git cannot show, here a submodule whose commit
 // the repo lacks, is not missing (#1669).
 func TestFileOfAPathGitCannotShowIsNotMissing(t *testing.T) {
