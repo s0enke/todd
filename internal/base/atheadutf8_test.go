@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -20,7 +20,7 @@ func TestAtHeadKeepsNoContentThatIsNotUTF8(t *testing.T) {
 
 	r = atHead(m, root, r, files)
 
-	if _, err := r.FileBy(cycle.VCS, root, "bin.dat"); !errors.Is(err, ErrNoContent) {
+	if _, err := r.FileBy(git.Adapter{}, root, "bin.dat"); !errors.Is(err, ErrNoContent) {
 		t.Errorf("got %v, want %v", err, ErrNoContent)
 	}
 }

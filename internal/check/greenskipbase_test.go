@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -28,7 +27,7 @@ func skipBaseCalc(t *testing.T, root string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	b, err := r.FileBy(cycle.VCS, root, "calc.toy")
+	b, err := r.FileBy(git.Adapter{}, root, "calc.toy")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -36,7 +35,7 @@ func TestOfWithoutRepository(t *testing.T) {
 
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 	fixture.WriteFile(t, filepath.Join(root, "lib", "new.toy"), mul)
-	was, err := b.FileBy(cycle.VCS, root, "calc.toy")
+	was, err := b.FileBy(git.Adapter{}, root, "calc.toy")
 	if got := b.ChangedBy(git.Adapter{}, root); !slices.Equal(got, []string{"calc.toy", "lib/new.toy"}) || string(was) != add || err != nil {
 		t.Errorf("changed %v, calc.toy was %q (%v); want calc.toy and lib/new.toy changed, calc.toy from add", got, was, err)
 	}
@@ -64,7 +63,7 @@ func TestOfWithoutRecordIsT0(t *testing.T) {
 
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 			b := Of(git.Adapter{}, toy.Toy{}, root) // the next check: T0 is kept
-			was, err := b.FileBy(cycle.VCS, root, "calc.toy")
+			was, err := b.FileBy(git.Adapter{}, root, "calc.toy")
 			_, green := Load(root)
 			if got := b.ChangedBy(git.Adapter{}, root); !slices.Equal(got, []string{"calc.toy"}) || string(was) != add || err != nil || green {
 				t.Errorf("changed %v, calc.toy was %q (%v), a last green %v; want calc.toy changed from add, T0 kept, no last green", got, was, err, green)

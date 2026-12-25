@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -59,7 +59,7 @@ func TestGreenMapStale(t *testing.T) {
 		{"a file the map did not run", map[string]string{"calc.toy": add, "other.toy": sub}, map[string]string{"calc.toy": add, "other.toy": mul}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := greenMapOf(t, tc.green, tc.mapped, ran).Stale(cycle.VCS); got != tc.want {
+			if got := greenMapOf(t, tc.green, tc.mapped, ran).Stale(git.Adapter{}); got != tc.want {
 				t.Errorf("Stale = %q, want %q", got, tc.want)
 			}
 		})

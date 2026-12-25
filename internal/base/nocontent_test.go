@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // Record.File's error for a file it holds no content of carries the
@@ -12,7 +12,7 @@ import (
 func TestRecordFileNoContentCarriesTheHash(t *testing.T) {
 	r := Record{Files: map[string]string{"data.txt": "abc"}}
 
-	_, err := r.FileBy(cycle.VCS, "", "data.txt")
+	_, err := r.FileBy(git.Adapter{}, "", "data.txt")
 
 	var nc NoContentError
 	if !errors.As(err, &nc) || nc.Hash != "abc" || !errors.Is(err, ErrNoContent) {

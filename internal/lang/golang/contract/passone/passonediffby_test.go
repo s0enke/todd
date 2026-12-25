@@ -32,7 +32,7 @@ func TestPassOneDiffBySetByMatchesTheWrapper(t *testing.T) {
 	l := golang.Go{}
 	set := func(env []string, parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
 		t.Helper()
-		dl, mutated := cycle.Diffing(cycle.VCS, l, root, cycle.Rev("HEAD"), edit)
+		dl, mutated := cycle.Diffing(git.Adapter{}, l, root, cycle.Rev("HEAD"), edit)
 		c := runner.ConfigFrom(env)
 		cov := lang.CoverageMap{Packages: map[string]string{"example.com/calc/calc": "calc"}, Units: []lang.Unit{
 			{Package: "example.com/calc/calc", Test: "TestCalc", Elapsed: 25 * time.Second, Ran: []lang.Block{{File: "calc/calc.go", From: 3, To: 12}}},

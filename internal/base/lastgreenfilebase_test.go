@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -26,7 +26,7 @@ func TestLastGreenFileTakesTheHashFromTheError(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"a.txt": "1\n"})
 	sum := sha256.Sum256([]byte("1\n"))
 
-	b, err := LastGreenFile(cycle.VCS, root, noContentBase{hex.EncodeToString(sum[:])}, "a.txt")
+	b, err := LastGreenFile(git.Adapter{}, root, noContentBase{hex.EncodeToString(sum[:])}, "a.txt")
 
 	if string(b) != "1\n" || err != nil {
 		t.Errorf("got %q, %v; want HEAD's a.txt", b, err)

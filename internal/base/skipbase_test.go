@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -29,7 +28,7 @@ func TestSkipBase(t *testing.T) {
 	}
 
 	r, ok := SkipBase(root)
-	got, err := r.FileBy(cycle.VCS, root, "calc.toy")
+	got, err := r.FileBy(git.Adapter{}, root, "calc.toy")
 	if !ok || err != nil || string(got) != add {
 		t.Errorf("the skip base's calc.toy: %q, %v, %v; want the first skip's", got, ok, err)
 	}

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/git"
 )
 
 // A green test edit moves the record and not the map (TestEdited), so the
@@ -26,7 +26,7 @@ func TestGreenMapLacks(t *testing.T) {
 		{"a test file the last green does not have", nil, map[string]string{"calc_test.toy": tested}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := greenMapOf(t, tc.green, tc.mapped, nil).Lacks(cycle.VCS, "calc_test.toy"); !slices.Equal(got, tc.want) {
+			if got := greenMapOf(t, tc.green, tc.mapped, nil).Lacks(git.Adapter{}, "calc_test.toy"); !slices.Equal(got, tc.want) {
 				t.Errorf("Lacks = %q, want %q", got, tc.want)
 			}
 		})

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -36,7 +35,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 	step("calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 3)\" = 0 ]\n}\n", "refactor")
 	before, _ := base.Load(root)
 	m, ok := base.Map(toy.Toy{}, runner.WithRoot(runner.LoadConfig(), root), root)
-	was, _ := before.FileBy(cycle.VCS, root, "calc_test.toy")
+	was, _ := before.FileBy(git.Adapter{}, root, "calc_test.toy")
 	named, _ := toy.Toy{}.Tests(was)
 	if mapped := m.Tree.Tests["calc_test.toy"].Tests["test_sub"]; !ok || mapped == "" || mapped == named["test_sub"] {
 		t.Fatalf("the map holds the record's test_sub, want it left behind")
