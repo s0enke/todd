@@ -840,7 +840,7 @@ func logProgress(c runner.Config, pkg, path string) {
 // Report is the report of SetBy's tool run: mutator's mutation run in a
 // shadow copy without l's vendor folder (a wrapper hides it). A mutator that
 // carries files of its own (filesMutation) has them written into the shadow
-// too; a write that fails surfaces as the run's own failure below.
+// too; a write that fails is a problem, and the tool does not run.
 func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	b, problem := reportCut(vcs, l, mutator, c, root, pkg, files, funcs)
 	if problem != "" {
@@ -868,7 +868,9 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 	defer func() { _ = os.RemoveAll(shadow) }()
 	argv, report := mutator.Mutation(pkg, funcs)
 	if fm, ok := mutator.(filesMutation); ok {
-		_ = runner.WriteFiles(shadow, fm.MutationFiles(pkg, funcs))
+		if err := runner.WriteFiles(shadow, fm.MutationFiles(pkg, funcs)); err != nil {
+			return nil, "todd could not write the mutation tool's files (" + err.Error() + ")"
+		}
 	}
 	path := filepath.Join(shadow, report)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {

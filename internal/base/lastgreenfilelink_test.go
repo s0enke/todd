@@ -1,10 +1,8 @@
 package base
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -29,76 +27,84 @@ func greenAt(root string, files map[string]string) Record {
 	return atHead(git.Adapter{}, root, r, files)
 }
 
-// The record marks the content atHead keeps, which is of no code: the check
-// for a link reads it, and the reader needs no classifier.
-func TestAtHeadMarksTheContentItKeeps(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
-
-	r := greenAt(root, map[string]string{"data.txt": "2\n", "calc.toy": "code\n"})
-
-	if !slices.Equal(r.OffHead, []string{hash("2\n")}) {
-		t.Errorf("got %v; want data.txt's content marked, and not calc.toy's", r.OffHead)
+// setBack fails t unless Tree's copy of root at r has each of want (path ->
+// content) as a regular file.
+func setBack(t *testing.T, root string, r Record, want map[string]string) {
+	t.Helper()
+	dir, kept, problem := TreeKept(git.Adapter{}, root, r)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	if problem != "" || len(kept) != 0 {
+		t.Fatalf("problem %q, kept %q; want none", problem, kept)
+	}
+	for f, content := range want {
+		at := filepath.Join(dir, f)
+		if fi, err := os.Lstat(at); err != nil || !fi.Mode().IsRegular() {
+			t.Errorf("%s: %v, %v; want a regular file", f, fi, err)
+		}
+		if b, err := os.ReadFile(at); string(b) != content {
+			t.Errorf("%s = %q, %v; want %q", f, b, err, content)
+		}
 	}
 }
 
-// A file that is no code and is reached through a link now has no content
-// of the record's (roborev 2122 #1): the copy would write it through the
-// link. The file the link points to keeps it.
-func TestLastGreenFileGivesNoContentThroughALink(t *testing.T) {
+// A file that is no code and is a link at the green and now is set back as
+// a regular file (roborev 2122 #1, #1534), and the file it points to too.
+func TestTreeSetsAnAliasBack(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
-	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "2\n")
-	replaceByLink(t, filepath.Join(root, "alias.txt"), filepath.Join(root, "data.txt"))
+	data := filepath.Join(root, "data.txt")
+	fixture.WriteFile(t, data, "2\n")
+	replaceByLink(t, filepath.Join(root, "alias.txt"), data)
 	r := greenAt(root, map[string]string{"data.txt": "2\n", "alias.txt": "2\n"})
-	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "3\n")
+	fixture.WriteFile(t, data, "now\n")
 
-	alias, aerr := LastGreenFile(root, r, "alias.txt")
-	data, derr := LastGreenFile(root, r, "data.txt")
+	setBack(t, root, r, map[string]string{"data.txt": "2\n", "alias.txt": "2\n"})
 
-	if !errors.Is(aerr, ErrNoContent) || string(data) != "2\n" || derr != nil {
-		t.Errorf("got alias %q, %v, data %q, %v; want no content, and data's 2", alias, aerr, data, derr)
-	}
+	stays(t, data)
 }
 
-// Nor when the file became a link after the green (roborev 2122 #2).
-func TestLastGreenFileGivesNoContentOfALinkMadeAfterTheGreen(t *testing.T) {
+// So is one that became a link after the green (roborev 2122 #2).
+func TestTreeSetsBackALinkMadeAfterTheGreen(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
-	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "2\n")
 	r := greenAt(root, map[string]string{"data.txt": "2\n"})
 	outside := filepath.Join(t.TempDir(), "out.txt")
-	fixture.WriteFile(t, outside, "3\n")
+	fixture.WriteFile(t, outside, "now\n")
 	replaceByLink(t, filepath.Join(root, "data.txt"), outside)
 
-	b, err := LastGreenFile(root, r, "data.txt")
+	setBack(t, root, r, map[string]string{"data.txt": "2\n"})
 
-	if !errors.Is(err, ErrNoContent) {
-		t.Errorf("got %q, %v; want %v", b, err, ErrNoContent)
-	}
+	stays(t, outside)
 }
 
-// Nor of a file under a link to a directory: git lists d/x, and the copy
-// would write it through d.
-func TestLastGreenFileGivesNoContentUnderALinkToADirectory(t *testing.T) {
+// So is one whose target is missing (roborev 2131 #1): the target is not
+// made.
+func TestTreeSetsADanglingLinkBack(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"d/x": "1\n"})
-	fixture.WriteFile(t, filepath.Join(root, "d", "x"), "2\n")
-	r := greenAt(root, map[string]string{"d/x": "2\n"})
-	outside := t.TempDir()
-	fixture.WriteFile(t, filepath.Join(outside, "x"), "3\n")
-	replaceByLink(t, filepath.Join(root, "d"), outside)
+	root := fixture.Committed(t, map[string]string{"data.txt": "1\n"})
+	r := greenAt(root, map[string]string{"data.txt": "2\n"})
+	missing := filepath.Join(t.TempDir(), "missing")
+	replaceByLink(t, filepath.Join(root, "data.txt"), missing)
 
-	b, err := LastGreenFile(root, r, "d/x")
+	setBack(t, root, r, map[string]string{"data.txt": "2\n"})
 
-	if !errors.Is(err, ErrNoContent) {
-		t.Errorf("got %q, %v; want %v", b, err, ErrNoContent)
+	if _, err := os.Lstat(missing); !os.IsNotExist(err) {
+		t.Errorf("the link's target: %v; want it missing", err)
 	}
 }
 
-// A file that was a link at the green and is a regular file now keeps the
-// green's content (roborev 2122 #3): only the tree of now can write
-// through a link.
+// A file under a directory that is a link now is set back in a directory
+// of the copy (roborev 2113 #1).
+func TestTreeSetsAFileUnderALinkedDirectoryBack(t *testing.T) {
+	root, outside := linkedDir(t)
+
+	setBack(t, root, greenAt(root, map[string]string{"keep": "k\n", "d/x": "2\n"}), map[string]string{"d/x": "2\n"})
+
+	stays(t, filepath.Join(outside, "x"))
+}
+
+// A file that was a link at the green and is a regular file now has the
+// green's content (roborev 2122 #3).
 func TestLastGreenFileKeepsTheContentOfALinkThatIsGone(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"flag": "1\n"})
@@ -118,8 +124,7 @@ func TestLastGreenFileKeepsTheContentOfALinkThatIsGone(t *testing.T) {
 	}
 }
 
-// A code file through a link is as on main: the record's content (#1534
-// owns the writes through it).
+// A code file through a link has the record's content.
 func TestLastGreenFileGivesACodeFileThroughALink(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "head\n"})

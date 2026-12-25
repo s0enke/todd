@@ -16,16 +16,13 @@ import (
 // whose blob at Head is another (#1624), and the upstream base it was written on (#1254): "" with
 // none. Head is the commit of HEAD at the green (#1624): "" with none, and
 // in a record written before #1624. Vendor is the adapter's vendor folder,
-// which a listing outside git leaves out (#1213). OffHead marks the hashes
-// of the contents atHead keeps, which are of no code: File gives none of
-// them for a file reached through a link now (roborev 2122).
+// which a listing outside git leaves out (#1213).
 type Record struct {
 	Files    map[string]string
 	Contents map[string]string
 	Base     string   `json:",omitempty"`
 	Head     string   `json:",omitempty"`
 	Vendor   []string `json:",omitempty"`
-	OffHead  []string `json:",omitempty"`
 }
 
 // Step is what a check found about the tree after its edit.
