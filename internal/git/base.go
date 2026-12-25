@@ -5,6 +5,10 @@ import (
 	"os/exec"
 )
 
+// Knows says git knows rev, a revision or another tree-ish, in the repo
+// that holds root; false without a repo.
+func (Adapter) Knows(root, rev string) bool { return KnownBase(root, rev) }
+
 // KnownBase says git knows base, the tree-ish a checkpoint of the project
 // at root is judged against (#276).
 func KnownBase(root, base string) bool {
