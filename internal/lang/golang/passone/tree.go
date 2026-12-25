@@ -108,7 +108,7 @@ func childTree(root, tree, bin, pkg string, plan []mutant) (problem string, time
 		return problem, times
 	}
 	pattern, limit := treeRun(plan)
-	v := verdict(runBin(filepath.Join(tree, pkg), limit, nil, bin, "-test.run="+pattern, "-test.failfast"))
+	v := verdict(runBin(filepath.Join(tree, pkg), limit, nil, bin, "-test.run="+pattern, "-test.failfast", "-test.paniconexit0"))
 	took("testMs")
 	if v != "escaped" {
 		problem = "todd: the tests " + pattern + " of " + pkg + " fail in the copy of the tree with no mutant: " + v

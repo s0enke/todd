@@ -32,7 +32,7 @@ func patternRun(dir, bin string, env []string, m mutant, run func(dir string, li
 		patterns = []string{""}
 	}
 	for _, p := range patterns {
-		if v := verdict(run(dir, limit, env, bin, "-test.run="+p, "-test.failfast")); v != "escaped" {
+		if v := verdict(run(dir, limit, env, bin, "-test.run="+p, "-test.failfast", "-test.paniconexit0")); v != "escaped" {
 			return v
 		}
 	}
