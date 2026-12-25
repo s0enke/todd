@@ -16,7 +16,7 @@ var _ lang.Converting = Go{}
 // its go.mod and go.sum, and the asked lines into the shadow copy, and
 // runs it there with go run -C (#1443).
 func TestConversionsCommand(t *testing.T) {
-	want := map[string]string{".todd-convert/lines.json": `[{"File":"calc/calc.go","Line":3}]`}
+	want := map[string]string{".todd-convert/lines.json": `[{"File":"calc/calc.go","Line":3},{"File":"shapes/shapes.go","Line":5}]`}
 	for from, to := range map[string]string{"convert/main.go": ".todd-convert/main.go", "convert/go.mod.txt": ".todd-convert/go.mod", "convert/go.sum.txt": ".todd-convert/go.sum"} {
 		src, err := os.ReadFile(from)
 		if err != nil {
@@ -25,7 +25,7 @@ func TestConversionsCommand(t *testing.T) {
 		want[to] = string(src)
 	}
 
-	a := Go{}.ConversionsCommand([]lang.Line{{File: "calc/calc.go", Line: 3}})
+	a := Go{}.ConversionsCommand([]lang.Line{{File: "calc/calc.go", Line: 3}, {File: "shapes/shapes.go", Line: 5}})
 
 	got := map[string]string{}
 	for name, b := range a.Files {
@@ -62,9 +62,10 @@ func TestParseConversions(t *testing.T) {
 	}
 }
 
-// The helper's go.mod requires the versions todd's go.mod does, and its
-// go.sum holds only lines todd's go.sum holds: the helper builds against
-// what todd's own tests compile it with.
+// The helper's go.mod requires x/tools, and each module at the version
+// todd's go.mod does. Its go.sum holds both lines of each, and only lines
+// todd's go.sum holds: the helper builds against what todd's own tests
+// compile it with.
 func TestConversionsHelperPins(t *testing.T) {
 	read := func(name string) string {
 		b, err := os.ReadFile(name)
@@ -83,16 +84,22 @@ func TestConversionsHelperPins(t *testing.T) {
 		return out
 	}
 	todd, helper := required(read("../../../go.mod")), required(read("convert/go.mod.txt"))
-	if len(helper) == 0 {
-		t.Error("the helper's go.mod requires nothing")
+	if helper["golang.org/x/tools"] == "" {
+		t.Error("the helper's go.mod does not require golang.org/x/tools")
 	}
+	helperSum := read("convert/go.sum.txt")
 	for path, version := range helper {
 		if todd[path] != version {
 			t.Errorf("the helper requires %s %s, todd %q", path, version, todd[path])
 		}
+		for _, of := range []string{version, version + "/go.mod"} {
+			if !strings.Contains(helperSum, path+" "+of+" h1:") {
+				t.Errorf("the helper's go.sum lacks %s %s", path, of)
+			}
+		}
 	}
 	sum := read("../../../go.sum")
-	for l := range strings.Lines(read("convert/go.sum.txt")) {
+	for l := range strings.Lines(helperSum) {
 		if !strings.Contains(sum, l) {
 			t.Errorf("todd's go.sum lacks %q", l)
 		}

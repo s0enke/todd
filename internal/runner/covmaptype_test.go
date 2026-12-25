@@ -40,6 +40,7 @@ func (typed) ParseConversions([]byte) ([]lang.Line, error) {
 // line (#1443).
 func TestCoverageMapLineCountsConversions(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "limit=1\nadd() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
