@@ -1,5 +1,28 @@
 package git
 
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Worktree checks rev out into a new detached git worktree of the repo that
+// holds root: the dir of root in it, and remove, which takes the worktree
+// out of the repo and off the disk. The error is git's message, trimmed.
+func (Adapter) Worktree(root, rev string) (dir string, remove func(), err error) {
+	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
+	if out, err := AddWorktree(wt, rev, root); err != nil {
+		_ = os.RemoveAll(wt)
+		return "", nil, errors.New(strings.TrimSpace(string(out)))
+	}
+	rel := Prefix(root) // the worktree add ran: git knows root
+	return filepath.Join(wt, strings.TrimSpace(string(rel))), func() {
+		RemoveWorktree(root, wt)
+		_ = os.RemoveAll(wt)
+	}, nil
+}
+
 // AddWorktree adds a detached git worktree of treeish at wt, for the repo at
 // root, and gives git's output. A treeish the repo does not know is an
 // error.

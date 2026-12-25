@@ -8,7 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
@@ -30,7 +29,7 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		}
 		return judge.Allow("other")
 	}
-	if toddignoreHides(root, file) {
+	if toddignore.Hides(vcs, root, file) {
 		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore")
 	}
 	if cycle.CodeUnchangedBy(l, root, file, content) {
@@ -98,15 +97,6 @@ func toddignored(vcs vcs.VCS, l lang.Language, root, content string) judge.Verdi
 		}
 	}
 	return judge.Allow("other")
-}
-
-// toddignoreHides reports whether root's current .toddignore hides file from
-// the guard, even a file that does not exist yet (#1085): git.Excludes asks
-// git's own matcher with that .toddignore as the only excludes, so .gitignore
-// and tracked files do not count. Where git gives no answer it hides nothing.
-func toddignoreHides(root, file string) bool {
-	ti := filepath.Join(root, ".toddignore")
-	return git.Excludes(ti, file)
 }
 
 // flipUnused: an edit that only gives old test types methods lands those types

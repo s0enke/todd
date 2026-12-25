@@ -107,7 +107,7 @@ func TestChangedContract(t *testing.T) {
 // repoOf makes s in a temp dir and gives the dir: its Earlier files
 // committed first, then its Tracked files committed as HEAD (staged only
 // with NoCommit), its upstream branch set, its Ignored ones in the exclude
-// file and on disk, its Untracked ones on disk, then its Disk content and
+// file, with its IgnoredDirs, and on disk, its Untracked ones on disk, then its Disk content and
 // its Gone files; with NoRepo no repo at all.
 func repoOf(t *testing.T, s vcstest.State) string {
 	t.Helper()
@@ -140,7 +140,7 @@ func repoOf(t *testing.T, s vcstest.State) string {
 			fixture.Git(t, dir, "branch", "-q", "--set-upstream-to=up")
 		}
 		if len(s.Ignored) > 0 {
-			fixture.WriteFile(t, filepath.Join(dir, ".git", "info", "exclude"), strings.Join(s.Ignored, "\n")+"\n")
+			fixture.WriteFile(t, filepath.Join(dir, ".git", "info", "exclude"), strings.Join(append(s.IgnoredDirs, s.Ignored...), "\n")+"\n")
 		}
 		for _, f := range s.Ignored {
 			fixture.WriteFile(t, filepath.Join(dir, f), content(f))

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // treeOfProject is a committed toy project with add and test_add, plus
@@ -84,9 +85,10 @@ func TestCheckTreeOfLastCommit(t *testing.T) {
 
 // A base or a tree git does not know is todd's error (#280).
 func TestCheckTreeOfUnknownTreeish(t *testing.T) {
-	root := treeOfProject(t, nil)
+	root := t.TempDir()
+	port, _ := vcstest.State{Tracked: []string{"calc.toy"}}.Memory(t, root)
 	for _, args := range [][2]string{{"nope", "HEAD^{tree}"}, {"HEAD", "nope"}} {
-		got := CheckTreeOf(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, args[0], args[1])
+		got := CheckTreeOf(port, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, args[0], args[1])
 
 		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
 			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
