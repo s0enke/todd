@@ -55,7 +55,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 	case <-after(backstop(c)): // work in todd's own process past the deadline (#1775)
 		v = late
 	}
-	return headHint(l, committedOr(l, v, root, file, content), root)
+	return headHint(vcs, l, committedOr(vcs, l, v, root, file, content), root)
 }
 
 // backstop is how long Check waits for the edit check (Q141): to the
@@ -70,12 +70,12 @@ func backstop(c runner.Config) time.Duration {
 
 // headHint adds to a test-passes deny the way back to the last commit
 // (#1575, ADR 0012): the test files git can put back to HEAD.
-func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
+func headHint(vcs vcs.VCS, l lang.Language, v judge.Verdict, root string) judge.Verdict {
 	if v.Cause != "test-passes" {
 		return v
 	}
 	var tests []string
-	for _, f := range VCS.OffHead(root) {
+	for _, f := range vcs.OffHead(root) {
 		if l.Classify(filepath.FromSlash(f)) == lang.Test {
 			tests = append(tests, f)
 		}
@@ -92,11 +92,11 @@ func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
 // says what the check said. A file outside the project, or one the
 // .toddignore hides, keeps the deny: that guards the guard, also where the
 // deadline deny took its cause's place (roborev 1777).
-func committedOr(l lang.Language, v judge.Verdict, root, file, content string) judge.Verdict {
+func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, content string) judge.Verdict {
 	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other {
 		return v
 	}
-	if head, err := VCS.File(root, "HEAD", file); err != nil || string(head) != content || toddignore.Hides(VCS, root, file) {
+	if head, err := vcs.File(root, "HEAD", file); err != nil || string(head) != content || toddignore.Hides(vcs, root, file) {
 		return v
 	}
 	a := judge.Allow("committed-content")
@@ -108,7 +108,7 @@ func committedOr(l lang.Language, v judge.Verdict, root, file, content string) j
 // (git write-tree), against base (#280): in a git worktree of base that holds
 // tree's files. The project at root is never changed.
 func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
-	dir, done, problem := worktree(root, base)
+	dir, done, problem := worktree(vcs, root, base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -205,8 +205,8 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 
 // worktree checks treeish out into a new git worktree of the repo at root:
 // the dir of root in it, and done, which removes it and its caches.
-func worktree(root, treeish string) (dir string, done func(), problem string) {
-	dir, remove, err := VCS.Worktree(root, treeish)
+func worktree(vcs vcs.VCS, root, treeish string) (dir string, done func(), problem string) {
+	dir, remove, err := vcs.Worktree(root, treeish)
 	if err != nil {
 		return "", nil, "git could not check out the base (" + err.Error() + ")"
 	}

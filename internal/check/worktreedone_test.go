@@ -13,7 +13,7 @@ func TestWorktreeDoneRemovesTheWorktreeFromTheRepo(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
 	before := fixture.Git(t, root, "worktree", "list", "--porcelain")
-	_, done, problem := worktree(root, "HEAD")
+	_, done, problem := worktree(VCS, root, "HEAD")
 	if problem != "" {
 		t.Fatal(problem)
 	}

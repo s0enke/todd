@@ -15,7 +15,7 @@ func TestCommittedOrKeepsWhatTheCheckSaid(t *testing.T) {
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests})
 
-	got := committedOr(toy.Toy{}, judge.Denied("test-passes", "x"), root, "calc_test.toy", tests)
+	got := committedOr(VCS, toy.Toy{}, judge.Denied("test-passes", "x"), root, "calc_test.toy", tests)
 
 	want := judge.Verdict{Verdict: "allow", Cause: "committed-content", Reason: "the check said test-passes: x; the last green did not move"}
 	if got != want {

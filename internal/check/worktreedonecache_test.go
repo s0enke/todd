@@ -13,7 +13,7 @@ func TestWorktreeDoneDropsTheWorktreesCache(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the cache dir on macOS: not the user's
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
-	dir, done, problem := worktree(root, "HEAD")
+	dir, done, problem := worktree(VCS, root, "HEAD")
 	if problem != "" {
 		t.Fatal(problem)
 	}

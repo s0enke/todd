@@ -16,7 +16,7 @@ func TestHeadHintOnlyOnTestPasses(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), ". ./calc.toy\n# off HEAD\n")
 	v := judge.Denied("untested-change", "no test covers it")
 
-	got := headHint(toy.Toy{}, v, root)
+	got := headHint(VCS, toy.Toy{}, v, root)
 
 	if got != v {
 		t.Errorf("got %+v, want %+v", got, v)
