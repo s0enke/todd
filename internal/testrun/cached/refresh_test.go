@@ -100,7 +100,12 @@ func TestRefreshBasePicksTheMap(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			store, row := sizedMaps{c.kept, c.proven}, ""
-			log := func(msg string, args ...any) { row += fmt.Sprint(msg, " ", args) }
+			log := func(msg string, args ...any) {
+				if args[0] == "ms" {
+					args = args[2:]
+				}
+				row += fmt.Sprint(msg, " ", args)
+			}
 
 			from, stale := refreshBase(store, log, "/root", covcache.Tree{}, store.staleOf)
 

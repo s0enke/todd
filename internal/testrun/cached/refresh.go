@@ -1,6 +1,8 @@
 package cached
 
 import (
+	"time"
+
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -35,10 +37,12 @@ type Store interface {
 // what it leaves stale: the nearest kept map of root or, its gate open, the
 // proven map with the fewest stale units, if it has fewer (#1769, Q140). The
 // gate is open if the kept map's are more than 1 in 100 of its units. The
-// log says how many each map leaves; nothing if the kept map leaves none.
+// log says how many each map leaves and the ms from the start of the first
+// stale read to the line (#1964); nothing if the kept map leaves none.
 // Without a kept map every unit is stale and no proven map is read.
 func refreshBase(maps Store, log func(msg string, args ...any), root string, now covcache.Tree, staleOf func(covcache.Cache) staleness) (from covcache.Cache, stale staleness) {
 	from, _ = maps.Nearest(root, now) // none yet: every unit is stale
+	start := time.Now()
 	stale = staleOf(from)
 	kept := stale.size(from)
 	if kept == 0 {
@@ -61,6 +65,6 @@ func refreshBase(maps Store, log func(msg string, args ...any), root string, now
 			}
 		}
 	}
-	log("map refresh", "gate", gate, "picked", picked, "kept", kept, "proven", proven)
+	log("map refresh", "ms", time.Since(start).Milliseconds(), "gate", gate, "picked", picked, "kept", kept, "proven", proven)
 	return from, stale
 }
