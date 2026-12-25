@@ -409,11 +409,13 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 // no kept map and saves none.
 func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
 	a := l.Units(c.TestTimeout, once(only))
-	werr := WriteFiles(shadow, a.Files)
+	if err := WriteFiles(shadow, a.Files); err != nil {
+		return err, false, nil, lang.CoverageMap{}, nil
+	}
 	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
 	LogFailures(l, c.Exec, stdout)
 	cov, perr := l.ParseUnits(stdout)
-	return werr, timedOut, err, cov, perr
+	return nil, timedOut, err, cov, perr
 }
 
 // once is units without repeats, in their order, and without a data set of

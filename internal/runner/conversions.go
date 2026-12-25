@@ -22,9 +22,11 @@ func Conversions(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 		}
 		defer func() { _ = os.RemoveAll(shadow) }()
 		a := cv.ConversionsCommand(lines)
-		werr := WriteFiles(shadow, a.Files)
+		if err := WriteFiles(shadow, a.Files); err != nil {
+			return nil, err
+		}
 		stdout, _, _, err := c.Run(shadow, c.TestTimeout, a.Argv)
-		if err := errors.Join(werr, err); err != nil {
+		if err != nil {
 			return nil, err
 		}
 		return cv.ParseConversions(stdout)
