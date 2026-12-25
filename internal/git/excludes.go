@@ -3,7 +3,22 @@ package git
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 )
+
+// Excludes says patterns, in .gitignore syntax, exclude name, a path that
+// need not exist, by git's own matcher; no .gitignore and no tracked file
+// counts. Without a temp dir for git to read them from: false.
+func (Adapter) Excludes(patterns, name string) bool {
+	tmp, err := os.MkdirTemp("", "todd-patterns-")
+	if err != nil {
+		return false
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	file := filepath.Join(tmp, "excludes")
+	_ = os.WriteFile(file, []byte(patterns), 0o600) // not written: git reads no pattern
+	return Excludes(file, name)
+}
 
 // Excludes reports whether the exclude file excludesFile, in .gitignore
 // syntax, excludes file, a path that need not exist. It asks git's own
