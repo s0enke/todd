@@ -6,7 +6,8 @@ import (
 )
 
 // Knows says git knows rev, a revision or another tree-ish, in the repo
-// that holds root; false without a repo.
+// that holds root; false without a repo. A full object id counts as known
+// also when the repo has no such object: rev-parse --verify does not look.
 func (Adapter) Knows(root, rev string) bool { return KnownBase(root, rev) }
 
 // KnownBase says git knows base, the tree-ish a checkpoint of the project
