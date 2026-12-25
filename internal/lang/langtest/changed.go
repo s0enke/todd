@@ -1,11 +1,8 @@
 package langtest
 
 import (
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 
 	"github.com/s0enke/todd/internal/corpus"
@@ -20,16 +17,9 @@ func (r Row) checkChanged(l lang.Language, dir string) error {
 	if r.Changed == "" {
 		return nil
 	}
-	read := func(when string, changes []corpus.Change) ([]byte, error) {
-		d := filepath.Join(dir, ".todd-changed", when)
-		err := tree(d, r.Files, changes)
-		src, _ := os.ReadFile(filepath.Join(d, r.Step.File)) // not there: an empty version
-		return src, err
-	}
-	old, err1 := read("before", r.Before)
-	content, err2 := read("after", append(slices.Clone(r.Before), r.Step))
-	if err := errors.Join(err1, err2); err != nil {
-		return fmt.Errorf("%s: the tree: %w", r.Name, err)
+	old, content, err := r.versions(filepath.Join(dir, ".todd-changed"))
+	if err != nil {
+		return err
 	}
 	names, all := lang.DiffTestFile(l, old, content).ChangedTests()
 	got := corpus.Changed(strconv.Itoa(len(names)))

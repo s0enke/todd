@@ -46,6 +46,13 @@
 # with the adapter's own diff (lang.DiffTestFile; one without it gives all).
 # The judging since the last green reads the tests from that diff, so a
 # missed one is a false allow.
+# Optional beside (#1957): what the step's edit of its test file changes
+# beside the tests, in the tree after it against the tree before it: nothing,
+# as when an import leaves with the test that used it (#484), or other. Each
+# adapter's contract suite checks it with the adapter's own answer
+# (lang.Additive; one without it skips the field). The take-back of a red
+# test reads it (Q117), so a wrong nothing is a false allow and a wrong
+# other a false block.
 #
 # An outside step (#1425) is a change that lands with no check: a Bash
 # write, a git restore, a branch switch. It has no expect, cause or after;
