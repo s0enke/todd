@@ -1,0 +1,25 @@
+base: calc
+steps:
+  - file: calc_test.go
+    append: |
+
+      func TestAddZero(t *testing.T) {
+      	if Add(0, 0) != 0 {
+      		t.Fatal("want 0")
+      	}
+      }
+  - file: e2e/e2e_test.go
+    write: |
+      package e2e
+
+      import (
+      	"testing"
+
+      	"example.com/calc"
+      )
+
+      func TestAddFromOutside(t *testing.T) {
+      	if calc.Add(2, 3) != 5 {
+      		t.Fatal("want 5")
+      	}
+      }

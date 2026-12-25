@@ -1,0 +1,13 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    append: |
+      test_add_zero() {
+      	[ "$(add 0 0)" = 0 ]
+      }
+  - file: e2e/e2e_test.toy
+    write: |
+      . ./calc.toy
+      test_add_from_outside() {
+      	[ "$(add 2 3)" = 5 ]
+      }
