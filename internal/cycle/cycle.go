@@ -33,8 +33,12 @@ type Rev string
 
 // File is file, relative to root, as git.Show gives it at r.
 func (r Rev) File(root, file string) ([]byte, error) {
+	return r.FileBy(VCS, root, file)
+}
+
+func (r Rev) FileBy(vcs vcs.VCS, root string, file string) ([]byte, error) {
 	rev := string(r)
-	return VCS.File(root, rev, file)
+	return vcs.File(root, rev, file)
 }
 
 // ChangedBy are the files git's diff against r names, and the untracked
