@@ -213,6 +213,55 @@ func (r FileRow) Check(v vcs.VCS, top string, revs Revs) error {
 	return nil
 }
 
+// ChangedRow is one Changed question and the same ChangedInRepo question
+// about a State, and git's answers.
+type ChangedRow struct {
+	Name   string
+	State  State
+	Root   string   // the project root, a slash path from the repo top; "" = the top
+	Rev    Rev      // the commit asked about
+	Want   []string // Changed's answer, relative to Root, in path order
+	InRepo []string // ChangedInRepo's answer, in path order
+	Fails  bool     // both answer false
+}
+
+// ChangedRows are the contract rows of Changed and ChangedInRepo.
+var ChangedRows = []ChangedRow{
+	{Name: "nothing changed", State: State{Tracked: []string{"a.go"}}, Rev: HeadRev},
+	{Name: "a file edited on disk", State: State{Tracked: []string{"a.go", "b.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: HeadRev, Want: []string{"a.go"}, InRepo: []string{"a.go"}},
+	{Name: "a file gone on disk", State: State{Tracked: []string{"a.go", "b.go"}, Gone: []string{"b.go"}}, Rev: HeadRev, Want: []string{"b.go"}, InRepo: []string{"b.go"}},
+	{Name: "an untracked and an ignored file", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Ignored: []string{"c.go"}}, Rev: HeadRev, Want: []string{"b.go"}, InRepo: []string{"b.go"}},
+	{Name: "committed since the rev", State: State{Tracked: []string{"a.go", "b.go", "c.go"}, Earlier: map[string]string{"a.go": "a\n", "c.go": "c.go\n"}}, Rev: EarlierRev, Want: []string{"a.go", "b.go"}, InRepo: []string{"a.go", "b.go"}},
+	{Name: "an empty file new since the rev", State: State{Tracked: []string{"a.go", "e.go"}, Content: map[string]string{"e.go": ""}, Earlier: map[string]string{"a.go": "a.go\n"}}, Rev: EarlierRev, Want: []string{"e.go"}, InRepo: []string{"e.go"}},
+	{Name: "a changed file outside the root", State: State{Tracked: []string{"a.go", "sub/b.go"}, Disk: map[string]string{"a.go": "new\n", "sub/b.go": "new\n"}}, Root: "sub", Rev: HeadRev, Want: []string{"b.go"}, InRepo: []string{"a.go", "sub/b.go"}},
+	{Name: "an untracked file outside the root", State: State{Tracked: []string{"a.go", "sub/a.go"}, Untracked: []string{"b.go", "sub/c.go"}}, Root: "sub", Rev: HeadRev, Want: []string{"c.go"}, InRepo: []string{"c.go"}},
+	{Name: "a tracked rename", State: State{Tracked: []string{"b.go"}, Content: map[string]string{"b.go": "x\n"}, Earlier: map[string]string{"a.go": "x\n"}}, Rev: EarlierRev, Want: []string{"a.go", "b.go"}, InRepo: []string{"b.go"}},
+	{Name: "a file gone and an untracked one with its content", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Content: map[string]string{"b.go": "a.go\n"}, Gone: []string{"a.go"}}, Rev: HeadRev, Want: []string{"a.go", "b.go"}, InRepo: []string{"a.go", "b.go"}},
+	{Name: "a file gone and a new one with other content", State: State{Tracked: []string{"b.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Rev: EarlierRev, Want: []string{"a.go", "b.go"}, InRepo: []string{"a.go", "b.go"}},
+	{Name: "no rev", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: NoRev, Want: []string{"b.go"}, InRepo: []string{"b.go"}, Fails: true},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Rev: NoRev, Fails: true},
+}
+
+// Check asks v the row's questions about the project at Root below top,
+// the dir of the row's state, and tells an answer that is not the row's,
+// in any order, and revs without an id of Rev.
+func (r ChangedRow) Check(v vcs.VCS, top string, revs Revs) error {
+	rev := revs.Of(r.Rev)
+	if r.Rev != NoRev && rev == "" {
+		return fmt.Errorf("no id of the row's commit %d", r.Rev)
+	}
+	root := filepath.Join(top, filepath.FromSlash(r.Root))
+	got, ok := v.Changed(root, rev)
+	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) || ok == r.Fails {
+		return fmt.Errorf("Changed(%q, %q) = %q, %v; want %q, %v", r.Root, rev, got, ok, r.Want, !r.Fails)
+	}
+	got, ok = v.ChangedInRepo(root, rev)
+	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.InRepo) || ok == r.Fails {
+		return fmt.Errorf("ChangedInRepo(%q, %q) = %q, %v; want %q, %v", r.Root, rev, got, ok, r.InRepo, !r.Fails)
+	}
+	return nil
+}
+
 // HeadRow is one Head question about a State and git's answer.
 type HeadRow struct {
 	Name  string

@@ -114,7 +114,7 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 // EarlierID: fs.ErrNotExist when that commit has no such file, another
 // error at any other rev. A dir is no file here; no contract row pins one.
 func (m Memory) File(root, rev, name string) ([]byte, error) {
-	files, ok := map[string]map[string]string{m.HeadID: m.AtHead, m.EarlierID: m.AtEarlier}[rev]
+	files, ok := m.at(rev)
 	if !ok {
 		return nil, fmt.Errorf("vcstest: no commit %q", rev)
 	}
@@ -124,6 +124,102 @@ func (m Memory) File(root, rev, name string) ([]byte, error) {
 		return nil, fs.ErrNotExist
 	}
 	return []byte(c), nil
+}
+
+// Changed are the files under root whose content at rev, HeadID or
+// EarlierID, is not that of the tracked file on disk, and the untracked
+// Paths under root, relative to root; at any other rev only the untracked
+// ones, and false.
+func (m Memory) Changed(root, rev string) ([]string, bool) {
+	names, ok := m.changed(rev)
+	return append(m.below(root, names), m.untracked(root)...), ok
+}
+
+// ChangedInRepo is Changed with the changed files of the whole repo, by
+// path from Top. A changed file that is gone is not named when a new one
+// has its content: a rename. Of git's renames it knows this one only; no
+// contract row pins another.
+func (m Memory) ChangedInRepo(root, rev string) ([]string, bool) {
+	names, ok := m.changed(rev)
+	was, _ := m.at(rev)
+	renamed := map[string]bool{}
+	for _, to := range names {
+		if _, old := was[to]; old {
+			continue
+		}
+		for _, from := range names {
+			if _, there := m.tracked(from); !there && !renamed[from] && was[from] == m.OnDisk[to] {
+				renamed[from] = true
+				break
+			}
+		}
+	}
+	names = slices.DeleteFunc(names, func(p string) bool { return renamed[p] })
+	return append(names, m.untracked(root)...), ok
+}
+
+// at are the files of the commit rev, HeadID or EarlierID; false at any
+// other rev.
+func (m Memory) at(rev string) (map[string]string, bool) {
+	files, ok := map[string]map[string]string{m.HeadID: m.AtHead, m.EarlierID: m.AtEarlier}[rev]
+	return files, ok && rev != ""
+}
+
+// tracked is the content on disk of the file p of HEAD, by path from Top;
+// false when it is gone, or HEAD has none.
+func (m Memory) tracked(p string) (string, bool) {
+	if _, ok := m.AtHead[p]; !ok {
+		return "", false
+	}
+	c, ok := m.OnDisk[p]
+	return c, ok
+}
+
+// changed are the files, by path from Top in path order, whose content at
+// rev is not that of the tracked file on disk; false at an unknown rev.
+func (m Memory) changed(rev string) ([]string, bool) {
+	files, ok := m.at(rev)
+	if !ok {
+		return nil, false
+	}
+	paths := maps.Clone(m.AtHead)
+	maps.Copy(paths, files)
+	var names []string
+	for _, p := range slices.Sorted(maps.Keys(paths)) {
+		was, inRev := files[p]
+		now, there := m.tracked(p)
+		if inRev != there || was != now {
+			names = append(names, p)
+		}
+	}
+	return names, true
+}
+
+// untracked are the Paths under root that HEAD has not, relative to root.
+// Without a commit these are the staged ones too; no contract row pins it.
+func (m Memory) untracked(root string) []string {
+	if m.NoRepo {
+		return nil
+	}
+	return m.below(root, slices.DeleteFunc(slices.Clone(m.Paths), func(p string) bool {
+		_, ok := m.AtHead[p]
+		return ok
+	}))
+}
+
+// below are the paths, by path from Top, that lie under root, relative to
+// root.
+func (m Memory) below(root string, paths []string) []string {
+	rel, _ := filepath.Rel(m.Top, root)
+	var names []string
+	for _, p := range paths {
+		if rel == "." {
+			names = append(names, p)
+		} else if name, ok := strings.CutPrefix(p, filepath.ToSlash(rel)+"/"); ok {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // IgnoredBy are the Paths under root that patterns match, by slash path
