@@ -11,10 +11,11 @@ import (
 
 // CodeUnchangedSince: the tree changes files since base, and each is a code
 // file that keeps its shape (Q85). Any other file may change a test (go.mod,
-// testdata, an embedded file), and a deleted or new code file has no shape
-// on one side: then the checkpoint runs as before.
+// testdata, an embedded file), and so may a code file that is on one side
+// only (deleted or new) or that a side cannot read, whatever its shape
+// (#1713): then the checkpoint runs as before.
 func CodeUnchangedSince(vcs vcs.VCS, l lang.Language, root, base string) bool {
-	// Both names of a rename: a file moved away is a delete, with no shape on one side.
+	// Both names of a rename: a file moved away is a delete, on one side only.
 	changed, _ := vcs.Changed(root, base)
 	if len(changed) == 0 {
 		return false
@@ -24,9 +25,9 @@ func CodeUnchangedSince(vcs vcs.VCS, l lang.Language, root, base string) bool {
 		if l.Classify(f) == lang.Other || Unbuilt(l, f) {
 			return false
 		}
-		now, _ := os.ReadFile(filepath.Join(root, f)) // deleted: none
-		head, _ := Rev(base).File(vcs, root, name)    // a new file: none
-		if !SameCode(l, head, now) {
+		now, nowErr := os.ReadFile(filepath.Join(root, f)) // deleted: fs.ErrNotExist
+		head, headErr := Rev(base).File(vcs, root, name)   // new: fs.ErrNotExist
+		if errors.Join(nowErr, headErr) != nil || !SameCode(l, head, now) {
 			return false
 		}
 	}
