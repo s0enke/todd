@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -11,13 +12,118 @@ import (
 	"testing"
 )
 
+// OffHead are the tracked files under root whose content on disk is not
+// HEAD's, relative to root; none without a commit.
+func (m Memory) OffHead(root string) []string {
+	names, _ := m.changed("HEAD")
+	return m.below(root, names)
+}
+
+// Ignored are the Excluded paths under root, relative to root.
+func (m Memory) Ignored(root string) []string { return m.below(root, m.Excluded) }
+
+// Knows says rev is HeadID, also by the name HEAD, or EarlierID.
+func (m Memory) Knows(root, rev string) bool {
+	_, ok := m.at(rev)
+	return ok
+}
+
+// Differs says the content of name, relative to root, at rev is not that
+// of the tracked file on disk; false at an unknown rev.
+func (m Memory) Differs(root, rev, name string) bool {
+	names, _ := m.changed(rev)
+	return slices.Contains(m.below(root, names), name)
+}
+
+// Excludes says a line of patterns is a name or a path of name, or of a
+// dir that holds it; one that ends in "/" is a dir's only. A name counts at
+// every depth, a path from the top. Any other form fails T (ExcludesRows).
+func (m Memory) Excludes(patterns, name string) bool {
+	excluded := false
+	for line := range strings.SplitSeq(patterns, "\n") {
+		if line == "" {
+			continue
+		}
+		p, dirOnly := strings.CutSuffix(line, "/")
+		if !plain(p) {
+			m.T.Fatalf("vcstest: no contract row pins the pattern %q against git; add a row first", line)
+			return false
+		}
+		in := "/" + name + "/"
+		if dirOnly {
+			in = "/" + path.Dir(name) + "/"
+		}
+		if strings.Contains(p, "/") {
+			excluded = excluded || strings.HasPrefix(in, "/"+p+"/")
+		} else {
+			excluded = excluded || strings.Contains(in, "/"+p+"/")
+		}
+	}
+	return excluded
+}
+
+// Worktree writes the files of the commit rev to a new temp dir: the dir of
+// root in it, and remove, which deletes it. An unknown rev is an error.
+func (m Memory) Worktree(root, rev string) (dir string, remove func(), err error) {
+	files, ok := m.at(rev)
+	if !ok {
+		return "", nil, fmt.Errorf("vcstest: no commit %q", rev)
+	}
+	top, err := os.MkdirTemp("", "vcstest-worktree-")
+	if err != nil {
+		return "", nil, err
+	}
+	rel, _ := filepath.Rel(m.Top, root)
+	return filepath.Join(top, rel), func() { _ = os.RemoveAll(top) }, write(top, files)
+}
+
+// ReadTree replaces the files of both commits in the worktree that Worktree
+// gave dir of with those of the commit tree. An unknown tree is an error.
+func (m Memory) ReadTree(root, tree, dir string) error {
+	files, ok := m.at(tree)
+	if !ok {
+		return fmt.Errorf("vcstest: no commit %q", tree)
+	}
+	rel, _ := filepath.Rel(root, m.Top)
+	top := filepath.Join(dir, rel)
+	for _, commit := range []map[string]string{m.AtHead, m.AtEarlier} {
+		for p := range commit {
+			_ = os.Remove(filepath.Join(top, filepath.FromSlash(p)))
+		}
+	}
+	return write(top, files)
+}
+
+// write writes files, by slash path from top, below top.
+func write(top string, files map[string]string) error {
+	for p, content := range files {
+		f := filepath.Join(top, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(f, []byte(content), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// plain says line is a name or a path with no character that git reads as
+// more than itself.
+func plain(line string) bool {
+	return line == path.Clean(line) && !strings.HasPrefix(line, ".") && !strings.HasPrefix(line, "/") && !strings.ContainsAny(line, "*?[\\!# \r\xef\xbb\xbf")
+}
+
 // Memory is the in-memory adapter of the VCS port: a repository as data.
-// It starts no process and reads no disk. It answers only for the pattern
-// forms that a contract row pins against git (Rows): a name, which matches
+// It starts no process and reads no disk; it writes only the temp dir that
+// Worktree makes. It answers only for the pattern forms that a contract row
+// pins against git (Rows, ExcludesRows): for IgnoredBy a name, which matches
 // a file of that name in any dir, and a path, which matches that file from
 // the repo top. Any other form fails the test T, so no copy of git's rules
 // grows past what git was asked.
 type Memory struct {
+	Excluded []string // what Ignored names, by slash path from Top: ignored files, and dirs ignored as a whole, which end in "/"
+
 	T      testing.TB
 	Top    string            // the repo top's dir
 	Paths  []string          // the repo's files, tracked and untracked, by slash path from Top
@@ -266,7 +372,7 @@ func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
 // pinned says line is a name or a path of a file in Paths, with no
 // character that git reads as more than itself.
 func (m Memory) pinned(line string) bool {
-	if line != path.Clean(line) || strings.HasPrefix(line, ".") || strings.HasPrefix(line, "/") || strings.ContainsAny(line, "*?[\\!# \r\xef\xbb\xbf") {
+	if !plain(line) {
 		return false
 	}
 	for _, f := range m.Paths {
