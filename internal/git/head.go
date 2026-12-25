@@ -2,7 +2,6 @@ package git
 
 import (
 	"bytes"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -15,7 +14,7 @@ import (
 // Without git there is no answer, so it is not either. A path that is a dir
 // at HEAD has no blob, so the tree's listing is not HEAD's content (#1635).
 func AtHead(root, path string, content []byte) bool {
-	head, err := command(root, "cat-file", "blob", "HEAD:./"+filepath.ToSlash(path)).Output()
+	head, err := Show("HEAD", path, root)
 	return err == nil && bytes.Equal(head, content)
 }
 

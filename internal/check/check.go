@@ -185,7 +185,9 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 		}
 	}
 	// ponytail: another failed write leaves the file out of the base, as a
-	// file at rev that is a directory now.
+	// file at rev that is a directory now. A link that can't be removed would
+	// leave out the later files too; the copy's directories are writable, so
+	// there is none.
 	err = runner.SetFiles(dir, files, os.ModePerm)
 	if e, under := err.(runner.UnderLinkError); under {
 		_ = os.RemoveAll(dir)
