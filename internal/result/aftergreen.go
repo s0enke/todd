@@ -48,7 +48,9 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	if s.Result, s.Cause, counting = count(s.Result, s.Cause, dirtyRan); counting != "" {
 		return s, counting
 	}
-	if s.Cause == "compile-error" {
+	// A red with a cause is a failure no unit carries (lang.Language's
+	// Parse): with units it would allow a removal beside that failure.
+	if s.Cause == "compile-error" || s.Result == lang.Red && s.Cause != "" {
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
@@ -94,10 +96,15 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return s, counting
 	}
 	if runs[0].Result == lang.Red {
+		// The dirty run's red stands if the second run is green; else the
+		// second run's result is the answer: red, or amber with units unknown.
 		runs[0].Final = last.Result == lang.Green
 		both := map[lang.UnitID]bool{}
-		maps.Copy(both, s.Units)
-		maps.Copy(both, dirtyRan) // last: a test that failed in it stays failed
+		maps.Copy(both, dirtyRan)
+		for u, passed := range s.Units { // a test that failed in either run failed
+			was, ran := dirtyRan[u]
+			both[u] = passed && (was || !ran)
+		}
 		s.Units = both
 	}
 	s.Result, s.Cause = judge.Settle(runs)

@@ -33,6 +33,8 @@ func TestAfterGreenDirtyRed(t *testing.T) {
 			result: lang.Red, want: map[lang.UnitID]bool{add: false, dirty: true, other: false}, runs: []string{"dirty", "map", "units"}},
 		"the affected units pass": {cov: toyCovMap,
 			result: lang.Red, want: map[lang.UnitID]bool{add: false, dirty: true}, runs: []string{"dirty", "map"}},
+		"a test passes in the dirty run and fails after it": {cov: "fail test_add\nfail test_dirty\npass test_other\n", units: "fail test_add\nfail test_dirty\n",
+			result: lang.Red, want: map[lang.UnitID]bool{add: false, dirty: false, other: true}, runs: []string{"dirty", "map", "units"}},
 		"the affected units time out": {hangs: true,
 			result: lang.Amber, cause: "timeout", want: map[lang.UnitID]bool{add: false, dirty: true}, runs: []string{"dirty"}},
 		"the coverage run fails": {cov: toyNoMap, units: toyGreen,

@@ -13,8 +13,10 @@ import (
 // when a test file differs from the base and the tree is green (#1890): with
 // T0 only, a judged test add leaves it so, as it writes no first record
 // (#558); with a record, a test add no check judged does. The scenarios are
-// inline, as runScenario records each green base and takes no outside step
-// (#1922).
+// inline, as runScenario records each green base and takes no outside step.
+// That is a gap to ADR 0003 (verdicts live in the catalogue), open until
+// #1922 teaches runScenario the outside step; a run with T0 only has no
+// ticket yet.
 func TestCorpusRemovalAfterTestAdd(t *testing.T) {
 	t.Parallel()
 	fx := corpus.Fixture{
