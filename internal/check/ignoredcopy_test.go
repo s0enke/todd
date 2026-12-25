@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A tree that differs from its base keeps the files git ignores too (#280):
@@ -40,12 +41,13 @@ func (copyVendorToy) Vendor() (dir, lock string) { return "vendor", "deps.lock" 
 
 // The ignored files are copied, all but the vendor folder.
 func TestCopyIgnoredSkipsTheVendorFolder(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{".gitignore": "vendor/\ngen/\n"})
+	root := t.TempDir()
+	port, _ := vcstest.State{Ignored: []string{"vendor/x", "gen/y"}, IgnoredDirs: []string{"vendor/", "gen/"}}.Memory(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x"), "x")
 	fixture.WriteFile(t, filepath.Join(root, "gen", "y"), "y")
 	dst := t.TempDir()
 
-	copyIgnored(git.Adapter{}, copyVendorToy{}, root, dst)
+	copyIgnored(port, copyVendorToy{}, root, dst)
 
 	if _, err := os.Stat(filepath.Join(dst, "gen", "y")); err != nil {
 		t.Errorf("gen/y not copied: %v", err)

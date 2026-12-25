@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // An edit to .toddignore that makes it newly list a production or test file is
@@ -48,9 +49,12 @@ func TestCheckToddignoreGuard(t *testing.T) {
 // guard would otherwise never judge it.
 func TestCheckToddignoreHidesCode(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"})
+	root := t.TempDir()
+	files := map[string]string{".toddignore": "newpkg/\n", "calc.toy": "x=1\n"}
+	fixture.WriteFiles(t, root, files)
+	port, _ := vcstest.State{Tracked: []string{".toddignore", "calc.toy"}, Content: files}.Memory(t, root)
 
-	got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
+	got := Check(port,toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
 
 	if got.Verdict != "deny" || got.Cause != "toddignore-hides-code" {
 		t.Errorf("got %+v, want deny toddignore-hides-code", got)
