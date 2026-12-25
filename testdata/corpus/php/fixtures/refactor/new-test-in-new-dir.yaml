@@ -1,0 +1,21 @@
+base: calc
+steps:
+  - file: tests/Unit/CalcTest.php
+    old: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n"
+    new: "        $this->assertSame(5, Calc::add(2, 3));\n    }\n\n    public function testAddsZero(): void\n    {\n        $this->assertSame(0, Calc::add(0, 0));\n    }\n"
+  - file: tests/Unit/E2E/AddTest.php
+    write: |
+      <?php
+      namespace Tests\Unit\E2E;
+
+      require_once __DIR__ . '/../../../src/Calc.php';
+
+      use Kata\Calc;
+
+      final class AddTest extends \Codeception\Test\Unit
+      {
+          public function testAddsFromOutside(): void
+          {
+              $this->assertSame(5, Calc::add(2, 3));
+          }
+      }
