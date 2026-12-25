@@ -3,7 +3,6 @@ package vcstest
 import (
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -175,99 +174,6 @@ func (r ExcludesRow) Check(v vcs.VCS) error {
 	return nil
 }
 
-// WorktreeRow is one Worktree command about a State and what git makes.
-type WorktreeRow struct {
-	Name    string
-	State   State
-	Root    string            // the project root, a slash path from the repo top; "" = the top
-	Rev     Rev               // the commit asked for; NoRev: a rev the repo does not know
-	RevName string            // the rev asked for by this name, in place of Rev's id; "" = by the id
-	Want    map[string]string // the files of Root's dir in the worktree, with their content
-	Fails   bool              // Worktree gives an error
-}
-
-// WorktreeRows are the contract rows of Worktree.
-var WorktreeRows = []WorktreeRow{
-	{Name: "HEAD's files, not the disk's", State: State{Tracked: []string{"a.go", "d/b.go"}, Untracked: []string{"c.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: HeadRev, Want: map[string]string{"a.go": "a.go\n", "d/b.go": "d/b.go\n"}},
-	{Name: "HEAD by its name", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, RevName: "HEAD", Want: map[string]string{"a.go": "a.go\n"}},
-	{Name: "the earlier commit", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Rev: EarlierRev, Want: map[string]string{"a.go": "a\n"}},
-	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Root: "sub", Rev: HeadRev, Want: map[string]string{"b.go": "sub/b.go\n"}},
-	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev, Fails: true},
-	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, RevName: "HEAD", Fails: true},
-}
-
-// Check asks v for the row's worktree of the project at Root below top,
-// the dir of the row's state, and removes it. It tells files that are not
-// Want, a worktree that stays on disk, a failure that is not the row's or
-// has no trimmed message, and revs without an id of Rev.
-func (r WorktreeRow) Check(v vcs.VCS, top string, revs Revs) error {
-	rev, err := revs.asked(r.Rev, r.RevName)
-	if err != nil {
-		return err
-	}
-	dir, remove, err := v.Worktree(filepath.Join(top, filepath.FromSlash(r.Root)), rev)
-	if err != nil {
-		return failure("Worktree", r.Fails, err)
-	}
-	got := filesIn(dir)
-	remove()
-	if r.Fails || !maps.Equal(got, r.Want) {
-		return fmt.Errorf("Worktree(%q, %q) holds %q, want %q, fails %v", r.Root, rev, got, r.Want, r.Fails)
-	}
-	if _, err := os.Stat(dir); err == nil {
-		return fmt.Errorf("Worktree(%q, %q): %s stays on disk after remove", r.Root, rev, dir)
-	}
-	return nil
-}
-
-// ReadTreeRow is one ReadTree command about a State, in a worktree of a
-// commit, and what git makes of it.
-type ReadTreeRow struct {
-	Name  string
-	State State
-	Root  string            // the project root, a slash path from the repo top; "" = the top
-	Rev   Rev               // the commit of the worktree
-	Tree  Rev               // the commit whose tree is asked for; NoRev: a tree the repo does not know
-	Want  map[string]string // the files of Root's dir in the worktree then, with their content
-	Fails bool              // ReadTree gives an error
-}
-
-// ReadTreeRows are the contract rows of ReadTree.
-var ReadTreeRows = []ReadTreeRow{
-	{Name: "HEAD's tree in the earlier commit's worktree", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a\n", "c.go": "c\n"}}, Rev: EarlierRev, Tree: HeadRev, Want: map[string]string{"a.go": "a.go\n", "b.go": "b.go\n"}},
-	{Name: "the earlier tree in HEAD's worktree", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a\n", "c.go": "c\n"}}, Rev: HeadRev, Tree: EarlierRev, Want: map[string]string{"a.go": "a\n", "c.go": "c\n"}},
-	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/a.go"}, Earlier: map[string]string{"a.go": "a\n", "sub/a.go": "b\n"}}, Root: "sub", Rev: EarlierRev, Tree: HeadRev, Want: map[string]string{"a.go": "sub/a.go\n"}},
-	{Name: "an unknown tree", State: State{Tracked: []string{"a.go"}}, Rev: HeadRev, Tree: NoRev, Fails: true},
-}
-
-// Check asks v for a worktree of Rev of the project at Root below top, the
-// dir of the row's state, gives it the files of Tree, and removes it. It
-// tells files that are not Want, a failure that is not the row's or has no
-// trimmed message, and revs without an id of Rev or Tree.
-func (r ReadTreeRow) Check(v vcs.VCS, top string, revs Revs) error {
-	rev, err := revs.asked(r.Rev, "")
-	if err != nil {
-		return err
-	}
-	tree, err := revs.asked(r.Tree, "")
-	if err != nil {
-		return err
-	}
-	root := filepath.Join(top, filepath.FromSlash(r.Root))
-	dir, remove, err := v.Worktree(root, rev)
-	if err != nil {
-		return err
-	}
-	defer remove()
-	if err := v.ReadTree(root, tree, dir); err != nil {
-		return failure("ReadTree", r.Fails, err)
-	}
-	if got := filesIn(dir); r.Fails || !maps.Equal(got, r.Want) {
-		return fmt.Errorf("ReadTree(%q, %q) leaves %q, want %q, fails %v", r.Root, tree, got, r.Want, r.Fails)
-	}
-	return nil
-}
-
 // failure tells err, command's, when the row wants no failure or err's
 // message is empty or not trimmed.
 func failure(command string, wanted bool, err error) error {
@@ -278,11 +184,11 @@ func failure(command string, wanted bool, err error) error {
 }
 
 // filesIn are the files below dir with their content, by slash path from
-// it, but git's own.
+// it.
 func filesIn(dir string) map[string]string {
 	files := map[string]string{}
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && d.Name() != ".git" {
+		if err == nil && !d.IsDir() {
 			content, _ := os.ReadFile(p)
 			rel, _ := filepath.Rel(dir, p)
 			files[filepath.ToSlash(rel)] = string(content)

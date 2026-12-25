@@ -6,8 +6,8 @@
 package vcs
 
 // VCS answers the core's questions about a project in a repository. Each
-// method is one question, but for two commands: Worktree and ReadTree make
-// and fill a worktree. None passes a command line through.
+// method is one question, but for one command: ReadTree writes a tree's
+// files into a dir. None passes a command line through.
 type VCS interface {
 	// IgnoredBy are the files under root that patterns, in .gitignore
 	// syntax, match, tracked and untracked, by slash path relative to
@@ -35,6 +35,14 @@ type VCS interface {
 	// its top, and a rename is its new name only. The untracked ones are
 	// those under root, relative to root.
 	ChangedInRepo(root, rev string) ([]string, bool)
+	// ChangedIn is Changed for a dir outside the repo that holds the files
+	// of the tree-ish tree, as a checkout of the repo with tree staged: the
+	// files that differ in it from the revision base, and those beside the
+	// tree's that neither an ignore file there nor the repo ignores, by
+	// slash path relative to root, each once, in no set order; a rename is
+	// both names. dir is the dir of root in it, as ReadTree gives it. False when the
+	// VCS cannot tell: an unknown base or tree, no dir, no repo.
+	ChangedIn(root, base, tree, dir string) ([]string, bool)
 	// UpstreamBase is the merge base of the HEAD of the repo that holds
 	// root with its upstream; "" without a repo, an upstream or a merge
 	// base.
@@ -68,13 +76,9 @@ type VCS interface {
 	// that need not exist. Only patterns count: no ignore file of a
 	// project, and no tracked file. False when the VCS cannot tell.
 	Excludes(patterns, name string) bool
-	// Worktree checks rev out into a new worktree of the repo that holds
-	// root: the dir of root in it, and remove, which takes the worktree out
-	// of the repo and off the disk. The error is the VCS's message,
-	// trimmed; there is nothing to remove then.
-	Worktree(root, rev string) (dir string, remove func(), err error)
-	// ReadTree sets dir, a dir that Worktree gave for root, to the files of
-	// tree, a tree-ish as the repo that holds root names it. The error is
-	// the VCS's message, trimmed.
-	ReadTree(root, tree, dir string) error
+	// ReadTree writes the files of tree, a tree-ish as the repo that holds
+	// root names it, into dir, an empty dir, as a checkout has them, and
+	// gives the dir of root in it. The repo stays as it is, and dir is in
+	// none. The error is the VCS's message, trimmed.
+	ReadTree(root, tree, dir string) (string, error)
 }

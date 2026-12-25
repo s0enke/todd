@@ -26,7 +26,7 @@ func ForEdit(c Config, l lang.Language, root string) Config {
 
 // WithRoot is c that gives the exec prefix the project root as TODD_ROOT,
 // e.g. to mount vendor/ into the shadow copy (#287). A root c has stays:
-// CheckTreeOf's project, not its worktree (#280).
+// CheckTreeOf's project, not the dir of its tree (#280).
 func WithRoot(c Config, root string) Config {
 	if slices.ContainsFunc(c.Env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") }) {
 		return c

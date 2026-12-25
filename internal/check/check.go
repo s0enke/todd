@@ -104,25 +104,37 @@ func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, cont
 }
 
 // CheckTreeOf is CheckTree of tree, a git tree-ish such as the staged tree
-// (git write-tree), against base (#280): in a git worktree of base that holds
-// tree's files. The project at root is never changed.
+// (git write-tree), against base (#280): in a temp dir that git writes
+// tree's files into (#978). The project at root and its repo are never
+// changed.
 func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
-	dir, done, problem := worktree(vcs, root, base)
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
+	if !vcs.Knows(root, base) {
+		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
 	}
-	defer done()
-	// tree as the project names it: in the worktree, HEAD is the base. One it
-	// does not know reads as "", which read-tree refuses.
-	if err := vcs.ReadTree(root, tree, dir); err != nil {
+	tmp, err := os.MkdirTemp("", "todd-tree-")
+	if err != nil {
+		return judge.Denied("todd-error", "todd could not make a temp dir for "+tree+" ("+err.Error()+")")
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+	dir, err := vcs.ReadTree(root, tree, tmp)
+	if err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+err.Error()+")")
 	}
+	// A tree with no file of the project: its dir is there and empty, as in
+	// a checkout. One that todd cannot make, viewOf cannot tell about.
+	_ = os.MkdirAll(dir, os.ModePerm)
+	view, ok := viewOf(vcs, root, base, tree, dir)
+	if !ok {
+		return judge.Denied("todd-error", "git could not list the changes between "+base+" and "+tree)
+	}
+	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
+	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
 	copyIgnored(vcs, l, root, dir)
-	// The map of HEAD is the project's, not the worktree's: built once.
+	// The map of HEAD is the project's, not the temp dir's: built once.
 	if head, ok := covcache.LoadHead(root); ok {
 		_ = covcache.SaveHead(dir, head)
 	}
-	v := CheckTree(vcs, l, runner.WithRoot(c, root), dir, "HEAD")
+	v := CheckTree(view, l, runner.WithRoot(c, root), dir, "HEAD")
 	if head, ok := covcache.LoadHead(dir); ok {
 		_ = covcache.SaveHead(root, head)
 	}
@@ -199,19 +211,6 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
 		_ = os.RemoveAll(dir)
-	}, ""
-}
-
-// worktree checks treeish out into a new git worktree of the repo at root:
-// the dir of root in it, and done, which removes it and its caches.
-func worktree(vcs vcs.VCS, root, treeish string) (dir string, done func(), problem string) {
-	dir, remove, err := vcs.Worktree(root, treeish)
-	if err != nil {
-		return "", nil, "git could not check out the base (" + err.Error() + ")"
-	}
-	return dir, func() {
-		covcache.Drop(dir) // the cache is keyed by the root, new each time
-		remove()
 	}, ""
 }
 

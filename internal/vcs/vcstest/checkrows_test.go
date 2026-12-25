@@ -1,8 +1,6 @@
 package vcstest
 
 import (
-	"errors"
-	"os"
 	"testing"
 
 	"github.com/s0enke/todd/internal/vcs"
@@ -61,32 +59,6 @@ func TestExcludesContract(t *testing.T) {
 	for _, r := range ExcludesRows {
 		t.Run(r.Name, func(t *testing.T) {
 			if err := r.Check(Memory{T: t}); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-}
-
-// The in-memory adapter makes each Worktree row's worktree as git does
-// (#1670).
-func TestWorktreeContract(t *testing.T) {
-	for _, r := range WorktreeRows {
-		t.Run(r.Name, func(t *testing.T) {
-			m, revs := r.State.Memory(t, "/repo")
-			if err := r.Check(m, "/repo", revs); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-}
-
-// The in-memory adapter fills each ReadTree row's worktree as git does
-// (#1670).
-func TestReadTreeContract(t *testing.T) {
-	for _, r := range ReadTreeRows {
-		t.Run(r.Name, func(t *testing.T) {
-			m, revs := r.State.Memory(t, "/repo")
-			if err := r.Check(m, "/repo", revs); err != nil {
 				t.Error(err)
 			}
 		})
@@ -190,107 +162,5 @@ func TestExcludesCheckTellsAWrongAnswer(t *testing.T) {
 		if err := r.Check(v); err == nil {
 			t.Errorf("Check of a wrong answer (%+v): no error", r)
 		}
-	}
-}
-
-// treesAt makes a worktree of its files of "root@rev", with a .git file as
-// git's has, and gives it its files of "root@tree"; any other rev or tree
-// fails with msg. With keep, remove leaves the worktree. It is asked no
-// other question.
-type treesAt struct {
-	vcs.VCS
-	at   map[string]map[string]string
-	msg  string
-	keep bool
-}
-
-func (v treesAt) Worktree(root, rev string) (string, func(), error) {
-	files, ok := v.at[root+"@"+rev]
-	if !ok {
-		return "", nil, errors.New(v.msg)
-	}
-	dir, _ := os.MkdirTemp("", "")
-	_ = write(dir, map[string]string{".git": "gitdir\n"})
-	return dir, func() {
-		if !v.keep {
-			_ = os.RemoveAll(dir)
-		}
-	}, write(dir, files)
-}
-
-func (v treesAt) ReadTree(root, tree, dir string) error {
-	files, ok := v.at[root+"@"+tree]
-	if !ok {
-		return errors.New(v.msg)
-	}
-	return write(dir, files)
-}
-
-// A Worktree row's Check asks the row's root and rev, removes the worktree,
-// and tells files that are not the row's, a worktree that stays, a failure
-// that is not the row's or has no trimmed message, and revs without an id
-// of its rev (#1670).
-func TestWorktreeCheckTellsAWrongAnswer(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
-	files := map[string]string{"a.go": "x\n", "d/b.go": "y\n"}
-	at := map[string]map[string]string{"/repo/sub@c1": files, "/repo/sub@": files}
-	v := treesAt{at: at, msg: "no commit"}
-	revs := Revs{Head: "c1", Earlier: "c0"}
-	right := WorktreeRow{Root: "sub", Rev: HeadRev, Want: files}
-	tellsWrong(t, v, revs, right, right,
-		WorktreeRow{Root: "sub", Rev: HeadRev, Want: map[string]string{"a.go": "x\n"}},
-		WorktreeRow{Root: "sub", Rev: HeadRev, Want: files, Fails: true},
-		WorktreeRow{Rev: HeadRev, Want: files},
-		WorktreeRow{Root: "sub", Rev: EarlierRev, Want: files},
-	)
-	if left, _ := os.ReadDir(os.TempDir()); len(left) != 0 {
-		t.Errorf("Check leaves %d worktrees", len(left))
-	}
-	if err := right.Check(treesAt{at: at, keep: true}, "/repo", revs); err == nil {
-		t.Error("Check of a worktree that stays: no error")
-	}
-	fails := WorktreeRow{Root: "sub", Rev: NoRev, Fails: true}
-	if err := fails.Check(v, "/repo", revs); err != nil {
-		t.Errorf("Check of a right failure: %v", err)
-	}
-	for _, msg := range []string{"", "no commit\n"} {
-		if err := fails.Check(treesAt{msg: msg}, "/repo", revs); err == nil {
-			t.Errorf("Check of a failure with the message %q: no error", msg)
-		}
-	}
-}
-
-// A ReadTree row's Check asks the row's root, rev and tree, removes the
-// worktree, and tells files that are not the row's, a failure that is not
-// the row's or has no trimmed message, a worktree it did not get, and revs
-// without an id of its commits (#1670).
-func TestReadTreeCheckTellsAWrongAnswer(t *testing.T) {
-	t.Setenv("TMPDIR", t.TempDir())
-	was, now := map[string]string{"a.go": "x\n"}, map[string]string{"a.go": "y\n"}
-	v := treesAt{at: map[string]map[string]string{"/repo/sub@c0": was, "/repo/sub@c1": now, "/repo/sub@": now}, msg: "no tree"}
-	revs := Revs{Head: "c1", Earlier: "c0"}
-	right := ReadTreeRow{Root: "sub", Rev: EarlierRev, Tree: HeadRev, Want: now}
-	tellsWrong(t, v, revs, right, right,
-		ReadTreeRow{Root: "sub", Rev: EarlierRev, Tree: HeadRev, Want: was},
-		ReadTreeRow{Root: "sub", Rev: EarlierRev, Tree: HeadRev, Want: now, Fails: true},
-		ReadTreeRow{Rev: EarlierRev, Tree: HeadRev, Want: now},
-		ReadTreeRow{Root: "sub", Rev: EarlierRev, Tree: NoRev, Want: was},
-		ReadTreeRow{Root: "sub", Rev: NoRev, Tree: HeadRev, Want: now, Fails: true},
-	)
-	fails := ReadTreeRow{Root: "sub", Rev: HeadRev, Tree: NoRev, Fails: true}
-	if err := fails.Check(v, "/repo", revs); err != nil {
-		t.Errorf("Check of a right failure: %v", err)
-	}
-	v.msg = "no tree\n"
-	if err := fails.Check(v, "/repo", revs); err == nil {
-		t.Error("Check of a failure whose message is not trimmed: no error")
-	}
-	for _, ids := range []Revs{{Head: "c1"}, {Earlier: "c0"}} {
-		if err := right.Check(v, "/repo", ids); err == nil {
-			t.Errorf("Check with the ids %+v only: no error", ids)
-		}
-	}
-	if left, _ := os.ReadDir(os.TempDir()); len(left) != 0 {
-		t.Errorf("Check leaves %d worktrees", len(left))
 	}
 }

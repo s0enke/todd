@@ -84,7 +84,7 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 // after call c, kept by the tree check with cause (#1565). That check keeps
 // only a green tree, so the call is a green step, and the record moves as an
 // edit's green verdict moves it (base.Recorded). The check's runs were in
-// a worktree whose maps are gone, so the map beside the record is then
+// a temp dir whose maps are gone, so the map beside the record is then
 // mapped on the tree on disk (base.LastGreenMapped): the next refactor
 // reads it. A run with a problem leaves the map behind; the next check that
 // reads it says so. A skipped check ran nothing and moves nothing.

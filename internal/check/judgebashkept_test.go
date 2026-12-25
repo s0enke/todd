@@ -49,7 +49,7 @@ func keptBashFiles(more map[string]string) map[string]string {
 }
 
 // A kept tree call maps the tree on disk beside the record (#1565): the
-// tree check's maps were of a worktree that is gone, and the next refactor
+// tree check's maps were of a temp dir that is gone, and the next refactor
 // reads the last green's map of each production file.
 func TestJudgeBashOfTwoFilesKeptMapsTheTree(t *testing.T) {
 	// The map runs in a shadow copy, with the project root as TODD_ROOT,

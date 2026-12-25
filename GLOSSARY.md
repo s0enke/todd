@@ -152,7 +152,7 @@ An interface that the core owns for one thing it asks of the outside: a language
 _Avoid_: the Port (that word is the kind, not this one port)
 
 **VCS port**:
-`internal/vcs`: what the core asks of the version control system, as two interfaces. `vcs.VCS` has one method per question; its first question: which paths a pattern text lists (`IgnoredBy`). Two of its methods are commands: `Worktree` checks a revision out into a new worktree, `ReadTree` fills that worktree with a tree (#1670). `vcs.Store` is the Bracket's store: it snapshots the tree before a Bash call, compares the tree after it, puts the call's code changes back and redoes them (#1667). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
+`internal/vcs`: what the core asks of the version control system, as two interfaces. `vcs.VCS` has one method per question; its first question: which paths a pattern text lists (`IgnoredBy`). One of its methods is a command: `ReadTree` writes a tree's files into an empty dir and leaves the repository as it is (#978). `vcs.Store` is the Bracket's store: it snapshots the tree before a Bash call, compares the tree after it, puts the call's code changes back and redoes them (#1667). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
 _Avoid_: git wrapper, git helpers (those are the Git adapter's insides)
 
 **Git adapter**:
