@@ -91,7 +91,7 @@ func TestStaleByChangedConst(t *testing.T) {
 				standing = nil
 			}
 
-			stale, by, all := StaleBy(was, now, "", standing)
+			stale, by, all := StaleWith(was, now, "", standing, nil)
 			fallback := Fallback(was, now)
 
 			var tests []string
@@ -123,7 +123,7 @@ func TestStaleByChangedConstMovedUse(t *testing.T) {
 		return map[lang.Line]lang.Stand{{File: "calc.go", Line: 4}: {Lines: []lang.Line{{File: "calc.go", Line: 10}}}}, nil
 	}
 
-	stale, _, all := StaleBy(was, now, "", standing)
+	stale, _, all := StaleWith(was, now, "", standing, nil)
 
 	if all || len(stale) != 1 || stale[0].Test != "TestSub" {
 		t.Errorf("stale %v (all: %v), want TestSub", stale, all)
@@ -134,7 +134,7 @@ func TestStaleByChangedConstMovedUse(t *testing.T) {
 // const affects its covering tests and not the tests of the packages that
 // import its package; with no standing answer they are affected, as the
 // package's change is one the map cannot answer.
-func TestAffectedThroughChangedConst(t *testing.T) {
+func TestAffectedWithChangedConst(t *testing.T) {
 	clause := lang.Decl{Source: "package calc", Lines: [2]int{1, 1}}
 	was := map[string][]lang.Decl{"calc.go": {clause, {Kind: "const", Source: "const limit = 1", Lines: [2]int{11, 11}}}, "other.go": {clause}}
 	is := map[string][]lang.Decl{"calc.go": {clause, {Kind: "const", Source: "const limit = 2", Lines: [2]int{11, 11}}}, "other.go": {clause}}
@@ -154,7 +154,7 @@ func TestAffectedThroughChangedConst(t *testing.T) {
 			standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) { return usedBySub, c.err }
 
 			var got []lang.UnitID
-			for _, u := range AffectedThrough(c0, now, "", standing, deps) {
+			for _, u := range AffectedWith(c0, now, "", standing, nil, deps) {
 				got = append(got, lang.UnitID{u.Package, u.Test})
 			}
 

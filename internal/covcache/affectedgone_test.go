@@ -32,7 +32,7 @@ func TestAffectedLeavesOutGoneTests(t *testing.T) {
 			now.Tests["calc_test.go"] = TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1"}}
 			c.change(&now)
 
-			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
+			units := AffectedWith(old, now, "", nil, nil, func() (map[string][]string, map[string][]string) {
 				return nil, nil
 			})
 

@@ -29,7 +29,7 @@ func TestStaleUnseenLayout(t *testing.T) {
 	}
 	now := Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl2")}}
 
-	stale, by, all := StaleBy(cached, now, root, standing)
+	stale, by, all := StaleWith(cached, now, root, standing, nil)
 
 	if all || len(stale) != 1 || stale[0].Test != "TestB" || by["by_unseen"] != 1 {
 		t.Errorf("stale %v, by %v, all %v; want TestB by_unseen", stale, by, all)

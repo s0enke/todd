@@ -64,7 +64,7 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 			now.Shapes["helper.go"] = s
 		}
 
-		stale, by, all := StaleBy(cached, now, root, standing)
+		stale, by, all := StaleWith(cached, now, root, standing, nil)
 
 		ran := map[string]bool{}
 		for _, u := range stale {

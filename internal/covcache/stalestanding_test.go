@@ -91,7 +91,7 @@ func TestStaleThroughUnchangedUnseen(t *testing.T) {
 
 // A changed file a copy may run unseen affects the units of the lines
 // standing for it (#920, Q66).
-func TestAffectedThroughUnseen(t *testing.T) {
+func TestAffectedWithUnseen(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "README"), []byte("one\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -104,7 +104,9 @@ func TestAffectedThroughUnseen(t *testing.T) {
 		return map[lang.Line]lang.Stand{{File: "README", Line: 1}: {Lines: []lang.Line{{File: "calc.go", Line: 8}}}}, nil
 	}
 
-	got := AffectedThrough(was, now, root, standing, func() (map[string][]string, map[string][]string) { return nil, nil })
+	got := AffectedWith(was, now, root, standing, nil, func() (map[string][]string, map[string][]string) {
+		return nil, nil
+	})
 
 	if len(got) != 1 || got[0].Test != "TestSub" {
 		t.Errorf("affected %v, want TestSub", got)
