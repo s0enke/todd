@@ -455,7 +455,7 @@ type helperRun struct {
 	listing  lang.Language
 	tests    []string
 	limit    time.Duration
-	cpu      time.Duration // the CPU limit beside limit (#1439); zero: the answer's
+	cpu      time.Duration // the CPU limit beside limit (#1439); zero: none of its own
 	selected bool
 	cov      lang.CoverageMap
 
@@ -463,7 +463,7 @@ type helperRun struct {
 	// answered gives it (#1790).
 	answer func() (un unmutated, why, problem string)
 
-	unmutated unmutated // a selected run's own limits win over its limits
+	unmutated unmutated // a selected run takes the longer of its own limits and these (#1903)
 }
 
 // unmutated is what a mutant run knows of its tests with no mutant in place
@@ -714,10 +714,9 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 		por.Reruns = "defer"
 	}
 	if pl.selected {
-		por.Tests, por.Limit = pl.tests, pl.limit
-		if pl.cpu != 0 { // else the answer's: no run goes without one (#1791)
-			por.CPULimit = pl.cpu
-		}
+		// The answer's limits hold a test the selection's map does not know
+		// (#1903), and no run goes without a CPU limit (#1791).
+		por.Tests, por.Limit, por.CPULimit = pl.tests, max(pl.limit, por.Limit), max(pl.cpu, por.CPULimit)
 	}
 	// Core applies the listed mutants' diffs (#1137); Parts read the listing
 	// already, so it parses.
