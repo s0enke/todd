@@ -83,6 +83,33 @@ func TestTreeViewDiffersOnlyInFilesOfTheBaseOrTheTree(t *testing.T) {
 	}
 }
 
+// namesIn is a port whose ChangedIn names these files.
+type namesIn struct {
+	vcs.VCS
+	names []string
+}
+
+func (n namesIn) ChangedIn(string, string, string, string) ([]string, bool) {
+	return n.names, true
+}
+
+// A file differs when git names it and the judged dir has not the base's
+// bytes (#978): same.toy is named for its line endings alone, and a.toy, not
+// named, has those of a checkout. One gone in the tree differs, also with the
+// project's copy in the dir, and so does an empty one new in the tree.
+func TestTreeViewDiffersByContent(t *testing.T) {
+	project, revs, dir := earlierJudged(t)
+	fixture.WriteFile(t, filepath.Join(dir, "empty.toy"), "")
+	v, _ := viewOf(namesIn{project, []string{"same.toy", "b.toy", "empty.toy"}}, "/repo", revs.Head, revs.Earlier, dir)
+	fixture.WriteFile(t, filepath.Join(dir, "b.toy"), "b.toy\n")
+
+	for name, want := range map[string]bool{"same.toy": false, "a.toy": false, "b.toy": true, "empty.toy": true} {
+		if got := v.Differs(dir, "HEAD", name); got != want {
+			t.Errorf("Differs(%s) = %v, want %v", name, got, want)
+		}
+	}
+}
+
 // A root that is not the judged dir is the project's port's to answer (#978).
 func TestTreeViewPassesAnotherRootOn(t *testing.T) {
 	project, revs, dir := earlierJudged(t)
