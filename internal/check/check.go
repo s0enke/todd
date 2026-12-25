@@ -116,7 +116,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		return judge.Denied("todd-error", "todd could not make a temp dir for "+tree+" ("+err.Error()+")")
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	dir, err := vcs.TreeInto(root, tree, tmp)
+	dir, err := vcs.ReadTree(root, tree, tmp)
 	if err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+err.Error()+")")
 	}
@@ -208,19 +208,6 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
 		_ = os.RemoveAll(dir)
-	}, ""
-}
-
-// worktree checks treeish out into a new git worktree of the repo at root:
-// the dir of root in it, and done, which removes it and its caches.
-func worktree(vcs vcs.VCS, root, treeish string) (dir string, done func(), problem string) {
-	dir, remove, err := vcs.Worktree(root, treeish)
-	if err != nil {
-		return "", nil, "git could not check out the base (" + err.Error() + ")"
-	}
-	return dir, func() {
-		covcache.Drop(dir) // the cache is keyed by the root, new each time
-		remove()
 	}, ""
 }
 

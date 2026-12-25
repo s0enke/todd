@@ -24,7 +24,7 @@ func earlierJudged(t *testing.T) (project vcstest.Memory, revs vcstest.Revs, dir
 		Earlier:   map[string]string{"a.toy": "old\n", "c.toy": "c\n", "same.toy": "same.toy\n"},
 	}.Memory(t, "/repo")
 	dir = t.TempDir()
-	if _, err := project.TreeInto("/repo", revs.Earlier, dir); err != nil {
+	if _, err := project.ReadTree("/repo", revs.Earlier, dir); err != nil {
 		t.Fatal(err)
 	}
 	return project, revs, dir

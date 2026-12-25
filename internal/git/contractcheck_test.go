@@ -62,27 +62,3 @@ func TestExcludesContract(t *testing.T) {
 		})
 	}
 }
-
-// The Git adapter makes each Worktree row's worktree with real git (#1670).
-func TestWorktreeContract(t *testing.T) {
-	for _, r := range vcstest.WorktreeRows {
-		t.Run(r.Name, func(t *testing.T) {
-			dir := repoOf(t, r.State)
-			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-}
-
-// The Git adapter fills each ReadTree row's worktree with real git (#1670).
-func TestReadTreeContract(t *testing.T) {
-	for _, r := range vcstest.ReadTreeRows {
-		t.Run(r.Name, func(t *testing.T) {
-			dir := repoOf(t, r.State)
-			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-}

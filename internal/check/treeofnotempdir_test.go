@@ -15,8 +15,8 @@ type writesNowhere struct {
 	t *testing.T
 }
 
-func (w writesNowhere) TreeInto(_, tree, dir string) (string, error) {
-	w.t.Errorf("TreeInto(%s) into %q, want no call", tree, dir)
+func (w writesNowhere) ReadTree(_, tree, dir string) (string, error) {
+	w.t.Errorf("ReadTree(%s) into %q, want no call", tree, dir)
 	return dir, nil
 }
 

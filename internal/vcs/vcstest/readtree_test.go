@@ -9,9 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// The in-memory adapter writes each TreeInto row's tree as git does (#978).
-func TestTreeIntoContract(t *testing.T) {
-	for _, r := range TreeIntoRows {
+// The in-memory adapter writes each ReadTree row's tree as git does (#978).
+func TestReadTreeContract(t *testing.T) {
+	for _, r := range ReadTreeRows {
 		t.Run(r.Name, func(t *testing.T) {
 			m, revs := r.State.Memory(t, "/repo")
 			if err := r.Check(m, "/repo", revs); err != nil {
@@ -30,7 +30,7 @@ type writesAt struct {
 	msg   string
 }
 
-func (w writesAt) TreeInto(root, tree, dir string) (string, error) {
+func (w writesAt) ReadTree(root, tree, dir string) (string, error) {
 	files, ok := w.files[root+"@"+tree]
 	if !ok {
 		return "", errors.New(w.msg)
@@ -38,23 +38,23 @@ func (w writesAt) TreeInto(root, tree, dir string) (string, error) {
 	return filepath.Join(dir, w.below), write(dir, files)
 }
 
-// A TreeInto row's Check asks the row's root and tree, removes the dir, and
+// A ReadTree row's Check asks the row's root and tree, removes the dir, and
 // tells files that are not the row's, another dir than root's, a failure
 // that is not the row's or has no trimmed message, no dir to write to, and
 // revs without an id of its commit (#978).
-func TestTreeIntoCheckTellsAWrongAnswer(t *testing.T) {
+func TestReadTreeCheckTellsAWrongAnswer(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	files := map[string]string{"a.go": "x\n", "sub/b.go": "y\n"}
 	v := writesAt{files: map[string]map[string]string{"/repo/sub@c1": files, "/repo/sub@": files, "/repo@c1": files}, below: "sub", msg: "no tree"}
 	revs := Revs{Head: "c1", Earlier: "c0"}
-	right := TreeIntoRow{Root: "sub", Tree: HeadRev, Want: files}
-	fails := TreeIntoRow{Root: "sub", Tree: NoRev, Fails: true}
-	for _, r := range []TreeIntoRow{right, fails} {
+	right := ReadTreeRow{Root: "sub", Tree: HeadRev, Want: files}
+	fails := ReadTreeRow{Root: "sub", Tree: NoRev, Fails: true}
+	for _, r := range []ReadTreeRow{right, fails} {
 		if err := r.Check(v, "/repo", revs); err != nil {
 			t.Errorf("Check of a right answer (%+v): %v", r, err)
 		}
 	}
-	for name, r := range map[string]TreeIntoRow{
+	for name, r := range map[string]ReadTreeRow{
 		"a file fewer":     {Root: "sub", Tree: HeadRev, Want: map[string]string{"a.go": "x\n"}},
 		"no failure":       {Root: "sub", Tree: HeadRev, Want: files, Fails: true},
 		"another dir":      {Tree: HeadRev, Want: files},

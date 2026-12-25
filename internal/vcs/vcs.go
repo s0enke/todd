@@ -6,8 +6,8 @@
 package vcs
 
 // VCS answers the core's questions about a project in a repository. Each
-// method is one question, but for two commands: Worktree and ReadTree make
-// and fill a worktree. None passes a command line through.
+// method is one question, but for one command: ReadTree writes a tree's
+// files into a dir. None passes a command line through.
 type VCS interface {
 	// IgnoredBy are the files under root that patterns, in .gitignore
 	// syntax, match, tracked and untracked, by slash path relative to
@@ -73,18 +73,9 @@ type VCS interface {
 	// that need not exist. Only patterns count: no ignore file of a
 	// project, and no tracked file. False when the VCS cannot tell.
 	Excludes(patterns, name string) bool
-	// Worktree checks rev out into a new worktree of the repo that holds
-	// root: the dir of root in it, and remove, which takes the worktree out
-	// of the repo and off the disk. The error is the VCS's message,
-	// trimmed; there is nothing to remove then.
-	Worktree(root, rev string) (dir string, remove func(), err error)
-	// ReadTree sets dir, a dir that Worktree gave for root, to the files of
-	// tree, a tree-ish as the repo that holds root names it. The error is
-	// the VCS's message, trimmed.
-	ReadTree(root, tree, dir string) error
-	// TreeInto writes the files of tree, a tree-ish as the repo that holds
+	// ReadTree writes the files of tree, a tree-ish as the repo that holds
 	// root names it, into dir, an empty dir, as a checkout has them, and
 	// gives the dir of root in it. The repo stays as it is, and dir is in
 	// none. The error is the VCS's message, trimmed.
-	TreeInto(root, tree, dir string) (string, error)
+	ReadTree(root, tree, dir string) (string, error)
 }

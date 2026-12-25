@@ -43,7 +43,7 @@ func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
 }
 
 // A checkpoint of a tree-ish keeps the project's map of HEAD (#280): the next
-// one takes it instead of building it again in its own worktree.
+// one takes it instead of building it again for its own dir.
 func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	root := treeOfProject(t, nil)
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
@@ -66,7 +66,7 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 }
 
 // A tree-ish named as the project names it (#280): HEAD^ HEAD judges the last
-// commit, not the edits made since. In the worktree, HEAD is the base.
+// commit, not the edits made since.
 func TestCheckTreeOfLastCommit(t *testing.T) {
 	root := treeOfProject(t, nil)
 	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"

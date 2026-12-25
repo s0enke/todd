@@ -63,38 +63,6 @@ func (m Memory) Excludes(patterns, name string) bool {
 	return excluded
 }
 
-// Worktree writes the files of the commit rev to a new temp dir: the dir of
-// root in it, and remove, which deletes it. An unknown rev is an error.
-func (m Memory) Worktree(root, rev string) (dir string, remove func(), err error) {
-	files, ok := m.at(rev)
-	if !ok {
-		return "", nil, fmt.Errorf("vcstest: no commit %q", rev)
-	}
-	top, err := os.MkdirTemp("", "vcstest-worktree-")
-	if err != nil {
-		return "", nil, err
-	}
-	rel, _ := filepath.Rel(m.Top, root)
-	return filepath.Join(top, rel), func() { _ = os.RemoveAll(top) }, write(top, files)
-}
-
-// ReadTree replaces the files of both commits in the worktree that Worktree
-// gave dir of with those of the commit tree. An unknown tree is an error.
-func (m Memory) ReadTree(root, tree, dir string) error {
-	files, ok := m.at(tree)
-	if !ok {
-		return fmt.Errorf("vcstest: no commit %q", tree)
-	}
-	rel, _ := filepath.Rel(root, m.Top)
-	top := filepath.Join(dir, rel)
-	for _, commit := range []map[string]string{m.AtHead, m.AtEarlier} {
-		for p := range commit {
-			_ = os.Remove(filepath.Join(top, filepath.FromSlash(p)))
-		}
-	}
-	return write(top, files)
-}
-
 // write writes files, by slash path from top, below top.
 func write(top string, files map[string]string) error {
 	for p, content := range files {
@@ -116,8 +84,8 @@ func plain(line string) bool {
 }
 
 // Memory is the in-memory adapter of the VCS port: a repository as data.
-// It starts no process and reads no disk; it writes only the temp dir that
-// Worktree makes. It answers only for the pattern forms that a contract row
+// It starts no process and reads no disk; it writes only the dir that
+// ReadTree is given. It answers only for the pattern forms that a contract row
 // pins against git (Rows, ExcludesRows): for IgnoredBy a name, which matches
 // a file of that name in any dir, and a path, which matches that file from
 // the repo top. Any other form fails the test T, so no copy of git's rules
