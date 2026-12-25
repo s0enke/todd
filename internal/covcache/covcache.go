@@ -480,7 +480,8 @@ func unseenChanged(was, now Tree, p string) func(line int) bool {
 // the package dirs changed outside function bodies, the changed bodies
 // (in the cached tree's lines), the changed tests by package and name,
 // and by dir the lines (in now) of the consts and of the types changed in
-// a dir whose other declarations did not (Q115); all: rebuild the map.
+// a dir whose other declarations did not (Q115), no dir without such lines
+// (#1491); all: rebuild the map.
 func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Block, tests map[lang.UnitID]bool, consts, types map[string][]lang.Line, all bool) {
 	if preLayout(c.Tree, now) {
 		return nil, nil, nil, nil, nil, nil, true
@@ -576,7 +577,7 @@ func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, di
 	if was.Skeleton != is.Skeleton && !adds {
 		// a map or an adapter without declarations can't tell
 		if cl, tl, ok := answeredChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
-			// only the units covering them re-run (Q115); a dir in a map changed lines of its kind (#1491)
+			// only the units covering them re-run (Q115)
 			if len(cl) > 0 {
 				consts[path.Dir(p)] = cl
 			}
