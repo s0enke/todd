@@ -96,9 +96,11 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return s, counting
 	}
 	if runs[0].Result == lang.Red {
-		// The dirty run's red stands if the second run is green; else the
-		// second run's result is the answer: red, or amber with units unknown.
-		runs[0].Final = last.Result == lang.Green
+		// The dirty run's red stands if the second run is green or does not
+		// build, which as amber would allow the edit (#643); else the second
+		// run's result is the answer: red, or amber with units unknown.
+		unbuilt := last.Cause == "compile-error"
+		runs[0].Final = last.Result == lang.Green || unbuilt
 		both := map[lang.UnitID]bool{}
 		maps.Copy(both, dirtyRan)
 		for u, passed := range s.Units { // a test that failed in either run failed
@@ -106,8 +108,8 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 			both[u] = passed && (was || !ran)
 		}
 		s.Units = both
-		if last.Result == lang.Red && last.Cause != "" {
-			s.Units = nil // a failure no unit carries, as in the dirty run
+		if unbuilt || last.Result == lang.Red && last.Cause != "" {
+			s.Units = nil // units unknown, or a failure no unit carries
 		}
 	}
 	s.Result, s.Cause = judge.Settle(runs)
