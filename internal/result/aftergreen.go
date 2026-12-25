@@ -106,6 +106,9 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 			both[u] = passed && (was || !ran)
 		}
 		s.Units = both
+		if last.Result == lang.Red && last.Cause != "" {
+			s.Units = nil // a failure no unit carries, as in the dirty run
+		}
 	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
