@@ -1,0 +1,17 @@
+base: calc
+files:
+  notes.toy: |
+    # add takes two ints.
+  calc_test.toy: |
+    . ./calc.toy
+    test_add() {
+    	. ./notes.toy && [ "$(add 2 3)" = 5 ]
+    }
+steps:
+  - file: notes.toy
+    remove: true
+  - file: calc_test.toy
+    old: ". ./notes.toy && "
+    new: ""
+  - file: notes.toy
+    remove: true
