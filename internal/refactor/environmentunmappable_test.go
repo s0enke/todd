@@ -17,13 +17,14 @@ func (elsewhereRunFails) Units(time.Duration, []lang.Unit) *lang.Analysis {
 }
 
 // With no map of the check's environment (#1833), a last green that cannot
-// be mapped there is the run's problem: the deny says why there is no map.
+// be mapped there is the run's problem: the deny says why there is no map,
+// and the way out (Q135).
 func TestChangedTestsSinceNamesTheFailedRunWithNoMap(t *testing.T) {
 	root := helperElsewhere(t)
 
 	got := ChangedTestsSince(git.Adapter{}, elsewhereRunFails{}, headConfig(), root, "calc.toy", sinceCalc)
 
-	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") {
-		t.Errorf("got %+v, want todd-error naming the coverage map run", got)
+	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") || !strings.Contains(got.Reason, ": put helper_test.toy back to the last green's content") {
+		t.Errorf("got %+v, want todd-error naming the coverage map run and the way out", got)
 	}
 }
