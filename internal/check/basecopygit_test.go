@@ -17,7 +17,7 @@ import (
 // A base copy is a checkout of the base (#1963): a link that is a regular
 // file on disk now is the link, also where git ignores a link above a file, a
 // file has the base's exec bit and line endings, also one absent on disk, a
-// file that .toddignore lists is there, an empty folder is not, and the
+// file that .toddignore lists is not there, nor is an empty folder, and the
 // ignored files are.
 func TestBaseCopyIsACheckoutOfTheBase(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
@@ -69,7 +69,7 @@ func TestBaseCopyIsACheckoutOfTheBase(t *testing.T) {
 	if to, err := os.Readlink(filepath.Join(dir, "link")); to != "cfg.a" {
 		t.Errorf("link: %q, %v; want a link to cfg.a", to, err)
 	}
-	for f, want := range map[string]string{"dos.txt": "one\r\n", "d/x.toy": "x\n", "listed.toy": "l\n", "env": "e\n"} {
+	for f, want := range map[string]string{"dos.txt": "one\r\n", "d/x.toy": "x\n", "env": "e\n"} {
 		has(t, filepath.Join(dir, f), want)
 	}
 	for f, exec := range map[string]bool{"run.sh": true, "gone.sh": true, "plain.toy": false} {
@@ -77,8 +77,10 @@ func TestBaseCopyIsACheckoutOfTheBase(t *testing.T) {
 			t.Errorf("%s: %v, %v; want exec %v", f, fi, err, exec)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, "empty")); !os.IsNotExist(err) {
-		t.Errorf("the untracked empty folder is in the copy (%v)", err)
+	for _, name := range []string{"empty", "listed.toy"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Errorf("%s is in the copy (%v)", name, err)
+		}
 	}
 }
 

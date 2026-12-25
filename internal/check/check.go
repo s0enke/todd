@@ -231,6 +231,9 @@ func baseByGit(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done
 	// A base with no file of the project: its dir is there, as in CheckTreeOf.
 	_ = os.MkdirAll(dir, os.ModePerm)
 	copyIgnored(vcs, l, root, dir)
+	for f := range toddignore.Listed(vcs, root) { // Q78: the base is in no repo, so no later copy of it can tell
+		_ = runner.SetFile(dir, f, runner.Removed) // one under a link of the base is not git's file there: it stays
+	}
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
 		_ = os.RemoveAll(tmp)
