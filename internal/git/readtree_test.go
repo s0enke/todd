@@ -121,6 +121,19 @@ func TestReadTreeTakesNoOption(t *testing.T) {
 	}
 }
 
+// A tree-ish can name a path of a revision, HEAD: the top (#978).
+func TestReadTreeTakesAPathOfARevision(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
+	dir := t.TempDir()
+
+	if _, err := (Adapter{}).ReadTree(root, "HEAD:", dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(got) != "a\n" {
+		t.Errorf("a.txt of HEAD: = %q, want %q", got, "a\n")
+	}
+}
+
 // A tree that git cannot write, here into a dir that is gone, and a temp
 // dir that todd cannot make for the index are errors (#978).
 func TestReadTreeFails(t *testing.T) {
