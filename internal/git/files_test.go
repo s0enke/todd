@@ -16,7 +16,7 @@ func TestFilesAreTrackedAndUntrackedNotIgnored(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "b.txt"), "b\n")
 	fixture.WriteFile(t, filepath.Join(root, "ign"), "i\n")
 
-	out, err := files(root)
+	out, err := lsFiles(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestFilesAreTrackedAndUntrackedNotIgnored(t *testing.T) {
 
 // Outside a repository git fails, and Files says so (#560).
 func TestFilesOutsideARepoFail(t *testing.T) {
-	if out, err := files(t.TempDir()); err == nil {
+	if out, err := lsFiles(t.TempDir()); err == nil {
 		t.Errorf("got %q and no error, want an error", out)
 	}
 }

@@ -114,7 +114,7 @@ func (Adapter) Delivered(root, from, to string) []string {
 // relative to root, from git ls-files -z; false outside a repo, where git
 // fails.
 func (Adapter) Files(root string) ([]string, bool) {
-	out, err := files(root)
+	out, err := lsFiles(root)
 	if err != nil {
 		return nil, false
 	}
