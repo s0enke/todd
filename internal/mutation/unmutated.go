@@ -9,11 +9,13 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// lacking are the units m is asked to run, as a, its answer, lacks a fact of
-// them (#1903): of units, those of a run of tests in package pkg, each that
-// failed or has no time or no CPU time, unless it just ran, as another run
-// gives no more; and each test with no unit there, or pkg whole if every test
-// runs and it has none. None without a map, which names no package.
+// lacking are the units that the port is asked to run once more, as its
+// answer a lacks a fact of them (#1903). units are those of a that a run of
+// tests in package pkg runs. A unit lacks a fact if it failed or has no time
+// or no CPU time. One that just ran is left out: another run gives no more.
+// A test with no unit is asked for by its name. If every test runs (tests is
+// nil) and there is no unit, pkg is asked for whole: a unit with no test
+// name. Without a map no package is known, so there is nothing to ask for.
 func lacking(a testrun.MapA, l lang.Language, pkg string, tests []string, units []lang.Unit) []lang.Unit {
 	var more []lang.Unit
 	for _, u := range units {

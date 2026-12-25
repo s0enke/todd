@@ -14,9 +14,11 @@ import (
 // asked on the tree of the check (#1789). If each test of the run has a pass
 // with its time and its CPU time, the tests are checked and Q84's rule on
 // their times gives the limits (#1790, #1791). Otherwise the answer cannot
-// stand for the prepare run, and says why. A failure that no run of this tree gave is no result: the
-// port is asked to run that test. A plain run of the failed tests alone
-// decides on them (#118). A run of some tests looks only at those.
+// stand for the prepare run, and says why. A failure that no run of this tree
+// gave is no result: the port is asked once more, to run that test and each
+// one with no result, no time or no CPU time, or the package whole if it has
+// no unit (#1903). A plain run of the failed tests alone decides on them
+// (#118). A run of some tests looks only at those.
 func TestAnswered(t *testing.T) {
 	add := lang.Unit{Package: "m/calc", Test: "TestAdd", Elapsed: 3 * time.Second, CPU: time.Second}
 	sub := lang.Unit{Package: "m/calc", Test: "TestSub", Elapsed: 4 * time.Second, CPU: 2 * time.Second}
