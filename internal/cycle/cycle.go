@@ -51,7 +51,7 @@ func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
 
 // Listed is ChangedBy and whether git could list them all.
 func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
-	names, ok = VCS.Changed(root, string(r)) // a rename's old path too (roborev 489)
+	names, ok = vcs.Changed(root, string(r)) // a rename's old path too (roborev 489)
 	return NotIgnored(vcs, root, names), ok
 }
 
