@@ -57,6 +57,33 @@ func TestCheckTreeOfProjectBelowTheRepoTop(t *testing.T) {
 	}
 }
 
+// A tree with no file of the project gets the verdict of a checkout of it,
+// where the project's dir is empty (#978): git's own checkout keeps the dir
+// it runs in.
+func TestCheckTreeOfATreeWithoutTheProjectsFiles(t *testing.T) {
+	top := subdirProject(t, "add() {\n\techo $(($1 + $2))\n}\n")
+	fixture.WriteFile(t, filepath.Join(top, "other.txt"), "o\n")
+	fixture.Git(t, top, "add", "other.txt")
+	fixture.Git(t, top, "commit", "-qm", "other")
+	fixture.Git(t, top, "rm", "-rq", "--cached", "sub")
+	tree := fixture.Git(t, top, "write-tree")
+	fixture.Git(t, top, "reset", "-q", "--hard")
+	sub := filepath.Join(top, "sub")
+	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
+
+	got := CheckTreeOf(git.Adapter{}, toy.Toy{}, c, sub, "HEAD", tree)
+
+	if err := os.RemoveAll(sub); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if want := CheckTree(git.Adapter{}, toy.Toy{}, c, sub, "HEAD"); got.Verdict != want.Verdict || got.Cause != want.Cause {
+		t.Errorf("got %s %q (%s), want the checkout's %s %q (%s)", got.Verdict, got.Cause, got.Reason, want.Verdict, want.Cause, want.Reason)
+	}
+}
+
 // Each end of a check of a tree-ish leaves no temp file and no cache of the
 // judged dir, which no later check would use (#978).
 func TestCheckTreeOfLeavesNothingBehind(t *testing.T) {

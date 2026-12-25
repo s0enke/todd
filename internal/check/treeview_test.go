@@ -177,8 +177,8 @@ func TestTreeViewIgnoredBySeesTheTreesOwnFiles(t *testing.T) {
 	}
 }
 
-// A link of the tree is one of its files, a tree without the project's dir
-// has none, and a base the port does not know gives no view (#978).
+// A link of the tree is one of its files, an empty dir has none, and a dir
+// that is not there or a base the port does not know gives no view (#978).
 func TestViewOfTheTreesFiles(t *testing.T) {
 	project, revs, dir := earlierJudged(t)
 	if err := os.Symlink("a.toy", filepath.Join(dir, "link.toy")); err != nil {

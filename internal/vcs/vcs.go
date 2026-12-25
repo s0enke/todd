@@ -39,8 +39,8 @@ type VCS interface {
 	// of the tree-ish tree, as a checkout of the repo with tree staged: the
 	// files that differ in it from the revision base, and those beside the
 	// tree's that neither an ignore file there nor the repo ignores, by
-	// slash path relative to root, in no set order; a rename is both names.
-	// dir is the dir of root in it, as ReadTree gives it. False when the
+	// slash path relative to root, each once, in no set order; a rename is
+	// both names. dir is the dir of root in it, as ReadTree gives it. False when the
 	// VCS cannot tell: an unknown base or tree, no dir, no repo.
 	ChangedIn(root, base, tree, dir string) ([]string, bool)
 	// UpstreamBase is the merge base of the HEAD of the repo that holds

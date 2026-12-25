@@ -23,7 +23,7 @@ type treeView struct {
 	tree       string   // the tree-ish whose files dir holds
 	files      []string // the tree's files
 	own        []string // those of files that the project does not list
-	prefix     string   // the project's path from the repo top; "" is the top
+	prefix     string   // the project's path from the repo top; "." is the top
 }
 
 // viewOf is the view of project, whose root is root, for dir, which holds the
@@ -38,7 +38,7 @@ func viewOf(project vcs.VCS, root, base, tree, dir string) (treeView, bool) {
 	}
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
-			return nil // no dir: the tree has no file of the project
+			return nil // no dir: no files here, and Changed cannot tell below
 		}
 		rel, _ := filepath.Rel(dir, p)
 		f := filepath.ToSlash(rel)

@@ -111,6 +111,16 @@ func TestReadTreeLeavesNothingBehind(t *testing.T) {
 	}
 }
 
+// A tree named like an option of git is one the repo does not know (#978):
+// read-tree --empty would give a tree with no file.
+func TestReadTreeTakesNoOption(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
+
+	if _, err := (Adapter{}).ReadTree(root, "--empty", t.TempDir()); err == nil {
+		t.Error("the tree --empty: no error")
+	}
+}
+
 // A tree that git cannot write, here into a dir that is gone, and a temp
 // dir that todd cannot make for the index are errors (#978).
 func TestReadTreeFails(t *testing.T) {

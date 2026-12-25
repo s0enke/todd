@@ -120,6 +120,9 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	if err != nil {
 		return judge.Denied("todd-error", "git could not check out "+tree+" ("+err.Error()+")")
 	}
+	// A tree with no file of the project: its dir is there and empty, as in
+	// a checkout. One that todd cannot make, viewOf cannot tell about.
+	_ = os.MkdirAll(dir, os.ModePerm)
 	view, ok := viewOf(vcs, root, base, tree, dir)
 	if !ok {
 		return judge.Denied("todd-error", "git could not list the changes between "+base+" and "+tree)
