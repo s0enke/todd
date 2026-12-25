@@ -216,8 +216,8 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 	return at
 }
 
-// File is the content of name, relative to root, at rev, HeadID or
-// EarlierID: fs.ErrNotExist when that commit has no such path, another
+// File is the content of name, relative to root, at rev, HeadID (also by
+// the name HEAD) or EarlierID: fs.ErrNotExist when that commit has no such path, another
 // error when it is a dir there, and at any other rev.
 func (m Memory) File(root, rev, name string) ([]byte, error) {
 	files, ok := m.at(rev)
@@ -237,8 +237,8 @@ func (m Memory) File(root, rev, name string) ([]byte, error) {
 	return nil, fs.ErrNotExist
 }
 
-// Changed are the files under root whose content at rev, HeadID or
-// EarlierID, is not that of the tracked file on disk, and the untracked
+// Changed are the files under root whose content at rev, HeadID (also by
+// the name HEAD) or EarlierID, is not that of the tracked file on disk, and the untracked
 // Paths under root, relative to root; at any other rev only the untracked
 // ones, and false.
 func (m Memory) Changed(root, rev string) ([]string, bool) {

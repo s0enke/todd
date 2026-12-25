@@ -12,10 +12,39 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/vcs"
 )
+
+// excluded are the paths git names as ignored in s: each of IgnoredDirs,
+// and each Ignored file in none of them.
+func (s State) excluded() []string {
+	paths := slices.Clone(s.IgnoredDirs)
+	for _, f := range s.Ignored {
+		if !slices.ContainsFunc(s.IgnoredDirs, func(dir string) bool { return strings.HasPrefix(f, dir) }) {
+			paths = append(paths, f)
+		}
+	}
+	return paths
+}
+
+// asked is the rev that a row asks for: name, or without one the id that
+// v has of rev, and for NoRev a rev that no repo knows. No id of rev is an
+// error.
+func (v Revs) asked(rev Rev, name string) (string, error) {
+	if name != "" {
+		return name, nil
+	}
+	if rev == NoRev {
+		return "no-such-rev", nil
+	}
+	if v.Of(rev) == "" {
+		return "", fmt.Errorf("no id of the row's commit %d", rev)
+	}
+	return v.Of(rev), nil
+}
 
 // Memory is s as the in-memory adapter of the repo top top, and the ids it
 // gives s's commits.
@@ -27,7 +56,7 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 			revs.Earlier = "earlier"
 		}
 	}
-	m := Memory{T: t, Top: top, Paths: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
+	m := Memory{T: t, Top: top, Excluded: s.excluded(), Paths: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
 	if revs.Head == "" {
 		return m, revs
 	}
@@ -202,15 +231,9 @@ var FileRows = []FileRow{
 // the dir of the row's state, and tells an answer that is not the row's,
 // and revs without an id of Rev.
 func (r FileRow) Check(v vcs.VCS, top string, revs Revs) error {
-	rev := revs.Of(r.Rev)
-	if r.Rev == NoRev {
-		rev = "no-such-rev"
-	}
-	if r.RevName != "" {
-		rev = r.RevName
-	}
-	if rev == "" {
-		return fmt.Errorf("no id of the row's commit %d", r.Rev)
+	rev, err := revs.asked(r.Rev, r.RevName)
+	if err != nil {
+		return err
 	}
 	got, err := v.File(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.File)
 	missing := errors.Is(err, fs.ErrNotExist)
@@ -230,6 +253,8 @@ type ChangedRow struct {
 	Want   []string // Changed's answer, relative to Root, in path order
 	InRepo []string // ChangedInRepo's answer, in path order
 	Fails  bool     // both answer false
+
+	RevName string // the rev asked for by this name, in place of Rev's id; "" = by the id
 }
 
 // ChangedRows are the contract rows of Changed and ChangedInRepo.
@@ -247,6 +272,7 @@ var ChangedRows = []ChangedRow{
 	{Name: "a file gone and a new one with other content", State: State{Tracked: []string{"b.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Rev: EarlierRev, Want: []string{"a.go", "b.go"}, InRepo: []string{"a.go", "b.go"}},
 	{Name: "no rev", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: NoRev, Want: []string{"b.go"}, InRepo: []string{"b.go"}, Fails: true},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Rev: NoRev, Fails: true},
+	{Name: "HEAD by its name", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a.go\n", "b.go": "b\n"}, Disk: map[string]string{"a.go": "new\n"}}, RevName: "HEAD", Want: []string{"a.go"}, InRepo: []string{"a.go"}},
 }
 
 // Check asks v the row's questions about the project at Root below top,
@@ -256,6 +282,9 @@ func (r ChangedRow) Check(v vcs.VCS, top string, revs Revs) error {
 	rev := revs.Of(r.Rev)
 	if r.Rev != NoRev && rev == "" {
 		return fmt.Errorf("no id of the row's commit %d", r.Rev)
+	}
+	if r.RevName != "" {
+		rev = r.RevName
 	}
 	root := filepath.Join(top, filepath.FromSlash(r.Root))
 	got, ok := v.Changed(root, rev)
@@ -314,6 +343,8 @@ type State struct {
 	Disk     map[string]string // the content on disk of a file, where it is not HEAD's
 	Gone     []string          // Tracked files deleted on disk
 	Ignored  []string          // untracked files on disk that the repo's exclude file lists
+
+	IgnoredDirs []string // dirs that the exclude file lists as a whole, each ending in "/"; their files are in Ignored too
 }
 
 // Rev names a commit of a State; the adapter of a row gives its id (Revs).

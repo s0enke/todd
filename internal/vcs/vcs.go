@@ -6,7 +6,8 @@
 package vcs
 
 // VCS answers the core's questions about a project in a repository. Each
-// method is one question; none passes a command line through.
+// method is one question, but for two commands: Worktree and ReadTree make
+// and fill a worktree. None passes a command line through.
 type VCS interface {
 	// IgnoredBy are the files under root that patterns, in .gitignore
 	// syntax, match, tracked and untracked, by slash path relative to
@@ -47,4 +48,33 @@ type VCS interface {
 	// ignore, by slash path relative to root, in no set order; false
 	// outside a repo.
 	Files(root string) ([]string, bool)
+	// OffHead are the files under root, relative to it, that a checkout of
+	// HEAD puts back: changed since, staged or not, or deleted. None
+	// without a commit or a repo.
+	OffHead(root string) []string
+	// Ignored are the untracked paths under root that the VCS ignores, by
+	// slash path relative to root, in no set order: a dir ignored as a
+	// whole is one entry that ends in "/". None without a repo.
+	Ignored(root string) []string
+	// Knows says the repo that holds root knows rev, a revision or another
+	// tree-ish; false without a repo. A full object id counts as known,
+	// also when the repo has no such object.
+	Knows(root, rev string) bool
+	// Differs says name, relative to root, differs on disk from its version
+	// at rev; false for a file the VCS does not track, and when it cannot
+	// tell: an unknown rev, no repo.
+	Differs(root, rev, name string) bool
+	// Excludes says patterns, in .gitignore syntax, exclude name, a path
+	// that need not exist. Only patterns count: no ignore file of a
+	// project, and no tracked file. False when the VCS cannot tell.
+	Excludes(patterns, name string) bool
+	// Worktree checks rev out into a new worktree of the repo that holds
+	// root: the dir of root in it, and remove, which takes the worktree out
+	// of the repo and off the disk. The error is the VCS's message,
+	// trimmed; there is nothing to remove then.
+	Worktree(root, rev string) (dir string, remove func(), err error)
+	// ReadTree sets dir, a dir that Worktree gave for root, to the files of
+	// tree, a tree-ish as the repo that holds root names it. The error is
+	// the VCS's message, trimmed.
+	ReadTree(root, tree, dir string) error
 }
