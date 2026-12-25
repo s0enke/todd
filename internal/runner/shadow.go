@@ -104,8 +104,7 @@ func ShadowWith(vcs vcs.VCS, root string, files map[string]string, vendor ...str
 
 // SetFiles sets each of files (relative path -> content) in dir, a shadow
 // copy, or removes it for Removed; a file dir does not have gets the mode
-// perm. Nothing goes through a link (#1534), so each writer of files into a
-// copy of a project calls it: a file under a link that files does not
+// perm. Nothing goes through a link (#1534): a file under a link that files does not
 // remove is an UnderLinkError before any change, and a file that is a link
 // is set as a regular file. It removes first, then writes, each in sorted
 // order, so no step reads map order and a parent sorts before its child
