@@ -20,7 +20,10 @@ import (
 func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 	var revs Revs
 	if !s.NoRepo && !s.NoCommit {
-		revs.Head, revs.Earlier = "head", "earlier"
+		revs.Head = "head"
+		if s.Earlier != nil {
+			revs.Earlier = "earlier"
+		}
 	}
 	m := Memory{T: t, Top: top, Paths: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
 	if revs.Head == "" {
@@ -34,7 +37,7 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 		}
 		m.OnDisk[f] = m.AtHead[f]
 	}
-	for _, f := range s.Untracked {
+	for _, f := range slices.Concat(s.Untracked, s.Ignored) {
 		m.OnDisk[f] = f + "\n"
 		if c, ok := s.Content[f]; ok {
 			m.OnDisk[f] = c
@@ -103,6 +106,8 @@ var DeliveredRows = []DeliveredRow{
 	{Name: "back to the earlier commit", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Disk: map[string]string{"a.go": "a\n"}}, From: HeadRev, To: EarlierRev, Want: []string{"a.go"}},
 	{Name: "an untracked file as at to", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Earlier: map[string]string{"a.go": "a.go\n", "b.go": "b.go\n"}}, From: HeadRev, To: EarlierRev, Want: []string{"b.go"}},
 	{Name: "an untracked file with to's content", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}, Content: map[string]string{"b.go": "b\n"}, Earlier: map[string]string{"a.go": "a.go\n", "b.go": "b\n"}}, From: HeadRev, To: EarlierRev, Want: []string{"b.go"}},
+	{Name: "an ignored file as at to", State: State{Tracked: []string{"a.go"}, Ignored: []string{"c.go"}, Earlier: map[string]string{"a.go": "a.go\n", "c.go": "c.go\n"}}, From: HeadRev, To: EarlierRev, Want: []string{"c.go"}},
+	{Name: "an ignored file gone at to", State: State{Tracked: []string{"a.go"}, Ignored: []string{"c.go"}, Earlier: map[string]string{"a.go": "a.go\n", "c.go": "c.go\n"}}, From: EarlierRev, To: HeadRev},
 	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/a.go"}, Earlier: map[string]string{"a.go": "b\n", "sub/a.go": "a\n"}}, Root: "sub", From: EarlierRev, To: HeadRev, Want: []string{"a.go"}},
 	{Name: "no from commit", State: State{Tracked: []string{"a.go"}}, From: NoRev, To: HeadRev},
 	{Name: "no to commit", State: State{Tracked: []string{"a.go"}, Gone: []string{"a.go"}}, From: HeadRev, To: NoRev},
@@ -227,6 +232,33 @@ func (v Revs) Of(r Rev) string {
 		return v.Earlier
 	}
 	return ""
+}
+
+// RevsRow is a State and the commits that git has of it.
+type RevsRow struct {
+	Name  string
+	State State
+	Want  []Rev // the commits with an id
+}
+
+// RevsRows are the contract rows of an adapter's Revs.
+var RevsRows = []RevsRow{
+	{Name: "one commit", State: State{Tracked: []string{"a.go"}}, Want: []Rev{HeadRev}},
+	{Name: "an earlier commit", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Want: []Rev{HeadRev, EarlierRev}},
+	{Name: "an earlier commit with no file", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{}}, Want: []Rev{HeadRev, EarlierRev}},
+	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}},
+}
+
+// Check tells an id in revs of a commit that is not in Want, and a commit
+// in Want without one.
+func (r RevsRow) Check(revs Revs) error {
+	for _, rev := range []Rev{HeadRev, EarlierRev} {
+		if id := revs.Of(rev); (id != "") != slices.Contains(r.Want, rev) {
+			return fmt.Errorf("the id of commit %d is %q, want ids of %d only", rev, id, r.Want)
+		}
+	}
+	return nil
 }
 
 // UpstreamBaseRow is one UpstreamBase question about a State and git's

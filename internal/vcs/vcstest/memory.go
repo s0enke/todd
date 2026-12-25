@@ -55,6 +55,7 @@ func (m Memory) Files(root string) ([]string, bool) {
 // other commit.
 func (m Memory) Delivered(root, from, to string) []string {
 	at := map[string]map[string]string{m.HeadID: m.AtHead, m.EarlierID: m.AtEarlier}
+	delete(at, "") // the id of a commit the repo lacks
 	a, okFrom := at[from]
 	b, okTo := at[to]
 	if !okFrom || !okTo {
