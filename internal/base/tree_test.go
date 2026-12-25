@@ -15,8 +15,8 @@ import (
 // is a directory with content in the tree: leaving it out fails.
 type treeGhost struct{}
 
-func (treeGhost) FileBy(vcs.VCS, string, string) ([]byte, error) { return nil, fs.ErrNotExist }
-func (treeGhost) ChangedBy(vcs.VCS, string) []string             { return []string{"ghost.go"} }
+func (treeGhost) File(vcs.VCS, string, string) ([]byte, error) { return nil, fs.ErrNotExist }
+func (treeGhost) ChangedBy(vcs.VCS, string) []string           { return []string{"ghost.go"} }
 
 // A copy of the last green that todd can't build is a problem naming why,
 // and no copy (#1033).

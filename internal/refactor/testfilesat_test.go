@@ -21,7 +21,7 @@ type filesThen map[string][]byte
 
 var noContent = []byte("no content")
 
-func (b filesThen) FileBy(_ vcs.VCS, _, file string) ([]byte, error) {
+func (b filesThen) File(_ vcs.VCS, _, file string) ([]byte, error) {
 	switch src := b[file]; {
 	case src == nil:
 		return nil, fs.ErrNotExist

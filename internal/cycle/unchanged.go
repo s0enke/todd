@@ -25,7 +25,7 @@ func CodeUnchangedSince(vcs vcs.VCS, l lang.Language, root, base string) bool {
 			return false
 		}
 		now, _ := os.ReadFile(filepath.Join(root, f)) // deleted: none
-		head, _ := Rev(base).FileBy(vcs, root, name)  // a new file: none
+		head, _ := Rev(base).File(vcs, root, name)    // a new file: none
 		if !SameCode(l, head, now) {
 			return false
 		}

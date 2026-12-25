@@ -25,10 +25,10 @@ const (
 func TestRecordFile(t *testing.T) {
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": add, "calc_test.toy": tested, "README": "calc"}, Step{Allowed: true, Green: true, Judged: true})
 
-	got, err := r.FileBy(git.Adapter{}, "", "calc.toy")
-	test, testErr := r.FileBy(git.Adapter{}, "", "calc_test.toy")
-	_, otherErr := r.FileBy(git.Adapter{}, "", "README")
-	_, newErr := r.FileBy(git.Adapter{}, "", "new.toy")
+	got, err := r.File(git.Adapter{}, "", "calc.toy")
+	test, testErr := r.File(git.Adapter{}, "", "calc_test.toy")
+	_, otherErr := r.File(git.Adapter{}, "", "README")
+	_, newErr := r.File(git.Adapter{}, "", "new.toy")
 
 	if string(got) != add || err != nil || string(test) != tested || testErr != nil || otherErr == nil || newErr == nil {
 		t.Errorf("got %q, %v; test file %q, %v; other %v, new file %v; want calc.toy's and calc_test.toy's contents, errors for the others", got, err, test, testErr, otherErr, newErr)

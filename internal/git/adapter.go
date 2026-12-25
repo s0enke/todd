@@ -62,7 +62,7 @@ func (Adapter) File(root, rev, name string) ([]byte, error) {
 // the untracked ones it does not ignore, relative to root; a rename is
 // both names. False when a git command failed: its names are left out.
 func (Adapter) Changed(root, rev string) ([]string, bool) {
-	return ChangedNames(root, rev, "--relative", "--no-renames")
+	return changedNames(root, rev, "--relative", "--no-renames")
 }
 
 // ChangedInRepo are the files of the whole repo that git's diff against
@@ -70,7 +70,7 @@ func (Adapter) Changed(root, rev string) ([]string, bool) {
 // the untracked ones under root it does not ignore, relative to root.
 // False when a git command failed: its names are left out.
 func (Adapter) ChangedInRepo(root, rev string) ([]string, bool) {
-	return ChangedNames(root, rev)
+	return changedNames(root, rev)
 }
 
 // UpstreamBase is the merge base of the HEAD of the repo that holds root

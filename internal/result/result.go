@@ -352,7 +352,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	if all {
 		for f, content := range files {
-			old, _ := b.FileBy(vcs, root, f) // a new file: none
+			old, _ := b.File(vcs, root, f) // a new file: none
 			was, err1 := l.NonTests(old)
 			is, err2 := l.NonTests([]byte(content))
 			if was != is || errors.Join(err1, err2) != nil {

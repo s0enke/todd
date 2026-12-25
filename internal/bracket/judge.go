@@ -14,7 +14,7 @@ import (
 // Green is the last green tree a call is judged against (todd's record):
 // a file's content there, and the files on disk now that differ from it.
 type Green interface {
-	FileBy(v vcs.VCS, root, file string) ([]byte, error)
+	File(v vcs.VCS, root, file string) ([]byte, error)
 	ChangedBy(v vcs.VCS, root string) []string
 }
 
@@ -91,7 +91,7 @@ func backToLastGreen(v vcs.VCS, c vcs.Call, last Green, root string, code func(p
 			back = back && !code(path)
 		}
 		for _, ch := range c.Changes { // deleted, gone from disk and missing in last, or a regular file read as last holds it: ChangedBy hides what .toddignore lists
-			green, err := last.FileBy(v, root, ch.Path)
+			green, err := last.File(v, root, ch.Path)
 			path := filepath.Join(root, filepath.FromSlash(ch.Path))
 			info, statErr := os.Lstat(path) // no link followed, no FIFO read
 			if ch.Status == vcs.Deleted {
@@ -116,7 +116,7 @@ func greenBefore(vcs vcs.VCS, c vcs.Call, last Green, root string, code func(str
 	for _, ch := range c.Changes {
 		called[ch.Path] = true
 		was, wasErr := before(ch.Path)
-		green, greenErr := last.FileBy(vcs, root, ch.Path)
+		green, greenErr := last.File(vcs, root, ch.Path)
 		if err := errors.Join(unlessMissing(wasErr), unlessMissing(greenErr)); err != nil {
 			return false, err
 		}

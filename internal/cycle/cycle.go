@@ -18,8 +18,8 @@ var VCS vcs.VCS = git.Adapter{}
 // Base is the tree the cycle's changes are found against (#558): a git
 // tree-ish (Rev) or the last green's record.
 type Base interface {
-	// FileBy is File, with v to ask for it (#1669).
-	FileBy(v vcs.VCS, root, file string) ([]byte, error)
+	// File is File, with v to ask for it (#1669).
+	File(v vcs.VCS, root, file string) ([]byte, error)
 	// ChangedBy are the files under root that differ from the base or are
 	// new and not ignored, slash-separated and relative to root; v says
 	// which .toddignore lists (#1666).
@@ -30,7 +30,7 @@ type Base interface {
 // checkpoint's base commit.
 type Rev string
 
-func (r Rev) FileBy(vcs vcs.VCS, root string, file string) ([]byte, error) {
+func (r Rev) File(vcs vcs.VCS, root string, file string) ([]byte, error) {
 	rev := string(r)
 	return vcs.File(root, rev, file)
 }
@@ -69,7 +69,7 @@ func Heads(vcs vcs.VCS, root string, b Base, files map[string]string) (map[strin
 	heads := map[string]string{}
 	var added []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if head, err := b.FileBy(vcs, root, f); err == nil {
+		if head, err := b.File(vcs, root, f); err == nil {
 			heads[f] = string(head)
 		} else {
 			added = append(added, f)
@@ -82,7 +82,7 @@ func Heads(vcs vcs.VCS, root string, b Base, files map[string]string) (map[strin
 // at b (the hook's base, the last green, Q86), or nil for all lines when b
 // has no such file.
 func ChangedLines(vcs vcs.VCS, root string, b Base, file string, content string) map[int]bool {
-	head, err := b.FileBy(vcs, root, file)
+	head, err := b.File(vcs, root, file)
 	if err != nil {
 		return nil
 	}

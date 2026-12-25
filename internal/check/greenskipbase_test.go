@@ -27,7 +27,7 @@ func skipBaseCalc(t *testing.T, root string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	b, err := r.FileBy(git.Adapter{}, root, "calc.toy")
+	b, err := r.File(git.Adapter{}, root, "calc.toy")
 	if err != nil {
 		t.Fatal(err)
 	}

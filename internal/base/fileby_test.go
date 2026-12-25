@@ -11,8 +11,8 @@ import (
 func TestRecordFileBy(t *testing.T) {
 	r := Record{Files: map[string]string{"calc.toy": "hash"}, Contents: map[string]string{"hash": add}}
 
-	got, err := r.FileBy(vcstest.Memory{}, "", "calc.toy")
-	_, newErr := r.FileBy(vcstest.Memory{}, "", "new.toy")
+	got, err := r.File(vcstest.Memory{}, "", "calc.toy")
+	_, newErr := r.File(vcstest.Memory{}, "", "new.toy")
 
 	if string(got) != add || err != nil || newErr == nil {
 		t.Errorf("got %q, %v; new file %v; want calc.toy's content, and an error for the new file", got, err, newErr)

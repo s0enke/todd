@@ -21,7 +21,7 @@ func TestOfKeepsTheContentHeadDoesNotHave(t *testing.T) {
 	t0 := Of(git.Adapter{}, toy.Toy{}, root)
 
 	r, _ := t0.(Record)
-	b, err := r.FileBy(git.Adapter{}, root, "data.txt")
+	b, err := r.File(git.Adapter{}, root, "data.txt")
 	if head := fixture.Git(t, root, "rev-parse", "HEAD"); err != nil || string(b) != "2\n" || r.Head != head {
 		t.Errorf("got %q (%v), Head %q; want the first check's 2, Head %q", b, err, r.Head, head)
 	}

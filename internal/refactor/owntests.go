@@ -22,7 +22,7 @@ import (
 func ownTestsFailed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, names []string) judge.Outcome {
 	since := base.For(vcs, l, root, c)
 	files := map[string]string{file: content}
-	last, _ := since.FileBy(vcs, root, file) // nil if none
+	last, _ := since.File(vcs, root, file) // nil if none
 	others := cycle.OthersChanged(l, last, []byte(content), names)
 	changed := since.ChangedBy(vcs, root)
 	for _, f := range changed {
@@ -31,7 +31,7 @@ func ownTestsFailed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 			continue
 		}
 		files[filepath.FromSlash(f)] = runner.Removed // not there at the last green
-		if old, err := since.FileBy(vcs, root, f); err == nil {
+		if old, err := since.File(vcs, root, f); err == nil {
 			files[filepath.FromSlash(f)] = string(old)
 		}
 	}

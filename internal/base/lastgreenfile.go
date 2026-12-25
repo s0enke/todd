@@ -16,7 +16,7 @@ import (
 // now instead: the hash check keeps the answer exact. The copy of the last
 // green (Tree) and the key of its runs take it, so both agree.
 func LastGreenFile(vcs vcs.VCS, root string, since cycle.Base, file string) ([]byte, error) {
-	b, err := since.FileBy(vcs, root, file)
+	b, err := since.File(vcs, root, file)
 	var nc NoContentError
 	if !errors.As(err, &nc) {
 		return b, err
@@ -26,7 +26,7 @@ func LastGreenFile(vcs vcs.VCS, root string, since cycle.Base, file string) ([]b
 		revs = []string{"HEAD"}
 	}
 	for _, rev := range revs {
-		at, _ := cycle.Rev(rev).FileBy(vcs, root, file)
+		at, _ := cycle.Rev(rev).File(vcs, root, file)
 		sum := sha256.Sum256(at)
 		if rev != "" && hex.EncodeToString(sum[:]) == nc.Hash {
 			return at, nil

@@ -13,7 +13,7 @@ import (
 // treeThen is a base where a.txt was "then" and new.txt wasn't there.
 type treeThen struct{}
 
-func (treeThen) FileBy(_ vcs.VCS, _, f string) ([]byte, error) {
+func (treeThen) File(_ vcs.VCS, _, f string) ([]byte, error) {
 	if f == "a.txt" {
 		return []byte("then"), nil
 	}

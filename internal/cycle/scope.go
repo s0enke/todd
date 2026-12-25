@@ -41,7 +41,7 @@ func ScopeOfFiles(vcs vcs.VCS, l lang.Language, root string, b Base, files map[s
 	s := Scope{Packages: map[string]Target{}, Lines: map[string]map[int]bool{}}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		changed := ChangedLines(vcs, root, b, f, files[f])
-		if head, err := b.FileBy(vcs, root, f); err == nil {
+		if head, err := b.File(vcs, root, f); err == nil {
 			changed = codeLines(l, head, []byte(files[f]), changed)
 		}
 		s.Lines[f] = changed

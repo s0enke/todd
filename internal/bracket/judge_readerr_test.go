@@ -13,7 +13,7 @@ import (
 // unreadable is a fake last green that can't read its files.
 type unreadable struct{ record }
 
-func (unreadable) FileBy(vcs.VCS, string, string) ([]byte, error) {
+func (unreadable) File(vcs.VCS, string, string) ([]byte, error) {
 	return nil, errors.New("record unreadable")
 }
 
