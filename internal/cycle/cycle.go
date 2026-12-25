@@ -27,9 +27,10 @@ type Base interface {
 // checkpoint's base commit.
 type Rev string
 
-func (r Rev) File(vcs vcs.VCS, root string, file string) ([]byte, error) {
-	rev := string(r)
-	return vcs.File(root, rev, file)
+// File is file, relative to root, as v has it at r; fs.ErrNotExist if r has
+// no such file, another error if v cannot tell or file is a dir there.
+func (r Rev) File(v vcs.VCS, root, file string) ([]byte, error) {
+	return v.File(root, string(r), file)
 }
 
 // ChangedBy are the files git's diff against r names, and the untracked

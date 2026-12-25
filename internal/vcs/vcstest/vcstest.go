@@ -189,6 +189,7 @@ var FileRows = []FileRow{
 	{Name: "a file the rev lacks", State: State{Tracked: []string{"a.go"}, Untracked: []string{"new.go"}}, Rev: HeadRev, File: "new.go", Missing: true},
 	{Name: "a file new since the rev", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Rev: EarlierRev, File: "b.go", Missing: true},
 	{Name: "a file above the root only", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Root: "sub", Rev: HeadRev, File: "a.go", Missing: true},
+	{Name: "a dir at the rev", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Rev: HeadRev, File: "sub", Fails: true},
 	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev, File: "a.go", Fails: true},
 	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Rev: NoRev, File: "a.go", Fails: true},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Rev: NoRev, File: "a.go", Fails: true},

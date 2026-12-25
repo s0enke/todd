@@ -111,19 +111,24 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 }
 
 // File is the content of name, relative to root, at rev, HeadID or
-// EarlierID: fs.ErrNotExist when that commit has no such file, another
-// error at any other rev. A dir is no file here; no contract row pins one.
+// EarlierID: fs.ErrNotExist when that commit has no such path, another
+// error when it is a dir there, and at any other rev.
 func (m Memory) File(root, rev, name string) ([]byte, error) {
 	files, ok := m.at(rev)
 	if !ok {
 		return nil, fmt.Errorf("vcstest: no commit %q", rev)
 	}
 	rel, _ := filepath.Rel(m.Top, root)
-	c, ok := files[path.Join(filepath.ToSlash(rel), name)]
-	if !ok {
-		return nil, fs.ErrNotExist
+	p := path.Join(filepath.ToSlash(rel), name)
+	if c, ok := files[p]; ok {
+		return []byte(c), nil
 	}
-	return []byte(c), nil
+	for f := range files {
+		if strings.HasPrefix(f, p+"/") {
+			return nil, fmt.Errorf("vcstest: %s is a dir at %s", p, rev)
+		}
+	}
+	return nil, fs.ErrNotExist
 }
 
 // Changed are the files under root whose content at rev, HeadID or

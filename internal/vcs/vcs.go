@@ -20,8 +20,8 @@ type VCS interface {
 	// not in it. None without rev or a repo.
 	Blobs(root, rev string, names []string) map[string]string
 	// File is name, relative to root, as the revision rev has it;
-	// fs.ErrNotExist when rev has no such file, another error when the VCS
-	// cannot tell: an unknown rev, no repo.
+	// fs.ErrNotExist when rev has no such path, another error when name is a
+	// dir there or the VCS cannot tell: an unknown rev, no repo.
 	File(root, rev, name string) ([]byte, error)
 	// Changed are the files under root that differ on disk from the
 	// revision rev, or that the repo neither tracks nor ignores, by slash
