@@ -214,6 +214,29 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 	}, ""
 }
 
+// baseByGit is the base (#562): a temp dir that git writes the files of rev
+// into, as a checkout has them (#1963), with the files git ignores in root,
+// and with no git worktree. dir is the dir of root in it. done removes it
+// and its caches.
+func baseByGit(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done func(), problem string) {
+	tmp, err := os.MkdirTemp("", "todd-base-")
+	if err != nil {
+		return "", nil, "todd could not copy the project (" + err.Error() + ")"
+	}
+	dir, err = vcs.ReadTree(root, rev, tmp)
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return "", nil, "git could not check out " + rev + " (" + err.Error() + ")"
+	}
+	// A base with no file of the project: its dir is there, as in CheckTreeOf.
+	_ = os.MkdirAll(dir, os.ModePerm)
+	copyIgnored(vcs, l, root, dir)
+	return dir, func() {
+		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		_ = os.RemoveAll(tmp)
+	}, ""
+}
+
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
 // dirty tree never builds one, and without it every test runs. It is built
 // in a copy of HEAD with no git (#562), as on a clean tree. A problem leaves it out:
@@ -257,15 +280,15 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
 }
 
 // moveBeside moves what the dir from holds into the dir to, but what to has:
-// only a dir that both have is entered, and a link is none.
+// only a dir that both have is entered, and a link is none in either.
 func moveBeside(from, to string) {
 	entries, _ := os.ReadDir(from)
 	for _, e := range entries {
 		src, at := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
 		if there, err := os.Lstat(at); err != nil {
 			_ = os.Rename(src, at)
-		} else if there.IsDir() {
-			moveBeside(src, at) // a file has no entries
+		} else if there.IsDir() && e.IsDir() {
+			moveBeside(src, at)
 		}
 	}
 }
