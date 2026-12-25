@@ -1,6 +1,7 @@
 package result
 
 import (
+	"maps"
 	"os"
 	"slices"
 
@@ -18,8 +19,11 @@ import (
 // a unit failed, and stores the map, so the map refresh after it runs
 // nothing. The rules are State's: a failed build ends it, a run killed at
 // the test timeout is amber, and affected tests that are all gone run
-// every test. It has each unit's result of the coverage run (#1000): a
-// deny names the tests that failed, a removal the tests it broke.
+// every test. It has each unit's result of the coverage run (#1000), and
+// of red dirty tests (#1890): a deny names the tests that failed, a
+// removal the tests it broke. Red dirty tests are red only once the
+// coverage run gave its results too: a red with a broken test unknown
+// would allow a removal that broke it.
 func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -44,7 +48,9 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	if s.Result, s.Cause, counting = count(s.Result, s.Cause, dirtyRan); counting != "" {
 		return s, counting
 	}
-	if s.Result == lang.Red || s.Cause == "compile-error" {
+	// A red with a cause is a failure no unit carries (lang.Language's
+	// Parse): with units it would allow a removal beside that failure.
+	if s.Cause == "compile-error" || s.Result == lang.Red && s.Cause != "" {
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
@@ -88,6 +94,23 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	last := &runs[len(runs)-1]
 	if last.Result, last.Cause, counting = count(last.Result, last.Cause, s.Units); counting != "" {
 		return s, counting
+	}
+	if runs[0].Result == lang.Red {
+		// The dirty run's red stands if the second run is green or does not
+		// build, which as amber would allow the edit (#643); else the second
+		// run's result is the answer: red, or amber with units unknown.
+		unbuilt := last.Cause == "compile-error"
+		runs[0].Final = last.Result == lang.Green || unbuilt
+		both := map[lang.UnitID]bool{}
+		maps.Copy(both, dirtyRan)
+		for u, passed := range s.Units { // a test that failed in either run failed
+			was, ran := dirtyRan[u]
+			both[u] = passed && (was || !ran)
+		}
+		s.Units = both
+		if unbuilt || last.Result == lang.Red && last.Cause != "" {
+			s.Units = nil // units unknown, or a failure no unit carries
+		}
 	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem

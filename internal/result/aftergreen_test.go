@@ -14,9 +14,9 @@ import (
 // A production edit on a green tree runs the dirty tests, then one
 // coverage run of the affected units for both the result and the map
 // (Q91, #548): no batched run of them. A failed unit is red, a run killed
-// at the test timeout amber, a failed build or red dirty tests end it, no
-// affected test is green, and affected tests that are all gone run every
-// test, as State does.
+// at the test timeout amber, a failed build ends it, red dirty tests stay
+// red (#1890), no affected test is green, and affected tests that are all
+// gone run every test, as State does.
 func TestAfterGreen(t *testing.T) {
 	failed := "fail test_add\n"
 	other := "pass test_add other\n"
@@ -33,7 +33,7 @@ func TestAfterGreen(t *testing.T) {
 		{"affected test fails", "calc.toy", toySub, toyNone, failed, failed, false, lang.Red, "", []string{"dirty", "map", "units"}},
 		{"map run times out", "calc.toy", toySwap, toyNone, toyCovMap, "", true, lang.Amber, "timeout", []string{"dirty"}},
 		{"build fails", "calc.toy", toyBroke, toyBroken, toyCovMap, "", false, lang.Amber, "compile-error", []string{"dirty"}},
-		{"dirty tests red", "calc.toy", toySub, toyRed, toyCovMap, "", false, lang.Red, "", []string{"dirty"}},
+		{"dirty tests red", "calc.toy", toySub, toyRed, toyCovMap, "", false, lang.Red, "", []string{"dirty", "map"}},
 		{"no affected test", "zero.toy", "zero() {\n\techo 1\n}\n", toyNone, toyCovMap, "", false, lang.Green, "", []string{"dirty"}},
 		{"affected tests gone, the same test elsewhere ran", "calc.toy", toySwap, toyNone, other, "", false, lang.Green, "", []string{"dirty", "map", "all"}},
 		{"affected tests gone, another test ran", "calc.toy", toySwap, toyNone, sibling, "", false, lang.Green, "", []string{"dirty", "map", "all"}},
