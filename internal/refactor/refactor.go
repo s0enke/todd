@@ -128,7 +128,7 @@ func passingSelectionOf(l lang.Language, c runner.Config, root string, after jud
 // packageKinds says whether the package pkg holds production code and
 // whether it holds tests.
 func packageKinds(l lang.Language, root, pkg string) (production, tested bool, err error) {
-	entries, err := os.ReadDir(filepath.Join(root, pkg))
+	entries, err := packageEntries(root, pkg)
 	for _, e := range entries {
 		kind := l.Classify(filepath.Join(pkg, e.Name())) // by path: PHP's tests are what is under tests/
 		production = production || (!e.IsDir() && kind == lang.Production)
@@ -503,7 +503,7 @@ func rerunLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, 
 // packageTests names the tests in the test files of the package in dir
 // (relative to root), as they are on disk.
 func packageTests(l lang.Language, root, dir string) ([]string, string) {
-	entries, err := os.ReadDir(filepath.Join(root, dir))
+	entries, err := packageEntries(root, dir)
 	if err != nil {
 		return nil, "todd could not list the package " + dir + " (" + err.Error() + ")"
 	}
