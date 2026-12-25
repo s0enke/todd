@@ -30,7 +30,7 @@ func TestBaseCopyLeavesOutTheListedFiles(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(link, "x"), "now\n")
 
-	dir, done, problem := baseByGit(git.Adapter{}, copyVendorToy{}, root, "HEAD")
+	dir, done, problem := baseCopy(git.Adapter{}, copyVendorToy{}, root, "HEAD")
 
 	if problem != "" {
 		t.Fatalf("problem %q", problem)

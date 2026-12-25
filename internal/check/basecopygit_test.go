@@ -60,7 +60,7 @@ func TestBaseCopyIsACheckoutOfTheBase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dir, done, problem := baseByGit(git.Adapter{}, toy.Toy{}, root, "HEAD")
+	dir, done, problem := baseCopy(git.Adapter{}, toy.Toy{}, root, "HEAD")
 
 	if problem != "" {
 		t.Fatalf("problem %q", problem)
@@ -94,7 +94,7 @@ func TestBaseCopyBelowTheRepoTop(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("TMPDIR", tmp)
 	for root, want := range map[string]int{"/repo/sub": 1, "/repo/none": 0} {
-		dir, done, problem := baseByGit(project, toy.Toy{}, root, "HEAD")
+		dir, done, problem := baseCopy(project, toy.Toy{}, root, "HEAD")
 		if problem != "" {
 			t.Fatalf("%s: problem %q", root, problem)
 		}
@@ -124,7 +124,7 @@ func TestBaseCopyProblems(t *testing.T) {
 		filepath.Join(tmp, "none"): "todd could not copy the project (",
 	} {
 		t.Setenv("TMPDIR", dir)
-		if _, _, problem := baseByGit(project, toy.Toy{}, "/repo", "nope"); !strings.HasPrefix(problem, want) {
+		if _, _, problem := baseCopy(project, toy.Toy{}, "/repo", "nope"); !strings.HasPrefix(problem, want) {
 			t.Errorf("problem %q, want %q", problem, want)
 		}
 	}

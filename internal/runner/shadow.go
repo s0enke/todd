@@ -184,13 +184,8 @@ func isLink(path string) bool {
 // removal.
 const Removed = "\x00todd:removed"
 
-// WriteContent writes content, a files-map value, to path, or removes the
-// file for Removed.
-func WriteContent(path, content string) error {
-	return setFile(path, content, 0o644)
-}
-
-// setFile is WriteContent with the mode perm for a new file.
+// setFile writes content, a files-map value, to path, with the mode perm for
+// a new file, or removes the file for Removed.
 func setFile(path, content string, perm fs.FileMode) error {
 	if content == Removed {
 		if err := os.Remove(path); !os.IsNotExist(err) && !errors.Is(err, syscall.ENOTDIR) {
