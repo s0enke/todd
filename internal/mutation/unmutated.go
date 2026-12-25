@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -8,25 +9,52 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
+// lacking are the units m is asked to run, as a, its answer, lacks a fact of
+// them (#1903): of units, those of a run of tests in package pkg, each that
+// failed or has no time or no CPU time, unless it just ran, as another run
+// gives no more; and each test with no unit there, or pkg whole if every test
+// runs and it has none. None without a map, which names no package.
+func lacking(a testrun.MapA, l lang.Language, pkg string, tests []string, units []lang.Unit) []lang.Unit {
+	var more []lang.Unit
+	for _, u := range units {
+		ran := slices.ContainsFunc(a.Ran, func(r lang.Unit) bool { return r.Package == u.Package && r.Test == u.Test })
+		if !ran && (u.Failed || u.Elapsed == 0 || u.CPU == 0) {
+			more = append(more, u)
+		}
+	}
+	if tests == nil && len(units) == 0 {
+		tests = []string{""}
+	}
+	runs := runsIn(a.Map, pkg, l)
+	for _, name := range tests {
+		if slices.ContainsFunc(units, func(u lang.Unit) bool { return runsBy(u, name) }) {
+			continue
+		}
+		for _, p := range slices.Sorted(maps.Keys(a.Map.Packages)) {
+			if runs(p) {
+				more = append(more, lang.Unit{Package: p, Test: name})
+			}
+		}
+	}
+	return more
+}
+
 // answered is what m's answer says of the tests that a mutant run of package
 // pkg runs, on root with files set: tests by name, or every one if nil. With
 // a pass, a time and a CPU time for each of them, they are checked, and Q84's
 // rule on their times gives the limits (#1790, #1791). Otherwise un is zero
 // and why says why the answer cannot stand for the prepare run, so the run
-// goes through the wrapper; no green is assumed. A failure that no
-// run of this tree gave does not count as a result: m is asked once more, to
-// run that test. A test can fail under coverage and pass plainly (#118), so
-// plain, a plain run on the same tree, decides on the failed ones: not green
-// is a problem; green gives no limit, as the times of a failed run can be too
-// short.
+// goes through the wrapper; no green is assumed. A failure that no run of
+// this tree gave does not count as a result: m is asked once more, to run
+// that test and each one whose facts the answer lacks (#1903). A test can
+// fail under coverage and pass plainly (#118), so plain, a plain run on the
+// same tree, decides on the failed ones: not green is a problem; green gives
+// no limit, as the times of a failed run can be too short.
 func answered(plain func([]lang.Unit) (lang.Result, string), m testrun.Maps, l lang.Language, root string, files map[string]string, pkg string, tests []string) (un unmutated, why, problem string) {
 	q := testrun.MapQ{Root: root, Files: files}
 	a := m.Map(q)
 	units, failed := unmutatedOf(a.Map, l, pkg, tests)
-	q.Also = slices.DeleteFunc(slices.Clone(failed), func(u lang.Unit) bool {
-		return slices.ContainsFunc(a.Ran, func(r lang.Unit) bool { return r.Package == u.Package && r.Test == u.Test })
-	})
-	if len(q.Also) > 0 {
+	if q.Also = lacking(a, l, pkg, tests, units); len(q.Also) > 0 {
 		a = m.Map(q)
 		units, failed = unmutatedOf(a.Map, l, pkg, tests)
 	}

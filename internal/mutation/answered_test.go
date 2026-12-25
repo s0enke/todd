@@ -29,7 +29,9 @@ func TestAnswered(t *testing.T) {
 	}
 	tree := map[string]string{"calc/calc.toy": "x"}
 	first := testrun.MapQ{Root: "/root", Files: tree}
-	again := testrun.MapQ{Root: "/root", Files: tree, Also: []lang.Unit{red}}
+	also := func(units ...lang.Unit) testrun.MapQ { return testrun.MapQ{Root: "/root", Files: tree, Also: units} }
+	again := also(red)
+	noCPU := lang.Unit{Package: "m/calc", Test: "TestSub", Elapsed: 4 * time.Second}
 	type plainA struct {
 		r       lang.Result
 		problem string
@@ -55,15 +57,23 @@ func TestAnswered(t *testing.T) {
 		{"one ran and failed, no plain run", nil, []testrun.MapA{answer([]lang.Unit{red}, add, red)}, []testrun.MapQ{first}, &plainA{lang.Amber, "no shadow"}, unmutated{}, "", "no shadow"},
 		{"one failed before and passes now", nil, []testrun.MapA{answer([]lang.Unit{add, other}, add, red, other), answer([]lang.Unit{sub}, add, sub, other)}, []testrun.MapQ{first, again}, nil, both, "", ""},
 		{"one failed before and fails now", nil, []testrun.MapA{answer(nil, add, red), answer([]lang.Unit{red}, add, red)}, []testrun.MapQ{first, again}, &plainA{lang.Red, ""}, unmutated{}, "", fail},
-		{"one has no CPU time", nil, []testrun.MapA{answer(nil, add, lang.Unit{Package: "m/calc", Test: "TestSub", Elapsed: 4 * time.Second})}, []testrun.MapQ{first}, nil, unmutated{}, "a test has no CPU time in the answer", ""},
-		{"one has no time", nil, []testrun.MapA{answer(nil, add, untimed)}, []testrun.MapQ{first}, nil, unmutated{}, "a test has no time in the answer", ""},
+		{"one has no CPU time", nil, []testrun.MapA{answer(nil, add, noCPU), answer([]lang.Unit{sub}, add, sub)}, []testrun.MapQ{first, also(noCPU)}, nil, both, "", ""},
+		{"one has no CPU time, also when asked for", nil, []testrun.MapA{answer(nil, add, noCPU), answer(nil, add, noCPU)}, []testrun.MapQ{first, also(noCPU)}, nil, unmutated{}, "a test has no CPU time in the answer", ""},
+		{"one ran and has no CPU time", nil, []testrun.MapA{answer([]lang.Unit{noCPU}, add, noCPU)}, []testrun.MapQ{first}, nil, unmutated{}, "a test has no CPU time in the answer", ""},
+		{"one has no time", nil, []testrun.MapA{answer(nil, add, untimed), answer([]lang.Unit{sub}, add, sub)}, []testrun.MapQ{first, also(untimed)}, nil, both, "", ""},
+		{"one has no time, also when asked for", nil, []testrun.MapA{answer(nil, add, untimed), answer(nil, add, untimed)}, []testrun.MapQ{first, also(untimed)}, nil, unmutated{}, "a test has no time in the answer", ""},
 		{"no map", nil, []testrun.MapA{{Problem: "exit 1"}}, []testrun.MapQ{first}, nil, unmutated{}, "no map: exit 1", ""},
+		{"no map for some tests", []string{"TestAdd"}, []testrun.MapA{{Problem: "exit 1"}}, []testrun.MapQ{first}, nil, unmutated{}, "no map: exit 1", ""},
 		{"a map with a problem", nil, []testrun.MapA{{Map: answer(nil, add).Map, Problem: "timeout"}}, []testrun.MapQ{first}, nil, unmutated{}, "no map: timeout", ""},
 		{"no map of the run again", nil, []testrun.MapA{answer(nil, add, red), {Problem: "exit 1"}}, []testrun.MapQ{first, again}, nil, unmutated{}, "no map: exit 1", ""},
-		{"no unit of the package", nil, []testrun.MapA{answer(nil, other)}, []testrun.MapQ{first}, nil, unmutated{}, "no test of calc in the answer", ""},
+		{"no unit of the package", nil, []testrun.MapA{answer(nil, other), answer([]lang.Unit{add, sub}, add, sub, other)}, []testrun.MapQ{first, also(lang.Unit{Package: "m/calc"})}, nil, both, "", ""},
+		{"no unit of the package, also when asked for", nil, []testrun.MapA{answer(nil, other), answer(nil, other)}, []testrun.MapQ{first, also(lang.Unit{Package: "m/calc"})}, nil, unmutated{}, "no test of calc in the answer", ""},
 		{"some tests, another is red", []string{"TestAdd"}, []testrun.MapA{answer(nil, add, red)}, []testrun.MapQ{first}, nil, onlyAdd, "", ""},
 		{"some tests, one ran and failed", []string{"TestAdd", "TestSub"}, []testrun.MapA{answer([]lang.Unit{red}, add, red)}, []testrun.MapQ{first}, &plainA{lang.Red, ""}, unmutated{}, "", fail},
-		{"some tests, one of them unknown", []string{"TestAdd", "TestNew"}, []testrun.MapA{answer(nil, add, sub)}, []testrun.MapQ{first}, nil, unmutated{}, "no result of TestNew in the answer", ""},
+		{"some tests, one of them unknown", []string{"TestAdd", "TestSub"}, []testrun.MapA{answer(nil, add), answer([]lang.Unit{sub}, add, sub)}, []testrun.MapQ{first, also(lang.Unit{Package: "m/calc", Test: "TestSub"})}, nil, both, "", ""},
+		{"some tests, one of them unknown and red", []string{"TestAdd", "TestSub"}, []testrun.MapA{answer(nil, add), answer([]lang.Unit{red}, add, red)}, []testrun.MapQ{first, also(lang.Unit{Package: "m/calc", Test: "TestSub"})}, &plainA{lang.Red, ""}, unmutated{}, "", fail},
+		{"some tests, one of them unknown, also when asked for", []string{"TestAdd", "TestNew"}, []testrun.MapA{answer(nil, add, sub), answer(nil, add, sub)}, []testrun.MapQ{first, also(lang.Unit{Package: "m/calc", Test: "TestNew"})}, nil, unmutated{}, "no result of TestNew in the answer", ""},
+		{"some tests, one failed before and one is unknown", []string{"TestSub", "TestAdd"}, []testrun.MapA{answer(nil, red), answer([]lang.Unit{add, sub}, add, sub)}, []testrun.MapQ{first, also(red, lang.Unit{Package: "m/calc", Test: "TestAdd"})}, nil, both, "", ""},
 		{"a test by its data sets", []string{"TestSub"}, []testrun.MapA{answer(nil, add, set)}, []testrun.MapQ{first}, nil, unmutated{checked: true, limit: 20 * time.Second, cpu: 16 * time.Second}, "", ""},
 		{"a data set by its own name", []string{"TestSub/one"}, []testrun.MapA{answer(nil, red, set)}, []testrun.MapQ{first}, nil, unmutated{checked: true, limit: 20 * time.Second, cpu: 16 * time.Second}, "", ""},
 		{"no test", []string{}, []testrun.MapA{answer(nil, add)}, []testrun.MapQ{first}, nil, unmutated{}, "no test of calc in the answer", ""},
