@@ -156,7 +156,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	if len(tests) == 0 {
 		return judge.Allow("green")
 	}
-	base, done, problem := baseCopy(vcs, l, root, c.Base)
+	base, done, problem := baseByGit(vcs, l, root, c.Base)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
