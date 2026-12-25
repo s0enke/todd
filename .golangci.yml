@@ -46,7 +46,7 @@ linters:
             - "!**/internal/git/**"
             - "!$test"
           deny:
-            - pkg: github.com/s0enke/todd/internal/git
+            - pkg: github.com/s0enke/todd/internal/git$
               desc: in production code only the Configurator imports the Git adapter (test files are exempt); the core asks the VCS port (internal/vcs)
         # Only the adapters, the runner and test support (fixture) start a process.
         process:
