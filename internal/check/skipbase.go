@@ -112,7 +112,7 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 	if len(broken) == 0 {
 		return noneBroken()
 	}
-	names := strings.Join(slices.Sorted(maps.Keys(broken)), ", ")
+	names := judge.FirstNames(slices.Sorted(maps.Keys(broken)))
 	return judge.Denied("breaks-passing-test", names+" passed before the edits to "+strings.Join(edited, ", ")+": if intended, change "+names+" first so it expects the new behaviour"), true
 }
 
