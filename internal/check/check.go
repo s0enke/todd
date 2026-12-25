@@ -242,7 +242,7 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder.
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
-	for _, p := range git.IgnoredPaths(root) {
+	for _, p := range vcs.Ignored(root) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			_ = runner.CopyTree(vcs, filepath.Join(root, p), filepath.Join(dst, p))
 		}
@@ -257,7 +257,7 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
 func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production) {
-		head, _ := git.Show(c.Base, f, root) // a new file: none
+		head, _ := vcs.File(root, c.Base, f) // a new file: none
 		base[f] = string(head)
 	}
 	s, _ := result.State(vcs, l, c, root, base, false)
