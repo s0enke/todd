@@ -576,7 +576,13 @@ func shapeChanges(c Cache, p string, now Tree, was lang.Shape, is lang.Shape, di
 	if was.Skeleton != is.Skeleton && !adds {
 		// a map or an adapter without declarations can't tell
 		if cl, tl, ok := answeredChanged(c.Tree, now, path.Dir(p)); ok && c.Tree.Decls[p] != nil {
-			consts[path.Dir(p)], types[path.Dir(p)] = cl, tl // only the units covering them re-run (Q115)
+			// only the units covering them re-run (Q115); a dir in a map changed lines of its kind (#1491)
+			if len(cl) > 0 {
+				consts[path.Dir(p)] = cl
+			}
+			if len(tl) > 0 {
+				types[path.Dir(p)] = tl
+			}
 		} else {
 			skeletonChanged(c, p, now, is, dirs, whole)
 		}
@@ -687,10 +693,8 @@ func Gone(c Cache, now Tree) []lang.Unit {
 func Fallback(c Cache, now Tree) []string {
 	_, dirs, _, _, consts, types, _ := changes(c, now)
 	for _, changed := range []map[string][]lang.Line{consts, types} {
-		for dir, lines := range changed {
-			if len(lines) > 0 {
-				dirs[dir] = true
-			}
+		for dir := range changed {
+			dirs[dir] = true
 		}
 	}
 	return packagesIn(c.Map.Packages, dirs)
