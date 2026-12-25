@@ -143,7 +143,7 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // diff (#1194, #555).
 func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)
-	old, _ := since.File(root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
+	old, _ := since.File(vcs, root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
 	m := base.MapAgainst(l, c, root, since)
 	if _, ok := base.Load(root); ok { // before the first last green the map is T0's own (#1422); not checked here, also if it is a lost record's (GreenMap)
 		if f := m.Stale(vcs); f != "" {
