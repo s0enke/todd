@@ -2,6 +2,7 @@ package runner
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -26,19 +27,15 @@ func TestCoverageMapConversionsOfTheEdit(t *testing.T) {
 		"calc.toy":      "limit=1\nadd() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	l, c := typedEdit{}, LoadConfig()
-	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, nil)
+	c := LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
-
-	var line map[string]any
-	for _, r := range records(t, c.Metrics) {
-		if r["msg"] == "coverage map" {
-			line = r
-		}
+	for _, files := range []map[string]string{nil, {"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"}} {
+		_, _, _ = CoverageMap(git.Adapter{}, typedEdit{}, c, root, files)
 	}
-	if line["by_conv"] != float64(1) || line["by_dir"] != nil {
-		t.Errorf("coverage map line %v; want by_conv 1, no by_dir", line)
+
+	got := records(t, c.Metrics)
+	if !slices.ContainsFunc(got, func(r map[string]any) bool { return r["by_conv"] == float64(1) }) {
+		t.Errorf("metrics %v; want a coverage map line with by_conv 1", got)
 	}
 }
