@@ -1,0 +1,35 @@
+base: calc
+files:
+  area.toy: |
+    area() {
+    	echo $(($1 * $2))
+    }
+  area_test.toy: |
+    . ./area.toy
+    test_area() {
+    	[ "$(area 2 3)" = 6 ]
+    }
+steps:
+  - file: more_test.toy
+    write: |
+      . ./calc.toy
+      . ./area.toy
+      test_add_more() {
+      	[ "$(add 4 3)" = 7 ]
+      }
+      test_area_more() {
+      	[ "$(area 4 3)" = 13 ]
+      }
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n"
+  - file: calc.toy
+    append: "sub() {\n\techo 0\n}\n"
+  - file: calc.toy
+    old: "\techo 0\n"
+    new: "\techo $(($1 - $2))\n"
+  - file: more_test.toy
+    write: |
+      . ./calc.toy
+      test_add_more() {
+      	[ "$(add 4 3)" = 7 ]
+      }
