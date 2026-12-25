@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // asked is a VCS port that records each IgnoredBy question it is asked;
-// git answers its other questions.
+// any other question panics.
 type asked struct {
-	git.Adapter
+	vcs.VCS
 	calls *[]string
 }
 

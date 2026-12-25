@@ -5,13 +5,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
-// listsNew is a VCS port whose .toddignore answer is new.toy; git answers
-// its other questions.
-type listsNew struct{ git.Adapter }
+// listsNew is a VCS port whose .toddignore answer is new.toy; the in-memory
+// adapter answers its other questions.
+type listsNew struct{ vcstest.Memory }
 
 func (listsNew) IgnoredBy(string, string) map[string]bool { return map[string]bool{"new.toy": true} }
 
@@ -19,10 +19,13 @@ func (listsNew) IgnoredBy(string, string) map[string]bool { return map[string]bo
 // (#1666).
 func TestRecordChangedByAsksThePort(t *testing.T) {
 	inRecord := map[string]string{"calc.toy": add}
-	root := fixture.Committed(t, map[string]string{"calc.toy": add, "new.toy": mul, "other.toy": sub})
+	files := map[string]string{"calc.toy": add, "new.toy": mul, "other.toy": sub}
+	root := t.TempDir()
+	fixture.WriteFiles(t, root, files)
+	m, _ := vcstest.State{Tracked: []string{"calc.toy", "new.toy", "other.toy"}, Content: files}.Memory(t, root)
 	r, _ := Next(toy.Toy{}, Record{}, inRecord, Step{Allowed: true, Green: true, Judged: true})
 
-	got := r.ChangedBy(listsNew{}, root)
+	got := r.ChangedBy(listsNew{m}, root)
 
 	slices.Sort(got)
 	if want := []string{"other.toy"}; !slices.Equal(got, want) {

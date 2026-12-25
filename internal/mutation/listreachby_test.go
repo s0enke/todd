@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // usesLister is reachLister whose listing prints uses.txt.
@@ -14,9 +14,9 @@ type usesLister struct{ reachLister }
 
 func (usesLister) DepsCommand() []string { return []string{"cat", "uses.txt"} }
 
-// ignoresUses is a VCS port whose only ignored file is uses.txt; git
-// answers its other questions.
-type ignoresUses struct{ git.Adapter }
+// ignoresUses is a VCS port whose only ignored file is uses.txt; any
+// other question panics.
+type ignoresUses struct{ vcs.VCS }
 
 func (ignoresUses) IgnoredBy(root, patterns string) map[string]bool {
 	return map[string]bool{"uses.txt": true}
