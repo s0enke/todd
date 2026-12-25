@@ -263,11 +263,18 @@ func failedNames(s State) string {
 	if len(failed) == 0 {
 		return "the tests are not green" + cause
 	}
-	list := strings.Join(failed[:min(len(failed), MaxListed)], ", ")
-	if len(failed) > MaxListed {
-		list += " and " + strconv.Itoa(len(failed)-MaxListed) + " more"
-	}
+	list := FirstNames(failed)
 	return list + " fail" + cause
+}
+
+// FirstNames names the first MaxListed of names and how many more (#601,
+// #1641).
+func FirstNames(names []string) string {
+	list := strings.Join(names[:min(len(names), MaxListed)], ", ")
+	if len(names) > MaxListed {
+		list += " and " + strconv.Itoa(len(names)-MaxListed) + " more"
+	}
+	return list
 }
 
 // breaksPassing compares unit by unit on a tree that isn't green (Q67): a
@@ -298,7 +305,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 		return Outcome{Next: RunBeforeFailed}, unknown
 	}
 	slices.Sort(broken)
-	names := strings.Join(broken, ", ")
+	names := FirstNames(broken)
 	if unbuilt != nil {
 		slices.Sort(unbuilt)
 		unbuilt = slices.Compact(unbuilt)
