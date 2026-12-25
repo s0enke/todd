@@ -29,12 +29,13 @@ func (d diffTool) TestsDiffMutation(dir string, _ []string, _ time.Duration) ([]
 // In diff mode the mutation tool runs in a git repo whose HEAD holds the
 // HEAD versions of the cycle's changed files, with the new files added, so
 // `git diff HEAD` is the cycle's change (#361, ADR 0010). The repo is gone
-// when the run ends, and the run keeps the tool's exit code.
+// when the run ends, and the run keeps the tool's exit code. The run itself
+// is a process with git; only the question for HEAD's files is not.
 func TestDiffingRunsTheToolAgainstHead(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n", "calc/sub.go": "package calc\n"})
+	root, git := inMemory(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n", "calc/sub.go": "package calc\n"}, nil)
 	tool := diffTool{argv: []string{"sh", "-c", "git diff --name-only HEAD > seen; exit 3"}}
 
-	l, files := Diffing(VCS, tool, root, Rev("HEAD"), map[string]string{
+	l, files := Diffing(git, tool, root, Rev(git.HeadID), map[string]string{
 		"calc/calc.go": "package calc\n\nvar x = 1\n",
 		"calc/mul.go":  "package calc\n",
 		"calc/div.go":  "package calc\n",
@@ -67,11 +68,11 @@ func TestDiffingRunsTheToolAgainstHead(t *testing.T) {
 
 // An adapter without a diff mode keeps its mutation run and the files.
 func TestDiffingLeavesOtherAdaptersAlone(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
+	root, git := inMemory(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"}, nil)
 	files := map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"}
 	var plain lang.Language
 
-	l, got := Diffing(VCS, plain, root, Rev("HEAD"), files)
+	l, got := Diffing(git, plain, root, Rev(git.HeadID), files)
 
 	if l != plain || !maps.Equal(got, files) {
 		t.Errorf("got %v, %q; want the adapter and files unchanged", l, got)
