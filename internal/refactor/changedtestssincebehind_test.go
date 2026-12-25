@@ -23,10 +23,12 @@ func behindRoot(t *testing.T) string {
 	t.Helper()
 	root := sinceRoot(t)
 	m, _ := covcache.LoadHead(root)
-	older, err := toy.Toy{}.Tests([]byte(strings.Replace(sinceTests, "sub 3 2", "sub 2 1", 1)))
+	source := []byte(strings.Replace(sinceTests, "sub 3 2", "sub 2 1", 1))
+	older, err := toy.Toy{}.Tests(source)
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.Tree.Files["calc_test.toy"] = covcache.FileHash(source)
 	m.Tree.Tests["calc_test.toy"] = covcache.TestFile{Tests: older}
 	if err := covcache.SaveHead(root, m); err != nil {
 		t.Fatal(err)

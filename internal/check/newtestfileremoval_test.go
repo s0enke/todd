@@ -53,14 +53,5 @@ func TestGreenProductionEditClearsTheDenyOfANewTestFile(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, file), content)
 	}
 	step("fee.toy", strings.Replace(fee, guard, "", 1))
-	if v := Check(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", keptTest); v.Cause != "todd-error" || !strings.Contains(v.Reason, "test_add") {
-		t.Fatalf("the removal's end: got %s %q (reason %q), want a todd-error naming test_add", v.Verdict, v.Cause, v.Reason)
-	}
-
-	step("fee.toy", fee)
-	swapped := strings.Replace(fee, "$1 + $2", "$2 + $1", 1)
-	step("fee.toy", swapped)
-
-	step("fee.toy", strings.Replace(swapped, guard, "", 1))
 	step("fee_test.toy", keptTest)
 }

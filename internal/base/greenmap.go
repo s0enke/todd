@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
@@ -44,8 +45,40 @@ func MapAgainst(l lang.Language, c runner.Config, root string, since cycle.Base)
 	return GreenMap{Cache: m, held: ok, l: l, root: root, since: since}
 }
 
+// MapInStep is MapAgainst for a reader that judges tests by the map: a map
+// behind its record (Behind) is mapped again at the last green first
+// (LastGreenMapped, #1197), or the problem of that run. With no map it runs
+// nothing: Held says so. A file that is behind also after the run (a test
+// file that is a link, or one whose content no source gives) leaves the
+// map as the run gave it.
+func MapInStep(vcs vcs.VCS, l lang.Language, c runner.Config, root string, since cycle.Base) (GreenMap, string) {
+	m := MapAgainst(l, c, root, since)
+	behind := m.Behind()
+	if behind == "" {
+		return m, ""
+	}
+	start := time.Now()
+	problem := LastGreenMapped(vcs, l, c, root)
+	c.LogLine("last green map behind", "file", behind, "ms", time.Since(start).Milliseconds()) // the condition's cost (#1197)
+	return MapAgainst(l, c, root, since), problem
+}
+
 // Held says whether there is a map.
 func (g GreenMap) Held() bool { return g.held }
+
+// Behind is the first test file of the record, by name, of which the map
+// holds another version, or none: a green test edit moved the record and
+// left the map (TestEdited, #1197). "" with none, with no map, or against a
+// base that is no record.
+func (g GreenMap) Behind() string {
+	r, _ := g.since.(Record)
+	for _, f := range slices.Sorted(maps.Keys(r.Files)) {
+		if g.held && g.l.Classify(f) == lang.Test && g.Tree.Files[f] != r.Files[f] {
+			return f
+		}
+	}
+	return ""
+}
 
 // Stale is the first production file, by name, the map ran at another
 // version than the last green's; "" with none. A test file may differ, as a

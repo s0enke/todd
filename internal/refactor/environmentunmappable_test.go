@@ -1,0 +1,29 @@
+package refactor
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang"
+)
+
+// elsewhereRunFails is fingerprinted whose coverage map run fails.
+type elsewhereRunFails struct{ fingerprinted }
+
+func (elsewhereRunFails) Units(time.Duration, []lang.Unit) *lang.Analysis {
+	return &lang.Analysis{Argv: []string{"false"}}
+}
+
+// With no map of the check's environment (#1833), a last green that cannot
+// be mapped there is the run's problem: the deny says why there is no map.
+func TestChangedTestsSinceNamesTheFailedRunWithNoMap(t *testing.T) {
+	root := helperElsewhere(t)
+
+	got := ChangedTestsSince(git.Adapter{}, elsewhereRunFails{}, headConfig(), root, "calc.toy", sinceCalc)
+
+	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") {
+		t.Errorf("got %+v, want todd-error naming the coverage map run", got)
+	}
+}

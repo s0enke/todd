@@ -63,7 +63,7 @@ func TestOfGatedWithMapOfOlderOtherChangedTest(t *testing.T) {
 
 	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "test_round") {
-		t.Errorf("got %+v, want a todd-error naming test_round", got)
+	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
+		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)
 	}
 }

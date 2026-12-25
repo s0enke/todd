@@ -43,7 +43,12 @@ type lastGreenRun interface {
 // the code the deleted tests ran.
 func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
 	since := base.For(vcs, l, root, c)
-	cov, problem := LastGreenMap(vcs, l, c, root, since)
+	// The map is brought in step with its record first, then moved (#1197).
+	m, problem := base.MapInStep(vcs, l, c, root, since)
+	var cov lang.CoverageMap
+	if problem == "" {
+		cov, problem = m.Moved(vcs)
+	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, file, since))
 	}

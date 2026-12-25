@@ -144,7 +144,10 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(vcs, root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
-	m := base.MapAgainst(l, c, root, since)
+	m, problem := base.MapInStep(vcs, l, c, root, since) // a green test edit leaves the map behind its record (#1197)
+	if problem != "" {
+		return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, file, since))
+	}
 	if _, ok := base.Load(root); ok { // before the first last green the map is T0's own (#1422); not checked here, also if it is a lost record's (GreenMap)
 		if f := m.Stale(vcs); f != "" {
 			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)"+mapWayOut(vcs, l, root, file, since))
