@@ -22,6 +22,7 @@ type treeView struct {
 	changed    []string // the files that differ between the base and the tree
 	files      []string // the tree's files
 	own        []string // those of files that the project does not list
+	prefix     string   // the project's path from the repo top; "" is the top
 }
 
 // viewOf is the view of project, whose root is root, for dir, which holds the
@@ -84,7 +85,8 @@ func (v treeView) Knows(root, rev string) bool {
 }
 
 // IgnoredBy matches the project's files, and one by one those only the tree
-// has. A file only the project has can be in it: the judged dir has none.
+// has, by its path from the repo top, where a path pattern counts from. A
+// file only the project has can be in it: the judged dir has none.
 func (v treeView) IgnoredBy(root, patterns string) map[string]bool {
 	if root != v.dir {
 		return v.VCS.IgnoredBy(root, patterns)
@@ -95,7 +97,7 @@ func (v treeView) IgnoredBy(root, patterns string) map[string]bool {
 	}
 	maps.Copy(set, v.VCS.IgnoredBy(v.root, patterns))
 	for _, f := range v.own {
-		if v.Excludes(patterns, f) {
+		if v.Excludes(patterns, filepath.ToSlash(filepath.Join(v.prefix, f))) {
 			set[f] = true
 		}
 	}
