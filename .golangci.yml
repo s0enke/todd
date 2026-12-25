@@ -45,7 +45,7 @@ linters:
             - "!**/internal/git/**"
             - "!$test"
           deny:
-            - pkg: github.com/s0enke/todd/internal/git
+            - pkg: github.com/s0enke/todd/internal/git$
               desc: only the Configurator imports the Git adapter; the core asks the VCS port (internal/vcs)
         # Only the adapters, the runner and test support (fixture) start a process.
         process:
@@ -60,7 +60,8 @@ linters:
             - pkg: os/exec
               desc: only an adapter, the runner or test support starts a process
 issues:
-  new-from-merge-base: origin/main
+  max-issues-per-linter: 0
+  max-same-issues: 0
 formatters:
   enable:
     - gofmt
