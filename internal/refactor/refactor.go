@@ -261,8 +261,8 @@ func addChangedTests(since cycle.Base, vcs vcs.VCS, root string, edits map[strin
 // verdict moves the last green (#1579): each test file changed since then,
 // also by a step todd did not see, is judged from its content there to
 // disk, on the tree with the edit (editsSince, sharedRun). For a test
-// edit, file is judged from its content there to content. One
-// new since has nothing that was green. None changed: no run. A judging
+// edit, file is judged from its content there to content. No test file of
+// the last green changed: no run, also with new ones (#1586). A judging
 // logs one "changed tests since" line, unless the map run has a problem.
 func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)

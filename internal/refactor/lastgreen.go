@@ -135,7 +135,7 @@ func otherEditsSince(vcs vcs.VCS, l lang.Language, root, file string, since cycl
 			continue
 		}
 		old, err := since.File(vcs, root, f)
-		if err != nil { // new since: nothing in it was green; a test moved into it is judged through the file it left
+		if errors.Is(err, base.ErrNoContent) { // not judged (#1894); one new since is an edit from an empty file (#1417)
 			continue
 		}
 		now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))

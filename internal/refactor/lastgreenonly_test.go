@@ -17,20 +17,20 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 )
 
-// changedEditErrs is toy whose test file diff fails on any change, so
-// todd names every test of the package as edited.
+// changedEditErrs is toy whose test file diff fails on any change of a file
+// that was there, so todd names every test of the package as edited.
 type changedEditErrs struct{ toy.Toy }
 
 func (k changedEditErrs) TestFileDiff(old, new []byte) (lang.TestFileDiff, error) {
-	if !bytes.Equal(old, new) {
+	if len(old) > 0 && !bytes.Equal(old, new) { // a new file is readable (#1417)
 		return lang.TestFileDiff{}, errors.New("unreadable")
 	}
 	return k.Toy.TestFileDiff(old, new)
 }
 
-// The way back to green judges no other file when no other test file of
-// the last green changed (#1192): a changed production file and a test
-// file new since then are no test edits to judge.
+// The way back to green judges no test of the last green when no other test
+// file of it changed (#1192): a changed production file is no test edit, and
+// a new test file with only plain tests names only its own (#1417).
 func TestLastGreenJudgesOnlyOtherTestFilesOfLastGreen(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
