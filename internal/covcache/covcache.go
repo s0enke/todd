@@ -266,7 +266,8 @@ func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 // type containing one declared on the asked lines becomes an interface
 // (#1443): a changed type makes stale the units covering its uses
 // (by_decl) and those lines (by_conv). With no conversion answer its
-// package re-runs as before (Q66).
+// package re-runs as before (Q66). stale holds each unit once, in its
+// first place (#1964).
 func StaleWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, all bool) {
 	stale, by, _, all = staleIn(c, now, root, standing, conversions)
 	return stale, by, all
@@ -288,8 +289,8 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 			seen[k] = true
 			by[cause]++
+			stale = append(stale, u) // once: each reader compares it with the whole map (#1964)
 		}
-		stale = append(stale, u)
 	}
 	known := map[lang.UnitID]bool{}
 	for _, u := range c.Map.Units {
@@ -318,7 +319,7 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		return nil, nil, nil, true
 	}
 	for _, l := range lines {
-		for _, u := range covering[l] { // a unit twice is in AffectedWith once (#1774)
+		for _, u := range covering[l] {
 			add(u, "by_unseen")
 		}
 	}
@@ -421,7 +422,7 @@ func convertedAt(lines []lang.Line, conversions func([]lang.Line) ([]lang.Line, 
 }
 
 // usersOf are the units of m covering lines through the lines and tests
-// standing for them (Q102); m's blocks are at the lines of the tree
+// standing for them (Q102), each once (#1964); m's blocks are at the lines of the tree
 // standing reads. It asks standing itself, not through CoveringTests:
 // that leaves out a line a unit ran, and Moved leaves a removed
 // function's blocks where they were, which may be a const's lines now.
@@ -439,11 +440,20 @@ func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (
 	}
 	x := indexOf(m.Units)
 	var units []lang.Unit
+	seen := map[lang.UnitID]bool{}
+	add := func(users []lang.Unit) { // not once at the end: the list with repeats can hold millions (#1964)
+		for _, u := range users {
+			if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
+				seen[k] = true
+				units = append(units, u)
+			}
+		}
+	}
 	for _, l := range lines {
 		for _, s := range stands[l].Lines {
-			units = append(units, x.covering(s.File, s.Line)...)
+			add(x.covering(s.File, s.Line))
 		}
-		units = append(units, x.called(stands[l].Tests)...)
+		add(x.called(stands[l].Tests))
 	}
 	return units, nil
 }
