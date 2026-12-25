@@ -267,6 +267,8 @@ func failedNames(s State) string {
 	return list + " fail" + cause
 }
 
+// firstNames names the first MaxListed of names and how many more (#601,
+// #1641).
 func firstNames(names []string) string {
 	list := strings.Join(names[:min(len(names), MaxListed)], ", ")
 	if len(names) > MaxListed {
@@ -303,7 +305,7 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 		return Outcome{Next: RunBeforeFailed}, unknown
 	}
 	slices.Sort(broken)
-	names := strings.Join(broken, ", ")
+	names := firstNames(broken)
 	if unbuilt != nil {
 		slices.Sort(unbuilt)
 		unbuilt = slices.Compact(unbuilt)
