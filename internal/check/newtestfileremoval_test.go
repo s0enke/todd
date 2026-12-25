@@ -14,11 +14,9 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// A removal's end after a green test edit added a test file is a
-// todd-error, as the last green's map has nothing of that file's test
-// (#1318). The way out: put the production code back, make a green
-// production edit (its gate maps the tree with the new file), then remove
-// again.
+// A removal ends green after a green test edit added a test file (#1318):
+// that edit left the last green's map without the file's test, so the last
+// green is mapped again before the removal's end is judged (#1197).
 func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("HOME", t.TempDir())

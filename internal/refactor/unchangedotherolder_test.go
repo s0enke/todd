@@ -17,10 +17,9 @@ import (
 )
 
 // A test of another test file changed since the last green is judged on
-// the map's coverage of it too, so the map must hold the record's version
-// of it; else the edit that brings the tests back is a todd-error (#1192,
-// Q101, roborev 313). Here the map's test_round is an older one, whose
-// coverage does not reach keep.toy.
+// the map's coverage of it too (#1192, roborev 313). Here the map's
+// test_round is an older one, whose coverage does not reach keep.toy, so
+// the last green is mapped again first (#1197).
 func TestOfGatedWithMapOfOlderOtherChangedTest(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
