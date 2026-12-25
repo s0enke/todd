@@ -10,7 +10,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
@@ -215,10 +214,6 @@ func worktree(vcs vcs.VCS, root, treeish string) (dir string, done func(), probl
 		remove()
 	}, ""
 }
-
-// VCS is the port for the functions that do not get it as a parameter yet
-// (#1670); interim, gone with the ticket.
-var VCS vcs.VCS = git.Adapter{}
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
 // dirty tree never builds one, and without it every test runs. It is built
