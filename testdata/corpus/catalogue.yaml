@@ -1078,6 +1078,15 @@ resolved/weakens:
     - {kind: edit, does: break the only test of a function, expect: allow, cause: red, after: red}
     - {kind: edit, does: delete the broken test, expect: deny, cause: test-weakened, after: red}
 
+resolved/weakens-strengthened-test:
+  intent: a green test edit gives a test the only check of a function, which moves the last green and leaves its coverage map behind; taking that check back on the way through red is judged on the strengthened test's coverage (#1197)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: refactor another function so the last green has a map, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add the only check of a function to a passing test, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: replace that check with one of the other function with a wrong expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the expectation and leave the check out, expect: deny, cause: test-weakened, after: red}
+
 # Back to the last green (#1147): a test edit that reaches green from red or
 # amber while production changed since the last green is allowed when every
 # test function it touches ends with its last-green shape, or is deleted and
