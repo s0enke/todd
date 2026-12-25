@@ -12,7 +12,7 @@ func TestRevsContract(t *testing.T) {
 	for _, r := range vcstest.RevsRows {
 		t.Run(r.Name, func(t *testing.T) {
 			dir := repoOf(t, r.State)
-			revs := vcstest.Revs{Head: Out(dir, "rev-parse", "--verify", "-q", "HEAD"), Earlier: Out(dir, "rev-parse", "--verify", "-q", "HEAD~1")}
+			revs := vcstest.Revs{Head: output(dir, "rev-parse", "--verify", "-q", "HEAD"), Earlier: output(dir, "rev-parse", "--verify", "-q", "HEAD~1")}
 			if err := r.Check(revs); err != nil {
 				t.Error(err)
 			}

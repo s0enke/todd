@@ -27,5 +27,5 @@ func (Adapter) ReadTree(root, tree, dir string) (string, error) {
 			return "", errors.New(strings.TrimSpace(string(out)))
 		}
 	}
-	return filepath.Join(dir, strings.TrimSpace(string(Prefix(root)))), nil
+	return filepath.Join(dir, strings.TrimSpace(string(prefix(root)))), nil
 }

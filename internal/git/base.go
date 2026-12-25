@@ -17,13 +17,13 @@ func (Adapter) Knows(root, rev string) bool {
 // tell. Outside a repo git diff compares two paths and exits 1 for a missing
 // one, as for a difference: so git must know rev first.
 func (a Adapter) Differs(root, rev, name string) bool {
-	return a.Knows(root, rev) && LockDiffers(root, rev, name)
+	return a.Knows(root, rev) && lockDiffers(root, rev, name)
 }
 
-// LockDiffers says lock, a file relative to root, differs from its version
+// lockDiffers says lock, a file relative to root, differs from its version
 // in base (#287); git failing tells no difference.
 // ponytail: an untracked lock file is not in git's diff.
-func LockDiffers(root, base, lock string) bool {
+func lockDiffers(root, base, lock string) bool {
 	var differs *exec.ExitError
 	err := command(root, "diff", "--quiet", base, "--", lock).Run()
 	return errors.As(err, &differs) && differs.ExitCode() == 1

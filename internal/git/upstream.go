@@ -2,9 +2,9 @@ package git
 
 import "strings"
 
-// Out is git's trimmed output of args in root; "" when git fails: it
+// output is git's trimmed output of args in root; "" when git fails: it
 // writes nothing to stdout.
-func Out(root string, args ...string) string {
+func output(root string, args ...string) string {
 	out, _ := command(root, args...).Output()
 	return strings.TrimSpace(string(out))
 }

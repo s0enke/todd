@@ -42,8 +42,8 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 
 	err = s.WithBase(c.Before, func(base string) {
 		inBase = base
-		baseTree = Out(dir, "rev-parse", base+"^{tree}")
-		after, _ = Show(c.After, "a.go", dir)
+		baseTree = output(dir, "rev-parse", base+"^{tree}")
+		after, _ = show(c.After, "a.go", dir)
 	})
 
 	if err != nil {
@@ -55,7 +55,7 @@ func TestWithBaseShowsTheCallsTreesToTheRepo(t *testing.T) {
 	if string(after) != "package a\n// by bash\n" {
 		t.Errorf("a.go in the tree after: %q", after)
 	}
-	if got := Out(dir, "rev-parse", "--verify", "-q", inBase+"^{commit}"); got != "" {
+	if got := output(dir, "rev-parse", "--verify", "-q", inBase+"^{commit}"); got != "" {
 		t.Errorf("git in the repo reads base %s after f, want it not to", got)
 	}
 	if env, set := os.LookupEnv("GIT_ALTERNATE_OBJECT_DIRECTORIES"); env != wasEnv || set != wasSet {

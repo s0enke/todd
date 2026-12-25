@@ -27,13 +27,13 @@ func TestIgnoredByMatchesTheGivenExcludeFile(t *testing.T) {
 	exclude := filepath.Join(t.TempDir(), "exclude")
 	fixture.WriteFile(t, exclude, "*.md\n*.log\n")
 
-	if got, want := IgnoredBy(root, exclude), map[string]bool{"notes/old.md": true, "notes/new.md": true, "sub/notes.md": true, "other/note.md": true, "run.log": true}; !maps.Equal(got, want) {
+	if got, want := ignoredBy(root, exclude), map[string]bool{"notes/old.md": true, "notes/new.md": true, "sub/notes.md": true, "other/note.md": true, "run.log": true}; !maps.Equal(got, want) {
 		t.Errorf("IgnoredBy = %v, want %v", got, want)
 	}
-	if got, want := IgnoredBy(filepath.Join(root, "sub"), exclude), map[string]bool{"notes.md": true}; !maps.Equal(got, want) {
+	if got, want := ignoredBy(filepath.Join(root, "sub"), exclude), map[string]bool{"notes.md": true}; !maps.Equal(got, want) {
 		t.Errorf("IgnoredBy in sub = %v, want %v", got, want)
 	}
-	if got := IgnoredBy(t.TempDir(), exclude); len(got) != 0 {
+	if got := ignoredBy(t.TempDir(), exclude); len(got) != 0 {
 		t.Errorf("without git: got %v, want none", got)
 	}
 }

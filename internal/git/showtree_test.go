@@ -11,7 +11,7 @@ import (
 func TestShowOfADirAtRevFails(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"d/a.txt": "a\n"})
 
-	if got, err := Show("HEAD", "d", root); err == nil {
+	if got, err := show("HEAD", "d", root); err == nil {
 		t.Errorf("got %q and no error, want an error", got)
 	}
 }
