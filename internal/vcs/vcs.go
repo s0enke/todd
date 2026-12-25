@@ -35,11 +35,6 @@ type VCS interface {
 	// its top, and a rename is its new name only. The untracked ones are
 	// those under root, relative to root.
 	ChangedInRepo(root, rev string) ([]string, bool)
-	// ChangedBetween are the files under root that differ between the
-	// tree-ishes from and to, by slash path relative to root, in no set
-	// order, whatever is on disk; a rename is both names. False when the
-	// VCS cannot tell: an unknown from or to, no repo.
-	ChangedBetween(root, from, to string) ([]string, bool)
 	// ChangedIn is Changed for a dir outside the repo that holds the files
 	// of the tree-ish tree, as a checkout of the repo with tree staged: the
 	// files that differ in it from the revision base, and those beside the

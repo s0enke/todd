@@ -84,8 +84,8 @@ func plain(line string) bool {
 }
 
 // Memory is the in-memory adapter of the VCS port: a repository as data.
-// It starts no process and reads no disk; it writes only the dir that
-// ReadTree is given. It answers only for the pattern forms that a contract row
+// It starts no process; of the disk it writes only the dir that ReadTree is
+// given, and reads only the one that ChangedIn is given. It answers only for the pattern forms that a contract row
 // pins against git (Rows, ExcludesRows): for IgnoredBy a name, which matches
 // a file of that name in any dir, and a path, which matches that file from
 // the repo top. Any other form fails the test T, so no copy of git's rules
