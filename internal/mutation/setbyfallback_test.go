@@ -48,8 +48,8 @@ func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 	}{
 		{"the port has a problem", SelectionFacts{}, testrun.MapA{Problem: "exit 1"}, 1, "no map: exit 1"},
 		{"the selection has a map problem", SelectionFacts{MapProblem: "exit 2"}, usable, 0, "no map: exit 2"},
-		{"no unit of the package", SelectionFacts{}, of(), 1, "no test of . in the answer"},
-		{"a test has no CPU time", SelectionFacts{}, of(lang.Unit{Package: ".", Test: "test_add", Elapsed: time.Second}), 1, "a test has no CPU time in the answer"},
+		{"no unit of the package", SelectionFacts{}, of(), 2, "no test of . in the answer"},
+		{"a test has no CPU time", SelectionFacts{}, of(lang.Unit{Package: ".", Test: "test_add", Elapsed: time.Second}), 2, "a test has no CPU time in the answer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
