@@ -172,6 +172,7 @@ type FileRow struct {
 	State   State
 	Root    string // the project root, a slash path from the repo top; "" = the top
 	Rev     Rev    // the commit asked about; NoRev: a rev the repo does not know
+	RevName string // the rev asked for by this name, in place of Rev's id; "" = by the id
 	File    string // the path asked for, relative to Root
 	Want    string // the content File answers
 	Missing bool   // File answers fs.ErrNotExist
@@ -181,6 +182,8 @@ type FileRow struct {
 // FileRows are the contract rows of File.
 var FileRows = []FileRow{
 	{Name: "a file at HEAD", State: State{Tracked: []string{"a.go"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
+	{Name: "HEAD by its name", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, RevName: "HEAD", File: "a.go", Want: "a.go\n"},
+	{Name: "HEAD by its name, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, RevName: "HEAD", File: "a.go", Fails: true},
 	{Name: "an empty file", State: State{Tracked: []string{"a.go"}, Content: map[string]string{"a.go": ""}}, Rev: HeadRev, File: "a.go"},
 	{Name: "HEAD's content, not the disk's", State: State{Tracked: []string{"a.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
 	{Name: "a file gone on disk", State: State{Tracked: []string{"a.go"}, Gone: []string{"a.go"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
@@ -202,6 +205,9 @@ func (r FileRow) Check(v vcs.VCS, top string, revs Revs) error {
 	rev := revs.Of(r.Rev)
 	if r.Rev == NoRev {
 		rev = "no-such-rev"
+	}
+	if r.RevName != "" {
+		rev = r.RevName
 	}
 	if rev == "" {
 		return fmt.Errorf("no id of the row's commit %d", r.Rev)

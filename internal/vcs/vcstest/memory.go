@@ -163,9 +163,12 @@ func (m Memory) ChangedInRepo(root, rev string) ([]string, bool) {
 	return append(names, m.untracked(root)...), ok
 }
 
-// at are the files of the commit rev, HeadID or EarlierID; false at any
-// other rev.
+// at are the files of the commit rev, HeadID (also by the name HEAD) or
+// EarlierID; false at any other rev.
 func (m Memory) at(rev string) (map[string]string, bool) {
+	if rev == "HEAD" {
+		rev = m.HeadID
+	}
 	files, ok := map[string]map[string]string{m.HeadID: m.AtHead, m.EarlierID: m.AtEarlier}[rev]
 	return files, ok && rev != ""
 }
