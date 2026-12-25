@@ -156,7 +156,7 @@ _Avoid_: the Port (that word is the kind, not this one port)
 _Avoid_: git wrapper, git helpers (those are the Git adapter's insides)
 
 **Git adapter**:
-`internal/git`: the VCS port answered by git. `git.Adapter` answers `vcs.VCS`, `git.Store` answers `vcs.Store`; the package exports these two types and no function. Only the Configurator imports it (lint rule `vcs`, Q138). Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
+`internal/git`: the VCS port answered by git. `git.Adapter` answers `vcs.VCS`, `git.Store` answers `vcs.Store`; the package exports these two types and no function. In production code only the Configurator imports it; test files are exempt (lint rule `vcs`, Q138). Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
 _Avoid_: git client, VCS adapter (the port can get other adapters)
 
 **Test run port**:

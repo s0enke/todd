@@ -37,7 +37,8 @@ linters:
             - pkg: github.com/s0enke/todd/internal/lang/
               desc: only cmd/todd wires an adapter
         # The VCS port (GLOSSARY.md: VCS port, Git adapter, Configurator; #1659,
-        # Q138): only the Configurator reaches the Git adapter.
+        # Q138): in production code only the Configurator imports the Git adapter;
+        # test files are exempt.
         vcs:
           files:
             - $all
@@ -46,7 +47,7 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/s0enke/todd/internal/git
-              desc: only the Configurator imports the Git adapter; the core asks the VCS port (internal/vcs)
+              desc: in production code only the Configurator imports the Git adapter (test files are exempt); the core asks the VCS port (internal/vcs)
         # Only the adapters, the runner and test support (fixture) start a process.
         process:
           files:
