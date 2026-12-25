@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // Without a repository, the skip base leaves out the adapter's vendor folder,
@@ -17,7 +17,7 @@ func TestSkippedWithoutRepositoryLeavesOutVendor(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php\n")
 
-	if err := Skipped(git.Adapter{}, fixture.Vendoring{Language: toy.Toy{}}, root); err != nil {
+	if err := Skipped(vcstest.Memory{T: t, Top: root, NoRepo: true},fixture.Vendoring{Language: toy.Toy{}}, root); err != nil {
 		t.Fatal(err)
 	}
 	r, _ := SkipBase(root)
