@@ -770,7 +770,7 @@ refactor/new-test-kills-survivor:
     - {kind: edit, does: add a test that passes at once and detects a surviving mutant, expect: allow, cause: test-added, after: green}
 
 refactor/new-test-in-new-dir:
-  intent: a passing test in a dir that is not there yet, with only a test changed since the last green, is judged as in a dir without tests (#1891)
+  intent: a passing test in a dir that is not there yet, after a green test edit, is judged as in a dir without tests (#1891)
   steps:
     - {kind: edit, does: add a second test that passes at once, expect: allow, cause: test-redundant, after: green}
     - {kind: edit, does: add a test file in a new dir that passes at once, expect: allow, cause: test-redundant, after: green}
