@@ -18,6 +18,11 @@ func AtHead(root, path string, content []byte) bool {
 	return err == nil && bytes.Equal(head, content)
 }
 
+// OffHead are the files under root, relative to it, that a checkout of HEAD
+// puts back: changed since, staged or not, or deleted. None without a
+// commit or a repo.
+func (Adapter) OffHead(root string) []string { return OffHead(root) }
+
 // OffHead names the files, relative to root and slash-separated, that
 // git checkout HEAD -- would put back (#1575): content on disk that differs
 // from HEAD, staged or not, or deleted since. A file new since HEAD is not
