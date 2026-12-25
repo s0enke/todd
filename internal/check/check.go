@@ -165,7 +165,9 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 
 // baseCopy is a shadow copy of root with each file that differs from rev
 // as git shows it at rev, and without the new ones (#562): the base, with
-// no git worktree. done removes it and its caches.
+// no git worktree. A file that is a link now is a regular file in it; one
+// under a link that stays in the copy is a problem (runner.SetFiles,
+// #1534). done removes it and its caches.
 func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done func(), problem string) {
 	changed, ok := cycle.Rev(rev).Listed(vcs, root)
 	if !ok {
@@ -175,15 +177,19 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 	if err != nil {
 		return "", nil, "todd could not copy the project (" + err.Error() + ")"
 	}
+	// Blobs, as a link now may be a directory at rev: it has no content.
+	files := vcs.Blobs(root, rev, changed)
 	for _, name := range changed {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		content, err := cycle.Rev(rev).File(root, name)
-		if err != nil { // new since rev
-			_ = os.Remove(path)
-			continue
+		if _, ok := files[name]; !ok { // new since rev
+			files[name] = runner.Removed
 		}
-		_ = os.MkdirAll(filepath.Dir(path), os.ModePerm)
-		_ = os.WriteFile(path, content, os.ModePerm)
+	}
+	// ponytail: another failed write leaves the file out of the base, as a
+	// file at rev that is a directory now.
+	err = runner.SetFiles(dir, files, os.ModePerm)
+	if _, under := err.(runner.UnderLinkError); under {
+		_ = os.RemoveAll(dir)
+		return "", nil, "todd could not copy the project (" + err.Error() + ")"
 	}
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
