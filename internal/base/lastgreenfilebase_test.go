@@ -14,7 +14,6 @@ import (
 // its one file.
 type noContentBase struct{ hash string }
 
-func (b noContentBase) File(root, f string) ([]byte, error) { return b.FileBy(nil, root, f) }
 func (b noContentBase) FileBy(vcs.VCS, string, string) ([]byte, error) {
 	return nil, NoContentError{Hash: b.hash}
 }

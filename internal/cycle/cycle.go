@@ -18,9 +18,6 @@ var VCS vcs.VCS = git.Adapter{}
 // Base is the tree the cycle's changes are found against (#558): a git
 // tree-ish (Rev) or the last green's record.
 type Base interface {
-	// File is file, relative to root, as it is at the base; an error if
-	// the base has no such file.
-	File(root, file string) ([]byte, error)
 	// FileBy is File, with v to ask for it (#1669).
 	FileBy(v vcs.VCS, root, file string) ([]byte, error)
 	// ChangedBy are the files under root that differ from the base or are
@@ -32,11 +29,6 @@ type Base interface {
 // Rev is a git tree-ish in root's repository as a base: HEAD, or a
 // checkpoint's base commit.
 type Rev string
-
-// File is file, relative to root, as git.Show gives it at r.
-func (r Rev) File(root, file string) ([]byte, error) {
-	return r.FileBy(VCS, root, file)
-}
 
 func (r Rev) FileBy(vcs vcs.VCS, root string, file string) ([]byte, error) {
 	rev := string(r)

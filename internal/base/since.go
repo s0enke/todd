@@ -60,11 +60,6 @@ func For(vcs vcs.VCS, l Classifier, root string, c runner.Config) cycle.Base {
 	return Since(root, c.Base)
 }
 
-// File is FileBy without a port, until bracket passes its own (#1669).
-func (r Record) File(root, file string) ([]byte, error) {
-	return r.FileBy(nil, root, file)
-}
-
 // FileBy is file's content at the last green; fs.ErrNotExist if the last
 // green had no such file, ErrNoContent if the record keeps only its hash
 // (a file that is no code whose content HEAD has, or that atHead does not

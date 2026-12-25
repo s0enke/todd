@@ -94,7 +94,6 @@ func TestBaseRunProblemDirty(t *testing.T) {
 // on disk: the copy of its tree can't leave it out.
 type goneBase struct{}
 
-func (goneBase) File(string, string) ([]byte, error)            { return nil, os.ErrNotExist }
 func (goneBase) FileBy(vcs.VCS, string, string) ([]byte, error) { return nil, os.ErrNotExist }
 func (goneBase) ChangedBy(vcs.VCS, string) []string             { return []string{"gone.toy"} }
 
@@ -115,7 +114,6 @@ func TestAtBaseTreeProblem(t *testing.T) {
 // noneBase is a base with no change since.
 type noneBase struct{}
 
-func (noneBase) File(string, string) ([]byte, error)            { return nil, errors.New("none") }
 func (noneBase) FileBy(vcs.VCS, string, string) ([]byte, error) { return nil, errors.New("none") }
 func (noneBase) ChangedBy(vcs.VCS, string) []string             { return nil }
 

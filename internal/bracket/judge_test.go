@@ -17,8 +17,6 @@ type record struct {
 	changed []string
 }
 
-func (r record) File(root, file string) ([]byte, error) { return r.FileBy(nil, root, file) }
-
 func (r record) FileBy(_ vcs.VCS, _, file string) ([]byte, error) {
 	content, ok := r.files[file]
 	if !ok {
