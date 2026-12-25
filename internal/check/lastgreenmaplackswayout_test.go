@@ -14,7 +14,7 @@ import (
 // A green test edit adds a test the last green's map does not have. A later
 // test edit that needs it is judged on the last green mapped again, with no
 // todd-error and no way out to walk (#1197).
-func TestTheWayOutOfALastGreenMapWithoutATestEndsGreen(t *testing.T) {
+func TestATestTheLastGreensMapLacksIsMappedAgain(t *testing.T) {
 	const (
 		guard    = "\tif [ \"$1\" -gt 100 ]; then\n\t\tf=0\n\tfi\n"
 		fee      = "fee() {\n\tlocal f=$(($1 / 10))\n" + guard + "\techo $f\n}\nadd() {\n\techo $(($1 + $2))\n}\n"

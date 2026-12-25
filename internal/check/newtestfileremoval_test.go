@@ -19,7 +19,7 @@ import (
 // (#1318). The way out: put the production code back, make a green
 // production edit (its gate maps the tree with the new file), then remove
 // again.
-func TestGreenProductionEditClearsTheDenyOfANewTestFile(t *testing.T) {
+func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
