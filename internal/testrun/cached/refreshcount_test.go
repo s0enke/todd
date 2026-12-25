@@ -10,7 +10,8 @@ import (
 
 // A stale unit that covers nothing of the map counts once in the numbers of
 // the map refresh line (#1964): package r, which has no unit in the maps,
-// runs whole for two changed files, each a cause.
+// runs whole, and two changed files ask for that. It held before #1964 too:
+// new tests and whole packages come from sets.
 func TestRefreshCountsAUnitOutsideTheMapOnce(t *testing.T) {
 	tree := func(data string) covcache.Tree {
 		c := calc(1, "sub", "add", "old")

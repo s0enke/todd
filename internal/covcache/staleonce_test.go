@@ -25,7 +25,7 @@ func TestStaleWithEachUnitOnce(t *testing.T) {
 		want     []string
 		by       map[string]int
 	}{
-		{"several use lines", false, map[lang.Line]lang.Stand{calc(11): at(8), calc(12): at(4), calc(13): at(8), calc(14): at(4)}, nil,
+		{"several use lines", false, map[lang.Line]lang.Stand{calc(11): at(8), calc(12): at(4), calc(13): at(9), calc(14): at(4)}, nil,
 			[]string{"TestSub", "TestAdd"}, map[string]int{"by_decl": 2}},
 		{"a use line and a conversion", false, map[lang.Line]lang.Stand{calc(12): at(8)}, []lang.Line{calc(8), calc(4)},
 			[]string{"TestSub", "TestAdd"}, map[string]int{"by_decl": 1, "by_conv": 1}},
@@ -36,6 +36,7 @@ func TestStaleWithEachUnitOnce(t *testing.T) {
 			was, now := constTrees(
 				map[string][]lang.Decl{"calc.go": {clause, typ}, "other.go": {clause}},
 				map[string][]lang.Decl{"calc.go": {clause, grown}, "other.go": {clause}})
+			was.Map.Units[1].Ran = []lang.Block{{File: "calc.go", From: 8, To: 9}} // TestSub ran two lines
 			if c.testEdit {
 				now.Files["calc_test.go"] = "t2"
 				now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"

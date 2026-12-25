@@ -441,7 +441,7 @@ func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (
 	x := indexOf(m.Units)
 	var units []lang.Unit
 	seen := map[lang.UnitID]bool{}
-	add := func(users []lang.Unit) {
+	add := func(users []lang.Unit) { // not once at the end: the list with repeats can hold millions (#1964)
 		for _, u := range users {
 			if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 				seen[k] = true

@@ -14,12 +14,14 @@ import (
 func TestUsersOfEachUnitOnce(t *testing.T) {
 	line := func(n int) lang.Line { return lang.Line{File: "calc.go", Line: n} }
 	stands := map[lang.Line]lang.Stand{
-		line(11): {Lines: []lang.Line{line(8), line(8)}},
+		line(11): {Lines: []lang.Line{line(8), line(9)}},
 		line(12): {Lines: []lang.Line{line(4), line(8)}, Tests: []lang.Unit{{Package: "calc", Test: "TestSub"}}},
 	}
 	standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) { return stands, nil }
+	m := cached().Map
+	m.Units[1].Ran = []lang.Block{{File: "calc.go", From: 8, To: 9}} // TestSub ran two lines
 
-	users, err := usersOf(cached().Map, []lang.Line{line(11), line(12)}, standing)
+	users, err := usersOf(m, []lang.Line{line(11), line(12)}, standing)
 
 	var got []string
 	for _, u := range users {
