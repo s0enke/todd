@@ -160,6 +160,7 @@ var ExcludesRows = []ExcludesRow{
 	{Name: "a dir only, at every depth", Patterns: "d/\n", File: "e/d/a.go", Want: true},
 	{Name: "a dir only is no file", Patterns: "d/\n", File: "d"},
 	{Name: "a dir by its path", Patterns: "d/e/\n", File: "d/e/a.go", Want: true},
+	{Name: "a dir by its path, no slash at the end", Patterns: "d/e\n", File: "d/e/a.go", Want: true},
 	{Name: "a dir by its path, from the top only", Patterns: "d/e/\n", File: "x/d/e/a.go"},
 	{Name: "no patterns", Patterns: "", File: "a.go"},
 	{Name: "a later line, no newline at the end", Patterns: "b.go\n\na.go", File: "a.go", Want: true},

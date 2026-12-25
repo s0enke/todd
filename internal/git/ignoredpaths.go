@@ -7,7 +7,5 @@ import "strings"
 // without a repo.
 func (Adapter) Ignored(root string) []string {
 	ignored, _ := command(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").Output()
-	return strings.FieldsFunc(string(ignored), func(r rune) bool {
-		return r == 0
-	})
+	return strings.FieldsFunc(string(ignored), func(r rune) bool { return r == 0 })
 }
