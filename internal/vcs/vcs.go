@@ -35,6 +35,11 @@ type VCS interface {
 	// its top, and a rename is its new name only. The untracked ones are
 	// those under root, relative to root.
 	ChangedInRepo(root, rev string) ([]string, bool)
+	// ChangedBetween are the files under root that differ between the
+	// tree-ishes from and to, by slash path relative to root, in no set
+	// order, whatever is on disk; a rename is both names. False when the
+	// VCS cannot tell: an unknown from or to, no repo.
+	ChangedBetween(root, from, to string) ([]string, bool)
 	// UpstreamBase is the merge base of the HEAD of the repo that holds
 	// root with its upstream; "" without a repo, an upstream or a merge
 	// base.
@@ -77,4 +82,9 @@ type VCS interface {
 	// tree, a tree-ish as the repo that holds root names it. The error is
 	// the VCS's message, trimmed.
 	ReadTree(root, tree, dir string) error
+	// TreeInto writes the files of tree, a tree-ish as the repo that holds
+	// root names it, into dir, an empty dir, as a checkout has them, and
+	// gives the dir of root in it. The repo stays as it is, and dir is in
+	// none. The error is the VCS's message, trimmed.
+	TreeInto(root, tree, dir string) (string, error)
 }
