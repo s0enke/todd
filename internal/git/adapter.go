@@ -43,7 +43,7 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 	return at
 }
 
-// File is name, relative to root, as Show gives it at rev. When Show fails,
+// File is name, relative to root, as show gives it at rev. When show fails,
 // git ls-tree says whether rev lacks the file: it then succeeds and lists
 // nothing, and the error is fs.ErrNotExist. A dir at rev is listed, so its
 // error is another one.
@@ -122,7 +122,7 @@ func (Adapter) Files(root string) ([]string, bool) {
 }
 
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
-// match, as IgnoredBy matches an exclude file: the adapter writes patterns
+// match, as ignoredBy matches an exclude file: the adapter writes patterns
 // to a temp file for git to read (#1085). No temp file: none.
 func (Adapter) IgnoredBy(root, patterns string) map[string]bool {
 	f, err := os.CreateTemp("", "todd-patterns-")

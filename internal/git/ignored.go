@@ -1,7 +1,6 @@
 // Package git is the Git adapter (#1659): this is the only production code
-// that starts git. Each function asks git one question about the project at
-// root and gives its answer; Out, which runs any args, is an interim export
-// (#1671).
+// that starts git. It exports its two adapter types, Adapter and Store, and
+// no function: the core reaches git only through the VCS port (#1671).
 package git
 
 import "strings"
