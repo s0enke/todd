@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/vcs"
@@ -25,6 +26,11 @@ func Conversions(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 		}
 		defer func() { _ = os.RemoveAll(shadow) }()
 		a := cv.ConversionsCommand(lines)
+		if a.Fresh != "" {
+			if err := os.RemoveAll(filepath.Join(shadow, a.Fresh)); err != nil {
+				return nil, err
+			}
+		}
 		if err := WriteFiles(shadow, a.Files); err != nil {
 			return nil, err
 		}
