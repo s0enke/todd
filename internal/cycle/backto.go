@@ -30,7 +30,7 @@ func BackTo(l lang.Language, last, old, new []byte) bool {
 		return false
 	}
 	rest := func(s lang.Shape) string { return s.Skeleton + "\n" + s.Imports }
-	if rest(is) != rest(was) && rest(is) != rest(then) && !(funcLeaves(was, is) && nothingBeside(l, old, new)) {
+	if rest(is) != rest(was) && rest(is) != rest(then) && (!funcLeaves(was, is) || !nothingBeside(l, old, new)) {
 		return false
 	}
 	for _, funcs := range []map[string]lang.Func{was.Funcs, is.Funcs} {
