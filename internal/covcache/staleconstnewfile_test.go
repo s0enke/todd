@@ -24,7 +24,7 @@ func TestStaleByChangedConstBesideNewFile(t *testing.T) {
 		return map[lang.Line]lang.Stand{{File: "calc.go", Line: 11}: {Lines: []lang.Line{{File: "calc.go", Line: 8}}}}, nil
 	}
 
-	stale, by, all := StaleBy(c, now, t.TempDir(), standing)
+	stale, by, all := StaleWith(c, now, t.TempDir(), standing, nil)
 
 	var got []string
 	for _, u := range stale {

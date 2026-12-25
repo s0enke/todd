@@ -489,7 +489,7 @@ func TestAffected(t *testing.T) {
 			c.change(&now)
 			listed := false
 
-			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
+			units := AffectedWith(old, now, "", nil, nil, func() (map[string][]string, map[string][]string) {
 				listed = true
 				return c.deps, c.deps
 			})

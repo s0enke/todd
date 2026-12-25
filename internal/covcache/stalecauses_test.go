@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// StaleBy counts the run's entries by what made them stale (#1015): a
+// StaleWith counts the run's entries by what made them stale (#1015): a
 // changed function they ran, a change to their package dir, a changed
 // test, an unseen file through its standing lines, a package run whole.
 // An entry counts once, under its first cause, so the counts sum to the
@@ -69,7 +69,7 @@ func TestStaleByCause(t *testing.T) {
 				f(&now)
 			}
 
-			stale, by, all := StaleBy(was, now, root, standing)
+			stale, by, all := StaleWith(was, now, root, standing, nil)
 
 			if all || len(by) != len(c.want) {
 				t.Fatalf("by %v, all %v; want %v", by, all, c.want)

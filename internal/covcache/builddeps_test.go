@@ -35,7 +35,7 @@ func TestAffectedByBuildDeps(t *testing.T) {
 			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc:TestRunsApp", "calc/web:", "calc:TestRunsWeb"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			units := AffectedThrough(old, now, "", nil, func() (map[string][]string, map[string][]string) {
+			units := AffectedWith(old, now, "", nil, nil, func() (map[string][]string, map[string][]string) {
 				return old.Deps, c.build
 			})
 

@@ -248,23 +248,18 @@ func Write(root, name string, c any) error {
 // a standing answer the map is rebuilt, as it is when it was built in
 // another environment (#967, #1786).
 func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, all bool) {
-	stale, _, all = StaleBy(c, now, root, standing)
+	stale, _, all = StaleWith(c, now, root, standing, nil)
 	return stale, all
 }
 
-// StaleBy is StaleThrough with the count of the run's distinct entries by
+// StaleWith is StaleThrough with the count of the run's distinct entries by
 // what made each stale first (#1015): a changed function it ran
 // (by_func), a change to a package dir it ran (by_dir), its test changed
 // (by_test), an unseen file through standing lines (by_unseen), a changed
 // const through standing lines (by_decl, Q115), its package run whole
-// (whole_pkgs, one entry each).
-func StaleBy(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (stale []lang.Unit, by map[string]int, all bool) {
-	return StaleWith(c, now, root, standing, nil)
-}
-
-// StaleWith is StaleBy with conversions, the lines where a value of a
-// type containing one declared on the asked lines becomes an interface
-// (#1443): a changed type makes stale the units covering its uses
+// (whole_pkgs, one entry each). It also takes conversions, the lines where
+// a value of a type containing one declared on the asked lines becomes an
+// interface (#1443): a changed type makes stale the units covering its uses
 // (by_decl) and those lines (by_conv). With no conversion answer its
 // package re-runs as before (Q66). stale holds each unit once, in its
 // first place (#1964).
@@ -342,7 +337,7 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	return stale, by, dirs, false
 }
 
-// unseenLines are the lines StaleBy asks standing for of each changed
+// unseenLines are the lines StaleWith asks standing for of each changed
 // file under root a copy may run unseen (#1303).
 func unseenLines(c Cache, now Tree, root string) []lang.Line {
 	var lines []lang.Line
@@ -458,7 +453,7 @@ func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (
 	return units, nil
 }
 
-// unseenChanged says which lines, in now's, of the unseen file p StaleBy
+// unseenChanged says which lines, in now's, of the unseen file p StaleWith
 // asks standing for (#1303): those of each function whose body or Layout
 // changed or that is new; every line when p has no shape in either tree, or changed
 // outside the bodies (its skeleton or imports), or lost a function.
@@ -746,9 +741,9 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 	return false
 }
 
-// AffectedThrough are the units of c that the code in now, whose files are
+// AffectedWith are the units of c that the code in now, whose files are
 // under root, may affect, with standing, the lines standing for a line
-// (#920): the stale
+// (#920), and conversions, as StaleWith: the stale
 // units, the failed ones (they count as running everything), and for each
 // package whose tests build a package the map cannot answer for, or that
 // links other packages than at HEAD, its tests whole, none of a package
@@ -759,13 +754,8 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // now, only when needed; empty for none, nil for all: no usable map or
 // package list. A test gone from its package is none of them, with its data
 // sets (Q90, #619): if it alone was affected, none is. A changed const the
-// standing answer answers for is one the map can answer (Q115).
-func AffectedThrough(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), deps func() (test, build map[string][]string)) []lang.Unit {
-	return AffectedWith(c, now, root, standing, nil, deps)
-}
-
-// AffectedWith is AffectedThrough with conversions, as StaleWith: a
-// changed type both answers answer for is one the map can answer (#1443).
+// standing answer answers for is one the map can answer (Q115), and so is a
+// changed type both answers answer for (#1443).
 func AffectedWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), deps func() (test, build map[string][]string)) []lang.Unit {
 	if len(c.Map.Units) == 0 {
 		return nil
