@@ -29,7 +29,7 @@ func (r Row) checkBeside(l lang.Language, dir string) error {
 		return fmt.Errorf("%s: beside: %w", r.Name, err)
 	}
 	got := corpus.Beside("nothing")
-	if e.Other || len(e.Helpers) > 0 || len(e.Decls) > 0 || len(e.Added) > 0 {
+	if e.Other || e.Runs || len(e.Helpers) > 0 || len(e.Decls) > 0 || len(e.Added) > 0 {
 		got = "other"
 	}
 	if got != r.Beside {

@@ -93,6 +93,7 @@ func editBetween(old []byte, new []byte, was nonTest, now nonTest, deleted bool)
 		}
 	}
 	e.Decls = slices.Sorted(maps.Keys(decls))
+	e.Runs = !onlyNames
 	if onlyNames { // anything that runs on its own takes effect unnamed, so it is judged
 		e.Added = slices.Sorted(maps.Keys(addedSet))
 		e.Methoded = methoded

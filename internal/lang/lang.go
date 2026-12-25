@@ -365,6 +365,7 @@ type TestFileEdit struct {
 	Added    []string            // the helpers, types and consts it adds that a test could name, sorted; Go leaves it empty when the add also runs on its own (a var, an Example, a Fuzz, an alias), and an add an adapter reports in Decls or Other blocks the shortcut too (#1052)
 	Methoded map[string][]string // each old type the edit only gives a method, mapped to the method names it adds; the type is a Decl, which the flip fold at check time demotes to an unused addition when none of those methods makes it satisfy a new interface (#1054)
 	Other    bool                // more than those and adding what no old test can use
+	Runs     bool                // it adds a part that runs without a test that names it, which leaves Added empty (#1957)
 }
 
 // Additive is an adapter that tells what a test edit changes next to the
