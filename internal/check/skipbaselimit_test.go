@@ -16,6 +16,7 @@ import (
 // The deny for tests broken since the skip base names the first
 // judge.MaxListed of them and how many more, at both places (#1641).
 func TestBrokenSinceSkipBaseLimitsNames(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	tests := ". ./calc.toy\n"
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
