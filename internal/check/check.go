@@ -238,11 +238,34 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 }
 
 // copyIgnored copies the files git ignores in root to dst, all but l's
-// vendor folder.
+// vendor folder. What dst has stays, and nothing is written through a link
+// of it (#1963): the copy is made in a dir of its own, then moved.
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
+	tmp, err := os.MkdirTemp("", "todd-ignored-")
+	if err != nil {
+		return // ponytail: no ignored files, as for one that cannot be copied
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
 	for _, p := range vcs.Ignored(root) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
-			_ = runner.CopyTree(vcs, filepath.Join(root, p), filepath.Join(dst, p))
+			to := filepath.Join(tmp, p)
+			_ = os.MkdirAll(filepath.Dir(to), os.ModePerm) // a failure fails the copy
+			_ = runner.CopyTree(vcs, filepath.Join(root, p), to)
+		}
+	}
+	moveBeside(tmp, dst)
+}
+
+// moveBeside moves what the dir from holds into the dir to, but what to has:
+// only a dir that both have is entered, and a link is none.
+func moveBeside(from, to string) {
+	entries, _ := os.ReadDir(from)
+	for _, e := range entries {
+		src, at := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
+		if there, err := os.Lstat(at); err != nil {
+			_ = os.Rename(src, at)
+		} else if there.IsDir() {
+			moveBeside(src, at) // a file has no entries
 		}
 	}
 }
