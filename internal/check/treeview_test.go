@@ -20,6 +20,7 @@ func earlierJudged(t *testing.T) (project vcstest.Memory, revs vcstest.Revs, dir
 	project, revs = vcstest.State{
 		Tracked:   []string{"a.toy", "b.toy", "same.toy"},
 		Untracked: []string{"new.toy"},
+		Ignored:   []string{"ignored.txt"},
 		Disk:      map[string]string{"same.toy": "edited\n"},
 		Earlier:   map[string]string{"a.toy": "old\n", "c.toy": "c\n", "same.toy": "same.toy\n"},
 	}.Memory(t, "/repo")

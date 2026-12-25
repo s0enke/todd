@@ -19,7 +19,7 @@ type treeView struct {
 	vcs.VCS
 	dir        string   // the judged dir
 	root, base string   // the project's root, and the base as its repo names it
-	changed    []string // the files that differ between the base and the tree
+	tree       string   // the tree-ish whose files dir holds
 	files      []string // the tree's files
 	own        []string // those of files that the project does not list
 	prefix     string   // the project's path from the repo top; "" is the top
@@ -29,7 +29,7 @@ type treeView struct {
 // files of tree and nothing else yet. False when project cannot tell what
 // changed between base and tree.
 func viewOf(project vcs.VCS, root, base, tree, dir string) (treeView, bool) {
-	v := treeView{VCS: project, dir: dir, root: root, base: base}
+	v := treeView{VCS: project, dir: dir, root: root, base: base, tree: tree}
 	known := map[string]bool{}
 	listed, _ := project.Files(root)
 	for _, f := range listed {
@@ -47,23 +47,25 @@ func viewOf(project vcs.VCS, root, base, tree, dir string) (treeView, bool) {
 		}
 		return nil
 	})
-	var ok bool
-	v.changed, ok = project.ChangedBetween(root, base, tree)
+	_, ok := v.Changed(dir, base)
 	return v, ok
 }
 
+// Changed asks each time it is called: the dir gets files beside the tree's,
+// the project's ignored ones and what the tests write.
 func (v treeView) Changed(root, rev string) ([]string, bool) {
 	if root != v.dir {
 		return v.VCS.Changed(root, rev)
 	}
-	return v.changed, true
+	return v.ChangedIn(v.root, v.base, v.tree, v.dir)
 }
 
 func (v treeView) Differs(root, rev, name string) bool {
 	if root != v.dir {
 		return v.VCS.Differs(root, rev, name)
 	}
-	return slices.Contains(v.changed, name)
+	changed, _ := v.Changed(root, rev)
+	return slices.Contains(changed, name)
 }
 
 func (v treeView) File(root, rev, name string) ([]byte, error) {
