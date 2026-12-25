@@ -48,10 +48,11 @@ func BackTo(l lang.Language, last, old, new []byte) bool {
 
 // nothingBeside: the adapter reports that the edit of a test file from old to
 // new changes, adds and removes nothing beside the file's functions (#484,
-// #1957). False for an adapter that can't tell.
+// #1957). False for an adapter that can't tell, and for an edit that creates
+// the file: it takes nothing away, so no import leaves with its test.
 func nothingBeside(l lang.Language, old, new []byte) bool {
 	a, ok := l.(lang.Additive)
-	if !ok {
+	if !ok || len(old) == 0 {
 		return false
 	}
 	e, err := a.TestFileEdit(old, new)

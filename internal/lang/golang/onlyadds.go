@@ -87,13 +87,16 @@ func editBetween(old []byte, new []byte, was nonTest, now nonTest, deleted bool)
 			if runsOnItsOwn(n) {
 				onlyNames = false
 			}
+			if _, imp := n.(*ast.ImportSpec); imp && len(was.file.Decls) > 0 { // a new file has no test whose names it could rebind (#1196)
+				e.Runs = true
+			}
 			for _, name := range addedNames(n) {
 				addedSet[name] = true
 			}
 		}
 	}
 	e.Decls = slices.Sorted(maps.Keys(decls))
-	e.Runs = !onlyNames
+	e.Runs = e.Runs || !onlyNames
 	if onlyNames { // anything that runs on its own takes effect unnamed, so it is judged
 		e.Added = slices.Sorted(maps.Keys(addedSet))
 		e.Methoded = methoded
