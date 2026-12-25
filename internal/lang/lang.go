@@ -36,8 +36,12 @@ func (r Result) String() string {
 
 // Analysis is a helper command todd runs, e.g. the one that maps each test
 // unit's coverage (Units). Files (relative path -> content) are written into
-// the project root first, so it only runs in a shadow copy.
+// the project root first, so it only runs in a shadow copy. Fresh, if set,
+// is a path in the shadow copy that the runner removes before it writes
+// Files, so nothing of the project is left there (#1481); only
+// runner.Conversions reads it.
 type Analysis struct {
+	Fresh string
 	Files map[string][]byte
 	Argv  []string
 }
