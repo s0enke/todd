@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -74,7 +75,7 @@ func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
 		return v
 	}
 	var tests []string
-	for _, f := range git.OffHead(root) {
+	for _, f := range VCS.OffHead(root) {
 		if l.Classify(filepath.FromSlash(f)) == lang.Test {
 			tests = append(tests, f)
 		}
@@ -92,7 +93,10 @@ func headHint(l lang.Language, v judge.Verdict, root string) judge.Verdict {
 // .toddignore hides, keeps the deny: that guards the guard, also where the
 // deadline deny took its cause's place (roborev 1777).
 func committedOr(l lang.Language, v judge.Verdict, root, file, content string) judge.Verdict {
-	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other || !git.AtHead(root, file, []byte(content)) || toddignoreHides(root, file) {
+	if v.Verdict != "deny" || !filepath.IsLocal(file) || l.Classify(file) == lang.Other {
+		return v
+	}
+	if head, err := VCS.File(root, "HEAD", file); err != nil || string(head) != content || toddignore.Hides(VCS, root, file) {
 		return v
 	}
 	a := judge.Allow("committed-content")
@@ -111,8 +115,8 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	defer done()
 	// tree as the project names it: in the worktree, HEAD is the base. One it
 	// does not know reads as "", which read-tree refuses.
-	if out, err := git.ReadTree(root, tree, dir); err != nil {
-		return judge.Denied("todd-error", "git could not check out "+tree+" ("+strings.TrimSpace(string(out))+")")
+	if err := vcs.ReadTree(root, tree, dir); err != nil {
+		return judge.Denied("todd-error", "git could not check out "+tree+" ("+err.Error()+")")
 	}
 	copyIgnored(vcs, l, root, dir)
 	// The map of HEAD is the project's, not the worktree's: built once.
@@ -202,19 +206,19 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 // worktree checks treeish out into a new git worktree of the repo at root:
 // the dir of root in it, and done, which removes it and its caches.
 func worktree(root, treeish string) (dir string, done func(), problem string) {
-	wt, _ := os.MkdirTemp("", "todd-base-") // none: git cannot add the worktree at ""
-	if out, err := git.AddWorktree(wt, treeish, root); err != nil {
-		_ = os.RemoveAll(wt)
-		return "", nil, "git could not check out the base (" + strings.TrimSpace(string(out)) + ")"
+	dir, remove, err := VCS.Worktree(root, treeish)
+	if err != nil {
+		return "", nil, "git could not check out the base (" + err.Error() + ")"
 	}
-	rel := git.Prefix(root) // the worktree add ran: git knows root
-	dir = filepath.Join(wt, strings.TrimSpace(string(rel)))
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
-		git.RemoveWorktree(root, wt)
-		_ = os.RemoveAll(wt)
+		remove()
 	}, ""
 }
+
+// VCS is the port for the functions that do not get it as a parameter yet
+// (#1670); interim, gone with the ticket.
+var VCS vcs.VCS = git.Adapter{}
 
 // headMap gives root a map of HEAD when it has none (#286): a checkpoint's
 // dirty tree never builds one, and without it every test runs. It is built

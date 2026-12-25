@@ -30,7 +30,7 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		}
 		return judge.Allow("other")
 	}
-	if toddignoreHides(root, file) {
+	if toddignore.Hides(vcs, root, file) {
 		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore")
 	}
 	if cycle.CodeUnchangedBy(l, root, file, content) {
