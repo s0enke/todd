@@ -686,6 +686,10 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 	if problem != "" {
 		return nil, nil, nil, problem
 	}
+	if r, ok := mutator.(running); ok { // its reruns alone stop where the helper's run does (#1903)
+		r.limit = por.Limit
+		mutator = r
+	}
 	h := po.PassOneFor(por)
 	start := time.Now()
 	b, problem = Report(vcs, l, h, c, root, pkg, files, funcs)
