@@ -87,3 +87,41 @@ func TestUnitsCommandsKeepTheProjectsVariables(t *testing.T) {
 		})
 	}
 }
+
+// No variable with the scripts' prefix reaches a test started through a
+// units command (#1654). The fake go prints the name of each one it gets.
+// The script starts without any, as a guard that sets them itself may run
+// this test.
+func TestUnitsCommandsExportNoVariableOfTheirPrefix(t *testing.T) {
+	t.Parallel()
+	limit := func([]lang.Unit) time.Duration { return time.Minute }
+	units := []lang.Unit{{Package: "example.com/p", Test: "TestA"}}
+	for name, argv := range map[string][]string{
+		"units":         Go{}.UnitsCommand(limit, units),
+		"first failure": Go{}.FirstFailureCommand(limit, units),
+		"first pass":    Go{}.FirstPassCommand(limit, units, nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			bin := t.TempDir()
+			for tool, src := range map[string]string{
+				"go": "#!/bin/sh\n[ \"$1\" = list ] && { echo example.com/root; exit 0; }\n" +
+					"awk 'BEGIN { for (k in ENVIRON) if (k ~ /^todd_/) print k }'\n",
+				"nproc": "#!/bin/sh\necho 4\n",
+			} {
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte(src), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "todd_") })
+			cmd := exec.Command(argv[0], argv[1:]...)
+			cmd.Env = append(env, "PATH="+bin+":"+os.Getenv("PATH"))
+
+			out, err := cmd.Output()
+
+			if err != nil || string(out) != "" {
+				t.Errorf("got %q, %v; want no todd_ variable in the tests' environment", out, err)
+			}
+		})
+	}
+}
