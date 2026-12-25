@@ -13,10 +13,10 @@ import (
 func TestPrefixIsRootsPathInTheRepo(t *testing.T) {
 	top := fixture.Committed(t, map[string]string{"sub/dir/a.txt": "a\n"})
 
-	if got := string(Prefix(filepath.Join(top, "sub", "dir"))); got != "sub/dir/\n" {
+	if got := string(prefix(filepath.Join(top, "sub", "dir"))); got != "sub/dir/\n" {
 		t.Errorf("in sub/dir: got %q, want %q", got, "sub/dir/\n")
 	}
-	if got := strings.TrimSpace(string(Prefix(top))); got != "" {
+	if got := strings.TrimSpace(string(prefix(top))); got != "" {
 		t.Errorf("at the top: got %q, want none", got)
 	}
 }

@@ -36,6 +36,30 @@ linters:
           deny:
             - pkg: github.com/s0enke/todd/internal/lang/
               desc: only cmd/todd wires an adapter
+        # The VCS port (GLOSSARY.md: VCS port, Git adapter, Configurator; #1659,
+        # Q138): in production code only the Configurator imports the Git adapter;
+        # test files are exempt.
+        vcs:
+          files:
+            - $all
+            - "!**/cmd/todd/configurator.go"
+            - "!**/internal/git/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/git$
+              desc: in production code only the Configurator imports the Git adapter (test files are exempt); the core asks the VCS port (internal/vcs)
+        # Only the adapters, the runner and test support (fixture) start a process.
+        process:
+          files:
+            - $all
+            - "!**/internal/git/**"
+            - "!**/internal/lang/*/**"
+            - "!**/internal/runner/**"
+            - "!**/internal/fixture/**"
+            - "!$test"
+          deny:
+            - pkg: os/exec
+              desc: only an adapter, the runner or test support starts a process
 issues:
   new-from-merge-base: origin/main
 formatters:

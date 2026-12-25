@@ -49,7 +49,7 @@ func TestWithBaseCallsAtOnceKeepEachOnesAlternates(t *testing.T) {
 		_ = b.s.WithBase(b.before, func(base string) {
 			close(bIn)
 			<-aDone
-			bSaw = Out(b.s.Root, "rev-parse", base+"^{tree}")
+			bSaw = output(b.s.Root, "rev-parse", base+"^{tree}")
 		})
 	}()
 	// Without one call after the other, b's f is in while a's runs.

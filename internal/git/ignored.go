@@ -1,15 +1,15 @@
 // Package git is the Git adapter (#1659): this is the only production code
-// that starts git. Each function asks git one question about the project at
-// root and gives its answer; Out, which runs any args, is an interim export
-// (#1671).
+// that asks git about the project's repository. It exports its two adapter
+// types, Adapter and Store, and no function: the core asks through the VCS
+// port (#1671).
 package git
 
 import "strings"
 
-// IgnoredBy are the files under root that the exclude file excludeFrom
+// ignoredBy are the files under root that the exclude file excludeFrom
 // matches, as git ls-files matches them (.gitignore syntax), tracked and
 // untracked, by slash path relative to root. Without git: none.
-func IgnoredBy(root, excludeFrom string) map[string]bool {
+func ignoredBy(root, excludeFrom string) map[string]bool {
 	out, _ := command(root, "ls-files", "-z", "-c", "-o", "-i", "--exclude-from="+excludeFrom).Output() // none or no git: no output
 	set := map[string]bool{}
 	for _, p := range strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }) {

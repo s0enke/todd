@@ -29,7 +29,7 @@ func TestExcludesMatchesTheExcludeFile(t *testing.T) {
 		{"gen/keep.toy", false}, // re-included by the negation
 		{"calc.toy", false},     // matched by no pattern
 	} {
-		if got := Excludes(ex, c.file); got != c.want {
+		if got := excludes(ex, c.file); got != c.want {
 			t.Errorf("Excludes(%q) = %v, want %v", c.file, got, c.want)
 		}
 	}
@@ -40,7 +40,7 @@ func TestExcludesWithoutATempDirExcludesNothing(t *testing.T) {
 	ex := excludesFile(t, "newpkg/\n")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
 
-	if Excludes(ex, "newpkg/a.toy") {
+	if excludes(ex, "newpkg/a.toy") {
 		t.Error("with no temp dir: got excluded, want not excluded")
 	}
 }
@@ -51,7 +51,7 @@ func TestExcludesCleansUp(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 
-	Excludes(ex, "newpkg/a.toy")
+	excludes(ex, "newpkg/a.toy")
 
 	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
 		t.Errorf("Excludes left %d temp entries behind", len(entries))

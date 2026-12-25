@@ -152,11 +152,11 @@ An interface that the core owns for one thing it asks of the outside: a language
 _Avoid_: the Port (that word is the kind, not this one port)
 
 **VCS port**:
-`internal/vcs`: what the core asks of the version control system, as two interfaces. `vcs.VCS` has one method per question; its first question: which paths a pattern text lists (`IgnoredBy`). One of its methods is a command: `ReadTree` writes a tree's files into an empty dir and leaves the repository as it is (#978). `vcs.Store` is the Bracket's store: it snapshots the tree before a Bash call, compares the tree after it, puts the call's code changes back and redoes them (#1667). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
+`internal/vcs`: what the core asks of the version control system, as two interfaces. `vcs.VCS` has one method per question: about commits (`Head`, `UpstreamBase`, `Knows`), the content at a revision (`Blobs`, `File`), what changed (`Changed`, `ChangedInRepo`, `ChangedIn`, `Differs`, `OffHead`, `Delivered`), the project's files (`Files`) and what is ignored (`Ignored`, `IgnoredBy`, `Excludes`). One of its methods is a command: `ReadTree` writes a tree's files into an empty dir and leaves the repository as it is (#978). `vcs.Store` is the Bracket's store: it snapshots the tree before a Bash call, compares the tree after it, puts the call's code changes back and redoes them (#1667). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
 _Avoid_: git wrapper, git helpers (those are the Git adapter's insides)
 
 **Git adapter**:
-`internal/git`: the VCS port answered by git. `git.Adapter` answers `vcs.VCS`, `git.Store` answers `vcs.Store`; they are the only places that run git for the port. Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
+`internal/git`: the VCS port answered by git. `git.Adapter` answers `vcs.VCS`, `git.Store` answers `vcs.Store`; the package exports these two types and no function. In production code only the Configurator imports it; test files are exempt (lint rule `vcs`, Q138). Its rows of the port's contract run against real git; the in-memory adapter (`vcstest.Memory`) answers the same rows for unit tests, which then start no process.
 _Avoid_: git client, VCS adapter (the port can get other adapters)
 
 **Test run port**:

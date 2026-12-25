@@ -13,7 +13,7 @@ func TestShowReadsTheFileAtRevFromRoot(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"sub/a.txt": "a\n"})
 	fixture.WriteFile(t, filepath.Join(root, "sub", "a.txt"), "a2\n")
 
-	got, err := Show("HEAD", "a.txt", filepath.Join(root, "sub"))
+	got, err := show("HEAD", "a.txt", filepath.Join(root, "sub"))
 
 	if err != nil || string(got) != "a\n" {
 		t.Errorf("got %q, %v; want %q, no error", got, err, "a\n")
@@ -24,7 +24,7 @@ func TestShowReadsTheFileAtRevFromRoot(t *testing.T) {
 func TestShowOfAFileRevLacksFails(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
 
-	if got, err := Show("HEAD", "b.txt", root); err == nil {
+	if got, err := show("HEAD", "b.txt", root); err == nil {
 		t.Errorf("got %q and no error, want an error", got)
 	}
 }

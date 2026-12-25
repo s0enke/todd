@@ -14,7 +14,7 @@ type Adapter struct{}
 // Head is the commit of the HEAD of the repo that holds root; "" without a
 // commit or a repo.
 func (Adapter) Head(root string) string {
-	return Out(root, "rev-parse", "-q", "--verify", "HEAD")
+	return output(root, "rev-parse", "-q", "--verify", "HEAD")
 }
 
 // Blobs are the blobs at rev of names, relative to root (path -> content),
@@ -43,12 +43,12 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 	return at
 }
 
-// File is name, relative to root, as Show gives it at rev. When Show fails,
+// File is name, relative to root, as show gives it at rev. When show fails,
 // git ls-tree says whether rev lacks the file: it then succeeds and lists
 // nothing, and the error is fs.ErrNotExist. A dir at rev is listed, so its
 // error is another one.
 func (Adapter) File(root, rev, name string) ([]byte, error) {
-	content, err := Show(rev, name, root)
+	content, err := show(rev, name, root)
 	if err != nil {
 		if listed, lsErr := command(root, "ls-tree", "-z", rev, "--", "./"+filepath.ToSlash(name)).Output(); lsErr == nil && len(listed) == 0 {
 			return nil, os.ErrNotExist
@@ -75,7 +75,7 @@ func (Adapter) ChangedInRepo(root, rev string) ([]string, bool) {
 // UpstreamBase is the merge base of the HEAD of the repo that holds root
 // with its upstream; "" without a repo, an upstream or a merge base.
 func (Adapter) UpstreamBase(root string) string {
-	return Out(root, "merge-base", "HEAD", "@{upstream}")
+	return output(root, "merge-base", "HEAD", "@{upstream}")
 }
 
 // Delivered are the files, named from root, that git changed between the
@@ -84,7 +84,7 @@ func (Adapter) UpstreamBase(root string) string {
 // None without a repo or either commit. Git runs once for the diff and
 // once to hash the files on disk.
 func (Adapter) Delivered(root, from, to string) []string {
-	raw := strings.FieldsFunc(Out(root, "diff", "--raw", "--no-abbrev", "--no-renames", "--relative", "-z", from, to), func(c rune) bool { return c == 0 })
+	raw := strings.FieldsFunc(output(root, "diff", "--raw", "--no-abbrev", "--no-renames", "--relative", "-z", from, to), func(c rune) bool { return c == 0 })
 	blob := map[string]string{} // the new base's blob of a path; none when it is gone there
 	var names, on []string
 	for i := 0; i < len(raw); i += 2 {
@@ -98,7 +98,7 @@ func (Adapter) Delivered(root, from, to string) []string {
 		}
 	}
 	disk := map[string]string{}
-	for i, id := range strings.Fields(Out(root, append([]string{"hash-object", "--"}, on...)...)) {
+	for i, id := range strings.Fields(output(root, append([]string{"hash-object", "--"}, on...)...)) {
 		disk[on[i]] = id
 	}
 	var files []string
@@ -114,7 +114,7 @@ func (Adapter) Delivered(root, from, to string) []string {
 // relative to root, from git ls-files -z; false outside a repo, where git
 // fails.
 func (Adapter) Files(root string) ([]string, bool) {
-	out, err := Files(root)
+	out, err := lsFiles(root)
 	if err != nil {
 		return nil, false
 	}
@@ -122,7 +122,7 @@ func (Adapter) Files(root string) ([]string, bool) {
 }
 
 // IgnoredBy are the files under root that patterns, in .gitignore syntax,
-// match, as IgnoredBy matches an exclude file: the adapter writes patterns
+// match, as ignoredBy matches an exclude file: the adapter writes patterns
 // to a temp file for git to read (#1085). No temp file: none.
 func (Adapter) IgnoredBy(root, patterns string) map[string]bool {
 	f, err := os.CreateTemp("", "todd-patterns-")
@@ -133,5 +133,5 @@ func (Adapter) IgnoredBy(root, patterns string) map[string]bool {
 	_, _ = f.WriteString(patterns)
 	_ = f.Close()
 	name, _ := filepath.Abs(f.Name()) // the temp file exists: its path resolves
-	return IgnoredBy(root, name)
+	return ignoredBy(root, name)
 }
