@@ -6,19 +6,16 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// VCS is the port until each caller passes its own (interim, #1669).
-var VCS vcs.VCS = git.Adapter{}
-
 // Base is the tree the cycle's changes are found against (#558): a git
 // tree-ish (Rev) or the last green's record.
 type Base interface {
-	// File is File, with v to ask for it (#1669).
+	// File is file, relative to root, as it is at the base, which may ask v
+	// for it (#1669); an error if the base has no such file.
 	File(v vcs.VCS, root, file string) ([]byte, error)
 	// ChangedBy are the files under root that differ from the base or are
 	// new and not ignored, slash-separated and relative to root; v says

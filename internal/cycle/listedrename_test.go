@@ -1,24 +1,24 @@
 package cycle
 
 import (
-	"os/exec"
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
-// Listed names both paths of a staged rename (roborev 489): git's rename
+// Listed names both paths of a tracked rename (roborev 489): git's rename
 // detection would name only the new one, and the old file's deletion would
 // go unseen (#1222).
 func TestRevListedRename(t *testing.T) {
-	dir := fixture.Committed(t, map[string]string{"a_test.toy": "test_a() {\n\ttrue\n}\n"})
-	if out, err := exec.Command("git", "-C", dir, "mv", "a_test.toy", "c_test.toy").CombinedOutput(); err != nil {
-		t.Fatal(string(out))
-	}
+	dir := t.TempDir()
+	test := "test_a() {\n\ttrue\n}\n"
+	git, revs := vcstest.State{
+		Tracked: []string{"c_test.toy"}, Content: map[string]string{"c_test.toy": test},
+		Earlier: map[string]string{"a_test.toy": test},
+	}.Memory(t, dir)
 
-	names, ok := Rev("HEAD").Listed(git.Adapter{}, dir)
+	names, ok := Rev(revs.Earlier).Listed(git, dir)
 	slices.Sort(names)
 
 	if !ok || !slices.Equal(names, []string{"a_test.toy", "c_test.toy"}) {

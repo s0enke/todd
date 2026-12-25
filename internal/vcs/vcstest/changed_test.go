@@ -70,6 +70,14 @@ func TestChangedCheckTellsAWrongAnswer(t *testing.T) {
 	if err := (ChangedRow{Rev: NoRev, Fails: true}).Check(failed, "/repo", revs); err != nil {
 		t.Errorf("Check of a right failure: %v", err)
 	}
+	for name, v := range map[string]changedAt{
+		"Changed":       {ok: true, askedOf: "/repo"},
+		"ChangedInRepo": {inRepoOK: true, askedOf: "/repo"},
+	} {
+		if err := (ChangedRow{Rev: NoRev, Fails: true}).Check(v, "/repo", revs); err == nil {
+			t.Errorf("Check of a failure that %s takes for a success: no error", name)
+		}
+	}
 	none := changedAt{ok: true, inRepoOK: true, askedOf: "/repo", askedRev: ""}
 	if err := (ChangedRow{Rev: HeadRev}).Check(none, "/repo", Revs{}); err == nil {
 		t.Error("Check with no id of the row's rev: no error")
