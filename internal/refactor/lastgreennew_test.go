@@ -17,9 +17,16 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 )
 
-// newFileEdit is toy whose test file edit fails on an empty old file, as
-// Go's does on a missing source.
+// newFileEdit is toy whose test file edit and diff fail on an empty old
+// file, so todd names every test of the package as edited.
 type newFileEdit struct{ toy.Toy }
+
+func (k newFileEdit) TestFileDiff(old, new []byte) (lang.TestFileDiff, error) {
+	if len(old) == 0 {
+		return lang.TestFileDiff{}, errors.New("no package clause")
+	}
+	return k.Toy.TestFileDiff(old, new)
+}
 
 func (k newFileEdit) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	if len(old) == 0 {

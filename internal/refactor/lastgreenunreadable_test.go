@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
 )
 
@@ -52,10 +53,10 @@ func TestLastGreenUnreadableTestFileIsNotDeleted(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 30 ]", "= 99 ]", 1))
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{s: mutation.NewSelection(emptyEditErrs{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
 	}
 
-	got := lastGreenRunBy(git.Adapter{}, emptyEditErrs{}, c, root, "a_test.toy", a, none)
+	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want todd-error naming round.toy", got)

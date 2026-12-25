@@ -17,15 +17,15 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 )
 
-// changedEditErrs is toy whose test file edit fails on any change, so
+// changedEditErrs is toy whose test file diff fails on any change, so
 // todd names every test of the package as edited.
 type changedEditErrs struct{ toy.Toy }
 
-func (k changedEditErrs) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
+func (k changedEditErrs) TestFileDiff(old, new []byte) (lang.TestFileDiff, error) {
 	if !bytes.Equal(old, new) {
-		return lang.TestFileEdit{}, errors.New("unreadable")
+		return lang.TestFileDiff{}, errors.New("unreadable")
 	}
-	return k.Toy.TestFileEdit(old, new)
+	return k.Toy.TestFileDiff(old, new)
 }
 
 // The way back to green judges no other file when no other test file of

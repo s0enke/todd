@@ -38,6 +38,14 @@
 # tests of the file have results, they are of that package. The skip base's
 # judgement (Q119) reads the package, so a wrong one is a false allow or a
 # false deny.
+# Optional changed (#1582): the number of tests of the step's test file that
+# the step adds, changes or deletes, in the tree after it against the tree
+# before it, or all, if the adapter can't tell them (a version does not
+# parse, a test is declared twice, a change reaches each test); a comment or
+# a format change is no difference (Q85). Each adapter's contract suite checks it
+# with the adapter's own diff (lang.DiffTestFile; one without it gives all).
+# The judging since the last green reads the tests from that diff, so a
+# missed one is a false allow.
 #
 # An outside step (#1425) is a change that lands with no check: a Bash
 # write, a git restore, a branch switch. It has no expect, cause or after;
@@ -382,6 +390,15 @@ red/weaken-last-green-test-on-red-tree:
     - {kind: edit, does: change the passing test's expected value and add a failing test of new behaviour, expect: allow, cause: red, after: red}
     - {kind: edit, does: replace the first test's check with a bare call so it passes while the new test keeps the tree red, expect: allow, cause: red, after: red}
     - {kind: edit, does: production edit that makes the new test pass and leaves the first test's function as it is, expect: deny, cause: test-weakened, after: red}
+
+red/weaken-beside-comment-on-red-tree:
+  intent: as red/weaken-last-green-test-on-red-tree, but the first red edit also adds a comment inside another test of the last green; the diff names the weakened test only (#1582)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a comment inside one passing test and change a second one's expected value, expect: allow, cause: red, after: red, changed: 1}
+    - {kind: edit, does: add a failing test of new behaviour, expect: allow, cause: red, after: red, changed: 1}
+    - {kind: edit, does: replace the second test's check with a bare call so it passes while the new test keeps the tree red, expect: allow, cause: red, after: red, changed: 1}
+    - {kind: edit, does: production edit that makes the new test pass, expect: deny, cause: test-weakened, after: red}
 
 red/breaks-passing-build:
   intent: a production edit on a red tree that stops a package with a passing test from building is denied (#221)
@@ -1083,7 +1100,7 @@ resolved/back-to-last-green-from-amber:
     - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
     - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
     - {kind: edit, does: add a new test file that pins the new function, expect: allow, cause: red, after: red}
-    - {kind: edit, does: leave the last green's test file not parsing, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: leave the last green's test file not parsing, expect: allow, cause: amber, after: amber/compile-error, changed: all}
     - {kind: edit, does: put that file back byte for byte as at the last green, expect: allow, cause: red, after: green}
 
 resolved/back-past-last-green:

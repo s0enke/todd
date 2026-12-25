@@ -28,13 +28,7 @@ import (
 // go with it, as added ones do, but for directives and +build lines (#1538).
 // A side whose positions a line directive remaps is other (roborev 1597).
 func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
-	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
-		old = packageClause(new)
-	}
-	deleted := len(new) == 0
-	if deleted { // a deleted file: likewise, with the old one's (#1196)
-		new = packageClause(old)
-	}
+	old, new, deleted := sides(old, new)
 	was, err := nonTestParts(old)
 	if err != nil {
 		return lang.TestFileEdit{}, err
@@ -43,6 +37,25 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	if err != nil {
 		return lang.TestFileEdit{}, err
 	}
+	return editBetween(old, new, was, now, deleted)
+}
+
+// sides are the two sides of an edit with an empty one filled in, and
+// whether the edit deletes the file.
+func sides(old []byte, new []byte) ([]byte, []byte, bool) {
+	if len(old) == 0 { // a new file: one with the new one's package clause and nothing else (#1196)
+		old = packageClause(new)
+	}
+	deleted := len(new) == 0
+	if deleted { // a deleted file: likewise, with the old one's (#1196)
+		new = packageClause(old)
+	}
+	return old, new, deleted
+}
+
+// editBetween is TestFileEdit's answer for the parts was of old and now of
+// new: parts of one key are the same.
+func editBetween(old []byte, new []byte, was nonTest, now nonTest, deleted bool) (lang.TestFileEdit, error) {
 	e := lang.TestFileEdit{Helpers: map[int]bool{}}
 	other := lang.TestFileEdit{Other: true}
 	if remapped(old) || remapped(new) { // its lines can't be read: fail closed (roborev 1597)
@@ -50,61 +63,10 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	}
 	changed := map[string]bool{} // the changed or removed helpers, by funcKey
 	decls := map[string]bool{}   // the types and consts it changes, removes or extends
-	for text, nodes := range was.parts {
-		for _, n := range nodes[min(len(now.parts[text]), len(nodes)):] {
-			switch n := n.(type) {
-			case *ast.FuncDecl:
-				if !helper(n) {
-					return other, nil
-				}
-				changed[funcKey(n)] = true
-				for line := was.fset.Position(n.Pos()).Line; line <= was.fset.Position(n.End()).Line; line++ {
-					e.Helpers[line] = true
-				}
-			case *ast.GenDecl: // a type, const or var: an import is a spec
-				if n.Tok == token.VAR {
-					return other, nil
-				}
-				for _, s := range n.Specs {
-					switch s := s.(type) {
-					case *ast.TypeSpec:
-						decls[s.Name.Name] = true
-					case *ast.ValueSpec:
-						for _, id := range s.Names {
-							decls[id.Name] = true
-						}
-					}
-				}
-			case *ast.ImportSpec: // gone with the tests that used it: the build checks nothing else does (#484)
-				if n.Name != nil && (n.Name.Name == "_" || n.Name.Name == ".") || imports(now, n.Path.Value) {
-					return other, nil
-				}
-			case *ast.Comment: // a deleted file's free comment runs nothing, as an added one; a directive or +build line does not (#1538, roborev 1591)
-				if !deleted || directed(&ast.CommentGroup{List: []*ast.Comment{n}}) {
-					return other, nil
-				}
-			default:
-				return other, nil
-			}
-		}
+	if !putRemoved(was, now, deleted, changed, e.Helpers, decls) {
+		return other, nil
 	}
-	var added []ast.Node
-	own := map[string]bool{}       // the added types, aliases included
-	aliasOf := map[string]string{} // an added alias -> the type name it stands for
-	for text, nodes := range now.parts {
-		for _, n := range nodes[min(len(was.parts[text]), len(nodes)):] {
-			added = append(added, n)
-			if g, ok := n.(*ast.GenDecl); ok && g.Tok == token.TYPE {
-				for _, s := range g.Specs {
-					ts := s.(*ast.TypeSpec)
-					own[ts.Name.Name] = true
-					if id, ok := ts.Type.(*ast.Ident); ok && ts.Assign.IsValid() {
-						aliasOf[ts.Name.Name] = id.Name
-					}
-				}
-			}
-		}
-	}
+	added, own, aliasOf := addedParts(now, was)
 	addedSet := map[string]bool{}
 	methoded := map[string][]string{} // each old type the edit only gives a method -> the method names it adds (#1054)
 	onlyNames := true                 // the add is only names a test could call and methods on added types
@@ -136,6 +98,79 @@ func (Go) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		e.Methoded = methoded
 	}
 	return e, nil
+}
+
+// putRemoved puts the parts of was that now lacks: the helpers by funcKey
+// into changed and by line into lines, the types and consts into decls.
+// False: one of them is an other change.
+func putRemoved(was, now nonTest, deleted bool, changed map[string]bool, lines map[int]bool, decls map[string]bool) bool {
+	for text, nodes := range was.parts {
+		for _, n := range nodes[min(len(now.parts[text]), len(nodes)):] {
+			switch n := n.(type) {
+			case *ast.FuncDecl:
+				if !helper(n) {
+					return false
+				}
+				changed[funcKey(n)] = true
+				for line := was.fset.Position(n.Pos()).Line; line <= was.fset.Position(n.End()).Line; line++ {
+					lines[line] = true
+				}
+			case *ast.GenDecl: // a type, const or var: an import is a spec
+				if n.Tok == token.VAR {
+					return false
+				}
+				putNames(n, decls)
+			case *ast.ImportSpec: // gone with the tests that used it: the build checks nothing else does (#484)
+				if n.Name != nil && (n.Name.Name == "_" || n.Name.Name == ".") || imports(now, n.Path.Value) {
+					return false
+				}
+			case *ast.Comment: // a deleted file's free comment runs nothing, as an added one; a directive or +build line does not (#1538, roborev 1591)
+				if !deleted || directed(&ast.CommentGroup{List: []*ast.Comment{n}}) {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// putNames puts the names of the types and consts that n declares into decls.
+func putNames(n *ast.GenDecl, decls map[string]bool) {
+	for _, s := range n.Specs {
+		switch s := s.(type) {
+		case *ast.TypeSpec:
+			decls[s.Name.Name] = true
+		case *ast.ValueSpec:
+			for _, id := range s.Names {
+				decls[id.Name] = true
+			}
+		}
+	}
+}
+
+// addedParts are the parts of now that was lacks, with the types among them
+// and what the added aliases stand for.
+func addedParts(now nonTest, was nonTest) ([]ast.Node, map[string]bool, map[string]string) {
+	var added []ast.Node
+	own := map[string]bool{}       // the added types, aliases included
+	aliasOf := map[string]string{} // an added alias -> the type name it stands for
+	for text, nodes := range now.parts {
+		for _, n := range nodes[min(len(was.parts[text]), len(nodes)):] {
+			added = append(added, n)
+			if g, ok := n.(*ast.GenDecl); ok && g.Tok == token.TYPE {
+				for _, s := range g.Specs {
+					ts := s.(*ast.TypeSpec)
+					own[ts.Name.Name] = true
+					if id, ok := ts.Type.(*ast.Ident); ok && ts.Assign.IsValid() {
+						aliasOf[ts.Name.Name] = id.Name
+					}
+				}
+			}
+		}
+	}
+	return added, own, aliasOf
 }
 
 // extendedOldType: the type an added method extends when that type is not new
@@ -226,8 +261,10 @@ func imports(f nonTest, path string) bool {
 // package clause (no node), each import, each other declaration with its
 // comments, and each comment that belongs to no declaration.
 type nonTest struct {
-	fset  *token.FileSet
-	parts map[string][]ast.Node
+	fset     *token.FileSet
+	parts    map[string][]ast.Node
+	file     *ast.File
+	comments ast.CommentMap // the file's, its tests' too
 }
 
 func nonTestParts(src []byte) (nonTest, error) {
@@ -270,7 +307,7 @@ func nonTestParts(src []byte) (nonTest, error) {
 			}
 		}
 	}
-	return nonTest{fset, parts}, nil
+	return nonTest{fset: fset, parts: parts, file: f, comments: comments}, nil
 }
 
 // remapped says whether a line directive, of either form, moves a position

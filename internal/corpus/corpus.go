@@ -42,6 +42,9 @@ type Step struct {
 	// Package is the dir of the package of the step's test file, relative
 	// to the root, in the tree after the step (#1917). Empty: none to check.
 	Package string
+	// Changed is the number of tests of the step's test file that the step
+	// adds, changes or deletes, or all (#1582). Empty: none to check.
+	Changed Changed
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
 	// CheckpointCauses. Empty: the checkpoint gives Cause.
@@ -79,6 +82,23 @@ func (l *Layout) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: layout: %q, want moved or kept", n.Line, n.Value)
 	}
 	*l = Layout(n.Value)
+	return nil
+}
+
+// Changed is a step's fact about the tests of its file, from the adapter's
+// diff of the file before and after it (#1582, Q85): how many it adds,
+// changes or deletes; all, each test of the package, as for a version that
+// does not parse. Empty: none to check.
+type Changed string
+
+// UnmarshalYAML takes a number or all only: a typo is an error, never a
+// check that checks nothing.
+func (c *Changed) UnmarshalYAML(n *yaml.Node) error {
+	var count uint
+	if n.Value != "all" && n.Decode(&count) != nil {
+		return fmt.Errorf("line %d: changed: %q, want a number or all", n.Line, n.Value)
+	}
+	*c = Changed(n.Value)
 	return nil
 }
 

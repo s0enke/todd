@@ -62,7 +62,7 @@ func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	confirm := func(sources map[string]string, lost []lang.Mutant, keep func(lang.Unit) bool) ([]lang.Mutant, string) {
 		return confirmedAtLastGreen(vcs, l, c, root, sources, lost, keep)
 	}
-	pkg, tests := testedit.EditedTestsIn(cov, file, l, old, content, testFilesAt(vcs, l, root, since))
+	pkg, tests := testedit.EditedTestsSince(cov, file, l, old, content, testFilesAt(vcs, l, root, since))
 	v := lostSinceOf(vcs, l, mutator, c, root, map[string]string{file: content}, pkg, tests, cov, was, confirm)
 	return otherTestsSince(vcs, l, mutator, c, root, file, content, since, cov, was, v, confirm)
 }
@@ -96,7 +96,7 @@ type editedTests struct {
 func editsSince(vcs vcs.VCS, l lang.Language, root, file string, old []byte, content string, since cycle.Base, cov lang.CoverageMap) []editedTests {
 	var edits []editedTests
 	if l.Classify(file) == lang.Test {
-		pkg, tests := testedit.EditedTestsIn(cov, file, l, old, content, testFilesAt(vcs, l, root, since))
+		pkg, tests := testedit.EditedTestsSince(cov, file, l, old, content, testFilesAt(vcs, l, root, since))
 		edits = append(edits, editedTests{pkg: pkg, tests: tests})
 	}
 	return append(edits, otherEditsSince(vcs, l, root, file, since, cov)...)
@@ -139,10 +139,9 @@ func otherEditsSince(vcs vcs.VCS, l lang.Language, root, file string, since cycl
 			continue
 		}
 		now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-		pkg, tests := testedit.EditedTestsIn(cov, f, l, old, string(now), testFilesAt(vcs, l, root, since))
-		if _, unread := testedit.Changes(l, old, now); os.IsNotExist(err) && unread != nil { // deleted, an edit the language can't read: exactly its tests, not all of pkg's (gap #1196)
-			named, _ := l.Tests(old)
-			tests = append([]string{}, slices.Collect(maps.Keys(named))...)
+		pkg, tests := testedit.EditedTestsSince(cov, f, l, old, string(now), testFilesAt(vcs, l, root, since))
+		if err != nil && !os.IsNotExist(err) { // there, but unreadable: all of pkg's tests; a deleted file is an empty version
+			tests = nil
 		}
 		edits = append(edits, editedTests{pkg: pkg, tests: tests})
 	}
