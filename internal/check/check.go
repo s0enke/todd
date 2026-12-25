@@ -173,7 +173,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 		}
 		// ponytail: the copy is ours; a failed write leaves the base's
 		// version of f for the next file's check.
-		_ = runner.WriteContent(filepath.Join(base, f), tests[f])
+		_ = runner.SetFile(base, f, tests[f]) // through no link of the base (#1963)
 	}
 	return verdict
 }

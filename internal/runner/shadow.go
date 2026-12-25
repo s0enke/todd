@@ -138,6 +138,11 @@ func SetFiles(dir string, files map[string]string, perm fs.FileMode) error {
 	return first
 }
 
+// SetFile is SetFiles of the one file, with the mode 0644 for a new one.
+func SetFile(dir, file, content string) error {
+	return SetFiles(dir, map[string]string{file: content}, 0o644)
+}
+
 // UnderLinkError is SetFiles' error for File, which lies under Link, a link
 // in the copy.
 type UnderLinkError struct {
