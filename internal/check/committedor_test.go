@@ -23,3 +23,15 @@ func TestCommittedOrKeepsWhatTheCheckSaid(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
+
+// A file HEAD lacks has no content there: an empty one is not HEAD's, so
+// the deny stays (roborev 4024).
+func TestCommittedOrKeepsTheDenyOfAnEmptyNewFile(t *testing.T) {
+	root := t.TempDir()
+	port, _ := vcstest.State{Tracked: []string{"calc.toy"}}.Memory(t, root)
+	v := judge.Denied("test-passes", "x")
+
+	if got := committedOr(port, toy.Toy{}, v, root, "new_test.toy", ""); got != v {
+		t.Errorf("got %+v, want %+v", got, v)
+	}
+}
