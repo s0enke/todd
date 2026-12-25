@@ -25,11 +25,6 @@ var _ vcs.Store = git.Store{} // the Git adapter's store implements the port's S
 // adapter's, for the work tree at root, with its own data in dir.
 func bracketStore(root, dir string) vcs.Store { return git.Store{Root: root, Dir: dir} }
 
-// ignoredPaths are what the Git adapter names as the untracked paths git
-// ignores under root, for the PHP adapter's no-code paths: none outside a
-// repository.
-func ignoredPaths(root string) []string { return git.IgnoredPaths(root) }
-
 // languages builds each adapter for the project root it finds (#388).
 var languages = []struct {
 	manifest string
@@ -38,7 +33,7 @@ var languages = []struct {
 	{"go.mod", func(string) lang.Language { return golang.Go{} }},
 	{"toy.mod", func(string) lang.Language { return toy.Toy{} }},
 	{"composer.json", func(root string) lang.Language {
-		p := php.Ignoring(ignoredPaths(root))
+		p := php.Ignoring(vcsPort().Ignored(root))
 		p.Suites = os.Getenv("TODD_PHP_SUITES")
 		return p
 	}},

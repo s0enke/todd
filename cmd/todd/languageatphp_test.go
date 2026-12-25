@@ -2,7 +2,6 @@ package main
 
 import (
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -23,15 +22,5 @@ func TestLanguageAtPHPIgnoresWhatGitIgnores(t *testing.T) {
 		if got := l.Classify("vendor/a/B.php"); got != want {
 			t.Errorf("%s: Classify(vendor/a/B.php) = %v, want %v", dir, got, want)
 		}
-	}
-}
-
-// ignoredPaths are the Git adapter's ignored paths of root (#1665).
-func TestIgnoredPathsAreTheGitAdapters(t *testing.T) {
-	repo := fixture.Committed(t, map[string]string{".gitignore": "vendor/\n"})
-	fixture.WriteFile(t, filepath.Join(repo, "vendor", "a", "B.php"), "<?php\n")
-
-	if got := ignoredPaths(repo); !slices.Equal(got, []string{"vendor/"}) {
-		t.Errorf("got %q, want [vendor/]", got)
 	}
 }
