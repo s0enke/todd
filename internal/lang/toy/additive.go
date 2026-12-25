@@ -24,7 +24,9 @@ import (
 // reaches no old test, as Go's imports in a new file reach none (#1196).
 // One that leaves an old file is none either (#1957), as Go's import that
 // leaves with the tests that used it (#484). Toy has no build that proves
-// the line unused: the test run after the edit shows it.
+// the line unused. The test run after the edit shows a call that is now
+// missing. It does not show a kept test that read a variable of the sourced
+// file, or ran its redefinition of a function: a known limit of toy (#1957).
 func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	was, err1 := nonTestParts(old)
 	now, err2 := nonTestParts(new)
