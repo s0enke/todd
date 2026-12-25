@@ -3,6 +3,7 @@ package base
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -24,7 +25,7 @@ func TestGreenMapStaleOfATestingHelper(t *testing.T) {
 			g := greenMapOf(t, map[string]string{"fake/fake.toy": add}, map[string]string{"fake/fake.toy": mul}, ran)
 			g.l = toy.Toy{}.WithTestPackages(tc.marks)
 
-			if got := g.Stale(); got != tc.want {
+			if got := g.Stale(cycle.VCS); got != tc.want {
 				t.Errorf("Stale = %q, want %q", got, tc.want)
 			}
 		})

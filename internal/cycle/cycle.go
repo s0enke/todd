@@ -73,11 +73,11 @@ func NotIgnored(vcs vcs.VCS, root string, names []string) []string {
 
 // Heads are the versions at b in root of files (path -> content), and the
 // files b lacks, in path order (#361).
-func Heads(root string, b Base, files map[string]string) (map[string]string, []string) {
+func Heads(vcs vcs.VCS, root string, b Base, files map[string]string) (map[string]string, []string) {
 	heads := map[string]string{}
 	var added []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if head, err := b.FileBy(VCS, root, f); err == nil {
+		if head, err := b.FileBy(vcs, root, f); err == nil {
 			heads[f] = string(head)
 		} else {
 			added = append(added, f)
@@ -89,8 +89,8 @@ func Heads(root string, b Base, files map[string]string) (map[string]string, []s
 // ChangedLines are the lines of file that content changes against the file
 // at b (the hook's base, the last green, Q86), or nil for all lines when b
 // has no such file.
-func ChangedLines(root string, b Base, file string, content string) map[int]bool {
-	head, err := b.FileBy(VCS, root, file)
+func ChangedLines(vcs vcs.VCS, root string, b Base, file string, content string) map[int]bool {
+	head, err := b.FileBy(vcs, root, file)
 	if err != nil {
 		return nil
 	}
@@ -126,8 +126,8 @@ func Kept(old, new []byte) map[int]int {
 // CodeClean says the code files of root are base's, with no new code file
 // that is not ignored: other files (docs, notes, config) may differ (#294).
 // Without git or a base it is not clean.
-func CodeClean(l lang.Language, root, base string) bool {
-	names, ok := VCS.ChangedInRepo(root, base)
+func CodeClean(vcs vcs.VCS, l lang.Language, root, base string) bool {
+	names, ok := vcs.ChangedInRepo(root, base)
 	if !ok {
 		return false
 	}

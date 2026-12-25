@@ -47,7 +47,7 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
 		}
 	}
-	if cycle.CodeUnchangedSince(l, root, c.Base) {
+	if cycle.CodeUnchangedSince(vcs, l, root, c.Base) {
 		return judge.Allow("code-unchanged")
 	}
 	headMap(vcs, l, c, root) // HEAD's map of HEAD's own kinds

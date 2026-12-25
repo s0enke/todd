@@ -91,7 +91,7 @@ func overImplementedFixture(t *testing.T, dir, id string) (string, []fixtureStep
 // since HEAD, with file set to content.
 func survivorsByOnChangedLines(t *testing.T, l golang.Go, root, file, content string) int {
 	t.Helper()
-	scope := cycle.ScopeOfFiles(l, root, cycle.Rev("HEAD"), cycle.ChangedProduction(git.Adapter{}, l, root, cycle.Rev("HEAD"), file, content))
+	scope := cycle.ScopeOfFiles(cycle.VCS, l, root, cycle.Rev("HEAD"), cycle.ChangedProduction(git.Adapter{}, l, root, cycle.Rev("HEAD"), file, content))
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
 	s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{})
 	n := 0

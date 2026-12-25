@@ -91,7 +91,7 @@ func TestLastGreenFileLooksInTheRecordsCommits(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := Record{Files: map[string]string{"data.txt": hash(tc.green)}, Head: tc.head, Base: tc.base}
 
-			got, err := LastGreenFile(root, r, "data.txt")
+			got, err := LastGreenFile(cycle.VCS, root, r, "data.txt")
 
 			if string(got) != tc.want || !errors.Is(err, tc.err) {
 				t.Errorf("got %q, %v; want %q, %v", got, err, tc.want, tc.err)

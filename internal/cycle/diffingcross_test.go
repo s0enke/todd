@@ -21,8 +21,8 @@ func TestDiffingKeepsCrossTesting(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
 	files := map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"}
 
-	cross, _ := Diffing(crossDiffTool{}, root, Rev("HEAD"), files)
-	plain, _ := Diffing(diffTool{}, root, Rev("HEAD"), files)
+	cross, _ := Diffing(VCS, crossDiffTool{}, root, Rev("HEAD"), files)
+	plain, _ := Diffing(VCS, diffTool{}, root, Rev("HEAD"), files)
 
 	x, ok := cross.(lang.CrossTester)
 	if !ok || !x.MutationRuns("calc", "tests") || x.MutationRuns("calc", "other") {

@@ -13,7 +13,7 @@ import (
 func TestUndiffedIsTheFilesOfTheCheck(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 	files := map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n", "calc/mul.go": "package calc\n"}
-	_, extended := Diffing(diffTool{}, root, Rev("HEAD"), files)
+	_, extended := Diffing(VCS, diffTool{}, root, Rev("HEAD"), files)
 	if len(extended) != 4 {
 		t.Fatalf("Diffing gave %v, want the two files, a base version and the list", extended)
 	}

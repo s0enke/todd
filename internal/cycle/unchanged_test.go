@@ -69,7 +69,7 @@ func TestCodeUnchangedSince(t *testing.T) {
 				}
 			}
 
-			if got := CodeUnchangedSince(toyShaped{}, root, "HEAD"); got != c.unchanged {
+			if got := CodeUnchangedSince(VCS, toyShaped{}, root, "HEAD"); got != c.unchanged {
 				t.Errorf("got %v, want %v", got, c.unchanged)
 			}
 		})

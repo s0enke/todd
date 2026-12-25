@@ -13,7 +13,7 @@ import (
 func TestHeads(t *testing.T) {
 	dir := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
 
-	heads, added := Heads(dir, Rev("HEAD"), map[string]string{
+	heads, added := Heads(VCS, dir, Rev("HEAD"), map[string]string{
 		"calc/calc.go": "package calc\n\nvar x = 1\n",
 		"calc/mul.go":  "package calc\n",
 	})

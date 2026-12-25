@@ -61,7 +61,7 @@ func TestDiffMutationMutatesOnlyTheChangedLines(t *testing.T) {
 			root := fixture.Committed(t, codeception(diffProject))
 			edit := map[string]string{"src/Calc.php": strings.Replace(coverageCalc, tc.old, tc.new, 1)}
 
-			l, set := cycle.Diffing(php.PHP{}, root, cycle.Rev("HEAD"), edit)
+			l, set := cycle.Diffing(cycle.VCS, php.PHP{}, root, cycle.Rev("HEAD"), edit)
 
 			shadow := t.TempDir() // as todd's shadow copy: the project without .git, the edit set, vendor linked
 			for name, content := range codeception(diffProject) {

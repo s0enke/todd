@@ -15,6 +15,6 @@ import (
 // a line one of them deleted. Its tests add up over the removal's edits.
 func removalSoFar(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.State {
 	since := base.For(vcs, l, root, c) // the last green (Q86), else T0 (#560)
-	after.RanDeleted, after.Deletion = ranRemovedSince(l, c, root, since, cycle.ChangedProduction(vcs, l, root, since, file, content))
+	after.RanDeleted, after.Deletion = ranRemovedSince(vcs, l, c, root, since, cycle.ChangedProduction(vcs, l, root, since, file, content))
 	return after
 }

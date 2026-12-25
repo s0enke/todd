@@ -15,7 +15,7 @@ func TestChangedLinesNeedNoTempDir(t *testing.T) {
 	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 
-	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
+	changed := ChangedLines(VCS, dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
 
 	if !maps.Equal(changed, map[int]bool{2: true, 3: true}) {
 		t.Errorf("got %v; want lines 2 and 3 changed", changed)

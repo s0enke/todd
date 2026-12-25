@@ -52,7 +52,7 @@ func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// todd did not judge (amber), not only since the file on disk (#1186). A
 	// file not there: nothing in it was green, so its steps, judged one by
 	// one, leave the one on disk to compare.
-	old, err := since.FileBy(cycle.VCS, root, file)
+	old, err := since.FileBy(vcs, root, file)
 	if err != nil {
 		old, _ = os.ReadFile(filepath.Join(root, file))
 	}
@@ -113,7 +113,7 @@ func testFilesAt(vcs vcs.VCS, l lang.Language, root string, since cycle.Base) fu
 			if filepath.Dir(name) != dir || l.Classify(name) != lang.Test {
 				continue
 			}
-			src, err := since.FileBy(cycle.VCS, root, f)
+			src, err := since.FileBy(vcs, root, f)
 			if errors.Is(err, base.ErrNoContent) {
 				return nil, err
 			}
@@ -134,7 +134,7 @@ func otherEditsSince(vcs vcs.VCS, l lang.Language, root, file string, since cycl
 		if f == filepath.ToSlash(file) || l.Classify(f) != lang.Test {
 			continue
 		}
-		old, err := since.FileBy(cycle.VCS, root, f)
+		old, err := since.FileBy(vcs, root, f)
 		if err != nil { // new since: nothing in it was green; a test moved into it is judged through the file it left
 			continue
 		}
@@ -289,7 +289,7 @@ func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, s
 	var moved, from []lang.Mutant
 	for _, mu := range missed {
 		f := filepath.Clean(mu.File)
-		old, _ := since.FileBy(cycle.VCS, root, f)
+		old, _ := since.FileBy(vcs, root, f)
 		back, ok := move(mu, old, []byte(sources[f]))
 		if !ok {
 			return nil, "todd could not move the mutant " + mu.File + ":" + strconv.Itoa(mu.Line) + " " + mu.Mutator + " back to the last green, to confirm it there (#1028)"

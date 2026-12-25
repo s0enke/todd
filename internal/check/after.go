@@ -62,7 +62,7 @@ func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file str
 	since := base.For(vcs, l, root, c)
 	// Only the packages with changed lines are mutated (Q33, Q61), on those
 	// lines only in diff mode (Q76).
-	scope := cycle.ScopeOfFiles(l, root, since, files)
+	scope := cycle.ScopeOfFiles(vcs, l, root, since, files)
 	// The tests run with file set to content: a test edit's file is no
 	// production file (#1147).
 	tree := maps.Clone(files)
@@ -82,7 +82,7 @@ func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file str
 	}
 	// Where the adapter has a diff mode, it mutates only the changed lines,
 	// not the functions holding them (#361, ADR 0010).
-	dl, mutated := cycle.Diffing(l, root, since, files)
+	dl, mutated := cycle.Diffing(vcs, l, root, since, files)
 	mutated[file] = content
 	sel := mutation.NewSelection(dl, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content})
 	left, problem := mutation.SurvivorsBy(vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)

@@ -34,7 +34,7 @@ func TestDiffingRunsTheToolAgainstHead(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n", "calc/sub.go": "package calc\n"})
 	tool := diffTool{argv: []string{"sh", "-c", "git diff --name-only HEAD > seen; exit 3"}}
 
-	l, files := Diffing(tool, root, Rev("HEAD"), map[string]string{
+	l, files := Diffing(VCS, tool, root, Rev("HEAD"), map[string]string{
 		"calc/calc.go": "package calc\n\nvar x = 1\n",
 		"calc/mul.go":  "package calc\n",
 		"calc/div.go":  "package calc\n",
@@ -71,7 +71,7 @@ func TestDiffingLeavesOtherAdaptersAlone(t *testing.T) {
 	files := map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"}
 	var plain lang.Language
 
-	l, got := Diffing(plain, root, Rev("HEAD"), files)
+	l, got := Diffing(VCS, plain, root, Rev("HEAD"), files)
 
 	if l != plain || !maps.Equal(got, files) {
 		t.Errorf("got %v, %q; want the adapter and files unchanged", l, got)

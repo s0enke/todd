@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Target is what to mutate in one package: these functions, or the whole
@@ -36,11 +37,11 @@ func (s Scope) Changed(m lang.Mutant) bool {
 
 // ScopeOfFiles is the scope of files (path -> content), the cycle's
 // changed production files, against b. Files count in path order.
-func ScopeOfFiles(l lang.Language, root string, b Base, files map[string]string) Scope {
+func ScopeOfFiles(vcs vcs.VCS, l lang.Language, root string, b Base, files map[string]string) Scope {
 	s := Scope{Packages: map[string]Target{}, Lines: map[string]map[int]bool{}}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		changed := ChangedLines(root, b, f, files[f])
-		if head, err := b.FileBy(VCS, root, f); err == nil {
+		changed := ChangedLines(vcs, root, b, f, files[f])
+		if head, err := b.FileBy(vcs, root, f); err == nil {
 			changed = codeLines(l, head, []byte(files[f]), changed)
 		}
 		s.Lines[f] = changed

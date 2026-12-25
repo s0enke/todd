@@ -52,7 +52,7 @@ func (g GreenMap) Held() bool { return g.held }
 // green test edit moves the record and not the map (TestEdited, #1315):
 // Lacks says which of its tests do. A file the last green does not have
 // (e.g. gitignored) is in the map only.
-func (g GreenMap) Stale() string {
+func (g GreenMap) Stale(vcs vcs.VCS) string {
 	ran := map[string]bool{}
 	for _, u := range g.Map.Units {
 		for _, b := range u.Ran {
@@ -63,7 +63,7 @@ func (g GreenMap) Stale() string {
 		if g.l.Classify(f) != lang.Production {
 			continue
 		}
-		if was, err := g.since.FileBy(cycle.VCS, g.root, f); err == nil && !g.Tree.Holds(filepath.ToSlash(f), was) {
+		if was, err := g.since.FileBy(vcs, g.root, f); err == nil && !g.Tree.Holds(filepath.ToSlash(f), was) {
 			return f
 		}
 	}
@@ -72,8 +72,8 @@ func (g GreenMap) Stale() string {
 
 // Lacks are the tests of file (slash-separated) at the last green, by
 // name, that the map does not have in that shape.
-func (g GreenMap) Lacks(file string) []string {
-	was, _ := g.since.FileBy(cycle.VCS, g.root, file) // not there at the last green: no tests
+func (g GreenMap) Lacks(vcs vcs.VCS, file string) []string {
+	was, _ := g.since.FileBy(vcs, g.root, file) // not there at the last green: no tests
 	named, _ := g.l.Tests(was)
 	var lacks []string
 	for _, name := range slices.Sorted(maps.Keys(named)) {
@@ -93,16 +93,16 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 	if !g.held || !keeper {
 		return lang.CoverageMap{}, "todd has no map of the last green that it can move through this removal"
 	}
-	if f := g.Stale(); f != "" {
+	if f := g.Stale(vcs); f != "" {
 		return lang.CoverageMap{}, "the last green's map is of another version of " + f
 	}
 	changed := cycle.ChangedSince(vcs, g.l, g.root, g.since, lang.Production)
-	if name := g.unread(changed); name != "" {
+	if name := g.unread(vcs, changed); name != "" {
 		return lang.CoverageMap{}, "todd has no map of the last green's " + name + " to judge it against (#1315)"
 	}
 	cov := g.Map
 	for _, f := range slices.Sorted(maps.Keys(changed)) {
-		was, _ := g.since.FileBy(cycle.VCS, g.root, f) // a new file: none, of no hash the map has
+		was, _ := g.since.FileBy(vcs, g.root, f) // a new file: none, of no hash the map has
 		if !g.Tree.Holds(filepath.ToSlash(f), was) {
 			return lang.CoverageMap{}, "the last green's map is of another version of " + f
 		}
@@ -124,16 +124,16 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 // nearest dir above, as covcache.PackageOf gives, may be another package.
 // A test with a unit is matched by name only, so a changed test that shares
 // its name with one of another package that ran a changed file is unread too.
-func (g GreenMap) unread(changed map[string]string) string {
+func (g GreenMap) unread(vcs vcs.VCS, changed map[string]string) string {
 	if len(changed) == 0 {
 		return ""
 	}
 	read, pkgs := g.readBy(changed)
 	for _, f := range slices.Sorted(maps.Keys(g.Tree.Files)) {
-		if was, _ := g.since.FileBy(cycle.VCS, g.root, f); g.Tree.Holds(f, was) {
+		if was, _ := g.since.FileBy(vcs, g.root, f); g.Tree.Holds(f, was) {
 			continue
 		}
-		for _, name := range g.Lacks(f) {
+		for _, name := range g.Lacks(vcs, f) {
 			if read[name] {
 				return name
 			}
@@ -143,7 +143,7 @@ func (g GreenMap) unread(changed map[string]string) string {
 		if pkg := testedit.PackageOf(g.Map, f); pkg != "" && !pkgs[pkg] {
 			continue
 		}
-		if lacks := g.Lacks(f); len(lacks) > 0 {
+		if lacks := g.Lacks(vcs, f); len(lacks) > 0 {
 			return lacks[0]
 		}
 	}
