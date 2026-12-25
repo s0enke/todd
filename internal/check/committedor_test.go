@@ -3,9 +3,9 @@ package check
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // committedOr turns a deny of a code file's HEAD content into the allow
@@ -13,9 +13,10 @@ import (
 // (#1575, roborev 1774).
 func TestCommittedOrKeepsWhatTheCheckSaid(t *testing.T) {
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
-	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests})
+	root := t.TempDir()
+	port, _ := vcstest.State{Tracked: []string{"calc.toy", "calc_test.toy"}, Content: map[string]string{"calc_test.toy": tests}}.Memory(t, root)
 
-	got := committedOr(VCS, toy.Toy{}, judge.Denied("test-passes", "x"), root, "calc_test.toy", tests)
+	got := committedOr(port, toy.Toy{}, judge.Denied("test-passes", "x"), root, "calc_test.toy", tests)
 
 	want := judge.Verdict{Verdict: "allow", Cause: "committed-content", Reason: "the check said test-passes: x; the last green did not move"}
 	if got != want {
