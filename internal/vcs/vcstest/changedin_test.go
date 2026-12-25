@@ -20,6 +20,23 @@ func TestChangedInContract(t *testing.T) {
 	}
 }
 
+// The in-memory adapter tells a file that is not in the dir from an empty
+// one, and cannot tell the changes in a dir that is not there (#978).
+func TestMemoryChangedInTellsGoneFromEmpty(t *testing.T) {
+	m, revs := State{Tracked: []string{"e.go", "gone.go"}, Content: map[string]string{"e.go": "", "gone.go": ""}}.Memory(t, "/repo")
+	dir := t.TempDir()
+	if err := write(dir, map[string]string{"e.go": ""}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, ok := m.ChangedIn("/repo", revs.Head, revs.Head, dir); !ok || !slices.Equal(got, []string{"gone.go"}) {
+		t.Errorf("ChangedIn = %q, %v; want gone.go", got, ok)
+	}
+	if got, ok := m.ChangedIn("/repo", revs.Head, revs.Head, filepath.Join(dir, "none")); ok {
+		t.Errorf("a dir that is not there: %q, and it says it can tell", got)
+	}
+}
+
 // listsIn writes a tree as writesAt does, and answers ChangedIn with every
 // file below the dir it is given, at a question "root@base..tree" it knows.
 type listsIn struct {

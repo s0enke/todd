@@ -193,8 +193,13 @@ func TestViewOfTheTreesFiles(t *testing.T) {
 
 	gone := filepath.Join(dir, "gone")
 	v, ok := viewOf(project, "/repo", revs.Head, revs.Earlier, gone)
-	if got, listed := v.Files(gone); !ok || !listed || len(got) != 0 {
-		t.Errorf("Files of a dir that is not there = %q, %v, %v; want none", got, listed, ok)
+	if got, listed := v.Files(gone); ok || !listed || len(got) != 0 {
+		t.Errorf("Files of a dir that is not there = %q, %v, %v; want none, and no view", got, listed, ok)
+	}
+	empty := t.TempDir()
+	v, ok = viewOf(project, "/repo", revs.Head, revs.Earlier, empty)
+	if got, listed := v.Files(empty); !ok || !listed || len(got) != 0 {
+		t.Errorf("Files of an empty dir = %q, %v, %v; want none", got, listed, ok)
 	}
 
 	if _, ok := viewOf(project, "/repo", "nope", revs.Earlier, dir); ok {

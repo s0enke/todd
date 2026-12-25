@@ -63,6 +63,46 @@ func TestChangedInReadsTheDir(t *testing.T) {
 	}
 }
 
+// A file of the base that the tree lacks and the dir holds is named once,
+// though git's diff and its list of untracked files both name it (#978).
+func TestChangedInNamesAFileOnce(t *testing.T) {
+	files := map[string]string{"a.txt": "a\n", "b.txt": "b\n", "c.txt": "c\n"}
+	root := fixture.Committed(t, files)
+	fixture.Git(t, root, "rm", "-q", "--cached", "b.txt", "c.txt")
+	tree := fixture.Git(t, root, "write-tree")
+	dir := t.TempDir()
+	fixture.WriteFiles(t, dir, files)
+
+	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", tree, dir); !ok || !slices.Equal(got, []string{"b.txt", "c.txt"}) {
+		t.Errorf("ChangedIn = %q, %v; want b.txt and c.txt, each once", got, ok)
+	}
+}
+
+// An empty file of the tree that is gone from the dir is changed (#978): the
+// in-memory adapter gives the same answer.
+func TestChangedInNamesAnEmptyFileGoneFromTheDir(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"e.txt": "", "gone.txt": ""})
+	dir := t.TempDir()
+	fixture.WriteFile(t, filepath.Join(dir, "e.txt"), "")
+
+	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", "HEAD", dir); !ok || !slices.Equal(got, []string{"gone.txt"}) {
+		t.Errorf("ChangedIn = %q, %v; want gone.txt", got, ok)
+	}
+}
+
+// A repo that sets diff.autoRefreshIndex to false gets the same answer: git
+// would name every file, for an index without the files' stat data (#978).
+func TestChangedInNeedsNoRefreshedIndex(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
+	fixture.Git(t, root, "config", "diff.autoRefreshIndex", "false")
+	dir := t.TempDir()
+	fixture.WriteFile(t, filepath.Join(dir, "a.txt"), "a\n")
+
+	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", "HEAD", dir); !ok || len(got) != 0 {
+		t.Errorf("ChangedIn = %q, %v; want none", got, ok)
+	}
+}
+
 // ChangedIn writes nothing into the repo's .git (#1697) and leaves no index
 // of its own behind; without a temp dir for that index it cannot tell (#978).
 func TestChangedInLeavesNothingBehind(t *testing.T) {

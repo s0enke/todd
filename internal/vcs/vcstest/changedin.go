@@ -33,6 +33,8 @@ var ChangedInRows = []ChangedInRow{
 	{Name: "a file beside the tree's that its ignore file does not name", State: State{Tracked: []string{".gitignore", "a.go"}, Content: map[string]string{".gitignore": "c.go\n"}}, Base: HeadRev, Tree: HeadRev, Beside: map[string]string{"c.go": "c\n", "d.go": "d\n"}, Want: []string{"d.go"}},
 	{Name: "files beside the tree's that the repo ignores", State: State{Tracked: []string{"a.go"}, Ignored: []string{"c.go", "v/x.go"}, IgnoredDirs: []string{"v/"}}, Base: HeadRev, Tree: HeadRev, Beside: map[string]string{"c.go": "c\n", "d.go": "d\n", "v/x.go": "x\n"}, Want: []string{"d.go"}},
 	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/b.go"}, Earlier: map[string]string{"a.go": "a\n", "sub/b.go": "b\n"}}, Root: "sub", Base: EarlierRev, Tree: HeadRev, Beside: map[string]string{"c.go": "c\n", "sub/d.go": "d\n"}, Want: []string{"b.go", "d.go"}},
+	{Name: "a file gone in the tree that the dir holds as the base has it", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a.go\n"}}, Base: HeadRev, Tree: EarlierRev, Beside: map[string]string{"b.go": "b.go\n"}, Want: []string{"b.go"}},
+	{Name: "a root the tree has no file of", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a.go\n", "sub/b.go": "b\n"}}, Root: "sub", Base: EarlierRev, Tree: HeadRev, Fails: true},
 	{Name: "an unknown base", State: State{Tracked: []string{"a.go"}}, Base: NoRev, Tree: HeadRev, Fails: true},
 	{Name: "an unknown tree", State: State{Tracked: []string{"a.go"}}, Base: HeadRev, Tree: NoRev, Fails: true},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Base: NoRev, Tree: NoRev, Fails: true},
@@ -77,12 +79,12 @@ func (r ChangedInRow) Check(v vcs.VCS, top string, revs Revs) error {
 // dir of root in the files of the commit tree, relative to root: those of
 // either commit whose content in dir is not base's, and the files of neither
 // that neither the .gitignore at the top of dir's files nor Excluded names.
-// It reads dir. False when base or tree is not HeadID (also by the name HEAD)
-// or EarlierID.
+// It reads dir. False when dir is not there, or base or tree is not HeadID
+// (also by the name HEAD) or EarlierID.
 func (m Memory) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 	was, okBase := m.at(base)
 	staged, okTree := m.at(tree)
-	if !okBase || !okTree {
+	if _, err := os.Stat(dir); err != nil || !okBase || !okTree {
 		return nil, false
 	}
 	up, _ := filepath.Rel(root, m.Top)
@@ -93,8 +95,9 @@ func (m Memory) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 	for p := range paths {
 		_, tracked := staged[p]
 		before, inBase := was[p]
+		now, onDisk := disk[p]
 		switch {
-		case tracked && inBase && before == disk[p]:
+		case tracked && inBase && onDisk && before == now:
 		case !tracked && !inBase && (m.Excludes(disk[".gitignore"], p) || m.excluded(p)):
 		default:
 			names = append(names, p)

@@ -3,15 +3,17 @@ package git
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
 // ChangedIn are the files that differ between base and dir, as git sees them
 // in a checkout of the repo at root that has tree staged: those its diff
 // against base names (a rename is both names), and the untracked ones it does
-// not ignore, relative to root. dir is the dir of root in the files that
-// ReadTree wrote. The index is one of its own outside the repo. False when a
-// git command failed.
+// not ignore, relative to root, each once. dir is the dir of root in the
+// files that ReadTree wrote. The index is one of its own outside the repo; it
+// has no stat data, so the diff refreshes it whatever the user's config says.
+// False when a git command failed.
 func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 	tmp, err := os.MkdirTemp("", "todd-index-")
 	if err != nil {
@@ -23,7 +25,7 @@ func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 	var names []byte
 	for _, args := range [][]string{
 		{"read-tree", tree},
-		{"diff", "--name-only", "-z", "--relative", "--no-renames", base, "--"},
+		{"-c", "diff.autoRefreshIndex=true", "diff", "--name-only", "-z", "--relative", "--no-renames", base, "--"},
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
 		cmd := command(root, append([]string{"--git-dir=" + gitDir, "--work-tree=" + filepath.Join(dir, up)}, args...)...)
@@ -35,5 +37,7 @@ func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 		}
 		names = append(names, out...)
 	}
-	return strings.FieldsFunc(string(names), func(c rune) bool { return c == 0 }), true
+	all := strings.FieldsFunc(string(names), func(c rune) bool { return c == 0 })
+	slices.Sort(all)
+	return slices.Compact(all), true
 }
