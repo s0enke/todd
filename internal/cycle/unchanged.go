@@ -14,7 +14,7 @@ import (
 // testdata, an embedded file), and a deleted or new code file has no shape
 // on one side: then the checkpoint runs as before.
 func CodeUnchangedSince(vcs vcs.VCS, l lang.Language, root, base string) bool {
-	// --no-renames: a file moved away is a delete, with no shape on one side.
+	// Both names of a rename: a file moved away is a delete, with no shape on one side.
 	changed, _ := vcs.Changed(root, base)
 	if len(changed) == 0 {
 		return false
