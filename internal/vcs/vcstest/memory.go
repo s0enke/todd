@@ -1,6 +1,8 @@
 package vcstest
 
 import (
+	"fmt"
+	"io/fs"
 	"maps"
 	"path"
 	"path/filepath"
@@ -106,6 +108,22 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 		}
 	}
 	return at
+}
+
+// File is the content of name, relative to root, at rev, HeadID or
+// EarlierID: fs.ErrNotExist when that commit has no such file, another
+// error at any other rev. A dir is no file here; no contract row pins one.
+func (m Memory) File(root, rev, name string) ([]byte, error) {
+	files, ok := map[string]map[string]string{m.HeadID: m.AtHead, m.EarlierID: m.AtEarlier}[rev]
+	if !ok {
+		return nil, fmt.Errorf("vcstest: no commit %q", rev)
+	}
+	rel, _ := filepath.Rel(m.Top, root)
+	c, ok := files[path.Join(filepath.ToSlash(rel), name)]
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	return []byte(c), nil
 }
 
 // IgnoredBy are the Paths under root that patterns match, by slash path
