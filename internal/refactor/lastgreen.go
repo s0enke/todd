@@ -43,7 +43,12 @@ type lastGreenRun interface {
 // the code the deleted tests ran.
 func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
 	since := base.For(vcs, l, root, c)
-	cov, problem := LastGreenMap(vcs, l, c, root, since)
+	// The map is brought in step with its record first, then moved (#1197).
+	m, problem := base.MapInStep(vcs, l, c, root, since)
+	var cov lang.CoverageMap
+	if problem == "" {
+		cov, problem = m.Moved(vcs)
+	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, file, since))
 	}
@@ -232,9 +237,9 @@ func confirmedAtLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root st
 // keptBack moves a mutant of a file now back to the file at the last green
 // (old) through the lines l's Keeper keeps.
 func keptBack(l lang.Language) func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool) {
-	k := l.(lang.Keeper) // LastGreenMap had it
+	k := l.(lang.Keeper) // GreenMap.Moved had it
 	return func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool) {
-		kept, _ := k.Kept(old, now) // LastGreenMap moved the map through it
+		kept, _ := k.Kept(old, now) // GreenMap.Moved moved the map through it
 		return mutation.Back(mu, old, now, kept)
 	}
 }
@@ -283,7 +288,7 @@ func confirmedAtLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root 
 // (of) detect it there.
 func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool, passing func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string), run func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string)) (map[lang.Mutant]bool, string) {
 	since := base.For(vcs, l, root, c)
-	m, _ := base.Map(l, c, root) // the caller read it in this check: LastGreenMap or MapAgainst
+	m, _ := base.Map(l, c, root) // the caller read it in this check: MapInStep
 	m.Map.Units = slices.DeleteFunc(slices.Clone(m.Map.Units), func(u lang.Unit) bool { return !keep(u) })
 	units := map[lang.Mutant][]lang.Unit{}
 	var moved, from []lang.Mutant

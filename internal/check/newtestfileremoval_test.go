@@ -14,12 +14,10 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// A removal's end after a green test edit added a test file is a
-// todd-error, as the last green's map has nothing of that file's test
-// (#1318). The way out: put the production code back, make a green
-// production edit (its gate maps the tree with the new file), then remove
-// again.
-func TestGreenProductionEditClearsTheDenyOfANewTestFile(t *testing.T) {
+// A removal ends green after a green test edit added a test file (#1318):
+// that edit left the last green's map without the file's test, so the last
+// green is mapped again before the removal's end is judged (#1197).
+func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -53,14 +51,5 @@ func TestGreenProductionEditClearsTheDenyOfANewTestFile(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, file), content)
 	}
 	step("fee.toy", strings.Replace(fee, guard, "", 1))
-	if v := Check(git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", keptTest); v.Cause != "todd-error" || !strings.Contains(v.Reason, "test_add") {
-		t.Fatalf("the removal's end: got %s %q (reason %q), want a todd-error naming test_add", v.Verdict, v.Cause, v.Reason)
-	}
-
-	step("fee.toy", fee)
-	swapped := strings.Replace(fee, "$1 + $2", "$2 + $1", 1)
-	step("fee.toy", swapped)
-
-	step("fee.toy", strings.Replace(swapped, guard, "", 1))
 	step("fee_test.toy", keptTest)
 }

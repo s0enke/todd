@@ -102,7 +102,9 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 	}
 	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
-	_ = covcache.Write(root, mapFile, m) // not saved: the map stays behind
+	if err := covcache.Write(root, mapFile, m); err != nil { // the map stays behind (#1197)
+		return "todd could not save the last green's map (" + err.Error() + ")"
+	}
 	return ""
 }
 

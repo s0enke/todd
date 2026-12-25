@@ -17,10 +17,9 @@ import (
 )
 
 // A test of another test file changed since the last green is judged on
-// the map's coverage of it too, so the map must hold the record's version
-// of it; else the edit that brings the tests back is a todd-error (#1192,
-// Q101, roborev 313). Here the map's test_round is an older one, whose
-// coverage does not reach keep.toy.
+// the map's coverage of it too (#1192, roborev 313). Here the map's
+// test_round is an older one, whose coverage does not reach keep.toy, so
+// the last green is mapped again first (#1197).
 func TestOfGatedWithMapOfOlderOtherChangedTest(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
@@ -63,7 +62,7 @@ func TestOfGatedWithMapOfOlderOtherChangedTest(t *testing.T) {
 
 	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "test_round") {
-		t.Errorf("got %+v, want a todd-error naming test_round", got)
+	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
+		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)
 	}
 }
