@@ -6,22 +6,23 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
-// askedPort is the Git adapter that counts the questions it gets.
+// askedPort is a VCS port that ignores no file and counts the IgnoredBy
+// questions it gets; any other question panics.
 type askedPort struct {
-	git.Adapter
+	vcs.VCS
 	asked *int
 }
 
 func (p askedPort) IgnoredBy(root, patterns string) map[string]bool {
 	*p.asked++
-	return p.Adapter.IgnoredBy(root, patterns)
+	return nil
 }
 
 // A selectionRun's pass one asks its own port (#1686, roborev 2482).
