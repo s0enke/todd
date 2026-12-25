@@ -13,7 +13,10 @@ import (
 // its one file.
 type noContentBase struct{ hash string }
 
-func (b noContentBase) File(_, _ string) ([]byte, error) { return nil, NoContentError{Hash: b.hash} }
+func (b noContentBase) File(root, f string) ([]byte, error) { return b.FileBy(nil, root, f) }
+func (b noContentBase) FileBy(vcs.VCS, string, string) ([]byte, error) {
+	return nil, NoContentError{Hash: b.hash}
+}
 func (noContentBase) ChangedBy(vcs.VCS, string) []string { return nil }
 
 // LastGreenFile takes the hash from the no-content error, so any base

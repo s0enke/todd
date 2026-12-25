@@ -15,6 +15,7 @@ import (
 // a file's content there, and the files on disk now that differ from it.
 type Green interface {
 	File(root, file string) ([]byte, error)
+	FileBy(v vcs.VCS, root, file string) ([]byte, error)
 	ChangedBy(v vcs.VCS, root string) []string
 }
 

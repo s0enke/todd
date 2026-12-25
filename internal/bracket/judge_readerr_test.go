@@ -7,12 +7,17 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // unreadable is a fake last green that can't read its files.
 type unreadable struct{ record }
 
-func (unreadable) File(_, _ string) ([]byte, error) { return nil, errors.New("record unreadable") }
+func (u unreadable) File(root, file string) ([]byte, error) { return u.FileBy(nil, root, file) }
+
+func (unreadable) FileBy(vcs.VCS, string, string) ([]byte, error) {
+	return nil, errors.New("record unreadable")
+}
 
 // A file of the tree before the call that todd can't read is a todd-error,
 // never a file equal to the last green's (#1468: fail closed).

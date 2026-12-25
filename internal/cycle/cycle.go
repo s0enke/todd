@@ -21,6 +21,8 @@ type Base interface {
 	// File is file, relative to root, as it is at the base; an error if
 	// the base has no such file.
 	File(root, file string) ([]byte, error)
+	// FileBy is File, with v to ask for it (#1669).
+	FileBy(v vcs.VCS, root, file string) ([]byte, error)
 	// ChangedBy are the files under root that differ from the base or are
 	// new and not ignored, slash-separated and relative to root; v says
 	// which .toddignore lists (#1666).
