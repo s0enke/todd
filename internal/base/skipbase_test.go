@@ -28,7 +28,7 @@ func TestSkipBase(t *testing.T) {
 	}
 
 	r, ok := SkipBase(root)
-	got, err := r.File(root, "calc.toy")
+	got, err := r.File(git.Adapter{}, root, "calc.toy")
 	if !ok || err != nil || string(got) != add {
 		t.Errorf("the skip base's calc.toy: %q, %v, %v; want the first skip's", got, ok, err)
 	}

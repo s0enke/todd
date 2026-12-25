@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -23,8 +22,8 @@ func (testsDiffTool) TestsDiffMutation(dir string, tests []string, limit time.Du
 // with the tests and limit it is given (#496): funcs are ignored, the diff
 // names the lines.
 func TestDiffingTestsMutationRunsOnlyTheTests(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"})
-	l, _ := Diffing(testsDiffTool{}, root, Rev("HEAD"), map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"})
+	root, git := inMemory(t, map[string]string{"go.mod": "module calc\n", "calc/calc.go": "package calc\n"}, nil)
+	l, _ := Diffing(git, testsDiffTool{}, root, Rev(git.HeadID), map[string]string{"calc/calc.go": "package calc\n\nvar x = 1\n"})
 
 	argv, report := l.(lang.TestsMutator).TestsMutation("calc", []string{"Add"}, []string{"TestAdd"}, 30*time.Second)
 

@@ -117,7 +117,7 @@ func TestLastGreenFileKeepsTheContentOfALinkThatIsGone(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "flag"), "off\n")
 
-	b, err := LastGreenFile(root, r, "flag")
+	b, err := LastGreenFile(git.Adapter{}, root, r, "flag")
 
 	if string(b) != "on\n" || err != nil {
 		t.Errorf("got %q, %v; want the green's on", b, err)
@@ -134,7 +134,7 @@ func TestLastGreenFileGivesACodeFileThroughALink(t *testing.T) {
 	r := greenAt(root, map[string]string{"calc.toy": "green\n"})
 	fixture.WriteFile(t, outside, "now\n")
 
-	b, err := LastGreenFile(root, r, "calc.toy")
+	b, err := LastGreenFile(git.Adapter{}, root, r, "calc.toy")
 
 	if string(b) != "green\n" || err != nil {
 		t.Errorf("got %q, %v; want the record's green", b, err)

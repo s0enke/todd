@@ -2,8 +2,6 @@ package cycle
 
 import (
 	"maps"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -26,50 +24,35 @@ func TestCodeUnchangedSince(t *testing.T) {
 		maps.Copy(out, files)
 		return out
 	}
+	zero := "zero() {\n\techo 0\n}\n"
 	for _, c := range []struct {
 		name      string
 		write     map[string]string
 		remove    []string
-		mv        []string // a staged git mv: from, to
 		unchanged bool
 	}{
-		{"comments only", comments, nil, nil, true},
-		{"nothing changed", nil, nil, nil, false},
-		{"a code change too", with(map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}), nil, nil, false},
-		{"a test change too", with(map[string]string{"calc_test.toy": strings.Replace(test, "add 2 3", "add 3 2", 1)}), nil, nil, false},
-		{"a code file deleted too", comments, []string{"zero.toy"}, nil, false},
-		{"a code file renamed away too", comments, nil, []string{"zero.toy", "zero.toy.bak"}, false},
-		{"a new file too", with(map[string]string{"new.toy": "x=1\n"}), nil, nil, false},
+		{"comments only", comments, nil, true},
+		{"nothing changed", nil, nil, false},
+		{"a code change too", with(map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}), nil, false},
+		{"a test change too", with(map[string]string{"calc_test.toy": strings.Replace(test, "add 2 3", "add 3 2", 1)}), nil, false},
+		{"a code file deleted too", comments, []string{"zero.toy"}, false},
+		{"a code file renamed away too", with(map[string]string{"zero.toy.bak": zero}), []string{"zero.toy"}, false},
+		{"a new file too", with(map[string]string{"new.toy": "x=1\n"}), nil, false},
 		// Any other file may change a test: a config file, testdata, an embedded file.
-		{"a config file too", with(map[string]string{"calc.conf": "strict\n"}), nil, nil, false},
-		{"a new testdata file too", with(map[string]string{"testdata/golden.txt": "5\n"}), nil, nil, false},
-		{"a doc file deleted too", comments, []string{"README.md"}, nil, false},
-		{"a data file's comment too", with(map[string]string{"testdata/src.txt": ": calc\n# read as text\n"}), nil, nil, false},    // it parses as toy
-		{"a testdata toy file's comment too", with(map[string]string{"testdata/src/a/a.toy": ": a\n# want x\n"}), nil, nil, false}, // never built
-		{"an embedded file's comment too", with(map[string]string{"query.txt": ": calc\n# read as text\n"}), nil, nil, false},      // not testdata, parses as toy
+		{"a config file too", with(map[string]string{"calc.conf": "strict\n"}), nil, false},
+		{"a new testdata file too", with(map[string]string{"testdata/golden.txt": "5\n"}), nil, false},
+		{"a doc file deleted too", comments, []string{"README.md"}, false},
+		{"a data file's comment too", with(map[string]string{"testdata/src.txt": ": calc\n# read as text\n"}), nil, false},    // it parses as toy
+		{"a testdata toy file's comment too", with(map[string]string{"testdata/src/a/a.toy": ": a\n# want x\n"}), nil, false}, // never built
+		{"an embedded file's comment too", with(map[string]string{"query.txt": ": calc\n# read as text\n"}), nil, false},      // not testdata, parses as toy
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			root := fixture.Committed(t, map[string]string{
+			root, git := inMemory(t, map[string]string{
 				"calc.conf": "lax\n", "calc.toy": calc, "calc_test.toy": test,
-				"zero.toy": "zero() {\n\techo 0\n}\n", "README.md": "# calc\n", "testdata/src.txt": ": calc\n", "testdata/src/a/a.toy": ": a\n", "query.txt": ": calc\n",
-			})
-			for f, content := range c.write {
-				fixture.WriteFile(t, filepath.Join(root, f), content)
-			}
-			for _, f := range c.remove {
-				if err := os.Remove(filepath.Join(root, f)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if c.mv != nil {
-				mv := exec.Command("git", "mv", c.mv[0], c.mv[1])
-				mv.Dir = root
-				if out, err := mv.CombinedOutput(); err != nil {
-					t.Fatalf("git mv: %v\n%s", err, out)
-				}
-			}
+				"zero.toy": zero, "README.md": "# calc\n", "testdata/src.txt": ": calc\n", "testdata/src/a/a.toy": ": a\n", "query.txt": ": calc\n",
+			}, c.write, c.remove...)
 
-			if got := CodeUnchangedSince(toyShaped{}, root, "HEAD"); got != c.unchanged {
+			if got := CodeUnchangedSince(git, toyShaped{}, root, git.HeadID); got != c.unchanged {
 				t.Errorf("got %v, want %v", got, c.unchanged)
 			}
 		})

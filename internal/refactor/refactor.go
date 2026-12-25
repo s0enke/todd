@@ -143,10 +143,10 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // diff (#1194, #555).
 func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	since := base.For(vcs, l, root, c)
-	old, _ := since.File(root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
+	old, _ := since.File(vcs, root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
 	m := base.MapAgainst(l, c, root, since)
 	if _, ok := base.Load(root); ok { // before the first last green the map is T0's own (#1422); not checked here, also if it is a lost record's (GreenMap)
-		if f := m.Stale(); f != "" {
+		if f := m.Stale(vcs); f != "" {
 			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)"+mapWayOut(vcs, l, root, file, since))
 		}
 	}
@@ -154,7 +154,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
 	addChangedTests(since, vcs, root, edits, l)
 	for _, f := range slices.Sorted(maps.Keys(edits)) {
-		was, err := since.File(root, f)
+		was, err := since.File(vcs, root, f)
 		if !m.Held() && err == nil && l.Classify(f) == lang.Test { // which tests its helpers reach is unknown (#1833)
 			if adds, err := testedit.OnlyAdds(l, was, edits[f]); !adds || err != nil {
 				return judge.Denied("todd-error", "todd has no map of the last green to judge "+f+" against, changed since then (#1833)"+mapWayOut(vcs, l, root, file, since))
@@ -162,7 +162,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		}
 		named, _ := l.Tests(was)
 		is, _ := l.Tests(edits[f])
-		for _, name := range m.Lacks(f) {
+		for _, name := range m.Lacks(vcs, f) {
 			// A test of the last green changed or removed is judged on the map's
 			// coverage of it: none (no map) or an older one's is not the last green's.
 			if is[name] != named[name] {
@@ -181,7 +181,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		changed = append(changed, filepath.ToSlash(file))
 	}
 	for _, f := range changed {
-		was, _ := since.File(root, f)
+		was, _ := since.File(vcs, root, f)
 		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if f == filepath.ToSlash(file) {
 			now = []byte(content)
@@ -204,7 +204,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 			case !slices.Contains(slices.Collect(maps.Values(k)), mu.Line):
 				continue
 			default:
-				old, _ := since.File(root, f)
+				old, _ := since.File(vcs, root, f)
 				var ok bool
 				if back[mu], ok = mutation.MovedBack(mu, string(old), k); !ok {
 					reason := spanningMutantReason(mu)
@@ -268,7 +268,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	since := base.For(vcs, l, root, c)
 	var tests []string
 	for _, f := range since.ChangedBy(vcs, root) {
-		if _, err := since.File(root, f); err == nil && l.Classify(f) == lang.Test {
+		if _, err := since.File(vcs, root, f); err == nil && l.Classify(f) == lang.Test {
 			tests = append(tests, f)
 		}
 	}
@@ -281,7 +281,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	// there first (roborev 1810). With no map of the check's environment, the
 	// last green is mapped there: a file of helpers has no test to lack (#1833).
 	m := base.MapAgainst(l, c, root, since)
-	behind := !m.Held() || slices.ContainsFunc(tests, func(f string) bool { return len(m.Lacks(f)) > 0 })
+	behind := !m.Held() || slices.ContainsFunc(tests, func(f string) bool { return len(m.Lacks(vcs, f)) > 0 })
 	var mapMs int64
 	if behind {
 		mapped := time.Now()

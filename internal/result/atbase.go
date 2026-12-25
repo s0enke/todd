@@ -37,7 +37,7 @@ func UnitsAtBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sin
 	defer func() { _ = os.RemoveAll(tree) }()
 	files := map[string]string{}
 	for _, f := range since.ChangedBy(vcs, root) {
-		b, err := base.LastGreenFile(root, since, f)
+		b, err := base.LastGreenFile(vcs, root, since, f)
 		if err == nil {
 			files[f] = string(b)
 		} else if !errors.Is(err, base.ErrNoContent) {

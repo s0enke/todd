@@ -94,8 +94,8 @@ func TestBaseRunProblemDirty(t *testing.T) {
 // on disk: the copy of its tree can't leave it out.
 type goneBase struct{}
 
-func (goneBase) File(string, string) ([]byte, error) { return nil, os.ErrNotExist }
-func (goneBase) ChangedBy(vcs.VCS, string) []string  { return []string{"gone.toy"} }
+func (goneBase) File(vcs.VCS, string, string) ([]byte, error) { return nil, os.ErrNotExist }
+func (goneBase) ChangedBy(vcs.VCS, string) []string           { return []string{"gone.toy"} }
 
 // A base whose tree todd cannot copy is atBase's problem; no unit runs.
 func TestAtBaseTreeProblem(t *testing.T) {
@@ -114,8 +114,8 @@ func TestAtBaseTreeProblem(t *testing.T) {
 // noneBase is a base with no change since.
 type noneBase struct{}
 
-func (noneBase) File(string, string) ([]byte, error) { return nil, errors.New("none") }
-func (noneBase) ChangedBy(vcs.VCS, string) []string  { return nil }
+func (noneBase) File(vcs.VCS, string, string) ([]byte, error) { return nil, errors.New("none") }
+func (noneBase) ChangedBy(vcs.VCS, string) []string           { return nil }
 
 // atBase removes the copy of the base's tree after its run.
 func TestAtBaseRemovesTree(t *testing.T) {

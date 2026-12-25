@@ -2,17 +2,15 @@ package cycle
 
 import (
 	"maps"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // toyShaped is toy whose shape leaves out blanks in function bodies, as
@@ -90,9 +88,10 @@ func TestScopeOf(t *testing.T) {
 			map[string]Target{"calc": {Whole: true}}, map[int]bool{1: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := fixture.Committed(t, map[string]string{"calc/calc.toy": calc})
+			dir, git := inMemory(t, map[string]string{"calc/calc.toy": calc}, nil)
+			head := Rev(git.HeadID)
 
-			got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), c.file, c.content))
+			got := ScopeOfFiles(git, toyShaped{}, dir, head, ChangedProduction(git, toyShaped{}, dir, head, c.file, c.content))
 
 			if !maps.EqualFunc(got.Packages, c.want, func(a, b Target) bool {
 				return a.Whole == b.Whole && strings.Join(a.Funcs, ",") == strings.Join(b.Funcs, ",")
@@ -123,12 +122,10 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 			Target{Funcs: []string{"mul"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := fixture.Committed(t, map[string]string{"calc/a.toy": a, "calc/calc.toy": calc})
-			if err := os.WriteFile(filepath.Join(dir, "calc", "a.toy"), []byte(c.a), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			dir, git := inMemory(t, map[string]string{"calc/a.toy": a, "calc/calc.toy": calc}, map[string]string{"calc/a.toy": c.a})
+			head := Rev(git.HeadID)
 
-			got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", c.calc))
+			got := ScopeOfFiles(git, toyShaped{}, dir, head, ChangedProduction(git, toyShaped{}, dir, head, "calc/calc.toy", c.calc))
 
 			if g := got.Packages["calc"]; g.Whole != c.want.Whole || strings.Join(g.Funcs, ",") != strings.Join(c.want.Funcs, ",") {
 				t.Errorf("got %+v, want %+v", g, c.want)
@@ -140,9 +137,10 @@ func TestScopeOfSeveralFiles(t *testing.T) {
 // With neither version readable as code, the changed lines count as they
 // are (#271): nothing tells comments from code.
 func TestScopeOfUnparseable(t *testing.T) {
-	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"})
+	dir, git := inMemory(t, map[string]string{"calc/calc.toy": "add() {\n\techo 1\n"}, nil)
+	head := Rev(git.HeadID)
 
-	got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", "add() {\n\techo 2\n"))
+	got := ScopeOfFiles(git, toyShaped{}, dir, head, ChangedProduction(git, toyShaped{}, dir, head, "calc/calc.toy", "add() {\n\techo 2\n"))
 
 	if lines := got.Lines["calc/calc.toy"]; !maps.Equal(lines, map[int]bool{2: true}) {
 		t.Errorf("lines: got %v, want map[2:true]", lines)
@@ -152,10 +150,11 @@ func TestScopeOfUnparseable(t *testing.T) {
 // The scope needs no temp file for its diff (#555): with no temp dir, the
 // added line still counts.
 func TestScopeOfNeedsNoTempDir(t *testing.T) {
-	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": ": calc\n"})
+	dir, git := inMemory(t, map[string]string{"calc/calc.toy": ": calc\n"}, nil)
+	head := Rev(git.HeadID)
 	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
 
-	got := ScopeOfFiles(toyShaped{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyShaped{}, dir, Rev("HEAD"), "calc/calc.toy", ": calc\nx=1\n"))
+	got := ScopeOfFiles(git, toyShaped{}, dir, head, ChangedProduction(git, toyShaped{}, dir, head, "calc/calc.toy", ": calc\nx=1\n"))
 
 	if !maps.Equal(got.Lines["calc/calc.toy"], map[int]bool{2: true}) {
 		t.Errorf("got %v; want line 2 changed", got.Lines)
@@ -166,9 +165,10 @@ func TestScopeOfNeedsNoTempDir(t *testing.T) {
 // line count as its own.
 func TestScopeOfOneLineFunction(t *testing.T) {
 	calc := "mul() {\n\techo $(($1 * $2))\n}\n"
-	dir := fixture.Committed(t, map[string]string{"calc/calc.toy": calc})
+	dir, git := inMemory(t, map[string]string{"calc/calc.toy": calc}, nil)
+	head := Rev(git.HeadID)
 
-	got := ScopeOfFiles(toyOneLine{}, dir, Rev("HEAD"), ChangedProduction(git.Adapter{}, toyOneLine{}, dir, Rev("HEAD"), "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1)))
+	got := ScopeOfFiles(git, toyOneLine{}, dir, head, ChangedProduction(git, toyOneLine{}, dir, head, "calc/calc.toy", strings.Replace(calc, "$1 * $2", "$2 * $1", 1)))
 
 	if lines := got.Lines["calc/calc.toy"]; !maps.Equal(lines, map[int]bool{2: true}) {
 		t.Errorf("lines: got %v, want map[2:true]", lines)
@@ -180,122 +180,83 @@ func TestScopeOfOneLineFunction(t *testing.T) {
 
 // A file as it is at HEAD changes no line.
 func TestChangedLinesUnchanged(t *testing.T) {
-	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
+	dir, git := inMemory(t, map[string]string{"calc/calc.go": "package calc\n"}, nil)
 
-	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n")
+	changed := ChangedLines(git, dir, Rev(git.HeadID), "calc/calc.go", "package calc\n")
 
 	if changed == nil || len(changed) != 0 {
 		t.Errorf("got %v; want no changed line", changed)
 	}
 }
 
-// The diff of a file with HEAD does not depend on the working directory
-// (#489): there, a linked worktree's .git names a gitdir the container does
-// not mount, and a git that discovers it exits 128.
-func TestChangedLinesIgnoresTheWorkingDirectorysGit(t *testing.T) {
-	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
-	cwd := t.TempDir()
-	if err := os.WriteFile(filepath.Join(cwd, ".git"), []byte("gitdir: /nowhere/.git/worktrees/w\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Chdir(cwd)
-
-	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
-
-	if !changed[3] {
-		t.Errorf("got %v; want line 3 changed", changed)
-	}
+// onlyFile is a port that answers File alone; any other question panics.
+type onlyFile struct {
+	vcs.VCS
+	files vcstest.Memory
 }
 
-// The changed lines need no git diff (#555): with a git whose diff fails,
-// the added line still counts as changed.
-func TestChangedLinesNeedNoGitDiff(t *testing.T) {
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := fixture.Committed(t, map[string]string{"calc/calc.go": "package calc\n"})
-	bin := t.TempDir() // a git whose diff fails
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nif [ \"$1\" = diff ]; then exit 128; fi\nexec "+git+" \"$@\"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+func (o onlyFile) File(root, rev, name string) ([]byte, error) { return o.files.File(root, rev, name) }
 
-	changed := ChangedLines(dir, Rev("HEAD"), "calc/calc.go", "package calc\n\nvar x = 1\n")
+// The changed lines need no git diff (#555): with a port that answers only
+// for the file at the base, the added line still counts as changed.
+func TestChangedLinesNeedNoGitDiff(t *testing.T) {
+	dir, git := inMemory(t, map[string]string{"calc/calc.go": "package calc\n"}, nil)
+
+	changed := ChangedLines(onlyFile{files: git}, dir, Rev(git.HeadID), "calc/calc.go", "package calc\n\nvar x = 1\n")
 
 	if !maps.Equal(changed, map[int]bool{2: true, 3: true}) {
 		t.Errorf("got %v; want lines 2 and 3 changed", changed)
 	}
 }
 
-// CodeClean asks git at root, not in the working dir: a tree is clean when
-// its code files are the last commit's, with no new code file that is not
-// ignored; without git it is not. Other files (docs, notes, config) don't
+// A tree is clean when its code files are the last commit's, with no new
+// code file; without git it is not. Other files (docs, notes, config) don't
 // count (#294): a dirty doc would keep the map of HEAD from being saved.
+// That git is asked at root and names no ignored file is the port's
+// contract (ChangedRows).
 func TestCodeClean(t *testing.T) {
+	head := map[string]string{"README.md": "# calc\n", "calc/calc.toy": ": calc\n", "calc/calc_test.toy": ": calc\n", "notes/.keep": ""}
 	for _, c := range []struct {
-		name   string
-		change func(dir string) error
-		git    bool
-		want   bool
+		name string
+		disk map[string]string // changed or new
+		want bool
 	}{
-		{"the last commit", func(string) error { return nil }, true, true},
-		{"a file changed", func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "calc", "calc.toy"), []byte("x=1\n"), 0o644)
-		}, true, false},
-		{"a test file changed", func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "calc", "calc_test.toy"), []byte("y=1\n"), 0o644)
-		}, true, false},
-		{"a new file", func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "calc", "mul.toy"), []byte(": mul\n"), 0o644)
-		}, true, false},
-		{"an ignored new file", func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "calc", "out.log"), []byte("x"), 0o644)
-		}, true, true},
-		{"a doc changed", func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "README.md"), []byte("# calc, edited\n"), 0o644)
-		}, true, true},
-		{"a new doc", func(dir string) error {
-			return os.WriteFile(filepath.Join(dir, "notes", "idea.md"), []byte("x"), 0o644)
-		}, true, true},
-		{"no git", func(string) error { return nil }, false, false},
+		{"the last commit", nil, true},
+		{"a file changed", map[string]string{"calc/calc.toy": "x=1\n"}, false},
+		{"a test file changed", map[string]string{"calc/calc_test.toy": "y=1\n"}, false},
+		{"a new file", map[string]string{"calc/mul.toy": ": mul\n"}, false},
+		{"a doc changed", map[string]string{"README.md": "# calc, edited\n"}, true},
+		{"a new doc", map[string]string{"notes/idea.md": "x"}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := t.TempDir()
-			if c.git {
-				dir = fixture.Committed(t, map[string]string{".gitignore": "*.log\n", "README.md": "# calc\n", "calc/calc.toy": ": calc\n", "calc/calc_test.toy": ": calc\n", "notes/.keep": ""})
-			}
-			if err := c.change(dir); err != nil {
-				t.Fatal(err)
-			}
-			t.Chdir(t.TempDir())
+			dir, git := inMemory(t, head, c.disk)
 
-			if got := CodeClean(toy.Toy{}, dir, "HEAD"); got != c.want {
+			if got := CodeClean(git, toy.Toy{}, dir, git.HeadID); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
 	}
+	t.Run("no git", func(t *testing.T) {
+		if CodeClean(vcstest.Memory{T: t, NoRepo: true}, toy.Toy{}, "", "HEAD") {
+			t.Error("got clean, want not")
+		}
+	})
 }
 
 // The changed production files are those that differ from HEAD and the new
 // ones not ignored, as on disk, whatever other files changed too, with the
 // file of the cycle as it is to be.
 func TestChangedProduction(t *testing.T) {
-	dir := fixture.Committed(t, map[string]string{
+	dir, git := inMemory(t, map[string]string{
 		"calc/calc.toy": ": calc\n", "calc/calc_test.toy": ": calc\n", "calc/sub.toy": ": calc\n",
-	})
-	for name, content := range map[string]string{
+	}, map[string]string{
 		"calc/calc_test.toy": "y=1\n",
 		"calc/sub.toy":       "z=1\n",
 		"calc/mul.toy":       ": mul\n",
 		"calc/notes.txt":     "x",
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
 
-	got := ChangedProduction(git.Adapter{}, toy.Toy{}, dir, Rev("HEAD"), "calc/calc.toy", "x=1\n")
+	got := ChangedProduction(git, toy.Toy{}, dir, Rev(git.HeadID), "calc/calc.toy", "x=1\n")
 
 	want := map[string]string{
 		"calc/calc.toy": "x=1\n",

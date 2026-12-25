@@ -19,7 +19,7 @@ func CodeChangedTests(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, f
 	}
 	out := map[string][]string{}
 	for f, content := range changed {
-		old, _ := b.File(root, f) // a new file: none
+		old, _ := b.File(vcs, root, f) // a new file: none
 		if !cycle.SameCode(l, old, []byte(content)) {
 			tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
 			for name := range tests {

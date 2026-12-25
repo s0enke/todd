@@ -90,7 +90,7 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 	since := For(vcs, l, root, c)
 	files := map[string]string{}
 	for _, f := range since.ChangedBy(vcs, root) {
-		b, err := LastGreenFile(root, since, f)
+		b, err := LastGreenFile(vcs, root, since, f)
 		if err == nil {
 			files[f] = string(b)
 		} else if fi, serr := os.Stat(filepath.Join(root, f)); !errors.Is(err, ErrNoContent) && (serr != nil || !fi.IsDir()) {

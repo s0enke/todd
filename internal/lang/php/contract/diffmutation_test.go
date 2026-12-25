@@ -12,6 +12,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/php"
 )
@@ -61,7 +62,7 @@ func TestDiffMutationMutatesOnlyTheChangedLines(t *testing.T) {
 			root := fixture.Committed(t, codeception(diffProject))
 			edit := map[string]string{"src/Calc.php": strings.Replace(coverageCalc, tc.old, tc.new, 1)}
 
-			l, set := cycle.Diffing(php.PHP{}, root, cycle.Rev("HEAD"), edit)
+			l, set := cycle.Diffing(git.Adapter{}, php.PHP{}, root, cycle.Rev("HEAD"), edit)
 
 			shadow := t.TempDir() // as todd's shadow copy: the project without .git, the edit set, vendor linked
 			for name, content := range codeception(diffProject) {

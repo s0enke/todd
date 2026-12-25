@@ -80,6 +80,30 @@ func TestBlobsContract(t *testing.T) {
 	}
 }
 
+// The Git adapter gives each File row real git's answer (#1669).
+func TestFileContract(t *testing.T) {
+	for _, r := range vcstest.FileRows {
+		t.Run(r.Name, func(t *testing.T) {
+			dir := repoOf(t, r.State)
+			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// The Git adapter gives each Changed row real git's answers (#1669).
+func TestChangedContract(t *testing.T) {
+	for _, r := range vcstest.ChangedRows {
+		t.Run(r.Name, func(t *testing.T) {
+			dir := repoOf(t, r.State)
+			if err := r.Check(Adapter{}, dir, revsOf(t, dir, r.State)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
 // repoOf makes s in a temp dir and gives the dir: its Earlier files
 // committed first, then its Tracked files committed as HEAD (staged only
 // with NoCommit), its upstream branch set, its Ignored ones in the exclude

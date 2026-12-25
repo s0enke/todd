@@ -19,6 +19,21 @@ type VCS interface {
 	// (path -> content), as git stores it; a name with no file there is
 	// not in it. None without rev or a repo.
 	Blobs(root, rev string, names []string) map[string]string
+	// File is name, relative to root, as the revision rev has it;
+	// fs.ErrNotExist when rev has no such path, another error when name is a
+	// dir there or the VCS cannot tell: an unknown rev, no repo.
+	File(root, rev, name string) ([]byte, error)
+	// Changed are the files under root that differ on disk from the
+	// revision rev, or that the repo neither tracks nor ignores, by slash
+	// path relative to root, in no set order; a rename is both names.
+	// False when the VCS could not list them all: an unknown rev (the
+	// untracked ones still come), no repo.
+	Changed(root, rev string) ([]string, bool)
+	// ChangedInRepo is Changed for the whole repo that holds root: the
+	// files that differ from rev lie anywhere in it, by slash path from
+	// its top, and a rename is its new name only. The untracked ones are
+	// those under root, relative to root.
+	ChangedInRepo(root, rev string) ([]string, bool)
 	// UpstreamBase is the merge base of the HEAD of the repo that holds
 	// root with its upstream; "" without a repo, an upstream or a merge
 	// base.

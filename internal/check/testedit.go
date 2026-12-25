@@ -26,7 +26,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		return judge.Allow("code-unchanged") // the last green again: nothing to judge (#957)
 	}
 	refresh := func() {
-		if cycle.CodeClean(l, root, c.Base) {
+		if cycle.CodeClean(vcs, l, root, c.Base) {
 			_, _ = result.BeforeOf(vcs, l, c, root, nil) // saves the map of HEAD for the edits after it (#259); not on amber (#621)
 		} else {
 			base.EnsureMap(vcs, l, c, root) // as BeforeOf does (#1422)
@@ -49,7 +49,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1246)
 		after.UpstreamMoved = upstreamMoved(vcs, c, root, r) // named beside them (#1254)
 		after.ProdAtLastGreen = base.ProdSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
-		last, _ := r.File(root, file) // not there at the last green: none
+		last, _ := r.File(vcs, root, file) // not there at the last green: none
 		old, _ := os.ReadFile(filepath.Join(root, file))
 		after.TestsBackToLastGreen = cycle.BackTo(l, last, old, []byte(content)) // the cycle's own tests taken back (#1147)
 		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content))      // the cycle's own tests changed (#1403)
@@ -102,7 +102,7 @@ func upstreamMoved(vcs vcs.VCS, c runner.Config, root string, r base.Record) []s
 // which. With no removal since then it is no step of one (#1753).
 func endsRemoval(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) bool {
 	since := base.For(vcs, l, root, c) // the last green (Q86), else T0 (#560)
-	ran, removal := ranRemovedSince(l, c, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
+	ran, removal := ranRemovedSince(vcs, l, c, root, since, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 	if !removal {
 		return false
 	}
@@ -117,10 +117,10 @@ func endsRemoval(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, cont
 // ranRemovedSince is ranRemoved for the production files now (path ->
 // content) changed since the last green since: the units that ran a line
 // the removal since then deleted, if all of it deletes (#1003).
-func ranRemovedSince(l lang.Language, c runner.Config, root string, since cycle.Base, now map[string]string) (map[lang.UnitID]bool, bool) {
+func ranRemovedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root string, since cycle.Base, now map[string]string) (map[lang.UnitID]bool, bool) {
 	was := map[string]string{}
 	for f := range now {
-		b, _ := since.File(root, f) // a new file: none
+		b, _ := since.File(vcs, root, f) // a new file: none
 		was[f] = string(b)
 	}
 	m, _ := base.Map(l, c, root)

@@ -43,6 +43,35 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 	return at
 }
 
+// File is name, relative to root, as Show gives it at rev. When Show fails,
+// git ls-tree says whether rev lacks the file: it then succeeds and lists
+// nothing, and the error is fs.ErrNotExist. A dir at rev is listed, so its
+// error is another one.
+func (Adapter) File(root, rev, name string) ([]byte, error) {
+	content, err := Show(rev, name, root)
+	if err != nil {
+		if listed, lsErr := command(root, "ls-tree", "-z", rev, "--", "./"+filepath.ToSlash(name)).Output(); lsErr == nil && len(listed) == 0 {
+			return nil, os.ErrNotExist
+		}
+	}
+	return content, err
+}
+
+// Changed are the files under root that git's diff against rev names, and
+// the untracked ones it does not ignore, relative to root; a rename is
+// both names. False when a git command failed: its names are left out.
+func (Adapter) Changed(root, rev string) ([]string, bool) {
+	return changedNames(root, rev, "--relative", "--no-renames")
+}
+
+// ChangedInRepo are the files of the whole repo that git's diff against
+// rev names, by path from the repo top, a rename by its new name only, and
+// the untracked ones under root it does not ignore, relative to root.
+// False when a git command failed: its names are left out.
+func (Adapter) ChangedInRepo(root, rev string) ([]string, bool) {
+	return changedNames(root, rev)
+}
+
 // UpstreamBase is the merge base of the HEAD of the repo that holds root
 // with its upstream; "" without a repo, an upstream or a merge base.
 func (Adapter) UpstreamBase(root string) string {

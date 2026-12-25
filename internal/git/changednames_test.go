@@ -17,10 +17,10 @@ func changedNamesRepo(t *testing.T) string {
 	return root
 }
 
-// ChangedNames are git's changed files against rev and the untracked ones
+// changedNames are git's changed files against rev and the untracked ones
 // it does not ignore (#1664).
 func TestChangedNamesAreDiffAndUntracked(t *testing.T) {
-	names, ok := ChangedNames(changedNamesRepo(t), "HEAD")
+	names, ok := changedNames(changedNamesRepo(t), "HEAD")
 
 	slices.Sort(names)
 	if want := []string{"a.txt", "c.txt", "sub/b.txt"}; !ok || !slices.Equal(names, want) {
@@ -31,7 +31,7 @@ func TestChangedNamesAreDiffAndUntracked(t *testing.T) {
 // The diff options go to git's diff: --relative in a subdir names only the
 // subdir's files, relative to it (#1664).
 func TestChangedNamesPassTheDiffOptions(t *testing.T) {
-	names, ok := ChangedNames(filepath.Join(changedNamesRepo(t), "sub"), "HEAD", "--relative")
+	names, ok := changedNames(filepath.Join(changedNamesRepo(t), "sub"), "HEAD", "--relative")
 
 	if want := []string{"b.txt"}; !ok || !slices.Equal(names, want) {
 		t.Errorf("got %q, %v; want %q, true", names, ok, want)
@@ -41,7 +41,7 @@ func TestChangedNamesPassTheDiffOptions(t *testing.T) {
 // A rev git does not know fails the diff: not ok, and the untracked names
 // still come (#1664).
 func TestChangedNamesWithAnUnknownRev(t *testing.T) {
-	names, ok := ChangedNames(changedNamesRepo(t), "nope")
+	names, ok := changedNames(changedNamesRepo(t), "nope")
 
 	if want := []string{"c.txt"}; ok || !slices.Equal(names, want) {
 		t.Errorf("got %q, %v; want %q, false", names, ok, want)

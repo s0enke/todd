@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
@@ -15,9 +14,9 @@ import (
 // Base is the tree the cycle's changes are found against (#558): a git
 // tree-ish (Rev) or the last green's record.
 type Base interface {
-	// File is file, relative to root, as it is at the base; an error if
-	// the base has no such file.
-	File(root, file string) ([]byte, error)
+	// File is file, relative to root, as it is at the base, which may ask v
+	// for it (#1669); an error if the base has no such file.
+	File(v vcs.VCS, root, file string) ([]byte, error)
 	// ChangedBy are the files under root that differ from the base or are
 	// new and not ignored, slash-separated and relative to root; v says
 	// which .toddignore lists (#1666).
@@ -28,10 +27,10 @@ type Base interface {
 // checkpoint's base commit.
 type Rev string
 
-// File is file, relative to root, as git.Show gives it at r.
-func (r Rev) File(root, file string) ([]byte, error) {
-	rev := string(r)
-	return git.Show(rev, file, root)
+// File is file, relative to root, as v has it at r; fs.ErrNotExist if r has
+// no such file, another error if v cannot tell or file is a dir there.
+func (r Rev) File(v vcs.VCS, root, file string) ([]byte, error) {
+	return v.File(root, string(r), file)
 }
 
 // ChangedBy are the files git's diff against r names, and the untracked
@@ -44,7 +43,7 @@ func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
 
 // Listed is ChangedBy and whether git could list them all.
 func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
-	names, ok = git.ChangedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
+	names, ok = vcs.Changed(root, string(r)) // a rename's old path too (roborev 489)
 	return NotIgnored(vcs, root, names), ok
 }
 
@@ -64,11 +63,11 @@ func NotIgnored(vcs vcs.VCS, root string, names []string) []string {
 
 // Heads are the versions at b in root of files (path -> content), and the
 // files b lacks, in path order (#361).
-func Heads(root string, b Base, files map[string]string) (map[string]string, []string) {
+func Heads(vcs vcs.VCS, root string, b Base, files map[string]string) (map[string]string, []string) {
 	heads := map[string]string{}
 	var added []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if head, err := b.File(root, f); err == nil {
+		if head, err := b.File(vcs, root, f); err == nil {
 			heads[f] = string(head)
 		} else {
 			added = append(added, f)
@@ -80,8 +79,8 @@ func Heads(root string, b Base, files map[string]string) (map[string]string, []s
 // ChangedLines are the lines of file that content changes against the file
 // at b (the hook's base, the last green, Q86), or nil for all lines when b
 // has no such file.
-func ChangedLines(root string, b Base, file string, content string) map[int]bool {
-	head, err := b.File(root, file)
+func ChangedLines(vcs vcs.VCS, root string, b Base, file string, content string) map[int]bool {
+	head, err := b.File(vcs, root, file)
 	if err != nil {
 		return nil
 	}
@@ -117,8 +116,8 @@ func Kept(old, new []byte) map[int]int {
 // CodeClean says the code files of root are base's, with no new code file
 // that is not ignored: other files (docs, notes, config) may differ (#294).
 // Without git or a base it is not clean.
-func CodeClean(l lang.Language, root, base string) bool {
-	names, ok := git.ChangedNames(root, base)
+func CodeClean(vcs vcs.VCS, l lang.Language, root, base string) bool {
+	names, ok := vcs.ChangedInRepo(root, base)
 	if !ok {
 		return false
 	}

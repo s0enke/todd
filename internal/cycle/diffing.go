@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Diffing is l with a mutation run on only the lines the cycle changes
@@ -15,12 +16,12 @@ import (
 // the cycle's changed production files) with what that run needs in the
 // shadow copy: their base versions and the list of new files. Otherwise it
 // is l and files.
-func Diffing(l lang.Language, root string, b Base, files map[string]string) (lang.Language, map[string]string) {
+func Diffing(vcs vcs.VCS, l lang.Language, root string, b Base, files map[string]string) (lang.Language, map[string]string) {
 	d, ok := l.(lang.DiffMutator)
 	if !ok {
 		return l, files
 	}
-	heads, added := Heads(root, b, files)
+	heads, added := Heads(vcs, root, b, files)
 	out := maps.Clone(files)
 	for f, head := range heads {
 		out[filepath.Join(".todd-base", f)] = head
