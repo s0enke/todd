@@ -15,6 +15,11 @@ func KnownBase(root, base string) bool {
 	return command(root, "rev-parse", "--verify", base).Run() == nil
 }
 
+// Differs says name, a file relative to root, differs on disk from its
+// version at rev; false for a file git does not track, and when git cannot
+// tell.
+func (Adapter) Differs(root, rev, name string) bool { return LockDiffers(root, rev, name) }
+
 // LockDiffers says lock, a file relative to root, differs from its version
 // in base (#287); git failing tells no difference.
 // ponytail: an untracked lock file is not in git's diff.
