@@ -45,6 +45,9 @@ type Step struct {
 	// Changed is the number of tests of the step's test file that the step
 	// adds, changes or deletes, or all (#1582). Empty: none to check.
 	Changed Changed
+	// Beside is what the step's test-file edit changes beside the tests
+	// (#1957). Empty: none to check.
+	Beside Beside
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
 	// CheckpointCauses. Empty: the checkpoint gives Cause.
@@ -99,6 +102,23 @@ func (c *Changed) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: changed: %q, want a number or all", n.Line, n.Value)
 	}
 	*c = Changed(n.Value)
+	return nil
+}
+
+// Beside is a step's fact about what its edit of a test file changes beside
+// the tests, from the adapter's TestFileEdit of the file before and after it
+// (#1957): nothing, as when an import leaves with the test that used it
+// (#484), or other. The core reads it to tell a test taken back, so each
+// adapter's contract suite checks it (Q128). Empty: none to check.
+type Beside string
+
+// UnmarshalYAML takes nothing or other only: a typo is an error, never a
+// check that checks nothing.
+func (b *Beside) UnmarshalYAML(n *yaml.Node) error {
+	if n.Value != "nothing" && n.Value != "other" {
+		return fmt.Errorf("line %d: beside: %q, want nothing or other", n.Line, n.Value)
+	}
+	*b = Beside(n.Value)
 	return nil
 }
 

@@ -1,0 +1,44 @@
+base: calc
+steps:
+  - file: more_test.go
+    write: |
+      package calc
+
+      import (
+      	"strconv"
+      	"strings"
+      	"testing"
+      )
+
+      func TestAddPrinted(t *testing.T) {
+      	if strconv.Itoa(Add(4, 3)) != "7" {
+      		t.Fatal("want 7")
+      	}
+      }
+
+      func TestAddRepeated(t *testing.T) {
+      	if strings.Repeat("a", Add(1, 1)) != "aaa" {
+      		t.Fatal("want aaa")
+      	}
+      }
+  - file: calc_test.go
+    append: "\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n"
+  - file: calc.go
+    append: "\nfunc Sub(a, b int) int { return 0 }\n"
+  - file: calc.go
+    old: "func Sub(a, b int) int { return 0 }"
+    new: "func Sub(a, b int) int { return a - b }"
+  - file: more_test.go
+    write: |
+      package calc
+
+      import (
+      	"strconv"
+      	"testing"
+      )
+
+      func TestAddPrinted(t *testing.T) {
+      	if strconv.Itoa(Add(4, 3)) != "7" {
+      		t.Fatal("want 7")
+      	}
+      }

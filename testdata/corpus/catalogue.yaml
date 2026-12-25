@@ -46,6 +46,13 @@
 # with the adapter's own diff (lang.DiffTestFile; one without it gives all).
 # The judging since the last green reads the tests from that diff, so a
 # missed one is a false allow.
+# Optional beside (#1957): what the step's edit of its test file changes
+# beside the tests, in the tree after it against the tree before it: nothing,
+# as when an import leaves with the test that used it (#484), or other; an
+# added helper is other. Each adapter's contract suite checks it with the
+# adapter's own answer (lang.Additive; one without it skips the field). The
+# take-back of a red test reads it (Q117), so a wrong nothing is a false
+# allow and a wrong other a false block.
 #
 # An outside step (#1425) is a change that lands with no check: a Bash
 # write, a git restore, a branch switch. It has no expect, cause or after;
@@ -1102,6 +1109,18 @@ resolved/back-to-last-green-from-amber:
     - {kind: edit, does: add a new test file that pins the new function, expect: allow, cause: red, after: red}
     - {kind: edit, does: leave the last green's test file not parsing, expect: allow, cause: amber, after: amber/compile-error, changed: all}
     - {kind: edit, does: put that file back byte for byte as at the last green, expect: allow, cause: red, after: green}
+
+# PHP has no fixture: its adapter can't tell what a test edit changes beside
+# the tests (no lang.Additive), so a use line that leaves counts as a change.
+resolved/back-to-last-green-with-import:
+  intent: a new test file holds two tests, each with an import of its own, one of them wrong; a production cycle runs while it is red; the wrong test and its import are taken back, and the import that leaves with its test is no change of the rest (#1957, #484)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: "add a test file with two tests, each with its own import, one with a wrong expectation", expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a test that calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: take the wrong test and its import back, expect: allow, cause: red, after: green, beside: nothing}
 
 resolved/back-past-last-green:
   intent: as resolved/back-to-last-green-untested, but the edit to green also drops the check the last green had; the test does not end as at the last green, so it stays test-passes (#1147)

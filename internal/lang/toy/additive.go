@@ -22,6 +22,11 @@ import (
 // or deletes the file, a source line is no other change (#1538): each test
 // runs in a subshell that sources its own file only (run), so the line
 // reaches no old test, as Go's imports in a new file reach none (#1196).
+// One that leaves an old file is none either (#1957), as Go's import that
+// leaves with the tests that used it (#484). Toy has no build that proves
+// the line unused. The test run after the edit shows a call that is now
+// missing. It does not show a kept test that read a variable of the sourced
+// file, or ran its redefinition of a function: a known limit of toy (#1957).
 func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	was, err1 := nonTestParts(old)
 	now, err2 := nonTestParts(new)
@@ -29,7 +34,7 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 		return lang.TestFileEdit{}, err
 	}
 	e := lang.TestFileEdit{Helpers: map[int]bool{}}
-	whole := len(old) == 0 || len(new) == 0 // the edit creates or deletes the file (#1538)
+	created := len(old) == 0 // the edit creates the file (#1538)
 	decls := map[string]bool{}
 	added := map[string]bool{}
 	changed := map[string]bool{} // the names of the helpers it changes or removes
@@ -43,7 +48,7 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 				}
 			case p.name != "":
 				decls[p.name] = true
-			case whole && sourceLine.MatchString(text): // toy's import, as Go's in #1196
+			case sourceLine.MatchString(text): // toy's import, gone with the tests that used it, as Go's in #484 (#1957)
 			default:
 				return lang.TestFileEdit{Other: true}, nil
 			}
@@ -58,7 +63,7 @@ func (Toy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 				}
 			case p.name != "":
 				decls[p.name] = true
-			case whole && sourceLine.MatchString(text): // toy's import, as Go's in #1196
+			case created && sourceLine.MatchString(text): // toy's import, as Go's in #1196
 			default:
 				return lang.TestFileEdit{Other: true}, nil
 			}
