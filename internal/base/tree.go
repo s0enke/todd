@@ -30,7 +30,7 @@ func TreeKept(vcs vcs.VCS, root string, since cycle.Base) (string, []string, str
 	back := map[string]string{}
 	var kept []string
 	for _, f := range since.ChangedBy(vcs, root) {
-		b, ferr := LastGreenFile(root, since, f)
+		b, ferr := LastGreenFile(vcs, root, since, f)
 		switch {
 		case ferr == nil:
 			back[f] = string(b)

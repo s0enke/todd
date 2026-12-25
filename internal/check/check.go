@@ -180,7 +180,7 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 	files := map[string]string{}
 	for _, name := range changed {
 		files[name] = runner.Removed // new since rev
-		if content, err := cycle.Rev(rev).File(root, name); err == nil {
+		if content, err := cycle.Rev(rev).File(vcs, root, name); err == nil {
 			files[name] = string(content)
 		}
 	}

@@ -64,8 +64,9 @@ func For(vcs vcs.VCS, l Classifier, root string, c runner.Config) cycle.Base {
 // green had no such file, ErrNoContent if the record keeps only its hash
 // (a file that is no code whose content HEAD has, or that atHead does not
 // keep). A link on file's path does not count: the writer into a copy
-// handles it (runner.SetFiles, #1534).
-func (r Record) File(_, file string) ([]byte, error) {
+// handles it (runner.SetFiles, #1534). A record holds its contents itself
+// and asks no port.
+func (r Record) File(_ vcs.VCS, _, file string) ([]byte, error) {
 	hash, had := r.Files[filepath.ToSlash(file)]
 	content, ok := r.Contents[hash]
 	if !had {
