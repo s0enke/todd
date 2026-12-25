@@ -18,7 +18,7 @@ func TestKnownBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	for base, want := range map[string]bool{strings.TrimSpace(string(head)): true, "nope": false} {
-		if got := KnownBase(root, base); got != want {
+		if got := (Adapter{}).Knows(root, base); got != want {
 			t.Errorf("%s: got %v, want %v", base, got, want)
 		}
 	}

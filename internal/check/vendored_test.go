@@ -25,7 +25,7 @@ func TestPHPCheckpointSkipsChangedLock(t *testing.T) {
 	root := t.TempDir()
 	port, _ := vcstest.State{Tracked: []string{"deps.lock"}, Disk: map[string]string{"deps.lock": "{\"packages\": []}\n"}}.Memory(t, root)
 
-	got := CheckTree(port, vendoredToy{},runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=false"}), root, "HEAD")
+	got := CheckTree(port, vendoredToy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=false"}), root, "HEAD")
 
 	if got.Verdict != "allow" || got.Cause != "skipped" || !strings.Contains(got.Reason, "deps.lock") {
 		t.Errorf("got %s %q (%s), want allow skipped naming deps.lock", got.Verdict, got.Cause, got.Reason)

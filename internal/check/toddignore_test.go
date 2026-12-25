@@ -54,7 +54,7 @@ func TestCheckToddignoreHidesCode(t *testing.T) {
 	fixture.WriteFiles(t, root, files)
 	port, _ := vcstest.State{Tracked: []string{".toddignore", "calc.toy"}, Content: files}.Memory(t, root)
 
-	got := Check(port,toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
+	got := Check(port, toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
 
 	if got.Verdict != "deny" || got.Cause != "toddignore-hides-code" {
 		t.Errorf("got %+v, want deny toddignore-hides-code", got)

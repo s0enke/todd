@@ -8,12 +8,8 @@ import (
 // Knows says git knows rev, a revision or another tree-ish, in the repo
 // that holds root; false without a repo. A full object id counts as known
 // also when the repo has no such object: rev-parse --verify does not look.
-func (Adapter) Knows(root, rev string) bool { return KnownBase(root, rev) }
-
-// KnownBase says git knows base, the tree-ish a checkpoint of the project
-// at root is judged against (#276).
-func KnownBase(root, base string) bool {
-	return command(root, "rev-parse", "--verify", base).Run() == nil
+func (Adapter) Knows(root, rev string) bool {
+	return command(root, "rev-parse", "--verify", rev).Run() == nil
 }
 
 // Differs says name, a file relative to root, differs on disk from its

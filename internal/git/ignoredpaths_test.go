@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 )
 
-// IgnoredPaths are the untracked paths git ignores under root: a dir
+// Ignored are the untracked paths git ignores under root: a dir
 // ignored as a whole is one entry with a trailing slash, an ignored file
 // is its own entry; tracked and unignored files are not in it (#1663).
 func TestIgnoredPathsAreTheIgnoredFilesAndDirs(t *testing.T) {
@@ -17,7 +17,7 @@ func TestIgnoredPathsAreTheIgnoredFilesAndDirs(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "limit.txt"), "5")
 	fixture.WriteFile(t, filepath.Join(root, "b.txt"), "b")
 
-	got := IgnoredPaths(root)
+	got := (Adapter{}).Ignored(root)
 
 	slices.Sort(got)
 	if want := []string{"gen/", "limit.txt"}; !slices.Equal(got, want) {
@@ -27,7 +27,7 @@ func TestIgnoredPathsAreTheIgnoredFilesAndDirs(t *testing.T) {
 
 // Outside a repository git fails: no paths.
 func TestIgnoredPathsOutsideARepoAreNone(t *testing.T) {
-	if got := IgnoredPaths(t.TempDir()); len(got) != 0 {
+	if got := (Adapter{}).Ignored(t.TempDir()); len(got) != 0 {
 		t.Errorf("got %q, want none", got)
 	}
 }
