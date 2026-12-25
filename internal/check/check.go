@@ -177,19 +177,19 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 	if err != nil {
 		return "", nil, "todd could not copy the project (" + err.Error() + ")"
 	}
-	// Blobs, as a link now may be a directory at rev: it has no content.
-	files := vcs.Blobs(root, rev, changed)
+	files := map[string]string{}
 	for _, name := range changed {
-		if _, ok := files[name]; !ok { // new since rev
-			files[name] = runner.Removed
+		files[name] = runner.Removed // new since rev
+		if content, err := cycle.Rev(rev).File(root, name); err == nil {
+			files[name] = string(content)
 		}
 	}
 	// ponytail: another failed write leaves the file out of the base, as a
 	// file at rev that is a directory now.
 	err = runner.SetFiles(dir, files, os.ModePerm)
-	if _, under := err.(runner.UnderLinkError); under {
+	if e, under := err.(runner.UnderLinkError); under {
 		_ = os.RemoveAll(dir)
-		return "", nil, "todd could not copy the project (" + err.Error() + ")"
+		return "", nil, "todd could not copy the project (" + e.File + " is under a link (" + e.Link + "), and todd writes nothing through a link): replace " + e.Link + " with what " + rev + " has there, and check again"
 	}
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time

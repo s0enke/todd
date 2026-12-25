@@ -90,6 +90,7 @@ func TestBaseCopyUnderALinkThatStays(t *testing.T) {
 func TestCheckpointLeavesTheTargetOfALink(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "2m")
 	t.Setenv("TODD_EXEC", "")
+	t.Setenv("HOME", t.TempDir()) // the cache on macOS
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	checks := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{
