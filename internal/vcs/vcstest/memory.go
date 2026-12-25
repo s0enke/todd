@@ -22,10 +22,11 @@ func (m Memory) OffHead(root string) []string {
 // Ignored are the Excluded paths under root, relative to root.
 func (m Memory) Ignored(root string) []string { return m.below(root, m.Excluded) }
 
-// Knows says rev is HeadID, also by the name HEAD, or EarlierID.
+// Knows says rev is HeadID, also by the name HEAD, or EarlierID, or in a
+// repo any full object id: 40 hex digits.
 func (m Memory) Knows(root, rev string) bool {
 	_, ok := m.at(rev)
-	return ok
+	return ok || !m.NoRepo && len(rev) == 40 && strings.Trim(rev, "0123456789abcdef") == ""
 }
 
 // Differs says the content of name, relative to root, at rev is not that

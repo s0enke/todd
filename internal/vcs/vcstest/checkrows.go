@@ -79,8 +79,10 @@ var KnowsRows = []KnowsRow{
 	{Name: "HEAD by its name, from below the top", State: State{Tracked: []string{"sub/a.go"}}, Root: "sub", RevName: "HEAD", Want: true},
 	{Name: "the earlier commit", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Rev: EarlierRev, Want: true},
 	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev},
+	{Name: "a full object id the repo lacks", State: State{Tracked: []string{"a.go"}}, RevName: "0123456789abcdef0123456789abcdef01234567", Want: true},
 	{Name: "HEAD by its name, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, RevName: "HEAD"},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, RevName: "HEAD"},
+	{Name: "a full object id outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, RevName: "0123456789abcdef0123456789abcdef01234567"},
 }
 
 // Check asks v the row's question about the project at Root below top,
