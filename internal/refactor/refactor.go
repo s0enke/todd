@@ -281,7 +281,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	}
 	start := time.Now()
 	// A map behind its record is mapped again at the last green (#1197), here
-	// for the line's map_ms: unchangedSince then finds it in step. With no map
+	// for the line's map_ms: unchangedSince then runs no map again. With no map
 	// of the check's environment, the last green is mapped there (#1833).
 	m := base.MapAgainst(l, c, root, since)
 	behind := !m.Held() || m.Behind() != ""
