@@ -66,6 +66,23 @@ func TestTreeViewAnswersForTheJudgedDir(t *testing.T) {
 	}
 }
 
+// Differs is about a file of the base or the tree, as git diff is (#978): a
+// file beside the tree's is a change, and differs from nothing.
+func TestTreeViewDiffersOnlyInFilesOfTheBaseOrTheTree(t *testing.T) {
+	project, revs, dir := earlierJudged(t)
+	v, _ := viewOf(project, "/repo", revs.Head, revs.Earlier, dir)
+	fixture.WriteFile(t, filepath.Join(dir, "copied.lock"), "copied")
+
+	if got, _ := v.Changed(dir, "HEAD"); !slices.Contains(got, "copied.lock") {
+		t.Fatalf("Changed = %q, want copied.lock in it", got)
+	}
+	for name, want := range map[string]bool{"copied.lock": false, "b.toy": true, "c.toy": true} {
+		if got := v.Differs(dir, "HEAD", name); got != want {
+			t.Errorf("Differs(%s) = %v, want %v", name, got, want)
+		}
+	}
+}
+
 // A root that is not the judged dir is the project's port's to answer (#978).
 func TestTreeViewPassesAnotherRootOn(t *testing.T) {
 	project, revs, dir := earlierJudged(t)

@@ -60,12 +60,15 @@ func (v treeView) Changed(root, rev string) ([]string, bool) {
 	return v.ChangedIn(v.root, v.base, v.tree, v.dir)
 }
 
+// Differs is false for a file that neither the base nor the tree has: a
+// change, but one git's diff does not name.
 func (v treeView) Differs(root, rev, name string) bool {
 	if root != v.dir {
 		return v.VCS.Differs(root, rev, name)
 	}
 	changed, _ := v.Changed(root, rev)
-	return slices.Contains(changed, name)
+	_, err := v.File(root, rev, name)
+	return slices.Contains(changed, name) && (err == nil || slices.Contains(v.files, name))
 }
 
 func (v treeView) File(root, rev, name string) ([]byte, error) {
