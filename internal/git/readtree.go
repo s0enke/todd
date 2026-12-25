@@ -17,11 +17,8 @@ func (Adapter) ReadTree(root, tree, dir string) (string, error) {
 		return "", err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	// A tree the repo does not know, or an option, reads as "", which
-	// read-tree refuses.
-	id, _ := command(root, "rev-parse", "--verify", "--end-of-options", tree).Output()
 	for _, args := range [][]string{
-		{"read-tree", strings.TrimSpace(string(id))},
+		{"read-tree", "--end-of-options", tree},
 		{"--work-tree=" + dir, "checkout-index", "-a", "-f"},
 	} {
 		cmd := command(root, args...)

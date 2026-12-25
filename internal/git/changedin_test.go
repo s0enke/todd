@@ -90,6 +90,15 @@ func TestChangedInNamesAnEmptyFileGoneFromTheDir(t *testing.T) {
 	}
 }
 
+// A tree named like an option of git is one the repo does not know (#978).
+func TestChangedInTakesNoOption(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
+
+	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", "--empty", t.TempDir()); ok {
+		t.Errorf("the tree --empty: ChangedIn = %q, true; want false", got)
+	}
+}
+
 // A repo that sets diff.autoRefreshIndex to false gets the same answer: git
 // would name every file, for an index without the files' stat data (#978).
 func TestChangedInNeedsNoRefreshedIndex(t *testing.T) {

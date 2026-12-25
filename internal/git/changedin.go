@@ -24,7 +24,7 @@ func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 	gitDir, up, _ := strings.Cut(strings.TrimSuffix(string(at), "\n"), "\n")
 	var names []byte
 	for _, args := range [][]string{
-		{"read-tree", tree},
+		{"read-tree", "--end-of-options", tree},
 		{"-c", "diff.autoRefreshIndex=true", "diff", "--name-only", "-z", "--relative", "--no-renames", base, "--"},
 		{"ls-files", "--others", "--exclude-standard", "-z"},
 	} {
