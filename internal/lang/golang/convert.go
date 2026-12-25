@@ -20,7 +20,8 @@ var (
 // as its own module in .todd-convert, so the project's go.mod needs no
 // golang.org/x/tools; the asked lines go in .todd-convert/lines.json. The
 // dir is fresh: go would build the project's .go files there too, and read
-// its vendor dir or go.work (#1481).
+// its vendor dir or go.work (#1481). A go.work above it still counts
+// (#1951).
 func (Go) ConversionsCommand(lines []lang.Line) *lang.Analysis {
 	asked, _ := json.Marshal(lines) // strings and ints: cannot fail
 	return &lang.Analysis{
