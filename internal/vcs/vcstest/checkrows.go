@@ -184,11 +184,11 @@ func failure(command string, wanted bool, err error) error {
 }
 
 // filesIn are the files below dir with their content, by slash path from
-// it, but git's own.
+// it.
 func filesIn(dir string) map[string]string {
 	files := map[string]string{}
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && d.Name() != ".git" {
+		if err == nil && !d.IsDir() {
 			content, _ := os.ReadFile(p)
 			rel, _ := filepath.Rel(dir, p)
 			files[filepath.ToSlash(rel)] = string(content)
