@@ -10,13 +10,14 @@ import (
 // need not exist, by git's own matcher; no .gitignore and no tracked file
 // counts. Without a temp dir for git to read them from: false.
 func (Adapter) Excludes(patterns, name string) bool {
-	tmp, err := os.MkdirTemp("", "todd-patterns-")
+	f, err := os.CreateTemp("", "todd-patterns-")
 	if err != nil {
 		return false
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
-	file := filepath.Join(tmp, "excludes")
-	_ = os.WriteFile(file, []byte(patterns), 0o600) // not written: git reads no pattern
+	defer func() { _ = os.Remove(f.Name()) }()
+	_, _ = f.WriteString(patterns)
+	_ = f.Close()
+	file, _ := filepath.Abs(f.Name()) // git runs in another dir; the temp file exists: its path resolves
 	return Excludes(file, name)
 }
 
