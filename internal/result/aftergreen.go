@@ -1,6 +1,7 @@
 package result
 
 import (
+	"maps"
 	"os"
 	"slices"
 
@@ -18,8 +19,11 @@ import (
 // a unit failed, and stores the map, so the map refresh after it runs
 // nothing. The rules are State's: a failed build ends it, a run killed at
 // the test timeout is amber, and affected tests that are all gone run
-// every test. It has each unit's result of the coverage run (#1000): a
-// deny names the tests that failed, a removal the tests it broke.
+// every test. It has each unit's result of the coverage run (#1000), and
+// of red dirty tests (#1890): a deny names the tests that failed, a
+// removal the tests it broke. Red dirty tests are red only once the
+// coverage run gave its results too: a red with a broken test unknown
+// would allow a removal that broke it.
 func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -44,7 +48,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	if s.Result, s.Cause, counting = count(s.Result, s.Cause, dirtyRan); counting != "" {
 		return s, counting
 	}
-	if s.Result == lang.Red || s.Cause == "compile-error" {
+	if s.Cause == "compile-error" {
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
@@ -88,6 +92,13 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	last := &runs[len(runs)-1]
 	if last.Result, last.Cause, counting = count(last.Result, last.Cause, s.Units); counting != "" {
 		return s, counting
+	}
+	if runs[0].Result == lang.Red {
+		runs[0].Final = last.Result == lang.Green
+		both := map[lang.UnitID]bool{}
+		maps.Copy(both, s.Units)
+		maps.Copy(both, dirtyRan) // last: a test that failed in it stays failed
+		s.Units = both
 	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
