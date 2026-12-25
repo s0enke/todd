@@ -17,9 +17,8 @@ const maxKept = 1 << 20
 // hash of and whose blob at that commit is another, up to maxKept bytes
 // and valid UTF-8 (#1624, roborev 2077): so the record gives the last
 // green's content where git can't. The record's JSON changes any other
-// byte, so other content stays hash-only. OffHead marks what it keeps:
-// Record.File gives none of it through a link (roborev 2122). Without a
-// commit no blob is HEAD's, so each such file is kept.
+// byte, so other content stays hash-only. Without a commit no blob is
+// HEAD's, so each such file is kept.
 func atHead(vcs vcs.VCS, root string, r Record, files map[string]string) Record {
 	r.Head = vcs.Head(root)
 	var names []string
@@ -33,9 +32,6 @@ func atHead(vcs vcs.VCS, root string, r Record, files map[string]string) Record 
 	for _, f := range names {
 		if b, ok := at[f]; !ok || b != files[f] {
 			r.Contents[r.Files[f]] = files[f]
-			if !slices.Contains(r.OffHead, r.Files[f]) {
-				r.OffHead = append(r.OffHead, r.Files[f])
-			}
 		}
 	}
 	return r

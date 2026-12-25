@@ -63,12 +63,9 @@ func For(vcs vcs.VCS, l Classifier, root string, c runner.Config) cycle.Base {
 // File is file's content at the last green; fs.ErrNotExist if the last
 // green had no such file, ErrNoContent if the record keeps only its hash
 // (a file that is no code whose content HEAD has, or that atHead does not
-// keep), and bare ErrNoContent for content atHead kept (OffHead) of a file
-// that root reaches through a link now: the copy would write it through
-// the link (roborev 2122). #1534 owns the lasting rule at the writer.
-// Known limit: the mark is by hash, so content that a code file of the
-// green holds too is given through a link, as on main (roborev 2131 #2).
-func (r Record) File(root, file string) ([]byte, error) {
+// keep). A link on file's path does not count: the writer into a copy
+// handles it (runner.SetFiles, #1534).
+func (r Record) File(_, file string) ([]byte, error) {
 	hash, had := r.Files[filepath.ToSlash(file)]
 	content, ok := r.Contents[hash]
 	if !had {
@@ -77,22 +74,7 @@ func (r Record) File(root, file string) ([]byte, error) {
 	if !ok {
 		return nil, NoContentError{Hash: hash, Head: r.Head, Base: r.Base}
 	}
-	if slices.Contains(r.OffHead, hash) && throughLink(root, file) {
-		return nil, ErrNoContent
-	}
 	return []byte(content), nil
-}
-
-// throughLink says whether root reaches file through a link: the file or a
-// directory on its path below root is one, whether or not its target is
-// there. A missing part below a link is found at the link.
-func throughLink(root, file string) bool {
-	for at := filepath.Clean(file); at != "."; at = filepath.Dir(at) {
-		if fi, err := os.Lstat(filepath.Join(root, at)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
-			return true
-		}
-	}
-	return false
 }
 
 // ErrNoContent is Record.File's error for a file the last green had that
