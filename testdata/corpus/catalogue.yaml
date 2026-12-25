@@ -1265,6 +1265,14 @@ bash/tree-call-then-own-wrong-test:
     - {kind: edit, does: add a test with a wrong expectation, expect: allow, cause: red, after: red}
     - {kind: edit, does: fix the test's expectation, expect: allow, cause: refactor, after: green}
 
+bash/delete-comments-only-file:
+  intent: a test sources a file that has only comments; a deleted file is not unchanged code, whatever its shape, so the checkpoint runs the tests and the deletion is put back (#1713); the way out is to change the test first, then the deletion is kept
+  languages: [toy]
+  steps:
+    - {kind: bash, does: delete the file the test sources, expect: deny, cause: red, after: green}
+    - {kind: edit, does: the test no longer sources the file, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: delete the file, expect: allow, cause: green, after: green}
+
 # Proven maps (#1770, Q140): a check may pick its affected tests against the
 # map of a complete run since the last green, which reuses the results of the
 # tests it does not pick. The reuse changes no verdict: each scenario has a
