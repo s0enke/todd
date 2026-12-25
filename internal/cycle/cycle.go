@@ -12,6 +12,9 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
+// VCS is the port until each caller passes its own (interim, #1669).
+var VCS vcs.VCS = git.Adapter{}
+
 // Base is the tree the cycle's changes are found against (#558): a git
 // tree-ish (Rev) or the last green's record.
 type Base interface {
@@ -31,7 +34,7 @@ type Rev string
 // File is file, relative to root, as git.Show gives it at r.
 func (r Rev) File(root, file string) ([]byte, error) {
 	rev := string(r)
-	return git.Show(rev, file, root)
+	return VCS.File(root, rev, file)
 }
 
 // ChangedBy are the files git's diff against r names, and the untracked
@@ -44,7 +47,7 @@ func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
 
 // Listed is ChangedBy and whether git could list them all.
 func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
-	names, ok = git.ChangedNames(root, string(r), "--relative", "--no-renames") // a rename's old path too (roborev 489)
+	names, ok = VCS.Changed(root, string(r)) // a rename's old path too (roborev 489)
 	return NotIgnored(vcs, root, names), ok
 }
 
@@ -118,7 +121,7 @@ func Kept(old, new []byte) map[int]int {
 // that is not ignored: other files (docs, notes, config) may differ (#294).
 // Without git or a base it is not clean.
 func CodeClean(l lang.Language, root, base string) bool {
-	names, ok := git.ChangedNames(root, base)
+	names, ok := VCS.ChangedInRepo(root, base)
 	if !ok {
 		return false
 	}
