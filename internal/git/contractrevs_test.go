@@ -6,12 +6,14 @@ import (
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
-// The ids of each Revs row's real repository are of the row's commits
-// (#1816).
+// The real repository of each Revs row has the row's commits and no other:
+// git is asked for each one, whatever the state says (#1816).
 func TestRevsContract(t *testing.T) {
 	for _, r := range vcstest.RevsRows {
 		t.Run(r.Name, func(t *testing.T) {
-			if err := r.Check(revsOf(t, repoOf(t, r.State), r.State)); err != nil {
+			dir := repoOf(t, r.State)
+			revs := vcstest.Revs{Head: Out(dir, "rev-parse", "--verify", "-q", "HEAD"), Earlier: Out(dir, "rev-parse", "--verify", "-q", "HEAD~1")}
+			if err := r.Check(revs); err != nil {
 				t.Error(err)
 			}
 		})
