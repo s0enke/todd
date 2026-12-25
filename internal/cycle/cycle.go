@@ -77,7 +77,7 @@ func Heads(root string, b Base, files map[string]string) (map[string]string, []s
 	heads := map[string]string{}
 	var added []string
 	for _, f := range slices.Sorted(maps.Keys(files)) {
-		if head, err := b.File(root, f); err == nil {
+		if head, err := b.FileBy(VCS, root, f); err == nil {
 			heads[f] = string(head)
 		} else {
 			added = append(added, f)
@@ -90,7 +90,7 @@ func Heads(root string, b Base, files map[string]string) (map[string]string, []s
 // at b (the hook's base, the last green, Q86), or nil for all lines when b
 // has no such file.
 func ChangedLines(root string, b Base, file string, content string) map[int]bool {
-	head, err := b.File(root, file)
+	head, err := b.FileBy(VCS, root, file)
 	if err != nil {
 		return nil
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -34,7 +35,7 @@ func TestAtHeadKeepsTheContentHeadDoesNotHave(t *testing.T) {
 		file string
 		err  error
 	}{{"data.txt", nil}, {"new.txt", nil}, {"max.txt", nil}, {"same.txt", ErrNoContent}, {"big.txt", ErrNoContent}} {
-		b, err := r.File(root, tc.file)
+		b, err := r.FileBy(cycle.VCS, root, tc.file)
 		if !errors.Is(err, tc.err) || err == nil && string(b) != files[tc.file] {
 			t.Errorf("%s: got %d bytes, %v; want its content kept: %v", tc.file, len(b), err, tc.err == nil)
 		}

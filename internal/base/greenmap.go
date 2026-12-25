@@ -63,7 +63,7 @@ func (g GreenMap) Stale() string {
 		if g.l.Classify(f) != lang.Production {
 			continue
 		}
-		if was, err := g.since.File(g.root, f); err == nil && !g.Tree.Holds(filepath.ToSlash(f), was) {
+		if was, err := g.since.FileBy(cycle.VCS, g.root, f); err == nil && !g.Tree.Holds(filepath.ToSlash(f), was) {
 			return f
 		}
 	}
@@ -73,7 +73,7 @@ func (g GreenMap) Stale() string {
 // Lacks are the tests of file (slash-separated) at the last green, by
 // name, that the map does not have in that shape.
 func (g GreenMap) Lacks(file string) []string {
-	was, _ := g.since.File(g.root, file) // not there at the last green: no tests
+	was, _ := g.since.FileBy(cycle.VCS, g.root, file) // not there at the last green: no tests
 	named, _ := g.l.Tests(was)
 	var lacks []string
 	for _, name := range slices.Sorted(maps.Keys(named)) {
@@ -102,7 +102,7 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 	}
 	cov := g.Map
 	for _, f := range slices.Sorted(maps.Keys(changed)) {
-		was, _ := g.since.File(g.root, f) // a new file: none, of no hash the map has
+		was, _ := g.since.FileBy(cycle.VCS, g.root, f) // a new file: none, of no hash the map has
 		if !g.Tree.Holds(filepath.ToSlash(f), was) {
 			return lang.CoverageMap{}, "the last green's map is of another version of " + f
 		}
@@ -130,7 +130,7 @@ func (g GreenMap) unread(changed map[string]string) string {
 	}
 	read, pkgs := g.readBy(changed)
 	for _, f := range slices.Sorted(maps.Keys(g.Tree.Files)) {
-		if was, _ := g.since.File(g.root, f); g.Tree.Holds(f, was) {
+		if was, _ := g.since.FileBy(cycle.VCS, g.root, f); g.Tree.Holds(f, was) {
 			continue
 		}
 		for _, name := range g.Lacks(f) {

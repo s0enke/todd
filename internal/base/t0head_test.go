@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -21,7 +22,7 @@ func TestOfKeepsTheContentHeadDoesNotHave(t *testing.T) {
 	t0 := Of(git.Adapter{}, toy.Toy{}, root)
 
 	r, _ := t0.(Record)
-	b, err := r.File(root, "data.txt")
+	b, err := r.FileBy(cycle.VCS, root, "data.txt")
 	if head := fixture.Git(t, root, "rev-parse", "HEAD"); err != nil || string(b) != "2\n" || r.Head != head {
 		t.Errorf("got %q (%v), Head %q; want the first check's 2, Head %q", b, err, r.Head, head)
 	}

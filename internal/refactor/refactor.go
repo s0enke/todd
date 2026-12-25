@@ -154,7 +154,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
 	addChangedTests(since, vcs, root, edits, l)
 	for _, f := range slices.Sorted(maps.Keys(edits)) {
-		was, err := since.File(root, f)
+		was, err := since.FileBy(cycle.VCS, root, f)
 		if !m.Held() && err == nil && l.Classify(f) == lang.Test { // which tests its helpers reach is unknown (#1833)
 			if adds, err := testedit.OnlyAdds(l, was, edits[f]); !adds || err != nil {
 				return judge.Denied("todd-error", "todd has no map of the last green to judge "+f+" against, changed since then (#1833)"+mapWayOut(vcs, l, root, file, since))
@@ -181,7 +181,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		changed = append(changed, filepath.ToSlash(file))
 	}
 	for _, f := range changed {
-		was, _ := since.File(root, f)
+		was, _ := since.FileBy(cycle.VCS, root, f)
 		now, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if f == filepath.ToSlash(file) {
 			now = []byte(content)
@@ -204,7 +204,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 			case !slices.Contains(slices.Collect(maps.Values(k)), mu.Line):
 				continue
 			default:
-				old, _ := since.File(root, f)
+				old, _ := since.FileBy(cycle.VCS, root, f)
 				var ok bool
 				if back[mu], ok = mutation.MovedBack(mu, string(old), k); !ok {
 					reason := spanningMutantReason(mu)
@@ -268,7 +268,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	since := base.For(vcs, l, root, c)
 	var tests []string
 	for _, f := range since.ChangedBy(vcs, root) {
-		if _, err := since.File(root, f); err == nil && l.Classify(f) == lang.Test {
+		if _, err := since.FileBy(cycle.VCS, root, f); err == nil && l.Classify(f) == lang.Test {
 			tests = append(tests, f)
 		}
 	}
