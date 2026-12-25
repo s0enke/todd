@@ -198,18 +198,16 @@ func setFile(path, content string, perm fs.FileMode) error {
 	return os.WriteFile(path, []byte(content), perm)
 }
 
-// WriteFiles writes files (relative path -> content) into dir. It cannot
-// remove a file: Removed is an error, so the marker is never written.
+// WriteFiles writes files (relative path -> content) into dir, as SetFiles
+// does. It cannot remove a file: Removed is an error, so the marker is never
+// written.
 func WriteFiles(dir string, files map[string][]byte) error {
+	set := map[string]string{}
 	for name, content := range files {
-		path := filepath.Join(dir, name)
 		if string(content) == Removed {
-			return &fs.PathError{Op: "write", Path: path, Err: fs.ErrInvalid}
+			return &fs.PathError{Op: "write", Path: filepath.Join(dir, name), Err: fs.ErrInvalid}
 		}
-		_ = os.MkdirAll(filepath.Dir(path), 0o755) // a failure fails WriteFile right after (#453)
-		if err := os.WriteFile(path, content, 0o644); err != nil {
-			return err
-		}
+		set[name] = string(content)
 	}
-	return nil
+	return SetFiles(dir, set, 0o644)
 }

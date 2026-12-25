@@ -90,8 +90,8 @@ func TestBaseRunProblemDirty(t *testing.T) {
 	}
 }
 
-// goneBase is a base with a file new since that is not on disk: the copy
-// of its tree has no such file to take out.
+// goneBase is a base with a file new since that is a directory with content
+// on disk: the copy of its tree can't leave it out.
 type goneBase struct{}
 
 func (goneBase) File(string, string) ([]byte, error) { return nil, os.ErrNotExist }
@@ -100,6 +100,9 @@ func (goneBase) ChangedBy(vcs.VCS, string) []string  { return []string{"gone.toy
 // A base whose tree todd cannot copy is atBase's problem; no unit runs.
 func TestAtBaseTreeProblem(t *testing.T) {
 	root, _ := toyProject(t)
+	if err := os.MkdirAll(filepath.Join(root, "gone.toy", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	results, problem := atBase(git.Adapter{}, toy.Toy{}, config(), root, goneBase{})([]lang.Unit{{Package: ".", Test: "test_add"}})
 
