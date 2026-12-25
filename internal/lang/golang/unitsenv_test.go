@@ -50,3 +50,40 @@ func TestUnitsCommandSetsNoVariableOfTheTests(t *testing.T) {
 		t.Errorf("got %q, %v; want no variable of the script in the tests' environment", out, err)
 	}
 }
+
+// A test started through a units command sees the project's value of a
+// variable that the environment exports (#1654), also under a short name a
+// script could take for itself. The fake go prints the value of each.
+func TestUnitsCommandsKeepTheProjectsVariables(t *testing.T) {
+	t.Parallel()
+	limit := func([]lang.Unit) time.Duration { return time.Minute }
+	units := []lang.Unit{{Package: "example.com/p", Test: "TestA"}}
+	for name, argv := range map[string][]string{
+		"units":         Go{}.UnitsCommand(limit, units),
+		"first failure": Go{}.FirstFailureCommand(limit, units),
+		"first pass":    Go{}.FirstPassCommand(limit, units, nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			bin := t.TempDir()
+			for tool, src := range map[string]string{
+				"go": "#!/bin/sh\n[ \"$1\" = list ] && { echo example.com/root; exit 0; }\n" +
+					"echo \"$d $root $n $lane $st $i\"\n",
+				"nproc": "#!/bin/sh\necho 4\n",
+			} {
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte(src), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command(argv[0], argv[1:]...)
+			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"),
+				"d=my-d", "root=my-root", "n=my-n", "lane=my-lane", "st=my-st", "i=my-i")
+
+			out, err := cmd.Output()
+
+			if want := "my-d my-root my-n my-lane my-st my-i\n"; err != nil || string(out) != want {
+				t.Errorf("got %q, %v; want the project's values %q", out, err, want)
+			}
+		})
+	}
+}

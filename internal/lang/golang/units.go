@@ -57,6 +57,9 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // package of the pattern, data sets below a cut), which only costs time.
 // It asks limit once per go test call, with that call's units (Q84).
 // The calls run side by side (parallelCalls, #458).
+// The variables of its script, and of the scripts of FirstFailureCommand and
+// FirstPassCommand, start with todd_, a prefix todd keeps for itself: a
+// project must not give its tests a variable with that prefix (#1654).
 func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	of := runGroups(units)
 	var runs []string
@@ -87,21 +90,23 @@ func (Go) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit)
 // signal) prints nothing. The exit status is non-zero if any call failed.
 // The inner shell gets the files' directory as its first argument, never
 // through the environment: the script exports none of its variables
-// (#1637). A name of them that the environment already holds stays
-// exported, so the tests see it with the script's value.
-const parallelCalls = `d=$(mktemp -d); root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); n=0; lane=; : >"$d/items"; ` +
-	`while [ $# -gt 0 ]; do n=$((n+1)); printf %s "$1" >"$d/$n.run"; printf %s "$2" >"$d/$n.pkgs"; printf %s "$3" >"$d/$n.limit"; : >"$d/$n.out"; : >"$d/$n.err"; ` +
-	`case " $2 " in *" ${root:-/} "*) lane="$lane${lane:+:}$n";; *) echo $n >>"$d/items";; esac; shift 3; done; ` +
-	`{ [ -z "$lane" ] || echo "$lane"; cat "$d/items"; } | xargs -n1 -P "$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)" sh -c ` +
-	`'d=$1; st=0; for i in $(echo "$2" | tr : " "); do go test -json -trimpath -count=1 -timeout "$(cat "$d/$i.limit")" ` +
-	`-run "$(cat "$d/$i.run")" $(cat "$d/$i.pkgs") >"$d/$i.out" 2>"$d/$i.err" || st=$?; done; exit $st' sh "$d"; st=$?; ` +
-	`i=0; while [ $i -lt $n ]; do i=$((i+1)); cat "$d/$i.out"; cat "$d/$i.err" >&2; done; rm -rf "$d"; exit $st`
+// (#1637). A shell keeps a name exported that the environment already
+// holds, so each name starts with todd_, the prefix UnitsCommand reserves
+// (#1654).
+const parallelCalls = `todd_d=$(mktemp -d); todd_root=$(go list -e -f '{{.ImportPath}}' . 2>/dev/null); todd_n=0; todd_lane=; : >"$todd_d/items"; ` +
+	`while [ $# -gt 0 ]; do todd_n=$((todd_n+1)); printf %s "$1" >"$todd_d/$todd_n.run"; printf %s "$2" >"$todd_d/$todd_n.pkgs"; ` +
+	`printf %s "$3" >"$todd_d/$todd_n.limit"; : >"$todd_d/$todd_n.out"; : >"$todd_d/$todd_n.err"; ` +
+	`case " $2 " in *" ${todd_root:-/} "*) todd_lane="$todd_lane${todd_lane:+:}$todd_n";; *) echo $todd_n >>"$todd_d/items";; esac; shift 3; done; ` +
+	`{ [ -z "$todd_lane" ] || echo "$todd_lane"; cat "$todd_d/items"; } | xargs -n1 -P "$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)" sh -c ` +
+	`'todd_d=$1; todd_st=0; for todd_i in $(echo "$2" | tr : " "); do go test -json -trimpath -count=1 -timeout "$(cat "$todd_d/$todd_i.limit")" ` +
+	`-run "$(cat "$todd_d/$todd_i.run")" $(cat "$todd_d/$todd_i.pkgs") >"$todd_d/$todd_i.out" 2>"$todd_d/$todd_i.err" || todd_st=$?; done; exit $todd_st' sh "$todd_d"; todd_st=$?; ` +
+	`todd_i=0; while [ $todd_i -lt $todd_n ]; do todd_i=$((todd_i+1)); cat "$todd_d/$todd_i.out"; cat "$todd_d/$todd_i.err" >&2; done; rm -rf "$todd_d"; exit $todd_st`
 
 // runLoop is the script of the go test calls of a units command: go test
 // with flags for each -run pattern, its packages and its timeout, then
 // after each call, and the last failed call's exit status.
 func runLoop(flags, then string) string {
-	return `st=0; ` + loop(`[ $# -gt 0 ]`, flags, then) + `; exit $st`
+	return `todd_st=0; ` + loop(`[ $# -gt 0 ]`, flags, then) + `; exit $todd_st`
 }
 
 // loop is a while loop of runLoop's go test calls: one per pattern,
@@ -155,7 +160,7 @@ func without(tests, out []string) []string {
 // (Q80): go test -failfast, and no go test after a failed one.
 func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	argv := g.UnitsCommand(limit, units)
-	argv[2] = runLoop(" -failfast", "|| { st=$?; break; }")
+	argv[2] = runLoop(" -failfast", "|| { todd_st=$?; break; }")
 	return argv
 }
 
@@ -163,8 +168,8 @@ func (g Go) FirstFailureCommand(limit func([]lang.Unit) time.Duration, units []l
 // unit of first alone, in the given order, until one passes (#418).
 func (g Go) FirstPassCommand(limit func([]lang.Unit) time.Duration, units, first []lang.Unit) []string {
 	argv := g.UnitsCommand(limit, units)
-	argv[2] = `st=0; ` + loop(`[ "$1" != -- ]`, "", "|| st=$?") + `; shift; ` +
-		loop(`[ $# -gt 0 ]`, "", "&& break || st=$?") + `; exit $st` // "--": no pattern is it
+	argv[2] = `todd_st=0; ` + loop(`[ "$1" != -- ]`, "", "|| todd_st=$?") + `; shift; ` +
+		loop(`[ $# -gt 0 ]`, "", "&& break || todd_st=$?") + `; exit $todd_st` // "--": no pattern is it
 	argv = append(argv, "--")
 	for _, u := range first {
 		argv = append(argv, "", u.Package, limit([]lang.Unit{u}).String())
