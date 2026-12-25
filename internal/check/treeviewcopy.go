@@ -17,12 +17,16 @@ func (v treeView) ReadTree(root, tree, dir string) (string, error) {
 
 // Ignored are the project's ignored paths, which todd copies into the judged
 // dir, without the changes there: the tree's ignore files do not name those.
-// A dir that holds a change is given as its other files.
+// A dir that holds a change is given as its other files. None when git cannot
+// tell the changes: one of them would get into the base.
 func (v treeView) Ignored(root string) []string {
 	if root != v.dir {
 		return v.VCS.Ignored(root)
 	}
-	changed, _ := v.Changed(root, v.base)
+	changed, ok := v.Changed(root, v.base)
+	if !ok {
+		return nil
+	}
 	var ignored []string
 	for _, p := range v.VCS.Ignored(v.root) {
 		in := strings.TrimSuffix(p, "/") + "/"
