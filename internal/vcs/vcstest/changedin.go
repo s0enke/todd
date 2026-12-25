@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // ChangedInRow is one ChangedIn question about a dir that ReadTree filled
@@ -41,10 +43,7 @@ var ChangedInRows = []ChangedInRow{
 // the row's state, and removes the dir. It tells an answer that is not the
 // row's, in any order, a dir it cannot make or fill, and revs without an id
 // of Base or Tree. A tree the repo does not know leaves the dir empty.
-func (r ChangedInRow) Check(v interface {
-	ReadTree(root, tree, dir string) (string, error)
-	ChangedIn(root, base, tree, dir string) ([]string, bool)
-}, top string, revs Revs) error {
+func (r ChangedInRow) Check(v vcs.VCS, top string, revs Revs) error {
 	base, err := revs.asked(r.Base, "")
 	if err != nil {
 		return err
