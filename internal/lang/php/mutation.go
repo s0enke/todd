@@ -14,7 +14,7 @@ import (
 // the run saw, as the log's paths are absolute.
 type mutationReport struct {
 	Root string
-	Log  struct{ Escaped, Uncovered []logEntry }
+	Log  *struct{ Escaped, Uncovered []logEntry }
 }
 
 type logEntry struct {
@@ -121,11 +121,14 @@ func (p PHP) TestsDiffMutation(dir string, tests []string, limit time.Duration) 
 func (PHP) MutationRuns(string, string) bool { return true }
 
 // ParseSurvivors reads the report: the escaped mutants and those no test
-// ran.
+// ran. A report without a root or a log is an error (#1810).
 func (PHP) ParseSurvivors(b []byte) ([]lang.Mutant, error) {
 	var r mutationReport
 	if err := json.Unmarshal(b, &r); err != nil {
 		return nil, err
+	}
+	if r.Root == "" || r.Log == nil {
+		return nil, fmt.Errorf("want one object with root and log, got %q", b)
 	}
 	var out []lang.Mutant
 	for _, e := range append(r.Log.Escaped, r.Log.Uncovered...) {
