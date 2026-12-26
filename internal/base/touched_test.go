@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -38,7 +37,7 @@ func TestTouched(t *testing.T) {
 			b, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": tc.base}, Step{})
 			m := covcache.Cache{Tree: covcache.Tree{Files: map[string]string{"calc.toy": hash(tc.mapAt)}}, Map: ran}
 
-			if got := Touched(git.Adapter{}, root, b, m, tc.files); !maps.Equal(got, tc.want) {
+			if got := Touched(noRepoAt(t, root), root, b, m, tc.files); !maps.Equal(got, tc.want) {
 				t.Errorf("Touched = %v, want %v", got, tc.want)
 			}
 		})

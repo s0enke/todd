@@ -105,10 +105,11 @@ func TestChangedContract(t *testing.T) {
 }
 
 // repoOf makes s in a temp dir and gives the dir: its Earlier files
-// committed first, then its Tracked files committed as HEAD (staged only
-// with NoCommit), its upstream branch set, its Ignored ones in the exclude
-// file, with its IgnoredDirs, and on disk, its Untracked ones on disk, then its Disk content and
-// its Gone files; with NoRepo no repo at all.
+// committed first, then its Tracked files and its TrackedLinks committed as
+// HEAD (staged only with NoCommit), its upstream branch set, its Ignored ones in the exclude
+// file, with its IgnoredDirs, and on disk, its Gone files deleted, its
+// Untracked ones on disk, then its Disk content, its Links and its Repos;
+// with NoRepo no repo at all.
 func repoOf(t *testing.T, s vcstest.State) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -131,6 +132,11 @@ func repoOf(t *testing.T, s vcstest.State) string {
 		for _, f := range s.Tracked {
 			fixture.WriteFile(t, filepath.Join(dir, f), content(f))
 		}
+		for _, l := range s.TrackedLinks {
+			if err := os.Symlink(t.TempDir(), filepath.Join(dir, l)); err != nil {
+				t.Fatal(err)
+			}
+		}
 		fixture.Git(t, dir, "add", "-A")
 		if !s.NoCommit {
 			fixture.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "head")
@@ -146,14 +152,26 @@ func repoOf(t *testing.T, s vcstest.State) string {
 			fixture.WriteFile(t, filepath.Join(dir, f), content(f))
 		}
 	}
+	for _, f := range s.Gone {
+		_ = os.Remove(filepath.Join(dir, f))
+	}
 	for _, f := range s.Untracked {
 		fixture.WriteFile(t, filepath.Join(dir, f), content(f))
 	}
 	for f, c := range s.Disk {
 		fixture.WriteFile(t, filepath.Join(dir, f), c)
 	}
-	for _, f := range s.Gone {
-		_ = os.Remove(filepath.Join(dir, f))
+	for _, l := range s.Links {
+		if err := os.RemoveAll(filepath.Join(dir, l)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(t.TempDir(), filepath.Join(dir, l)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, r := range s.Repos {
+		fixture.WriteFile(t, filepath.Join(dir, r, "f"), "f\n")
+		fixture.Git(t, filepath.Join(dir, r), "init", "-q")
 	}
 	return dir
 }

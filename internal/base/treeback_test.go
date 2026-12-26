@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -31,7 +30,7 @@ func TestTreeSetsTheLastGreenBack(t *testing.T) {
 		}
 	}
 
-	dir, problem := Tree(git.Adapter{}, root, treeThen{})
+	dir, problem := Tree(noRepoAt(t, root), root, treeThen{})
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	a, err := os.ReadFile(filepath.Join(dir, "a.txt"))

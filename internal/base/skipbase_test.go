@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // The first step since the last full check that ends at its dirty run
@@ -14,21 +14,21 @@ import (
 // keeps it, and a full check drops it (#606).
 func TestSkipBase(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	if _, ok := SkipBase(root); ok {
 		t.Fatal("a skip base before any step that skipped its affected run")
 	}
 
-	if err := Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
+	if err := Skipped(repo, toy.Toy{}, root); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
-	if err := Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
+	if err := Skipped(repo, toy.Toy{}, root); err != nil {
 		t.Fatal(err)
 	}
 
 	r, ok := SkipBase(root)
-	got, err := r.File(git.Adapter{}, root, "calc.toy")
+	got, err := r.File(repo, root, "calc.toy")
 	if !ok || err != nil || string(got) != add {
 		t.Errorf("the skip base's calc.toy: %q, %v, %v; want the first skip's", got, ok, err)
 	}
@@ -44,8 +44,8 @@ func TestSkippedCannotWrite(t *testing.T) {
 	cache := filepath.Join(t.TempDir(), "cache")
 	fixture.WriteFile(t, cache, "a file, not a dir")
 	t.Setenv("XDG_CACHE_HOME", cache)
-	root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
-	if err := Skipped(git.Adapter{}, toy.Toy{}, root); err == nil {
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+	if err := Skipped(repo, toy.Toy{}, root); err == nil {
 		t.Error("no error for a skip base that could not be written")
 	}
 }

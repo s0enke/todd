@@ -8,10 +8,10 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // unlisted is toy whose dependency listing fails: a check that lists
@@ -78,15 +78,17 @@ func TestLastGreenTestPackages(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir())
 			root := t.TempDir()
+			repo := noRepoAt(t, root)
 			if tc.repo {
-				root = fixture.Committed(t, map[string]string{"calc.toy": add})
+				root, repo = vcstest.Committed(t, map[string]string{"calc.toy": add})
+				repo.Paths = append(repo.Paths, "helper/h.toy")
 			}
 			fixture.WriteFile(t, filepath.Join(root, "helper", "h.toy"), tc.disk)
 			if tc.setup != nil {
 				tc.setup(t, root)
 			}
 
-			got, problem := LastGreenTestPackages(git.Adapter{}, tc.l, tc.l, runner.LoadConfig(), root)
+			got, problem := LastGreenTestPackages(repo, tc.l, tc.l, runner.LoadConfig(), root)
 
 			if !slices.Equal(got, tc.want) || (tc.problem == "") != (problem == "") || !strings.Contains(problem, tc.problem) {
 				t.Errorf("got %q, problem %q; want %q, a problem with %q", got, problem, tc.want, tc.problem)

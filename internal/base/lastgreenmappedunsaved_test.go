@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -15,7 +14,7 @@ import (
 // A map of the last green that cannot be saved is a problem of the run: a
 // reader would go on with the map that is behind (#1197, roborev 4093).
 func TestLastGreenMappedSaysTheMapIsNotSaved(t *testing.T) {
-	root := lastGreenOf(t, nil)
+	root, repo := lastGreenIn(t, nil)
 	path, err := covcache.Path(root, mapFile)
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +26,7 @@ func TestLastGreenMappedSaysTheMapIsNotSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if problem := LastGreenMapped(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
+	if problem := LastGreenMapped(repo, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
 		t.Errorf("problem %q, want one that says the map is not saved", problem)
 	}
 }

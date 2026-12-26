@@ -6,11 +6,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // testPackagesOf is depsOf whose one test package is its dependency
@@ -43,12 +42,12 @@ func TestRecordedTestPackages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 			if err := covcache.Save(root, covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}); err != nil {
 				t.Fatal(err)
 			}
 
-			Recorded(git.Adapter{}, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
+			Recorded(repo, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			m, _ := covcache.Read[covcache.Cache](root, "last-green-map.json")
 			if !slices.Equal(m.TestPackages, tc.want) {

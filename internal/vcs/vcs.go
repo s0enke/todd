@@ -22,7 +22,9 @@ type VCS interface {
 	Blobs(root, rev string, names []string) map[string]string
 	// File is name, relative to root, as the revision rev has it;
 	// fs.ErrNotExist when rev has no such path, another error when name is a
-	// dir there or the VCS cannot tell: an unknown rev, no repo.
+	// dir there or the VCS cannot tell: an unknown rev, no repo. The empty
+	// rev is git's index, and a file it lacks is another error, not
+	// fs.ErrNotExist.
 	File(root, rev, name string) ([]byte, error)
 	// Changed are the files under root that differ on disk from the
 	// revision rev, or that the repo neither tracks nor ignores, by slash
@@ -54,7 +56,8 @@ type VCS interface {
 	Delivered(root, from, to string) []string
 	// Files are the files of root that the repo tracks or does not
 	// ignore, by slash path relative to root, in no set order; false
-	// outside a repo.
+	// outside a repo. A link to a dir is named by its own path, and an
+	// untracked repo in the repo by its dir, which ends in "/".
 	Files(root string) ([]string, bool)
 	// OffHead are the files under root, relative to it, that a checkout of
 	// HEAD puts back: changed since, staged or not, or deleted. None

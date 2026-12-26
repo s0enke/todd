@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A file that is no code, changed since the last green, stays in the last
@@ -16,12 +16,13 @@ import (
 // still left out.
 func TestTreeKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "a.txt": "0\n"})
+	root, m := vcstest.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "a.txt": "0\n"})
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "a.txt": "1\n"}, Step{Allowed: true, Green: true, Judged: true})
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "new.txt"), "new\n")
+	m.Paths = append(m.Paths, "new.txt")
 
-	dir, problem := Tree(git.Adapter{}, root, r)
+	dir, problem := Tree(m, root, r)
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	a, err := os.ReadFile(filepath.Join(dir, "a.txt"))

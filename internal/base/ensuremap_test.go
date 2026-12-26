@@ -6,10 +6,10 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // An edit's check whose base has no map of its own maps the base's tree:
@@ -32,11 +32,11 @@ func TestEnsureMapMapsTheBasesTree(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
-			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests})
+			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests})
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), both)
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), more)
 			l, c := toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root)
-			Of(git.Adapter{}, l, root) // the first check saves T0
+			Of(repo, l, root) // the first check saves T0
 			if tc.record {
 				r, _ := Next(l, Record{}, map[string]string{"calc.toy": both, "calc_test.toy": more}, Step{})
 				if err := Save(root, r); err != nil {
@@ -50,7 +50,7 @@ func TestEnsureMapMapsTheBasesTree(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($1 + $2))\n}\n") // a removal goes on
 
-			EnsureMap(git.Adapter{}, l, c, root)
+			EnsureMap(repo, l, c, root)
 
 			m, ok := Map(l, c, root)
 			ran := map[string]bool{}
@@ -69,13 +69,13 @@ func TestEnsureMapKeepsTheBasesMap(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
-	root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	l, c := toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root)
 	if err := covcache.Write(root, mapFile, covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_own"}}}}); err != nil {
 		t.Fatal(err)
 	}
 
-	EnsureMap(git.Adapter{}, l, c, root)
+	EnsureMap(repo, l, c, root)
 
 	if m, _ := Map(l, c, root); len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_own" {
 		t.Errorf("got the units %v, want the map's own test_own", m.Map.Units)
@@ -88,11 +88,11 @@ func TestEnsureMapWritesNoneForACommit(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
-	root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	c := runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root)
 	c.T0 = false
 
-	EnsureMap(git.Adapter{}, toy.Toy{}, c, root)
+	EnsureMap(repo, toy.Toy{}, c, root)
 
 	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok {
 		t.Errorf("got the map %+v, want none", m)

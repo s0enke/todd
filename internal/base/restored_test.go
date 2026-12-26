@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // An edit restores the record when no file of the tree after it differs
@@ -19,30 +19,31 @@ func TestRecordRestored(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		content string
-		disk    func(t *testing.T, root string)
+		disk    func(t *testing.T, root string, repo *vcstest.Memory)
 		want    bool
 	}{
-		{"restores the record", tested, func(*testing.T, string) {}, true},
-		{"the edit differs", tested + "test_more() {\n\tadd 1 1\n}\n", func(*testing.T, string) {}, false},
-		{"another file differs", tested, func(t *testing.T, root string) {
+		{"restores the record", tested, func(*testing.T, string, *vcstest.Memory) {}, true},
+		{"the edit differs", tested + "test_more() {\n\tadd 1 1\n}\n", func(*testing.T, string, *vcstest.Memory) {}, false},
+		{"another file differs", tested, func(t *testing.T, root string, _ *vcstest.Memory) {
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 		}, false},
-		{"a new file", tested, func(t *testing.T, root string) {
+		{"a new file", tested, func(t *testing.T, root string, repo *vcstest.Memory) {
 			fixture.WriteFile(t, filepath.Join(root, "new.toy"), mul)
+			repo.Paths = append(repo.Paths, "new.toy")
 		}, false},
-		{"a recorded file is gone", tested, func(t *testing.T, root string) {
+		{"a recorded file is gone", tested, func(t *testing.T, root string, _ *vcstest.Memory) {
 			if err := os.Remove(filepath.Join(root, "calc.toy")); err != nil {
 				t.Fatal(err)
 			}
 		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := fixture.Committed(t, committed)
+			root, repo := vcstest.Committed(t, committed)
 			r, _ := Next(toy.Toy{}, Record{}, committed, Step{Allowed: true, Green: true, Judged: true})
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), amber)
-			tc.disk(t, root)
+			tc.disk(t, root, &repo)
 
-			if got := r.Restored(git.Adapter{}, root, "calc_test.toy", tc.content); got != tc.want {
+			if got := r.Restored(repo, root, "calc_test.toy", tc.content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A changed path that is a directory on disk (an embedded repo, which git
@@ -21,16 +21,16 @@ func TestLastGreenMappedLeavesOutADirectory(t *testing.T) {
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	files := map[string]string{"calc.toy": calc, "calc_test.toy": tests}
-	root := fixture.Committed(t, files)
+	root, repo := vcstest.Committed(t, files)
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "sub", "f.txt"), "f\n")
-	fixture.Git(t, filepath.Join(root, "sub"), "init", "-q")
 	fixture.WriteFile(t, filepath.Join(root, "zz.toy"), "new\n") // after "sub/": still left out
+	repo.Paths = append(repo.Paths, "sub/", "zz.toy")
 
-	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat zz.toy || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, depsOf{argv: []string{"sh", "-c", "cat zz.toy || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {

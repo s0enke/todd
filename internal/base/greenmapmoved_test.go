@@ -7,7 +7,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -65,7 +64,7 @@ func TestGreenMapMoved(t *testing.T) {
 	green := map[string]string{"calc/calc.toy": movedCalc, "calc/calc_test.toy": movedAdd + movedSub, "other/other.toy": mul}
 	g := movedMap(t, green, green, map[string]string{"calc/calc.toy": movedDeleted})
 
-	cov, problem := g.Moved(git.Adapter{})
+	cov, problem := g.Moved(noRepoAt(t, g.root))
 
 	want := movedUnits()
 	want[1].Ran = nil
@@ -105,7 +104,7 @@ func TestGreenMapMovedProblem(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			g := movedMap(t, tc.green, tc.mapped, tc.now)
 
-			cov, problem := g.Moved(git.Adapter{})
+			cov, problem := g.Moved(noRepoAt(t, g.root))
 
 			if problem != tc.want || problem != "" && cov.Units != nil {
 				t.Errorf("got %+v, %q; want %q", cov.Units, problem, tc.want)
@@ -125,7 +124,7 @@ func TestGreenMapMovedNewTestFilesPackages(t *testing.T) {
 		g := movedMap(t, green, mapped, map[string]string{"idle/idle.toy": "add() {\n}\n"})
 		g.Map.Packages["idle"] = "idle"
 
-		if _, problem := g.Moved(git.Adapter{}); problem != want {
+		if _, problem := g.Moved(noRepoAt(t, g.root)); problem != want {
 			t.Errorf("problem = %q, want %q", problem, want)
 		}
 	})
@@ -134,7 +133,7 @@ func TestGreenMapMovedNewTestFilesPackages(t *testing.T) {
 		g := movedMap(t, with(mapped, "other/new_test.toy", movedNew), mapped, map[string]string{"calc/calc.toy": movedDeleted})
 		g.Map.Units[2].Ran = append(g.Map.Units[2].Ran, lang.Block{File: "calc/calc.toy", From: 2, To: 2})
 
-		if _, problem := g.Moved(git.Adapter{}); problem != want {
+		if _, problem := g.Moved(noRepoAt(t, g.root)); problem != want {
 			t.Errorf("problem = %q, want %q", problem, want)
 		}
 	})
@@ -152,7 +151,7 @@ func TestGreenMapMovedNewTestFileWithTheMapsShapes(t *testing.T) {
 	}
 	g.Tree.Tests["calc/new_test.toy"] = covcache.TestFile{Tests: tests}
 
-	if _, problem := g.Moved(git.Adapter{}); problem != "" {
+	if _, problem := g.Moved(noRepoAt(t, g.root)); problem != "" {
 		t.Errorf("problem = %q, want none", problem)
 	}
 }
@@ -164,7 +163,7 @@ func TestGreenMapMovedSkipsATestFileOfItsVersion(t *testing.T) {
 	g := movedMap(t, green, green, map[string]string{"calc/calc.toy": movedDeleted})
 	delete(g.Tree.Tests, "calc/calc_test.toy")
 
-	if _, problem := g.Moved(git.Adapter{}); problem != "" {
+	if _, problem := g.Moved(noRepoAt(t, g.root)); problem != "" {
 		t.Errorf("problem = %q, want none", problem)
 	}
 }
@@ -178,11 +177,12 @@ func TestGreenMapMovedWithoutMapOrKeeper(t *testing.T) {
 	const want = "todd has no map of the last green that it can move through this removal"
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	if _, problem := MapAgainst(toy.Toy{}, runner.Config{}, t.TempDir(), Record{}).Moved(git.Adapter{}); problem != want {
+	root := t.TempDir()
+	if _, problem := MapAgainst(toy.Toy{}, runner.Config{}, root, Record{}).Moved(noRepoAt(t, root)); problem != want {
 		t.Errorf("no map: problem = %q, want %q", problem, want)
 	}
 	g := greenMapOf(t, nil, nil, nil)
-	if _, problem := MapAgainst(keepless{toy.Toy{}}, runner.Config{}, g.root, Record{}).Moved(git.Adapter{}); problem != want {
+	if _, problem := MapAgainst(keepless{toy.Toy{}}, runner.Config{}, g.root, Record{}).Moved(noRepoAt(t, g.root)); problem != want {
 		t.Errorf("no keeper: problem = %q, want %q", problem, want)
 	}
 }

@@ -56,7 +56,7 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 			revs.Earlier = "earlier"
 		}
 	}
-	m := Memory{T: t, Top: top, Excluded: s.excluded(), Paths: append(append([]string{}, s.Tracked...), s.Untracked...), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
+	m := Memory{T: t, Top: top, Excluded: s.excluded(), Paths: slices.Concat(s.Tracked, s.TrackedLinks, s.Untracked, s.Links, s.Repos), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
 	if revs.Head == "" {
 		return m, revs
 	}
@@ -96,6 +96,11 @@ var FilesRows = []FilesRow{
 	{Name: "an ignored file", State: State{Tracked: []string{"a.go"}, Ignored: []string{"c.go"}}, Want: []string{"a.go"}},
 	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/b.go"}, Untracked: []string{"sub/c.go"}}, Root: "sub", Want: []string{"b.go", "c.go"}},
 	{Name: "a tracked file gone on disk", State: State{Tracked: []string{"a.go", "b.go"}, Gone: []string{"b.go"}}, Want: []string{"a.go", "b.go"}},
+	{Name: "a dir in place of a tracked file", State: State{Tracked: []string{"a.go", "b"}, Gone: []string{"b"}, Untracked: []string{"b/c.go"}}, Want: []string{"a.go", "b", "b/c.go"}},
+	{Name: "a link to a dir", State: State{Tracked: []string{"a.go"}, Links: []string{"d"}}, Want: []string{"a.go", "d"}},
+	{Name: "a tracked link to a dir", State: State{Tracked: []string{"a.go"}, TrackedLinks: []string{"d"}}, Want: []string{"a.go", "d"}},
+	{Name: "a link in place of a tracked dir", State: State{Tracked: []string{"a.go", "d/b.go"}, Links: []string{"d"}}, Want: []string{"a.go", "d", "d/b.go"}},
+	{Name: "a repo in the repo", State: State{Tracked: []string{"a.go"}, Repos: []string{"sub/"}}, Want: []string{"a.go", "sub/"}},
 	{Name: "staged, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Want: []string{"a.go"}},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Fails: true},
 }
@@ -206,10 +211,14 @@ type FileRow struct {
 	Want    string // the content File answers
 	Missing bool   // File answers fs.ErrNotExist
 	Fails   bool   // File answers another error
+	Index   bool   // the empty rev is asked for, in place of Rev and RevName: git's index
 }
 
 // FileRows are the contract rows of File.
 var FileRows = []FileRow{
+	{Name: "the empty rev is the index", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Disk: map[string]string{"a.go": "new\n"}}, Index: true, File: "a.go", Want: "a.go\n"},
+	{Name: "a file the index lacks", State: State{Tracked: []string{"a.go"}, Untracked: []string{"new.go"}}, Index: true, File: "new.go", Fails: true},
+	{Name: "the index outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Index: true, File: "a.go", Fails: true},
 	{Name: "a file at HEAD", State: State{Tracked: []string{"a.go"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
 	{Name: "HEAD by its name", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, RevName: "HEAD", File: "a.go", Want: "a.go\n"},
 	{Name: "HEAD by its name, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, RevName: "HEAD", File: "a.go", Fails: true},
@@ -234,6 +243,9 @@ func (r FileRow) Check(v vcs.VCS, top string, revs Revs) error {
 	rev, err := revs.asked(r.Rev, r.RevName)
 	if err != nil {
 		return err
+	}
+	if r.Index {
+		rev = ""
 	}
 	got, err := v.File(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.File)
 	missing := errors.Is(err, fs.ErrNotExist)
@@ -345,6 +357,11 @@ type State struct {
 	Ignored  []string          // untracked files on disk that the repo's exclude file lists
 
 	IgnoredDirs []string // dirs that the exclude file lists as a whole, each ending in "/"; their files are in Ignored too
+
+	Links []string // untracked links to a dir outside the repo, each in place of what was at its path; only Files is asked about them
+	Repos []string // untracked dirs that are a repo of their own, each ending in "/"; only Files is asked about them
+
+	TrackedLinks []string // links to a dir outside the repo, committed in HEAD; only Files is asked about them
 }
 
 // Rev names a commit of a State; the adapter of a row gives its id (Revs).
@@ -459,6 +476,7 @@ var Rows = []Row{
 	{Name: "a blank line matches nothing", State: repo, Patterns: "d/b.go\n\nnew.go\n", Want: map[string]bool{"d/b.go": true, "new.go": true, "sub/new.go": true}},
 	{Name: "no newline at the end", State: repo, Patterns: "d/b.go", Want: map[string]bool{"d/b.go": true}},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Patterns: "a.go\n"},
+	{Name: "a root above the repo top", State: repo, Root: "..", Patterns: "a.go\n"},
 }
 
 // Check asks v the row's question about the project at Root below top,

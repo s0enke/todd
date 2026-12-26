@@ -1,10 +1,6 @@
 package base
 
-import (
-	"testing"
-
-	"github.com/s0enke/todd/internal/git"
-)
+import "testing"
 
 // A test with subtests has only units of its data sets in the map: changed
 // since the map, it counts if one of them ran a changed production file
@@ -25,7 +21,7 @@ func TestGreenMapMovedSubtests(t *testing.T) {
 			g.Map.Units[1].Test = "test_sub/case"
 			g.Map.Units[2].Test = "test_mul/case"
 
-			if _, problem := g.Moved(git.Adapter{}); problem != tc.want {
+			if _, problem := g.Moved(noRepoAt(t, g.root)); problem != tc.want {
 				t.Errorf("problem = %q, want %q", problem, tc.want)
 			}
 		})

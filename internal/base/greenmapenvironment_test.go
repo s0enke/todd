@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A map built in another environment than the check's is not held against
@@ -32,7 +32,7 @@ func TestMapAgainstInEnvironment(t *testing.T) {
 
 			g := MapAgainst(toolchained{Toy: toy.Toy{}, version: "1"}, c, root, Record{})
 
-			if _, problem := g.Moved(git.Adapter{}); g.Held() != tc.held || problem != tc.problem {
+			if _, problem := g.Moved(vcstest.Memory{T: t, Top: root, NoRepo: true}); g.Held() != tc.held || problem != tc.problem {
 				t.Errorf("held %v, problem %q; want %v, %q", g.Held(), problem, tc.held, tc.problem)
 			}
 		})

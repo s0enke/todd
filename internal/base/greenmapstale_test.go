@@ -4,11 +4,16 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
+
+// noRepoAt is the in-memory adapter for a project at root that no repo holds.
+func noRepoAt(t *testing.T, root string) vcstest.Memory {
+	return vcstest.Memory{T: t, Top: root, NoRepo: true}
+}
 
 // greenMapOf is a map of the files mapped, with these units, against the
 // record of the files green, for a project in a directory of its own.
@@ -59,7 +64,8 @@ func TestGreenMapStale(t *testing.T) {
 		{"a file the map did not run", map[string]string{"calc.toy": add, "other.toy": sub}, map[string]string{"calc.toy": add, "other.toy": mul}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := greenMapOf(t, tc.green, tc.mapped, ran).Stale(git.Adapter{}); got != tc.want {
+			g := greenMapOf(t, tc.green, tc.mapped, ran)
+			if got := g.Stale(noRepoAt(t, g.root)); got != tc.want {
 				t.Errorf("Stale = %q, want %q", got, tc.want)
 			}
 		})
