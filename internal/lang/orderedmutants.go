@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// OrderedMutants are mutants in (file, line, id) order, the one order todd
-// takes and states them in (#549, #1889).
+// OrderedMutants are mutants in (file, line, id) order, for pass two
+// (mutation.DetectedIn, #1889) and lost.FirstConfirmed (#549).
 func OrderedMutants(mutants []Mutant) []Mutant {
 	ordered := slices.Clone(mutants)
 	slices.SortFunc(ordered, func(a, b Mutant) int {
