@@ -9,42 +9,43 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// Caught's helper run names, beside a mutant's tests, those of them that
-// reach its statement's line through a child process (#1740).
+// A retry finds the helper's report of a test with lines run by a child
+// process (#2018, #1972): Caught asks no mutant by a child, a report where
+// every mutant is killed or escaped is stored, and its key is the same for a
+// test with and without such lines.
 func TestCaughtByChild(t *testing.T) {
 	root := caughtInRoot(t)
-	units := []lang.Unit{
-		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}, {File: "calc.toy", From: 1, To: 1, Child: true}}},
-		{Package: ".", Test: "test_weak", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2, Child: true}}},
+	c := caughtStoreConfig(t)
+	child := []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2, Child: true}}}}
+	own := []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}}}
+	l := newCaughtPassOne("printf 'k m1\\ns m2\\n' > report")
+
+	for i, units := range [][]lang.Unit{child, child, own} {
+		c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: root} // a new check on the same store
+		got, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}, func(lang.Mutant) []lang.Unit { return units })
+		if problem != "" || !slices.Equal(got, []bool{true, false}) {
+			t.Fatalf("check %d: caught %v, problem %q; want [true false] from the report", i+1, got, problem)
+		}
 	}
-	c := runner.LoadConfig()
-	c.PassOne = true
-	l := newCaughtPassOne("printf 'k m1\\n' > report")
 
-	_, problem := caughtWithCPU(git.Adapter{}, l, c, map[string]string{".": "."}, root, nil, []lang.Mutant{caughtInMutant("m1")}, func(lang.Mutant) []lang.Unit { return units })
-
-	if problem != "" || len(*l.runs) != 1 || !slices.Equal((*l.runs)[0].Mutants[0].ByChild, []string{"test_weak"}) {
-		t.Errorf("runs %+v, problem %q; want one with m1 by test_weak's child", *l.runs, problem)
+	if len(*l.runs) != 1 {
+		t.Errorf("%d helper runs; want 1, the later checks' from the store", len(*l.runs))
+	}
+	for _, m := range (*l.runs)[0].Mutants {
+		if len(m.ByChild) != 0 {
+			t.Errorf("%s by child %v; want none", m.Mutant.ID, m.ByChild)
+		}
 	}
 }
 
-// The key of Caught's stored report tells which tests reach a mutant through
-// a child process (#1740), in any order; a mutant none reaches so keeps the
-// key it had, so its old reports stay hits.
+// The key of Caught's stored report has no part for the tests that reach a
+// mutant through a child process (#2018).
 func TestCaughtCommandByChild(t *testing.T) {
-	argv := func(byChild ...string) []string {
-		run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: lang.Mutant{ID: "m1"}, Tests: []string{"b", "a"}, ByChild: byChild}}}
-		return caughtCommand(newCaughtPassOne(""), "pkg", run)(nil)
-	}
-	for _, tc := range []struct {
-		byChild, want []string
-	}{
-		{nil, []string{"pass-one caught", "fp", "pkg", "m1", "a b"}},
-		{[]string{"b"}, []string{"pass-one caught", "fp", "pkg", "m1", "a b", "by child", "b"}},
-		{[]string{"b", "a"}, []string{"pass-one caught", "fp", "pkg", "m1", "a b", "by child", "a b"}},
-	} {
-		if got := argv(tc.byChild...); !slices.Equal(got, tc.want) {
-			t.Errorf("by child %v: %q; want %q", tc.byChild, got, tc.want)
-		}
+	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: lang.Mutant{ID: "m1"}, Tests: []string{"b", "a"}, ByChild: []string{"b"}}}}
+
+	got := caughtCommand(newCaughtPassOne(""), "pkg", run)(nil)
+
+	if want := []string{"pass-one caught", "fp", "pkg", "m1", "a b"}; !slices.Equal(got, want) {
+		t.Errorf("key %q; want %q", got, want)
 	}
 }
