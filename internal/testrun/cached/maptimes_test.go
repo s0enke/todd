@@ -24,7 +24,7 @@ func (r timedRun) Units(string, map[string]string, []lang.Unit) testrun.MapA {
 func TestCoverageMapLineSplitsTheRunsTime(t *testing.T) {
 	times := &lang.MapTimes{Build: 3 * time.Second, Tests: 2 * time.Second, Sets: time.Second,
 		Packages: []lang.PackageBuild{{Package: "p", Build: 2500 * time.Millisecond, List: 40 * time.Millisecond}}}
-	split := `"build_ms":3000,"tests_ms":2000,"sets_ms":1000,"packages":[{"package":"p","build_ms":2500,"list_ms":40}]`
+	split := `"build_ms":3000,"tests_ms":2000,"sets_ms":1000,"package_times":[{"package":"p","build_ms":2500,"list_ms":40}]`
 	for _, c := range []struct {
 		name  string
 		kept  []covcache.Cache
