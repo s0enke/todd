@@ -1,7 +1,7 @@
 // Command passone runs a todd pass-one plan (#1090): it builds each listed
 // mutant from the overlay todd's core wrote and runs the plan's tests
 // against it, then writes the mutago report it built to
-// .todd-passone/report.json. A problem (a red baseline, an unusable input)
+// .todd-passone/report.json. A problem (an unusable input)
 // goes to stderr with a non-zero exit, so the report is the run's alone. todd
 // embeds it and runs it in a shadow copy from the module root. Stdlib only: it
 // compiles in the user's project.
@@ -116,8 +116,7 @@ type outcome struct {
 	idleCut    bool
 }
 
-// runner is the steps run needs, as fields so a test fakes them: a baseline
-// run of the unmutated package (a problem if its tests fail), a run of one
+// runner is the steps run needs, as fields so a test fakes them: a run of one
 // mutant from its own overlay build returning its verdict, and the one-build
 // path (#1118) — a single build of the package with every switchable mutant
 // folded in, then a run of one switched mutant against that binary.
@@ -134,7 +133,6 @@ type outcome struct {
 // on its own. switched runs one switched mutant against the one build,
 // selected by TODD_MUTANT.
 type runner struct {
-	baseline      func(pkg string) string
 	mutant        func(m mutant, e entry, pkg string) string
 	typeCheck     func(plan []mutant, pkg string) (map[int]bool, string)
 	oneBuildKinds func(plan []mutant, pkg string) (fell map[int]fallbackKind, failed bool)
@@ -226,12 +224,8 @@ func assemble(plan []mutant, byID map[string]entry, verdicts []string) report {
 	return r
 }
 
-// run gates on a baseline run of the unmutated package, then runs each mutant
-// against its tests and assembles the report.
+// run runs each mutant against its tests and assembles the report.
 func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (report, string) {
-	if problem := rr.baseline(pkg); problem != "" {
-		return report{}, problem
-	}
 	if rr.progress != nil {
 		rr.progress(map[string]any{"event": "start", "mutants": len(plan)})
 	}
@@ -601,10 +595,6 @@ func parallel(n, workers int, f func(i int)) {
 type config struct {
 	Pkg     string
 	Workers int
-	// Checked: todd ran the tests this run names unmutated and they passed:
-	// in the coverage run (#1790), or in caughtIn's timing run of the mutants'
-	// units (#1205). The helper takes that as its baseline.
-	Checked bool
 	// Reruns is runner.reruns: what becomes of a mutant that timed out in
 	// the queue (#1427).
 	Reruns string
@@ -662,16 +652,6 @@ func buildIn(dir, pkg, overlay, out string) string {
 	return ""
 }
 
-// realBaseline runs pkg's tests unmutated; a non-empty return is the failure,
-// so the baseline is red.
-func realBaseline(pkg string) string {
-	cmd := exec.Command("go", "test", "./"+pkg)
-	if b, err := cmd.CombinedOutput(); err != nil {
-		return "todd: the tests of " + pkg + " fail unmutated:\n" + string(b)
-	}
-	return ""
-}
-
 // logProgress adds line to the run's progress file under root (#1344).
 func logProgress(root string, line map[string]any) {
 	b, _ := json.Marshal(line)
@@ -680,9 +660,9 @@ func logProgress(root string, line map[string]any) {
 	_ = f.Close()
 }
 
-// realRunner wires run's steps to the toolchain: a baseline run of the
-// package, and a per-mutant build from its overlay (under root) then a run of
-// the built binary under the mutant's limit.
+// realRunner wires run's steps to the toolchain: a per-mutant build from its
+// overlay (under root) then a run of the built binary under the mutant's
+// limit.
 func realRunner(root string) runner {
 	var views int
 	var vetMs int64
@@ -734,7 +714,6 @@ func realRunner(root string) runner {
 			}{v, e})
 			_, _ = verdicts.Write(append(b, '\n')) // one whole line per write
 		},
-		baseline: func(pkg string) string { return realBaseline(pkg) },
 		mutant: func(m mutant, _ entry, pkg string) string {
 			n := strconv.Itoa(m.N)
 			overlay := filepath.Join(root, ".todd-passone", "overlays", n+".json")
@@ -803,16 +782,10 @@ func realRunner(root string) runner {
 	}
 }
 
-// runnerFor wires run's steps to the toolchain for cfg. A checked run skips
-// the baseline: todd already ran the tests this run names unmutated and they
-// passed, in the coverage run (#1790) or caughtIn's timing run of the mutants'
-// units (#1205), so a second unmutated run would only repeat that.
+// runnerFor wires run's steps to the toolchain for cfg.
 func runnerFor(root string, cfg config) runner {
 	rr := realRunner(root)
 	rr.reruns = cfg.Reruns
-	if cfg.Checked {
-		rr.baseline = func(string) string { return "" }
-	}
 	return rr
 }
 

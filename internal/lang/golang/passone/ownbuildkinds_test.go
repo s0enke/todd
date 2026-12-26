@@ -13,7 +13,6 @@ func TestRunOwnBuildKinds(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "sw"}, {N: 2, ID: "expr"}, {N: 3, ID: "none"}}
 	listing := []entry{raw(`{"ID":"sw"}`), raw(`{"ID":"expr"}`), raw(`{"ID":"none"}`)}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 			return map[int]fallbackKind{2: "non-boolean expression", 3: "no overlay replace"}, false
 		},

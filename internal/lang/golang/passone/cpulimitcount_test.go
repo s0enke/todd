@@ -8,8 +8,7 @@ import "testing"
 func TestRunCPULimitedCount(t *testing.T) {
 	verdicts := map[string]string{"a": "cpulimit", "b": "killed", "c": "cpulimit"}
 	rr := runner{
-		baseline: func(string) string { return "" },
-		mutant:   func(m mutant, _ entry, _ string) string { return verdicts[m.ID] },
+		mutant: func(m mutant, _ entry, _ string) string { return verdicts[m.ID] },
 	}
 
 	rep, problem := run([]mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}, {N: 3, ID: "c"}}, []entry{raw(`{"ID":"a"}`), raw(`{"ID":"b"}`), raw(`{"ID":"c"}`)}, "calc", 2, rr)

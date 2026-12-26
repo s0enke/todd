@@ -43,7 +43,6 @@ func TestRunChild(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			var calls []string
 			rr := runner{
-				baseline: func(string) string { return "" },
 				oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 					return c.fell, c.build
 				},

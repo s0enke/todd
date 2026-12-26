@@ -32,9 +32,9 @@ func TestPassOneFor(t *testing.T) {
 		wantLimit time.Duration
 		wantRuns  []string
 	}{
-		{"a selection", lang.PassOneRun{Listing: listing, Checked: true, Tests: []string{"TestX"}, Limit: 5 * time.Second}, [][]string{{"TestX"}, {"TestX"}}, 5 * time.Second, []string{"^(TestX)$"}},
-		{"no selection", lang.PassOneRun{Listing: listing, Checked: true, Limit: runner.Limit(9 * time.Second)}, [][]string{nil, nil}, runner.Limit(9 * time.Second), nil},
-		{"no limit", lang.PassOneRun{Listing: listing, Checked: true}, [][]string{nil, nil}, 0, nil},
+		{"a selection", lang.PassOneRun{Listing: listing, Tests: []string{"TestX"}, Limit: 5 * time.Second}, [][]string{{"TestX"}, {"TestX"}}, 5 * time.Second, []string{"^(TestX)$"}},
+		{"no selection", lang.PassOneRun{Listing: listing, Limit: runner.Limit(9 * time.Second)}, [][]string{nil, nil}, runner.Limit(9 * time.Second), nil},
+		{"no limit", lang.PassOneRun{Listing: listing}, [][]string{nil, nil}, 0, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fm := Go{}.PassOneFor(c.run).(filesMutator).MutationFiles("calc", nil)

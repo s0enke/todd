@@ -10,9 +10,8 @@ import (
 func TestRunProgressReruns(t *testing.T) {
 	var reruns []map[string]any
 	rr := runner{
-		baseline: func(string) string { return "" },
-		mutant:   func(mutant, entry, string) string { return "timedout" },
-		split:    func() (int64, int64) { return 40, 9 },
+		mutant: func(mutant, entry, string) string { return "timedout" },
+		split:  func() (int64, int64) { return 40, 9 },
 		progress: func(line map[string]any) {
 			if line["event"] == "rerun" {
 				reruns = append(reruns, line)

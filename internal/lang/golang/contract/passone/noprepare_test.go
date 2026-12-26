@@ -16,7 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// A run through the pass-one helper takes "checked" and its limits from the
+// A run through the pass-one helper takes its limits from the
 // test run port's answer (#1790), so no prepare run comes before it: neither
 // for a whole package nor for selected tests. Its detected and survived
 // mutants are those of the wrapper, which keeps its prepare run.

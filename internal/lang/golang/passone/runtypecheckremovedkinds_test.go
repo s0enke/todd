@@ -12,7 +12,6 @@ func TestRunTypeCheckRemovedKinds(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`)}
 	rr := runner{
-		baseline:  func(string) string { return "" },
 		typeCheck: func([]mutant, string) (map[int]bool, string) { return map[int]bool{1: true}, "" },
 		oneBuildKinds: func(p []mutant, _ string) (map[int]fallbackKind, bool) {
 			for _, m := range p {

@@ -3,12 +3,13 @@ package lang
 import "time"
 
 // PassOneRun is what todd decides for a pass-one run of a package through the
-// embedded helper (#1090, #1118): the mutants its Listing lists, and Checked
-// set when todd ran the tests this run names unmutated and they passed: in
+// embedded helper (#1090, #1118): the mutants its Listing lists. Core builds
+// one only when the tests this run names ran unmutated and passed: in
 // the coverage run, as the test run port's answer says (#1790), or in
-// caughtIn's timing run of the mutants' units (#1205). The helper takes that
-// as its baseline. Each mutant runs against Tests (nil: all the package's
-// tests), stopped after Limit, which core always sets: Q84's limit for the
+// caughtIn's timing run of the mutants' units (#1205). The helper does not
+// run these tests unmutated (#1904); only the child tests in the copy of the
+// tree still run once so (#1740). Each mutant runs against Tests (nil: all the
+// package's tests), stopped after Limit, which core always sets: Q84's limit for the
 // answer's times, or a selection's (#1102, #497, #1135).
 // Mutants, set with Listing left nil, are the run's mutants, each against its
 // own tests at Limit (#1148): mutant i's verdict is entry i's. Mutated is each
@@ -20,7 +21,6 @@ import "time"
 // the helper measures none.
 type PassOneRun struct {
 	Listing  []byte
-	Checked  bool
 	Tests    []string
 	Limit    time.Duration
 	CPULimit time.Duration

@@ -12,7 +12,7 @@ import (
 
 // The unmutated results of a mutant run's tests come from the test run port,
 // asked on the tree of the check (#1789). If each test of the run has a pass
-// with its time and its CPU time, the tests are checked and Q84's rule on
+// with its time and its CPU time, Q84's rule on
 // their times gives the limits (#1790, #1791). Otherwise the answer cannot
 // stand for the prepare run, and says why. A failure that no run of this tree
 // gave is no result: the port is asked once more, to run that test and each
@@ -40,8 +40,8 @@ func TestAnswered(t *testing.T) {
 	}
 	const fail = "todd: the tests of calc fail unmutated"
 	const settled = "a test failed under coverage and passes plainly"
-	both := unmutated{checked: true, limit: 24 * time.Second, cpu: 16 * time.Second}
-	onlyAdd := unmutated{checked: true, limit: 16 * time.Second, cpu: 12 * time.Second}
+	both := unmutated{limit: 24 * time.Second, cpu: 16 * time.Second}
+	onlyAdd := unmutated{limit: 16 * time.Second, cpu: 12 * time.Second}
 	for _, tc := range []struct {
 		name    string
 		tests   []string // nil: every test
@@ -76,8 +76,8 @@ func TestAnswered(t *testing.T) {
 		{"some tests, one of them unknown and red", []string{"TestAdd", "TestSub"}, []testrun.MapA{answer(nil, add), answer([]lang.Unit{red}, add, red)}, []testrun.MapQ{first, also(lang.Unit{Package: "m/calc", Test: "TestSub"})}, &plainA{lang.Red, ""}, unmutated{}, "", fail},
 		{"some tests, one of them unknown, also when asked for", []string{"TestAdd", "TestNew"}, []testrun.MapA{answer(nil, add, sub), answer(nil, add, sub)}, []testrun.MapQ{first, also(lang.Unit{Package: "m/calc", Test: "TestNew"})}, nil, unmutated{}, "no result of TestNew in the answer", ""},
 		{"some tests, one failed before and one is unknown", []string{"TestSub", "TestAdd"}, []testrun.MapA{answer(nil, red), answer([]lang.Unit{add, sub}, add, sub)}, []testrun.MapQ{first, also(red, lang.Unit{Package: "m/calc", Test: "TestAdd"})}, nil, both, "", ""},
-		{"a test by its data sets", []string{"TestSub"}, []testrun.MapA{answer(nil, add, set)}, []testrun.MapQ{first}, nil, unmutated{checked: true, limit: 20 * time.Second, cpu: 16 * time.Second}, "", ""},
-		{"a data set by its own name", []string{"TestSub/one"}, []testrun.MapA{answer(nil, red, set)}, []testrun.MapQ{first}, nil, unmutated{checked: true, limit: 20 * time.Second, cpu: 16 * time.Second}, "", ""},
+		{"a test by its data sets", []string{"TestSub"}, []testrun.MapA{answer(nil, add, set)}, []testrun.MapQ{first}, nil, unmutated{limit: 20 * time.Second, cpu: 16 * time.Second}, "", ""},
+		{"a data set by its own name", []string{"TestSub/one"}, []testrun.MapA{answer(nil, red, set)}, []testrun.MapQ{first}, nil, unmutated{limit: 20 * time.Second, cpu: 16 * time.Second}, "", ""},
 		{"no test", []string{}, []testrun.MapA{answer(nil, add)}, []testrun.MapQ{first}, nil, unmutated{}, "no test of calc in the answer", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

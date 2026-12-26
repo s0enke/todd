@@ -12,7 +12,6 @@ func TestRunProgressIdleCut(t *testing.T) {
 	var lines []map[string]any
 	cut := map[int]bool{}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		mutant: func(m mutant, _ entry, _ string) string {
 			if m.ID == "a" && m.idleCutMs != 0 {
 				cut[m.N] = true

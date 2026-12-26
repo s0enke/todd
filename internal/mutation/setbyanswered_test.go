@@ -29,7 +29,7 @@ func (answeredPassOne) TestsMutation(string, []string, []string, time.Duration) 
 
 // A mutant run on the pass-one helper path starts its first mutant with no
 // prepare run when the test run port's answer has a pass and a time for each
-// of its tests (#1790): the helper's run is checked and gets its limits by
+// of its tests (#1790): the helper's run gets its limits by
 // Q84's rule, and so do the reruns alone, the helper's of t1 and the
 // mutator's of u1. A run of some tests, as on a removal step, looks only at
 // those, so a red one beside them neither stops it nor is asked for again.
@@ -81,8 +81,8 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 				t.Fatalf("helper runs %+v; want the package's, then t1's rerun alone", runs)
 			}
 			for _, run := range runs {
-				if !run.Checked || !reflect.DeepEqual(run.Tests, tc.tests) || run.Limit != tc.limit || run.CPULimit != tc.cpu {
-					t.Errorf("helper run (reruns %q) checked %v, tests %v, limits %v and %v; want checked, %v, %v and %v", run.Reruns, run.Checked, run.Tests, run.Limit, run.CPULimit, tc.tests, tc.limit, tc.cpu)
+				if !reflect.DeepEqual(run.Tests, tc.tests) || run.Limit != tc.limit || run.CPULimit != tc.cpu {
+					t.Errorf("helper run (reruns %q) tests %v, limits %v and %v; want %v, %v and %v", run.Reruns, run.Tests, run.Limit, run.CPULimit, tc.tests, tc.limit, tc.cpu)
 				}
 			}
 			alone := mutatorsAlone(reruns)

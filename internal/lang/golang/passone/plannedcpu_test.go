@@ -12,7 +12,6 @@ func TestRunKeepsAPlannedCPULimit(t *testing.T) {
 	var mu sync.Mutex
 	got := map[string]mutant{}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		mutant: func(m mutant, _ entry, _ string) string {
 			mu.Lock()
 			defer mu.Unlock()

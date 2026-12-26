@@ -16,7 +16,6 @@ func TestRunWholeFallbackOutput(t *testing.T) {
 		lines = append(lines, "sw_calc.go:"+strconv.Itoa(i)+":2: undefined: x")
 	}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildOutput: func([]mutant, string) (map[int]fallbackKind, string) {
 			return map[int]fallbackKind{}, "# example.com/calc\n" + strings.Join(lines, "\n") + "\n"
 		},

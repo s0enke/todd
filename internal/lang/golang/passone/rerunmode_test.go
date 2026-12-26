@@ -15,7 +15,6 @@ func rerunModeRun(t *testing.T, reruns string) (report, map[string]int) {
 	var mu sync.Mutex
 	calls := map[string]int{}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		mutant: func(m mutant, _ entry, _ string) string {
 			mu.Lock()
 			defer mu.Unlock()

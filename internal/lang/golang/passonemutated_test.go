@@ -15,7 +15,7 @@ func TestPassOneOverlaysFromMutated(t *testing.T) {
 		`{"ID":"m2","Diff":"d2","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":2,"MutatorName":"y"}}` +
 		`]}`)
 
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Checked: true, Mutated: map[string]string{"m2": "core's\n"}}).(filesMutator).MutationFiles("calc", nil)
+	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Mutated: map[string]string{"m2": "core's\n"}}).(filesMutator).MutationFiles("calc", nil)
 
 	if _, ok := fm[".todd-passone/overlays/1.go"]; ok {
 		t.Error("overlays/1.go written for a mutant core sent no file for")

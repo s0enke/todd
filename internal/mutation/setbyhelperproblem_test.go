@@ -30,7 +30,7 @@ func TestSetByHelperListingDoesNotSplit(t *testing.T) {
 
 	set, problem := setByAnswering(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
-	if set != nil || !strings.Contains(problem, "no split") || got.Checked {
+	if set != nil || !strings.Contains(problem, "no split") || got.Limit != 0 {
 		t.Errorf("set %v, problem %q, helper run %+v; want only the listing's problem", set, problem, got)
 	}
 }

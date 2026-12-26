@@ -20,7 +20,6 @@ func TestRunAloneKeepsThePlannedWallLimit(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var walls []int64
 			rr := runner{
-				baseline: func(string) string { return "" },
 				mutant: func(m mutant, _ entry, _ string) string {
 					walls = append(walls, m.LimitMs)
 					if m.CPULimitMs != 30000 {

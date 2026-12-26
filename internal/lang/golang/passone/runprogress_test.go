@@ -14,7 +14,6 @@ func TestRunProgress(t *testing.T) {
 	var mu sync.Mutex
 	var lines []map[string]any
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildOutput: func([]mutant, string) (map[int]fallbackKind, string) {
 			return map[int]fallbackKind{2: "unswitchable"}, ""
 		},
