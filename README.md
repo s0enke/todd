@@ -69,6 +69,7 @@ todd never assumes a toolchain on the host. Set `TODD_EXEC` to a command prefix,
 
 - **Working directory:** the container's working directory must be the project root.
 - **Project name:** todd runs tests in temporary copies of the project. Without `-p`, Compose names a new project (and network) after each copy, `run --rm` leaves the networks behind, and Docker eventually runs out of address pools. A fixed project name makes all runs share one network.
+- **Stdin:** the prefix must pass stdin to the tool, because todd gives its own helpers their input there. `docker compose run --rm -T` does; `docker run` and `docker exec` need `-i`.
 - **Where to set it:** in the project's `.claude/settings.json` under `env`.
 - **When the command fails:** if it fails before any test runs, for example Docker is unreachable or the service unknown, todd denies with "test command failed (exit N): …" and the last stderr lines.
 

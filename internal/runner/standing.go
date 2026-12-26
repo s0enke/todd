@@ -2,6 +2,7 @@ package runner
 
 import (
 	"errors"
+	"fmt"
 	"os"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -9,7 +10,9 @@ import (
 )
 
 // Standing is l's standing answer for covcache.CoveringTests (#852,
-// #857), run in a shadow copy of root with files set; nil if l has none.
+// #857), run in a shadow copy of root with files set; nil if l has none. A
+// command that exits non-zero or times out is no answer, whatever it
+// printed (#1810).
 func Standing(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 	s, ok := l.(lang.Standing)
 	if !ok {
@@ -25,9 +28,14 @@ func Standing(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 		if err := WriteFiles(shadow, a.Files); err != nil {
 			return nil, err
 		}
-		stdout, _, _, err := c.Run(shadow, c.TestTimeout, a.Argv)
+		e := c.Exec
+		e.Stdin = a.Stdin
+		stdout, exit, timedOut, err := e.Run(shadow, c.TestTimeout, a.Argv)
 		if err != nil {
 			return nil, err
+		}
+		if exit != 0 || timedOut {
+			return nil, fmt.Errorf("the standing helper gave no answer (exit %d, timed out: %t)", exit, timedOut)
 		}
 		return s.ParseStanding(stdout)
 	}

@@ -14,7 +14,7 @@ import (
 // the run saw, as the log's paths are absolute.
 type mutationReport struct {
 	Root string
-	Log  struct{ Escaped, Uncovered []logEntry }
+	Log  *struct{ Escaped, Uncovered []logEntry }
 }
 
 type logEntry struct {
@@ -41,15 +41,18 @@ const (
 const infectionFunc = coverageDriver + `p=${XDG_CACHE_HOME:-$HOME/.cache}/todd/infection-0.35.8.phar
 [ -f "$p" ] || { mkdir -p "${p%/*}" && curl -fsSL -o "$p.$$" ` + infectionURL + ` && echo "` + infectionSHA + `  $p.$$" | sha256sum -c - >/dev/null && mv "$p.$$" "$p"; } || exit 1
 infection() {
+rm -f .todd-infection.log || exit 1
 printf '{"source": {"directories": ["%s"]}, "logs": {"json": ".todd-infection.log"}, "testFramework": "codeception", "tmpDir": ".todd-infection"%s}' "$1" "$3" > .todd-infection.json5
 s=$2; shift 3
 php "$p" --configuration=.todd-infection.json5 --threads=1 --no-interaction --no-progress --test-framework-options="$s" --initial-tests-php-options="$covopts" "$@" >&2
 }
 `
 
-// infectionReport wraps Infection's log with the root the run saw.
+// infectionReport prints Infection's log on stdout, wrapped with the root
+// the run saw (#1810). Without a log it fails.
 const infectionReport = `
-{ printf '{"root": "%s", "log": ' "$(pwd -P)"; cat .todd-infection.log; echo '}'; } > .todd-mutation.json`
+[ -f .todd-infection.log ] || { echo "Infection wrote no log" >&2; exit 1; }
+printf '{"root": "%s", "log": ' "$(pwd -P)" && cat .todd-infection.log && echo '}'`
 
 // testsCoverage runs the tests Codeception's suites and filter $1 match
 // with coverage (covopts, from infectionFunc) into .todd-coverage, as
@@ -61,11 +64,11 @@ shift
 `
 
 // Mutation runs Infection on the production files in dir (relative to the
-// project root). It writes .todd-mutation.json into the root. ponytail:
-// Infection cannot pick functions, so funcs is ignored and the whole dir is
-// mutated; todd keeps the mutants on changed lines.
+// project root). It prints its report on stdout, so it names no file (Q149).
+// ponytail: Infection cannot pick functions, so funcs is ignored and the
+// whole dir is mutated; todd keeps the mutants on changed lines.
 func (p PHP) Mutation(dir string, _ []string) ([]string, string) {
-	return []string{"sh", "-c", infectionFunc + `infection "$@" || exit $?` + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, ".todd-mutation.json"
+	return []string{"sh", "-c", infectionFunc + `infection "$@" || exit $?` + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, ""
 }
 
 // TestsMutation is Mutation with only the test methods named tests run
@@ -89,7 +92,7 @@ func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run 
 	named := p.NamedTestsCommand(limit, tests) // its last argument: suites and filter
 	credit := `php $covopts -r '` + strings.ReplaceAll(strings.TrimPrefix(providersScript, "<?php\n"), "'", `'\''`) + `' -- credit "$2" "$c/coverage-xml" >&2 || exit $?` + "\n"
 	return []string{"sh", "-c", infectionFunc + testsCoverage + credit + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
-		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
+		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ""
 }
 
 // DiffMutation is Mutation of only the lines `git diff HEAD` adds or
@@ -99,7 +102,7 @@ func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run 
 // Mutation's run of the whole dir stands in, with no diff flag.
 func (p PHP) DiffMutation(dir string) ([]string, string) {
 	run := `infection "$@" && [ -f .todd-infection.log ] || infection "$1" "$2" "" --with-uncovered || exit $?`
-	return append([]string{"sh", "-c", infectionFunc + run + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, gitDiffLines...), ".todd-mutation.json"
+	return append([]string{"sh", "-c", infectionFunc + run + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, gitDiffLines...), ""
 }
 
 // gitDiffLines are the flags of Infection's diff mode: the added and
@@ -119,11 +122,14 @@ func (p PHP) TestsDiffMutation(dir string, tests []string, limit time.Duration) 
 func (PHP) MutationRuns(string, string) bool { return true }
 
 // ParseSurvivors reads the report: the escaped mutants and those no test
-// ran.
+// ran. A report without a root or a log is an error (#1810).
 func (PHP) ParseSurvivors(b []byte) ([]lang.Mutant, error) {
 	var r mutationReport
 	if err := json.Unmarshal(b, &r); err != nil {
 		return nil, err
+	}
+	if r.Root == "" || r.Log == nil {
+		return nil, fmt.Errorf("want one object with root and log, got %q", b)
 	}
 	var out []lang.Mutant
 	for _, e := range append(r.Log.Escaped, r.Log.Uncovered...) {

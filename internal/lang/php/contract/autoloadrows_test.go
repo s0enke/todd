@@ -3,6 +3,7 @@
 package contract
 
 import (
+	"bytes"
 	"os/exec"
 	"reflect"
 	"testing"
@@ -10,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/php"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // A class file the autoloader loads on a provider's first use gives the
@@ -26,11 +26,9 @@ func TestStandingAnswerAutoloadedClass(t *testing.T) {
 		lines = append(lines, lang.Line{File: "src/Calc.php", Line: n})
 	}
 	a := php.PHP{}.StandingCommand(lines)
-	if err := runner.WriteFiles(dir, a.Files); err != nil {
-		t.Fatal(err)
-	}
 	cmd := exec.Command(a.Argv[0], a.Argv[1:]...)
 	cmd.Dir = dir
+	cmd.Stdin = bytes.NewReader(a.Stdin)
 	stdout, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)
