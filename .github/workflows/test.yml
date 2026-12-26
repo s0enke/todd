@@ -17,12 +17,16 @@ jobs:
   # One job per make target of make check, each on its own runner, side
   # by side (#80). make -j on one runner would share its 4 cores with the
   # tests (#301). fail-fast off: one red target keeps the others' results.
+  # test is two jobs, split by package (#1546).
   check:
-    name: ${{ matrix.target }}
+    name: ${{ matrix.name || matrix.target }}
     strategy:
       fail-fast: false
       matrix:
-        target: [lint, vuln, test, corpus-php, refactor-tools]
+        target: [lint, vuln, corpus-php, refactor-tools]
+        include:
+          - {target: test, name: test-1}
+          - {target: test, name: test-2}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -45,6 +49,20 @@ jobs:
           else
             echo code=true >> "$GITHUB_OUTPUT"
           fi
+      # test-1 runs the packages named here, test-2 every other package of
+      # go list ./..., so a new package can't drop out (#1546). The last
+      # comparison fails the job unless the two lists hold each package once.
+      - if: steps.changes.outputs.code == 'true' && matrix.target == 'test'
+        run: |
+          make volume
+          list() { docker compose run --quiet-pull --rm -T go go list -buildvcs=false "$@"; }
+          all=$(list ./...)
+          one=$(list ./internal/lang/golang/contract ./internal/check \
+            ./internal/lang/golang/contract/passonererun)
+          two=$(grep -vxF "$one" <<< "$all")
+          diff <(sort <<< "$all") <(sort <<< "$one"$'\n'"$two")
+          if [ "${{ matrix.name }}" = test-1 ]; then pkgs=$one; else pkgs=$two; fi
+          echo "PKGS=${pkgs//$'\n'/ }" | tee -a "$GITHUB_ENV"
       - if: steps.changes.outputs.code == 'true'
         run: make ${{ matrix.target }}
         env:
@@ -53,13 +71,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: metrics-${{ matrix.target }}
+          name: metrics-${{ matrix.name || matrix.target }}
           path: ${{ env.RUN_DIR }}/metrics.jsonl
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: test-json-${{ matrix.target }}
+          name: test-json-${{ matrix.name || matrix.target }}
           path: ${{ env.RUN_DIR }}/test.jsonl
           if-no-files-found: warn
       - if: always()
