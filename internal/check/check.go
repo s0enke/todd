@@ -171,6 +171,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	}
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
+		foldersAbove(root, base, f)
 		if verdict = checkTest(vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
@@ -179,6 +180,21 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 		_ = runner.SetFile(base, f, tests[f]) // through no link of the base (#1963)
 	}
 	return verdict
+}
+
+// foldersAbove makes each folder of root above file a folder in base too: a
+// link or a file in its place is removed (#1963), never what is behind it.
+func foldersAbove(root, base, file string) {
+	dir := filepath.Dir(file)
+	if dir == "." {
+		return
+	}
+	foldersAbove(root, base, dir)
+	now, err := os.Lstat(filepath.Join(root, dir))
+	was, errBase := os.Lstat(filepath.Join(base, dir))
+	if err == nil && errBase == nil && now.IsDir() && !was.IsDir() {
+		_ = os.Remove(filepath.Join(base, dir)) // one that stays is a problem of the file's check
+	}
 }
 
 // baseCopy is the base (#562): a temp dir that git writes the files of rev
