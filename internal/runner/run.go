@@ -14,6 +14,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -55,11 +56,6 @@ type Config struct {
 	// language can (lang.FailFast, Q80), for runs that only ask whether any
 	// test fails. Off: every test runs, as before and after an edit.
 	FirstFailure bool
-	// FirstPass: whole-package units a run of units runs after its units,
-	// one at a time in order, until one passes, if the language can
-	// (lang.FirstPass, #418); without it, or with FirstFailure, they run
-	// with the units.
-	FirstPass []lang.Unit
 	// Confirm: a confirmation run of a lost mutant (Q89, #549). It takes no
 	// stored run and runs alone; its result replaces the stored one.
 	Confirm bool
@@ -89,12 +85,15 @@ func (c Config) unitsLimit() func([]lang.Unit) time.Duration {
 
 // UnitsCommand is l's command for a run of units under c: the one that
 // stops at the first failing test if c asks for it and l has one (Q80).
-// limit gives each go test call its limit (Q84).
-func UnitsCommand(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	if f, ok := l.(lang.FirstPass); ok && c.FirstPass != nil && !c.FirstFailure {
-		return f.FirstPassCommand(limit, units, c.FirstPass)
+// limit gives each go test call its limit (Q84). first are the first-pass
+// units: whole-package units that run after units, one at a time in order,
+// until one passes, if l can (lang.FirstPass, #418); else, or with
+// FirstFailure, they run with units.
+func UnitsCommand(l lang.Language, c Config, limit func([]lang.Unit) time.Duration, units []lang.Unit, first ...lang.Unit) []string {
+	if f, ok := l.(lang.FirstPass); ok && first != nil && !c.FirstFailure {
+		return f.FirstPassCommand(limit, units, first)
 	}
-	units = append(units[:len(units):len(units)], c.FirstPass...) // a copy: the caller's units stay
+	units = append(units[:len(units):len(units)], first...) // a copy: the caller's units stay
 	if f, ok := l.(lang.FailFast); ok && c.FirstFailure {
 		return f.FirstFailureCommand(limit, units)
 	}
@@ -329,41 +328,55 @@ func UnitsResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 // UnitsRunBy is UnitsResult with why a result is amber; vcs is the port
 // that lists the ignored files.
 func UnitsRunBy(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, problem string) {
+	a := UnitsRun(vcs, l, c, testrun.UnitsQ{Root: root, Files: files, Units: units})
+	return a.Result, a.Cause, a.Results, a.Problem
+}
+
+// UnitsRun answers q with a run in its own shadow copy; vcs is the port that
+// lists the ignored files.
+func UnitsRun(vcs vcs.VCS, l lang.Language, c Config, q testrun.UnitsQ) (a testrun.UnitsA) {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
-		return r, cause, results, "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"
+		return testrun.UnitsA{Problem: "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"}
 	}
-	shadow, problem := ShadowWith(vcs, root, files, VendorOf(l)...)
+	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
 	if problem != "" {
-		return r, cause, results, problem
+		return testrun.UnitsA{Problem: problem}
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	c.handed = map[string]time.Duration{}
-	r, cause, results, stdout, problem := UnitsIn(vcs, l, c, root, files, shadow, units)
-	logPackageTimes(l, c, units, stdout)
-	return r, cause, results, problem
+	var stdout []byte
+	a.Result, a.Cause, a.Results, stdout, a.Problem = unitsIn(vcs, l, c, shadow, q)
+	logPackageTimes(l, c, q.Units, stdout)
+	return a
 }
 
-// UnitsIn is Tests of units (all if nil) in shadow, a shadow copy of root
-// with files set, with whether each unit passed: every units run of a tree
-// goes through it (#593). It takes each named unit's stored result for the
-// tree (Q88, #594) and runs only the rest; it stores each result its run
+// UnitsIn is unitsIn for units (all if nil) of root with files set, without
+// first-pass units.
+func UnitsIn(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
+	return unitsIn(vcs, l, c, shadow, testrun.UnitsQ{Root: root, Files: files, Units: units})
+}
+
+// unitsIn is Tests of q's units in shadow, a shadow copy of q's tree, with
+// whether each unit passed: every units run of a tree goes through it (#593).
+// It takes each named unit's stored result for the tree (Q88, #594) and runs
+// only the rest and the first-pass units; it stores each result its run
 // reports of a whole test (ofWhole). A rest that gives zero tests is gone: the
 // stored results decide.
-func UnitsIn(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
-	if c.Outcomes != nil && c.Outcomes.Root != root {
+func unitsIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.UnitsQ) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
+	if c.Outcomes != nil && c.Outcomes.Root != q.Root {
 		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
 	}
-	known, rest := storedResults(vcs, c, files, units)
+	known, rest := storedResults(vcs, c, q.Files, q.Units)
 	if len(known) > 0 {
 		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
-		// FirstPass packages have no stored result (#418): they still run.
-		if len(rest) == 0 && c.FirstPass == nil {
+		// First-pass units have no stored result (#418): they still run.
+		if len(rest) == 0 && q.First == nil {
 			return settled(known), "", known, nil, ""
 		}
 	}
-	r, cause, stdout, problem = Tests(l, c, shadow, rest)
+	r, cause, stdout, problem = Tests(l, c, shadow, rest, q.First...)
 	results = l.UnitResults(stdout)
-	putResults(vcs, c, files, ofWhole(results, rest), cause)
+	putResults(vcs, c, q.Files, ofWhole(results, rest), cause)
 	if len(known) == 0 {
 		return r, cause, results, stdout, problem
 	}
@@ -444,8 +457,8 @@ func once(units []lang.Unit) []lang.Unit {
 }
 
 // Tests is testResult and the test command's stdout.
-func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
-	result, cause, stdout, err := RunTests(l, c, dir, units)
+func Tests(l lang.Language, c Config, dir string, units []lang.Unit, first ...lang.Unit) (r lang.Result, cause string, stdout []byte, problem string) {
+	result, cause, stdout, err := RunTests(l, c, dir, units, first...)
 	var failed ErrTestCommand
 	if errors.As(err, &failed) {
 		return 0, "", nil, failed.Error() + ": check TODD_EXEC and that Docker or the toolchain runs"
@@ -456,13 +469,13 @@ func Tests(l lang.Language, c Config, dir string, units []lang.Unit) (r lang.Res
 	return result, cause, stdout, ""
 }
 
-// RunTests runs the language's test command (only units unless nil),
-// behind the exec prefix, from the project root and returns its result and
-// stdout.
-func RunTests(l lang.Language, c Config, root string, units []lang.Unit) (lang.Result, string, []byte, error) {
+// RunTests runs the language's test command (only units unless nil, with
+// their first-pass units, see UnitsCommand), behind the exec prefix, from
+// the project root and returns its result and stdout.
+func RunTests(l lang.Language, c Config, root string, units []lang.Unit, first ...lang.Unit) (lang.Result, string, []byte, error) {
 	argv := l.TestCommand(c.TestTimeout)
 	if units != nil {
-		argv = UnitsCommand(l, c, c.unitsLimit(), units)
+		argv = UnitsCommand(l, c, c.unitsLimit(), units, first...)
 	}
 	stdout, _, timedOut, err := c.Run(root, c.TestTimeout, argv)
 	if timedOut {
