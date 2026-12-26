@@ -12,7 +12,7 @@ import (
 
 // The unmutated results of a mutant run's tests come from the test run port,
 // asked on the tree of the check (#1789). If each test of the run has a pass
-// with its time and its CPU time, the tests are checked and Q84's rule on
+// with its time and its CPU time, Q84's rule on
 // their times gives the limits (#1790, #1791). Otherwise the answer cannot
 // stand for the prepare run, and says why. A failure that no run of this tree
 // gave is no result: the port is asked once more, to run that test and each

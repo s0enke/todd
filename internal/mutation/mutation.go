@@ -149,7 +149,8 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
 // its type check removed does not compile, so it is caught and done. caughtIn
 // calls it only after a green timing run of the mutants' units, as the helper
-// has no unmutated run of its own (#1205, #1904). A run's report goes
+// does not run the tests of the run unmutated (#1205, #1904); only the child
+// tests in the copy of the tree still run once so (#1740). A run's report goes
 // through the outcome store of the check's own root, keyed by caughtCommand:
 // a stored one runs no helper, and a report is stored once it reads with no
 // open timeout (#1096, Q74). The key is of the package's whole group, also of
@@ -474,7 +475,8 @@ type unmutated struct {
 // selection (#497), restricts both, and pl holds the restricted listing and
 // the selection (#1102). The helper is one run of the whole package, so one
 // store key (#1099), and a stored report needs no answer. The helper runs
-// only with an answer that gives a check and both limits; else why says why
+// only with an answer that gives both limits, which it does only when each
+// test passed; else why says why
 // not, and the run is the wrapper's (#1791). own is the helper's own report
 // beside a problem, as helperSet gives it.
 func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, pl helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (set map[lang.Mutant]bool, own []byte, why, problem string) {
