@@ -147,7 +147,10 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 // (runner.Removed, #1222).
 func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
-	names, _ := cycle.Rev(c.Base).Listed(vcs, root) // unlisted: baseCopy says so
+	names, ok := cycle.Rev(c.Base).Listed(vcs, root)
+	if !ok {
+		return judge.Denied("todd-error", "git could not list the changes since "+c.Base)
+	}
 	for _, f := range names {
 		if _, err := os.Stat(filepath.Join(root, f)); err != nil && l.Classify(f) == lang.Test {
 			tests[f] = runner.Removed
