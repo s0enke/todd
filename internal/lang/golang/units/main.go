@@ -49,6 +49,9 @@ type unit struct {
 	sets          []string // its data sets: direct subtests that ran
 	gone          bool     // no test of its name ran: a listed data set no test has any more
 	Output        []string `json:",omitempty"` // what it printed, if it failed (#802)
+	Read          reads    // the files of the module it read (#1528)
+	root          string   // the module's
+	embeds        []string // the files its package's test files embed: no log shows them
 }
 
 func main() {
@@ -89,11 +92,13 @@ func run(timeout string) error {
 	var units, listed []*unit   // listed: data sets todd named
 	var embedded []string
 	var pkgs []testPackage
+	var embedding []string // the packages whose test files embed, once for each pattern
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for dec.More() {
 		var p struct {
 			ImportPath, Dir                       string
 			EmbedFiles, TestGoFiles, XTestGoFiles []string
+			TestEmbedPatterns, XTestEmbedPatterns []string
 		}
 		if err := dec.Decode(&p); err != nil {
 			return fmt.Errorf("go list: %w", err)
@@ -109,8 +114,18 @@ func run(timeout string) error {
 		if len(p.TestGoFiles)+len(p.XTestGoFiles) == 0 || only != nil && only[p.ImportPath] == nil {
 			continue
 		}
+		for range slices.Concat(p.TestEmbedPatterns, p.XTestEmbedPatterns) {
+			embedding = append(embedding, p.ImportPath)
+		}
 		pkgs = append(pkgs, testPackage{path: p.ImportPath, dir: p.Dir, tests: slices.Concat(p.TestGoFiles, p.XTestGoFiles),
 			binary: filepath.Join(tmp, strconv.Itoa(len(dirs))+".test")})
+	}
+	embeds, err := testEmbeds(embedding, dirs)
+	if err != nil {
+		return err
+	}
+	for i, p := range pkgs {
+		pkgs[i].embeds = embeds[p.path]
 	}
 	start := time.Now()
 	if err := buildAll(pkgs, tmp); err != nil {
@@ -128,12 +143,12 @@ func run(timeout string) error {
 		took.Packages = append(took.Packages, packageTimes{p.path, p.built, time.Since(listing)})
 		for _, name := range strings.Fields(string(names)) {
 			if only == nil || slices.Contains(only[p.path], name) || slices.Contains(only[p.path], "") {
-				units = append(units, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary})
+				units = append(units, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary, root: root, embeds: p.embeds})
 			}
 		}
 		for _, name := range only[p.path] {
 			if strings.Contains(name, "/") {
-				listed = append(listed, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary})
+				listed = append(listed, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary, root: root, embeds: p.embeds})
 			}
 		}
 	}
@@ -154,7 +169,7 @@ func run(timeout string) error {
 			continue
 		}
 		for _, name := range u.sets {
-			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary}
+			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary, root: u.root, embeds: u.embeds}
 			sets = append(sets, s)
 			all = append(all, s)
 		}
@@ -193,6 +208,37 @@ type testPackage struct {
 	tests     []string      // its test files, as go list names them
 	binary    string        // where its test binary goes
 	built     time.Duration // how long its build took; buildAll sets it
+	embeds    []string      // the files its test files embed, from the module root
+}
+
+// testEmbeds are the files, from the module root, that the test files of the
+// packages named embed, by import path; dirs is import path -> dir. go list
+// tells them only with -test (#1528).
+func testEmbeds(named []string, dirs map[string]string) (map[string][]string, error) {
+	files := map[string][]string{}
+	if len(named) == 0 {
+		return files, nil
+	}
+	out, err := exec.Command("go", append([]string{"list", "-test", "-json=ImportPath,TestEmbedFiles,XTestEmbedFiles"}, named...)...).Output()
+	if err != nil {
+		return nil, fmt.Errorf("go list -test: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(out))
+	for dec.More() {
+		var p struct {
+			ImportPath                      string
+			TestEmbedFiles, XTestEmbedFiles []string
+		}
+		if err := dec.Decode(&p); err != nil {
+			return nil, fmt.Errorf("go list -test: %w", err)
+		}
+		if dir, ok := dirs[p.ImportPath]; ok { // else a test variant
+			for _, f := range slices.Concat(p.TestEmbedFiles, p.XTestEmbedFiles) {
+				files[p.ImportPath] = append(files[p.ImportPath], path.Join(dir, f))
+			}
+		}
+	}
+	return files, nil
 }
 
 // buildAll builds the test binaries of pkgs, at most one per CPU at a time,
@@ -374,13 +420,22 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	child, _ := os.MkdirTemp(dir, "child-") // its child processes' counters (#1740); no folder: blocks says so
 	var out bytes.Buffer
 	test := exec.Command(u.binary, "-test.v=test2json", "-test.count=1", "-test.run="+runPattern(u.Test),
-		"-test.timeout="+timeout, "-test.gocoverdir="+dir, "-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
+		"-test.timeout="+timeout, "-test.gocoverdir="+dir, "-test.testlogfile="+dir+".log",
+		"-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
 	test.Dir = u.dir
 	test.Env = coverEnv(child)
 	test.Stdout = &out
 	start := time.Now()
 	u.Failed = test.Run() != nil
 	u.Elapsed = time.Since(start)
+	log, _ := os.ReadFile(dir + ".log") // no log: it reads everything
+	u.Read = readsOf(log, u.dir, u.root)
+	if u.Failed { // a process that died leaves a cut log
+		u.Read = reads{All: true}
+	}
+	if !u.Read.All {
+		u.Read.Files = append(u.Read.Files, u.embeds...)
+	}
 	if ps := test.ProcessState; ps != nil {
 		u.CPU = ps.UserTime() + ps.SystemTime()
 	}
@@ -410,6 +465,61 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	byChild, childErr := blocks(u, child, dirs)
 	u.Ran = merged(byTest, byChild)
 	return errors.Join(testErr, childErr)
+}
+
+// reads are the files a unit read, relative to the module root, sorted, each
+// once (#1528).
+type reads struct {
+	All   bool     `json:",omitempty"` // the log can't tell: it may have read every file
+	Files []string `json:",omitempty"` // opened, there or not
+	Dirs  []string `json:",omitempty"` // listed
+	Stats []string `json:",omitempty"` // asked for by stat
+}
+
+// readsOf are the reads in log, the -test.testlogfile of a test process that
+// ran in dir, of files in the module at root. The names resolve by cmd/go's
+// rules (computeTestInputsID). A log in another form reads everything.
+func readsOf(log []byte, dir, root string) reads {
+	lines, ok := strings.CutPrefix(string(log), "# test log\n")
+	if !ok {
+		return reads{All: true}
+	}
+	realRoot, _ := filepath.EvalSymlinks(root) // it is there: the units run in it
+	files, dirs, stats := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for line := range strings.Lines(lines) {
+		op, name, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+		if !ok {
+			return reads{All: true}
+		}
+		if !filepath.IsAbs(name) {
+			name = filepath.Join(dir, name)
+		}
+		into := files
+		switch op {
+		case "getenv":
+			continue
+		case "chdir":
+			dir = name
+			continue
+		case "stat":
+			into = stats
+		case "open":
+			if info, err := os.Stat(name); err == nil && info.IsDir() {
+				into = dirs
+			}
+		default:
+			return reads{All: true}
+		}
+		if rel, err := filepath.Rel(root, name); err == nil && filepath.IsLocal(rel) {
+			into[filepath.ToSlash(rel)] = true
+		}
+		if target, err := filepath.EvalSymlinks(name); err == nil { // through a link: its target too
+			if rel, err := filepath.Rel(realRoot, target); err == nil && filepath.IsLocal(rel) {
+				into[filepath.ToSlash(rel)] = true
+			}
+		}
+	}
+	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats))}
 }
 
 // merged are the blocks a test ran, each once: Child is set on what a child
