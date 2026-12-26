@@ -18,8 +18,9 @@ func (v treeView) ReadTree(root, tree, dir string) (string, error) {
 
 // Ignored are the project's ignored paths, which todd copies into the judged
 // dir, without the changes there: the tree's ignore files do not name those.
-// A dir that holds a change is given as its other files. None when git cannot
-// tell the changes: one of them would get into the base.
+// A path the dir lacks, or has only behind a link, was not copied there: it is
+// left out. A dir that holds a change is given as its other files. None when
+// git cannot tell the changes: one of them would get into the base.
 func (v treeView) Ignored(root string) []string {
 	if root != v.dir {
 		return v.VCS.Ignored(root)
@@ -30,8 +31,8 @@ func (v treeView) Ignored(root string) []string {
 	}
 	var ignored []string
 	for _, p := range v.VCS.Ignored(v.root) {
-		if _, err := os.Lstat(filepath.Join(v.dir, p)); err != nil {
-			continue // not copied there: the dir has no such path
+		if !holds(v.dir, p) {
+			continue // a vendor folder, or one todd could not copy
 		}
 		in := strings.TrimSuffix(p, "/") + "/"
 		if !slices.ContainsFunc(changed, func(f string) bool { return strings.HasPrefix(f+"/", in) }) {
@@ -40,7 +41,7 @@ func (v treeView) Ignored(root string) []string {
 		}
 		_ = filepath.WalkDir(filepath.Join(v.dir, p), func(at string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
-				return nil // a vendor folder is not copied: it has no path here
+				return nil // a folder that cannot be read has no files here
 			}
 			rel, _ := filepath.Rel(v.dir, at)
 			if f := filepath.ToSlash(rel); !slices.Contains(changed, f) {
@@ -50,4 +51,15 @@ func (v treeView) Ignored(root string) []string {
 		})
 	}
 	return ignored
+}
+
+// holds says whether dir has path, a link too, with no link above it.
+func holds(dir, path string) bool {
+	for at := filepath.Dir(path); at != "."; at = filepath.Dir(at) {
+		if fi, err := os.Lstat(filepath.Join(dir, at)); err != nil || !fi.IsDir() {
+			return false
+		}
+	}
+	_, err := os.Lstat(filepath.Join(dir, path))
+	return err == nil
 }

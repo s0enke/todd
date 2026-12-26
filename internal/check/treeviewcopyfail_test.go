@@ -1,8 +1,10 @@
 package check
 
 import (
+	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -19,6 +21,7 @@ func (noChangedIn) ChangedIn(string, string, string, string) ([]string, bool) {
 func TestTreeViewIgnoredWithoutTheChanges(t *testing.T) {
 	project, _ := vcstest.State{Ignored: []string{"env"}}.Memory(t, "/repo")
 	v := treeView{VCS: noChangedIn{project}, dir: t.TempDir(), root: "/repo"}
+	fixture.WriteFile(t, filepath.Join(v.dir, "env"), "e\n")
 
 	if got := v.Ignored(v.dir); len(got) != 0 {
 		t.Errorf("Ignored = %q, want none", got)
