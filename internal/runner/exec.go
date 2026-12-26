@@ -137,6 +137,25 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	if err != nil {
 		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
 	}
+	err, timedOut = c.wait(err, cmd, kill, limit, timedOut)
+	if timedOut || err == ErrCancelled {
+		return nil, 0, timedOut, err // exit: none
+	}
+	var failed *exec.ExitError
+	if err != nil && !errors.As(err, &failed) {
+		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
+	}
+	if failed == nil {
+		return out.Bytes(), 0, false, nil
+	}
+	*failedStderr = stderr.String()
+	if len(bytes.TrimSpace(out.Bytes())) == 0 {
+		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
+	}
+	return out.Bytes(), failed.ExitCode(), false, nil
+}
+
+func (c Exec) wait(err error, cmd *exec.Cmd, kill time.Duration, limit time.Duration, timedOut bool) (error, bool) {
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
 	after := time.After
@@ -156,23 +175,12 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	case <-done:
 	case <-after(limit):
 		stop()
-		return nil, 0, true, nil
+		timedOut, err = true, nil
 	case <-c.Done:
 		stop()
-		return nil, exit, false, ErrCancelled // exit: none
+		err = ErrCancelled
 	}
-	var failed *exec.ExitError
-	if err != nil && !errors.As(err, &failed) {
-		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
-	}
-	if failed == nil {
-		return out.Bytes(), 0, false, nil
-	}
-	*failedStderr = stderr.String()
-	if len(bytes.TrimSpace(out.Bytes())) == 0 {
-		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
-	}
-	return out.Bytes(), failed.ExitCode(), false, nil
+	return err, timedOut
 }
 
 func startHeld(cmd *exec.Cmd) (*os.File, error) {
