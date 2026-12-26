@@ -1190,8 +1190,11 @@ func DetectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 // map (#658, Q94) records as not detecting it under the same production
 // code and test id. A mutant that survives a run records every unit that
 // ran it; a run that detects it or times out records nothing. A
-// confirmation run (Q89) reads nothing.
+// confirmation run (Q89) reads nothing. The mutants are run, logged and
+// given back in (file, line, id) order: pass one collects them from a set,
+// in another order on each run (#1889).
 func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
+	mutants = lang.OrderedMutants(mutants)
 	ider, ok := l.(testIDer)
 	test := func(path string) bool { return l.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(vcs, c).Production(test)
