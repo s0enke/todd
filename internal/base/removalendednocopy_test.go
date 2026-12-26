@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -22,10 +21,12 @@ func TestRemovalEndedRunCannotCopy(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), filepath.Join(root, "linked")); err != nil {
 		t.Fatal(err)
 	}
+	repo := feeRepo(t, root)
+	repo.Paths = append(repo.Paths, "linked")
 	was, _ := Load(root)
 	v := judge.Allowed("refactor", judge.State{Result: lang.Green})
 
-	got := RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
+	got := RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
 	saved, _ := covcache.Read[covcache.Cache](root, mapFile)

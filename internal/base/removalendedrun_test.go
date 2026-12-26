@@ -10,11 +10,11 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A removal of fee's guard: test_fee ran only the guard and runs base
@@ -27,19 +27,35 @@ const (
 	feeEnd     = ". ./fee.toy\ntest_fee() {\n\t[ -n \"$(fee 200)\" ]\n}\ntest_fee_cap() {\n\t[ -n \"$(fee 300)\" ]\n}\n"
 )
 
+// feeRepo is the in-memory adapter for feeStarted's root: a repo with
+// feeGuarded, feeTests and a file that is no code committed.
+func feeRepo(t *testing.T, root string) vcstest.Memory {
+	t.Helper()
+	m, _ := vcstest.State{
+		Tracked: []string{"docs/fee.txt", "fee.toy", "fee_test.toy"},
+		Content: map[string]string{"docs/fee.txt": "a tenth\n", "fee.toy": feeGuarded, "fee_test.toy": feeTests},
+	}.Memory(t, root)
+	return m
+}
+
 // feeStarted is a root at a last green of feeGuarded and feeTests, with
 // its map, after the removal's production step; and that map's units
 // moved through the step's deletion: they ran none of the guard's lines.
+// The file that is no code is in a dir with no package: a map that lost it
+// would be stale.
 func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.CoverageMap) {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root = fixture.Committed(t, map[string]string{"fee.toy": feeGuarded, "fee_test.toy": feeTests})
+	root = t.TempDir()
+	fixture.WriteFile(t, filepath.Join(root, "docs", "fee.txt"), "a tenth\n")
+	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), feeGuarded)
+	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeTests)
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"fee.toy": feeGuarded, "fee_test.toy": feeTests}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	tree, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
+	tree, err := covcache.Scan(feeRepo(t, root), root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +79,7 @@ func feeEnded(t *testing.T, root string) (covcache.Cache, covcache.Tree) {
 	t.Helper()
 	saved, _ := covcache.Read[covcache.Cache](root, mapFile)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
-	now, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
+	now, err := covcache.Scan(feeRepo(t, root), root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,12 +101,13 @@ func noStanding([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil
 // an edit there makes it stale.
 func TestRemovalEndedRunListsTheNewCode(t *testing.T) {
 	root, _, moved := feeStarted(t)
+	repo := feeRepo(t, root)
 
-	RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	saved, _ := feeEnded(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 5))\n}\n")
-	edited, err := covcache.Scan(git.Adapter{}, root, toy.Toy{})
+	edited, err := covcache.Scan(repo, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,8 +124,8 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	root, _, moved := feeStarted(t)
 	// The latest map is of the tree at the end: only the units the end
 	// asks for run.
-	end := fixture.Committed(t, map[string]string{"fee.toy": feeRemoved, "fee_test.toy": feeEnd})
-	tree, err := covcache.Scan(git.Adapter{}, end, toy.Toy{})
+	end, endRepo := vcstest.Committed(t, map[string]string{"fee.toy": feeRemoved, "fee_test.toy": feeEnd})
+	tree, err := covcache.Scan(endRepo, end, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +135,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
 	sum := sha256.Sum256([]byte(feeRemoved))
@@ -166,7 +183,7 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			root, last, moved := feeStarted(t)
 			was, _ := Load(root)
 
-			got := RemovalEndedRun(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
+			got := RemovalEndedRun(feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
 			saved, _ := covcache.Read[covcache.Cache](root, mapFile)
