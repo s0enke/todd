@@ -260,39 +260,49 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder. What dst has stays, and nothing is written through a link
-// of it (#1963): the copy is made in a dir of its own, then moved. The error
-// is the first one; the other files are copied all the same.
+// of it (#1963): the copy is made in a dir of its own, then moved. A file the
+// project's .toddignore lists is not read (Q78). The error is the first one:
+// it ends the copy of that ignored path, the others are copied all the same.
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) error {
 	tmp, first := os.MkdirTemp("", "todd-ignored-")
 	if first != nil {
 		return first
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
+	listed := toddignore.Listed(vcs, root)
 	for _, p := range vcs.Ignored(root) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			to := filepath.Join(tmp, p)
 			_ = os.MkdirAll(filepath.Dir(to), os.ModePerm) // a failure fails the copy
-			if err := runner.CopyTree(vcs, filepath.Join(root, p), to); first == nil {
+			if err := runner.CopyPath(root, p, to, listed); first == nil {
 				first = err
 			}
 		}
 	}
-	moveBeside(tmp, dst)
+	if err := moveBeside(tmp, dst); first == nil {
+		first = err
+	}
 	return first
 }
 
 // moveBeside moves what the dir from holds into the dir to, but what to has:
-// only a dir that both have is entered, and a link is none in either.
-func moveBeside(from, to string) {
-	entries, _ := os.ReadDir(from)
+// only a dir that both have is entered, and a link is none in either. The
+// error is the first one; the rest is moved all the same.
+func moveBeside(from, to string) error {
+	entries, first := os.ReadDir(from)
 	for _, e := range entries {
 		src, at := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
-		if there, err := os.Lstat(at); err != nil {
-			_ = os.Rename(src, at)
+		there, err := os.Lstat(at)
+		if err != nil {
+			err = os.Rename(src, at)
 		} else if there.IsDir() && e.IsDir() {
-			moveBeside(src, at)
+			err = moveBeside(src, at)
+		}
+		if first == nil {
+			first = err
 		}
 	}
+	return first
 }
 
 // baseGreen says the tests as they are pass on the base's production code,

@@ -37,6 +37,21 @@ func CopyTree(vcs vcs.VCS, src, dst string, vendor ...string) error {
 	return copyFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), dst, toddignore.Listed(vcs, src), vendor...)
 }
 
+// CopyPath copies path, a folder or a file of the project at root by slash
+// path, to dst as CopyTree does, but it reads no file of listed, the files the
+// project's .toddignore lists (Q78). An error names the path from root.
+func CopyPath(root, path, dst string, listed map[string]bool) error {
+	if listed[path] {
+		return nil
+	}
+	below := map[string]bool{}
+	for f := range listed {
+		rel, _ := filepath.Rel(path, f) // no error: both are from root
+		below[filepath.ToSlash(rel)] = true
+	}
+	return copyFS(os.DirFS(root), path, dst, below)
+}
+
 // copyFS is CopyTree of name in fsys (#453): a seam for the read errors a
 // real tree gives only in a race or to a non-root user. The root is
 // Lstat'ed, as fs.WalkDir would follow a link there.
