@@ -157,25 +157,25 @@ func ownerType(obj types.Object, twice map[types.Object]bool) types.Object {
 	if !ok || fn.Signature().Recv() == nil {
 		return nil
 	}
-	t := fn.Signature().Recv().Type()
-	for {
-		switch u := t.(type) {
-		case *types.Pointer:
-			t = u.Elem()
-		case *types.Alias:
-			if twice[u.Obj()] {
-				return nil
-			}
-			t = u.Rhs()
-		case *types.Named:
-			if twice[u.Obj()] {
-				return nil
-			}
-			return u.Obj()
-		default:
-			return nil
+	return declaredOnce(fn.Signature().Recv().Type(), twice)
+}
+
+// declaredOnce is the named type that t is, points to or is an alias of; nil
+// if there is none, or if it or an alias on the way is one of twice.
+func declaredOnce(t types.Type, twice map[types.Object]bool) types.Object {
+	switch t := t.(type) {
+	case *types.Pointer:
+		return declaredOnce(t.Elem(), twice)
+	case *types.Alias:
+		if !twice[t.Obj()] {
+			return declaredOnce(t.Rhs(), twice)
+		}
+	case *types.Named:
+		if !twice[t.Obj()] {
+			return t.Obj()
 		}
 	}
+	return nil
 }
 
 // declCode is a declaration and its piece of an id: its code without
