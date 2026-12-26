@@ -16,6 +16,38 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
+// The map of the last green that a judging refreshes first is part of its
+// route: each tool run line names it, and so does the judging's own line.
+func TestChangedTestsSinceLogsItsRouteOnTheMapsRunsToo(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := behindRoot(t)
+	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
+	c := headConfig()
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+
+	ChangedTestsSince(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+
+	b, err := os.ReadFile(c.Metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := map[string]int{}
+	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
+		var rec struct{ Msg, Route string }
+		if err := d.Decode(&rec); err != nil {
+			t.Fatal(err)
+		}
+		lines[rec.Msg]++
+		if rec.Route != "changed-tests-since" {
+			t.Errorf("a %q line has route %q, want changed-tests-since", rec.Msg, rec.Route)
+		}
+	}
+	if lines["tool run"] == 0 || lines["changed tests since"] != 1 {
+		t.Errorf("lines %v; want tool runs and one changed tests since", lines)
+	}
+}
+
 // Each judging of changed tests by the mutants of every package they ran
 // names itself in its "pass 1 run" lines (#1463).
 func TestJudgingsOfChangedTestsLogTheirRoute(t *testing.T) {
@@ -39,6 +71,7 @@ func TestJudgingsOfChangedTestsLogTheirRoute(t *testing.T) {
 		},
 	} {
 		t.Run(route, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			c := headConfig()
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")

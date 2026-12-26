@@ -280,6 +280,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	if len(tests) == 0 {
 		return judge.Allow("refactor")
 	}
+	c.Route = "changed-tests-since" // the map's runs too, not only unchangedSince's
 	start := time.Now()
 	// A map behind its record is mapped again at the last green (#1197), here
 	// for the line's map_ms: unchangedSince then runs no map again. With no map

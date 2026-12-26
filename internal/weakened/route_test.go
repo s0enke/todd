@@ -14,6 +14,7 @@ import (
 // The judging of a test edit that leaves the tests red names itself in the
 // lines of its tool runs (#1463).
 func TestOfLogsItsRoute(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	root, log := toyProject(t)
 	k := toyCanned{
 		before: toyCoverage(toyUnit("test_add", false, toyLines(1, 3)), toyUnit("test_sub", false, toyLines(4, 6))),
