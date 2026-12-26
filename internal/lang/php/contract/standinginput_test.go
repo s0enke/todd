@@ -13,13 +13,14 @@ import (
 )
 
 // The standing helper fails and says why on stderr if its stdin does not
-// hold the asked lines (#1810, Q148): uses.php as the command runs it, and
-// providers.php with no code in place of uses.php before it.
+// hold the asked lines (#1810, Q148): uses.php and providers.php each, with
+// no code in place of the other one.
 func TestStandingWithoutInputFails(t *testing.T) {
 	dir := vendored(t, providers)
-	a := php.PHP{}.StandingCommand([]lang.Line{{File: "src/Calc.php", Line: 18}})
-	alone := append(append([]string{}, a.Argv[:len(a.Argv)-1]...), "")
-	for name, argv := range map[string][]string{"uses.php": a.Argv, "providers.php": alone} {
+	argv := php.PHP{}.StandingCommand([]lang.Line{{File: "src/Calc.php", Line: 18}}).Argv
+	usesAlone, providersAlone := append([]string{}, argv...), append([]string{}, argv...)
+	usesAlone[4], providersAlone[6] = "", ""
+	for name, argv := range map[string][]string{"uses.php": usesAlone, "providers.php": providersAlone} {
 		for _, stdin := range []string{"", `[{"File"`} {
 			cmd := exec.Command(argv[0], argv[1:]...)
 			cmd.Dir = dir

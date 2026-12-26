@@ -40,9 +40,12 @@ func (r Row) checkMutants(l lang.Language, dir string, env []string) error {
 	}
 	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: env}
 	argv, report := d.DiffMutation(filepath.Dir(r.Step.File))
-	b, _, _, err := e.Run(dir, runner.LoadConfig().MutationTimeout, runner.BaseRepo(argv)) // as todd's (TODD_MUTATION_TIMEOUT)
+	b, exit, _, err := e.Run(dir, runner.LoadConfig().MutationTimeout, runner.BaseRepo(argv)) // as todd's (TODD_MUTATION_TIMEOUT)
 	if err != nil {
 		return fail("the mutation run failed: %v", err)
+	}
+	if exit != 0 {
+		return fail("the mutation run failed: exit %d", exit)
 	}
 	if report != "" { // "": the run answered on stdout (Q149)
 		b, err = os.ReadFile(filepath.Join(dir, report))
