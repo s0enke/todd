@@ -83,11 +83,57 @@ func (c Exec) RunLimited(dir string, limit time.Duration, argv []string) (Ran, e
 	var ran Ran
 	var err error
 	ran.Stdout, ran.Exit, ran.TimedOut, err = c.runWithin(dir, limit, argv, &all, &ran.AtDeadline)
+	ran.Stderr = c.logStderr(argv, all)
+	return ran, err
+}
+
+// logStderr logs the last 50 lines of the stderr of a command that failed,
+// if there are any, and returns its tail.
+func (c Exec) logStderr(argv []string, all string) string {
 	if all != "" {
 		c.LogLine("tool stderr", "argv", argv, "stderr", lastLines(all, 50))
 	}
-	ran.Stderr = tail(all, 3)
+	return tail(all, 3)
+}
+
+// RunLines is RunLimited, handing each whole line of stdout to line while
+// the command runs (#1806): in order, without its line end, for the callee
+// to keep. Ran.Stdout is always nil. A run that was stopped has handed over
+// each whole line that arrived. A last part without its line end is never
+// handed over. line runs on another goroutine, never after the return; the
+// run waits for it, also past its limit, so it must not block.
+func (c Exec) RunLines(dir string, limit time.Duration, argv []string, line func([]byte)) (Ran, error) {
+	shell, cmd := c.command(argv, dir)
+	out := &lineWriter{line: line}
+	cmd.Stdout = out
+	var all string
+	var ran Ran
+	var err error
+	ran.Exit, ran.TimedOut, err = c.run(shell, cmd, limit, argv, &all, &ran.AtDeadline)
+	ran.Stderr = c.logStderr(argv, all)
+	if err == nil {
+		ran.Exit, err = result(ran.Exit, out.printed, all)
+	}
 	return ran, err
+}
+
+// lineWriter hands each whole line written to it to line.
+type lineWriter struct {
+	line    func([]byte)
+	rest    []byte // of a line whose end is still to come
+	printed bool   // something other than space was written
+}
+
+func (w *lineWriter) Write(p []byte) (int, error) {
+	w.printed = w.printed || len(bytes.TrimSpace(p)) != 0
+	for part := range bytes.SplitAfterSeq(p, []byte("\n")) {
+		w.rest = append(w.rest, part...)
+		if line, whole := bytes.CutSuffix(w.rest, []byte("\n")); whole {
+			w.line(line)
+			w.rest = nil // the line is the callee's now
+		}
+	}
+	return len(p), nil
 }
 
 // RunWithin runs argv behind the exec prefix from dir and returns its
