@@ -222,11 +222,12 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 		}
 	}
 	_ = os.MkdirAll(dir, os.ModePerm)
-	if err := copyIgnored(vcs, l, root, dir); err != nil {
+	listed := toddignore.Listed(vcs, root) // Q78: the base is in no repo, so no later copy of it can tell
+	if err := copyIgnoredBut(vcs, l, root, dir, listed); err != nil {
 		_ = os.RemoveAll(tmp)
 		return "", nil, "todd could not copy the project (" + err.Error() + ")"
 	}
-	for f := range toddignore.Listed(vcs, root) { // Q78: the base is in no repo, so no later copy of it can tell
+	for f := range listed {
 		_ = runner.SetFile(dir, f, runner.Removed) // one under a link of the base is not git's file there: it stays
 	}
 	return dir, func() {
@@ -258,18 +259,23 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	}
 }
 
-// copyIgnored copies the files git ignores in root to dst, all but l's
-// vendor folder. What dst has stays, and nothing is written through a link
-// of it (#1963): the copy is made in a dir of its own, then moved. A file the
-// project's .toddignore lists is not read (Q78). The error is the first one:
-// it ends the copy of that ignored path, the others are copied all the same.
+// copyIgnored is copyIgnoredBut with no file left out: the .toddignore on
+// disk says nothing about the tree in dst, which can have its own (#1963).
 func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) error {
+	return copyIgnoredBut(vcs, l, root, dst, nil)
+}
+
+// copyIgnoredBut copies the files git ignores in root to dst, all but l's
+// vendor folder and those listed, which it does not read. What dst has stays,
+// and nothing is written through a link of it (#1963): the copy is made in a
+// dir of its own, then moved. The error is the first one: it ends the copy of
+// that ignored path, the others are copied all the same.
+func copyIgnoredBut(vcs vcs.VCS, l lang.Language, root, dst string, listed map[string]bool) error {
 	tmp, first := os.MkdirTemp("", "todd-ignored-")
 	if first != nil {
 		return first
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	listed := toddignore.Listed(vcs, root)
 	for _, p := range vcs.Ignored(root) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			to := filepath.Join(tmp, p)
