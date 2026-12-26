@@ -2,6 +2,7 @@ package check
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -29,6 +30,9 @@ func (v treeView) Ignored(root string) []string {
 	}
 	var ignored []string
 	for _, p := range v.VCS.Ignored(v.root) {
+		if _, err := os.Lstat(filepath.Join(v.dir, p)); err != nil {
+			continue // not copied there: the dir has no such path
+		}
 		in := strings.TrimSuffix(p, "/") + "/"
 		if !slices.ContainsFunc(changed, func(f string) bool { return strings.HasPrefix(f+"/", in) }) {
 			ignored = append(ignored, p)
