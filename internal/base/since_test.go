@@ -9,8 +9,8 @@ import (
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 const (
@@ -24,11 +24,12 @@ const (
 // not of other files.
 func TestRecordFile(t *testing.T) {
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": add, "calc_test.toy": tested, "README": "calc"}, Step{Allowed: true, Green: true, Judged: true})
+	repo := vcstest.Memory{T: t, NoRepo: true}
 
-	got, err := r.File(git.Adapter{}, "", "calc.toy")
-	test, testErr := r.File(git.Adapter{}, "", "calc_test.toy")
-	_, otherErr := r.File(git.Adapter{}, "", "README")
-	_, newErr := r.File(git.Adapter{}, "", "new.toy")
+	got, err := r.File(repo, "", "calc.toy")
+	test, testErr := r.File(repo, "", "calc_test.toy")
+	_, otherErr := r.File(repo, "", "README")
+	_, newErr := r.File(repo, "", "new.toy")
 
 	if string(got) != add || err != nil || string(test) != tested || testErr != nil || otherErr == nil || newErr == nil {
 		t.Errorf("got %q, %v; test file %q, %v; other %v, new file %v; want calc.toy's and calc_test.toy's contents, errors for the others", got, err, test, testErr, otherErr, newErr)
@@ -39,16 +40,17 @@ func TestRecordFile(t *testing.T) {
 // does not ignore, and the record's that are gone.
 func TestRecordChanged(t *testing.T) {
 	committed := map[string]string{".gitignore": "build/\n", "calc.toy": add, "calc_test.toy": tested}
-	root := fixture.Committed(t, committed)
+	root, repo := vcstest.Committed(t, committed)
 	r, _ := Next(toy.Toy{}, Record{}, committed, Step{Allowed: true, Green: true, Judged: true})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add+sub)
 	fixture.WriteFile(t, filepath.Join(root, "new.toy"), mul)
-	fixture.WriteFile(t, filepath.Join(root, "build", "gen.toy"), mul)
+	repo.Paths = append(repo.Paths, "new.toy")
+	fixture.WriteFile(t, filepath.Join(root, "build", "gen.toy"), mul) // ignored: Files does not name it
 	if err := os.Remove(filepath.Join(root, "calc_test.toy")); err != nil {
 		t.Fatal(err)
 	}
 
-	got := r.ChangedBy(git.Adapter{}, root)
+	got := r.ChangedBy(repo, root)
 
 	slices.Sort(got)
 	if want := []string{"calc.toy", "calc_test.toy", "new.toy"}; !slices.Equal(got, want) {
@@ -76,12 +78,13 @@ func TestSince(t *testing.T) {
 // After two green cycles, the second one's gate mutates only the second
 // cycle's lines: the first one's were judged when it went green (Q86).
 func TestScopeSinceTheRecord(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	first := map[string]string{"calc.toy": add + sub, "calc_test.toy": tested}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), first["calc.toy"])
+	repo.OnDisk["calc.toy"] = first["calc.toy"]
 	r, _ := Next(toy.Toy{}, Record{}, first, Step{Allowed: true, Green: true, Judged: true})
 
-	got := cycle.ScopeOfFiles(git.Adapter{}, toy.Toy{}, root, r, cycle.ChangedProduction(git.Adapter{}, toy.Toy{}, root, r, "calc.toy", add+sub+mul))
+	got := cycle.ScopeOfFiles(repo, toy.Toy{}, root, r, cycle.ChangedProduction(repo, toy.Toy{}, root, r, "calc.toy", add+sub+mul))
 
 	if want := map[string]map[int]bool{"calc.toy": {7: true, 8: true, 9: true}}; !reflect.DeepEqual(got.Lines, want) {
 		t.Errorf("got %v; want only mul's lines %v", got.Lines, want)

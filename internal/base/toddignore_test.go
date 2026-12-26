@@ -4,11 +4,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A file .toddignore lists is no change, even when it is tracked and arrives
@@ -17,12 +16,12 @@ import (
 // changed production and blocked every edit, the fix for it included. A
 // non-ignored new file still counts.
 func TestRecordChangedSkipsToddignored(t *testing.T) {
-	inRecord := map[string]string{".toddignore": "notes/\n", "calc.toy": add}
-	tree := map[string]string{".toddignore": "notes/\n", "calc.toy": add, "notes/old.toy": sub, "new.toy": mul}
-	root := fixture.Committed(t, tree)
+	inRecord := map[string]string{".toddignore": "notes/old.toy\n", "calc.toy": add}
+	tree := map[string]string{".toddignore": "notes/old.toy\n", "calc.toy": add, "notes/old.toy": sub, "new.toy": mul}
+	root, repo := vcstest.Committed(t, tree)
 	r, _ := Next(toy.Toy{}, Record{}, inRecord, Step{Allowed: true, Green: true, Judged: true})
 
-	got := r.ChangedBy(git.Adapter{}, root)
+	got := r.ChangedBy(repo, root)
 
 	slices.Sort(got)
 	if want := []string{"new.toy"}; !slices.Equal(got, want) {
@@ -35,9 +34,9 @@ func TestRecordChangedSkipsToddignored(t *testing.T) {
 // is not recorded and does not later read back as a change.
 func TestRecordWriteSkipsToddignored(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{".toddignore": "notes/\n", "calc.toy": add, "notes/old.toy": sub})
+	root, repo := vcstest.Committed(t, map[string]string{".toddignore": "notes/old.toy\n", "calc.toy": add, "notes/old.toy": sub})
 
-	moved(git.Adapter{}, toy.Toy{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
+	moved(repo, toy.Toy{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
 
 	r, ok := Load(root)
 	if _, recorded := r.Files["notes/old.toy"]; !ok || recorded {

@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // The tests are the base's when no test file differs from the base Since
@@ -22,10 +22,11 @@ func TestTestsSameAtHEAD(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir()) // no record
-			root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 			fixture.WriteFile(t, filepath.Join(root, tc.file), tc.content)
+			repo.OnDisk[tc.file] = tc.content
 
-			if got := TestsSame(git.Adapter{}, toy.Toy{}, Since(root, "HEAD"), root); got != tc.want {
+			if got := TestsSame(repo, toy.Toy{}, Since(root, "HEAD"), root); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})
