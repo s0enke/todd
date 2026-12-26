@@ -5,7 +5,7 @@
 // project's vendor). A use in another declaration's value counts as that
 // declaration's uses. The test methods are those Codeception's Loader loads
 // for the suites, as providers.php reads them. It reads the asked lines from
-// .todd-standing.json and prints [{File, Line, Lines: [{File, Line}],
+// stdin and prints [{File, Line, Lines: [{File, Line}],
 // Tests: [{Package, Test}]}]; a declaration nothing uses has neither. todd
 // runs it from the project root: uses.php <suites>.
 //
@@ -14,6 +14,13 @@
 // ($c->open, $c::X), as no types tell its class; a use under the tests dir
 // outside a test method (setUp, a helper, a provider: providers.php could
 // answer that one later); an interface's constant read through a class.
+
+// Read before any code of the project runs, which could read stdin too.
+$asked = json_decode(file_get_contents('php://stdin'), true);
+if (!is_array($asked)) {
+    fwrite(STDERR, "uses.php: no asked lines on stdin\n");
+    exit(1);
+}
 require 'vendor/autoload.php';
 
 use Codeception\Configuration;
@@ -183,7 +190,7 @@ foreach ($uses as $key => $list) {
 }
 
 $out = [];
-foreach (json_decode(file_get_contents('.todd-standing.json'), true) as $l) {
+foreach ($asked as $l) {
     $at = null;
     foreach ($decls as $key => [$file, $from, $to]) {
         if ($file === $l['File'] && $l['Line'] >= $from && $l['Line'] <= $to) {

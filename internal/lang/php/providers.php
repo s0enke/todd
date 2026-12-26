@@ -6,15 +6,22 @@
 // driver window (pcov, else Xdebug, as coverageDriver loads it); todd reads
 // no attribute or docblock. todd runs it from the project root:
 //
-//   answer <suites>: reads the asked lines from .todd-standing.json and
-//     prints those a provider ran, each with the tests using that provider,
-//     as [{File, Line, Tests: [{Package, Test}]}].
+//   answer <suites>: reads the asked lines from stdin and prints those a
+//     provider ran, each with the tests using that provider, as
+//     [{File, Line, Tests: [{Package, Test}]}].
 //   credit <suites> <dir>: in the coverage XML in dir (--coverage-phpunit),
 //     credits each line a provider ran to the tests using it that the run
 //     had (index.xml's tests), so Infection runs them against its mutants.
 //     It only adds covered-by nodes.
 //
 // ponytail: Cest providers (they get the actor) are left out.
+[, $mode, $suites] = $argv + [2 => ''];
+// Read before any code of the project runs, which could read stdin too.
+$asked = $mode === 'answer' ? json_decode(file_get_contents('php://stdin'), true) : [];
+if (!is_array($asked)) {
+    fwrite(STDERR, "providers.php: no asked lines on stdin\n");
+    exit(1);
+}
 require 'vendor/autoload.php';
 
 use Codeception\Configuration;
@@ -23,7 +30,6 @@ use SebastianBergmann\CodeCoverage\Driver\Selector;
 use SebastianBergmann\CodeCoverage\Filter;
 
 $root = realpath(getcwd());
-[, $mode, $suites] = $argv + [2 => ''];
 
 // $runs: file (from the root) -> line -> "Class:method" -> [Class, method],
 // the test methods whose providers ran that line.
@@ -70,7 +76,7 @@ foreach ($suites === '' ? Configuration::suites() : explode(',', $suites) as $su
 
 if ($mode === 'answer') {
     $out = [];
-    foreach (json_decode(file_get_contents('.todd-standing.json'), true) as $l) {
+    foreach ($asked as $l) {
         $by = $runs[$l['File']][$l['Line']] ?? [];
         if ($by !== []) {
             ksort($by);

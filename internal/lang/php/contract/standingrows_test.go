@@ -3,6 +3,7 @@
 package contract
 
 import (
+	"bytes"
 	"os/exec"
 	"reflect"
 	"testing"
@@ -27,11 +28,9 @@ var (
 func TestStandingAnswerRows(t *testing.T) {
 	dir := vendored(t, providers)
 	a := php.PHP{}.StandingCommand([]lang.Line{{File: "src/Calc.php", Line: 18}, {File: "src/Calc.php", Line: 13}, {File: "src/Calc.php", Line: 8}})
-	if err := runner.WriteFiles(dir, a.Files); err != nil {
-		t.Fatal(err)
-	}
 	cmd := exec.Command(a.Argv[0], a.Argv[1:]...)
 	cmd.Dir = dir
+	cmd.Stdin = bytes.NewReader(a.Stdin)
 	stdout, err := cmd.Output()
 	if err != nil {
 		t.Fatal(err)

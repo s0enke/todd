@@ -18,13 +18,14 @@ var usesScript string
 // StandingCommand runs uses.php's answer for the suites, the uses of the
 // asked class constants and property defaults (#856), then providers.php's
 // under the coverage driver (coverageDriver), the lines a data provider ran
-// no test (#857); the asked lines go in .todd-standing.json (Q102).
+// no test (#857). The asked lines (Q102) come on stdin, which the shell
+// reads one time for both scripts (#1810).
 func (p PHP) StandingCommand(lines []lang.Line) *lang.Analysis {
 	asked, _ := json.Marshal(lines) // lines and ints: no error
 	return &lang.Analysis{
-		Files: map[string][]byte{".todd-standing.json": asked},
-		Argv: []string{"sh", "-c", coverageDriver + `php -r "$3" -- "$2" && php $covopts -r "$1" -- answer "$2"`, "sh",
+		Argv:[]string{"sh", "-c", "asked=$(cat)\n" + coverageDriver + `printf '%s' "$asked" | php -r "$3" -- "$2" && printf '%s' "$asked" | php $covopts -r "$1" -- answer "$2"`, "sh",
 			strings.TrimPrefix(providersScript, "<?php\n"), p.Suites, strings.TrimPrefix(usesScript, "<?php\n")},
+		Stdin: asked,
 	}
 }
 
