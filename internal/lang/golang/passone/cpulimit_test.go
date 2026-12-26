@@ -11,7 +11,6 @@ import (
 func TestRunCPULimitNoRerun(t *testing.T) {
 	calls := 0
 	rr := runner{
-		baseline: func(string) string { return "" },
 		mutant: func(mutant, entry, string) string {
 			calls++
 			return "cpulimit"

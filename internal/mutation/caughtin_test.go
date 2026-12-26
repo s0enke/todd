@@ -129,8 +129,8 @@ func TestCaughtInPassOne(t *testing.T) {
 			want := tc.run[(*l.pkgs)[j]]
 			if !slices.EqualFunc(r.Mutants, want, func(a, b lang.PassOneMutant) bool {
 				return a.Mutant == b.Mutant && slices.Equal(a.Tests, b.Tests)
-			}) || r.Limit == 0 || !r.Checked {
-				t.Errorf("%s: run of %s %+v; want mutants %v at a limit, checked by the green timing run (#1205)", tc.name, (*l.pkgs)[j], r, want)
+			}) || r.Limit == 0 {
+				t.Errorf("%s: run of %s %+v; want mutants %v at a limit", tc.name, (*l.pkgs)[j], r, want)
 			}
 		}
 	}

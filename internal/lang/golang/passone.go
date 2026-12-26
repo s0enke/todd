@@ -145,22 +145,19 @@ type passOne struct {
 	mutants []lang.Mutant
 	entries []json.RawMessage
 	mutated map[string]string // each mutant's mutated file by ID, applied by core (#1137)
-	checked bool
-	tests   []string        // the selected tests, nil for all the package's
-	testsOf [][]string      // each mutant's own tests (#1148), in place of tests
-	childOf [][]string      // those of testsOf that reach it through a child process (#1740)
-	limit   time.Duration   // the per-mutant limit core sends (#1135)
-	limitOf []time.Duration // each mutant's own limit (#1094), zero: limit
-	cpu     time.Duration   // the run's CPU limit (#1439), zero: none
-	cpuOf   []time.Duration // each mutant's own CPU limit (#1439), zero: cpu
-	reruns  string          // lang.PassOneRun's Reruns (#1427)
+	tests   []string          // the selected tests, nil for all the package's
+	testsOf [][]string        // each mutant's own tests (#1148), in place of tests
+	childOf [][]string        // those of testsOf that reach it through a child process (#1740)
+	limit   time.Duration     // the per-mutant limit core sends (#1135)
+	limitOf []time.Duration   // each mutant's own limit (#1094), zero: limit
+	cpu     time.Duration     // the run's CPU limit (#1439), zero: none
+	cpuOf   []time.Duration   // each mutant's own CPU limit (#1439), zero: cpu
+	reruns  string            // lang.PassOneRun's Reruns (#1427)
 }
 
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
 // run.Listing, each mutant's mutated file from run.Mutated, which core applies
-// (#1137), and run.Checked set when todd ran the tests run names unmutated and
-// they passed: in the coverage run (#1790), or in caughtIn's timing run of the
-// mutants' units (#1205). Each mutant runs against
+// (#1137). Each mutant runs against
 // run.Tests (nil: all the package's tests), stopped after run.Limit, the limit
 // core sends (#1102, #497, #1135). A run that carries run.Mutants, with
 // run.Listing left nil, lists those mutants in the order given, each planned
@@ -169,7 +166,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	mutants, _ := g.ParseMutation(run.Listing)
 	var r struct{ Killed []json.RawMessage }
 	_ = json.Unmarshal(run.Listing, &r)
-	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, mutated: run.Mutated, checked: run.Checked, cpu: run.CPULimit, reruns: run.Reruns}
+	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, mutated: run.Mutated, cpu: run.CPULimit, reruns: run.Reruns}
 	for _, pm := range run.Mutants {
 		var e entry
 		e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
@@ -262,9 +259,8 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	cfg, _ := json.Marshal(struct {
 		Pkg     string
 		Workers int
-		Checked bool
 		Reruns  string // what becomes of a wall timeout (#1427)
-	}{pkg, procs, p.checked, p.reruns})
+	}{pkg, procs, p.reruns})
 	tests := p.testsOf
 	if tests == nil {
 		for range p.mutants {

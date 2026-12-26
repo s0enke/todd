@@ -37,7 +37,7 @@ func TestPassOneForMutantsRuns(t *testing.T) {
 func TestPassOneForMutants(t *testing.T) {
 	m1 := lang.Mutant{File: "calc/calc.go", Line: 3, Mutator: "arithmetic/base", Diff: "d1", ID: "m1"}
 	m2 := lang.Mutant{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"}
-	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m1, Tests: []string{"TestA"}}, {Mutant: m2, Tests: []string{"TestB"}}}, Limit: 5 * time.Second, Checked: true}
+	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m1, Tests: []string{"TestA"}}, {Mutant: m2, Tests: []string{"TestB"}}}, Limit: 5 * time.Second}
 
 	fm := Go{}.PassOneFor(run).(filesMutator).MutationFiles("calc", nil)
 

@@ -33,7 +33,7 @@ func TestSetByHelperListingIsOnePart(t *testing.T) {
 
 	_, problem := setByAnswering(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
-	if problem != "" || !got.Checked || !slices.Equal(parts, []int{1}) {
-		t.Errorf("problem %q, helper run %+v, parts %v; want a checked run of one part", problem, got, parts)
+	if problem != "" || got.Limit == 0 || !slices.Equal(parts, []int{1}) {
+		t.Errorf("problem %q, helper run %+v, parts %v; want a run at a limit, of one part", problem, got, parts)
 	}
 }

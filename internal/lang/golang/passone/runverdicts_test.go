@@ -23,7 +23,6 @@ func TestRunVerdicts(t *testing.T) {
 		var got, atB []string
 		calls := map[string]int{}
 		rr := runner{
-			baseline: func(string) string { return "" },
 			typeCheck: func([]mutant, string) (map[int]bool, string) {
 				return map[int]bool{4: true}, ""
 			},

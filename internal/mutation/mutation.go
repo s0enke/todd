@@ -148,8 +148,8 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // mutant whose diff does not apply is left to its own run, which reports it.
 // A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
 // its type check removed does not compile, so it is caught and done. caughtIn
-// calls it only after a green timing run of the mutants' units, so each run
-// is Checked and the helper skips its baseline (#1205). A run's report goes
+// calls it only after a green timing run of the mutants' units, as the helper
+// has no unmutated run of its own (#1205, #1904). A run's report goes
 // through the outcome store of the check's own root, keyed by caughtCommand:
 // a stored one runs no helper, and a report is stored once it reads with no
 // open timeout (#1096, Q74). The key is of the package's whole group, also of
@@ -182,7 +182,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	for _, dir := range slices.Sorted(maps.Keys(groups)) {
 		var is []int              // the group without the stored: the helper's run
 		var whole lang.PassOneRun // the group with them: the report's key
-		run := lang.PassOneRun{Limit: c.TestTimeout, Checked: true, Mutated: map[string]string{}}
+		run := lang.PassOneRun{Limit: c.TestTimeout, Mutated: map[string]string{}}
 		var timed []lang.Unit
 		seen := map[lang.UnitID]bool{}
 		for _, i := range groups[dir] {
@@ -460,14 +460,13 @@ type helperRun struct {
 }
 
 // unmutated is what a mutant run knows of its tests with no mutant in place
-// (#1788): checked, they ran and passed; limit, each mutant's time limit by
+// (#1788), once they ran and passed: limit, each mutant's time limit by
 // Q84's rule of their time. The test run port's answer fills it for the
 // pass-one helper (#1790), the prepare run for the wrapper (#1791); without
-// either, it is zero and the adapter checks and times the tests itself.
+// either, it is zero and the wrapper checks and times the tests itself.
 type unmutated struct {
-	checked bool
-	limit   time.Duration
-	cpu     time.Duration // the helper run's CPU limit by the same rule (#1789); zero for the wrapper
+	limit time.Duration
+	cpu   time.Duration // the helper run's CPU limit by the same rule (#1789); zero for the wrapper
 }
 
 // setByHelper is setByAsking by po's pass-one helper's run of pl, mutator's
@@ -706,7 +705,7 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 // helperRunOf is the pass-one helper's run of pl, with listingBytes the
 // listing of the mutants it runs (#1090, #1102).
 func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, files map[string]string, listingBytes []byte, pl helperRun) (lang.PassOneRun, string) {
-	por := lang.PassOneRun{Listing: listingBytes, Checked: pl.unmutated.checked, Limit: pl.unmutated.limit, CPULimit: pl.unmutated.cpu}
+	por := lang.PassOneRun{Listing: listingBytes, Limit: pl.unmutated.limit, CPULimit: pl.unmutated.cpu}
 	if c.Slots != nil { // other packages run beside it: todd reruns its timeouts alone (#1427)
 		por.Reruns = "defer"
 	}
@@ -760,7 +759,7 @@ func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms
 
 // preambled runs the preamble of mutatorFor's run of the first shard to run,
 // once before the runs (#974), when l is a lang.Preparer and some shard
-// runs (a listing runs no test): un says the tests are checked, and holds the
+// runs (a listing runs no test): un holds the
 // limit by Q84's rule of their timed run (#1136);
 // preamble is its wall time, its tests' timed run and its own time for the
 // pass 1 run line (#1075). Otherwise un is zero.
@@ -786,7 +785,7 @@ func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lan
 	if err != nil {
 		return unmutated{}, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return unmutated{checked: true, limit: runner.Limit(timed)}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
+	return unmutated{limit: runner.Limit(timed)}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
 }
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner

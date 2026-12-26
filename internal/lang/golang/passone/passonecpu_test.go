@@ -19,7 +19,7 @@ func TestPassOneCPULimit(t *testing.T) {
 		"calc/calc_test.go":             "package calc\n\nimport \"testing\"\n\nfunc TestNext(t *testing.T) {\n\tfor i := 0; i != 3; i = Next(i) {\n\t}\n}\n",
 		".todd-passone/overlays/1.go":   "package calc\n\nfunc Next(i int) int { return i - 1 }\n",
 		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
-		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1,"Checked":true}`,
+		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
 		".todd-passone/plan.json":       `[{"n":1,"mutant":"spin","limit_ms":5000,"cpu_limit_ms":10000}]`,
 		".todd-passone/listing.json":    `[{"ID":"spin","Diff":"d1"}]`,
 	})

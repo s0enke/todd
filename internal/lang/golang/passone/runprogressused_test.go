@@ -13,7 +13,6 @@ func TestRunProgressUsed(t *testing.T) {
 	var lines []map[string]any
 	asked := int64(0)
 	rr := runner{
-		baseline: func(string) string { return "" },
 		mutant: func(m mutant, _ entry, _ string) string {
 			return map[string]string{"a": "timedout", "b": "killed"}[m.ID]
 		},

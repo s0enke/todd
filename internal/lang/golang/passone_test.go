@@ -65,7 +65,7 @@ func TestPassOneMutation(t *testing.T) {
 }
 
 // MutationFiles writes the helper and its inputs into the shadow (#1090): the
-// embedded helper, config with the package and checked, the run plan at t0's
+// embedded helper, config with the package, the run plan at t0's
 // limit, and the listing's entries carried verbatim.
 func TestPassOneFiles(t *testing.T) {
 	listing := []byte(`{"killed":[` +
@@ -74,18 +74,17 @@ func TestPassOneFiles(t *testing.T) {
 		`]}`)
 	t0 := 2 * time.Second
 
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Checked: true, Limit: runner.Limit(t0)}).(filesMutator).MutationFiles("calc", nil)
+	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Limit: runner.Limit(t0)}).(filesMutator).MutationFiles("calc", nil)
 
 	var cfg struct {
 		Pkg     string
 		Workers int
-		Checked bool
 	}
 	if err := json.Unmarshal(fm[".todd-passone/config.json"], &cfg); err != nil {
 		t.Fatalf("config.json %q: %v", fm[".todd-passone/config.json"], err)
 	}
-	if cfg.Pkg != "calc" || cfg.Workers != runtime.GOMAXPROCS(0) || !cfg.Checked {
-		t.Errorf("config.json = %+v; want calc, %d workers, checked", cfg, runtime.GOMAXPROCS(0))
+	if cfg.Pkg != "calc" || cfg.Workers != runtime.GOMAXPROCS(0) {
+		t.Errorf("config.json = %+v; want calc, %d workers", cfg, runtime.GOMAXPROCS(0))
 	}
 
 	mutants := []lang.Mutant{
@@ -138,7 +137,7 @@ func TestPassOneOverlays(t *testing.T) {
 		`]}`)
 	mutated := map[string]string{"m1": "A\nb\nc\n", "m2": "a\nB\nc\n"}
 
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Mutated: mutated, Checked: true}).(filesMutator).MutationFiles("calc", nil)
+	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Mutated: mutated}).(filesMutator).MutationFiles("calc", nil)
 
 	if got := string(fm[".todd-passone/overlays/1.go"]); got != "A\nb\nc\n" {
 		t.Errorf("overlays/1.go = %q; want the first line mutated", got)

@@ -7,7 +7,6 @@ import "testing"
 // time into the report.
 func TestRunVetStats(t *testing.T) {
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildOutput: func([]mutant, string) (map[int]fallbackKind, string) {
 			return map[int]fallbackKind{}, ""
 		},

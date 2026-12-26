@@ -9,7 +9,6 @@ import (
 // so todd logs which analyzers drove the vet fallbacks.
 func TestRunVetFindings(t *testing.T) {
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildOutput: func([]mutant, string) (map[int]fallbackKind, string) {
 			return map[int]fallbackKind{}, ""
 		},

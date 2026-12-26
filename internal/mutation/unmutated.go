@@ -43,7 +43,7 @@ func lacking(a testrun.MapA, l lang.Language, pkg string, tests []string, units 
 
 // answered is what m's answer says of the tests that a mutant run of package
 // pkg runs, on root with files set: tests by name, or every one if nil. With
-// a pass, a time and a CPU time for each of them, they are checked, and Q84's
+// a pass, a time and a CPU time for each of them, Q84's
 // rule on their times gives the limits (#1790, #1791). Otherwise un is zero
 // and why says why the answer cannot stand for the prepare run, so the run
 // goes through the wrapper; no green is assumed. A failure that no run of
@@ -89,7 +89,7 @@ func answered(plain func([]lang.Unit) (lang.Result, string), m testrun.Maps, l l
 	if cpu == 0 {
 		return unmutated{}, "a test has no CPU time in the answer", ""
 	}
-	return unmutated{checked: true, limit: limit, cpu: cpu}, "", ""
+	return unmutated{limit: limit, cpu: cpu}, "", ""
 }
 
 // runsBy says whether a run of the test name runs u: its own name, or its

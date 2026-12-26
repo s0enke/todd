@@ -33,7 +33,6 @@ func TestRunArmsTheIdleCut(t *testing.T) {
 				return "timedout"
 			}
 			rr := runner{
-				baseline: func(string) string { return "" },
 				oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 					return map[int]fallbackKind{1: "own"}, false
 				},

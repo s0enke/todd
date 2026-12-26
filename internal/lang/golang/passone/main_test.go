@@ -89,15 +89,13 @@ func TestReportKeys(t *testing.T) {
 	}
 }
 
-// run gates on a baseline run of the unmutated package, then runs each
-// mutant against its tests and assembles the report.
+// run runs each mutant against its tests and assembles the report.
 func TestRun(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}, {N: 3, ID: "c"}}
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`), raw(`{"ID":"c","Diff":"dc"}`)}
 	verdicts := map[string]string{"a": "killed", "b": "escaped", "c": "errored"}
 	rr := runner{
-		baseline: func(string) string { return "" },
-		mutant:   func(m mutant, _ entry, _ string) string { return verdicts[m.ID] },
+		mutant: func(m mutant, _ entry, _ string) string { return verdicts[m.ID] },
 	}
 
 	rep, problem := run(plan, listing, "calc", 2, rr)
@@ -128,7 +126,6 @@ func TestRunOneBuild(t *testing.T) {
 	ran := map[int]mutant{}
 	built := false
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 			mu.Lock()
 			defer mu.Unlock()
@@ -181,7 +178,6 @@ func TestRunOneBuildFailsBack(t *testing.T) {
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`), raw(`{"ID":"b","Diff":"db"}`)}
 	verdicts := map[string]string{"a": "killed", "b": "escaped"}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 			return nil, true // every mutant switched, but the build failed
 		},
@@ -209,7 +205,6 @@ func TestRunOneBuildUnswitchable(t *testing.T) {
 	var mu sync.Mutex
 	viaSwitched, viaOwn := map[int]bool{}, map[int]bool{}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 			return map[int]fallbackKind{2: "non-boolean expression"}, false // only mutant 1 switched
 		},
@@ -253,7 +248,6 @@ func TestRunTypeCheckMs(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}}
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`)}
 	rr := runner{
-		baseline:  func(string) string { return "" },
 		typeCheck: func([]mutant, string) (map[int]bool, string) { time.Sleep(2 * time.Millisecond); return nil, "" },
 		mutant:    func(mutant, entry, string) string { return "escaped" },
 	}
@@ -273,7 +267,6 @@ func TestRunTypeCheckProblem(t *testing.T) {
 	plan := []mutant{{N: 1, ID: "a"}}
 	listing := []entry{raw(`{"ID":"a","Diff":"da"}`)}
 	rr := runner{
-		baseline:  func(string) string { return "" },
 		typeCheck: func([]mutant, string) (map[int]bool, string) { return nil, "todd: cannot type-check calc: boom" },
 		mutant:    func(mutant, entry, string) string { return "escaped" },
 	}
@@ -300,7 +293,6 @@ func TestRunRerunsTimeouts(t *testing.T) {
 	var mu sync.Mutex
 	calls := map[string]int{}
 	rr := runner{
-		baseline: func(string) string { return "" },
 		mutant: func(m mutant, _ entry, _ string) string {
 			mu.Lock()
 			calls[m.ID]++
@@ -331,31 +323,6 @@ func TestRunRerunsTimeouts(t *testing.T) {
 	}
 	if calls["slow"] != 2 || calls["loop"] != 2 || calls["fast"] != 1 {
 		t.Errorf("calls %v; want slow and loop rerun once each, fast not rerun", calls)
-	}
-}
-
-// A checked run skips the baseline: todd already ran the tests this run names
-// unmutated and they passed (#1090, #1205), so runnerFor
-// gives a baseline that returns no problem without running the tests. An
-// unchecked run keeps the real baseline, which fails in an empty directory.
-func TestRunnerForChecked(t *testing.T) {
-	t.Chdir(t.TempDir()) // the real baseline's go test runs here, an empty dir
-	if got := runnerFor("", config{Checked: true}).baseline("x"); got != "" {
-		t.Errorf("checked: baseline ran (got %q); want it skipped", got)
-	}
-	if got := runnerFor("", config{Checked: false}).baseline("x"); got == "" {
-		t.Error("unchecked: baseline skipped; want the real baseline, which fails here")
-	}
-}
-
-// A red baseline is a problem, and no mutant runs.
-func TestRunRedBaseline(t *testing.T) {
-	rr := runner{
-		baseline: func(string) string { return "todd: the tests of calc fail unmutated" },
-		mutant:   func(mutant, entry, string) string { t.Fatal("ran a mutant despite a red baseline"); return "" },
-	}
-	if _, problem := run([]mutant{{N: 1, ID: "a"}}, nil, "calc", 1, rr); problem == "" {
-		t.Error("a red baseline: want a problem")
 	}
 }
 
@@ -654,8 +621,7 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 // and again alone — a detection (killed). Overlay 2 makes Slow sleep past the
 // limit on its first run, writing a marker first, then return fast once the
 // marker exists; the queue run times out and the rerun alone passes, so the
-// mutant escapes. The baseline is unmutated, so it does neither. The report
-// counts both reruns.
+// mutant escapes. The report counts both reruns.
 func TestPassOneTimeoutRerun(t *testing.T) {
 	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
 	dir := t.TempDir()
@@ -718,7 +684,7 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 	}
 }
 
-// main writes a problem (a red baseline, an unusable input) to stderr and
+// main writes a problem (an unusable input) to stderr and
 // exits non-zero, leaving no report; the green path stays exit-free so
 // TestPassOne can call main() in-process. Re-exec the test binary to pin it.
 func TestMainExitsOnProblem(t *testing.T) {
@@ -740,29 +706,6 @@ func TestMainExitsOnProblem(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".todd-passone", "report.json")); !os.IsNotExist(err) {
 		t.Errorf("report.json exists (stat err %v); want none on a problem", err)
-	}
-}
-
-// A baseline whose tests fail unmutated is a problem, so no mutant runs.
-func TestRealBaselineRed(t *testing.T) {
-	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
-	dir := t.TempDir()
-	for _, f := range []struct{ name, content string }{
-		{"go.mod", "module example.com/m\n\ngo 1.24\n"},
-		{"bad/bad.go", "package bad\n"},
-		{"bad/bad_test.go", "package bad\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Fatal(\"red\") }\n"},
-	} {
-		p := filepath.Join(dir, f.name)
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(f.content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Chdir(dir)
-	if realBaseline("bad") == "" {
-		t.Error("a red baseline: want a problem")
 	}
 }
 
