@@ -52,7 +52,7 @@ Limits:
 - An earlier production replay (10:18:34, 1,640.5 s) is not used: the VM was slow. My copy of the outcome store shortly before may have caused or added to that [i].
 - Guarded checks ran beside the replays, so waiting times can be too long:
   - Test edit: 11:44:31–11:49:42, 11:49:45–11:50:57, 11:51:09–11:59:07, 11:59:16–12:02:30, 12:02:38–12:03:30, 12:03:33–12:08:33, 12:08:36–12:11:03.
-  - Production edit: 12:19:00–12:20:21, 12:20:33–12:21:34, 12:21:50–12:26:55, 12:26:58, 12:37:47–12:53:58.
+  - Production edit: 12:19:00–12:20:21, 12:20:33–12:21:34, 12:21:50–12:26:55, 12:26:58 (a check of 0.04 s), 12:37:47–12:53:58.
 
 ## Real checks
 
@@ -65,6 +65,10 @@ Source: the guard's metrics log, all sessions [m]. "After" is 2026-12-25 19:00 t
 | Own time | 62,344 s (29.1 %) | 14,047 s (21.0 %) |
 | Test edits | 24.3 % | 18.5 % |
 | Production edits | 32.7 % | 24.9 % |
+
+A check belongs to the column in which it ended. The 25 checks that ended from 18:26 to 19:00 on 2026-12-25 are in neither column, because the guard changed its todd in that time: the last `map refresh` line of the old form is of 18:22:16, the first with the ms that #1964 added is of 18:35:43 [m]. Checks up to then can be of the old todd; 19:00 is the next full hour.
+
+The comment on #1463 of 2026-12-26 names a gap of 899 s before a check's first tool run, which the log did not explain. It was an error of that query. The check ran from 2026-12-23 23:45:11 to 2026-12-24 00:01:36 (`internal/mutation/setbyanswered_test.go`), and the query dropped the 25 tool runs logged before midnight. With all lines the first gap is 0.6 s and the check's own time 535 s, where the query had 909 s [m]. The check is in the column "Before #1964" with all its lines.
 
 Own time by the tool run that follows it:
 
@@ -84,6 +88,7 @@ Own time by the tool run that follows it:
 - **Convert and units helper, before #1964.** The time lies between the standing helper and the next helper. #1964 found the cause in the source and in a spike: `Weight` compared the whole map with a list that held units many times. The last such gap over 60 s began on 2026-12-25 at 18:11. Both parts are now under 3 %.
 - **Pass-one helper, 3.6 %.** About 1,750 s of it (2.6 %) lie between the `pass 1 run` line and the helper: median about 3 s, longest 95 s. There todd makes the source of each mutant, plans the covering tests, copies the tree and writes the inputs [s]. The log does not say which step takes the time: #2007.
 - **`go test` and mutago, 5.7 %.** No ticket. Split by the log lines inside the gaps, the largest pieces are 448 s (0.7 %, which holds the 257 s of 2026-12-26 11:44), 423 s (0.6 %, after a pass-one store miss) and 317 s (0.5 %, after the `proven map` line). They are different work at different places.
+- **Standing helper, 3.1 % before #1964.** No ticket: it is under 3 % since (2.9 %), and it was no single part. By the tool run before it, the largest pieces were 1,898 s after the units helper (0.9 %), 1,507 s after an earlier standing helper (0.7 %) and 1,350 s after `go test` or mutago (0.6 %) [m].
 
 ### The daily trim
 
