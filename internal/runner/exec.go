@@ -100,6 +100,33 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 // *failedStderr, and in *atDeadline whether the check's deadline comes
 // before limit: the one that stops a run that times out (#1742).
 func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedStderr *string, atDeadline *bool) (stdout []byte, exit int, timedOut bool, err error) {
+	line, cmd := c.command(argv, dir)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	exit, timedOut, err = c.run(line, cmd, limit, argv, failedStderr, atDeadline)
+	if timedOut || err != nil {
+		return nil, exit, timedOut, err
+	}
+	exit, err = result(exit, len(bytes.TrimSpace(out.Bytes())) != 0, *failedStderr)
+	if err != nil {
+		return nil, exit, false, err
+	}
+	return out.Bytes(), exit, false, nil
+}
+
+// result is the exit code of a run that ended by itself, or an
+// ErrTestCommand if it failed and printed nothing but space.
+func result(exit int, printed bool, stderr string) (int, error) {
+	if exit != 0 && !printed {
+		return 0, ErrTestCommand{exit, tail(stderr, 3)}
+	}
+	return exit, nil
+}
+
+// run is the part of a run that the entry points share: it starts cmd, which
+// command made with line and whose stdout the caller has set, waits for it
+// and logs it. failedStderr and atDeadline are those of runWithin.
+func (c Exec) run(line string, cmd *exec.Cmd, limit time.Duration, argv []string, failedStderr *string, atDeadline *bool) (exit int, timedOut bool, err error) {
 	if !c.Until.IsZero() {
 		own := limit
 		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
@@ -108,22 +135,18 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	start := time.Now()
 	defer func() {
 		code := exit
-		var tc ErrTestCommand
-		if errors.As(err, &tc) {
-			code = tc.Exit
-		} else if err != nil {
+		if err != nil {
 			code = -1 // never started or never waited for: no exit code
 		}
 		c.logRun(argv, time.Since(start), code, timedOut)
 	}()
 	select {
 	case <-c.Done:
-		return nil, exit, false, ErrCancelled // exit: none
+		return exit, false, ErrCancelled // exit: none
 	default:
 	}
-	line, cmd := c.command(argv, dir) // own group: kill all children
-	var out, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &stderr
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	// Once the run's processes are gone, a process outside its group may
 	// still hold its stdout or stderr: Wait closes them after the pipe grace
 	// (#940). Wait's ErrWaitDelay is a problem, never a pass, even after
@@ -135,27 +158,27 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	hold, err := startHeld(cmd)
 	defer func() { _ = hold.Close() }()
 	if err != nil {
-		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
+		return 0, false, fmt.Errorf("%s: %w", line, err)
 	}
-	err, timedOut = c.wait(err, cmd, kill, limit, timedOut)
+	timedOut, err = c.wait(cmd, kill, limit)
 	if timedOut || err == ErrCancelled {
-		return nil, 0, timedOut, err // exit: none
+		return 0, timedOut, err // exit: none
 	}
 	var failed *exec.ExitError
 	if err != nil && !errors.As(err, &failed) {
-		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
+		return 0, false, fmt.Errorf("%s: %w", line, err)
 	}
 	if failed == nil {
-		return out.Bytes(), 0, false, nil
+		return 0, false, nil
 	}
 	*failedStderr = stderr.String()
-	if len(bytes.TrimSpace(out.Bytes())) == 0 {
-		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
-	}
-	return out.Bytes(), failed.ExitCode(), false, nil
+	return failed.ExitCode(), false, nil
 }
 
-func (c Exec) wait(err error, cmd *exec.Cmd, kill time.Duration, limit time.Duration, timedOut bool) (error, bool) {
+// wait returns once cmd and its output are done: err is that of cmd.Wait,
+// nil for a run it stopped at limit, ErrCancelled for one it stopped as
+// c.Done closed. A stopped group gets its SIGKILL kill after the SIGTERM.
+func (c Exec) wait(cmd *exec.Cmd, kill, limit time.Duration) (timedOut bool, err error) {
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
 	after := time.After
@@ -180,9 +203,11 @@ func (c Exec) wait(err error, cmd *exec.Cmd, kill time.Duration, limit time.Dura
 		stop()
 		err = ErrCancelled
 	}
-	return err, timedOut
+	return timedOut, err
 }
 
+// startHeld starts cmd with the read end of a new pipe as its fd 3 and
+// returns the write end, which the caller closes once the run is done.
 func startHeld(cmd *exec.Cmd) (*os.File, error) {
 	held, hold, err := os.Pipe()
 	cmd.ExtraFiles = []*os.File{held}
@@ -193,6 +218,8 @@ func startHeld(cmd *exec.Cmd) (*os.File, error) {
 	return hold, err
 }
 
+// command is the command that runs argv behind the exec prefix from dir, and
+// its shell line for an error text. Where its output goes is the caller's.
 func (c Exec) command(argv []string, dir string) (string, *exec.Cmd) {
 	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
 	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
@@ -200,7 +227,7 @@ func (c Exec) command(argv []string, dir string) (string, *exec.Cmd) {
 	cmd.Stdin = bytes.NewReader(c.Stdin)
 	// Never the caller's coverage dir: todd may itself run under coverage (#171).
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	return line, cmd
 }
 
