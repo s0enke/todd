@@ -7,24 +7,22 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
-// linkedDir is a project whose tracked directory d is a link now, to a
-// directory outside it that holds an x of its own, and that directory.
-func linkedDir(t *testing.T) (root, outside string) {
+// linkedRepo is a project whose tracked directory d is a link now, to a
+// directory outside it that holds an x of its own, that directory, and the
+// project's repo.
+func linkedRepo(t *testing.T) (root, outside string, repo vcstest.Memory) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
-	root = fixture.Committed(t, map[string]string{"keep": "k\n", "d/x": "head\n"})
+	root, repo = vcstest.Committed(t, map[string]string{"keep": "k\n", "d/x": "head\n"})
 	outside = t.TempDir()
 	fixture.WriteFile(t, filepath.Join(outside, "x"), "now\n")
-	if err := os.RemoveAll(filepath.Join(root, "d")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(outside, filepath.Join(root, "d")); err != nil {
-		t.Fatal(err)
-	}
-	return root, outside
+	replaceByLink(t, filepath.Join(root, "d"), outside)
+	repo.Paths = append(repo.Paths, "d")
+	delete(repo.OnDisk, "d/x")
+	return root, outside, repo
 }
 
 // stays fails t unless path holds now.
@@ -38,9 +36,9 @@ func stays(t *testing.T, path string) {
 // A file new since the last green under a link that is new too: the copy
 // has neither, and the file behind the link stays (#1534, roborev 2086).
 func TestTreeLeavesOutALinkAndTheFileUnderIt(t *testing.T) {
-	root, outside := linkedDir(t)
+	root, outside, repo := linkedRepo(t)
 
-	dir, problem := Tree(git.Adapter{}, root, greenAt(root, map[string]string{"keep": "k\n"}))
+	dir, problem := Tree(repo, root, greenOf(repo, root, map[string]string{"keep": "k\n"}))
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	if _, err := os.Lstat(filepath.Join(dir, "d")); problem != "" || !os.IsNotExist(err) {
@@ -54,7 +52,7 @@ func TestTreeLeavesOutALinkAndTheFileUnderIt(t *testing.T) {
 // link's target stays (#1534).
 func TestTreeSetsALinkBackAsARegularFile(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"calc.toy": "head\n"})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": "head\n"})
 	outside := filepath.Join(t.TempDir(), "calc.toy")
 	fixture.WriteFile(t, outside, "now\n")
 	replaceByLink(t, filepath.Join(root, "calc.toy"), outside)
@@ -67,7 +65,7 @@ func TestTreeSetsALinkBackAsARegularFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dir, problem := Tree(git.Adapter{}, root, greenAt(root, map[string]string{"calc.toy": "green\n"}))
+	dir, problem := Tree(repo, root, greenOf(repo, root, map[string]string{"calc.toy": "green\n"}))
 
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	at := filepath.Join(dir, "calc.toy")
@@ -84,10 +82,11 @@ func TestTreeSetsALinkBackAsARegularFile(t *testing.T) {
 // link stays in the copy: a problem that names the file and the link, and
 // no copy.
 func TestTreeUnderALinkThatStays(t *testing.T) {
-	root, outside := linkedDir(t)
+	root, outside, repo := linkedRepo(t)
 	fixture.WriteFile(t, filepath.Join(root, ".gitignore"), "/d\n")
+	repo.Paths = []string{"keep", "d/x", ".gitignore"} // d is ignored now: Files does not name it
 
-	dir, problem := Tree(git.Adapter{}, root, greenAt(root, map[string]string{"keep": "k\n"}))
+	dir, problem := Tree(repo, root, greenOf(repo, root, map[string]string{"keep": "k\n"}))
 
 	if dir != "" || !strings.HasPrefix(problem, "todd could not copy the tree of the last green (d/x is under a link (d)") {
 		_ = os.RemoveAll(dir)
