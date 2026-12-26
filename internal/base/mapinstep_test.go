@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -83,13 +82,13 @@ func inStepLines(c runner.Config) []string {
 // A map behind its record is mapped again at the last green, and is in step
 // after it (#1197). One metrics line names the file and the run's time.
 func TestMapInStepMapsABehindMapAgain(t *testing.T) {
-	root := lastGreenOf(t, nil)
+	root, repo := lastGreenIn(t, nil)
 	saveOlderTestMap(t, root)
 	r, _ := Load(root)
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	m, problem := MapInStep(git.Adapter{}, toy.Toy{}, c, root, r)
+	m, problem := MapInStep(repo, toy.Toy{}, c, root, r)
 
 	if problem != "" || m.Behind() != "" || !m.Held() {
 		t.Errorf("problem %q, behind in %q, held %v; want none, in step, held", problem, m.Behind(), m.Held())
@@ -104,7 +103,7 @@ func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 
 // A map in step is given as it is: no run, no metrics line (#1197).
 func TestMapInStepRunsNothingInStep(t *testing.T) {
-	root := lastGreenOf(t, nil)
+	root, repo := lastGreenIn(t, nil)
 	r, _ := Load(root)
 	if err := covcache.Write(root, mapFile, covcache.Cache{Tree: covcache.Tree{Files: r.Files}}); err != nil {
 		t.Fatal(err)
@@ -112,7 +111,7 @@ func TestMapInStepRunsNothingInStep(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	m, problem := MapInStep(git.Adapter{}, toy.Toy{}, c, root, r)
+	m, problem := MapInStep(repo, toy.Toy{}, c, root, r)
 
 	if problem != "" || !m.Held() || len(m.Map.Units) != 0 {
 		t.Errorf("problem %q, held %v, units %v; want none, the saved map, which has no unit", problem, m.Held(), m.Map.Units)
@@ -131,11 +130,11 @@ func (unitsFail) Units(time.Duration, []lang.Unit) *lang.Analysis {
 
 // A run with a problem gives the problem (#1197).
 func TestMapInStepGivesTheRunsProblem(t *testing.T) {
-	root := lastGreenOf(t, nil)
+	root, repo := lastGreenIn(t, nil)
 	saveOlderTestMap(t, root)
 	r, _ := Load(root)
 
-	if _, problem := MapInStep(git.Adapter{}, unitsFail{}, runner.LoadConfig(), root, r); problem == "" {
+	if _, problem := MapInStep(repo, unitsFail{}, runner.LoadConfig(), root, r); problem == "" {
 		t.Error("no problem, want the run's")
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -15,10 +14,11 @@ import (
 // green's tree either, as the copy (Tree) and UnitsAtBase leave it out
 // (roborev 2077).
 func TestLastGreenMappedLeavesOutADataFileNewSince(t *testing.T) {
-	root := lastGreenOf(t, nil)
+	root, repo := lastGreenIn(t, nil)
 	fixture.WriteFile(t, filepath.Join(root, "new.txt"), "new\n")
+	repo.Paths = append(repo.Paths, "new.txt")
 
-	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat new.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, depsOf{argv: []string{"sh", "-c", "cat new.txt || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {

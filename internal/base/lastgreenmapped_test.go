@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // testDeps is toy whose dependency list is calc_test.toy as the tree it
@@ -32,15 +32,16 @@ func TestLastGreenMappedMapsTheLastGreensTree(t *testing.T) {
 	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n"
 	green := tests + "\t[ \"$(sub 3 3)\" = 0 ]\n}\n"
-	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests + "\t[ \"$(sub 2 2)\" = 0 ]\n}\n"})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests + "\t[ \"$(sub 2 2)\" = 0 ]\n}\n"})
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": calc, "calc_test.toy": green}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "more_test.toy"), ". ./calc.toy\ntest_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	repo.Paths = append(repo.Paths, "more_test.toy")
 
-	problem := LastGreenMapped(git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, testDeps{}, runner.LoadConfig(), root)
 
 	if problem != "" {
 		t.Fatalf("problem %q, want none", problem)
@@ -66,7 +67,7 @@ func TestLastGreenMappedReturnsTheRunsProblem(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "gone") // cannot be copied
 
-	problem := LastGreenMapped(git.Adapter{}, testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(noRepoAt(t, root), testDeps{}, runner.LoadConfig(), root)
 
 	if problem == "" {
 		t.Error("no problem, want the run's")

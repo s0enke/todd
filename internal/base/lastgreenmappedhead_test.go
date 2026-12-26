@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A file that is no code, changed since the last green, is set back in
@@ -20,16 +20,16 @@ func TestLastGreenMappedSetsBackAFileThatIsNoCode(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
-	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"})
 	files := map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "2\n"}
 	r, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
-	if err := Save(root, atHead(git.Adapter{}, root, r, files)); err != nil {
+	if err := Save(root, atHead(repo, root, r, files)); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "3\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"2\n"}}) {

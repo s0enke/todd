@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // dataDeps is toy whose dependency list is a.txt as the tree it runs in
@@ -30,7 +30,7 @@ func TestLastGreenMappedKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
-	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "0\n"})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "0\n"})
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestLastGreenMappedKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	want, _ := toy.Toy{}.Tests([]byte(tests))
@@ -54,7 +54,7 @@ func TestLastGreenMappedSetsBackAChangedProductionFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"
 	tests := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
-	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"})
+	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"})
 	r, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": calc, "calc_test.toy": tests, "a.txt": "1\n"}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestLastGreenMappedSetsBackAChangedProductionFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	problem := LastGreenMapped(git.Adapter{}, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, dataDeps{}, runner.LoadConfig(), root)
 
 	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || m.Tree.Files["calc.toy"] != r.Files["calc.toy"] {

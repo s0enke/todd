@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -15,16 +14,16 @@ import (
 // A directory symlink the last green had stays in its tree: the record
 // has no entry of it, so it is listed as changed (roborev 2098 #1).
 func TestLastGreenMappedKeepsATrackedDirectorySymlink(t *testing.T) {
-	root := lastGreenOf(t, nil)
+	root, repo := lastGreenIn(t, nil)
 	target := t.TempDir()
 	fixture.WriteFile(t, filepath.Join(target, "f.txt"), "f\n")
 	if err := os.Symlink(target, filepath.Join(root, "link")); err != nil {
 		t.Fatal(err)
 	}
-	fixture.Git(t, root, "add", "link")
-	fixture.Git(t, root, "commit", "-q", "-m", "link")
+	repo.Paths = append(repo.Paths, "link")
+	repo.AtHead["link"], repo.OnDisk["link"] = target, target // git's content of a link is its target
 
-	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"f\n"}}) {
@@ -35,7 +34,7 @@ func TestLastGreenMappedKeepsATrackedDirectorySymlink(t *testing.T) {
 // A new symlink in place of a recorded directory, to the same files,
 // stays: removed, the copy would have neither (roborev 2098 #2).
 func TestLastGreenMappedKeepsALinkThatReplacedADirectory(t *testing.T) {
-	root := lastGreenOf(t, map[string]string{"fixtures/input.txt": "i\n"})
+	root, repo := lastGreenIn(t, map[string]string{"fixtures/input.txt": "i\n"})
 	if err := os.RemoveAll(filepath.Join(root, "fixtures")); err != nil {
 		t.Fatal(err)
 	}
@@ -44,8 +43,9 @@ func TestLastGreenMappedKeepsALinkThatReplacedADirectory(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(root, "fixtures")); err != nil {
 		t.Fatal(err)
 	}
+	repo.Paths = append(repo.Paths, "fixtures")
 
-	problem := LastGreenMapped(git.Adapter{}, depsOf{argv: []string{"sh", "-c", "cat fixtures/input.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(repo, depsOf{argv: []string{"sh", "-c", "cat fixtures/input.txt || echo none"}}, runner.LoadConfig(), root)
 
 	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"i\n"}}) {
