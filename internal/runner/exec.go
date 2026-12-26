@@ -65,9 +65,9 @@ func (c Exec) RunTests(dir string, timeout time.Duration, argv []string) (Ran, e
 	return c.RunLimited(dir, timeout+watchdogGrace, argv)
 }
 
-// Ran is what a run of RunLimited gave.
+// Ran is what a run of RunLimited or RunLines gave.
 type Ran struct {
-	Stdout     []byte
+	Stdout     []byte // nil from RunLines
 	Stderr     string // the tail, of a command that failed after printing
 	Exit       int
 	TimedOut   bool // killed at its own limit or the check's deadline
@@ -101,7 +101,8 @@ func (c Exec) logStderr(argv []string, all string) string {
 // to keep. Ran.Stdout is always nil. A run that was stopped has handed over
 // each whole line that arrived. A last part without its line end is never
 // handed over. line runs on another goroutine, never after the return; the
-// run waits for it, also past its limit, so it must not block.
+// run waits for it, also past its limit, so it must not block. Lines it has
+// not read by the end of the pipe grace are lost, unseen after a cut.
 func (c Exec) RunLines(dir string, limit time.Duration, argv []string, line func([]byte)) (Ran, error) {
 	shell, cmd := c.command(argv, dir)
 	out := &lineWriter{line: line}
