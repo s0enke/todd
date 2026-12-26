@@ -41,7 +41,7 @@ func passOnePlan(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 			left = append(left, m)
 			continue
 		}
-		run = append(run, lang.PassOneMutant{Mutant: m, Tests: tests, ByChild: byChild(units, AtStatement(l, []byte(sourceOf(files, m, root)), m)), Limit: runner.UnitsLimit(c, units).UnitTimeout, CPULimit: runner.CPULimit(units)})
+		run = append(run, lang.PassOneMutant{Mutant: m, Tests: tests, Limit: runner.UnitsLimit(c, units).UnitTimeout, CPULimit: runner.CPULimit(units)})
 	}
 	return run, left, problem
 }
