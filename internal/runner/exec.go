@@ -113,7 +113,7 @@ func (c Exec) RunLines(dir string, limit time.Duration, argv []string, line func
 	ran.Exit, ran.TimedOut, err = c.run(shell, cmd, limit, argv, &all, &ran.AtDeadline)
 	ran.Stderr = c.logStderr(argv, all)
 	if err == nil {
-		ran.Exit, err = result(ran.Exit, out.printed, all)
+		ran.Exit, err = result(ran.Exit, out.printed || len(bytes.TrimSpace(out.rest)) != 0, all)
 	}
 	return ran, err
 }
@@ -122,14 +122,14 @@ func (c Exec) RunLines(dir string, limit time.Duration, argv []string, line func
 type lineWriter struct {
 	line    func([]byte)
 	rest    []byte // of a line whose end is still to come
-	printed bool   // something other than space was written
+	printed bool   // a whole line held something other than space
 }
 
 func (w *lineWriter) Write(p []byte) (int, error) {
-	w.printed = w.printed || len(bytes.TrimSpace(p)) != 0
 	for part := range bytes.SplitAfterSeq(p, []byte("\n")) {
 		w.rest = append(w.rest, part...)
 		if line, whole := bytes.CutSuffix(w.rest, []byte("\n")); whole {
+			w.printed = w.printed || len(bytes.TrimSpace(line)) != 0
 			w.line(line)
 			w.rest = nil // the line is the callee's now
 		}
