@@ -4,9 +4,7 @@
 package lost
 
 import (
-	"cmp"
 	"path/filepath"
-	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -17,10 +15,7 @@ import (
 // first and the rest never run (#549). A mutant with no tests to run keeps
 // mutago's kill at zero cost, so it is taken before any run.
 func FirstConfirmed(lost []lang.Mutant, units func(lang.Mutant) []lang.Unit, caught func([]lang.Mutant, func(lang.Mutant) []lang.Unit) ([]bool, string)) ([]lang.Mutant, string) {
-	ordered := slices.Clone(lost)
-	slices.SortFunc(ordered, func(a, b lang.Mutant) int {
-		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.ID, b.ID))
-	})
+	ordered := lang.OrderedMutants(lost)
 	for _, m := range ordered {
 		if len(units(m)) == 0 {
 			return []lang.Mutant{m}, ""
