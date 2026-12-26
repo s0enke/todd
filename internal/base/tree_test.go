@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -26,7 +25,7 @@ func TestTreeFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dir, problem := Tree(git.Adapter{}, root, treeGhost{})
+	dir, problem := Tree(noRepoAt(t, root), root, treeGhost{})
 
 	if dir != "" || !strings.Contains(problem, "ghost.go") {
 		t.Errorf("got %q, %q; want no copy and a problem naming ghost.go", dir, problem)
