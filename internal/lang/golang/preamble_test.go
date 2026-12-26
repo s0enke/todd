@@ -1,7 +1,6 @@
 package golang
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,23 +14,6 @@ import (
 func leading(argv []string, mode string) []string {
 	i := slices.IndexFunc(argv, func(a string) bool { return strings.HasPrefix(a, "--todd-run=") })
 	return slices.Insert(slices.Clone(argv), i+1, mode)
-}
-
-// readPreamble reads .todd-preamble.json in root.
-func readPreamble(t *testing.T, root string) (testns, ns int64) {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, ".todd-preamble.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var p struct {
-		TestNs int64 `json:"test_ns"`
-		Ns     int64
-	}
-	if err := json.Unmarshal(b, &p); err != nil {
-		t.Fatalf("%s: %v", b, err)
-	}
-	return p.TestNs, p.Ns
 }
 
 // fakeClock is a fake date first on PATH: each call prints the next line
@@ -59,11 +41,11 @@ sed -n "$((n + 1))p" "$FAKE_CLOCK"
 
 // mutagoRun's preamble runs once per package (#974): with --todd-prepare
 // it times the unmutated tests under a timed limit, runs the self-check
-// and writes the tests' time and its own time to .todd-preamble.json,
-// without mutago; Go turns the tests' time into the limit (Q84's rule,
-// #754). Under todd's own limit it times nothing and writes no tests'
-// time. With --todd-checked a shard skips the self-check: the preamble ran
-// it. The clock is scripted: start, the timing's start and end, the end.
+// and prints the tests' time and its own time (#1809), without mutago; Go
+// turns the tests' time into the limit (Q84's rule, #754). Under todd's own
+// limit it times nothing and prints no tests' time. With --todd-checked a
+// shard skips the self-check: the preamble ran it. The clock is scripted:
+// start, the timing's start and end, the end.
 func TestPreambleModes(t *testing.T) {
 	root, ran := wrapperGo(t)
 	clock := fakeClock(t)
@@ -72,16 +54,16 @@ func TestPreambleModes(t *testing.T) {
 
 	code, out := runWrapped(t, root, leading(timed, "--todd-prepare"), "FAKE_TESTS=true", clock("10000000000", "11000000000", "13000000000", "15000000000"))
 
-	testns, ns := readPreamble(t, root)
-	if _, err := os.Stat(ran); code != 0 || err == nil || testns != 2e9 || ns != 5e9 {
-		t.Errorf("timed: exit %d, mutago ran %v, tests %d ns, %d ns; want 0, no, tests of 2 s, 5 s\n%s", code, err == nil, testns, ns, out)
+	tests, own, err := Go{}.Times([]byte(out))
+	if _, statErr := os.Stat(ran); code != 0 || statErr == nil || err != nil || tests != 2*time.Second || own != 5*time.Second {
+		t.Errorf("timed: exit %d, mutago ran %v, tests %v, own %v, %v; want 0, no, tests of 2 s, 5 s\n%s", code, statErr == nil, tests, own, err, out)
 	}
 
 	code, out = runWrapped(t, root, leading(limited, "--todd-prepare"), "FAKE_TESTS=true", clock("10000000000", "11000000000"))
 
-	testns, ns = readPreamble(t, root)
-	if code != 0 || testns != 0 || ns != 1e9 {
-		t.Errorf("todd's limit: exit %d, tests %d ns, %d ns; want 0, no timing, 1 s\n%s", code, testns, ns, out)
+	tests, own, err = Go{}.Times([]byte(out))
+	if code != 0 || err != nil || tests != 0 || own != time.Second {
+		t.Errorf("todd's limit: exit %d, tests %v, own %v, %v; want 0, no timing, 1 s\n%s", code, tests, own, err, out)
 	}
 
 	code, out = runWrapped(t, root, leading(limited, "--todd-checked"), "FAKE_TESTS=exit 1", clock("10000000000"))
