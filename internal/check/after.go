@@ -144,12 +144,11 @@ func transitionReran(vcs vcs.VCS, l lang.Language, c runner.Config, root string,
 // metrics line says how many it reached and whether the transition still
 // asks for a rerun; with none unreached, no fallback runs.
 func firstPass(vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind lang.Kind, before, after judge.State, results map[lang.UnitID]bool, plain, first []lang.Unit) (o judge.Outcome, reached judge.State, unreached []lang.Unit, problem string) {
-	c.FirstPass = first
-	_, ran, problem := runner.UnitsResult(vcs, l, c, root, nil, plain)
-	if problem != "" {
-		return o, before, nil, problem
+	a := runner.UnitsRun(vcs, l, c, testrun.UnitsQ{Root: root, Units: plain, First: first})
+	if a.Problem != "" {
+		return o, before, nil, a.Problem
 	}
-	maps.Copy(results, ran)
+	maps.Copy(results, a.Results)
 	reached = judge.ReranReached(before, after, results)
 	o = judge.Transition(kind, reached, after)
 	for _, u := range first {
