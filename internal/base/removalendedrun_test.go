@@ -124,7 +124,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	root, _, moved := feeStarted(t)
 	// The latest map is of the tree at the end: only the units the end
 	// asks for run.
-	end, endRepo := vcstest.Committed(t, map[string]string{"fee.toy": feeRemoved, "fee_test.toy": feeEnd})
+	end, endRepo := vcstest.Committed(t, map[string]string{"docs/fee.txt": "a tenth\n", "fee.toy": feeRemoved, "fee_test.toy": feeEnd})
 	tree, err := covcache.Scan(endRepo, end, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)

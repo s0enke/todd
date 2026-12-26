@@ -95,7 +95,7 @@ type Memory struct {
 
 	T      testing.TB
 	Top    string            // the repo top's dir
-	Paths  []string          // the repo's files, tracked and untracked, by slash path from Top
+	Paths  []string          // the repo's files, tracked and untracked, by slash path from Top; a link by its own path, a repo in the repo as its dir, which ends in "/"
 	NoRepo bool              // no repo holds Paths
 	HeadID string            // the commit of HEAD; "" without a commit or a repo
 	AtHead map[string]string // HEAD's content of each tracked file, by slash path from Top
@@ -188,8 +188,13 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 // File is the content of name, relative to root, at rev, HeadID (also by
 // the name HEAD) or EarlierID: fs.ErrNotExist when that commit has no such path, another
 // error when it is a dir there, and at any other rev. The empty rev is the
-// index, which holds AtHead: another error when it has no such file.
+// index, which holds AtHead: another error when it has no such file. The
+// index of a repo without a commit fails T: no contract row pins it.
 func (m Memory) File(root, rev, name string) ([]byte, error) {
+	if rev == "" && m.HeadID == "" && !m.NoRepo {
+		m.T.Fatalf("vcstest: no contract row pins the index without a commit (File of %s)", name)
+		return nil, fmt.Errorf("vcstest: no commit")
+	}
 	rel, _ := filepath.Rel(m.Top, root)
 	p := path.Join(filepath.ToSlash(rel), name)
 	if c, ok := m.AtHead[p]; ok && rev == "" {

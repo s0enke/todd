@@ -14,7 +14,7 @@ import (
 func TestRecordCarriesUpstreamBase(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	clone, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
-	repo.UpstreamID = repo.HeadID // as after a clone: HEAD is upstream's
+	repo.UpstreamID = "upstream" // HEAD is ahead of it
 	was, _ := Next(toy.Toy{}, Record{}, map[string]string{"calc.toy": add, "calc_test.toy": tested}, Step{Allowed: true, Green: true, Judged: true})
 	if err := Save(clone, was); err != nil {
 		t.Fatal(err)
@@ -22,7 +22,7 @@ func TestRecordCarriesUpstreamBase(t *testing.T) {
 
 	TestEdited(repo, toy.Toy{}, clone, "calc_test.toy", tested+"test_more() {\n\t:\n}\n", judge.Allowed("refactor", judge.State{Result: lang.Green}))
 
-	if r, _ := Load(clone); r.Base != repo.HeadID {
-		t.Errorf("record base %q, want HEAD %q", r.Base, repo.HeadID)
+	if r, _ := Load(clone); r.Base != repo.UpstreamID {
+		t.Errorf("record base %q, want the upstream base %q", r.Base, repo.UpstreamID)
 	}
 }

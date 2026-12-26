@@ -56,7 +56,7 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 			revs.Earlier = "earlier"
 		}
 	}
-	m := Memory{T: t, Top: top, Excluded: s.excluded(), Paths: slices.Concat(s.Tracked, s.Untracked, s.Links, s.Repos), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
+	m := Memory{T: t, Top: top, Excluded: s.excluded(), Paths: slices.Concat(s.Tracked, s.TrackedLinks, s.Untracked, s.Links, s.Repos), NoRepo: s.NoRepo, HeadID: revs.Head, AtHead: map[string]string{}, UpstreamID: revs.Of(s.Upstream)}
 	if revs.Head == "" {
 		return m, revs
 	}
@@ -98,6 +98,7 @@ var FilesRows = []FilesRow{
 	{Name: "a tracked file gone on disk", State: State{Tracked: []string{"a.go", "b.go"}, Gone: []string{"b.go"}}, Want: []string{"a.go", "b.go"}},
 	{Name: "a dir in place of a tracked file", State: State{Tracked: []string{"a.go", "b"}, Gone: []string{"b"}, Untracked: []string{"b/c.go"}}, Want: []string{"a.go", "b", "b/c.go"}},
 	{Name: "a link to a dir", State: State{Tracked: []string{"a.go"}, Links: []string{"d"}}, Want: []string{"a.go", "d"}},
+	{Name: "a tracked link to a dir", State: State{Tracked: []string{"a.go"}, TrackedLinks: []string{"d"}}, Want: []string{"a.go", "d"}},
 	{Name: "a link in place of a tracked dir", State: State{Tracked: []string{"a.go", "d/b.go"}, Links: []string{"d"}}, Want: []string{"a.go", "d", "d/b.go"}},
 	{Name: "a repo in the repo", State: State{Tracked: []string{"a.go"}, Repos: []string{"sub/"}}, Want: []string{"a.go", "sub/"}},
 	{Name: "staged, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Want: []string{"a.go"}},
@@ -359,6 +360,8 @@ type State struct {
 
 	Links []string // untracked links to a dir outside the repo, each in place of what was at its path; only Files is asked about them
 	Repos []string // untracked dirs that are a repo of their own, each ending in "/"; only Files is asked about them
+
+	TrackedLinks []string // links to a dir outside the repo, committed in HEAD; only Files is asked about them
 }
 
 // Rev names a commit of a State; the adapter of a row gives its id (Revs).

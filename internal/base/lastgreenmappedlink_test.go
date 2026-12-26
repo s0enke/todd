@@ -12,7 +12,8 @@ import (
 )
 
 // A directory symlink the last green had stays in its tree: the record
-// has no entry of it, so it is listed as changed (roborev 2098 #1).
+// has no entry of it, so it is listed as changed (roborev 2098 #1). Files
+// names it as it names an untracked one: a contract row pins each.
 func TestLastGreenMappedKeepsATrackedDirectorySymlink(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 	target := t.TempDir()
@@ -21,7 +22,6 @@ func TestLastGreenMappedKeepsATrackedDirectorySymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo.Paths = append(repo.Paths, "link")
-	repo.AtHead["link"], repo.OnDisk["link"] = target, target // git's content of a link is its target
 
 	problem := LastGreenMapped(repo, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 
