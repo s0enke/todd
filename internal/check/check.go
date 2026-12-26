@@ -196,6 +196,15 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 		return "", nil, "git could not check out " + rev + " (" + err.Error() + ")"
 	}
 	// A base with no file of the project: its dir is there, as in CheckTreeOf.
+	// A link or a file in its place goes first: nothing is written behind it.
+	rel, _ := filepath.Rel(tmp, dir) // no error: dir is in tmp
+	at := tmp
+	for _, name := range strings.Split(rel, string(filepath.Separator)) {
+		at = filepath.Join(at, name)
+		if fi, err := os.Lstat(at); err == nil && !fi.IsDir() {
+			_ = os.Remove(at)
+		}
+	}
 	_ = os.MkdirAll(dir, os.ModePerm)
 	copyIgnored(vcs, l, root, dir)
 	for f := range toddignore.Listed(vcs, root) { // Q78: the base is in no repo, so no later copy of it can tell
