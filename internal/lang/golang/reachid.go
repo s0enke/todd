@@ -62,16 +62,19 @@ func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[str
 // clauseIDs adds to ids the ids of the tests of package clause name, in
 // files fs; shapes are the shapes of every clause's files.
 func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[string][]lang.Shape, testOnly []lang.Shape, ids map[string]string) {
-	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}, decls: map[types.Object][]declCode{}}
+	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Scopes: map[ast.Node]*types.Scope{}}, decls: map[types.Object][]declCode{}}
 	conf := types.Config{Error: func(error) {}} // no importer: an import's uses stay unresolved
-	pkg, _ := conf.Check(name, fset, fs, r.info)
+	_, _ = conf.Check(name, fset, fs, r.info)
 	for _, f := range fs {
 		ast.Inspect(f, func(n ast.Node) bool {
-			// A name with no use in the check (a type argument of an
-			// unresolved type) counts as one of the clause's declaration of
-			// that name; at worst an id then hashes too much.
+			// A name the check leaves out (a type argument of an unresolved
+			// type, a second declaration for another build constraint) counts
+			// as a use of the file's or the clause's declaration of that name;
+			// at worst an id then hashes too much.
 			if id, ok := n.(*ast.Ident); ok && r.info.Uses[id] == nil {
-				r.info.Uses[id] = pkg.Scope().Lookup(id.Name)
+				if _, def := r.info.Defs[id]; !def {
+					_, r.info.Uses[id] = r.info.Scopes[f].LookupParent(id.Name, token.NoPos)
+				}
 			}
 			return true
 		})
@@ -82,17 +85,14 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 	}
 	var gens []*ast.GenDecl
 	var always []declCode
-	tests := map[string]declCode{}
+	tests := map[string]types.Object{}
 	for _, f := range fs {
 		for _, d := range f.Decls {
 			switch d := d.(type) {
 			case *ast.GenDecl:
 				gens = append(gens, d)
 			case *ast.FuncDecl:
-				// A second declaration of a name (for another build
-				// constraint) has no object: under nil it is in every id, as
-				// reach asks for nil at each node that uses nothing.
-				obj, fn := r.info.Defs[d.Name], newDeclCode(d)
+				obj, fn := r.info.ObjectOf(d.Name), newDeclCode(d)
 				r.decls[obj] = append(r.decls[obj], fn)
 				owner := ownerType(obj)
 				switch {
@@ -101,7 +101,7 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 				case d.Recv != nil || d.Name.Name == "init" || d.Name.Name == "TestMain":
 					always = append(always, fn)
 				case isUnitKey(d.Name.Name):
-					tests[d.Name.Name] = fn
+					tests[d.Name.Name] = obj
 				}
 			}
 		}
@@ -109,7 +109,7 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 	for _, d := range gens {
 		for _, spec := range d.Specs {
 			if ts, ok := spec.(*ast.TypeSpec); ok {
-				obj := r.info.Defs[ts.Name]
+				obj := r.info.ObjectOf(ts.Name)
 				r.decls[obj] = append(r.decls[obj], newDeclCode(ts))
 			}
 			if is, ok := spec.(*ast.ImportSpec); ok && is.Name != nil && (is.Name.Name == "_" || is.Name.Name == ".") {
@@ -129,16 +129,19 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 	if p, ok := strings.CutSuffix(name, "_test"); ok {
 		extra += whole(shapes[p])
 	}
-	for test, d := range tests {
+	for test, obj := range tests {
 		pieces := maps.Clone(shared)
-		r.add(d, pieces)
+		for _, d := range r.decls[obj] {
+			r.add(d, pieces)
+		}
 		ids[test] = hash([]byte(strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
 	}
 }
 
 // ownerType is the type obj is a method of, its aliases resolved; nil for a
 // plain function and for a method on a type the clause does not declare (a
-// production type) or a function the clause declares again (obj is nil).
+// production type) or a function another file declares as a var (obj is the
+// var).
 func ownerType(obj types.Object) types.Object {
 	fn, ok := obj.(*types.Func)
 	if !ok || fn.Signature().Recv() == nil {

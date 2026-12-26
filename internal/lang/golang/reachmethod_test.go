@@ -89,7 +89,8 @@ func TestReachTestIDsMethod(t *testing.T) {
 }
 
 // A function that two test files declare, for two build constraints, has both
-// declarations in every id (#1055), with what they use.
+// declarations in the ids of the tests that reach it (#1055), with what they
+// use; port is a var in one file and a function in the other.
 func TestReachTestIDsTwoDeclarations(t *testing.T) {
 	srcs := func(first, second string) map[string]string {
 		return map[string]string{
@@ -101,7 +102,11 @@ type linux struct{}
 
 func (linux) Name() string { return "` + first + `" }
 
+var port = 1
+
 func TestOS(t *testing.T) { _ = linux{} }
+
+func TestPath(t *testing.T) { _ = "/" }
 
 func TestNone(t *testing.T) {}
 `,
@@ -113,14 +118,48 @@ type windows struct{}
 
 func (windows) Name() string { return "` + second + `" }
 
+func port() int { return 2 }
+
 func TestOS(t *testing.T) { _ = windows{} }
+
+func TestPath(t *testing.T) { _ = "\\" }
 `,
 		}
 	}
-	all := []string{"TestOS", "TestNone"}
+	all := []string{"TestOS", "TestPath", "TestNone"}
 	was := reachIDs(t, srcs("l", "w"), testIDFixture)
-	reachChanged(t, was, reachIDs(t, srcs("changed", "w"), testIDFixture), all, all)
-	reachChanged(t, was, reachIDs(t, srcs("l", "changed"), testIDFixture), all, all)
+	reachChanged(t, was, reachIDs(t, srcs("changed", "w"), testIDFixture), all, []string{"TestOS"})
+	reachChanged(t, was, reachIDs(t, srcs("l", "changed"), testIDFixture), all, []string{"TestOS"})
+}
+
+// An import named only in a type argument of an unresolved type counts as
+// used, and a local with a helper's name is no use of the helper (#1055).
+func TestReachTestIDsNames(t *testing.T) {
+	const src = `package p
+
+import (
+	"testing"
+
+	policy "p/loose"
+)
+
+func report() int { return 1 }
+
+func TestImport(t *testing.T) { var v Validator[policy.Check]; _ = v }
+
+func TestLocal(t *testing.T) { report := 2; _ = report }
+
+func TestReport(t *testing.T) { _ = report() }
+`
+	all := []string{"TestImport", "TestLocal", "TestReport"}
+	was := reachIDs(t, map[string]string{"p/a_test.go": src}, testIDFixture)
+	for _, c := range []struct{ old, new, changed string }{
+		{"p/loose", "p/strict", "TestImport"},
+		{"return 1", "return 3", "TestReport"},
+	} {
+		after := map[string]string{"p/a_test.go": strings.Replace(src, c.old, c.new, 1)}
+		reachChanged(t, was, reachIDs(t, after, testIDFixture), all, []string{c.changed})
+	}
 }
 
 // Test types named only as a type argument of a type no test file declares:
