@@ -16,8 +16,8 @@ func (f *failed) Helper() {}
 func (f *failed) Fatalf(format string, args ...any) { f.msg = fmt.Sprintf(format, args...) }
 
 // The in-memory adapter answers only for the pattern forms a contract row
-// pins against git; any other form, and a root outside the repo, fails the
-// test that asked (#1666).
+// pins against git; any other form, and a root with no path from the repo's
+// top, fails the test that asked (#1666).
 func TestMemoryFailsOnAFormNoRowPins(t *testing.T) {
 	for _, c := range []struct{ name, root, patterns string }{
 		{"a glob", "/repo", "*.go\n"},
@@ -32,7 +32,7 @@ func TestMemoryFailsOnAFormNoRowPins(t *testing.T) {
 		{"a dotfile", "/repo", ".gitignore\n"},
 		{"a name that is a dir", "/repo", "d\n"},
 		{"a path that is a dir", "/repo", "sub/d\n"},
-		{"a root outside the repo", "/other", "a.go\n"},
+		{"a relative root", "other", "a.go\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := &failed{TB: t}

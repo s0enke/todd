@@ -306,11 +306,12 @@ func (m Memory) below(root string, paths []string) []string {
 }
 
 // IgnoredBy are the Paths under root that patterns match, by slash path
-// relative to root. A root outside Top, by its path relative to Top, fails T.
+// relative to root; none for a root outside Top, which no repo holds. A root
+// with no path from Top fails T.
 func (m Memory) IgnoredBy(root, patterns string) map[string]bool {
-	rel, _ := filepath.Rel(m.Top, root)
-	if !filepath.IsLocal(rel) {
-		m.T.Fatalf("vcstest: root %s is outside the repo top %s", root, m.Top)
+	rel, err := filepath.Rel(m.Top, root)
+	if err != nil {
+		m.T.Fatalf("vcstest: no path from the repo top to root: %v", err)
 		return nil
 	}
 	under := ""

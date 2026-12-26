@@ -459,6 +459,7 @@ var Rows = []Row{
 	{Name: "a blank line matches nothing", State: repo, Patterns: "d/b.go\n\nnew.go\n", Want: map[string]bool{"d/b.go": true, "new.go": true, "sub/new.go": true}},
 	{Name: "no newline at the end", State: repo, Patterns: "d/b.go", Want: map[string]bool{"d/b.go": true}},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Patterns: "a.go\n"},
+	{Name: "a root above the repo top", State: repo, Root: "..", Patterns: "a.go\n"},
 }
 
 // Check asks v the row's question about the project at Root below top,
