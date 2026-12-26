@@ -350,21 +350,31 @@ type logEntry struct {
 	Mutator struct{ OriginalStartLine int }
 }
 
+// mutationReport runs a mutation command in dir and gives its report: the
+// file report, or its stdout if report is "" (Q149).
+func mutationReport(t *testing.T, dir string, argv []string, report string) []byte {
+	t.Helper()
+	var stderr strings.Builder
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir, cmd.Stderr = dir, &stderr
+	b, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("%v: %s%s", err, b, stderr.String())
+	}
+	if report != "" {
+		if b, err = os.ReadFile(filepath.Join(dir, report)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return b
+}
+
 // mutationLines runs a mutation command in dir and reads its report: the
 // lines of the mutants run and of those listed uncovered.
 func mutationLines(t *testing.T, dir string, argv []string, report string) (run, uncovered []int) {
 	t.Helper()
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	b, err := os.ReadFile(filepath.Join(dir, report))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var r struct{ Log map[string]json.RawMessage }
-	if err := json.Unmarshal(b, &r); err != nil {
+	if err := json.Unmarshal(mutationReport(t, dir, argv, report), &r); err != nil {
 		t.Fatal(err)
 	}
 	for status, raw := range r.Log {

@@ -40,10 +40,13 @@ func (r Row) checkMutants(l lang.Language, dir string, env []string) error {
 	}
 	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: env}
 	argv, report := d.DiffMutation(filepath.Dir(r.Step.File))
-	if _, _, _, err := e.Run(dir, runner.LoadConfig().MutationTimeout, runner.BaseRepo(argv)); err != nil { // as todd's (TODD_MUTATION_TIMEOUT)
+	b, _, _, err := e.Run(dir, runner.LoadConfig().MutationTimeout, runner.BaseRepo(argv)) // as todd's (TODD_MUTATION_TIMEOUT)
+	if err != nil {
 		return fail("the mutation run failed: %v", err)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, report))
+	if report != "" { // "": the run answered on stdout (Q149)
+		b, err = os.ReadFile(filepath.Join(dir, report))
+	}
 	survivors, err1 := l.ParseSurvivors(b)
 	detected, err2 := l.ParseMutation(b)
 	if err := errors.Join(err, err1, err2); err != nil {

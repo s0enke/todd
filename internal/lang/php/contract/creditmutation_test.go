@@ -4,9 +4,6 @@ package contract
 
 import (
 	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -20,17 +17,8 @@ import (
 func TestTestsMutationRunsProviderLines(t *testing.T) {
 	dir := vendored(t, providers)
 	argv, report := php.PHP{}.TestsMutation("src", nil, []string{"testMultiplies"}, 30*time.Second)
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir = dir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	b, err := os.ReadFile(filepath.Join(dir, report))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var r struct{ Log map[string]json.RawMessage }
-	if err := json.Unmarshal(b, &r); err != nil {
+	if err := json.Unmarshal(mutationReport(t, dir, argv, report), &r); err != nil {
 		t.Fatal(err)
 	}
 	var statuses []string // of the provider line's mutants
