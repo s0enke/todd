@@ -3,9 +3,11 @@ package testrun
 import "github.com/s0enke/todd/internal/lang"
 
 // UnitsQ asks for the results of units on a tree, of every unit if Units is
-// nil. First are the first-pass units: whole-package units that run after
-// Units, one at a time in order, until one passes (#418). They run also when
-// each of Units has a stored result.
+// nil; First then counts for nothing. First are the first-pass units:
+// whole-package units that run after Units, one at a time in order, until
+// one passes (#418); if the language can't, or the run stops at its first
+// failure, they run with Units. They run also when each of Units has a
+// stored result.
 type UnitsQ struct {
 	Root  string            // the project's root
 	Files map[string]string // files set over the root's

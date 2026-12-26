@@ -60,8 +60,9 @@ func TestUnitsRunRunsTheFirstPassUnitsOfItsQuestion(t *testing.T) {
 }
 
 // A question with an empty list of units runs its first-pass units alone:
-// FirstPassOrder gives such a list if each unit is a whole package. Only a
-// nil list is every test, by the test command, which asks for no unit.
+// FirstPassOrder gives such a list if each unit is a whole package with
+// tests in the map. Only a nil list is every test, by the test command,
+// which asks for no unit.
 func TestUnitsRunOfNoUnitsRunsTheFirstPassUnitsAlone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 	k := asksFirst{askedUnits{asked: filepath.Join(t.TempDir(), "asked")}}
