@@ -30,6 +30,9 @@ type Exec struct {
 	// CheckID names the check each logged line belongs to (#802); "" outside
 	// one.
 	CheckID string
+	// Route names the judging of changed tests over every package they ran
+	// that each logged line is for (#1463); "" outside one.
+	Route string
 	// Done, once closed, stops the run in progress and every later one
 	// (#934): the check's client is gone. Nil never closes.
 	Done <-chan struct{}
@@ -196,6 +199,9 @@ func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool)
 func (c Exec) LogLine(msg string, args ...any) {
 	if c.CheckID != "" {
 		args = append(slices.Clip(args), "check_id", c.CheckID)
+	}
+	if c.Route != "" {
+		args = append(slices.Clip(args), "route", c.Route)
 	}
 	for _, path := range []string{c.Metrics, c.Log} {
 		f, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)

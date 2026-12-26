@@ -101,6 +101,18 @@ Each check adds one more line with the file, the verdict, the cause and its dura
 
     jq -s 'map(select(.msg == "tool run")) | group_by(.argv[0]) | map({tool: .[0].argv[0], ms: (map(.ms) | add)})' metrics.jsonl
 
+A test edit can be judged by the mutants of every package its tests ran. The `tool run` and `pass 1 run` lines of such a judging have a `route` field:
+- `test-only`: the edited package has no production code, or its tests ran none there;
+- `against-last-green`: the edit is judged against the last green;
+- `changed-tests-since`: the tests changed since the last green are judged, also before a production edit;
+- `weakened`: the tests are red after the edit.
+
+To see where todd's own process spends its time between the tool runs, set `TODD_PROFILE` to the absolute path of an existing directory. Each check then writes a new directory there, named by its start time, with two files:
+- `cpu.pprof`: the CPU time by function, read with `go tool pprof -top cpu.pprof`;
+- `trace.out`: the waiting too (files, locks, child processes), read with `go tool trace trace.out`.
+
+The variable is off by default: a profile costs time and disk space.
+
 ## Working on todd
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): setup, daily work under todd's own guard, and what to do when todd blocks you.

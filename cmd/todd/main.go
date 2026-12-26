@@ -31,7 +31,7 @@ func main() {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v = check.Check(vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			v = profiled(check.Check)(vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
@@ -65,7 +65,7 @@ func main() {
 		exit(2)
 	}
 
-	hookPre(check.Check, vcsPort())
+	hookPre(profiled(check.Check), vcsPort())
 }
 
 // checker is check.Check's signature: may file get content?
