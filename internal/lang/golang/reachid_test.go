@@ -103,8 +103,9 @@ func reachIDs(t *testing.T, srcs map[string]string, testOnly string) map[string]
 // A test's id hashes only the test code it reaches (#699): its helpers,
 // transitively, and the named imports they use. Every id hashes what Go
 // runs or reaches without a call by name: the skeleton, blank and dot
-// imports, init, TestMain, methods, what package vars reach, and the
-// test-only packages (Q93). A test of p_test hashes p's test code whole.
+// imports, init, TestMain, what package vars reach, and the test-only
+// packages (Q93). A method follows its receiver type (#1055,
+// TestReachTestIDsMethod). A test of p_test hashes p's test code whole.
 func TestReachTestIDs(t *testing.T) {
 	with := func(old, new string) func(map[string]string) {
 		return func(srcs map[string]string) {
@@ -137,7 +138,7 @@ func TestReachTestIDs(t *testing.T) {
 		{"a changed init changes every id", nil, with("n = initN()", "n = initN() + 1"), testIDFixture, all},
 		{"a helper init reaches changes every id", nil, with("return 7", "return 8"), testIDFixture, all},
 		{"a changed TestMain changes every id", nil, with("{ m.Run() }", "{ n = 4; m.Run() }"), testIDFixture, all},
-		{"a changed method changes every id", nil, with(`return "t"`, `return "u"`), testIDFixture, all},
+		{"a changed method of a package var's type changes every id", with("var n = 1", "var n = 1\n\nvar zero table"), with(`return "t"`, `return "u"`), testIDFixture, all},
 		{"a changed package var changes every id", nil, with("var n = 1", "var n = 5"), testIDFixture, all},
 		{"a helper a package var reaches changes every id", nil, with("return 3", "return 6"), testIDFixture, all},
 		{"a blank import changes every id", nil, with("x \"fmt\"\n", "x \"fmt\"\n\t_ \"os\"\n"), testIDFixture, all},
