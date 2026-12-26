@@ -223,7 +223,8 @@ func (c Exec) run(line string, cmd *exec.Cmd, limit time.Duration, argv []string
 
 // wait returns once cmd and its output are done: err is that of cmd.Wait,
 // nil for a run it stopped at limit, ErrCancelled for one it stopped as
-// c.Done closed. A stopped group gets its SIGKILL kill after the SIGTERM.
+// c.Done closed. A stopped group gets SIGTERM, and SIGKILL if cmd.Wait has
+// not returned within kill.
 func (c Exec) wait(cmd *exec.Cmd, kill, limit time.Duration) (timedOut bool, err error) {
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
