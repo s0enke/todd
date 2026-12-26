@@ -12,7 +12,7 @@ import (
 )
 
 // The map of HEAD is of the files as a checkout of HEAD has them (#1963): a
-// link of HEAD that is a regular file on disk is the link in it.
+// link of HEAD that leads elsewhere on disk is HEAD's link in it.
 func TestHeadMapHasTheLinksOfHead(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the cache dir on macOS: not the user's
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
