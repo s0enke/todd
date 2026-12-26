@@ -57,6 +57,22 @@ type CoverageMap struct {
 	// list every package, one without tests too; PHP's only the classes
 	// that ran.
 	Packages map[string]string
+	Times    *MapTimes `json:"-"` // of the run that gave the map, not kept with it; nil: the adapter does not measure them
+}
+
+// MapTimes is where a coverage map run's time went, by phase (#1511): the
+// builds of the test binaries with the listing of their tests, the tests,
+// their data sets.
+type MapTimes struct {
+	Build, Tests, Sets time.Duration
+	Packages           []PackageBuild
+}
+
+// PackageBuild are the wall times of one package's test binary: its build,
+// beside those of other packages, and the listing of its tests.
+type PackageBuild struct {
+	Package     string
+	Build, List time.Duration
 }
 
 // Unit is one test that runs alone, and the code it ran.
