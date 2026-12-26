@@ -30,6 +30,7 @@ import (
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
 // line.
 func OfLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
+	c.Route = "weakened"
 	now, changed, helpers, maybe := maybeChanged(root, file, l, content, after)
 	if !maybe {
 		return nil, nil, nil, ""

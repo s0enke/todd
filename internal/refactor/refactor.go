@@ -142,6 +142,7 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 // lines of production unchanged since then, moved back there by todd's line
 // diff (#1194, #555).
 func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	c.Route = "changed-tests-since"
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(vcs, root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
 	// A green test edit leaves the map behind its record (#1197).
@@ -279,6 +280,7 @@ func ChangedTestsSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file
 	if len(tests) == 0 {
 		return judge.Allow("refactor")
 	}
+	c.Route = "changed-tests-since" // the map's runs too, not only unchangedSince's
 	start := time.Now()
 	// A map behind its record is mapped again at the last green (#1197), here
 	// for the line's map_ms: unchangedSince then runs no map again. With no map
@@ -415,6 +417,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 // packages. A mutant is lost if a test detected it before the edit and none
 // does after it.
 func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	c.Route = "test-only"
 	cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)

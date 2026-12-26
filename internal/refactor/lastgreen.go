@@ -42,6 +42,7 @@ type lastGreenRun interface {
 // detect them all. A run where no unit passes: none detects a mutant of
 // the code the deleted tests ran.
 func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
+	c.Route = "against-last-green"
 	since := base.For(vcs, l, root, c)
 	// The map is brought in step with its record first, then moved (#1197).
 	m, problem := base.MapInStep(vcs, l, c, root, since)
