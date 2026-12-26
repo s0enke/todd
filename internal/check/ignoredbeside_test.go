@@ -32,7 +32,9 @@ func TestCopyIgnoredKeepsWhatIsThere(t *testing.T) {
 	linkTo(t, filepath.Join(dst, "link"), filepath.Join(outside, "f"))
 	linkTo(t, filepath.Join(dst, "d"), outside)
 
-	copyIgnored(port, toy.Toy{}, root, dst)
+	if err := copyIgnored(port, toy.Toy{}, root, dst); err != nil {
+		t.Error(err)
+	}
 
 	for path, want := range map[string]string{
 		filepath.Join(outside, "f"):     "outside\n",
@@ -62,7 +64,9 @@ func TestCopyIgnoredWithoutATempDir(t *testing.T) {
 	t.Chdir(wd)
 	t.Setenv("TMPDIR", filepath.Join(wd, "none"))
 
-	copyIgnored(port, toy.Toy{}, root, dst)
+	if err := copyIgnored(port, toy.Toy{}, root, dst); err == nil {
+		t.Error("no error, want one of the temp dir")
+	}
 
 	for _, dir := range []string{dst, wd} {
 		if got, err := os.ReadDir(dir); len(got) != 0 || err != nil {

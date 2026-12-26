@@ -19,7 +19,9 @@ func TestCopyIgnoredEntersNoIgnoredLink(t *testing.T) {
 	linkTo(t, filepath.Join(root, "d"), outside)
 	fixture.WriteFile(t, filepath.Join(dst, "d", "x"), "base\n")
 
-	copyIgnored(port, toy.Toy{}, root, dst)
+	if err := copyIgnored(port, toy.Toy{}, root, dst); err != nil {
+		t.Error(err)
+	}
 
 	has(t, filepath.Join(outside, "mine"), "outside\n")
 	has(t, filepath.Join(dst, "d", "x"), "base\n")

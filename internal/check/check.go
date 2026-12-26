@@ -129,7 +129,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	}
 	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
 	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
-	copyIgnored(vcs, l, root, dir)
+	_ = copyIgnored(vcs, l, root, dir)      // a file not copied is missing for the tests
 	// The map of HEAD is the project's, not the temp dir's: built once.
 	if head, ok := covcache.LoadHead(root); ok {
 		_ = covcache.SaveHead(dir, head)
@@ -222,7 +222,10 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 		}
 	}
 	_ = os.MkdirAll(dir, os.ModePerm)
-	copyIgnored(vcs, l, root, dir)
+	if err := copyIgnored(vcs, l, root, dir); err != nil {
+		_ = os.RemoveAll(tmp)
+		return "", nil, "todd could not copy the project (" + err.Error() + ")"
+	}
 	for f := range toddignore.Listed(vcs, root) { // Q78: the base is in no repo, so no later copy of it can tell
 		_ = runner.SetFile(dir, f, runner.Removed) // one under a link of the base is not git's file there: it stays
 	}
@@ -257,21 +260,25 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 
 // copyIgnored copies the files git ignores in root to dst, all but l's
 // vendor folder. What dst has stays, and nothing is written through a link
-// of it (#1963): the copy is made in a dir of its own, then moved.
-func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
-	tmp, err := os.MkdirTemp("", "todd-ignored-")
-	if err != nil {
-		return // ponytail: no ignored files, as for one that cannot be copied
+// of it (#1963): the copy is made in a dir of its own, then moved. The error
+// is the first one; the other files are copied all the same.
+func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) error {
+	tmp, first := os.MkdirTemp("", "todd-ignored-")
+	if first != nil {
+		return first
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	for _, p := range vcs.Ignored(root) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			to := filepath.Join(tmp, p)
 			_ = os.MkdirAll(filepath.Dir(to), os.ModePerm) // a failure fails the copy
-			_ = runner.CopyTree(vcs, filepath.Join(root, p), to)
+			if err := runner.CopyTree(vcs, filepath.Join(root, p), to); first == nil {
+				first = err
+			}
 		}
 	}
 	moveBeside(tmp, dst)
+	return first
 }
 
 // moveBeside moves what the dir from holds into the dir to, but what to has:
