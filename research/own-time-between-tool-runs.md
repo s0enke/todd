@@ -6,9 +6,9 @@ Measurement of 2026-12-26 for #1463, on the guard host. Own time is the time of 
 
 - Own time was 29.1 % of check time from 2026-12-24 to the merge of #1964 (2026-12-25 18:26), and 21.0 % after it (from 19:00) [m].
 - The largest part was the weighing of a stale list with repeats, in gaps of 60 to 212 s after the standing helper: 14,711 s in 117 gaps [m]. #1964 names the cause and fixed it. No gap over 60 s has come at that place since [m].
-- One check a day waits 129 to 257 s after its first `go list` or `go version`, before the next tool run [m]. In the profile of a replay the gap there is the daily trim of the outcome store [m]: #2006.
+- One check a day waits 129 to 257 s after its first `go list` or `go version`, before the next tool run [m]. A replay had a gap of 237 s there and its profile has 233.7 s of system calls in the daily trim of the outcome store [m]. No other gap is long enough to hold them, so that gap is the trim [i]: #2006.
 - After #1964 two parts are over 3 %: the time before `go test` and mutago (5.7 %) and the time before the pass-one helper (3.6 %) [m]. The second has #2007. The first has no ticket, because it has no piece over 0.7 %.
-- **Open:** the functions inside each gap are not measured. The profiles give functions for the whole process only, and neither replay reached the pass-one helper.
+- **Open:** the functions inside each gap are not measured. The replays' traces hold the stacks for the gaps they reached, but that split was not made: reading them loads the guard host. Neither replay reached the pass-one helper.
 
 ## The two replays
 
@@ -23,7 +23,7 @@ Method: a copy of the guard host's tree, map store and outcome store, `todd chec
 | Elapsed time minus CPU samples | 176.6 s | 6.8 s |
 | Verdict | `todd-error`, deadline of 29 min | `todd-error`, deadline of 29 min |
 
-The CPU per gap counts the CPU samples of the trace between two tool runs. It takes the first sample as the start of the check [i]. Samples add up across threads, so elapsed time minus CPU is a lower bound for the time with no thread on a CPU, and no measured waiting time.
+The CPU per gap counts the CPU samples of the trace between two tool runs. It takes the first sample as the start of the check [i]. Samples add up across threads, so elapsed time minus CPU is an estimate, with the error of the sampling, of the least time with no thread on a CPU. It is no measured waiting time.
 
 | Gap | Seconds | CPU |
 |---|---|---|
