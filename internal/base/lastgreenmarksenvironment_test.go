@@ -1,14 +1,12 @@
 package base
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // The test packages of a last green's map built in another environment than
@@ -27,7 +25,7 @@ func TestLastGreenTestPackagesInEnvironment(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			root := fixture.Committed(t, map[string]string{"calc.toy": add, filepath.Join("helper", "h.toy"): helper})
+			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "helper/h.toy": helper})
 			c := runner.LoadConfig()
 			m := covcache.Cache{
 				Tree:         covcache.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)},
@@ -39,7 +37,7 @@ func TestLastGreenTestPackagesInEnvironment(t *testing.T) {
 			}
 			l := toolchained{version: "1"}
 
-			got, problem := LastGreenTestPackages(git.Adapter{}, l, l, c, root)
+			got, problem := LastGreenTestPackages(repo, l, l, c, root)
 
 			if !slices.Equal(got, tc.want) || problem != "" {
 				t.Errorf("got %q, problem %q; want %q", got, problem, tc.want)

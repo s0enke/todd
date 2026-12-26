@@ -8,12 +8,11 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // depsOf is toy whose dependency list is the output of argv in the tree it
@@ -61,13 +60,15 @@ func TestRecorded(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			root := fixture.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested, "gone.toy": sub})
+			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested, "gone.toy": sub})
 			if err := os.Remove(filepath.Join(root, "gone.toy")); err != nil {
 				t.Fatal(err)
 			}
+			delete(repo.OnDisk, "gone.toy")
 			files := map[string]string{"calc.toy": tc.edit, "calc_test.toy": tested}
 			if tc.gone {
 				root = filepath.Join(t.TempDir(), "gone")
+				repo = noRepoAt(t, root)
 				files = map[string]string{"calc.toy": tc.edit}
 			}
 			if tc.mapped {
@@ -76,11 +77,11 @@ func TestRecorded(t *testing.T) {
 				}
 			}
 
-			v := Recorded(git.Adapter{}, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
+			v := Recorded(repo, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
 
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
-			want = atHead(git.Adapter{}, root, want, files) // the record names HEAD's commit (#1624)
+			want = atHead(repo, root, want, files) // the record names HEAD's commit (#1624)
 			m, mapFile := covcache.Read[covcache.Cache](root, "last-green-map.json")
 			wantMap := latest
 			wantMap.Deps = tc.deps
