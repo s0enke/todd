@@ -42,8 +42,8 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // on a production file of the package, unmutated: anything but 1
 // (escaped) stops the run, as a wrapper that fails there would make every
 // mutant unconfirmed. A third leading argument runs that preamble once per
-// package (#974): --todd-prepare writes the tests' time and its own time
-// to .todd-preamble.json and stops before mutago, and Go turns the tests'
+// package (#974): --todd-prepare prints the tests' time and its own time
+// on stdout (#1809) and stops before mutago, and Go turns the tests'
 // time into the limit by Q84's rule (#754); --todd-checked skips the
 // self-check: the preamble ran it, or a rerun alone after a helper run trusts
 // the test run port's answer, whose tests ran with the same exit rule (#1790).
@@ -101,7 +101,7 @@ EOF
 		done
 	fi
 	if [ "$mode" = --todd-prepare ]; then
-		printf '{"test_ns": %s, "ns": %s}\n' "$testns" "$(( $(date +%s%N) - s0 ))" > .todd-preamble.json
+		printf '{"test_ns": %s, "ns": %s}\n' "$testns" "$(( $(date +%s%N) - s0 ))"
 		exit 0
 	fi
 	set -- "--exec=sh .todd-exec.sh $limit $dir${run:+ $run}" --exec-timeout=0 "$@" ;;
@@ -341,20 +341,25 @@ func (g Go) Planned(argv []string, run lang.MutationRun) []string {
 }
 
 // Preamble is the mutation run argv with --todd-prepare (#974): mutagoRun
-// times and self-checks, writes .todd-preamble.json and stops.
+// times and self-checks, prints the times on stdout (#1809) and stops.
 func (Go) Preamble(argv []string) ([]string, string) {
-	return withMode(argv, "--todd-prepare"), ".todd-preamble.json"
+	return withMode(argv, "--todd-prepare"), ""
 }
 
-// Times reads .todd-preamble.json (#1136): timed is the unmutated tests'
-// timed run, own the preamble's own time.
+// Times reads the preamble's stdout (#1136, #1809): timed is the unmutated
+// tests' timed run, own the preamble's own time. Anything but one object
+// with both is an error.
 func (Go) Times(data []byte) (timed, own time.Duration, err error) {
 	var p struct {
-		TestNs int64 `json:"test_ns"`
-		Ns     int64
+		TestNs *int64 `json:"test_ns"`
+		Ns     *int64
 	}
-	err = json.Unmarshal(data, &p)
-	return time.Duration(p.TestNs), time.Duration(p.Ns), err
+	d := json.NewDecoder(strings.NewReader(string(data)))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&p); err != nil || !json.Valid(data) || p.TestNs == nil || p.Ns == nil {
+		return 0, 0, fmt.Errorf("want one object with test_ns and ns, got %q", data)
+	}
+	return time.Duration(*p.TestNs), time.Duration(*p.Ns), nil
 }
 
 // withMode is argv with mode after its --todd-run= argument, mutagoRun's

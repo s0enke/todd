@@ -834,7 +834,8 @@ func logProgress(c runner.Config, pkg, path string) {
 }
 
 // Report is the report of SetBy's tool run: mutator's mutation run in a
-// shadow copy without l's vendor folder (a wrapper hides it). A mutator that
+// shadow copy without l's vendor folder (a wrapper hides it). It is the
+// run's stdout where the run names no report file (#1809). A mutator that
 // carries files of its own (filesMutation) has them written into the shadow
 // too; a write that fails is a problem, and the tool does not run.
 func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
@@ -869,8 +870,10 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		}
 	}
 	path := filepath.Join(shadow, report)
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, "todd could not clear the mutation report (" + err.Error() + ")"
+	if report != "" { // "": the run answers on stdout, which holds nothing old (#1809)
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, "todd could not clear the mutation report (" + err.Error() + ")"
+		}
 	}
 	if cm, ok := mutator.(cutMutation); ok {
 		// Only this run's verdicts count (roborev 3001).
@@ -901,6 +904,9 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		return nil, "todd could not run the mutation tool (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
 	case ran.Exit != 0:
 		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", ran.Exit, ran.Stderr)
+	}
+	if report == "" {
+		return ran.Stdout, ""
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {

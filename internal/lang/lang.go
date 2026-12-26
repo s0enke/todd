@@ -262,14 +262,15 @@ type Planner interface {
 // the self-check, which every shard and rerun would run again.
 type Preparer interface {
 	Planner
-	// Preamble is the argv of the preamble of the mutation run argv, and
-	// the file it leaves in the run's dir.
+	// Preamble is the argv of the preamble of the mutation run argv. It
+	// answers in the file file (relative to the root); "": it answers on
+	// stdout (#1809).
 	Preamble(argv []string) (preamble []string, file string)
-	// Times reads that file (#1136): timed is the unmutated tests' timed
+	// Times reads that answer (#1136): timed is the unmutated tests' timed
 	// run, which core turns into the prepared runs' limit by Q84's rule, and
 	// own the preamble's own time. Planned, given that limit, turns a mutation
 	// run argv, or a rerun's (Rerun), into one that runs after the preamble.
-	Times(file []byte) (timed, own time.Duration, err error)
+	Times(answer []byte) (timed, own time.Duration, err error)
 }
 
 // CrossTester is an adapter whose mutation run of a package can run tests
@@ -502,8 +503,8 @@ type Language interface {
 	StatementLines(src []byte) (map[int]int, error)
 	// Mutation runs mutation testing on the production files of the package
 	// in dir (relative to the project root); only the functions funcs unless
-	// funcs is nil. The tool times each mutant itself. It writes its report
-	// to the file report (relative to the root).
+	// funcs is nil. The tool times each mutant itself. It answers in the
+	// file report (relative to the root); "": it answers on stdout (#1809).
 	Mutation(dir string, funcs []string) (argv []string, report string)
 	// MutantList lists the mutants Mutation would run, without running
 	// tests; ParseMutation reads its report (#223).

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Times reads .todd-preamble.json (#1136): timed is the unmutated tests'
+// Times reads the preamble's stdout (#1136, #1809): timed is the unmutated tests'
 // timed run, which core turns into the limit by Q84's rule, and own is the
 // preamble's own time.
 func TestPreambleTimes(t *testing.T) {
